@@ -690,6 +690,27 @@ func (c *Client) PressButton(ctx context.Context, platform driver.Platform, name
 	return err
 }
 
+// Homescreen calls POST /session/{id}/wda/homescreen.
+func (c *Client) Homescreen(ctx context.Context) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/homescreen", body: struct{}{}, session: true, limit: smallResponseLimit})
+	return err
+}
+
+// Keys calls POST /session/{id}/wda/keys with {"value": keys}: each element is typed into the focused element.
+func (c *Client) Keys(ctx context.Context, keys []string) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return errcode.New(errcode.InvalidInput, "no keys to send")
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keys", body: map[string][]string{"value": keys}, session: true, limit: smallResponseLimit})
+	return err
+}
+
 // Screenshot calls GET /screenshot and returns the decoded PNG (no session needed).
 func (c *Client) Screenshot(ctx context.Context) ([]byte, error) {
 	r, err := c.call(ctx, request{method: http.MethodGet, route: "/screenshot", limit: bigResponseLimit})

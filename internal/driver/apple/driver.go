@@ -7,6 +7,8 @@ import (
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
 	"math"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,7 +72,7 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if !(scale > 0 && scale <= 4) || math.IsNaN(scale) {
 		return nil, errcode.New(errcode.DriverError, "WDA screenshot and window sizes give an invalid pixel scale")
 	}
-	caps := capabilitiesFor(opts.Platform)
+	caps := capabilitiesFor(opts.Platform, opts.Apps != nil)
 	if err := caps.Validate(); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "invalid capability table", err)
 	}
@@ -80,7 +82,9 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 // Scale returns screenshot pixels per WDA point.
 func (d *Driver) Scale() float64 { return d.scale }
 
-func capabilitiesFor(p driver.Platform) driver.Capabilities {
+// capabilitiesFor builds the table. simulator is true when the driver has a simctl app manager (Options.Apps): the
+// simctl-based operations need a simulator, key presses and clearing need only WDA.
+func capabilitiesFor(p driver.Platform, simulator bool) driver.Capabilities {
 	if p == driver.TVOS {
 		touch := driver.Unsupported("touch is not available on tvOS")
 		return driver.Capabilities{
@@ -121,11 +125,18 @@ func capabilitiesFor(p driver.Platform) driver.Capabilities {
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
 		driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
-		driver.CapDeepLink:          driver.Unsupported("not implemented for Apple yet"),
-		driver.CapKeyPress:          driver.Unsupported("not implemented for Apple yet"),
-		driver.CapMediaPush:         driver.Unsupported("not implemented for Apple yet"),
-		driver.CapPermissions:       driver.Unsupported("not implemented for Apple yet"),
+		driver.CapDeepLink:          simOnly(simulator),
+		driver.CapKeyPress:          driver.Supported(),
+		driver.CapMediaPush:         simOnly(simulator),
+		driver.CapPermissions:       simOnly(simulator),
 	}
+}
+
+func simOnly(simulator bool) driver.Capability {
+	if simulator {
+		return driver.Supported()
+	}
+	return driver.Unsupported("needs a simulator")
 }
 
 // Capabilities returns a copy of the capability table.
@@ -228,6 +239,14 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		err = d.pressKey(ctx, a)
 	case driver.KindLaunch, driver.KindTerminate:
 		err = d.app(ctx, a)
+	case driver.KindOpenLink:
+		err = d.openLink(ctx, a)
+	case driver.KindEraseText:
+		err = d.eraseText(ctx, a)
+	case driver.KindClearState:
+		err = unsupported(clearStateMsg)
+	case driver.KindAddMedia:
+		err = d.addMedia(ctx, a)
 	default:
 		err = unsupported("action kind " + string(a.Kind) + " is not supported")
 	}
@@ -495,16 +514,32 @@ var tvosKeys = map[string]string{"UP": "up", "DOWN": "down", "LEFT": "left", "RI
 
 func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	var button string
+	var typed string // iOS: the character WDA types for the key
 	if d.opts.Platform == driver.TVOS {
 		if err := d.require(driver.CapDPad); err != nil {
 			return err
 		}
 		button = tvosKeys[a.Key]
-	} else if a.Key == "HOME" {
-		button = "home"
-	}
-	if button == "" {
-		return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		if button == "" {
+			return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		}
+	} else {
+		if err := d.require(driver.CapKeyPress); err != nil {
+			return err
+		}
+		switch a.Key {
+		case "HOME":
+		case "ENTER":
+			typed = "\n"
+		case "DEL":
+			typed = "\b"
+		case "TAB":
+			typed = "\t"
+		case "BACK", "SEARCH":
+			return unsupported("press_key " + strings.ToLower(a.Key) + " has no iOS equivalent")
+		default:
+			return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		}
 	}
 	n := a.Repeat
 	if n == 0 {
@@ -515,20 +550,153 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	var p progress
 	for range n {
-		if err := p.mutate(func() error { return d.c.PressButton(ctx, d.opts.Platform, button) }); err != nil {
+		err := p.mutate(func() error {
+			switch {
+			case button != "":
+				return d.c.PressButton(ctx, d.opts.Platform, button)
+			case typed != "":
+				return d.c.Keys(ctx, []string{typed})
+			}
+			return d.c.Homescreen(ctx)
+		})
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+const clearStateMsg = "clear_state is not supported on Apple"
+
+// simctlFailure keeps the rejections that happened before simctl ran and marks anything later uncertain.
+func simctlFailure(err error) error {
+	switch errcode.CodeOf(err) {
+	case errcode.InvalidInput, errcode.PolicyDenied:
+		return err
+	}
+	return (&progress{dispatched: true}).after(err)
+}
+
+func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapDeepLink); err != nil {
+		return err
+	}
+	if a.URL == "" || strings.HasPrefix(a.URL, "-") || strings.ContainsRune(a.URL, 0) {
+		return errcode.New(errcode.InvalidInput, "open_link needs a URL")
+	}
+	return simctlFailure(d.opts.Apps.Sim.OpenURL(ctx, d.opts.Apps.UDID, a.URL))
+}
+
+func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapMediaPush); err != nil {
+		return err
+	}
+	if len(a.Files) == 0 || len(a.Files) > 10 {
+		return errcode.New(errcode.InvalidInput, "add_media needs 1 to 10 files")
+	}
+	for _, f := range a.Files {
+		if !filepath.IsAbs(f) || strings.ContainsRune(f, 0) {
+			return errcode.New(errcode.InvalidInput, "add_media files must be absolute paths")
+		}
+	}
+	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, a.Files))
+}
+
+// eraseText clears the target field (Chars 0) or taps it and sends Chars backspaces in one keys request.
+func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapFill); err != nil {
+		return err
+	}
+	if a.Chars < 0 || a.Chars > 1000 {
+		return errcode.New(errcode.InvalidInput, "erase_text chars must be between 0 and 1000")
+	}
+	if a.Handle == "" {
+		return errcode.New(errcode.InvalidInput, "erase_text needs an element handle")
+	}
+	h, err := decodeHandle(a.Handle)
+	if err != nil {
+		return err
+	}
+	if h.I == "" && h.L == "" {
+		return errcode.New(errcode.InvalidInput, "erase_text target has no identifier or label to find it by")
+	}
+	id, _, err := d.lookup(ctx, h)
+	if err != nil {
+		return err
+	}
+	if a.Chars == 0 {
+		var p progress
+		return p.mutate(func() error { return d.c.Clear(ctx, id) })
+	}
+	var p progress
+	if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+		return err
+	}
+	keys := make([]string, a.Chars)
+	for i := range keys {
+		keys[i] = "\b"
+	}
+	return p.mutate(func() error { return d.c.Keys(ctx, keys) })
+}
+
+// privacyServices maps a launch permission to its simctl privacy service.
+var privacyServices = map[string]string{"location": "location", "camera": "camera", "microphone": "microphone",
+	"photos": "photos", "contacts": "contacts", "calendar": "calendar"}
+
+// applyPermissions validates every permission first, so a refused one changes nothing, then runs simctl privacy
+// grant|revoke in sorted permission order.
+func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms map[string]string) error {
+	if err := d.require(driver.CapPermissions); err != nil {
+		return err
+	}
+	names := slices.Sorted(maps.Keys(perms))
+	for _, n := range names {
+		if n == "notifications" {
+			return unsupported("the notifications permission is not supported on Apple simulators")
+		}
+		if _, ok := privacyServices[n]; !ok {
+			return errcode.New(errcode.InvalidInput, "permission name is not valid")
+		}
+		if v := perms[n]; v != "allow" && v != "deny" {
+			return errcode.New(errcode.InvalidInput, "permission value must be allow or deny")
+		}
+	}
+	if err := checkBundleID(bundleID); err != nil {
+		return err
+	}
+	dispatched := false
+	for _, n := range names {
+		action := "grant"
+		if perms[n] == "deny" {
+			action = "revoke"
+		}
+		err := d.opts.Apps.Sim.Privacy(ctx, d.opts.Apps.UDID, action, privacyServices[n], bundleID)
+		if err != nil {
+			if dispatched {
+				return (&progress{dispatched: true}).after(err)
+			}
+			return simctlFailure(err)
+		}
+		dispatched = true
+	}
+	return nil
+}
+
 func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
+	if a.Kind == driver.KindLaunch && a.ClearState {
+		return unsupported(clearStateMsg)
+	}
 	if d.opts.Apps == nil {
 		return unsupported("no app manager is configured for launch and terminate")
 	}
 	id := a.TargetApp
 	if id == "" {
 		id = driver.AppID(d.opts.BundleID)
+	}
+	if a.Kind == driver.KindLaunch && len(a.Permissions) > 0 {
+		if err := d.applyPermissions(ctx, string(id), a.Permissions); err != nil {
+			return err
+		}
 	}
 	var err error
 	if a.Kind == driver.KindLaunch {

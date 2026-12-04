@@ -111,7 +111,7 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 		value(f.sourceXML)
 	case key == "POST /elements":
 		value([]any{map[string]string{"ELEMENT": "e1"}, map[string]string{"element-6066-11e4-a52e-4f735466cecf": "e2"}})
-	case key == "POST /element/e1/click", key == "POST /element/e1/clear", key == "POST /element/e1/value", key == "POST /actions", key == "POST /wda/pressButton":
+	case key == "POST /element/e1/click", key == "POST /element/e1/clear", key == "POST /element/e1/value", key == "POST /actions", key == "POST /wda/pressButton", key == "POST /wda/homescreen", key == "POST /wda/keys":
 		value(nil)
 	case key == "GET /element/e1/rect":
 		value(map[string]any{"x": 10.5, "y": 20, "width": 100, "height": 50})
