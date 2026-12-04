@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## 0.1.3 (2026-12-04)
+
+### Fixed
+- On Android, tapping a focused text field that opens the spell-check suggestions popup no longer fails the next step with `POLICY_DENIED` (since 0.1.0); multi-display devices keep the old refusal.
+
 ## 0.1.2 (2026-12-04): Maestro parity
 
 Flows ported from Maestro now map to Fahis steps one to one. Details: [Maestro Migration](docs/en/maestro-migration.md), [Arabic Matching Profiles](docs/en/arabic-profiles.md), [Waits and Assertions](docs/en/waits-assertions.md), [Negative Tests](docs/en/negative-tests.md).
