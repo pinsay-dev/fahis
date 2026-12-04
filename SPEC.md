@@ -657,6 +657,8 @@ Bounds are `[left, top, right, bottom]` in screenshot pixels, with exclusive rig
 
 Snapshot dimensions refer to the screenshot coordinate space. Driver actions convert back to platform coordinates.
 
+`appCrash` (optional string, at most 512 bytes) is set by Android when the app under test's process ended or was replaced since the driver last saw it; it holds the process ids and the exception class only, never the exception message. It is not part of the snapshot id.
+
 Unknown direction is `unknown`. Unsupported optional metadata is omitted. Unknown booleans are omitted except mandatory fields established by adapter policy.
 
 Roles use:
@@ -1096,7 +1098,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Snapshot": {
@@ -1129,7 +1132,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Diff": {

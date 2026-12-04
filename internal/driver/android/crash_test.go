@@ -2,8 +2,11 @@ package android
 
 import (
 	"context"
+	"errors"
+	"net"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 )
@@ -90,5 +93,74 @@ func TestParseFatalClass(t *testing.T) {
 	}
 	if got := parseFatalClass(log, "com.y", "100"); got != "" {
 		t.Fatalf("other package: %q", got)
+	}
+}
+
+func TestParsePIDs(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"", "", true},
+		{"100\n", "100", true},
+		{"200 100", "100 200", true},
+		{"100 200", "100 200", true},
+		{"9 10", "9 10", true},
+		{"pidof: /proc: Permission denied", "", false},
+		{"100 abc", "", false},
+		{"12345678901", "", false},
+	} {
+		got, ok := parsePIDs(c.in)
+		if got != c.want || ok != c.ok {
+			t.Errorf("parsePIDs(%q) = (%q, %v), want (%q, %v)", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestCheckCrashPIDOrderIsNotACrash(t *testing.T) {
+	ctx := context.Background()
+	out := "200 100"
+	d := New(Config{Platform: driver.Android, AppID: "com.x"})
+	d.pidOf = func(context.Context, string) (string, bool) { return parsePIDs(out) }
+	if got := d.checkCrash(ctx, "com.x"); got != "" {
+		t.Fatalf("learn: %q", got)
+	}
+	out = "100 200"
+	if got := d.checkCrash(ctx, "com.x"); got != "" {
+		t.Fatalf("reordered pids reported a crash: %q", got)
+	}
+}
+
+func TestCheckCrashDetailCapped(t *testing.T) {
+	ctx := context.Background()
+	pid := "100"
+	d := New(Config{Platform: driver.Android, AppID: "com.x"})
+	d.pidOf = func(context.Context, string) (string, bool) { return pid, true }
+	d.checkCrash(ctx, "com.x")
+	pid = strings.Repeat("é", 400) // not a real pid; only the detail length matters
+	got := d.checkCrash(ctx, "com.x")
+	if len(got) > 512 || !utf8.ValidString(got) {
+		t.Fatalf("len %d valid %v", len(got), utf8.ValidString(got))
+	}
+}
+
+func TestDevicePIDWireOnly(t *testing.T) {
+	runner := &fakeRunner{}
+	d := New(Config{
+		ADB:      NewADB("adb", runner, WithWireDialer(func(context.Context) (net.Conn, error) { return nil, errors.New("refused") })),
+		Serial:   "S",
+		Platform: driver.Android,
+	})
+	for i := 0; i < 2; i++ { // the first call disables the wire; the second meets it disabled
+		if pid, ok := d.devicePID(context.Background(), "com.x"); ok || pid != "" {
+			t.Fatalf("call %d: pid=%q ok=%v", i, pid, ok)
+		}
+	}
+	if cls := d.fatalClass(context.Background(), "com.x", "100"); cls != "" {
+		t.Fatalf("fatalClass = %q", cls)
+	}
+	if len(runner.calls) != 0 {
+		t.Fatalf("host adb process spawned: %+v", runner.calls)
 	}
 }

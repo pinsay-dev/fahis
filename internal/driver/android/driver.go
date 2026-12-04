@@ -525,14 +525,43 @@ func (d *Driver) clearLocale() {
 
 // devicePID runs "pidof <pkg>" over the adb wire (no host process). Without the wire it cannot tell.
 func (d *Driver) devicePID(ctx context.Context, pkg string) (string, bool) {
-	if d.cfg.ADB == nil || !d.cfg.ADB.hasWire() {
+	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "pidof "+QuoteRemote(pkg)+"; true")
+	if !ok || err != nil {
 		return "", false
 	}
-	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "pidof "+QuoteRemote(pkg)+"; true")
-	if err != nil {
-		return "", false
+	return parsePIDs(string(out))
+}
+
+// parsePIDs turns pidof output into a canonical pid set: the numeric tokens sorted ascending (as numbers),
+// joined by one space. Empty output = no process (ok). Any non-numeric token (a shell diagnostic such as
+// "pidof: /proc: Permission denied") = cannot tell (ok=false).
+func parsePIDs(out string) (pids string, ok bool) {
+	type pid struct {
+		n int
+		s string
 	}
-	return strings.Join(strings.Fields(string(out)), " "), true
+	var list []pid
+	for _, tok := range strings.Fields(out) {
+		if len(tok) > 10 {
+			return "", false
+		}
+		for i := 0; i < len(tok); i++ {
+			if tok[i] < '0' || tok[i] > '9' {
+				return "", false
+			}
+		}
+		n, err := strconv.Atoi(tok)
+		if err != nil {
+			return "", false
+		}
+		list = append(list, pid{n, tok})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].n < list[j].n })
+	toks := make([]string, len(list))
+	for i, p := range list {
+		toks[i] = p.s
+	}
+	return strings.Join(toks, " "), true
 }
 
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
@@ -580,6 +609,12 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
 	if cls := d.fatalClass(ctx, pkg, strings.Fields(base)[0]); cls != "" {
 		detail += "; " + cls
 	}
+	if len(detail) > 512 {
+		detail = detail[:512]
+		for len(detail) > 0 && !utf8.ValidString(detail) {
+			detail = detail[:len(detail)-1]
+		}
+	}
 	d.pidMu.Lock()
 	d.crash, d.pidBase = detail, ""
 	d.pidMu.Unlock()
@@ -589,11 +624,8 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
 // fatalClass reads the crash log once and returns the exception class of pkg's crash in process pid
 // ("" when not found). Never the exception message: it can hold user data.
 func (d *Driver) fatalClass(ctx context.Context, pkg, pid string) string {
-	if d.cfg.ADB == nil || !d.cfg.ADB.hasWire() {
-		return ""
-	}
-	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 200; true")
-	if err != nil {
+	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 200; true")
+	if !ok || err != nil {
 		return ""
 	}
 	return parseFatalClass(string(out), pkg, pid)

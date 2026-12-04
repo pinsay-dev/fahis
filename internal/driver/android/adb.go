@@ -218,6 +218,19 @@ func (a *ADB) FastShell(ctx context.Context, serial, cmdline string) ([]byte, er
 	return a.runDevice(ctx, serial, []string{"shell", cmdline}, nil)
 }
 
+// WireShell runs one device-shell command line over the adb server protocol only. ok=false when the wire is
+// not configured or is unavailable (disabled after a failure); it never falls back to a host adb process.
+func (a *ADB) WireShell(ctx context.Context, serial, cmdline string) (out []byte, ok bool, err error) {
+	if a == nil || a.wire == nil || strings.TrimSpace(serial) == "" {
+		return nil, false, nil
+	}
+	out, err = a.wire.shell(ctx, serial, cmdline)
+	if errors.Is(err, errWireUnavailable) {
+		return nil, false, nil
+	}
+	return out, err == nil, err
+}
+
 // ShellStdin runs a remote shell command on serial with stdin and safely quoted arguments.
 func (a *ADB) ShellStdin(ctx context.Context, serial string, stdin io.Reader, args ...string) ([]byte, error) {
 	if len(args) == 0 {

@@ -18,7 +18,7 @@ export type Id = string;
 
 export type Match = "ar" | "exact" | "nfc" | "ar-search" | "ar-legacy";
 
-export type Metadata = { appId: string; capturedAt: string; context: "native" | "web"; layoutDirection: "ltr" | "rtl" | "unknown"; locale: string; platform: Platform; schemaVersion: 1; sequence: number; sessionId: Id; viewport: Viewport; warnings: string[] };
+export type Metadata = { appCrash?: string; appId: string; capturedAt: string; context: "native" | "web"; layoutDirection: "ltr" | "rtl" | "unknown"; locale: string; platform: Platform; schemaVersion: 1; sequence: number; sessionId: Id; viewport: Viewport; warnings: string[] };
 
 export type Platform = "android" | "android-tv" | "ios" | "tvos" | "tizen" | "webos";
 
@@ -30,7 +30,7 @@ export type SelectorAtom = { accessibilityId?: string; accessibilityIdRegex?: st
 
 export type Snapshot = SnapshotMetadata & { complete: boolean; elements: Element[]; nextCursor: string | null; snapshotId: Id };
 
-export type SnapshotMetadata = { appId: string; capturedAt: string; context: "native" | "web"; layoutDirection: "ltr" | "rtl" | "unknown"; locale: string; platform: Platform; schemaVersion: 1; sequence: number; sessionId: Id; viewport: Viewport; warnings: string[] };
+export type SnapshotMetadata = { appCrash?: string; appId: string; capturedAt: string; context: "native" | "web"; layoutDirection: "ltr" | "rtl" | "unknown"; locale: string; platform: Platform; schemaVersion: 1; sequence: number; sessionId: Id; viewport: Viewport; warnings: string[] };
 
 export type Target = { ref: Id } | { selector: Selector };
 

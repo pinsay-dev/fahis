@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -74,5 +75,58 @@ func TestCrashOneShotAssert(t *testing.T) {
 	tr = guardRun(t, crashOptions(), "0", body, "")
 	if s := stepByID(lastAttempt(tr), "w"); s.Status != StepPassed {
 		t.Fatalf("guard off: step = %+v", s)
+	}
+}
+
+// crashAfterSwipeDriver reports a crash in the first observation after a swipe (the post-action capture); every
+// later read after a swipe is slower than the swipe-until settle budget.
+type crashAfterSwipeDriver struct {
+	*scrollDriver
+	mu    sync.Mutex
+	after int
+}
+
+func (c *crashAfterSwipeDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	obs, err := c.scrollDriver.Observe(ctx, o)
+	if c.executeCount() == 0 {
+		return obs, err
+	}
+	c.mu.Lock()
+	c.after++
+	n := c.after
+	c.mu.Unlock()
+	if n == 1 {
+		obs.AppCrash = "process 1 ended"
+		return obs, err
+	}
+	select {
+	case <-time.After(1700 * time.Millisecond):
+	case <-ctx.Done():
+		return obs, ctx.Err()
+	}
+	return obs, err
+}
+
+type crashAfterSwipeOpener struct{ drv *crashAfterSwipeDriver }
+
+func (o crashAfterSwipeOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
+	return &target.Opened{
+		Session:      session.New(opt.SessionID, o.drv, target.RedactPolicy(opt.Config.Privacy), 0),
+		Capabilities: o.drv.caps, Platform: driver.Android, AppID: testApp,
+	}, nil
+}
+
+// TestCrashSwipeUntilSettle: the post-swipe capture carries the crash, the recovered screen matches the
+// until-selector and the next settle read hits the settle deadline: the step fails "crashed", never "visible".
+func TestCrashSwipeUntilSettle(t *testing.T) {
+	sd := newScrollOpener(movingFeed(9, 1)).drv
+	op := crashAfterSwipeOpener{drv: &crashAfterSwipeDriver{scrollDriver: sd}}
+	steps := swipeStep("{selector: {resourceId: goal}}", "") +
+		"  - id: done\n    assert:\n      predicate: {kind: exists, selector: {resourceId: row}}\n"
+	tr := guardRun(t, testOptions(op), "1000", steps, "")
+	s := stepByID(lastAttempt(tr), "scroll")
+	if tr.Result != Failed || s.ErrorCode != string(errcode.PreconditionFailed) || !strings.Contains(s.Message, "crashed") ||
+		strings.Contains(s.Message, "visible after") {
+		t.Fatalf("result=%s step=%+v", tr.Result, s)
 	}
 }

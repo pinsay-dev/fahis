@@ -55,9 +55,9 @@ func isCrash(err error) bool { var c crashError; return errors.As(err, &c) }
 
 // crashed returns a crashError when snap carries a crash and the guard is on; nil otherwise. A nil guard never trips.
 func (g *fgGuard) crashed(snap *snapshot.Snapshot) error {
-	if g == nil || g.grace <= 0 || snap == nil || snap.AppCrash() == "" {
+	if g == nil || g.grace <= 0 || snap == nil || snap.AppCrash == "" {
 		return nil
 	}
-	return crashError{errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash()+
+	return crashError{errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash+
 		"). Set defaults.foregroundGuardMs: 0 if that is expected")}
 }
