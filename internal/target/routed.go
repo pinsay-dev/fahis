@@ -3,10 +3,7 @@ package target
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 
-	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -20,23 +17,17 @@ type Routed struct {
 var _ Opener = Routed{}
 
 // Open looks up o.TargetName in the configuration and hands the options to the opener that serves the target.
-// An empty name routes as the only android or android-tv target does (the rule selectTarget applies), else to
+// An empty name routes as the only android, android-tv or ios target does (the rule selectTarget applies), else to
 // Local. An unknown name is INVALID_INPUT; a worker
 // target with no Remote opener is UNAVAILABLE_FEATURE.
 func (r Routed) Open(ctx context.Context, o Options) (*Opened, error) {
 	name := o.TargetName
 	if name == "" {
-		var compatible []string
-		for _, k := range slices.Sorted(maps.Keys(o.Config.Targets)) {
-			p := o.Config.Targets[k].Platform
-			if p == string(driver.Android) || p == string(driver.AndroidTV) {
-				compatible = append(compatible, k)
-			}
-		}
-		if len(compatible) != 1 {
+		n, err := DefaultTarget(o.Config, "name one")
+		if err != nil {
 			return r.local(ctx, o)
 		}
-		name = compatible[0]
+		name = n
 		o.TargetName = name
 	}
 	t, ok := o.Config.Targets[name]

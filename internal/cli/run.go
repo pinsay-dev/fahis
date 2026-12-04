@@ -174,11 +174,10 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 		counts[runner.InfrastructureError], counts[runner.Skipped], path)
 }
 
-// opener is the target opener the run command uses: worker targets through the worker client, others on the local
-// Android driver, unless a test injected another.
+// opener is the target opener the run command uses: worker targets through the worker client, others by platform (ByPlatform), unless a test injected another.
 func (a *app) opener() fahistarget.Opener {
 	if a.deps.opener != nil {
 		return a.deps.opener
 	}
-	return fahistarget.Routed{Local: fahistarget.Android{}, Remote: worker.Opener{}}
+	return fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}}, Remote: worker.Opener{}}
 }

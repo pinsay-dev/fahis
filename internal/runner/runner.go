@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -393,21 +392,11 @@ func selectTargets(o Options) ([]string, error) {
 		}
 		return out, nil
 	}
-	var compatible []string
-	for _, k := range slices.Sorted(maps.Keys(o.Config.Targets)) {
-		p := driver.Platform(o.Config.Targets[k].Platform)
-		if p == driver.Android || p == driver.AndroidTV {
-			compatible = append(compatible, k)
-		}
+	name, err := target.DefaultTarget(o.Config, "pass --target")
+	if err != nil {
+		return nil, err
 	}
-	switch len(compatible) {
-	case 1:
-		return compatible, nil
-	case 0:
-		return nil, errcode.New(errcode.InvalidInput, "no android or android-tv target is configured")
-	default:
-		return nil, errcode.New(errcode.InvalidInput, "several targets are configured, pass --target: "+strings.Join(compatible, ", "))
-	}
+	return []string{name}, nil
 }
 
 type runCtx struct {

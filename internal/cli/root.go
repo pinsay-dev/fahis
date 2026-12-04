@@ -46,7 +46,7 @@ type deps struct {
 	getenv func(string) string
 	runner android.Runner
 	goos   string
-	opener fahistarget.Opener // nil: the Android opener (tests inject another)
+	opener fahistarget.Opener // nil: the default opener (tests inject another)
 }
 
 func defaultDeps() deps {

@@ -1,10 +1,9 @@
-// Package target opens a ready session on a configured Android or Android TV target (SPEC §4.1, §6, §10.3).
+// Package target opens a ready session on a configured target (SPEC §4.1, §6, §10.3).
 package target
 
 import (
 	"context"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -161,21 +160,11 @@ func defaultNewADB(sdkRoot string) (*android.ADB, error) {
 // selectTarget resolves the target by SPEC §6 rules and applies the target policy checks.
 func selectTarget(cfg config.Config, name string) (string, config.Target, error) {
 	if name == "" {
-		var compatible []string
-		for _, k := range slices.Sorted(maps.Keys(cfg.Targets)) {
-			p := cfg.Targets[k].Platform
-			if p == string(driver.Android) || p == string(driver.AndroidTV) {
-				compatible = append(compatible, k)
-			}
+		n, err := DefaultTarget(cfg, "name one")
+		if err != nil {
+			return "", config.Target{}, err
 		}
-		switch len(compatible) {
-		case 0:
-			return "", config.Target{}, errcode.New(errcode.InvalidInput, "no android or android-tv target is configured")
-		case 1:
-			name = compatible[0]
-		default:
-			return "", config.Target{}, errcode.New(errcode.InvalidInput, "several targets are configured, name one: "+strings.Join(compatible, ", "))
-		}
+		name = n
 	}
 	t, ok := cfg.Targets[name]
 	if !ok {

@@ -106,7 +106,7 @@ func wantCode(t *testing.T, err error, code errcode.Code) {
 }
 
 func TestSelectTargetSingleCompatible(t *testing.T) {
-	c := cfg(map[string]config.Target{"a": androidTarget(), "ios": {Platform: "ios", App: demoApp}}, demoApp)
+	c := cfg(map[string]config.Target{"a": androidTarget(), "tv": {Platform: "tvos", App: demoApp}}, demoApp)
 	name, tgt, err := selectTarget(c, "")
 	if err != nil || name != "a" || tgt.Device != "emulator-5580" {
 		t.Fatalf("got %q %+v %v", name, tgt, err)
