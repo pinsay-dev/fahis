@@ -229,8 +229,12 @@ func resolveFocus(focusWindows, focusDisplays, windowList func() (string, error)
 		}
 	}
 	if !focusLinesAgree(w, d, token, title) {
-		if _, dt := parseFocusRef(focusLine(d)); dt != "" {
-			title = dt
+		// Report what the displays section's first focus line says ("mCurrentFocus=null": no focus).
+		for _, raw := range strings.Split(d, "\n") {
+			if line := strings.TrimSpace(raw); strings.Contains(line, "mCurrentFocus=") {
+				_, title = parseFocusRef(line)
+				break
+			}
 		}
 		appID, window = focusApp(title)
 		return appID, window, nil
@@ -245,14 +249,15 @@ func resolveFocus(focusWindows, focusDisplays, windowList func() (string, error)
 	return title, title, nil
 }
 
-// focusLinesAgree reports whether the displays output has a focus line and every "mCurrentFocus=Window{" line of
-// both outputs is exactly the reference (token, title).
+// focusLinesAgree reports whether the displays output has a focus line and every line of both outputs that holds
+// "mCurrentFocus=" (a "mCurrentFocus=null" too, of any display) is exactly the reference (token, title). The real
+// focus line of each display is among them, so the real focus is that window.
 func focusLinesAgree(windows, displays, token, title string) bool {
 	inDisplays := 0
 	for i, out := range []string{windows, displays} {
 		for _, raw := range strings.Split(out, "\n") {
 			line := strings.TrimSpace(raw)
-			if !strings.Contains(line, "mCurrentFocus=Window{") {
+			if !strings.Contains(line, "mCurrentFocus=") {
 				continue
 			}
 			tok, t, ok := strictFocusRef(line)
@@ -491,8 +496,10 @@ func parseFocusRef(output string) (token, title string) {
 	return "", ""
 }
 
-// parseWindowRef reads "Window{<token> [u<n>] <title>}" at the start of s (one line): the token is the first field, the
-// title the rest up to the line's last closing brace, spaces and braces kept (titles are app-chosen).
+// parseWindowRef reads "Window{<token> u<n> <title>}" at the start of s (one line) as dumpsys prints a WindowState
+// ("Window{" + token + " u" + user + " " + title + "}"): the title is the exact text after "<token> u<n> " up to the
+// line's last closing brace, spaces and braces kept (titles are app-chosen). Without a user field the title is the
+// text after the token; a lone field is both.
 func parseWindowRef(s string) (token, title string, ok bool) {
 	rest, found := strings.CutPrefix(s, "Window{")
 	if !found {
@@ -502,16 +509,21 @@ func parseWindowRef(s string) (token, title string, ok bool) {
 	if end < 0 {
 		return "", "", false
 	}
-	fields := strings.Fields(rest[:end])
-	switch {
-	case len(fields) == 0:
+	body := rest[:end]
+	token, after, sep := strings.Cut(body, " ")
+	if token == "" {
 		return "", "", false
-	case len(fields) == 1:
-		return fields[0], fields[0], true
-	case len(fields) > 2 && userRE.MatchString(fields[1]):
-		return fields[0], strings.Join(fields[2:], " "), true
 	}
-	return fields[0], strings.Join(fields[1:], " "), true
+	if !sep {
+		return token, token, true
+	}
+	if user, t, ok := strings.Cut(after, " "); ok && userRE.MatchString(user) {
+		after = t
+	}
+	if after == "" {
+		return "", "", false
+	}
+	return token, after, true
 }
 
 // Execute dispatches a resolved action after checking for foreground window drift.

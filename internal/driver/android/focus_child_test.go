@@ -219,6 +219,14 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=SYSTEM_ALERT_WINDOW\n" +
 			"    WindowStateAnimator{456 " + poison + "}:\n" + renumber(windows, 2),
 			"  mCurrentFocus=Window{badcafe u0 ForeignOverlay}\n", "ForeignOverlay"},
+		// Fix pass 2 (REVIEW-fix2-gpt.md): no window has the focus, while title text in both sections names the
+		// app's real (unfocused) popup; and whitespace inside a title is kept exactly.
+		{"no focus, a focus line in titles", "  Window #0 Window{f00d u0 " + poison + "}:\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=SYSTEM_ALERT_WINDOW\n" + renumber(windows, 1),
+			"  mCurrentFocus=null\n  mLastWakeLockHoldingWindow=Window{f00d u0 " + poison + "}\n", ""},
+		{"title with two spaces", strings.ReplaceAll(windows, popupTitle, "Odd  "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd  "+popupTitle), "Odd  " + popupTitle},
+		{"title with a tab", strings.ReplaceAll(windows, popupTitle, "Odd\t"+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd\t"+popupTitle), "Odd\t" + popupTitle},
+		{"title with outer spaces", strings.ReplaceAll(windows, popupTitle, " "+popupTitle+" "), strings.ReplaceAll(displays, popupTitle, " "+popupTitle+" "), " " + popupTitle + " "},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
