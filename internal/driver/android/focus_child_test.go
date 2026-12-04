@@ -173,3 +173,58 @@ func TestCurrentFocusActivityReadsNoWindowList(t *testing.T) {
 		}
 	}
 }
+
+// Window titles are chosen by apps and printed unescaped: a foreign window can put dumpsys-looking lines in its title,
+// or list a token twice. None of that may lend it the app's package (review of T340).
+func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
+	windows, displays := popupWindows(t), popupDisplays(t)
+	const parent = "Window{edd26d0 u0 dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.ParityActivity}"
+	fake := "\n    mOwnerUid=10387 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE\n    mParentWindow=" + parent
+	foreign := func(title string) string { // a foreign window entry whose title is title, repeated as dumpsys does
+		return "  Window #0 Window{badcafe u0 " + title + "}:\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" +
+			"    WindowStateAnimator{123 " + title + "}:\n"
+	}
+	cases := []struct{ name, windows, displays string }{
+		{"duplicate of the focused token", "  Window #0 Window{" + popupToken + " u0 " + popupTitle + "}:\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" + windows, displays},
+		{"duplicate of the parent token", windows + "  Window #99 " + parent + ":\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE\n", displays},
+		{"lines in a title", foreign("ForeignPopup}"+fake) + windows, "  mCurrentFocus=Window{badcafe u0 ForeignPopup}" + fake + "}\n"},
+		{"lines in a title ending like a header", foreign("ForeignPopup}:"+fake) + windows, "  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "}\n"},
+		{"second mParentWindow in the child", strings.Replace(windows, "    mParentWindow="+parent,
+			"    mParentWindow="+parent+"\n    mParentWindow="+parent, 1), displays},
+		{"second mOwnerUid in the child", strings.Replace(windows, popupOwnerLine, popupOwnerLine+"\n    "+popupOwnerLine, 1), displays},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, wire := range []bool{true, false} {
+				adb := NewADB("adb", popupLegacyRunner(c.windows, c.displays))
+				if wire {
+					adb = NewADB("adb", &fakeRunner{}, WithWireDialer(popupWireServer(c.windows, c.displays).dial))
+				}
+				app, win, err := CurrentFocus(context.Background(), adb, "S")
+				if err != nil || app == popupDemoPkg || app != win {
+					t.Fatalf("wire=%v: got %q %q %v, want the title as the app", wire, app, win, err)
+				}
+			}
+		})
+	}
+}
+
+func TestChildWindowOwnerRules(t *testing.T) {
+	windows := popupWindows(t)
+	if got := childWindowOwner(windows, popupToken, popupTitle); got != popupDemoPkg {
+		t.Fatalf("captured popup: %q", got)
+	}
+	for _, title := range []string{"", "Popup Window", "a/b", "x{y}", "PopupWindow:761eba4\n"} {
+		if plainWindowTitle(title) {
+			t.Errorf("plainWindowTitle(%q) = true", title)
+		}
+	}
+	bad := strings.ReplaceAll(windows, "dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.ParityActivity", "nodot/x.ParityActivity")
+	bad = strings.ReplaceAll(bad, "package=dev.pinsay.fahis.demo.nativeapp", "package=nodot")
+	if got := childWindowOwner(bad, popupToken, popupTitle); got != "" {
+		t.Fatalf("parent package without a dot: %q", got)
+	}
+}

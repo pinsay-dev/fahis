@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -233,10 +234,19 @@ func focusApp(title string) (appID, window string) {
 // is a "P/<activity>" window in the list, and the child declares package=P and runs under the parent's uid. An
 // overlay, a system window, a dialog of another app, or a child naming another package or uid gets "": the
 // foreground policy keeps refusing it.
+//
+// Window titles are chosen by apps and printed as they are, so a title may hold line breaks that look like dumpsys
+// lines. Hence: the focused title must be one plain token (plainWindowTitle), a token listed twice proves nothing,
+// and the child entry must hold exactly one mOwnerUid and one mParentWindow line and the parent exactly one
+// mOwnerUid line (the window manager prints each once; a second one is text from a title).
 func childWindowOwner(windows, token, title string) string {
+	if !plainWindowTitle(title) {
+		return ""
+	}
 	type win struct {
 		title, uid, pkg          string
 		parentToken, parentTitle string
+		owners, parents, seen    int
 	}
 	list := map[string]*win{}
 	var cur *win
@@ -245,14 +255,23 @@ func childWindowOwner(windows, token, title string) string {
 		switch {
 		case strings.HasPrefix(line, "Window #"):
 			cur = nil
-			if i := strings.Index(line, "Window{"); i >= 0 {
-				if tok, t, ok := parseWindowRef(line[i:]); ok {
-					cur = &win{title: t}
-					list[tok] = cur
-				}
+			i := strings.Index(line, "Window{")
+			if i < 0 || !strings.HasSuffix(line, "}:") {
+				continue
 			}
+			tok, t, ok := parseWindowRef(line[i:])
+			if !ok {
+				continue
+			}
+			if w := list[tok]; w != nil {
+				w.seen++ // listed twice: neither entry counts
+				continue
+			}
+			cur = &win{title: t, seen: 1}
+			list[tok] = cur
 		case cur == nil:
 		case strings.HasPrefix(line, "mOwnerUid="):
+			cur.owners++
 			for _, f := range strings.Fields(line) {
 				if v, ok := strings.CutPrefix(f, "mOwnerUid="); ok {
 					cur.uid = v
@@ -261,24 +280,43 @@ func childWindowOwner(windows, token, title string) string {
 				}
 			}
 		case strings.HasPrefix(line, "mParentWindow="):
+			cur.parents++
 			if tok, t, ok := parseWindowRef(strings.TrimPrefix(line, "mParentWindow=")); ok {
 				cur.parentToken, cur.parentTitle = tok, t
 			}
 		}
 	}
 	child := list[token]
-	if child == nil || child.title != title || child.parentToken == "" {
+	if child == nil || child.seen != 1 || child.title != title || child.owners != 1 || child.parents != 1 || child.parentToken == "" {
 		return ""
 	}
 	parent := list[child.parentToken]
-	if parent == nil || parent.title != child.parentTitle {
+	if parent == nil || parent.seen != 1 || parent.title != child.parentTitle || parent.owners != 1 {
 		return ""
 	}
 	pkg, _, ok := strings.Cut(parent.title, "/")
-	if !ok || pkg == "" || child.pkg != pkg || parent.pkg != pkg || child.uid == "" || child.uid != parent.uid {
+	if !ok || !packageNameRE.MatchString(pkg) || child.pkg != pkg || parent.pkg != pkg || child.uid == "" || child.uid != parent.uid {
 		return ""
 	}
 	return pkg
+}
+
+// packageNameRE is an Android application id: two or more dot-separated segments, each a letter then letters,
+// digits or underscores.
+var packageNameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+
+// plainWindowTitle reports whether a focused window title is one token of letters, digits and "._:$-" (as
+// "PopupWindow:761eba4"): no spaces, line breaks, braces or slashes.
+func plainWindowTitle(t string) bool {
+	if t == "" {
+		return false
+	}
+	for _, r := range t {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._:$-", r)) {
+			return false
+		}
+	}
+	return true
 }
 
 // deviceLocale reads persist.sys.locale, else ro.product.locale, once per Driver.
