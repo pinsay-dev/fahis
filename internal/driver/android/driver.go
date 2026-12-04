@@ -413,7 +413,10 @@ var dpadKeyCodes = map[string]int{
 	"SEARCH": 84, // KEYCODE_SEARCH
 }
 
-const keyCodeMoveEnd = 123 // KEYCODE_MOVE_END
+const (
+	keyCodeMoveEnd = 123    // KEYCODE_MOVE_END
+	metaCtrlOn     = 0x1000 // META_CTRL_ON
+)
 
 func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
 	code, ok := dpadKeyCodes[a.Key]
@@ -674,19 +677,52 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 	if a.Chars <= 0 {
 		return finish(d.cfg.UIA2.Clear(ctx, handle), true)
 	}
-	// Tap the field's centre for IME focus, jump to the end of the text, then delete backwards.
-	if err := d.cfg.UIA2.Actions(ctx, w3cTapAction(a.Point[0], a.Point[1])); err != nil {
+	// T330: a plain MOVE_END moves to the visual right edge of the line, which in right-to-left text is the
+	// logical start, so the DELs that followed deleted nothing (seen live: Arabic text, "confirmed", no effect).
+	// Ctrl+MOVE_END goes to the end of the text in either direction (live: P2 of the T330 diagnosis).
+	//
+	// The field must hold input focus. A focused field is left alone (a tap on it opens the cursor handle's popup
+	// window, which then fails the next action's foreground-app policy check); otherwise it is clicked and focus
+	// is proven.
+	if _, err := d.focusEditor(ctx, handle); err != nil {
 		return finish(err, true)
 	}
-	if err := d.cfg.UIA2.PressKeyCode(ctx, keyCodeMoveEnd); err != nil {
-		return finish(err, false)
+	// A protected field is never read (SPEC 13.2), so its delete cannot be verified and keeps the earlier
+	// behaviour: confirmed once the keys were sent.
+	protected := a.Secret
+	if !protected {
+		if pw, err := d.cfg.UIA2.Attribute(ctx, handle, "password"); err != nil {
+			return finish(err, true)
+		} else if pw == "true" {
+			protected = true
+		}
+	}
+	var pre string
+	if !protected {
+		var err error
+		if pre, err = d.readPre(ctx, handle); err != nil {
+			return finish(err, true)
+		}
+	}
+	if err := d.cfg.UIA2.PressKeyCodeMeta(ctx, keyCodeMoveEnd, metaCtrlOn); err != nil {
+		return finish(err, true)
 	}
 	for range a.Chars {
 		if err := d.cfg.UIA2.PressKeyCode(ctx, dpadKeyCodes["DEL"]); err != nil {
 			return finish(err, false)
 		}
 	}
-	return finish(nil, false)
+	if protected || pre == "" {
+		return finish(nil, false)
+	}
+	// Never "confirmed" when nothing was deleted: the field must read shorter than before.
+	n := len(utf16.Encode([]rune(pre)))
+	got, readErr := d.readBack(ctx, handle, func(s string) bool { return len(utf16.Encode([]rune(s))) < n })
+	if readErr == nil && len(utf16.Encode([]rune(got))) < n {
+		return finish(nil, false)
+	}
+	res, err := verifyFailed(readErr, "", false, dispatchedAt, "erase_text did not shorten the field")
+	return res, err
 }
 
 const mediaDir = "/sdcard/Pictures/Fahis"

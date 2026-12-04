@@ -546,6 +546,21 @@ func (c *UIA2) PressKeyCode(ctx context.Context, code int) error {
 	return err
 }
 
+// PressKeyCodeMeta sends an Android keycode with a meta state (for example META_CTRL_ON) in the same press.
+func (c *UIA2) PressKeyCodeMeta(ctx context.Context, code, metaState int) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/appium/device/press_keycode", sid)
+	body := map[string]any{
+		"keycode":   code,
+		"metastate": metaState,
+	}
+	_, err = c.do(ctx, http.MethodPost, path, body, true, uia2MaxResponseBytes)
+	return err
+}
+
 // Screenshot captures a PNG screenshot (GET /session/{sid}/screenshot).
 func (c *UIA2) Screenshot(ctx context.Context) ([]byte, error) {
 	sid, err := c.requireSession()

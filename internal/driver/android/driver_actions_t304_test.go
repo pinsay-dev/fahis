@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -115,26 +116,60 @@ func TestExecPressKeyCodes(t *testing.T) {
 	}
 }
 
-func newEraseServer(t *testing.T, log *[]string) *UIA2 {
-	var mu sync.Mutex
+// eraseField is a fake UIA2 text field for erase_text: DEL removes the last rune only when the cursor was moved to
+// the end by Ctrl+MOVE_END (a plain MOVE_END leaves it at the logical start, as in right-to-left text).
+type eraseField struct {
+	mu        sync.Mutex
+	log       []string
+	text      string
+	focused   bool
+	password  bool
+	deletes   bool // DEL really edits the text
+	metaOnEnd bool // the cursor is at the end
+}
+
+func (f *eraseField) server(t *testing.T) *UIA2 {
 	uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/attribute/class"):
 			writeUIA2JSON(w, "android.widget.EditText")
-		case strings.HasSuffix(r.URL.Path, "/element/el-1/clear"):
-			*log = append(*log, "clear")
+		case strings.HasSuffix(r.URL.Path, "/attribute/focused"):
+			writeUIA2JSON(w, map[bool]string{true: "true", false: "false"}[f.focused])
+		case strings.HasSuffix(r.URL.Path, "/attribute/password"):
+			f.log = append(f.log, "password?")
+			writeUIA2JSON(w, map[bool]string{true: "true", false: "false"}[f.password])
+		case strings.HasSuffix(r.URL.Path, "/attribute/showing-hint"):
+			writeUIA2JSON(w, "false")
+		case strings.HasSuffix(r.URL.Path, "/element/el-1/text"):
+			f.log = append(f.log, "read")
+			writeUIA2JSON(w, f.text)
+		case strings.HasSuffix(r.URL.Path, "/element/el-1/click"):
+			f.log = append(f.log, "click")
+			f.focused = true
 			writeUIA2JSON(w, nil)
-		case strings.HasSuffix(r.URL.Path, "/actions"):
-			*log = append(*log, "tap")
+		case strings.HasSuffix(r.URL.Path, "/element/el-1/clear"):
+			f.log = append(f.log, "clear")
 			writeUIA2JSON(w, nil)
 		case strings.HasSuffix(r.URL.Path, "/appium/device/press_keycode"):
 			var body struct {
-				Keycode int `json:"keycode"`
+				Keycode   int `json:"keycode"`
+				MetaState int `json:"metastate"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
-			*log = append(*log, "key"+itoa(body.Keycode))
+			entry := "key" + itoa(body.Keycode)
+			if body.MetaState != 0 {
+				entry += "+meta" + itoa(body.MetaState)
+			}
+			f.log = append(f.log, entry)
+			if body.Keycode == 123 && body.MetaState == metaCtrlOn {
+				f.metaOnEnd = true
+			}
+			if body.Keycode == 67 && f.deletes && f.metaOnEnd && f.text != "" {
+				rs := []rune(f.text)
+				f.text = string(rs[:len(rs)-1])
+			}
 			writeUIA2JSON(w, nil)
 		default:
 			http.NotFound(w, r)
@@ -146,24 +181,84 @@ func newEraseServer(t *testing.T, log *[]string) *UIA2 {
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 func TestExecEraseText(t *testing.T) {
+	erase := func(f *eraseField, chars int, secret bool) (driver.ActionResult, error) {
+		d := New(Config{ADB: NewADB("adb", &driverFakeRunner{}), Serial: "s", UIA2: f.server(t)})
+		return d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-1", Chars: chars, Secret: secret})
+	}
 	t.Run("without chars clears the element", func(t *testing.T) {
-		var log []string
-		d := New(Config{ADB: NewADB("adb", &driverFakeRunner{}), Serial: "s", UIA2: newEraseServer(t, &log)})
-		if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-1"}); err != nil {
+		f := &eraseField{text: "abc", focused: true}
+		if _, err := erase(f, 0, false); err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"clear"}; !reflect.DeepEqual(log, want) {
-			t.Fatalf("log = %v, want %v", log, want)
+		if want := []string{"clear"}; !reflect.DeepEqual(f.log, want) {
+			t.Fatalf("log = %v, want %v", f.log, want)
 		}
 	})
-	t.Run("with chars taps, moves to the end, deletes", func(t *testing.T) {
-		var log []string
-		d := New(Config{ADB: NewADB("adb", &driverFakeRunner{}), Serial: "s", UIA2: newEraseServer(t, &log)})
-		if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-1", Chars: 3, Point: [2]int{10, 20}}); err != nil {
+	t.Run("with chars moves to the logical end with Ctrl and deletes", func(t *testing.T) {
+		f := &eraseField{text: "مرحبا بالعالم", focused: true, deletes: true}
+		res, err := erase(f, 3, false)
+		if err != nil || res.Outcome != driver.OutcomeConfirmed {
+			t.Fatalf("res = %+v err = %v", res, err)
+		}
+		want := []string{"password?", "read", "key123+meta4096", "key67", "key67", "key67", "read"}
+		if !reflect.DeepEqual(f.log, want) {
+			t.Fatalf("log = %v, want %v", f.log, want)
+		}
+		if f.text != "مرحبا بالع" {
+			t.Fatalf("text = %q", f.text)
+		}
+	})
+	t.Run("an unfocused field is clicked first, a focused one is not", func(t *testing.T) {
+		f := &eraseField{text: "abc", deletes: true}
+		if _, err := erase(f, 1, false); err != nil {
 			t.Fatal(err)
 		}
-		if want := []string{"tap", "key123", "key67", "key67", "key67"}; !reflect.DeepEqual(log, want) {
-			t.Fatalf("log = %v, want %v", log, want)
+		if f.log[0] != "click" {
+			t.Fatalf("log = %v, want a click first", f.log)
+		}
+		g := &eraseField{text: "abc", focused: true, deletes: true}
+		if _, err := erase(g, 1, false); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range g.log {
+			if e == "click" {
+				t.Fatalf("a focused field was clicked: %v", g.log)
+			}
+		}
+	})
+	t.Run("a delete that changed nothing is never confirmed", func(t *testing.T) {
+		old := fillReadBackWait
+		fillReadBackWait = 50 * time.Millisecond
+		defer func() { fillReadBackWait = old }()
+		f := &eraseField{text: "abc", focused: true} // DEL does nothing
+		res, err := erase(f, 2, false)
+		if err == nil || res.Outcome == driver.OutcomeConfirmed {
+			t.Fatalf("res = %+v err = %v, want a non-confirmed outcome and an error", res, err)
+		}
+		if res.Outcome != driver.OutcomeFailed || errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
+			t.Fatalf("outcome = %q code = %v", res.Outcome, errcode.CodeOf(err))
+		}
+	})
+	t.Run("an empty field has nothing to delete and stays confirmed", func(t *testing.T) {
+		f := &eraseField{focused: true, deletes: true}
+		if res, err := erase(f, 2, false); err != nil || res.Outcome != driver.OutcomeConfirmed {
+			t.Fatalf("res = %+v err = %v", res, err)
+		}
+	})
+	t.Run("a protected field is never read", func(t *testing.T) {
+		for name, f := range map[string]*eraseField{
+			"password attribute": {text: "secret", focused: true, password: true},
+			"secret action":      {text: "secret", focused: true},
+		} {
+			res, err := erase(f, 2, name == "secret action")
+			if err != nil || res.Outcome != driver.OutcomeConfirmed {
+				t.Fatalf("%s: res = %+v err = %v", name, res, err)
+			}
+			for _, e := range f.log {
+				if e == "read" {
+					t.Fatalf("%s: protected field was read: %v", name, f.log)
+				}
+			}
 		}
 	})
 }
