@@ -84,6 +84,14 @@ public class NegativeActivity extends Activity {
             }
         });
 
+        final TextView onTopResult = (TextView) findViewById(R.id.on_top_result);
+        findViewById(R.id.on_top).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onTopResult.setVisibility(View.VISIBLE);
+            }
+        });
+
         findViewById(R.id.go_list).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

@@ -76,15 +76,43 @@
             android:id="@+id/covered"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:stateListAnimator="@null"
+            android:elevation="0dp"
             android:text="مخفي" />
         <View
             android:id="@+id/cover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="#FF445566"
+            android:elevation="16dp"
             android:clickable="true"
             android:contentDescription="غطاء" />
     </FrameLayout>
+    <FrameLayout
+        android:id="@+id/stack2"
+        android:layout_width="match_parent"
+        android:layout_height="48dp">
+        <Button
+            android:id="@+id/on_top"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:stateListAnimator="@null"
+            android:elevation="16dp"
+            android:text="فوق" />
+        <View
+            android:id="@+id/under"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF778899"
+            android:clickable="true"
+            android:contentDescription="تحت" />
+    </FrameLayout>
+    <TextView
+        android:id="@+id/on_top_result"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="تم"
+        android:visibility="gone" />
     <Button
         android:id="@+id/go_list"
         android:layout_width="match_parent"

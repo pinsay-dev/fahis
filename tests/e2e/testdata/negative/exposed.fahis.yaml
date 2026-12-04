@@ -1,0 +1,34 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+defaults:
+  actionTimeoutMs: 3000
+setup:
+  reset: none
+  launch: false
+name: Negative control exposed
+steps:
+  - id: open
+    open_link:
+      url: "fahisdemo://negative"
+  - id: shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: login}
+  - id: tap-on-top
+    tap:
+      target:
+        selector: {accessibilityId: on_top}
+  - id: check
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: on_top_result}
+        expected: "تم"
+finally:
+  - id: stop
+    terminate:
+      appId: $app

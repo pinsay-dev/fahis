@@ -236,7 +236,7 @@ func TestNegativeAndroid(t *testing.T) {
 		})
 	}
 
-	for _, f := range []string{"error-empty-email", "error-wrong-password", "greeting-ar"} {
+	for _, f := range []string{"error-empty-email", "error-wrong-password", "greeting-ar", "exposed"} {
 		f := f
 		t.Run(f, func(t *testing.T) {
 			tr, _ := e.run(t, f+".fahis.yaml")
