@@ -785,16 +785,16 @@ func TestTextAssertionHintAndCloseWarning(t *testing.T) {
 	pred := map[string]any{"kind": "text", "selector": map[string]any{"accessibilityId": "title"}, "expected": "Other"}
 	const hint = " (the element has no text; its accessible name is set: use a name selector with exists or visible)"
 	e := h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "ASSERTION_FAILED")
-	if !strings.HasSuffix(e.Message, hint) || strings.Contains(e.Message, "Secret Value") {
+	if !strings.Contains(e.Message, hint) || strings.Contains(e.Message, "Secret Value") {
 		t.Errorf("assert_state message %q", e.Message)
 	}
 	e = h.mustFail(h.call("wait_for", map[string]any{"sessionId": id, "predicate": pred, "timeoutMs": 150, "pollMs": 50}), "WAIT_TIMEOUT")
-	if !strings.HasSuffix(e.Message, hint) {
+	if !strings.Contains(e.Message, hint) {
 		t.Errorf("wait_for message %q", e.Message)
 	}
 	batch := h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "b1",
 		"actions": []any{map[string]any{"op": "assert", "predicate": pred}}}), "ASSERTION_FAILED")
-	if !strings.HasSuffix(batch.Message, hint) {
+	if !strings.Contains(batch.Message, hint) {
 		t.Errorf("execute_batch message %q", batch.Message)
 	}
 

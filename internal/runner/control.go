@@ -60,6 +60,14 @@ func preflightCaps(s testspec.Step) []driver.CapabilityName {
 	return capabilitiesOf(s)
 }
 
+// usesDigits reports whether the step itself (not its children) evaluates a digits predicate.
+func usesDigits(s testspec.Step) bool {
+	if s.Block != nil {
+		return s.Block.While != nil && s.Block.While.Kind == assertion.KindDigits
+	}
+	return s.Action.Predicate != nil && s.Action.Predicate.Kind == assertion.KindDigits
+}
+
 // opOf is the op recorded for a step: the action's, the block kind or copy_text.
 func opOf(s testspec.Step) string {
 	switch {

@@ -934,6 +934,11 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	var unsupported *StepResult
 	walkSteps(steps, "", func(ref stepRef) bool {
 		s := ref.step
+		if op.Session == nil && usesDigits(s) {
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+				Message: "step " + ref.id + ": digits needs a local session: worker observations do not carry element parents, packages or scroll-indicator marks"}
+			return false
+		}
 		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
