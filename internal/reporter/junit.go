@@ -39,6 +39,7 @@ type junitCase struct {
 	Error      *junitProblem `xml:"error,omitempty"`
 	Skipped    *junitSkipped `xml:"skipped,omitempty"`
 	Properties junitProps    `xml:"properties"`
+	SystemOut  string        `xml:"system-out,omitempty"`
 }
 
 type junitProblem struct {
@@ -162,19 +163,23 @@ func junitCaseOf(t Test) junitCase {
 	}
 	c.Properties = junitProps{Items: props}
 	code, msg := failingStep(t)
+	warns := warningText(t)
+	if t.Result == runner.Passed || t.Result == runner.Skipped {
+		c.SystemOut = warns
+	}
 	switch t.Result {
 	case runner.Failed:
 		if code == "" {
 			code = "FAILED"
 		}
-		c.Failure = &junitProblem{Type: code, Message: msg, Text: detail(t)}
+		c.Failure = &junitProblem{Type: code, Message: msg, Text: detail(t) + warns}
 	case runner.Flaky:
-		c.Failure = &junitProblem{Type: "FLAKY", Message: fmt.Sprintf("passed only after %d attempts: %s", len(t.Attempts), msg), Text: detail(t)}
+		c.Failure = &junitProblem{Type: "FLAKY", Message: fmt.Sprintf("passed only after %d attempts: %s", len(t.Attempts), msg), Text: detail(t) + warns}
 	case runner.InfrastructureError:
 		if code == "" {
 			code = "INFRASTRUCTURE_ERROR"
 		}
-		c.Error = &junitProblem{Type: code, Message: msg, Text: detail(t)}
+		c.Error = &junitProblem{Type: code, Message: msg, Text: detail(t) + warns}
 	case runner.Skipped:
 		m := "optional step unsupported"
 		if len(t.Attempts) == 0 {
@@ -199,6 +204,19 @@ func failingStep(t Test) (code, msg string) {
 		return a.ErrorCode, "attempt " + strconv.Itoa(a.Number) + " " + string(a.Result)
 	}
 	return "", ""
+}
+
+// warningText lists the warnings of every step of every attempt, one "warning: step <id>: <text>" line each.
+func warningText(t Test) string {
+	var b strings.Builder
+	for _, a := range t.Attempts {
+		for _, s := range a.Steps {
+			for _, w := range s.Warnings {
+				fmt.Fprintf(&b, "warning: step %s: %s\n", s.ID, w)
+			}
+		}
+	}
+	return b.String()
 }
 
 // detail lists every failed step of every attempt that did not pass.
