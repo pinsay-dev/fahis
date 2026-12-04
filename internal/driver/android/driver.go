@@ -41,6 +41,10 @@ type Driver struct {
 	cfg  Config
 	caps driver.Capabilities
 
+	mu       sync.Mutex
+	locale   string // cached device locale; cleared when the app under test is relaunched, stopped or cleared
+	localeOK bool
+
 	sdkMu sync.Mutex
 	sdk   int // ro.build.version.sdk, read once; 0 until then
 }
@@ -117,15 +121,9 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 		return driver.RawObservation{}, err
 	}
 
-	locale, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "persist.sys.locale")
+	locale, err := d.deviceLocale(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
-	}
-	if locale == "" {
-		locale, err = d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.product.locale")
-		if err != nil {
-			return driver.RawObservation{}, err
-		}
 	}
 
 	// The declared size leaves out the system bars; an edge-to-edge window draws under them (F9).
@@ -160,7 +158,11 @@ func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err er
 
 // CurrentFocus reads the focused window of serial: its package and "<pkg>/<activity>" (both empty when none).
 func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
-	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	if !adb.hasWire() { // fake or custom runner: exactly the calls it always saw
+		return currentFocusLegacy(ctx, adb, serial)
+	}
+	// grep exits 1 on no match; "; true" turns that into empty output.
+	out, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F mCurrentFocus=; true")
 	if err != nil {
 		return "", "", err
 	}
@@ -168,12 +170,63 @@ func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window s
 		return appID, window, nil
 	}
 	// API 37 prints mCurrentFocus only in the displays section, not in "windows".
+	out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true")
+	if err != nil {
+		return "", "", err
+	}
+	appID, window = parseCurrentFocus(string(out))
+	return appID, window, nil
+}
+
+func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
+	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	if err != nil {
+		return "", "", err
+	}
+	if appID, window = parseCurrentFocus(string(out)); window != "" {
+		return appID, window, nil
+	}
 	out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays")
 	if err != nil {
 		return "", "", err
 	}
 	appID, window = parseCurrentFocus(string(out))
 	return appID, window, nil
+}
+
+// deviceLocale reads persist.sys.locale, else ro.product.locale, once per Driver.
+func (d *Driver) deviceLocale(ctx context.Context) (string, error) {
+	if !d.cfg.ADB.hasWire() { // fake or custom runner: exactly the calls it always saw
+		locale, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "persist.sys.locale")
+		if err == nil && locale == "" {
+			locale, err = d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.product.locale")
+		}
+		return locale, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.localeOK {
+		return d.locale, nil
+	}
+	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "getprop persist.sys.locale; getprop ro.product.locale")
+	if err != nil {
+		return "", err
+	}
+	locale := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			locale = line
+			break
+		}
+	}
+	d.locale, d.localeOK = locale, true
+	return locale, nil
+}
+
+func (d *Driver) clearLocale() {
+	d.mu.Lock()
+	d.locale, d.localeOK = "", false
+	d.mu.Unlock()
 }
 
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
@@ -393,6 +446,7 @@ func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
@@ -449,6 +503,7 @@ func refused(msg string) error {
 
 // clearAppData is the app-data reset of setup.reset clear_data: "pm clear <pkg>" must report Success.
 func (d *Driver) clearAppData(ctx context.Context, pkg string) error {
+	d.clearLocale()
 	out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "pm", "clear", pkg)
 	if err != nil {
 		return err
@@ -488,6 +543,7 @@ func (d *Driver) execOpenLink(ctx context.Context, a driver.ResolvedAction) (dri
 	if a.URL == "" {
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "open_link requires a url")
 	}
+	d.clearLocale()
 	dispatchedAt := time.Now().UTC()
 	line := "am start -W -a android.intent.action.VIEW -d " + shellQuote(a.URL) + " " + QuoteRemote(pkg)
 	out, err := d.cfg.ADB.ShellLine(ctx, d.cfg.Serial, line)
@@ -656,6 +712,7 @@ func (d *Driver) execAddMedia(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execTerminate(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
