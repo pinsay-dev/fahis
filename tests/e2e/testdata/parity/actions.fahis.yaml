@@ -94,6 +94,9 @@ steps:
   - id: media
     add_media:
       files: [media/one.png]
+  - id: stop-before-photos
+    terminate:
+      appId: $app
   - id: relaunch-photos
     launch:
       appId: $app
