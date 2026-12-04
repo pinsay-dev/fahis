@@ -1,0 +1,48 @@
+schemaVersion: 1
+name: "iOS parity: digits, negative (Latin digits found)"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: $app
+
+steps:
+  - id: open-parity
+    tap:
+      target:
+        selector:
+          accessibilityId: open_parity
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
+
+  - id: toggle-latin
+    tap:
+      target:
+        selector: {accessibilityId: toggle_latin}
+
+  - id: version-arabic-indic
+    assert:
+      predicate:
+        kind: digits
+        expected: arabic_indic
+        selector: {accessibilityId: version_text}
