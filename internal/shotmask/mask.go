@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"runtime"
 	"slices"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -44,6 +45,9 @@ const (
 
 // Mask blacks out the sensitive regions of img. before and after are the observations from right before and
 // right after the screenshot; anything short of two that agree on the screen context fails closed.
+// When nothing is sensitive it returns the input bytes unchanged, without decoding them. Otherwise it draws
+// on the decoded image itself for the common pixel formats (RGBA, NRGBA, Gray and their 16-bit forms) and on
+// an RGBA copy for the others.
 func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 	if !before.SameScreenContext(after) {
 		return nil, ErrMasking
@@ -59,17 +63,30 @@ func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 	if cfg.Width > maxShotSide || cfg.Height > maxShotSide || cfg.Width*cfg.Height > maxShotPixels {
 		return nil, errcode.New(errcode.ResourceLimit, "screenshot dimensions exceed the limit")
 	}
-	src, err := png.Decode(bytes.NewReader(img))
-	if err != nil {
-		return nil, ErrMasking
-	}
 	vw, vh := after.Viewport.Width, after.Viewport.Height
 	if vw <= 0 || vh <= 0 {
 		return nil, ErrMasking
 	}
-	rgba := image.NewRGBA(src.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
-	b := rgba.Bounds()
+	if len(regions) == 0 {
+		// nothing to black out: the device's PNG as it is, no decode
+		return img, nil
+	}
+	// the failure path runs once per failed test: free the run's garbage so the decode reuses that memory
+	runtime.GC()
+	src, err := png.Decode(bytes.NewReader(img))
+	if err != nil {
+		return nil, ErrMasking
+	}
+	var dst draw.Image
+	switch src.(type) {
+	case *image.RGBA, *image.NRGBA, *image.RGBA64, *image.NRGBA64, *image.Gray, *image.Gray16:
+		dst = src.(draw.Image)
+	default: // paletted and others: black may not be a palette entry, so draw on an RGBA copy as before
+		rgba := image.NewRGBA(src.Bounds())
+		draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
+		dst = rgba
+	}
+	b := dst.Bounds()
 	sx, sy := float64(b.Dx())/float64(vw), float64(b.Dy())/float64(vh)
 	for _, r := range regions {
 		x0 := b.Min.X + int(float64(r[0])*sx)
@@ -80,10 +97,11 @@ func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 		if rect.Empty() {
 			continue
 		}
-		draw.Draw(rgba, rect, image.NewUniform(color.Black), image.Point{}, draw.Src)
+		draw.Draw(dst, rect, image.NewUniform(color.Black), image.Point{}, draw.Src)
 	}
 	var out bytes.Buffer
-	if err := png.Encode(&out, rgba); err != nil {
+	out.Grow(len(img))
+	if err := png.Encode(&out, dst); err != nil {
 		return nil, ErrMasking
 	}
 	return out.Bytes(), nil
