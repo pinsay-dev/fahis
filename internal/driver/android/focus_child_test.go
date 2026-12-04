@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -185,16 +186,28 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" +
 			"    WindowStateAnimator{123 " + title + "}:\n"
 	}
+	multiline := "ForeignPopup}:" + fake + "\n  Window #77 Window{abc999 u0 Decoy}:" // the reviewer's title T
 	cases := []struct{ name, windows, displays string }{
 		{"duplicate of the focused token", "  Window #0 Window{" + popupToken + " u0 " + popupTitle + "}:\n" +
-			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" + windows, displays},
-		{"duplicate of the parent token", windows + "  Window #99 " + parent + ":\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" + renumber(windows, 1), displays},
+		{"duplicate of the parent token", windows + "\n  Window #16 " + parent + ":\n" +
 			"    mOwnerUid=10999 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE\n", displays},
-		{"lines in a title", foreign("ForeignPopup}"+fake) + windows, "  mCurrentFocus=Window{badcafe u0 ForeignPopup}" + fake + "}\n"},
-		{"lines in a title ending like a header", foreign("ForeignPopup}:"+fake) + windows, "  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "}\n"},
+		{"lines in a title", foreign("ForeignPopup}"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}" + fake + "}\n"},
+		{"lines in a title ending like a header", foreign("ForeignPopup}:"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "}\n"},
 		{"second mParentWindow in the child", strings.Replace(windows, "    mParentWindow="+parent,
 			"    mParentWindow="+parent+"\n    mParentWindow="+parent, 1), displays},
 		{"second mOwnerUid in the child", strings.Replace(windows, popupOwnerLine, popupOwnerLine+"\n    "+popupOwnerLine, 1), displays},
+		// Second review (REVIEW-feature-gpt.md): titles cut at a space or a brace, two uids on one owner line, and a
+		// multi-line title that ends its own entry with a made-up one.
+		{"title with a space", strings.ReplaceAll(windows, popupTitle, "Odd "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd "+popupTitle)},
+		{"title with a brace", strings.ReplaceAll(windows, popupTitle, popupTitle+"}suffix"), strings.ReplaceAll(displays, popupTitle, popupTitle+"}suffix")},
+		{"focus and entry titles differ", strings.ReplaceAll(windows, popupTitle, "Entry "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Focus "+popupTitle)},
+		{"two uids on the owner line", strings.Replace(windows, popupOwnerLine,
+			"mOwnerUid=10999 showForAllUsers=false package=com.other.app mOwnerUid=10387 package=dev.pinsay.fahis.demo.nativeapp appop=NONE", 1), displays},
+		{"lines in a title with a made-up entry", foreign(multiline) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 " + multiline + "}\n"},
+		{"made-up entry numbered in sequence", foreign("ForeignPopup}:"+fake+"\n  Window #1 Window{abc999 u0 Decoy}:") + renumber(windows, 1),
+			"  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "\n  Window #1 Window{abc999 u0 Decoy}:}\n"},
+		{"text after the focus reference", windows, strings.Replace(displays, popupTitle+"}", popupTitle+"}x", 1)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -210,6 +223,21 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 			}
 		})
 	}
+}
+
+// renumber shifts every "  Window #N " entry of windows by d, as the list reads with d more entries before it.
+func renumber(windows string, d int) string {
+	lines := strings.Split(windows, "\n")
+	for i, l := range lines {
+		if rest, ok := strings.CutPrefix(l, "  Window #"); ok {
+			num, tail, _ := strings.Cut(rest, " ")
+			n, err := strconv.Atoi(num)
+			if err == nil {
+				lines[i] = "  Window #" + strconv.Itoa(n+d) + " " + tail
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func TestChildWindowOwnerRules(t *testing.T) {
