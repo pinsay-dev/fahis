@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## 0.1.4 (unreleased)
+## 0.1.4 (2026-12-05)
 
 ### Added
 - `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
