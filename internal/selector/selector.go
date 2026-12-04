@@ -3,25 +3,22 @@ package selector
 
 import (
 	"fmt"
+	"regexp"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
-// TextMatch matches a text or name field under a Fahis matching profile.
-type TextMatch struct {
-	Value string         `json:"value"`
-	Match arabic.Profile `json:"match,omitempty"`
-}
-
 // Atom holds the identity and role constraints of a selector or a nonrecursive ancestor selector.
 type Atom struct {
-	ResourceID      string     `json:"resourceId,omitempty"`
-	AccessibilityID string     `json:"accessibilityId,omitempty"`
-	Role            string     `json:"role,omitempty"`
-	Text            *TextMatch `json:"text,omitempty"`
-	Name            *TextMatch `json:"name,omitempty"`
+	ResourceID           string     `json:"resourceId,omitempty"`
+	ResourceIDRegex      string     `json:"resourceIdRegex,omitempty"`
+	AccessibilityID      string     `json:"accessibilityId,omitempty"`
+	AccessibilityIDRegex string     `json:"accessibilityIdRegex,omitempty"`
+	Role                 string     `json:"role,omitempty"`
+	Text                 *TextMatch `json:"text,omitempty"`
+	Name                 *TextMatch `json:"name,omitempty"`
 }
 
 // State constrains boolean element state fields.
@@ -60,19 +57,37 @@ func (s Selector) Validate() error {
 }
 
 func validateAtom(a Atom, label string) error {
-	if a.ResourceID == "" && a.AccessibilityID == "" && a.Role == "" && a.Text == nil && a.Name == nil {
+	if a.ResourceID == "" && a.ResourceIDRegex == "" && a.AccessibilityID == "" && a.AccessibilityIDRegex == "" &&
+		a.Role == "" && a.Text == nil && a.Name == nil {
 		return errcode.New(errcode.InvalidInput, label+" must set at least one of resourceId, accessibilityId, role, text, name")
+	}
+	if a.ResourceID != "" && a.ResourceIDRegex != "" {
+		return errcode.New(errcode.InvalidInput, label+" must not set both resourceId and resourceIdRegex")
+	}
+	if a.AccessibilityID != "" && a.AccessibilityIDRegex != "" {
+		return errcode.New(errcode.InvalidInput, label+" must not set both accessibilityId and accessibilityIdRegex")
+	}
+	for name, pat := range map[string]string{"resourceIdRegex": a.ResourceIDRegex, "accessibilityIdRegex": a.AccessibilityIDRegex} {
+		if pat == "" {
+			continue
+		}
+		if l := len(pat); l > maxRegexBytes {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s %s must be 1 to 1024 bytes", label, name))
+		}
+		if _, err := regexp.Compile("^(?:" + pat + ")$"); err != nil {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s %s: invalid regex: %v", label, name, err))
+		}
 	}
 	if a.Role != "" && !distiller.Role(a.Role).Valid() {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s has unknown role: %s", label, a.Role))
 	}
 	if a.Text != nil {
-		if _, err := arabic.ParseProfile(string(a.Text.Match)); err != nil {
+		if err := a.Text.Validate(); err != nil {
 			return err
 		}
 	}
 	if a.Name != nil {
-		if _, err := arabic.ParseProfile(string(a.Name.Match)); err != nil {
+		if err := a.Name.Validate(); err != nil {
 			return err
 		}
 	}
@@ -129,16 +144,26 @@ func matchAtom(a Atom, el distiller.Element) bool {
 	if a.ResourceID != "" && el.ResourceID != a.ResourceID {
 		return false
 	}
+	if a.ResourceIDRegex != "" {
+		if re := cachedRegexp("id\x00"+a.ResourceIDRegex, a.ResourceIDRegex); re == nil || !re.MatchString(el.ResourceID) {
+			return false
+		}
+	}
 	if a.AccessibilityID != "" && el.AccessibilityID != a.AccessibilityID {
 		return false
+	}
+	if a.AccessibilityIDRegex != "" {
+		if re := cachedRegexp("id\x00"+a.AccessibilityIDRegex, a.AccessibilityIDRegex); re == nil || !re.MatchString(el.AccessibilityID) {
+			return false
+		}
 	}
 	if a.Role != "" && string(el.Role) != a.Role {
 		return false
 	}
-	if a.Text != nil && !arabic.Equal(matchProfile(a.Text.Match), a.Text.Value, elementText(el)) {
+	if a.Text != nil && !a.Text.Matches(elementText(el)) {
 		return false
 	}
-	if a.Name != nil && !arabic.Equal(matchProfile(a.Name.Match), a.Name.Value, elementName(el)) {
+	if a.Name != nil && !a.Name.Matches(elementName(el)) {
 		return false
 	}
 	return true
@@ -179,7 +204,7 @@ func matchesWithin(a Atom, idx int, els []distiller.Element) bool {
 
 func matchProfile(p arabic.Profile) arabic.Profile {
 	if p == "" {
-		return arabic.Exact
+		return arabic.Default
 	}
 	return p
 }

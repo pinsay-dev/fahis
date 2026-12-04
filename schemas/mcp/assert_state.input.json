@@ -319,7 +319,13 @@
     "Check": {
       "additionalProperties": false,
       "properties": {
+        "detail": {
+          "type": "string"
+        },
         "kind": {
+          "type": "string"
+        },
+        "match": {
           "type": "string"
         },
         "message": {
@@ -565,6 +571,7 @@
     },
     "Match": {
       "enum": [
+        "ar",
         "exact",
         "nfc",
         "ar-search",
@@ -776,6 +783,9 @@
             "match": {
               "$ref": "#/$defs/Match"
             },
+            "negate": {
+              "type": "boolean"
+            },
             "selector": {
               "$ref": "#/$defs/Selector"
             }
@@ -784,6 +794,61 @@
             "kind",
             "selector",
             "expected"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "contains": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "kind": {
+              "const": "text"
+            },
+            "match": {
+              "$ref": "#/$defs/Match"
+            },
+            "negate": {
+              "type": "boolean"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "contains"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "match": {
+              "$ref": "#/$defs/Match"
+            },
+            "negate": {
+              "type": "boolean"
+            },
+            "regex": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "regex"
           ],
           "type": "object"
         },
@@ -965,7 +1030,17 @@
         },
         {
           "required": [
+            "resourceIdRegex"
+          ]
+        },
+        {
+          "required": [
             "accessibilityId"
+          ]
+        },
+        {
+          "required": [
+            "accessibilityIdRegex"
           ]
         },
         {
@@ -989,10 +1064,20 @@
           "minLength": 1,
           "type": "string"
         },
+        "accessibilityIdRegex": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
         "name": {
           "$ref": "#/$defs/TextMatch"
         },
         "resourceId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "resourceIdRegex": {
+          "maxLength": 1024,
           "minLength": 1,
           "type": "string"
         },
@@ -1039,10 +1124,20 @@
           "minLength": 1,
           "type": "string"
         },
+        "accessibilityIdRegex": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
         "name": {
           "$ref": "#/$defs/TextMatch"
         },
         "resourceId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "resourceIdRegex": {
+          "maxLength": 1024,
           "minLength": 1,
           "type": "string"
         },
@@ -1186,18 +1281,41 @@
     },
     "TextMatch": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "contains"
+          ]
+        },
+        {
+          "required": [
+            "regex"
+          ]
+        }
+      ],
       "properties": {
+        "contains": {
+          "minLength": 1,
+          "type": "string"
+        },
         "match": {
           "$ref": "#/$defs/Match"
+        },
+        "regex": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
         },
         "value": {
           "maxLength": 65536,
           "type": "string"
         }
       },
-      "required": [
-        "value"
-      ],
       "type": "object"
     },
     "Viewport": {

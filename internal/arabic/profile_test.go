@@ -76,7 +76,8 @@ func TestParseProfile(t *testing.T) {
 		in   string
 		want Profile
 	}{
-		{"", Exact},
+		{"", AR},
+		{"ar", AR},
 		{"exact", Exact},
 		{"nfc", NFC},
 		{"ar-search", ARSearch},
@@ -120,5 +121,30 @@ func TestProfileLossy(t *testing.T) {
 		if got := tc.p.Lossy(); got != tc.want {
 			t.Errorf("(%q).Lossy() = %v, want %v", tc.p, got, tc.want)
 		}
+	}
+}
+
+func TestARProfile(t *testing.T) {
+	eq := []struct{ a, b string }{
+		{"الخطوة ١ من ٣", "الخطوه 1 من 3"},
+		{"كلاسيـك رايق", "كلاسيك رايق"},
+		{"إلغاء", "الغاء"},
+		{"مُسْتَخْدِم", "مستخدم"},
+		{"\u200fتبوك ٢٤°", "تبوك 24°"},
+		{"Photo AM", "Photo AM"},
+	}
+	for _, tc := range eq {
+		if !Equal(AR, tc.a, tc.b) {
+			t.Errorf("ar: %q != %q (%q vs %q)", tc.a, tc.b, Normalize(AR, tc.a), Normalize(AR, tc.b))
+		}
+	}
+	if Equal(AR, "می\u200cخواهم", "میخواهم") {
+		t.Error("ar must keep ZWNJ")
+	}
+	if got := NormalizeRegex(AR, "١٢"); got != "١٢" {
+		t.Errorf("NormalizeRegex(AR, ١٢) = %q", got)
+	}
+	if !AR.Lossy() {
+		t.Error("ar must be lossy")
 	}
 }

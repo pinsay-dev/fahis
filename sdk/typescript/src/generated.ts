@@ -8,7 +8,7 @@ export type Bounds = number[];
 
 export type Capabilities = { [key: string]: { reason?: string; status: "supported" | "limited" | "unsupported" } };
 
-export type Check = { kind: string; message: string; observed?: string | number | boolean | null; passed: boolean };
+export type Check = { detail?: string; kind: string; match?: string; message: string; observed?: string | number | boolean | null; passed: boolean };
 
 export type Diff = { reset: true; snapshot: Snapshot } | { added: Element[]; baseSnapshotId: Id; complete: true; metadata: Metadata; order: Id[]; removed: Id[]; reset: false; snapshotId: Id; unchangedRefs: { [key: string]: Id }; updated: { element: Element; key: Id }[] };
 
@@ -16,17 +16,17 @@ export type Element = { accessibilityId?: string; actions: ("tap" | "long_press"
 
 export type Id = string;
 
-export type Match = "exact" | "nfc" | "ar-search" | "ar-legacy";
+export type Match = "ar" | "exact" | "nfc" | "ar-search" | "ar-legacy";
 
 export type Metadata = { appId: string; capturedAt: string; context: "native" | "web"; layoutDirection: "ltr" | "rtl" | "unknown"; locale: string; platform: Platform; schemaVersion: 1; sequence: number; sessionId: Id; viewport: Viewport; warnings: string[] };
 
 export type Platform = "android" | "android-tv" | "ios" | "tvos" | "tizen" | "webos";
 
-export type Predicate = { kind: "exists"; selector: Selector } | { kind: "absent"; selector: Selector } | { kind: "visible"; selector: Selector } | { kind: "enabled"; selector: Selector } | { kind: "focused"; selector: Selector } | { kind: "no_bidi_controls"; selector: Selector } | { expected: number; kind: "count"; selector: Selector } | { expected: string; kind: "text"; match?: Match; selector: Selector } | { expected: "ltr" | "rtl"; kind: "layout_direction"; selector: Selector } | { kind: "within_bounds"; other: Selector; selector: Selector; tolerancePx?: number } | { kind: "relation"; other: Selector; relation: "left_of" | "right_of" | "above" | "below"; selector: Selector; tolerancePx?: number } | { direction: "ltr" | "rtl"; kind: "relation"; other: Selector; relation: "aligned_start"; selector: Selector; tolerancePx?: number } | { kind: "no_overflow"; selector: Selector; tolerancePx?: number } | { baseline: string; kind: "visual_match"; maxDiffRatio?: number; selector: Selector };
+export type Predicate = { kind: "exists"; selector: Selector } | { kind: "absent"; selector: Selector } | { kind: "visible"; selector: Selector } | { kind: "enabled"; selector: Selector } | { kind: "focused"; selector: Selector } | { kind: "no_bidi_controls"; selector: Selector } | { expected: number; kind: "count"; selector: Selector } | { expected: string; kind: "text"; match?: Match; negate?: boolean; selector: Selector } | { contains: string; kind: "text"; match?: Match; negate?: boolean; selector: Selector } | { kind: "text"; match?: Match; negate?: boolean; regex: string; selector: Selector } | { expected: "ltr" | "rtl"; kind: "layout_direction"; selector: Selector } | { kind: "within_bounds"; other: Selector; selector: Selector; tolerancePx?: number } | { kind: "relation"; other: Selector; relation: "left_of" | "right_of" | "above" | "below"; selector: Selector; tolerancePx?: number } | { direction: "ltr" | "rtl"; kind: "relation"; other: Selector; relation: "aligned_start"; selector: Selector; tolerancePx?: number } | { kind: "no_overflow"; selector: Selector; tolerancePx?: number } | { baseline: string; kind: "visual_match"; maxDiffRatio?: number; selector: Selector };
 
-export type Selector = { accessibilityId?: string; name?: TextMatch; resourceId?: string; role?: string; state?: { checked?: boolean; enabled?: boolean; focused?: boolean; selected?: boolean; visible?: boolean }; text?: TextMatch; within?: SelectorAtom };
+export type Selector = { accessibilityId?: string; accessibilityIdRegex?: string; name?: TextMatch; resourceId?: string; resourceIdRegex?: string; role?: string; state?: { checked?: boolean; enabled?: boolean; focused?: boolean; selected?: boolean; visible?: boolean }; text?: TextMatch; within?: SelectorAtom };
 
-export type SelectorAtom = { accessibilityId?: string; name?: TextMatch; resourceId?: string; role?: string; text?: TextMatch };
+export type SelectorAtom = { accessibilityId?: string; accessibilityIdRegex?: string; name?: TextMatch; resourceId?: string; resourceIdRegex?: string; role?: string; text?: TextMatch };
 
 export type Snapshot = SnapshotMetadata & { complete: boolean; elements: Element[]; nextCursor: string | null; snapshotId: Id };
 
@@ -34,7 +34,7 @@ export type SnapshotMetadata = { appId: string; capturedAt: string; context: "na
 
 export type Target = { ref: Id } | { selector: Selector };
 
-export type TextMatch = { match?: Match; value: string };
+export type TextMatch = { contains?: string; match?: Match; regex?: string; value?: string };
 
 export type Viewport = { height: number; insets: number[]; rotation: 0 | 90 | 180 | 270; unit: "px"; width: number };
 
@@ -94,7 +94,7 @@ export type TestFingerprint = { accessibilityId?: string; ancestors?: string[]; 
 export type TestName = string;
 export type TestPlatform = "android" | "android-tv" | "ios" | "tvos" | "tizen" | "webos";
 export type TestPredicate = { kind: "exists"; selector: TestSelector } | { kind: "absent"; selector: TestSelector } | { kind: "visible"; selector: TestSelector } | { kind: "enabled"; selector: TestSelector } | { kind: "focused"; selector: TestSelector } | { kind: "no_bidi_controls"; selector: TestSelector } | { expected: number; kind: "count"; selector: TestSelector } | { expected: string; kind: "text"; match?: TestProfile; selector: TestSelector } | { expected: "ltr" | "rtl"; kind: "layout_direction"; selector: TestSelector } | { kind: "within_bounds"; other: TestSelector; selector: TestSelector; tolerancePx?: number } | { kind: "relation"; other: TestSelector; relation: "left_of" | "right_of" | "above" | "below"; selector: TestSelector; tolerancePx?: number } | { direction: "ltr" | "rtl"; kind: "relation"; other: TestSelector; relation: "aligned_start"; selector: TestSelector; tolerancePx?: number } | { kind: "no_overflow"; selector: TestSelector; tolerancePx?: number } | { baseline: string; kind: "visual_match"; maxDiffRatio?: number; selector: TestSelector };
-export type TestProfile = "exact" | "nfc" | "ar-search" | "ar-legacy";
+export type TestProfile = "ar" | "exact" | "nfc" | "ar-search" | "ar-legacy";
 export type TestSelector = { accessibilityId?: string; name?: TestTextMatch; resourceId?: string; role?: string; state?: { checked?: boolean; enabled?: boolean; focused?: boolean; selected?: boolean; visible?: boolean }; text?: TestTextMatch; within?: TestAtom };
 export type TestStep = TestStepTap | TestStepLongPress | TestStepFill | TestStepSwipe | TestStepNavigate | TestStepPressDPad | TestStepLaunch | TestStepTerminate | TestStepWait | TestStepAssert;
 export type TestStepAssert = { assert: { predicate: TestPredicate }; description?: string; id: TestStepId; optional?: boolean; platforms?: TestStepPlatforms };

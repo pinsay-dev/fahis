@@ -136,6 +136,9 @@ type Predicate struct {
 	Kind         Kind               `json:"kind"`
 	Selector     selector.Selector  `json:"selector"`
 	Expected     *Expected          `json:"expected,omitempty"`
+	Contains     *string            `json:"contains,omitempty"`
+	Regex        *string            `json:"regex,omitempty"`
+	Negate       bool               `json:"negate,omitempty"`
 	Match        arabic.Profile     `json:"match,omitempty"`
 	Other        *selector.Selector `json:"other,omitempty"`
 	Relation     Relation           `json:"relation,omitempty"`
@@ -161,12 +164,15 @@ const (
 	fTolerancePx
 	fBaseline
 	fMaxDiffRatio
+	fContains
+	fRegex
+	fNegate
 )
 
 var memberBits = map[string]fieldSet{
 	"kind": fKind, "selector": fSelector, "expected": fExpected, "match": fMatch, "other": fOther,
 	"relation": fRelation, "direction": fDirection, "tolerancePx": fTolerancePx, "baseline": fBaseline,
-	"maxDiffRatio": fMaxDiffRatio,
+	"maxDiffRatio": fMaxDiffRatio, "contains": fContains, "regex": fRegex, "negate": fNegate,
 }
 
 // UnmarshalJSON decodes a predicate strictly: null members, unknown members, duplicates and case-confusable
@@ -195,7 +201,7 @@ func (p *Predicate) UnmarshalJSON(b []byte) error {
 
 // fields is the set of optional predicate members a kind allows or requires.
 type fields struct {
-	expected, match, other, relation, direction, tol, baseline, maxDiff bool
+	expected, match, other, relation, direction, tol, baseline, maxDiff, textModes bool
 }
 
 func invalid(k Kind, field, why string) error {
@@ -212,7 +218,7 @@ func (p Predicate) Normalize() (Predicate, error) {
 	case KindCount, KindLayoutDirection:
 		allow.expected = true
 	case KindText:
-		allow.expected, allow.match = true, true
+		allow.expected, allow.match, allow.textModes = true, true, true
 	case KindWithinBounds:
 		allow.other, allow.tol = true, true
 	case KindRelation:
@@ -236,6 +242,9 @@ func (p Predicate) Normalize() (Predicate, error) {
 		ok      bool
 	}{
 		{"expected", p.Expected != nil || p.present&fExpected != 0, allow.expected},
+		{"contains", p.Contains != nil || p.present&fContains != 0, allow.textModes},
+		{"regex", p.Regex != nil || p.present&fRegex != 0, allow.textModes},
+		{"negate", p.Negate || p.present&fNegate != 0, allow.textModes},
 		{"match", p.Match != "" || p.present&fMatch != 0, allow.match},
 		{"other", p.Other != nil || p.present&fOther != 0, allow.other},
 		{"relation", p.Relation != "" || p.present&fRelation != 0, allow.relation},
@@ -251,7 +260,30 @@ func (p Predicate) Normalize() (Predicate, error) {
 	}
 
 	out := p
-	if allow.expected {
+	if k == KindText {
+		n := 0
+		if p.Expected != nil {
+			n++
+		}
+		if p.Contains != nil {
+			n++
+		}
+		if p.Regex != nil {
+			n++
+		}
+		if n != 1 {
+			return Predicate{}, invalid(k, "expected", "exactly one of expected, contains, regex is required")
+		}
+		if p.Contains != nil && *p.Contains == "" {
+			return Predicate{}, invalid(k, "contains", "must not be empty")
+		}
+		if p.Regex != nil {
+			if l := len(*p.Regex); l < 1 || l > 1024 {
+				return Predicate{}, invalid(k, "regex", "must be 1 to 1024 bytes")
+			}
+		}
+	}
+	if allow.expected && !(k == KindText && p.Expected == nil) {
 		if p.Expected == nil {
 			return Predicate{}, invalid(k, "expected", "is required")
 		}
@@ -282,6 +314,11 @@ func (p Predicate) Normalize() (Predicate, error) {
 			return Predicate{}, invalid(k, "match", "is not a known profile")
 		}
 		out.Match = m
+		if p.Regex != nil {
+			if err := selector.RegexText(*p.Regex, m).Validate(); err != nil {
+				return Predicate{}, invalid(k, "regex", "is invalid: "+err.Error())
+			}
+		}
 	}
 	if allow.other {
 		if p.Other == nil {

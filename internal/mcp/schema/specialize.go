@@ -116,7 +116,9 @@ func predicateBranches(p map[string]any) []any {
 	}
 	out = append(out,
 		kind("count", []string{"expected"}, map[string]any{"expected": map[string]any{"type": "integer", "minimum": 0}}),
-		kind("text", []string{"expected"}, merge(pick(p, "match"), map[string]any{"expected": map[string]any{"type": "string"}})),
+		kind("text", []string{"expected"}, merge(pick(p, "match", "negate"), map[string]any{"expected": map[string]any{"type": "string"}})),
+		kind("text", []string{"contains"}, pick(p, "contains", "match", "negate")),
+		kind("text", []string{"regex"}, pick(p, "regex", "match", "negate")),
 		kind("layout_direction", []string{"expected"}, map[string]any{"expected": enumOf("ltr", "rtl")}),
 		kind("within_bounds", []string{"other"}, pick(p, "other", "tolerancePx")),
 	)

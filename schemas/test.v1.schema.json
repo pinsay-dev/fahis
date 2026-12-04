@@ -161,6 +161,7 @@
     },
     "profile": {
       "enum": [
+        "ar",
         "exact",
         "nfc",
         "ar-search",
