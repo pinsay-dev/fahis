@@ -250,10 +250,11 @@ func TestStartWDAPortInUse(t *testing.T) {
 	}
 
 	free := testPort(t)
-	if err := reservePort(free); err != nil {
+	fc, err := reservePort(free)
+	if err != nil {
 		t.Fatal("port was not free")
 	}
-	defer releasePort(free)
+	defer releasePort(free, fc)
 	_, err = StartWDA(t.Context(), b, driver.IOS, ownedUDID, free, filepath.Join(t.TempDir(), "wda.log"), time.Second)
 	wantCode(t, err, errcode.ResourceLimit)
 	if !errors.Is(err, ErrWDAPortTaken) {
@@ -554,7 +555,7 @@ func TestReservePortAcrossProcesses(t *testing.T) {
 		t.Fatalf("helper said %q, want claimed", line)
 	}
 
-	err = reservePort(port)
+	_, err = reservePort(port)
 	wantCode(t, err, errcode.ResourceLimit)
 	if !errors.Is(err, ErrWDAPortTaken) {
 		t.Fatalf("err = %v, want ErrWDAPortTaken", err)
@@ -574,10 +575,11 @@ func TestReservePortAcrossProcesses(t *testing.T) {
 	}
 
 	stop()
-	if err := reservePort(port); err != nil {
+	hc, err := reservePort(port)
+	if err != nil {
 		t.Fatalf("reservePort after the holder died: %v", err)
 	}
-	releasePort(port)
+	releasePort(port, hc)
 }
 
 func TestStartWDANeverTalksToAForeignListener(t *testing.T) {
@@ -634,4 +636,138 @@ func TestPortListenerNamesTheOtherSimulator(t *testing.T) {
 	if st, _, err := (WDABuild{Run: ownedRunner("127.0.0.1:8100", ownedUDID)}).portListener(t.Context(), 8100, ownedUDID); st != listenerOurs || err != nil {
 		t.Fatalf("ours: got %v, %v", st, err)
 	}
+}
+
+func fastReap(t *testing.T) {
+	t.Helper()
+	set := func(d time.Duration) time.Duration {
+		portMu.Lock()
+		defer portMu.Unlock()
+		old := claimReapInterval
+		claimReapInterval = d
+		return old
+	}
+	old := set(20 * time.Millisecond)
+	t.Cleanup(func() { set(old) })
+}
+
+func sleepGroup(t *testing.T) *exec.Cmd {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$", "--", "sleep")
+	cmd.Env = append(os.Environ(), "GO_WANT_HELPER_PROCESS=1")
+	if err := setProcessGroup(cmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// the owner reaps its child, as WDAProcess does; a zombie leader would keep the group "alive"
+	reaped := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(reaped)
+	}()
+	t.Cleanup(func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		<-reaped
+	})
+	return cmd
+}
+
+func waitUnreserved(t *testing.T, port int) {
+	t.Helper()
+	for end := time.Now().Add(3 * time.Second); portReserved(port); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the claim was never released after its group was gone")
+		}
+	}
+}
+
+func TestClaimReleasedWhenGroupGoneWithoutStop(t *testing.T) {
+	fastReap(t)
+	port := testPort(t)
+	cmd := sleepGroup(t)
+	c, err := reservePort(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimGroup(c, cmd.Process.Pid)
+	// stop the group the way another process's reclaim does
+	if err := StopProcessGroup(cmd.Process.Pid); err != nil {
+		t.Fatal(err)
+	}
+	waitUnreserved(t, port)
+	f, err := claimPort(port)
+	if err != nil || f == nil {
+		t.Fatalf("claimPort after the reap = %v, %v, want the lock free", f, err)
+	}
+	f.Close()
+}
+
+func TestLateReleaseKeepsTheSuccessorClaim(t *testing.T) {
+	port := testPort(t)
+	c1, err := reservePort(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	releasePort(port, c1)
+	c2, err := reservePort(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	releasePort(port, c1) // a late, stale release
+	if !portReserved(port) {
+		t.Fatal("a stale release closed the successor's claim")
+	}
+	if f, err := claimPort(port); err != nil || f != nil {
+		t.Fatalf("claimPort = %v, %v, want nil (still held)", f, err)
+	}
+	releasePort(port, c2)
+	if portReserved(port) {
+		t.Fatal("releasing the successor's own claim kept the port")
+	}
+
+	// a claim with a dead group is reaped by reservePort
+	cmd := sleepGroup(t)
+	c3, err := reservePort(port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimGroup(c3, cmd.Process.Pid)
+	if err := StopProcessGroup(cmd.Process.Pid); err != nil {
+		t.Fatal(err)
+	}
+	c4, err := reservePort(port)
+	if err != nil {
+		t.Fatalf("reservePort did not reap the dead group's claim: %v", err)
+	}
+	releasePort(port, c4)
+}
+
+func TestStartWDAClaimReleasedAfterExternalReclaim(t *testing.T) {
+	fastStop(t)
+	fastReap(t)
+	port := testPort(t)
+	l := &launcher{mode: "serve"}
+	b := launchBuild(t, l, ownedRunner("127.0.0.1:"+strconv.Itoa(port), ownedUDID))
+	w, err := StartWDA(t.Context(), b, driver.IOS, ownedUDID, port, filepath.Join(t.TempDir(), "wda.log"), 20*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+	if err := StopProcessGroup(w.PGID()); err != nil {
+		t.Fatal(err)
+	}
+	waitUnreserved(t, port)
+	c, err := reservePort(port) // a successor claim
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Stop(); err != nil { // the late stop of the discarded object
+		t.Fatal(err)
+	}
+	if !portReserved(port) {
+		t.Fatal("the late Stop closed the successor's claim")
+	}
+	releasePort(port, c)
 }

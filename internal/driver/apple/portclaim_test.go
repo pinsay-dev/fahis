@@ -28,17 +28,19 @@ func TestClaimPortExcludesASecondOpen(t *testing.T) {
 	}
 	f3.Close()
 
-	if err := reservePort(p); err != nil {
+	c1, err := reservePort(p)
+	if err != nil {
 		t.Fatalf("reservePort: %v", err)
 	}
-	err = reservePort(p)
+	_, err = reservePort(p)
 	wantCode(t, err, errcode.ResourceLimit)
 	if !errors.Is(err, ErrWDAPortTaken) {
 		t.Fatalf("err = %v, want ErrWDAPortTaken", err)
 	}
-	releasePort(p)
-	if err := reservePort(p); err != nil {
+	releasePort(p, c1)
+	c2, err := reservePort(p)
+	if err != nil {
 		t.Fatalf("reservePort after release: %v", err)
 	}
-	releasePort(p)
+	releasePort(p, c2)
 }

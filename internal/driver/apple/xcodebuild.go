@@ -36,45 +36,100 @@ var (
 	wdaKillWait  = 5 * time.Second  // SIGKILL until the group is gone
 )
 
-// reservedPorts are the WDA ports of the live WDAProcess values of this process with their cross-process claim
-// files (portclaim.go), so no two launches, in this process or any other Fahis process, share one.
+// portClaim is one reservation of a WDA port: the cross-process claim file (portclaim.go) and, once xcodebuild
+// started, the process group it guards.
+type portClaim struct {
+	f    *os.File
+	pgid int // 0 until the group exists
+}
+
+// reservedPorts are the WDA ports this process holds a claim on. A claim is released by the WDAProcess's Stop or,
+// when its whole process group is gone without that Stop (another process reclaimed it, or a failed stop was
+// recovered elsewhere), by the reaper.
 var (
 	portMu        sync.Mutex
-	reservedPorts = map[int]*os.File{}
+	reservedPorts = map[int]*portClaim{}
+	reaperRunning bool
+	// claimReapInterval is how often the reaper looks for claims whose group is gone; a variable for tests.
+	claimReapInterval = 2 * time.Second
 )
+
+// reapLocked releases every claim whose process group is known and gone. portMu must be held.
+func reapLocked() {
+	for p, c := range reservedPorts {
+		if c.pgid > 0 && !groupAlive(c.pgid) {
+			delete(reservedPorts, p)
+			c.f.Close()
+		}
+	}
+}
 
 // reservePort claims p in this process and, through its claim file, against every other Fahis process. The
 // error wraps ErrWDAPortTaken when another holder has it.
-func reservePort(p int) error {
+func reservePort(p int) (*portClaim, error) {
 	portMu.Lock()
 	defer portMu.Unlock()
+	reapLocked()
 	if _, ok := reservedPorts[p]; ok {
-		return errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use by this process", p), ErrWDAPortTaken)
+		return nil, errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use by this process", p), ErrWDAPortTaken)
 	}
 	f, err := claimPort(p)
 	if err != nil {
-		return errcode.Wrap(errcode.DriverError, fmt.Sprintf("claim WDA port %d", p), err)
+		return nil, errcode.Wrap(errcode.DriverError, fmt.Sprintf("claim WDA port %d", p), err)
 	}
 	if f == nil {
-		return errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is claimed by another Fahis process", p), ErrWDAPortTaken)
+		return nil, errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is claimed by another Fahis process", p), ErrWDAPortTaken)
 	}
-	reservedPorts[p] = f
-	return nil
+	c := &portClaim{f: f}
+	reservedPorts[p] = c
+	return c, nil
 }
 
-func releasePort(p int) {
+// claimGroup records the process group c guards and makes sure the reaper runs.
+func claimGroup(c *portClaim, pgid int) {
 	portMu.Lock()
-	f := reservedPorts[p]
-	delete(reservedPorts, p)
-	portMu.Unlock()
-	if f != nil {
-		f.Close()
+	defer portMu.Unlock()
+	c.pgid = pgid
+	if !reaperRunning {
+		reaperRunning = true
+		go reapLoop()
 	}
+}
+
+// reapLoop releases claims whose group is gone until no claim is left.
+func reapLoop() {
+	for {
+		portMu.Lock()
+		interval := claimReapInterval
+		portMu.Unlock()
+		time.Sleep(interval)
+		portMu.Lock()
+		reapLocked()
+		if len(reservedPorts) == 0 {
+			reaperRunning = false
+			portMu.Unlock()
+			return
+		}
+		portMu.Unlock()
+	}
+}
+
+// releasePort releases c, but only while it is still p's claim: a claim the reaper already released, and a
+// later claim on the same port, are left alone.
+func releasePort(p int, c *portClaim) {
+	portMu.Lock()
+	defer portMu.Unlock()
+	if c == nil || reservedPorts[p] != c {
+		return
+	}
+	delete(reservedPorts, p)
+	c.f.Close()
 }
 
 func portReserved(p int) bool {
 	portMu.Lock()
 	defer portMu.Unlock()
+	reapLocked()
 	_, ok := reservedPorts[p]
 	return ok
 }
@@ -293,13 +348,14 @@ func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid strin
 	if err := b.authorizeDestination(ctx, p, udid); err != nil {
 		return nil, err
 	}
-	if err := reservePort(port); err != nil {
+	claim, err := reservePort(port)
+	if err != nil {
 		return nil, err
 	}
 	started := false
 	defer func() {
 		if !started {
-			releasePort(port)
+			releasePort(port, claim)
 		}
 	}()
 	if c, err := net.DialTimeout("tcp", net.JoinHostPort(wdaLoopback, strconv.Itoa(port)), time.Second); err == nil {
@@ -334,7 +390,8 @@ func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid strin
 		return nil, errcode.Wrap(errcode.DriverError, "cannot start xcodebuild", err)
 	}
 	started = true
-	w := &WDAProcess{pgid: cmd.Process.Pid, port: port, logPath: logPath, done: make(chan struct{})}
+	w := &WDAProcess{pgid: cmd.Process.Pid, port: port, logPath: logPath, done: make(chan struct{}), claim: claim}
+	claimGroup(claim, w.pgid)
 	go func() {
 		_ = cmd.Wait()
 		logf.Close()
@@ -504,6 +561,7 @@ type WDAProcess struct {
 	port    int
 	logPath string
 	done    chan struct{}
+	claim   *portClaim // this WDA's port claim (released by Stop or the reaper)
 
 	stopOnce sync.Once
 	stopErr  error
@@ -621,7 +679,7 @@ func (w *WDAProcess) Stop() error {
 			case <-w.done:
 			case <-time.After(wdaKillWait):
 			}
-			releasePort(w.port)
+			releasePort(w.port, w.claim)
 		}
 	})
 	return w.stopErr
