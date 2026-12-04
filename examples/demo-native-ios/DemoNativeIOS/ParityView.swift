@@ -58,7 +58,7 @@ struct ParityView: View {
                     bannerTask?.cancel()
                     showBanner = false
                     bannerTask = Task {
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        try? await Task.sleep(nanoseconds: 8_000_000_000)
                         if !Task.isCancelled { showBanner = true }
                     }
                 }

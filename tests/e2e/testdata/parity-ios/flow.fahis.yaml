@@ -48,7 +48,7 @@ steps:
 
   - id: banner-wait
     wait:
-      timeoutMs: 8000
+      timeoutMs: 30000
       predicate:
         kind: visible
         selector: {accessibilityId: late_banner}
