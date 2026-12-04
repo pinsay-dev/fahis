@@ -60,6 +60,14 @@ func preflightCaps(s testspec.Step) []driver.CapabilityName {
 	return capabilitiesOf(s)
 }
 
+// usesDigits reports whether the step itself (not its children) evaluates a digits predicate.
+func usesDigits(s testspec.Step) bool {
+	if s.Block != nil {
+		return s.Block.While != nil && s.Block.While.Kind == assertion.KindDigits
+	}
+	return s.Action.Predicate != nil && s.Action.Predicate.Kind == assertion.KindDigits
+}
+
 // opOf is the op recorded for a step: the action's, the block kind or copy_text.
 func opOf(s testspec.Step) string {
 	switch {
@@ -141,8 +149,8 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 		return e.record(out, done())
 	}
 	tmplWhile := (*action.Predicate)(nil)
-	if s.Block != nil {
-		tmplWhile = s.Block.While
+	if s.Block != nil && s.Captures {
+		tmplWhile = s.Block.While // only a condition that holds a capture reference is expanded again per pass
 	}
 	if s.Captures {
 		s2, err := testspec.ExpandCaptures(s, e.captures)
@@ -288,8 +296,9 @@ func (e *executor) runFlow(ctx, parent context.Context, s testspec.Step, id stri
 
 // runRepeat runs a repeat block: up to Times passes, each preceded by one evaluation of While.
 //
-// while is the condition as written (captures not expanded): it is expanded again before every evaluation, so a
-// capture that a pass changed is seen by the next condition.
+// while is the condition as written when it holds capture references (nil otherwise): it is expanded again before
+// every evaluation, so a capture that a pass changed is seen by the next condition. Without capture references the
+// statically expanded b.While is evaluated as it is.
 func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, while *action.Predicate, id string, out *attemptOut, start time.Time) *stepFail {
 	b := s.Block
 	sr := StepResult{ID: id, Op: b.Kind}
@@ -298,8 +307,11 @@ func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, while
 	var f, child *stepFail
 	stop := stopTimes
 	for i := 1; i <= b.Times; i++ {
-		if while != nil {
-			cond, err := testspec.ExpandPredicateCaptures(while, e.captures)
+		if b.While != nil {
+			cond, err := b.While, error(nil)
+			if while != nil {
+				cond, err = testspec.ExpandPredicateCaptures(while, e.captures)
+			}
 			var check assertion.Check
 			if err == nil {
 				check, err = e.evaluate(ctx, *cond)

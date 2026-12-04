@@ -53,6 +53,9 @@ type Check struct {
 	Detail     string `json:"detail,omitempty"`     // why a text check failed, or the nearest candidates; never sensitive text
 }
 
+// digitsLocalOnly is the refusal for a digits predicate on a snapshot that lacks the local distiller's fields.
+const digitsLocalOnly = "digits needs a local session: worker observations do not carry element parents, packages or scroll-indicator marks"
+
 func unsupported(msg string) error { return errcode.New(errcode.UnsupportedCapability, msg) }
 
 // Evaluate normalizes p and evaluates it against snap. It returns an error (never a Check) for an invalid
@@ -71,6 +74,9 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 		return Check{}, errcode.New(errcode.UnavailableFeature, "visual_match needs a screenshot: it runs in `fahis run` (YAML replay), not in this call")
 	}
 	if p.Kind == KindDigits {
+		if !snap.Trusted {
+			return Check{}, unsupported(digitsLocalOnly)
+		}
 		return evalDigits(p, snap, opts)
 	}
 	c := Check{Kind: p.Kind, SnapshotID: snap.SnapshotID}

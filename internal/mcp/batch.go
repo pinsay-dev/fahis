@@ -141,7 +141,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 				return batchFail(err, snap.SnapshotID, i, 0, false)
 			}
 			if !check.Satisfied {
-				return batchFail(failure(errcode.PreconditionFailed, fmt.Sprintf("precondition %d failed: %s", i, checkOf(check).Message)),
+				return batchFail(failure(errcode.PreconditionFailed, fmt.Sprintf("precondition %d failed: %s%s", i, checkOf(check, e.secretValues()).Message, detailLines(check, e.secretValues()))),
 					snap.SnapshotID, i, 0, false)
 			}
 		}
@@ -216,9 +216,9 @@ func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*che
 	check, snap, err := assertion.Wait(ctx, sess.Observe, *a.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	s.journalCheck(e, compiler.KindWait, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
-		return nil, snapID(snap), hintWaitErr(err, check, snap)
+		return nil, snapID(snap), hintWaitErr(err, check, snap, e.secretValues())
 	}
-	c := checkOf(check)
+	c := checkOf(check, e.secretValues())
 	return &c, snapID(snap), nil
 }
 
@@ -233,9 +233,9 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 	if err != nil {
 		return nil, snap.SnapshotID, err
 	}
-	c := checkOf(check)
+	c := checkOf(check, e.secretValues())
 	if !check.Satisfied {
-		return nil, snap.SnapshotID, failure(errcode.AssertionFailed, "assertion failed: "+c.Message+assertion.HintFor(check, snap))
+		return nil, snap.SnapshotID, failure(errcode.AssertionFailed, "assertion failed: "+c.Message+assertion.HintFor(check, snap)+detailLines(check, e.secretValues()))
 	}
 	return &c, snap.SnapshotID, nil
 }

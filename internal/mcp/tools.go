@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/pinsay-dev/fahis/internal/redact"
 	"image/png"
 	"strings"
 	"time"
@@ -346,9 +347,12 @@ type checkData struct {
 	Kind     string `json:"kind"`
 	Message  string `json:"message"`
 	Observed any    `json:"observed,omitempty"`
+	Match    string `json:"match,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
-func checkOf(c assertion.Check) checkData {
+// checkOf builds the response check; Observed, Match and Detail are scrubbed of the session's secret values.
+func checkOf(c assertion.Check, secrets []string) checkData {
 	msg := string(c.Kind) + " satisfied"
 	if !c.Satisfied {
 		reason := c.Reason
@@ -359,9 +363,26 @@ func checkOf(c assertion.Check) checkData {
 	}
 	d := checkData{Passed: c.Satisfied, Kind: string(c.Kind), Message: msg}
 	if c.Observed != "" {
-		d.Observed = c.Observed
+		d.Observed = scrubText(c.Observed, secrets)
 	}
+	d.Match = c.Match
+	d.Detail = scrubText(c.Detail, secrets)
 	return d
+}
+
+func scrubText(s string, secrets []string) string {
+	if s == "" || len(secrets) == 0 {
+		return s
+	}
+	return redact.Text(s, redact.Policy{SecretValues: secrets})
+}
+
+// detailLines is the check's scrubbed Detail on a new line of an error message, as YAML replay prints it.
+func detailLines(c assertion.Check, secrets []string) string {
+	if d := scrubText(c.Detail, secrets); d != "" {
+		return "\n" + d
+	}
+	return ""
 }
 
 // inheritMatch gives every omitted match profile of a tool call's predicate the project's textMatch.
@@ -407,13 +428,13 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 		if snap != nil {
 			id = snap.SnapshotID
 		}
-		return failAt(hintWaitErr(err, check, snap), id)
+		return failAt(hintWaitErr(err, check, snap, e.secretValues()), id)
 	}
 	page, err := firstPage(e.sess, snap)
 	if err != nil {
 		return fail(err)
 	}
-	return waitData{Check: checkOf(check), Snapshot: page}, nil
+	return waitData{Check: checkOf(check, e.secretValues()), Snapshot: page}, nil
 }
 
 type assertInput struct {
@@ -439,9 +460,9 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 		return failAt(err, snap.SnapshotID)
 	}
 	if !check.Satisfied {
-		return failAt(failure(errcode.AssertionFailed, "assertion failed: "+checkOf(check).Message+assertion.HintFor(check, snap)), snap.SnapshotID)
+		return failAt(failure(errcode.AssertionFailed, "assertion failed: "+checkOf(check, e.secretValues()).Message+assertion.HintFor(check, snap)+detailLines(check, e.secretValues())), snap.SnapshotID)
 	}
-	return checkOf(check), nil
+	return checkOf(check, e.secretValues()), nil
 }
 
 // ---- get_focused_element ----
@@ -560,8 +581,9 @@ func waitAction(p assertion.Predicate, timeoutMs, pollMs, stableForMs *int) acti
 }
 
 // hintWaitErr appends the name hint to a wait timeout whose last check was a text mismatch on a nameful element.
-func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot) error {
-	h := assertion.HintFor(check, snap)
+// It also appends the check's scrubbed Detail on a new line to any wait timeout.
+func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot, secrets []string) error {
+	h := assertion.HintFor(check, snap) + detailLines(check, secrets)
 	e, ok := errcode.As(err)
 	if h == "" || !ok || e.Code != errcode.WaitTimeout {
 		return err

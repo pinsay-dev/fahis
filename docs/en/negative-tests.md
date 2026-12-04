@@ -183,6 +183,10 @@ defaults:
 
 A failed test does not stop `fahis run`. Each test gets its own attempt and its own result, the device is cleaned up (cleanup steps run, the Fahis keyboard is restored), and the next test starts from its declared `setup`. Results are reported in order, the exit code is the aggregate (`1` for a failed test, `4` for infrastructure; see [CLI Reference](cli.md#exit-codes)), and every failure keeps its step, expected, actual and screenshot. Only `--fail-fast` stops admitting new tests after the first non-passing one, and the rest are reported `skipped`, never as passed. A test that crashes the app is therefore one `failed` row, and the tests after it still run.
 
+## A Covered Target
+
+A tap or long press never passes on an element that something else covers. If another clickable element (a loading overlay, a snackbar, a dialog) is drawn over the target's tap point, Fahis keeps observing until `defaults.actionTimeoutMs`, so a cover that goes away is waited out; if it stays, the step fails `PRECONDITION_FAILED` ("target stayed covered by …") and nothing is dispatched. Maestro would tap the cover and pass. This check is Android only for now.
+
 ## Compared with Maestro
 
 | | Maestro | Fahis |

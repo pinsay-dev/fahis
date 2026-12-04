@@ -126,7 +126,7 @@ func (c *expCtx) step(s Step, params map[string]string) (Step, error) {
 		a.AppID = t.App[p]
 	}
 	if a.Op == action.OpAddMedia && !(c.noDir && t.Dir == "") {
-		if err := a.Normalize(); err != nil {
+		if err := c.normalizeDeferred(&a); err != nil {
 			return c.fail(s, err)
 		}
 		mediaRoot, files, err := action.ConfineMedia(t.Dir, a.Files)
@@ -163,11 +163,12 @@ func (c *expCtx) step(s Step, params map[string]string) (Step, error) {
 			v.AppID = a.AppID
 		}
 		v.TimeoutMs, v.PollMs = a.TimeoutMs, a.PollMs
+		c.neutralRegexes(&v, &a)
 		if err := v.Normalize(); err != nil {
 			return c.fail(s, err)
 		}
 	}
-	if err := a.Normalize(); err != nil {
+	if err := c.normalizeDeferred(&a); err != nil {
 		return c.fail(s, err)
 	}
 	s.Action = a
@@ -201,11 +202,12 @@ func (c *expCtx) target(t action.Target, params map[string]string, used *bool) (
 		if err := mapStrings(&v, c.strs(params, &u, true)); err != nil {
 			return action.Target{}, err
 		}
+		c.neutralRegexes(&v, &a)
 		if err := v.Target.Validate(); err != nil {
 			return action.Target{}, err
 		}
 	}
-	if err := a.Target.Validate(); err != nil {
+	if err := c.validateDeferred(&a, func(x *action.Action) error { return x.Target.Validate() }); err != nil {
 		return action.Target{}, err
 	}
 	return *a.Target, nil
@@ -280,10 +282,11 @@ func (c *expCtx) block(s Step, params map[string]string) (Step, bool, error) {
 			if err := mapStrings(&v, c.strs(params, &u, true)); err != nil {
 				return wrap(err)
 			}
+			c.neutralRegexes(&v, &a)
 			if err := v.Normalize(); err != nil {
 				return wrap(err)
 			}
-			if err := a.Normalize(); err != nil {
+			if err := c.normalizeDeferred(&a); err != nil {
 				return wrap(err)
 			}
 			b.While = a.Predicate
@@ -298,6 +301,93 @@ func (c *expCtx) block(s Step, params map[string]string) (Step, bool, error) {
 	s.Block = &b
 	s.Captures = used
 	return s, true, nil
+}
+
+var captureRefPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+
+// neutral replaces each ${name} of a declared capture in s with the literal x.
+func (c *expCtx) neutral(s string) string {
+	return captureRefPattern.ReplaceAllStringFunc(s, func(m string) string {
+		if c.caps[m[2:len(m)-1]] {
+			return "x"
+		}
+		return m
+	})
+}
+
+// neutralRegex returns the stand-in the parser validates in place of a regex string that holds a declared
+// capture reference (the real pattern is never compiled before substitution), and whether s holds one. When x
+// would make an otherwise valid pattern invalid (e.g. inside a repetition count) the stand-in is just "x": the
+// shape check is skipped for that string only.
+func (c *expCtx) neutralRegex(s string) (string, bool) {
+	n := c.neutral(s)
+	if n == s {
+		return s, false
+	}
+	if _, err := regexp.Compile("^(?:" + n + ")$"); err != nil {
+		return "x", true
+	}
+	return n, true
+}
+
+// regexFields lists every regex string of a (selector id regexes, text and name regexes, predicate regex and
+// except regexes) in a fixed order.
+func regexFields(a *action.Action) []*string {
+	var out []*string
+	for _, sel := range selectorsOf(a) {
+		for _, at := range atomsOf(sel) {
+			out = append(out, &at.ResourceIDRegex, &at.AccessibilityIDRegex)
+			for _, tm := range []*selector.TextMatch{at.Text, at.Name} {
+				if tm != nil {
+					out = append(out, &tm.Regex)
+				}
+			}
+		}
+	}
+	if p := a.Predicate; p != nil {
+		if p.Regex != nil {
+			out = append(out, p.Regex)
+		}
+		for i := range p.Except {
+			out = append(out, &p.Except[i].Regex)
+		}
+	}
+	return out
+}
+
+// neutralRegexes sets each regex string of v (a private clone of a with the same shape) to the stand-in for the
+// matching string of real that holds a declared capture reference.
+func (c *expCtx) neutralRegexes(v, real *action.Action) {
+	rf, vf := regexFields(real), regexFields(v)
+	for i := range rf {
+		if n, ok := c.neutralRegex(*rf[i]); ok {
+			*vf[i] = n
+		}
+	}
+}
+
+// normalizeDeferred normalizes a as Normalize does, except that a regex string holding a declared capture
+// reference is checked through its stand-in and keeps its real text: ExpandCaptures compiles it once the
+// reference has its value.
+func (c *expCtx) normalizeDeferred(a *action.Action) error {
+	n := cloneAction(*a)
+	c.neutralRegexes(&n, a)
+	if err := n.Normalize(); err != nil {
+		return err
+	}
+	rf, nf := regexFields(a), regexFields(&n)
+	for i := range rf {
+		*nf[i] = *rf[i]
+	}
+	*a = n
+	return nil
+}
+
+// validateDeferred runs check on a copy of a whose deferred regex strings are replaced by their stand-ins.
+func (c *expCtx) validateDeferred(a *action.Action, check func(*action.Action) error) error {
+	n := cloneAction(*a)
+	c.neutralRegexes(&n, a)
+	return check(&n)
 }
 
 // errMessage returns the message of an errcode error, or the error text.

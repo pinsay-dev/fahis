@@ -74,9 +74,6 @@ func validateAtom(a Atom, label string) error {
 		if l := len(pat); l > maxRegexBytes {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s %s must be 1 to 1024 bytes", label, name))
 		}
-		if HasCaptureRef(pat) {
-			continue // compiled after ExpandCaptures substitutes the real values
-		}
 		if _, err := regexp.Compile("^(?:" + pat + ")$"); err != nil {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s %s: invalid regex: %v", label, name, err))
 		}

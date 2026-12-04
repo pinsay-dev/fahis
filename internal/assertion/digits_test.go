@@ -7,7 +7,9 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
 
 func digitsEl(id, text string) distiller.Element {
@@ -91,7 +93,9 @@ func TestDigits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, err := Evaluate(tt.pred, snap(driver.Android, tt.els...), tt.opts)
+			sn := snap(driver.Android, tt.els...)
+			sn.Trusted = true
+			c, err := Evaluate(tt.pred, sn, tt.opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -133,5 +137,35 @@ func TestDigitsPredicateJSON(t *testing.T) {
 		}
 		_, err := q.Normalize()
 		wantInvalid(t, err)
+	}
+}
+
+// A worker-deserialized snapshot loses ParentIndex-independent trust: digits refuses it instead of evaluating
+// incomplete evidence.
+func TestDigitsRefusesUntrustedSnapshot(t *testing.T) {
+	root := digitsEl("root", "")
+	root.ParentIndex = -1
+	inner := digitsEl("in", "الخطوة 1")
+	inner.ParentIndex = 0
+	sn := snap(driver.Android, root, inner)
+	sn.Trusted = true
+	raw, err := json.Marshal(sn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back snapshot.Snapshot
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Trusted {
+		t.Fatal("Trusted survived a JSON round trip")
+	}
+	p := digitsPred(t, "arabic_indic", func(p *Predicate) { p.Selector = selector.Selector{ResourceID: "root"} })
+	_, err = Evaluate(p, &back, Options{})
+	if ec, ok := errcode.As(err); !ok || ec.Code != errcode.UnsupportedCapability {
+		t.Fatalf("got %v, want UNSUPPORTED_CAPABILITY", err)
+	}
+	if _, err := Evaluate(p, sn, Options{}); err != nil {
+		t.Fatalf("local snapshot: %v", err)
 	}
 }
