@@ -16,11 +16,6 @@ setup:
   reset: none
   launch: true
 
-finally:
-  - id: stop-app
-    terminate:
-      appId: $app
-
 steps:
   - id: clear-state
     clear_state:

@@ -18,11 +18,6 @@ setup:
   reset: none
   launch: true
 
-finally:
-  - id: stop-app
-    terminate:
-      appId: $app
-
 steps:
   - id: open-by-link
     run_flow:
@@ -87,6 +82,14 @@ steps:
   - id: back-by-link
     open_link:
       url: "fahisdemo://parity?back=1"
+
+  - id: confirm-open-again
+    tap:
+      target:
+        selector:
+          name: {value: "Open"}
+    skipIfAbsent: true
+    absentTimeoutMs: 3000
 
   - id: link-visible-again
     wait:

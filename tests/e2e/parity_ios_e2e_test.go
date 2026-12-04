@@ -78,7 +78,10 @@ func newIOSParityEnv(t *testing.T) *iosParityEnv {
 	iosBuildIfMissing(ctx, t, nativeApp, root, "sh", filepath.Join(nativeDir, "build.sh"))
 	iosSimctl(ctx, t, "install", udid, nativeApp)
 	// The demo asks for no photos permission itself: put the permission back to "not asked" afterwards.
-	t.Cleanup(func() { _ = iosSimctlQuiet("privacy", udid, "reset", "photos", iosNativeBundle) })
+	t.Cleanup(func() {
+		_ = iosSimctlQuiet("privacy", udid, "reset", "photos", iosNativeBundle)
+		_ = iosSimctlQuiet("terminate", udid, iosNativeBundle)
+	})
 
 	fixtures := filepath.Join(t.TempDir(), "parity-ios")
 	iosCopyTree(t, filepath.Join(root, "tests", "e2e", "testdata", "parity-ios"), fixtures)

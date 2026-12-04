@@ -7,10 +7,16 @@ func arabicIndic(_ n: Int) -> String {
     return String(String(n).map { c in c.wholeNumberValue.map { digits[$0] } ?? c })
 }
 
+/// The query of the last fahisdemo://parity link; the screen reads it live (a pushed destination keeps its first value).
+@MainActor
+final class LinkState: ObservableObject {
+    @Published var query: String?
+}
+
 /// The Parity screen: the iOS twin of the Android ParityActivity (same identifiers and texts) for the matching,
 /// digits, new-action, control-flow and swipe-until checks. No clear_state, back key or visits counter on iOS.
 struct ParityView: View {
-    let query: String?
+    @ObservedObject var link: LinkState
     let onBack: () -> Void
 
     @State private var versionText = "الإصدار ١٫٢"
@@ -28,7 +34,7 @@ struct ParityView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("parity_back")
 
-                line(query ?? "لا رابط", id: "link_params")
+                line(link.query ?? "لا رابط", id: "link_params")
                 line("مُسْتَخْدِمٌ جَدِيدٌ", id: "ar_tashkeel")
                 line("كلاسيـــك رايق", id: "ar_tatweel")
                 line("الخطوة ١ من ٣", id: "ar_step")
@@ -58,22 +64,29 @@ struct ParityView: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("show_later")
-                line(showBanner ? "ظهرت الرسالة" : "", id: "late_banner")
+                if showBanner {
+                    line("ظهرت الرسالة", id: "late_banner")
+                }
 
                 Button("زِد") { counter += 1 }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("inc")
                 line("العدد " + arabicIndic(counter), id: "counter")
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        ForEach(1...20, id: \.self) { n in
-                            Button("شريحة " + arabicIndic(n)) {}
-                                .buttonStyle(.bordered)
-                                .frame(width: 120)
-                                .accessibilityIdentifier(String(format: "chip_%02d", n))
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 0) {
+                            ForEach(1...20, id: \.self) { n in
+                                Button("شريحة " + arabicIndic(n)) {}
+                                    .buttonStyle(.bordered)
+                                    .frame(width: 120)
+                                    .id(n)
+                                    .accessibilityIdentifier(String(format: "chip_%02d", n))
+                            }
                         }
                     }
+                    // RTL: chip_01 sits at the right edge, the later chips continue to the left.
+                    .onAppear { proxy.scrollTo(1, anchor: UnitPoint(x: 1, y: 0.5)) }
                 }
                 .accessibilityIdentifier("chips_row")
 

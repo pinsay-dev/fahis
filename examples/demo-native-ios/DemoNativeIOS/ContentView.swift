@@ -8,7 +8,7 @@ struct ContentView: View {
     @State private var isReady = false
     @State private var delayTask: Task<Void, Never>?
     @State private var path: [Int] = []
-    @State private var linkQuery: String?
+    @StateObject private var link = LinkState()
 
     private var s: Strings { Strings.table(lang) }
     private var direction: LayoutDirection { lang == .ar ? .rightToLeft : .leftToRight }
@@ -65,7 +65,7 @@ struct ContentView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("open_list")
 
-                Button("Parity") { linkQuery = nil; path.append(2) }
+                Button("Parity") { link.query = nil; path.append(2) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("open_parity")
 
@@ -76,7 +76,7 @@ struct ContentView: View {
             .navigationBarHidden(true)
             .navigationDestination(for: Int.self) { screen in
                 if screen == 2 {
-                    ParityView(query: linkQuery) { path.removeAll() }
+                    ParityView(link: link) { path.removeAll() }
                         .navigationBarHidden(true)
                 } else {
                     ListScreen(s: s) { path.removeAll() }
@@ -85,7 +85,7 @@ struct ContentView: View {
         }
         .onOpenURL { url in
             guard url.scheme == "fahisdemo", url.host == "parity" else { return }
-            linkQuery = url.query ?? ""
+            link.query = url.query ?? ""
             path = [2]
         }
         .environment(\.layoutDirection, direction)
