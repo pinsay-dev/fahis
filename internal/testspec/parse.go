@@ -55,6 +55,12 @@ func ParseFile(path, root string) (*Test, error) {
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read test file", path), err)
 	}
+	return ParseBytes(data, path, root)
+}
+
+// ParseBytes parses data already read from the test file at path, exactly as ParseFile does: the folder of path
+// is the test's folder and root (or that folder when "") is where run_flow files must stay.
+func ParseBytes(data []byte, path, root string) (*Test, error) {
 	dir, err := filepath.Abs(filepath.Dir(path))
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot resolve the test file's folder", path), err)

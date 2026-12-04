@@ -128,7 +128,7 @@ func TestApplyKeepsFillTextAndSecret(t *testing.T) {
 
 func testspecParse(t *testing.T, b []byte) *testspec.Test {
 	t.Helper()
-	tt, err := testspec.Parse(b, srcName)
+	tt, err := testspec.ParseBytes(b, srcName, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestGuardRejectsMoreThanSelectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := guard(old, good, srcName, byID); err != nil {
+	if err := guard(old, good, srcName, "", byID); err != nil {
 		t.Fatal(err)
 	}
 	edits := map[string][2]string{
@@ -360,14 +360,14 @@ func TestGuardRejectsMoreThanSelectors(t *testing.T) {
 			t.Errorf("%s: edit did not apply", name)
 			continue
 		}
-		if err := guard(old, []byte(bad), srcName, byID); err == nil {
+		if err := guard(old, []byte(bad), srcName, "", byID); err == nil {
 			t.Errorf("%s: guard accepted a change beyond the selector", name)
 		}
 	}
-	if err := guard(old, good, srcName, map[string]selector.Selector{"submit": sel("button", "different")}); err == nil {
+	if err := guard(old, good, srcName, "", map[string]selector.Selector{"submit": sel("button", "different")}); err == nil {
 		t.Error("guard accepted a selector other than the proposal")
 	}
-	if err := guard(old, []byte("not: [valid"), srcName, byID); err == nil {
+	if err := guard(old, []byte("not: [valid"), srcName, "", byID); err == nil {
 		t.Error("guard accepted unparsable output")
 	}
 }

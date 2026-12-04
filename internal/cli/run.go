@@ -77,7 +77,7 @@ func (a *app) newRunCmd() *cobra.Command {
 				Config: a.loaded.Config, Opener: a.opener(), Targets: targets, Timeout: timeout,
 				Retries: retries, AllowOptional: allowOptional, FailFast: failFast, Tags: tags, Vars: vars, Workers: w, Healing: healing,
 				Home: a.loaded.Home, SDKRoot: sdkRoot, Lock: lock, Log: cmd.ErrOrStderr(),
-				RecordBaselines: recordBaselines, RunsDir: output,
+				ProjectRoot: a.flowRoot(), RecordBaselines: recordBaselines, RunsDir: output,
 			})
 			if err != nil {
 				return err

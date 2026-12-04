@@ -23,6 +23,7 @@ import (
 // ApplyOptions controls Apply.
 type ApplyOptions struct {
 	Dir    string         // working directory
+	Root   string         // project folder run_flow files must stay inside; "" = the test's own folder
 	Choose map[string]int // stepId -> 1-based index among that step's proposals (--choose STEP=N, repeatable)
 	Check  bool           // verify only
 	// Match is the project's textMatch profile, applied to a test that omits defaults.match exactly as run and
@@ -102,7 +103,7 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 	if sha256Hex(data) != p.SourceSha256 {
 		return nil, errcode.New(errcode.PreconditionFailed, "source changed since the patch was proposed")
 	}
-	old, err := testspec.Parse(data, p.SourcePath)
+	old, err := testspec.ParseBytes(data, filepath.Join(o.Dir, filepath.FromSlash(p.SourcePath)), o.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +146,7 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, errMore, err)
 	}
-	if err := guard(old, newBytes, p.SourcePath, byID); err != nil {
+	if err := guard(old, newBytes, filepath.Join(o.Dir, filepath.FromSlash(p.SourcePath)), o.Root, byID); err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, errMore, err)
 	}
 	res := &ApplyResult{SourcePath: p.SourcePath, OldSha256: p.SourceSha256, NewSha256: sha256Hex(newBytes), Steps: ids}
@@ -385,8 +386,8 @@ func clearStyle(n *yaml.Node) {
 }
 
 // guard proves the rewritten bytes differ from the old test only in the patched steps' target selectors.
-func guard(old *testspec.Test, newBytes []byte, name string, byID map[string]selector.Selector) error {
-	nw, err := testspec.Parse(newBytes, name)
+func guard(old *testspec.Test, newBytes []byte, name, root string, byID map[string]selector.Selector) error {
+	nw, err := testspec.ParseBytes(newBytes, name, root)
 	if err != nil {
 		return err
 	}

@@ -49,6 +49,7 @@ type Options struct {
 	FailFast      bool
 	Tags          []string          // OR; empty = all
 	Vars          map[string]string // --var: overrides a declared variable of every test that declares it
+	ProjectRoot   string            // folder run_flow files must stay inside; "" = each test's own folder
 	Workers       string            // --workers or resources.workers; "" = auto
 	// Scheduler builds the scheduler for the units of a run; nil -> orchestrator.New with SystemTelemetry and Config.Resources.
 	Scheduler     func(ctx context.Context, units []orchestrator.Request) (*orchestrator.Scheduler, error)
@@ -215,7 +216,7 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		return nil, errcode.New(errcode.InvalidInput, "no test files")
 	}
 
-	tests, err := loadAll(files, o.Config.MatchProfile(), o.Vars)
+	tests, err := loadAll(files, o.ProjectRoot, o.Config.MatchProfile(), o.Vars)
 	if err != nil {
 		return nil, err
 	}
@@ -326,14 +327,14 @@ func noTarget(lt loadedTest, targets []string) TestResult {
 	}
 }
 
-func loadAll(files []string, match arabic.Profile, vars map[string]string) ([]loadedTest, error) {
+func loadAll(files []string, root string, match arabic.Profile, vars map[string]string) ([]loadedTest, error) {
 	var bad []string
 	var out []loadedTest
 	for _, f := range files {
 		if strings.HasSuffix(f, ".ts") {
 			return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: run does not execute TypeScript; export YAML", f))
 		}
-		t, err := testspec.ParseFile(f, "")
+		t, err := testspec.ParseFile(f, root)
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s (%s)", f, errMsg(err)))
 			continue
