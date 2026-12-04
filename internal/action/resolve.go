@@ -2,8 +2,11 @@ package action
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
+	"path/filepath"
+	"slices"
 
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -34,7 +37,7 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 	// notification can change it), so that app must be allowed; an unknown foreground app never authorizes input.
 	// launch and terminate check their own target app below instead.
 	switch a.Op {
-	case OpTap, OpLongPress, OpFill, OpSwipe, OpNavigate, OpPressDPad:
+	case OpTap, OpLongPress, OpFill, OpSwipe, OpNavigate, OpPressDPad, OpPressKey, OpEraseText:
 		if !policy.AllowsApp(fresh.AppID) {
 			return driver.ResolvedAction{}, errcode.New(errcode.PolicyDenied,
 				fmt.Sprintf("foreground app %q is not allowed by policy", fresh.AppID))
@@ -158,6 +161,55 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		}
 		ra.Kind = driver.KindLaunch
 		ra.TargetApp = driver.AppID(a.AppID)
+		ra.ClearState = a.ClearState != nil && *a.ClearState
+		if len(a.Permissions) > 0 {
+			ra.Permissions = maps.Clone(a.Permissions)
+		}
+		return ra, nil
+
+	case OpOpenLink, OpClearState:
+		if !policy.AllowsApp(a.AppID) {
+			return driver.ResolvedAction{}, errcode.New(errcode.PolicyDenied,
+				fmt.Sprintf("appId %q is not allowed by policy", a.AppID))
+		}
+		ra.TargetApp = driver.AppID(a.AppID)
+		if a.Op == OpOpenLink {
+			ra.Kind = driver.KindOpenLink
+			ra.URL = a.URL
+		} else {
+			ra.Kind = driver.KindClearState
+		}
+		return ra, nil
+
+	case OpPressKey:
+		ra.Kind = driver.KindPressKey
+		ra.Key = pressKeyNames[a.Key]
+		ra.Repeat = *a.Repeat
+		return ra, nil
+
+	case OpEraseText:
+		el, err := resolveTarget(a.Target, store, fresh)
+		if err != nil {
+			return driver.ResolvedAction{}, err
+		}
+		if err := requireFillable(el); err != nil {
+			return driver.ResolvedAction{}, err
+		}
+		ra.Kind = driver.KindEraseText
+		if a.Chars != nil {
+			ra.Chars = *a.Chars
+		}
+		setSubject(&ra, el, false)
+		return ra, nil
+
+	case OpAddMedia:
+		for _, f := range a.Files {
+			if !filepath.IsAbs(f) {
+				return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be resolved to absolute paths before dispatch")
+			}
+		}
+		ra.Kind = driver.KindAddMedia
+		ra.Files = slices.Clone(a.Files)
 		return ra, nil
 
 	case OpTerminate:
@@ -175,6 +227,11 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 	default:
 		return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown action op %q", a.Op))
 	}
+}
+
+// pressKeyNames maps a press_key key to the driver key name.
+var pressKeyNames = map[string]string{
+	"enter": "ENTER", "back": "BACK", "home": "HOME", "backspace": "DEL", "tab": "TAB", "search": "SEARCH",
 }
 
 func resolveTarget(t *Target, store *snapshot.Store, fresh *snapshot.Snapshot) (distiller.Element, error) {

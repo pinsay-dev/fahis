@@ -99,6 +99,10 @@ func capabilitiesFor(p driver.Platform) driver.Capabilities {
 			driver.CapDOM:               driver.Unsupported("no DOM on tvOS"),
 			driver.CapAppInstall:        driver.Supported(),
 			driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+			driver.CapDeepLink:          driver.Unsupported("not implemented for Apple yet"),
+			driver.CapKeyPress:          driver.Unsupported("not implemented for Apple yet"),
+			driver.CapMediaPush:         driver.Unsupported("not implemented for Apple yet"),
+			driver.CapPermissions:       driver.Unsupported("not implemented for Apple yet"),
 		}
 	}
 	return driver.Capabilities{
@@ -117,6 +121,10 @@ func capabilitiesFor(p driver.Platform) driver.Capabilities {
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
 		driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+		driver.CapDeepLink:          driver.Unsupported("not implemented for Apple yet"),
+		driver.CapKeyPress:          driver.Unsupported("not implemented for Apple yet"),
+		driver.CapMediaPush:         driver.Unsupported("not implemented for Apple yet"),
+		driver.CapPermissions:       driver.Unsupported("not implemented for Apple yet"),
 	}
 }
 

@@ -90,6 +90,12 @@ var opCapability = map[string]driver.CapabilityName{
 	action.OpPressDPad: driver.CapDPad,
 	action.OpWait:      driver.CapTree,
 	action.OpAssert:    driver.CapTree,
+
+	action.OpOpenLink:   driver.CapDeepLink,
+	action.OpPressKey:   driver.CapKeyPress,
+	action.OpEraseText:  driver.CapFill,
+	action.OpClearState: driver.CapAppReset,
+	action.OpAddMedia:   driver.CapMediaPush,
 }
 
 // capabilitiesOf returns the capabilities a step needs.
@@ -97,6 +103,14 @@ func capabilitiesOf(s testspec.Step) []driver.CapabilityName {
 	var out []driver.CapabilityName
 	if c, ok := opCapability[s.Action.Op]; ok {
 		out = append(out, c)
+	}
+	if s.Action.Op == action.OpLaunch {
+		if len(s.Action.Permissions) > 0 {
+			out = append(out, driver.CapPermissions)
+		}
+		if s.Action.ClearState != nil && *s.Action.ClearState {
+			out = append(out, driver.CapAppReset)
+		}
 	}
 	if p := s.Action.Predicate; p != nil && p.Kind == assertion.KindLayoutDirection {
 		out = append(out, driver.CapLayoutDirection)
@@ -1079,6 +1093,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	res, _, err := e.sess.Do(ctx, s.Action, e.policy())
 	sr.Outcome = res.Outcome
+	sr.Warnings = res.Warnings
 	if err != nil {
 		if skipUnsupported(err) {
 			return sr, false

@@ -90,17 +90,27 @@ func actionBranches(p map[string]any) []any {
 	navProps := pick(p, "target", "forwardSwipe")
 	navProps["direction"] = enumOf("next", "back")
 
+	dpadProps := pick(p, "key", "repeat")
+	dpadProps["key"] = enumOf("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "BACK", "HOME")
+	pressKeyProps := pick(p, "key", "repeat")
+	pressKeyProps["key"] = enumOf("enter", "back", "home", "backspace", "tab", "search")
+
 	return []any{
 		op("tap", []string{"target"}, pick(p, "target")),
 		op("long_press", []string{"target"}, merge(pick(p, "target"), map[string]any{"durationMs": longPressDuration})),
 		fill,
 		op("swipe", []string{"direction"}, swipeProps),
 		op("navigate", []string{"direction", "target"}, navProps),
-		op("press_dpad", []string{"key"}, pick(p, "key", "repeat")),
-		op("launch", []string{"appId"}, pick(p, "appId")),
+		op("press_dpad", []string{"key"}, dpadProps),
+		op("launch", []string{"appId"}, pick(p, "appId", "clearState", "permissions")),
 		op("terminate", []string{"appId"}, pick(p, "appId")),
 		op("wait", []string{"predicate"}, pick(p, "predicate", "timeoutMs", "pollMs", "stableForMs")),
 		op("assert", []string{"predicate"}, pick(p, "predicate")),
+		op("open_link", []string{"url", "appId"}, pick(p, "url", "appId")),
+		op("press_key", []string{"key"}, pressKeyProps),
+		op("erase_text", []string{"target"}, pick(p, "target", "chars")),
+		op("clear_state", []string{"appId"}, pick(p, "appId")),
+		op("add_media", []string{"files"}, pick(p, "files")),
 	}
 }
 

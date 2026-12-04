@@ -48,12 +48,20 @@ func ParseFile(path string) (*Test, error) {
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read test file", path), err)
 	}
-	return Parse(data, path)
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot resolve the test file's folder", path), err)
+	}
+	return parse(data, path, dir)
 }
 
 // Parse strictly parses and statically validates one test file (SPEC §11.1-11.3). name is used in messages only.
 // A validated test that fails Validate is rejected; a draft with findings parses and Validate reports them.
-func Parse(data []byte, name string) (*Test, error) {
+func Parse(data []byte, name string) (*Test, error) { return parse(data, name, "") }
+
+// parse is Parse for a test whose file lives in dir ("" when it has none: add_media files are then checked when
+// the test is expanded, which fails without a Dir).
+func parse(data []byte, name, dir string) (*Test, error) {
 	js, root, err := yamlToJSON(data, name)
 	if err != nil {
 		return nil, err
@@ -67,7 +75,7 @@ func Parse(data []byte, name string) (*Test, error) {
 		}
 		return nil, errcode.New(errcode.InvalidInput, name+": "+msg)
 	}
-	b := &builder{name: name, root: root}
+	b := &builder{name: name, root: root, dir: dir}
 	if err := b.checkPresence(); err != nil {
 		return nil, err
 	}
@@ -90,6 +98,7 @@ func Parse(data []byte, name string) (*Test, error) {
 type builder struct {
 	name string
 	root *yaml.Node
+	dir  string
 }
 
 // stepNode finds the YAML node of steps[i] or finally[i], or nil.
@@ -109,7 +118,7 @@ func (b *builder) fail(format string, args ...any) error {
 }
 
 func (b *builder) build(f *fileV1) (*Test, error) {
-	t := &Test{}
+	t := &Test{Dir: b.dir}
 	if len(f.Steps)+len(f.Finally) > MaxSteps {
 		return nil, b.fail("more than %d steps in total", MaxSteps)
 	}
@@ -259,7 +268,7 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 				if !s.appliesTo(p) {
 					continue
 				}
-				if _, err := t.expandStep(s, p); err != nil {
+				if _, err := t.expandStep(s, p, b.dir == ""); err != nil {
 					return nil, yamlError(b.name, b.stepNode(sec.name, i), "%s", errMessage(err))
 				}
 			}
@@ -383,6 +392,7 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 		DurationMs: body.DurationMs, Distance: body.Distance, Direction: body.Direction,
 		ForwardSwipe: body.ForwardSwipe, Key: body.Key, Repeat: body.Repeat, AppID: body.AppID,
 		Predicate: body.Predicate, TimeoutMs: body.TimeoutMs, PollMs: body.PollMs, StableForMs: body.StableForMs,
+		URL: body.URL, Chars: body.Chars, Files: body.Files, Permissions: body.Permissions, ClearState: body.ClearState,
 	}
 	secretPresent := false
 	if bn != nil {

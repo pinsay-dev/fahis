@@ -199,6 +199,24 @@ func (a *ADB) ShellStdin(ctx context.Context, serial string, stdin io.Reader, ar
 	return a.runDevice(ctx, serial, []string{"shell", joinRemote(args)}, stdin)
 }
 
+// ShellLine runs one device-shell command line exactly as given (no per-argument quoting): the device shell parses
+// line itself, so a caller that quotes a value inside line (a URL with "&") gets it whole.
+func (a *ADB) ShellLine(ctx context.Context, serial, line string) ([]byte, error) {
+	if strings.TrimSpace(line) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "adb shell command is required")
+	}
+	return a.runDevice(ctx, serial, []string{"shell", line}, nil)
+}
+
+// Push copies the host file local to remote on serial ("adb -s SERIAL push local remote").
+func (a *ADB) Push(ctx context.Context, serial, local, remote string) error {
+	if strings.TrimSpace(local) == "" || strings.TrimSpace(remote) == "" {
+		return errcode.New(errcode.InvalidInput, "adb push needs a local and a remote path")
+	}
+	_, err := a.runDevice(ctx, serial, []string{"push", local, remote}, nil)
+	return err
+}
+
 // ExecOut runs "adb -s SERIAL exec-out" with safely quoted arguments.
 func (a *ADB) ExecOut(ctx context.Context, serial string, args ...string) ([]byte, error) {
 	if len(args) == 0 {

@@ -25,13 +25,17 @@ const (
 	CapDOM               CapabilityName = "dom"
 	CapAppInstall        CapabilityName = "app_install"
 	CapAppReset          CapabilityName = "app_reset"
+	CapDeepLink          CapabilityName = "deep_link"
+	CapKeyPress          CapabilityName = "key_press"
+	CapMediaPush         CapabilityName = "media_push"
+	CapPermissions       CapabilityName = "permissions"
 )
 
 // AllCapabilities lists every known capability name in SPEC order.
 func AllCapabilities() []CapabilityName {
 	return []CapabilityName{CapTree, CapTap, CapLongPress, CapFill, CapUnicodeInput, CapPhysicalSwipe,
 		CapLogicalNavigation, CapDPad, CapFocus, CapScreenshot, CapVideo, CapLayoutDirection, CapDOM,
-		CapAppInstall, CapAppReset}
+		CapAppInstall, CapAppReset, CapDeepLink, CapKeyPress, CapMediaPush, CapPermissions}
 }
 
 // CapabilityStatus is supported, limited or unsupported.

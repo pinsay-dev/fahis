@@ -428,7 +428,27 @@ func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, re
 		return require(driver.CapLogicalNavigation)
 	case action.OpPressDPad:
 		return require(driver.CapDPad)
-	case action.OpLaunch, action.OpTerminate:
+	case action.OpOpenLink:
+		return require(driver.CapDeepLink)
+	case action.OpPressKey:
+		return require(driver.CapKeyPress)
+	case action.OpEraseText:
+		return require(driver.CapFill)
+	case action.OpClearState:
+		return require(driver.CapAppReset)
+	case action.OpAddMedia:
+		return require(driver.CapMediaPush)
+	case action.OpLaunch:
+		if a.ClearState != nil && *a.ClearState {
+			if err := require(driver.CapAppReset); err != nil {
+				return err
+			}
+		}
+		if len(a.Permissions) > 0 {
+			return require(driver.CapPermissions)
+		}
+		return nil
+	case action.OpTerminate:
 		return nil
 	default:
 		return nil

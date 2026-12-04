@@ -79,6 +79,10 @@ type Test struct {
 	Steps         []Step
 	Finally       []Step // only terminate and press_dpad
 	Fingerprints  map[string]Fingerprint
+
+	// Dir is the folder of the test file (absolute), set by the loaders that read a test from a path; add_media
+	// files are relative to it. Empty for a test parsed from bytes.
+	Dir string
 }
 
 // Defaults applied when a file omits them (SPEC §11.1).
@@ -135,6 +139,12 @@ type stepV1 struct {
 	Terminate *bodyV1 `json:"terminate"`
 	Wait      *bodyV1 `json:"wait"`
 	Assert    *bodyV1 `json:"assert"`
+
+	OpenLink   *bodyV1 `json:"open_link"`
+	PressKey   *bodyV1 `json:"press_key"`
+	EraseText  *bodyV1 `json:"erase_text"`
+	ClearState *bodyV1 `json:"clear_state"`
+	AddMedia   *bodyV1 `json:"add_media"`
 }
 
 // bodyV1 is an action body: the action.Action members minus op and secretEnv, plus secret.
@@ -155,6 +165,11 @@ type bodyV1 struct {
 	TimeoutMs    *int              `json:"timeoutMs"`
 	PollMs       *int              `json:"pollMs"`
 	StableForMs  *int              `json:"stableForMs"`
+	URL          string            `json:"url"`
+	Chars        *int              `json:"chars"`
+	Files        []string          `json:"files"`
+	Permissions  map[string]string `json:"permissions"`
+	ClearState   *bool             `json:"clearState"`
 }
 
 // actions lists the step's action bodies, set or not, in a fixed order.
@@ -169,7 +184,8 @@ func (s *stepV1) actions() []struct {
 		{action.OpTap, s.Tap}, {action.OpLongPress, s.LongPress}, {action.OpFill, s.Fill},
 		{action.OpSwipe, s.Swipe}, {action.OpNavigate, s.Navigate}, {action.OpPressDPad, s.PressDPad},
 		{action.OpLaunch, s.Launch}, {action.OpTerminate, s.Terminate}, {action.OpWait, s.Wait},
-		{action.OpAssert, s.Assert},
+		{action.OpAssert, s.Assert}, {action.OpOpenLink, s.OpenLink}, {action.OpPressKey, s.PressKey},
+		{action.OpEraseText, s.EraseText}, {action.OpClearState, s.ClearState}, {action.OpAddMedia, s.AddMedia},
 	}
 }
 

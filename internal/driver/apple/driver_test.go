@@ -175,11 +175,13 @@ func TestCapabilityTables(t *testing.T) {
 		driver.IOS: {driver.CapTree: S, driver.CapTap: S, driver.CapLongPress: S, driver.CapFill: S, driver.CapUnicodeInput: S,
 			driver.CapPhysicalSwipe: S, driver.CapScreenshot: S, driver.CapFocus: L, driver.CapAppInstall: S,
 			driver.CapAppReset: U, driver.CapDPad: U, driver.CapLogicalNavigation: U, driver.CapLayoutDirection: U,
-			driver.CapDOM: U, driver.CapVideo: S},
+			driver.CapDOM: U, driver.CapVideo: S,
+			driver.CapDeepLink: U, driver.CapKeyPress: U, driver.CapMediaPush: U, driver.CapPermissions: U},
 		driver.TVOS: {driver.CapTree: S, driver.CapDPad: S, driver.CapLogicalNavigation: S, driver.CapFocus: S,
 			driver.CapScreenshot: S, driver.CapFill: S, driver.CapUnicodeInput: L, driver.CapTap: U, driver.CapLongPress: U,
 			driver.CapPhysicalSwipe: U, driver.CapAppInstall: S, driver.CapAppReset: U, driver.CapLayoutDirection: U,
-			driver.CapDOM: U, driver.CapVideo: S},
+			driver.CapDOM: U, driver.CapVideo: S,
+			driver.CapDeepLink: U, driver.CapKeyPress: U, driver.CapMediaPush: U, driver.CapPermissions: U},
 	}
 	for p, rows := range want {
 		d, _, _ := newTestDriver(t, p, nil)

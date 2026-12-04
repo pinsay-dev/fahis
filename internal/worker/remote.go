@@ -95,6 +95,7 @@ func (o Opener) Open(ctx context.Context, opt target.Options) (*target.Opened, e
 	for _, n := range []driver.CapabilityName{driver.CapAppReset, driver.CapAppInstall} {
 		caps[n] = driver.Unsupported(noAppSetup)
 	}
+	caps[driver.CapMediaPush] = driver.Unsupported("media files are on the controller, not on the worker")
 	hb := o.heartbeat
 	if hb <= 0 {
 		hb = HeartbeatInterval
@@ -260,7 +261,7 @@ func (rs *remoteSession) Do(ctx context.Context, a action.Action, p action.Polic
 	if a.SecretEnv != "" && !p.AllowsSecretEnv(a.SecretEnv) {
 		return driver.ActionResult{}, nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("secretEnv %q is not allowed by policy", a.SecretEnv))
 	}
-	if (a.Op == action.OpLaunch || a.Op == action.OpTerminate) && !p.AllowsApp(a.AppID) {
+	if (a.Op == action.OpLaunch || a.Op == action.OpTerminate || a.Op == action.OpOpenLink || a.Op == action.OpClearState) && !p.AllowsApp(a.AppID) {
 		return driver.ActionResult{}, nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("appId %q is not allowed by policy", a.AppID))
 	}
 	start := rs.clock.Now()

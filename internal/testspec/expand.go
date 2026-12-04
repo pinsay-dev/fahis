@@ -46,7 +46,7 @@ func (t *Test) expandList(list []Step, p driver.Platform) ([]Step, error) {
 		if !s.appliesTo(p) {
 			continue
 		}
-		e, err := t.expandStep(s, p)
+		e, err := t.expandStep(s, p, false)
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +68,9 @@ func (s Step) appliesTo(p driver.Platform) bool {
 	return false
 }
 
-func (t *Test) expandStep(s Step, p driver.Platform) (Step, error) {
+// expandStep expands one step; with noDir (parsing bytes that have no folder) add_media files are not checked
+// against the disk: Expand does that once the test has a Dir.
+func (t *Test) expandStep(s Step, p driver.Platform, noDir bool) (Step, error) {
 	fail := func(err error) (Step, error) {
 		return Step{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("step %q (%s): %s", s.ID, p, errMessage(err)))
 	}
@@ -77,8 +79,18 @@ func (t *Test) expandStep(s Step, p driver.Platform) (Step, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if a.AppID == appRef {
+	if a.AppID == appRef || (a.AppID == "" && (a.Op == action.OpOpenLink || a.Op == action.OpClearState)) {
 		a.AppID = t.App[p]
+	}
+	if a.Op == action.OpAddMedia && !(noDir && t.Dir == "") {
+		if err := a.Normalize(); err != nil {
+			return fail(err)
+		}
+		files, err := action.ConfineMedia(t.Dir, a.Files)
+		if err != nil {
+			return fail(err)
+		}
+		a.Files = files
 	}
 	if s.Secret != "" {
 		env, ok := t.Secrets[s.Secret]
