@@ -7,13 +7,13 @@ title: التثبيت
 
 يُوزّع فاحِص (Fahis) كملف ثنائي واحد بلغة Go دون الحاجة إلى Node.js أو Python أو بيئة Java على الجهاز المضيف (إعادة تشغيل YAML وخادم MCP و`doctor --fix` مدمجة فيه). المتطلبات الخارجية الخاصة بكل منصة (مثل `adb` ومحاكي Android) موضحة في [إعداد Android](android-setup.md).
 
-> **ملاحظة:** لم يُنشر أي إصدار بعد. تصبح قنوات Homebrew ومثبّت POSIX وإصدارات GitHub Releases متاحة مع أول إصدار. وإلى ذلك الحين يمكنك البناء من المصدر بـ `go build -o fahis ./cmd/fahis` (إصدار Go كما في `go.mod`).
+> **ملاحظة:** فاحِص 0.1.0 منشور: npm وإصدارات GitHub Releases ومثبّت POSIX ومثبّت PowerShell متاحة الآن. أما مستودع Homebrew (`pinsay-dev/tap`) وScoop وWinget فلم تُنشر بعد. ويمكنك أيضاً البناء من المصدر بـ `go build -o fahis ./cmd/fahis` (إصدار Go كما في `go.mod`).
 
-## القنوات (متاحة مع أول إصدار)
+## القنوات
 
 ### Homebrew (macOS وLinux)
 
-متاح عند نشر أول إصدار:
+لم يُنشر بعد. عند نشر المستودع:
 
 ```sh
 brew install pinsay-dev/tap/fahis
@@ -58,7 +58,7 @@ export PATH="$HOME/.local/bin:$PATH"
 طرق التثبيت التالية لا تضع علامة الحجر (quarantine) وتعمل دون التحذير، وهي الموصى بها على macOS:
 
 - npm: `npm install -g @pinsay/fahis`
-- الـ cask الخاص بـ Homebrew (يزيل العلامة بعد التثبيت)
+- الـ cask الخاص بـ Homebrew بعد نشر المستودع (يزيل العلامة بعد التثبيت)
 - مثبّت POSIX (`install.sh`، الذي ينزّل الملفات بـ curl أو wget)
 
 أما أرشيف الإصدار الذي يُنزَّل من المتصفح فيحصل على علامة الحجر، ويعرض macOS الرسالة "Apple could not verify "fahis" is free of malware that may harm your Mac or compromise your privacy." وللإصلاح، تحقق أولاً من الأرشيف مقابل البيان الموقّع كما هو موضح في إصدارات GitHub Releases (التحقق اليدوي)، ثم:
@@ -73,7 +73,7 @@ xattr -d com.apple.quarantine /path/to/fahis
 
 ### إصدارات GitHub Releases (التحقق اليدوي)
 
-ستُنشر الأرشيفات الجاهزة لأنظمة macOS (`arm64` و`amd64`) وLinux (`arm64` و`amd64`) وWindows (`arm64` و`amd64`) على صفحة [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) إلى جانب `manifest.json` و`manifest.json.sig` و`checksums.txt`.
+تُنشر الأرشيفات الجاهزة لأنظمة macOS (`arm64` و`amd64`) وLinux (`arm64` و`amd64`) وWindows (`arm64` و`amd64`) على صفحة [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) إلى جانب `manifest.json` و`manifest.json.sig` و`checksums.txt`.
 
 تحقق دائماً من صحة `manifest.json` باستخدام مفتاح Ed25519 العام الموثوق لفاحِص قبل الوثوق ببصمة أي أرشيف:
 
@@ -93,14 +93,30 @@ openssl pkeyutl -verify -pubin -inkey pub.pem -rawin -in manifest.json -sigfile 
 fahis version
 ```
 
-## القنوات المخطط لها (المرحلة 2)
+## npm
 
-قنوات التوزيع التالية مخطط لها في المرحلة 2 وليست متاحة بعد (يصل توثيقها عند تسليمها):
+```sh
+npm install -g @pinsay/fahis
+# or, without installing:
+npx @pinsay/fahis version
+```
 
-- **npm** (الحزمة المغلفة `@pinsay/fahis` وحزم المنصات) — المرحلة 2
-- **Scoop** (Windows) — المرحلة 2
-- **Winget** (Windows) — المرحلة 2
-- **مثبّت PowerShell** (`scripts/install.ps1`) — المرحلة 2
+يثبّت الغلاف `@pinsay/fahis` حزمة المنصة المطابقة (`@pinsay/fahis-<os>-<arch>`) ويشغّل ملفها التنفيذي. يتحقق npm من بصمة السلامة في السجل، لكنه لا يتحقق من توقيع إصدار فاحِص.
+
+## مثبّت PowerShell (ويندوز)
+
+يتطلب `scripts/install.ps1` قيمة `-Version` دقيقة، ويتحقق من البيان الموقَّع ومن SHA-256 للأرشيف كما يفعل مثبّت POSIX. ويثبّت في `%LOCALAPPDATA%\Programs\fahis` (غيّره بـ `-InstallDir`):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/pinsay-dev/fahis/v0.1.0/scripts/install.ps1 -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version 0.1.0
+```
+
+## لم يُنشر بعد
+
+- **Homebrew**: المستودع `pinsay-dev/tap`
+- **Scoop** (ويندوز)
+- **Winget** (ويندوز)
 
 بعد التثبيت شغّل `fahis doctor --platform android`؛ ويمكن لـ `fahis doctor --fix` تثبيت Android SDK مُدار (راجع [doctor --fix وتراخيص SDK](doctor-licenses.md)).
 

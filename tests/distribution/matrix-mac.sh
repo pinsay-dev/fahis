@@ -73,7 +73,7 @@ fresh_home() {
 # install.sh
 fresh_home
 if env -i HOME="$CELL_HOME" PATH="$BASE_PATH" TMPDIR="$WORK" FAHIS_INSTALL_BASE_URL="http://127.0.0.1:$PORT" \
-	sh "$ROOT/scripts/install.sh" --version "$V" --dir "$CELL_HOME/bin" >"$OUT/logs/mac-install.sh.log" 2>&1; then
+	sh "$MATRIX_INSTALLERS/install.sh" --version "$V" --dir "$CELL_HOME/bin" >"$OUT/logs/mac-install.sh.log" 2>&1; then
 	judge "$CELL_HOME/bin/fahis" "$BASE_PATH"
 	emit install.sh "$J_RESULT" "$V" "$J_REASON" "$J_DOCTOR"
 else

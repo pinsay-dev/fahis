@@ -72,7 +72,7 @@ SCRIPT
 chmod 644 "$WORK/user.sh"
 
 if docker run --rm --platform "$PLATFORM" \
-	-v "$ROOT/scripts/install.sh:/scripts/install.sh:ro" -v "$DIST/npm:/npm:ro" -v "$WORK:/out" \
+	-v "$MATRIX_INSTALLERS/install.sh:/scripts/install.sh:ro" -v "$DIST/npm:/npm:ro" -v "$WORK:/out" \
 	"$IMAGE" sh -c "set -e; $PKG; $ADDUSER; su -s /bin/sh fahis -c 'sh /out/user.sh'" >"$LOG" 2>&1; then
 	:
 else

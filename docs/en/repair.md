@@ -7,7 +7,7 @@ title: Locator Repair
 
 When a test fails because a step's target selector no longer finds the right element, Fahis can propose a repair. A proposal is a reviewable patch file. Fahis never edits a test by itself: a person or an agent reviews the patch and applies it with `fahis heal apply`. The run that failed stays failed. A repair takes effect only in a new run.
 
-Phase 3 is implemented on the integration branch (not released).
+Phase 3, released in Fahis 0.1.0.
 
 ## What counts as a locator failure
 

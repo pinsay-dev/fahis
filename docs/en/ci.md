@@ -11,7 +11,7 @@ Replaying YAML tests in CI needs only the `fahis` binary, your app, and an Andro
 
 - **A hosted CI runner must be able to run an Android emulator.** That depends on the runner's CPU and its virtualization support; without hardware acceleration the emulator is too slow or will not start (see [Troubleshooting](troubleshooting.md)). If your hosted runners cannot do it, use a self-hosted runner or a machine with a device attached.
 - Fahis does not start the emulator in the example below. The example uses a third-party emulator action to boot one and then runs Fahis inside it. Choose an action your organization trusts and pin it to a full commit SHA, as you would any third-party action.
-- No Fahis release is published yet. Replace `0.1.0` with the release you install, and see [Installation](installation.md) for the verified installer.
+- Replace `0.1.0` with the Fahis release you install, and see [Installation](installation.md) for the verified installer.
 
 ## The Steps
 

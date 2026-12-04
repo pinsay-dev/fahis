@@ -7,7 +7,7 @@ title: Quick Start
 
 This guide walks through the whole workflow with Fahis on Android: check your environment, start an emulator, install and launch an app, explore it with an AI agent over MCP, save a test, and replay it.
 
-> **Status:** These commands are implemented on the integration branch. No release is published yet, so build `fahis` from source until the first release (see [Installation](installation.md)).
+> **Status:** These commands are available in Fahis 0.1.0 (see [Installation](installation.md)).
 
 ## Prerequisites
 

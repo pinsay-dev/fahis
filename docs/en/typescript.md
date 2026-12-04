@@ -7,9 +7,9 @@ title: TypeScript SDK
 
 The `@pinsay/fahis-sdk` package lets a TypeScript or JavaScript program drive a device through Fahis. It starts the `fahis` binary as a child process and talks to it over the Model Context Protocol (MCP). The same tools that an agent uses are available as functions.
 
-The SDK is built from `sdk/typescript` in this repository. It is not published to npm yet: npm publication comes with the release. Until then, install it from a checkout.
+The SDK is built from `sdk/typescript` in this repository. It is not published to npm yet; install it from a checkout.
 
-The SDK is in Phase 3 and is implemented on the integration branch (not released).
+The SDK is part of Phase 3 and is in the Fahis 0.1.0 source; it is not on npm yet.
 
 ## Starting a client
 

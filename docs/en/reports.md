@@ -5,7 +5,7 @@ title: Reports
 
 # Reports
 
-Every run writes its results in one or more report formats. The JSON report is the canonical record. JUnit XML and an offline HTML page are views of the same record. Phase 3 adds the HTML format and bilingual labels. It is implemented on the integration branch (not released).
+Every run writes its results in one or more report formats. The JSON report is the canonical record. JUnit XML and an offline HTML page are views of the same record. Phase 3 adds the HTML format and bilingual labels. It ships in Fahis 0.1.0.
 
 ## Formats
 

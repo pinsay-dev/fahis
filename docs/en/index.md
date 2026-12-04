@@ -5,13 +5,13 @@ title: Documentation Index
 
 # Fahis Documentation
 
-Welcome to the documentation for Fahis (فاحِص), covering Phases 1–3 as implemented on the integration branch (no release is published yet). Features planned for later phases are explicitly labeled with their target phase.
+Welcome to the documentation for Fahis (فاحِص), covering Fahis 0.1.0. Features planned for later phases are explicitly labeled with their target phase.
 
 Arabic documentation: [فهرس التوثيق](../ar/index.md)
 
 ## Getting Started
 
-- [Installation](installation.md) — Homebrew, POSIX installer, GitHub Releases, building from source, and planned Phase 2 channels.
+- [Installation](installation.md) — npm, POSIX and PowerShell installers, GitHub Releases, building from source, and channels not published yet (Homebrew, Scoop, Winget).
 - [Quick Start](quick-start.md) — From `fahis doctor` and an Android emulator to MCP exploration, saving a test, and replaying it.
 - [Android Setup](android-setup.md) — Android SDK, `adb`, AVDs, headless mode, hardware acceleration, and `ADB_SERVER_SOCKET`.
 - [Apple Setup (iOS and tvOS)](apple-setup.md) — `fahis-` simulators only, Xcode 27.2, WebDriverAgent 16.16.0, tvOS status, and unqualified physical devices.
@@ -40,7 +40,7 @@ Arabic documentation: [فهرس التوثيق](../ar/index.md)
 
 ## Phase 3 Features
 
-Delivered on the integration branch, not released.
+Released in Fahis 0.1.0.
 
 - [Scheduling and Resources](scheduling.md) — Worker slots, the `resources` configuration, and the scheduling record in `run.json`.
 - [Locator Repair](repair.md) — Locator failures, `heal propose` and `heal apply`, the patch format, scores and confidence.

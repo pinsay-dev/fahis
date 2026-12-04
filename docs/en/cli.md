@@ -7,7 +7,7 @@ title: CLI Reference
 
 Machine field names, enum values, and error codes are always English. Human-readable output defaults to Arabic (`--lang ar`) and can be switched to English (`--lang en`).
 
-Commands of Phases 1–3 are implemented on the integration branch (no release is published yet). Commands and flags planned for later phases return an explicit `UNAVAILABLE_FEATURE` diagnostic (exit code `3`) until delivered.
+The commands documented here are those of Fahis 0.1.0. Commands and flags planned for later releases return an explicit `UNAVAILABLE_FEATURE` diagnostic (exit code `3`).
 
 ## Global Flags
 

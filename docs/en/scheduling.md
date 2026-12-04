@@ -5,7 +5,7 @@ title: Scheduling and Resources
 
 # Scheduling and Resources
 
-`fahis run` admits test units through a resource scheduler. The scheduler decides how many units run at the same time, using the memory and CPU the host reports. It is implemented on the integration branch (Phase 3, not released).
+`fahis run` admits test units through a resource scheduler. The scheduler decides how many units run at the same time, using the memory and CPU the host reports. It ships in Fahis 0.1.0 (Phase 3).
 
 In this release the runner only uses devices and sessions that already exist. It never starts virtual devices (emulators or simulators) for a run, so the `androidEmulatorMiB` and `appleSimulatorMiB` values below are not used by `fahis run` yet.
 

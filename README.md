@@ -4,7 +4,7 @@
 
 فاحِص (Fahis) إطار مفتوح المصدر لأتمتة اختبارات تطبيقات الجوال والتلفاز الذكي، عربي أولاً ومبني بلغة Go في ملف ثنائي واحد، مع دعم دقيق للنصوص العربية وإدخال Unicode والاتجاه من اليمين إلى اليسار (RTL). يستكشف وكيل الذكاء الاصطناعي التطبيق عبر MCP، وتُعاد الاختبارات التي يصدّرها بحتمية من YAML دون استدعاء أي نموذج لغوي.
 
-الحالة: قيد التطوير: المراحل 1 و2 و3 منفّذة على فرع الدمج؛ ولم يُنشر أي إصدار بعد.
+الحالة: فاحِص 0.1.0 هو أول إصدار (ديسمبر 2026). المراحل من 1 إلى 6 منفّذة؛ راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لمعرفة ما اعتُمد منها.
 
 ## ما يعمل الآن
 
@@ -15,20 +15,19 @@
 - `fahis mcp`: خادم MCP عبر stdio أو HTTP موثّق، مع الدفعات ومنع تكرار الطلبات ووضع القراءة فقط ([خادم MCP](docs/ar/mcp.md)).
 - اختبارات YAML: `fahis init` و`fahis save` و`fahis validate` و`fahis run`، مع الانتظار والتحقق وإعادة المحاولة وتقارير JSON وJUnit ([اختبارات YAML](docs/ar/yaml-tests.md)، [الانتظار والتحقق](docs/ar/waits-assertions.md)، [التكامل المستمر](docs/ar/ci.md)).
 - أدوات توقيع بيان الإصدار والتحقق منه (`internal/trust` و`release/signmanifest`) ومثبّت POSIX الموثّق (`scripts/install.sh`).
-- المرحلة 3 منفّذة على فرع الدمج ولم تُصدر بعد: [مجدول الموارد](docs/ar/scheduling.md)، و[إصلاح المحدّدات](docs/ar/repair.md) القابل للمراجعة (`fahis heal`)، و[الخطوط الأساسية البصرية](docs/ar/baselines.md)، و[حزمة TypeScript SDK](docs/ar/typescript.md)، و[تقارير HTML دون اتصال](docs/ar/reports.md) (`fahis report --format html`)، والاحتفاظ بالملفات ([الخصوصية](docs/ar/privacy.md)).
+- المرحلة 3 (ضمن الإصدار 0.1.0): [مجدول الموارد](docs/ar/scheduling.md)، و[إصلاح المحدّدات](docs/ar/repair.md) القابل للمراجعة (`fahis heal`)، و[الخطوط الأساسية البصرية](docs/ar/baselines.md)، و[حزمة TypeScript SDK](docs/ar/typescript.md)، و[تقارير HTML دون اتصال](docs/ar/reports.md) (`fahis report --format html`)، والاحتفاظ بالملفات ([الخصوصية](docs/ar/privacy.md)).
 - التوثيق الثنائي اللغة (العربية والإنجليزية).
 
-## خارطة الطريق (المراحل اللاحقة)
+## خارطة الطريق
 
-- **المرحلة 2 (المتبقي):** قنوات npm/Scoop/Winget/PowerShell.
-- **المرحلة 4:** أنظمة iOS وtvOS (`simctl` وWDA وعمال macOS البعيدون).
-- **المرحلة 5:** تطبيقات الويب على تلفازات Samsung Tizen وLG webOS.
+- حزم Homebrew (المستودع) وScoop وWinget.
+- التأهيل على الأجهزة الفعلية (راجع مصفوفة الدعم).
 
 راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لحالة التأهيل حسب المرحلة.
 
 ## التثبيت
 
-لم يُنشر أي إصدار بعد. تصبح قنوات Homebrew ومثبّت POSIX وإصدارات GitHub Releases متاحة مع أول إصدار؛ وإلى ذلك الحين ابنِ من المصدر بـ `go build -o fahis ./cmd/fahis`. راجع [دليل التثبيت](docs/ar/installation.md) لإجراءات التثبيت والتحقق الدقيقة عند الإصدار.
+فاحِص 0.1.0 منشور على npm (`npm install -g @pinsay/fahis` أو `npx @pinsay/fahis`) وفي إصدارات GitHub Releases مع بيان موقَّع، يثبّته ويتحقق منه مثبّت POSIX (`scripts/install.sh`) أو مثبّت PowerShell (`scripts/install.ps1`). حزم Homebrew وScoop وWinget لم تُنشر بعد. راجع [دليل التثبيت](docs/ar/installation.md) لإجراءات التثبيت والتحقق الدقيقة.
 
 ## البداية السريعة
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Local end-to-end test for GoReleaser snapshot + signmanifest + scripts/install.sh.
+# Local end-to-end test for GoReleaser snapshot + signmanifest + scripts/install.sh (run as a dev-key copy).
 
 KEY_PATH="${FAHIS_DEV_SIGNING_KEY:-$HOME/tmp/fahis-dev-signing.key}"
 PORT="${FAHIS_TEST_PORT:-8799}"
@@ -40,6 +40,9 @@ fi
 go run ./release/signmanifest --key "$KEY_PATH" --dist dist --version "$VERSION"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fahis-install-test.XXXXXX")"
+# The real installer embeds the release key; tests run a copy that trusts the dev key (tests/distribution/test-installers.sh).
+sh tests/distribution/test-installers.sh "$KEY_PATH" "$TMP_DIR/installers"
+INSTALLER="$TMP_DIR/installers/install.sh"
 SERVE_DIR="$TMP_DIR/serve"
 RELEASE_DIR="$SERVE_DIR/v${VERSION}"
 TAMPER_DIR="$SERVE_DIR/tampered/v${VERSION}"
@@ -170,7 +173,7 @@ fi
 # Negative test 1: tampered archive must fail with checksum error.
 TAMPER_OUT="$TMP_DIR/tamper.out"
 if FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}/tampered" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin" >"$TAMPER_OUT" 2>&1; then
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin" >"$TAMPER_OUT" 2>&1; then
     printf 'install_test: error: tampered archive unexpectedly succeeded\n' >&2
     cat "$TAMPER_OUT" >&2
     exit 1
@@ -190,7 +193,7 @@ fi
 # Negative test 2: modified manifest.json (with matching replacement archive hash) must fail with signature error before archive check.
 TAMPER_MANIFEST_OUT="$TMP_DIR/tamper-manifest.out"
 if FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}/tampered-manifest" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin-manifest" >"$TAMPER_MANIFEST_OUT" 2>&1; then
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin-manifest" >"$TAMPER_MANIFEST_OUT" 2>&1; then
     printf 'install_test: error: tampered manifest unexpectedly succeeded\n' >&2
     cat "$TAMPER_MANIFEST_OUT" >&2
     exit 1
@@ -210,7 +213,7 @@ fi
 # Negative test 3: modified manifest.json.sig must fail with signature error before archive check.
 TAMPER_SIG_OUT="$TMP_DIR/tamper-sig.out"
 if FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}/tampered-sig" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin-sig" >"$TAMPER_SIG_OUT" 2>&1; then
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin-sig" >"$TAMPER_SIG_OUT" 2>&1; then
     printf 'install_test: error: tampered signature unexpectedly succeeded\n' >&2
     cat "$TAMPER_SIG_OUT" >&2
     exit 1
@@ -230,7 +233,7 @@ fi
 # Negative test 4: unknown signing key ID must fail before archive check.
 UNKNOWN_KEY_OUT="$TMP_DIR/unknown-key.out"
 if FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}/unknown-key" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin-key" >"$UNKNOWN_KEY_OUT" 2>&1; then
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin-key" >"$UNKNOWN_KEY_OUT" 2>&1; then
     printf 'install_test: error: unknown key ID unexpectedly succeeded\n' >&2
     cat "$UNKNOWN_KEY_OUT" >&2
     exit 1
@@ -251,7 +254,7 @@ fi
 expect_bounded_fail() { # name tree needle-regex
     out="$TMP_DIR/$1.out"
     if FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}/$2" \
-        sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bad-$1" >"$out" 2>&1; then
+        sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bad-$1" >"$out" 2>&1; then
         printf 'install_test: error: %s unexpectedly succeeded\n' "$1" >&2
         cat "$out" >&2
         exit 1
@@ -299,7 +302,7 @@ STUB
 chmod +x "$STUB_DIR/wget"
 WGET_OUT="$TMP_DIR/busybox-wget.out"
 if PATH="$STUB_DIR" FAHIS_INSTALL_BASE_URL="https://127.0.0.1:${PORT}" \
-    /bin/sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bad-wget" >"$WGET_OUT" 2>&1; then
+    /bin/sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bad-wget" >"$WGET_OUT" 2>&1; then
     printf 'install_test: error: BusyBox-like wget unexpectedly succeeded\n' >&2
     cat "$WGET_OUT" >&2
     exit 1
@@ -326,7 +329,7 @@ STUB
 chmod +x "$STUB_DIR/wget"
 ENDLESS_OUT="$TMP_DIR/endless-wget.out"
 if PATH="$STUB_DIR" FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}" \
-    /bin/sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bad-endless" >"$ENDLESS_OUT" 2>&1; then
+    /bin/sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bad-endless" >"$ENDLESS_OUT" 2>&1; then
     printf 'install_test: error: endless wget body unexpectedly succeeded\n' >&2
     exit 1
 fi
@@ -353,7 +356,7 @@ STUB
 chmod +x "$CURL_DIR/curl"
 CURLEND_OUT="$TMP_DIR/endless-curl.out"
 if PATH="$CURL_DIR" FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}" \
-    /bin/sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bad-endless-curl" >"$CURLEND_OUT" 2>&1; then
+    /bin/sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bad-endless-curl" >"$CURLEND_OUT" 2>&1; then
     printf 'install_test: error: endless curl body unexpectedly succeeded\n' >&2
     exit 1
 fi
@@ -375,7 +378,7 @@ for tool in "$STUB_DIR"/*; do
 done
 NOTO_OUT="$TMP_DIR/no-timeout.out"
 if PATH="$NOTO_DIR" FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}" \
-    /bin/sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bad-notimeout" >"$NOTO_OUT" 2>&1; then
+    /bin/sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bad-notimeout" >"$NOTO_OUT" 2>&1; then
     printf 'install_test: error: wget without timeout unexpectedly succeeded\n' >&2
     exit 1
 fi
@@ -401,7 +404,7 @@ for bad_url in \
     "http://example.com"; do
     BAD_URL_OUT="$TMP_DIR/bad-url.out"
     if FAHIS_INSTALL_BASE_URL="$bad_url" \
-        sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin-url" >"$BAD_URL_OUT" 2>&1; then
+        sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin-url" >"$BAD_URL_OUT" 2>&1; then
         printf 'install_test: error: non-loopback HTTP URL %s unexpectedly succeeded\n' "$bad_url" >&2
         cat "$BAD_URL_OUT" >&2
         exit 1
@@ -418,7 +421,7 @@ printf 'Non-loopback HTTP URL rejection checks passed.\n'
 MISSING_OPENSSL_ERR="$TMP_DIR/missing-openssl.err"
 if FAHIS_INSTALL_OPENSSL="/nonexistent/openssl" \
     FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/badbin-openssl" >/dev/null 2>"$MISSING_OPENSSL_ERR"; then
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/badbin-openssl" >/dev/null 2>"$MISSING_OPENSSL_ERR"; then
     printf 'install_test: error: missing OpenSSL unexpectedly succeeded\n' >&2
     cat "$MISSING_OPENSSL_ERR" >&2
     exit 1
@@ -438,6 +441,6 @@ printf 'Missing-OpenSSL manual verification check passed.\n'
 
 # Positive test: verified install into a temporary directory.
 FAHIS_INSTALL_BASE_URL="http://127.0.0.1:${PORT}" \
-    sh scripts/install.sh --version "$VERSION" --dir "$TMP_DIR/bin"
+    sh "$INSTALLER" --version "$VERSION" --dir "$TMP_DIR/bin"
 
 "$TMP_DIR/bin/fahis" version

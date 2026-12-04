@@ -4,7 +4,7 @@
 
 Fahis is an open-source, Arabic-first mobile and Smart TV test automation framework distributed as a single Go binary, with first-class Arabic matching profiles, Unicode input, and RTL diagnostics. An AI agent explores the app through MCP, and the tests it exports replay deterministically from YAML without calling an LLM.
 
-Status: Under development: Phases 1, 2 and 3 are implemented on the integration branch; no release is published yet.
+Status: Fahis 0.1.0 is the first release (December 2026). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
 
 ## What Works Now
 
@@ -15,20 +15,19 @@ Status: Under development: Phases 1, 2 and 3 are implemented on the integration 
 - `fahis mcp`: an MCP server over stdio or authenticated HTTP, with batches, request de-duplication and a read-only mode ([MCP Server](docs/en/mcp.md)).
 - YAML tests: `fahis init`, `fahis save`, `fahis validate`, `fahis run`, with waits, assertions, retries, and JSON and JUnit reports ([YAML Tests](docs/en/yaml-tests.md), [Waits and Assertions](docs/en/waits-assertions.md), [Continuous Integration](docs/en/ci.md)).
 - Signed release manifest tooling (`internal/trust`, `release/signmanifest`) and verified POSIX installer (`scripts/install.sh`).
-- Phase 3 is implemented on the integration branch and not yet released: [resource scheduler](docs/en/scheduling.md), [locator repair](docs/en/repair.md) (`fahis heal`), [visual baselines](docs/en/baselines.md), [TypeScript SDK](docs/en/typescript.md), [offline HTML reports](docs/en/reports.md) (`fahis report --format html`), and artifact retention ([privacy](docs/en/privacy.md)).
+- Phase 3 (in 0.1.0): [resource scheduler](docs/en/scheduling.md), [locator repair](docs/en/repair.md) (`fahis heal`), [visual baselines](docs/en/baselines.md), [TypeScript SDK](docs/en/typescript.md), [offline HTML reports](docs/en/reports.md) (`fahis report --format html`), and artifact retention ([privacy](docs/en/privacy.md)).
 - Bilingual Arabic/English documentation.
 
-## Roadmap (Later Phases)
+## Roadmap
 
-- **Phase 2 (remaining):** the npm/Scoop/Winget/PowerShell channels.
-- **Phase 4:** iOS and tvOS (`simctl`, WDA, remote macOS workers).
-- **Phase 5:** Samsung Tizen and LG webOS Smart TV web apps.
+- Homebrew tap, Scoop and Winget packages.
+- Hardware qualification on physical devices (see the Support Matrix).
 
 See the [Support Matrix](docs/en/support-matrix.md) for qualification status by phase.
 
 ## Install
 
-No release is published yet. Homebrew, the verified POSIX installer, and GitHub Releases archives become available with the first release; until then build from source with `go build -o fahis ./cmd/fahis`. See [Installation](docs/en/installation.md) for the exact release install and verification procedures.
+Fahis 0.1.0 is published on npm (`npm install -g @pinsay/fahis`, or `npx @pinsay/fahis`) and as GitHub Releases archives with a signed manifest, installed and verified by the POSIX installer (`scripts/install.sh`) or the PowerShell installer (`scripts/install.ps1`). Homebrew, Scoop and Winget packages are not published yet. See [Installation](docs/en/installation.md) for the exact install and verification procedures.
 
 ## Quick Start
 
