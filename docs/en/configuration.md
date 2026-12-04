@@ -74,7 +74,7 @@ Fahis searches from the current working directory upward to the repository root 
 }
 ```
 
-Note: `ios` targets are planned for Phase 4. Worker entries are described under [Workers](#workers).
+Note: `ios` targets run locally on macOS against `fahis-*` simulators (see [Apple Setup](apple-setup.md)); `tvos` targets and Apple targets on workers are not wired yet. Worker entries are described under [Workers](#workers).
 
 ## Workers
 

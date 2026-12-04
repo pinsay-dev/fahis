@@ -28,6 +28,7 @@ var ar = map[string]string{
 	"cli.ambiguous_target":            "تم تحديد أكثر من هدف؛ يرجى اختيار هدف واحد فقط.",
 	"cli.no_target":                   "لم يتم تحديد هدف؛ يرجى تحديد هدف للتنفيذ.",
 	"cli.done":                        "تم التنفيذ بنجاح.",
+	"cli.ios_needs_macos":             "محاكيات iOS تحتاج إلى مضيف macOS",
 	"cli.version":                     "فاحص الإصدار %s",
 
 	"doctor.status.pass":           "ناجح",
@@ -147,4 +148,7 @@ var ar = map[string]string{
 	"doctor.fix.prompt.proceed":       "هل تتابع؟ [y/N] ",
 	"doctor.fix.prompt.license":       "اكتب yes لقبول الترخيص %s (sha256 %s): ",
 	"doctor.fix.nothing":              "لا شيء تلقائي لـ %s",
+	"doctor.fix.apple.source":         "مصدر WebDriverAgent %s: %s",
+	"doctor.fix.apple.build":          "جارٍ بناء WebDriverAgent لـ %s (%s)؛ البناء الأول يستغرق بضع دقائق",
+	"doctor.fix.apple.ready":          "WebDriverAgent جاهز لمحاكيات iOS (%s)",
 }

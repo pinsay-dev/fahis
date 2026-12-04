@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"path/filepath"
 	"slices"
 	"time"
@@ -68,6 +69,7 @@ func (a *app) newRunCmd() *cobra.Command {
 			if changed("workers") {
 				w = workers
 			}
+			defer shutdownApple(cmd.ErrOrStderr())
 			res, err := runner.Run(cmd.Context(), files, runner.Options{
 				Config: a.loaded.Config, Opener: a.opener(), Targets: targets, Timeout: timeout,
 				Retries: retries, AllowOptional: allowOptional, FailFast: failFast, Tags: tags, Workers: w, Healing: healing,
@@ -174,11 +176,18 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 		counts[runner.InfrastructureError], counts[runner.Skipped], path)
 }
 
-// opener is the target opener the run command uses: worker targets through the worker client, others on the local
-// Android driver, unless a test injected another.
+// shutdownApple stops the WebDriverAgents this process kept between sessions. A failure is a warning on stderr
+// and never changes the exit code.
+func shutdownApple(stderr io.Writer) {
+	if err := fahistarget.ShutdownApple(); err != nil {
+		fmt.Fprintf(stderr, "warning: WebDriverAgent shutdown: %v\n", err)
+	}
+}
+
+// opener is the target opener the run command uses: worker targets through the worker client, others by platform (ByPlatform), unless a test injected another.
 func (a *app) opener() fahistarget.Opener {
 	if a.deps.opener != nil {
 		return a.deps.opener
 	}
-	return fahistarget.Routed{Local: fahistarget.Android{}, Remote: worker.Opener{}}
+	return fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, Remote: worker.Opener{}}
 }

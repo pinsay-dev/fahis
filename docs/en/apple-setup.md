@@ -5,7 +5,7 @@ title: Apple Setup (iOS and tvOS)
 
 # Apple Setup (iOS and tvOS)
 
-> **Status (Phase 4, in progress):** The iOS and tvOS driver is built and tested against a real simulator, but the `fahis` commands for these platforms are not yet wired into the public CLI. This page describes what is qualified today and what is not.
+> **Status (Phase 4, in progress):** On macOS, `fahis run`, replay and MCP sessions work on `fahis-*` iOS simulators. tvOS is still at driver level: `fahis run` and MCP do not reach tvOS targets yet. This page describes what is qualified today and what is not.
 
 Fahis drives iOS and tvOS through **Xcode simulators** on macOS only, using `xcrun simctl` and the locked **WebDriverAgent (WDA)**. No Node.js Appium server is required.
 
@@ -42,6 +42,32 @@ Fahis boots the simulator without opening the Simulator app (`simctl boot` only)
 
 - WDA is built with `xcodebuild build-for-testing` without code signing, for the simulator only, and runs on a local port in the range 8100 to 8199. It is started with `USE_IP=127.0.0.1`, so it listens on the loopback address only; Fahis checks with `lsof` that the single listener is `127.0.0.1:<port>` and belongs to the simulator it started on, and stops the whole process group otherwise.
 - The verified source and the build output live in Fahis's cache and never modify your project.
+
+## Run tests on an iOS simulator
+
+On macOS, `fahis run`, replay and MCP sessions drive an iOS simulator named `fahis-*`. tvOS targets are not covered by this section (see the [Support Matrix](support-matrix.md)).
+
+1. Create and boot a simulator: `fahis device start fahis-iphone --platform ios`. The name must start with `fahis-`.
+2. Build WebDriverAgent once: `fahis doctor --fix --platform ios --device fahis-iphone`. It downloads the locked WDA source (above) and builds it once. The first build takes minutes; replay needs no network after that.
+3. Add a target under `targets` in `fahis.config.json`:
+
+   ```json
+   "iphone": { "platform": "ios", "device": "fahis-iphone", "app": "com.example.app" }
+   ```
+
+   `device` is the simulator name or its UDID. The `app` must be listed in `allowedApps`.
+
+4. Install the app: `fahis app install path/to/App.app --target iphone`. The path is a `.app` directory, such as the one `examples/demo-native-ios/build.sh` builds.
+5. Run the tests: `fahis run tests/ --target iphone`.
+6. MCP: call `start_session` with `target: "iphone"`. `save_test` exports a YAML test that replays with `fahis run`.
+
+What differs from Android:
+
+- `setup.reset: clear_data` is not supported on Apple. Fahis never fakes it by terminating and relaunching the app.
+- `launch: true` starts the app fresh through WebDriverAgent (the app is relaunched for each session).
+- No Unicode input method is needed: text is set directly in the field.
+- One WebDriverAgent per simulator is reused for the whole `fahis run` or MCP server process, and it is stopped when that process exits.
+- A WebDriverAgent left behind by a killed process is stopped by the next session on that simulator.
 
 ## Apple agreements
 

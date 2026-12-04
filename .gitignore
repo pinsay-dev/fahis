@@ -37,3 +37,4 @@ go.work.sum
 /examples/demo-native-android/build/
 /sdk/typescript/node_modules/
 /sdk/typescript/dist/
+/examples/demo-native-ios/build/

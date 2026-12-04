@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/session"
@@ -46,10 +48,16 @@ func (a *app) newDevicesCmd() *cobra.Command {
 				slices.Contains(platforms, driver.Android) ||
 				slices.Contains(platforms, driver.AndroidTV)
 
+			wantIOS := len(platforms) == 0 || slices.Contains(platforms, driver.IOS)
+
 			var notes []string
 			for _, p := range platforms {
 				switch p {
-				case driver.IOS, driver.TVOS:
+				case driver.IOS:
+					if a.deps.goos != "darwin" {
+						notes = append(notes, i18n.T(a.lang, "cli.ios_needs_macos"))
+					}
+				case driver.TVOS:
 					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p), 4))
 				case driver.Tizen, driver.WebOS:
 					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p), 5))
@@ -58,16 +66,32 @@ func (a *app) newDevicesCmd() *cobra.Command {
 
 			found := make([]driver.Device, 0)
 			if wantAndroid {
-				adb, err := a.newADB()
+				devs, err := a.androidDevices(cmd.Context())
 				if err != nil {
-					return err
-				}
-				devs, err := adb.Devices(cmd.Context())
-				if err != nil {
-					return err
+					if len(platforms) > 0 || a.deps.goos != "darwin" {
+						return err
+					}
+					_, _ = fmt.Fprintln(a.stderr, "warning: Android devices not listed: "+err.Error())
 				}
 				for _, d := range devs {
 					if !all && d.State != "device" {
+						continue
+					}
+					found = append(found, d)
+				}
+			}
+
+			if wantIOS && a.deps.goos == "darwin" {
+				mgr := &apple.Manager{Sim: apple.Simctl{Run: a.appleRun()}}
+				devs, err := mgr.Discover(cmd.Context())
+				if err != nil {
+					if len(platforms) > 0 {
+						return err
+					}
+					_, _ = fmt.Fprintln(a.stderr, "warning: iOS simulators could not be listed: "+err.Error())
+				}
+				for _, d := range devs {
+					if d.Platform != driver.IOS || (!all && d.State != "Booted") {
 						continue
 					}
 					found = append(found, d)
@@ -145,7 +169,9 @@ func (a *app) newDeviceStartCmd() *cobra.Command {
 			p := driver.Platform(platform)
 			switch p {
 			case driver.Android, driver.AndroidTV:
-			case driver.IOS, driver.TVOS:
+			case driver.IOS:
+				return a.startIOSSimulator(cmd.Context(), args[0], headed, timeout)
+			case driver.TVOS:
 				return a.unavailable("device start --platform "+platform, 4)
 			case driver.Tizen, driver.WebOS:
 				return a.unavailable("device start --platform "+platform, 5)
@@ -193,6 +219,22 @@ func (a *app) newDeviceStartCmd() *cobra.Command {
 	return cmd
 }
 
+func (a *app) startIOSSimulator(ctx context.Context, name string, headed bool, timeout time.Duration) error {
+	if a.deps.goos != "darwin" {
+		return errcode.New(errcode.UnsupportedCapability, i18n.T(a.lang, "cli.ios_needs_macos"))
+	}
+	mgr := &apple.Manager{Sim: apple.Simctl{Run: a.appleRun()}}
+	dev, err := mgr.Start(ctx, driver.StartOptions{Name: name, Platform: driver.IOS, Headed: headed, Timeout: timeout})
+	if err != nil {
+		return err
+	}
+	if a.jsonOut {
+		return writeJSON(a.stdout, dev)
+	}
+	_, _ = fmt.Fprintf(a.stdout, "%s\t%s\t%s\t%s\n", dev.ID, dev.Platform, dev.State, dev.Name)
+	return nil
+}
+
 func (a *app) newDeviceStopCmd() *cobra.Command {
 	var (
 		worker string
@@ -238,6 +280,14 @@ func (a *app) newDeviceStopCmd() *cobra.Command {
 	f.StringVar(&worker, "worker", "", "Remote worker name")
 	f.BoolVar(&force, "force", false, "Force-stop an emulator not started by Fahis")
 	return cmd
+}
+
+func (a *app) androidDevices(ctx context.Context) ([]driver.Device, error) {
+	adb, err := a.newADB()
+	if err != nil {
+		return nil, err
+	}
+	return adb.Devices(ctx)
 }
 
 func (a *app) newADB() (*android.ADB, error) {

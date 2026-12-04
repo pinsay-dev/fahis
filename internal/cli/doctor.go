@@ -63,7 +63,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 			if fix {
 				if err := a.runDoctorFix(cmd, platforms, doctor.InstallOptions{
 					Home: a.loaded.Home, SDKRoot: sdkRoot, Yes: yes, Offline: offline, Lock: lock, Image: image, AVD: avd,
-				}, acceptLicenses); err != nil {
+				}, acceptLicenses, device); err != nil {
 					return err
 				}
 			} else if yes || len(acceptLicenses) > 0 {
@@ -128,7 +128,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 	f := cmd.Flags()
 	f.StringArrayVar(&rawPlatforms, "platform", nil, "Target platform to check (repeatable)")
 	f.StringVar(&device, "device", "", "Target device ID for device-specific checks")
-	f.BoolVar(&fix, "fix", false, "Install the managed Android SDK and AVD (prints the plan first)")
+	f.BoolVar(&fix, "fix", false, "Install the managed Android SDK and AVD, or prepare iOS WebDriverAgent (prints the plan first)")
 	f.BoolVar(&yes, "yes", false, "Authorize the printed install plan (never a licence)")
 	f.StringArrayVar(&acceptLicenses, "accept-license", nil, "Accept an SDK licence by ID=SHA256 of its exact text (repeatable)")
 	f.StringVar(&sdkRoot, "sdk-root", "", "Explicit Android SDK root path")
@@ -141,7 +141,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 
 // runDoctorFix prints the install plan for the Android platform and installs it (SPEC §16.2, §16.3). Other
 // platforms have nothing automatic.
-func (a *app) runDoctorFix(cmd *cobra.Command, platforms []driver.Platform, o doctor.InstallOptions, accept []string) error {
+func (a *app) runDoctorFix(cmd *cobra.Command, platforms []driver.Platform, o doctor.InstallOptions, accept []string, device string) error {
 	var err error
 	if o.Accept, err = parseAcceptLicenses(accept); err != nil {
 		return err
@@ -151,14 +151,21 @@ func (a *app) runDoctorFix(cmd *cobra.Command, platforms []driver.Platform, o do
 		out = a.stderr
 	}
 	wantAndroid := len(platforms) == 0
+	wantIOS := false
 	for _, p := range platforms {
-		if p == driver.Android || p == driver.AndroidTV {
+		switch p {
+		case driver.Android, driver.AndroidTV:
 			wantAndroid = true
-			continue
+		case driver.IOS:
+			wantIOS = true
+		default:
+			_, _ = fmt.Fprintln(out, i18n.T(a.lang, "doctor.fix.nothing", string(p)))
 		}
-		_, _ = fmt.Fprintln(out, i18n.T(a.lang, "doctor.fix.nothing", string(p)))
 	}
 	if !wantAndroid {
+		if wantIOS {
+			return a.prepareApple(cmd.Context(), out, device, o.Offline)
+		}
 		return nil
 	}
 	o.In, o.Out = os.Stdin, out
@@ -168,7 +175,13 @@ func (a *app) runDoctorFix(cmd *cobra.Command, platforms []driver.Platform, o do
 		return err
 	}
 	plan.Print(out, a.lang)
-	return doctor.Install(cmd.Context(), o, plan)
+	if err := doctor.Install(cmd.Context(), o, plan); err != nil {
+		return err
+	}
+	if wantIOS {
+		return a.prepareApple(cmd.Context(), out, device, o.Offline)
+	}
+	return nil
 }
 
 func isTerminal(w any) bool {

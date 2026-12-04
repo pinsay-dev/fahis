@@ -70,7 +70,7 @@ func TestSessionLifecycle(t *testing.T) {
 	if err != nil || id != fakeSession || c.SessionID() != fakeSession {
 		t.Fatalf("id %q err %v", id, err)
 	}
-	checkReq(t, f.last(), "POST", "/session", "", `{"capabilities":{"alwaysMatch":{"bundleId":"com.example.demo"}}}`)
+	checkReq(t, f.last(), "POST", "/session", "", `{"capabilities":{"alwaysMatch":{"bundleId":"com.example.demo","shouldTerminateApp":false}}}`)
 	if err := c.DeleteSession(t.Context()); err != nil || c.SessionID() != "" {
 		t.Fatalf("delete: %v id %q", err, c.SessionID())
 	}

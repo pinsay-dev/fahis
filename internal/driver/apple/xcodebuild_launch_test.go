@@ -470,3 +470,42 @@ func TestStopEndsSurvivingChildren(t *testing.T) {
 		t.Fatalf("second Stop: %v", err)
 	}
 }
+
+// StartWDAHook calls onStart with the process group as soon as the process exists, before the readiness wait: on a
+// launch that never gets ready the hook has already seen the group that the timeout then stops.
+func TestStartWDAHookRunsBeforeReadiness(t *testing.T) {
+	fastStop(t)
+	port := testPort(t)
+	l := &launcher{mode: "sleep"}
+	b := launchBuild(t, l, ownedRunner("127.0.0.1:"+strconv.Itoa(port), ownedUDID))
+	var hooked []int
+	_, err := StartWDAHook(t.Context(), b, driver.IOS, ownedUDID, port, filepath.Join(t.TempDir(), "wda.log"), 300*time.Millisecond,
+		func(pgid int) {
+			if !groupAlive(pgid) {
+				t.Errorf("group %d not alive in the hook", pgid)
+			}
+			hooked = append(hooked, pgid)
+		})
+	wantCode(t, err, errcode.ActionTimeout)
+	if errors.Is(err, ErrWDANotStopped) {
+		t.Fatalf("a stopped group is marked not stopped: %v", err)
+	}
+	if len(hooked) != 1 || hooked[0] != l.pgid() {
+		t.Fatalf("hook saw %v, launched group %d", hooked, l.pgid())
+	}
+	groupGone(t, l.pgid())
+
+	// The ready path calls it exactly once too, with the returned group.
+	l2 := &launcher{mode: "serve"}
+	b = launchBuild(t, l2, ownedRunner("127.0.0.1:"+strconv.Itoa(port), ownedUDID))
+	hooked = nil
+	w, err := StartWDAHook(t.Context(), b, driver.IOS, ownedUDID, port, filepath.Join(t.TempDir(), "wda.log"), 20*time.Second,
+		func(pgid int) { hooked = append(hooked, pgid) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Stop()
+	if len(hooked) != 1 || hooked[0] != w.PGID() {
+		t.Fatalf("hook saw %v, WDA group %d", hooked, w.PGID())
+	}
+}

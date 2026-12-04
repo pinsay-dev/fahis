@@ -97,7 +97,7 @@ func TestLaterPhaseCommands(t *testing.T) {
 		args  []string
 		phase string
 	}{
-		{name: "device start --platform ios", args: []string{"device", "start", "sim-1", "--platform", "ios"}, phase: "4"},
+		{name: "device start --platform tvos", args: []string{"device", "start", "sim-1", "--platform", "tvos"}, phase: "4"},
 	}
 
 	for _, tc := range cases {
@@ -138,7 +138,7 @@ func TestLaterPhaseJSONErrorEnvelope(t *testing.T) {
 	isolateEnv(t)
 
 	var stdout, stderr bytes.Buffer
-	code := Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "ios", "--json", "--lang", "en"}, &stdout, &stderr)
+	code := Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "tvos", "--json", "--lang", "en"}, &stdout, &stderr)
 	if code != errcode.ExitPrerequisite {
 		t.Fatalf("exit = %d, want 3; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
@@ -251,8 +251,8 @@ func TestTargetAmbiguityAndMissingExit2(t *testing.T) {
 	if code != errcode.ExitInvalidInput {
 		t.Fatalf("ambiguous target exit = %d, want 2; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "Multiple targets") {
-		t.Errorf("stderr = %q, want ambiguous target message", stderr.String())
+	if !strings.Contains(stderr.String(), "several targets") {
+		t.Errorf("stderr = %q, want several-targets message", stderr.String())
 	}
 
 	// Zero targets without --target -> exit 2.
@@ -304,13 +304,13 @@ func TestDoctorFixFlagErrors(t *testing.T) {
 		{[]string{"doctor", "--fix", "--offline"}, errcode.ExitPrerequisite},
 		{[]string{"doctor", "--fix", "--offline", "--accept-license", "android-sdk-license=abc"}, 2},
 		{[]string{"doctor", "--yes"}, 2},
-		{[]string{"doctor", "--fix", "--offline", "--platform", "ios"}, 0},
+		{[]string{"doctor", "--fix", "--offline", "--platform", "tvos"}, 0},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Execute(context.Background(), tc.args, &stdout, &stderr); code != tc.want && !(tc.want == 0 && code == errcode.ExitPrerequisite) {
 			t.Errorf("%v: exit = %d, want %d; stderr=%s", tc.args, code, tc.want, stderr.String())
 		}
-		if tc.want == 0 && !strings.Contains(stdout.String(), "ios") {
+		if tc.want == 0 && !strings.Contains(stdout.String(), "tvos") {
 			t.Errorf("%v: stdout lacks the nothing-automatic line: %s", tc.args, stdout.String())
 		}
 	}
@@ -381,7 +381,6 @@ func TestDevicesAndDevicePhase4Stubs(t *testing.T) {
 	isolateEnv(t)
 
 	for _, args := range [][]string{
-		{"device", "start", "sim-1", "--platform", "ios"},
 		{"device", "start", "sim-1", "--platform", "tvos"},
 		{"device", "start", "avd-1", "--platform", "android", "--worker", "mac-1"},
 		{"device", "stop", "emulator-5554", "--worker", "mac-1"},
@@ -433,7 +432,7 @@ func TestLanguagePrecedence(t *testing.T) {
 	// Config says en, no env/flag -> en.
 	t.Setenv("FAHIS_LANG", "")
 	var stdout, stderr bytes.Buffer
-	code := Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "ios", "--config", cfgPath}, &stdout, &stderr)
+	code := Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "tvos", "--config", cfgPath}, &stdout, &stderr)
 	if code != errcode.ExitPrerequisite || !strings.Contains(stderr.String(), "Feature not available yet") {
 		t.Fatalf("config=en: code=%d stderr=%q", code, stderr.String())
 	}
@@ -442,7 +441,7 @@ func TestLanguagePrecedence(t *testing.T) {
 	t.Setenv("FAHIS_LANG", "ar")
 	stdout.Reset()
 	stderr.Reset()
-	code = Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "ios", "--config", cfgPath}, &stdout, &stderr)
+	code = Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "tvos", "--config", cfgPath}, &stdout, &stderr)
 	if code != errcode.ExitPrerequisite || !strings.Contains(stderr.String(), "ميزة غير متاحة بعد") {
 		t.Fatalf("env=ar over config=en: code=%d stderr=%q", code, stderr.String())
 	}
@@ -450,7 +449,7 @@ func TestLanguagePrecedence(t *testing.T) {
 	// --lang en overrides FAHIS_LANG=ar -> en.
 	stdout.Reset()
 	stderr.Reset()
-	code = Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "ios", "--config", cfgPath, "--lang", "en"}, &stdout, &stderr)
+	code = Execute(context.Background(), []string{"device", "start", "sim-1", "--platform", "tvos", "--config", cfgPath, "--lang", "en"}, &stdout, &stderr)
 	if code != errcode.ExitPrerequisite || !strings.Contains(stderr.String(), "Feature not available yet") {
 		t.Fatalf("flag=en over env=ar: code=%d stderr=%q", code, stderr.String())
 	}

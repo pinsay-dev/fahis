@@ -349,7 +349,18 @@ func (c *Client) CreateSession(ctx context.Context, bundleID string) (string, er
 	if bundleID == "" {
 		return "", errcode.New(errcode.InvalidInput, "bundle ID is required")
 	}
-	body := map[string]any{"capabilities": map[string]any{"alwaysMatch": map[string]any{"bundleId": bundleID}}}
+	// shouldTerminateApp false: deleting the session leaves the app running, so a later launch:false session attaches
+	// to it (the Android driver behaves the same way).
+	return c.createSession(ctx, map[string]any{"bundleId": bundleID, "shouldTerminateApp": false})
+}
+
+// CreateAttachedSession calls POST /session without a bundle ID: WDA follows the foreground app.
+func (c *Client) CreateAttachedSession(ctx context.Context) (string, error) {
+	return c.createSession(ctx, map[string]any{})
+}
+
+func (c *Client) createSession(ctx context.Context, alwaysMatch map[string]any) (string, error) {
+	body := map[string]any{"capabilities": map[string]any{"alwaysMatch": alwaysMatch}}
 	r, err := c.call(ctx, request{method: http.MethodPost, route: "/session", body: body, limit: smallResponseLimit, legacySession: true})
 	if err != nil {
 		return "", err

@@ -7,7 +7,7 @@ one of these files only when the file shows a passing run. A platform with no pa
 | File | Evidence for |
 |---|---|
 | [android-emulator.md](android-emulator.md) | Android phone and TV emulator: end-to-end suite, 100-run smoke, false-pass, recovery and video tests |
-| [apple-simulator.md](apple-simulator.md) | iOS and tvOS simulators (driver level) |
+| [apple-simulator.md](apple-simulator.md) | iOS simulators (`fahis run`, replay and MCP, 2026-12-04) and tvOS simulators (driver level) |
 | [tv-web-headless.md](tv-web-headless.md) | Tizen and webOS web apps in headless Chrome (the TV web driver) |
 | [workers.md](workers.md) | Remote workers: macOS, Linux and Windows controllers |
 | [distribution.md](distribution.md) | Install channels on clean hosts |

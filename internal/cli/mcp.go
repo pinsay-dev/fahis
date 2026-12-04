@@ -55,7 +55,7 @@ func (a *app) newMCPCmd() *cobra.Command {
 			sdkRoot, _, _ := a.discoverAndroidSDKRoot() // empty when absent: the Opener reports it when needed
 			srv, err := mcp.New(mcp.Config{
 				Config:      a.loaded.Config,
-				Opener:      fahistarget.Routed{Local: fahistarget.Android{}, RemoteRefusal: "MCP sessions on worker targets are not available in this version: run fahis mcp on the worker host"},
+				Opener:      fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, RemoteRefusal: "MCP sessions on worker targets are not available in this version: run fahis mcp on the worker host"},
 				Home:        a.loaded.Home,
 				SDKRoot:     sdkRoot,
 				Lock:        lock,
@@ -74,6 +74,8 @@ func (a *app) newMCPCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// After the server stops serving (it closes its sessions first), stop the WDAs kept between them.
+			defer shutdownApple(cmd.ErrOrStderr())
 			if transport == "http" {
 				return serveMCPHTTP(cmd.Context(), srv, listen, tlsCert, tlsKey)
 			}

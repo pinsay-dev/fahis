@@ -17,3 +17,8 @@ func groupAlive(int) bool { return false }
 func termGroup(int) error { return macOSOnly() }
 
 func killGroup(int) error { return macOSOnly() }
+
+// StopProcessGroup is unavailable off macOS.
+func StopProcessGroup(int) error {
+	return errcode.New(errcode.UnsupportedCapability, "stopping a WDA process group needs a macOS host")
+}
