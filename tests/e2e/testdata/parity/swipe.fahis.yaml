@@ -1,0 +1,45 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Parity swipe until
+steps:
+  - id: open
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "k=v"}
+  - id: chips
+    swipe:
+      direction: right
+      target:
+        selector: {accessibilityId: chip_01}
+      until:
+        selector: {accessibilityId: chip_20}
+      maxSwipes: 30
+  - id: chip-20-shown
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: chip_20}
+  - id: rows
+    swipe:
+      direction: up
+      target:
+        selector: {accessibilityId: parity_scroll}
+      until:
+        selector: {accessibilityId: row_end}
+      maxSwipes: 20
+  - id: row-end-shown
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: row_end}
+finally:
+  - id: stop
+    terminate:
+      appId: $app
+

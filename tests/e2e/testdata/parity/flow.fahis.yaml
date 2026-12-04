@@ -1,0 +1,91 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Parity control flow
+captures: [before]
+steps:
+  - id: open
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "k=v"}
+  - id: later
+    tap:
+      target:
+        selector: {accessibilityId: show_later}
+  - id: banner-not-yet
+    run_flow:
+      when: {visible: {accessibilityId: late_banner}}
+      steps:
+        - id: say
+          assert:
+            predicate:
+              kind: visible
+              selector: {accessibilityId: late_banner}
+  - id: banner-wait
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: late_banner}
+  - id: banner-now
+    run_flow:
+      when: {visible: {accessibilityId: late_banner}}
+      steps:
+        - id: say
+          assert:
+            predicate:
+              kind: text
+              selector: {accessibilityId: late_banner}
+              expected: "ظهرت الرسالة"
+  - id: press-inc
+    repeat:
+      times: 10
+      while:
+        kind: absent
+        selector:
+          accessibilityId: counter
+          text: {regex: ".*٣.*"}
+      steps:
+        - id: inc
+          tap:
+            target:
+              selector: {accessibilityId: inc}
+  - id: counter-three
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: counter}
+        expected: "العدد ٣"
+  - id: cancel
+    tap:
+      target:
+        selector:
+          text: {regex: "Cancel|إلغاء"}
+    skipIfAbsent: true
+    absentTimeoutMs: 500
+  - id: remember
+    copy_text:
+      target:
+        selector: {accessibilityId: counter}
+      from: text
+      into: before
+  - id: inc-again
+    tap:
+      target:
+        selector: {accessibilityId: inc}
+  - id: counter-changed
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: counter}
+        expected: "${before}"
+        negate: true
+finally:
+  - id: stop
+    terminate:
+      appId: $app
+

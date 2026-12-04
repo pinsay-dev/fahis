@@ -1,0 +1,24 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Parity digits
+steps:
+  - id: open
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "k=v"}
+  - id: all-arabic-indic
+    assert:
+      predicate:
+        kind: digits
+        expected: arabic_indic
+finally:
+  - id: stop
+    terminate:
+      appId: $app
+
