@@ -158,6 +158,11 @@ func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err er
 }
 
 // CurrentFocus reads the focused window of serial: its package and "<pkg>/<activity>" (both empty when none).
+//
+// A focused child window has no "<pkg>/" in its title (e.g. "PopupWindow:761eba4": the spell-check suggestions
+// popup a tap on a focused text field opens). Its package is then the app it provably belongs to (childWindowOwner),
+// else its title as before (which no allowedApps entry matches). window stays the popup's own title either way, so a
+// popup opening or closing between observe and act is still a window change.
 func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
 	if !adb.hasWire() { // fake or custom runner: exactly the calls it always saw
 		return currentFocusLegacy(ctx, adb, serial)
@@ -167,16 +172,27 @@ func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window s
 	if err != nil {
 		return "", "", err
 	}
-	if appID, window = parseCurrentFocus(string(out)); window != "" {
+	token, title := parseFocusRef(string(out))
+	if title == "" {
+		// API 34 and 37 print mCurrentFocus only in the displays section, not in "windows".
+		if out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true"); err != nil {
+			return "", "", err
+		}
+		token, title = parseFocusRef(string(out))
+	}
+	if title == "" || strings.Contains(title, "/") {
+		appID, window = focusApp(title)
 		return appID, window, nil
 	}
-	// API 37 prints mCurrentFocus only in the displays section, not in "windows".
-	out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true")
+	// A child window: read the window list's headers, owners and parents (the rest of it is large and unused).
+	wins, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F -e 'Window #' -e mOwnerUid= -e mParentWindow=; true")
 	if err != nil {
 		return "", "", err
 	}
-	appID, window = parseCurrentFocus(string(out))
-	return appID, window, nil
+	if pkg := childWindowOwner(string(wins), token, title); pkg != "" {
+		return pkg, title, nil
+	}
+	return title, title, nil
 }
 
 func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
@@ -184,15 +200,85 @@ func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, wi
 	if err != nil {
 		return "", "", err
 	}
-	if appID, window = parseCurrentFocus(string(out)); window != "" {
-		return appID, window, nil
+	windows := string(out)
+	token, title := parseFocusRef(windows)
+	if title == "" {
+		if out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays"); err != nil {
+			return "", "", err
+		}
+		token, title = parseFocusRef(string(out))
 	}
-	out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays")
-	if err != nil {
-		return "", "", err
+	if title != "" && !strings.Contains(title, "/") {
+		if pkg := childWindowOwner(windows, token, title); pkg != "" {
+			return pkg, title, nil
+		}
 	}
-	appID, window = parseCurrentFocus(string(out))
+	appID, window = focusApp(title)
 	return appID, window, nil
+}
+
+// focusApp splits a focused window title "<pkg>/<activity>" into its package and the title; a title without "/"
+// is its own app id (which no allowedApps entry matches).
+func focusApp(title string) (appID, window string) {
+	if pkg, _, ok := strings.Cut(title, "/"); ok {
+		return pkg, title
+	}
+	return title, title
+}
+
+// childWindowOwner returns the package of the app the focused child window (token, title) belongs to, or "" when
+// that is not proven. windows is "dumpsys window windows" output (whole, or only its "Window #", mOwnerUid= and
+// mParentWindow= lines). The window manager prints mParentWindow only for a child window (a PopupWindow, a panel), and
+// a child can be attached only by the client that holds its parent window. So the child is app P's when its parent
+// is a "P/<activity>" window in the list, and the child declares package=P and runs under the parent's uid. An
+// overlay, a system window, a dialog of another app, or a child naming another package or uid gets "": the
+// foreground policy keeps refusing it.
+func childWindowOwner(windows, token, title string) string {
+	type win struct {
+		title, uid, pkg          string
+		parentToken, parentTitle string
+	}
+	list := map[string]*win{}
+	var cur *win
+	for _, raw := range strings.Split(windows, "\n") {
+		line := strings.TrimSpace(raw)
+		switch {
+		case strings.HasPrefix(line, "Window #"):
+			cur = nil
+			if i := strings.Index(line, "Window{"); i >= 0 {
+				if tok, t, ok := parseWindowRef(line[i:]); ok {
+					cur = &win{title: t}
+					list[tok] = cur
+				}
+			}
+		case cur == nil:
+		case strings.HasPrefix(line, "mOwnerUid="):
+			for _, f := range strings.Fields(line) {
+				if v, ok := strings.CutPrefix(f, "mOwnerUid="); ok {
+					cur.uid = v
+				} else if v, ok := strings.CutPrefix(f, "package="); ok {
+					cur.pkg = v
+				}
+			}
+		case strings.HasPrefix(line, "mParentWindow="):
+			if tok, t, ok := parseWindowRef(strings.TrimPrefix(line, "mParentWindow=")); ok {
+				cur.parentToken, cur.parentTitle = tok, t
+			}
+		}
+	}
+	child := list[token]
+	if child == nil || child.title != title || child.parentToken == "" {
+		return ""
+	}
+	parent := list[child.parentToken]
+	if parent == nil || parent.title != child.parentTitle {
+		return ""
+	}
+	pkg, _, ok := strings.Cut(parent.title, "/")
+	if !ok || pkg == "" || child.pkg != pkg || parent.pkg != pkg || child.uid == "" || child.uid != parent.uid {
+		return ""
+	}
+	return pkg
 }
 
 // deviceLocale reads persist.sys.locale, else ro.product.locale, once per Driver.
@@ -233,28 +319,41 @@ func (d *Driver) clearLocale() {
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
 // "mCurrentFocus=Window{... u0 <pkg>/<activity>}" in dumpsys window output.
 func parseCurrentFocus(output string) (appID, window string) {
+	_, title := parseFocusRef(output)
+	return focusApp(title)
+}
+
+// parseFocusRef returns the token and title of the first "mCurrentFocus=Window{<token> u0 <title>}" in output.
+func parseFocusRef(output string) (token, title string) {
 	for _, rawLine := range strings.Split(output, "\n") {
 		line := strings.TrimSpace(rawLine)
 		idx := strings.Index(line, "mCurrentFocus=Window{")
 		if idx < 0 {
 			continue
 		}
-		rest := line[idx+len("mCurrentFocus=Window{"):]
-		end := strings.IndexByte(rest, '}')
-		if end < 0 {
-			continue
+		if tok, t, ok := parseWindowRef(line[idx+len("mCurrentFocus="):]); ok {
+			return tok, t
 		}
-		fields := strings.Fields(rest[:end])
-		if len(fields) == 0 {
-			continue
-		}
-		win := fields[len(fields)-1]
-		if pkg, _, ok := strings.Cut(win, "/"); ok {
-			return pkg, win
-		}
-		return win, win
 	}
 	return "", ""
+}
+
+// parseWindowRef reads "Window{<token> [u0] <title>}" at the start of s: the token is the first field, the title the
+// last (as dumpsys prints a WindowState).
+func parseWindowRef(s string) (token, title string, ok bool) {
+	rest, found := strings.CutPrefix(s, "Window{")
+	if !found {
+		return "", "", false
+	}
+	end := strings.IndexByte(rest, '}')
+	if end < 0 {
+		return "", "", false
+	}
+	fields := strings.Fields(rest[:end])
+	if len(fields) == 0 {
+		return "", "", false
+	}
+	return fields[0], fields[len(fields)-1], true
 }
 
 // Execute dispatches a resolved action after checking for foreground window drift.

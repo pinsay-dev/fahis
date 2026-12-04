@@ -1,0 +1,12 @@
+WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+  Display: mDisplayId=0 (organized)
+    init=1080x2400 420dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2400 app=1080x2201 rng=1080x954-2264x2201
+    deferred=false mLayoutNeeded=false mTouchExcludeRegion=SkRegion((0,0,1080,2400))
+
+  mLastOrientationSource=WindowedMagnification:0:31@113428201
+  deepestLastOrientationSource=ActivityRecord{bd412b3 u0 dev.pinsay.fahis.demo.nativeapp/.ParityActivity t754}
+  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h838dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 136 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.42 s.422 fontWeightAdjustment=0}
+  mLayoutSeq=55137
+  mCurrentFocus=Window{d42e3dc u0 PopupWindow:761eba4}
+  mFocusedApp=ActivityRecord{bd412b3 u0 dev.pinsay.fahis.demo.nativeapp/.ParityActivity t754}
+

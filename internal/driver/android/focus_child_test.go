@@ -1,0 +1,175 @@
+package android
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+)
+
+// Captured on emulator-5580 (AVD fahis-api-34, 2026-12-04): a tap on the focused parity field opened the spell-check
+// suggestions popup, a focusable child window "PopupWindow:761eba4" of ParityActivity. The windows capture keeps the
+// popup, the IME and the activity windows (other apps' windows dropped).
+const (
+	popupDemoPkg   = "dev.pinsay.fahis.demo.nativeapp"
+	popupTitle     = "PopupWindow:761eba4"
+	popupToken     = "d42e3dc"
+	popupOwnerLine = "mOwnerUid=10387 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE"
+)
+
+func readADBFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "testdata", "android", "adb", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func popupWindows(t *testing.T) string {
+	return readADBFixture(t, "dumpsys_window_windows_suggestions_api34.txt")
+}
+
+func popupDisplays(t *testing.T) string {
+	return readADBFixture(t, "dumpsys_window_displays_suggestions_api34.txt")
+}
+
+// grepLines keeps the lines of s holding any of pats (grep -F -e …).
+func grepLines(s string, pats ...string) string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		for _, p := range pats {
+			if strings.Contains(l, p) {
+				out = append(out, l)
+				break
+			}
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+// popupWireServer answers the focus commands from the captures as the device shell would.
+func popupWireServer(windows, displays string) *fakeADBServer {
+	return &fakeADBServer{answer: func(cmd string) []byte {
+		switch cmd {
+		case "dumpsys window windows | grep -F mCurrentFocus=; true":
+			return []byte(grepLines(windows, "mCurrentFocus="))
+		case "dumpsys window displays | grep -F mCurrentFocus=; true":
+			return []byte(grepLines(displays, "mCurrentFocus="))
+		case "dumpsys window windows | grep -F -e 'Window #' -e mOwnerUid= -e mParentWindow=; true":
+			return []byte(grepLines(windows, "Window #", "mOwnerUid=", "mParentWindow="))
+		}
+		return nil
+	}}
+}
+
+func popupLegacyRunner(windows, displays string) *driverFakeRunner {
+	return &driverFakeRunner{handler: func(_ context.Context, args []string) ([]byte, []byte, error) {
+		switch args[len(args)-1] {
+		case "dumpsys window windows":
+			return []byte(windows), nil, nil
+		case "dumpsys window displays":
+			return []byte(displays), nil, nil
+		}
+		return nil, nil, nil
+	}}
+}
+
+func TestCurrentFocusChildWindowOfAppIsTheApp(t *testing.T) {
+	windows, displays := popupWindows(t), popupDisplays(t)
+
+	t.Run("wire", func(t *testing.T) {
+		srv := popupWireServer(windows, displays)
+		runner := &fakeRunner{}
+		app, win, err := CurrentFocus(context.Background(), NewADB("adb", runner, WithWireDialer(srv.dial)), "S")
+		if err != nil || app != popupDemoPkg || win != popupTitle {
+			t.Fatalf("got %q %q %v, want %q %q", app, win, err, popupDemoPkg, popupTitle)
+		}
+		if len(runner.calls) != 0 {
+			t.Fatalf("runner calls: %v", runner.calls)
+		}
+	})
+
+	t.Run("legacy", func(t *testing.T) {
+		app, win, err := CurrentFocus(context.Background(), NewADB("adb", popupLegacyRunner(windows, displays)), "S")
+		if err != nil || app != popupDemoPkg || win != popupTitle {
+			t.Fatalf("got %q %q %v, want %q %q", app, win, err, popupDemoPkg, popupTitle)
+		}
+	})
+
+	t.Run("observe", func(t *testing.T) {
+		srv := popupWireServer(windows, displays)
+		d := newWireDriver(t, srv, &fakeRunner{})
+		d.cfg.UIA2 = observeUIA2(t, string(readSyntheticFixture(t, "login_ar.xml")))
+		obs, err := d.Observe(context.Background(), driver.ObserveOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if obs.AppID != popupDemoPkg || obs.Window != popupTitle {
+			t.Fatalf("observe app %q window %q, want %q %q", obs.AppID, obs.Window, popupDemoPkg, popupTitle)
+		}
+	})
+}
+
+// A focused window is never attributed to the app unless it is the app's own child window: each case breaks one
+// link of that proof and must leave the focus a foreign app (its title), as before.
+func TestCurrentFocusChildWindowNotProvenStaysForeign(t *testing.T) {
+	windows, displays := popupWindows(t), popupDisplays(t)
+	const parentRef = "Window{edd26d0 u0 dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.ParityActivity}"
+	const otherRef = "Window{edd26d0 u0 com.other.app/com.other.app.MainActivity}"
+	cases := []struct {
+		name, windows, displays, wantApp, wantWin string
+	}{
+		{"child of another package", strings.Replace(windows, popupOwnerLine,
+			"mOwnerUid=10387 showForAllUsers=false package=com.other.app appop=NONE", 1), displays, popupTitle, popupTitle},
+		{"child under another uid", strings.Replace(windows, popupOwnerLine,
+			"mOwnerUid=10999 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE", 1), displays, popupTitle, popupTitle},
+		{"no parent (an overlay)", strings.Replace(windows, "mParentWindow="+parentRef, "", 1), displays, popupTitle, popupTitle},
+		{"parent is another app's window", strings.ReplaceAll(windows, parentRef, otherRef), displays, popupTitle, popupTitle},
+		{"parent not in the list", strings.Replace(windows, "  Window #10 "+parentRef+":", "  Window #10 Window{0000001 u0 x}:", 1), displays, popupTitle, popupTitle},
+		{"another window has the focus", windows, strings.Replace(displays, "Window{"+popupToken+" u0 "+popupTitle+"}",
+			"Window{c092ac0 u0 InputMethod}", 1), "InputMethod", "InputMethod"},
+		{"focus token is not the popup", windows, strings.Replace(displays, popupToken, "1234567", 1), popupTitle, popupTitle},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.windows == windows && c.displays == displays {
+				t.Fatal("case changes nothing")
+			}
+			srv := popupWireServer(c.windows, c.displays)
+			app, win, err := CurrentFocus(context.Background(), NewADB("adb", &fakeRunner{}, WithWireDialer(srv.dial)), "S")
+			if err != nil || app != c.wantApp || win != c.wantWin {
+				t.Fatalf("wire: got %q %q %v, want %q %q", app, win, err, c.wantApp, c.wantWin)
+			}
+			app, win, err = CurrentFocus(context.Background(), NewADB("adb", popupLegacyRunner(c.windows, c.displays)), "S")
+			if err != nil || app != c.wantApp || win != c.wantWin {
+				t.Fatalf("legacy: got %q %q %v, want %q %q", app, win, err, c.wantApp, c.wantWin)
+			}
+		})
+	}
+}
+
+// An activity focus never costs the extra window-list read.
+func TestCurrentFocusActivityReadsNoWindowList(t *testing.T) {
+	srv := &fakeADBServer{answer: func(cmd string) []byte {
+		if strings.HasPrefix(cmd, "dumpsys window displays") {
+			return []byte(focusFixture)
+		}
+		return nil
+	}}
+	app, win, err := CurrentFocus(context.Background(), NewADB("adb", &fakeRunner{}, WithWireDialer(srv.dial)), "S")
+	if err != nil || app != "com.example" || win != "com.example/com.example.Main" {
+		t.Fatalf("got %q %q %v", app, win, err)
+	}
+	for _, c := range srv.commands() {
+		if strings.Contains(c, "mParentWindow") {
+			t.Fatalf("window list read for an activity focus: %q", c)
+		}
+	}
+}

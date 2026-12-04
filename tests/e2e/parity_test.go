@@ -199,6 +199,10 @@ func TestParityAndroid(t *testing.T) {
 		}
 	})
 
+	// A tap on the focused field opens the spell-check suggestions popup, a focusable child window of the activity;
+	// the next step (press_key back) runs on it instead of failing POLICY_DENIED (0.1.0 to 0.1.2).
+	t.Run("suggestions-popup", func(t *testing.T) { mustPass(t, "suggestions-popup.fahis.yaml") })
+
 	t.Run("swipe", func(t *testing.T) {
 		tr := mustPass(t, "swipe.fahis.yaml")
 		if s := parityStep(t, tr, "chips"); s.Iterations < 1 {
