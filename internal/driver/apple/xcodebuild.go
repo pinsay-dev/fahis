@@ -243,12 +243,23 @@ func (b WDABuild) authorizeDestination(ctx context.Context, p driver.Platform, u
 	return errcode.New(errcode.PolicyDenied, "simulator "+udid+" does not exist")
 }
 
+// ErrWDANotStopped is in the chain of a StartWDA error whose cleanup could not stop the started process group:
+// the group may still run, so whatever recorded it must be kept.
+var ErrWDANotStopped = errors.New("the WDA process group could not be stopped")
+
 // StartWDA starts WDA for the simulator udid on a loopback port and waits until /status is ready and provably
 // belongs to the launched process. The destination must be an available Fahis simulator of platform p (checked
 // first, nothing starts otherwise). The process runs in its own process group, listens on 127.0.0.1 only
 // (USE_IP), writes its output to logPath (capped at 32 MiB) and outlives ctx; call Stop to end it. ready <= 0
-// means 180 seconds. On a timeout, an exit, a cancellation or a failed ownership proof the whole group is stopped.
+// means 180 seconds. On a timeout, an exit, a cancellation or a failed ownership proof the whole group is stopped;
+// when that stop fails the error wraps ErrWDANotStopped.
 func StartWDA(ctx context.Context, b WDABuild, p driver.Platform, udid string, port int, logPath string, ready time.Duration) (*WDAProcess, error) {
+	return StartWDAHook(ctx, b, p, udid, port, logPath, ready, nil)
+}
+
+// StartWDAHook is StartWDA with onStart, which (when not nil) runs with the new process group right after the
+// process started and before the readiness wait, so the caller can record the group before anything can fail.
+func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid string, port int, logPath string, ready time.Duration, onStart func(pgid int)) (*WDAProcess, error) {
 	if port < 1 || port > 65535 {
 		return nil, errcode.New(errcode.InvalidInput, "WDA port is not valid")
 	}
@@ -312,9 +323,12 @@ func StartWDA(ctx context.Context, b WDABuild, p driver.Platform, udid string, p
 		logf.Close()
 		close(w.done)
 	}()
+	if onStart != nil {
+		onStart(w.pgid)
+	}
 	fail := func(err error) (*WDAProcess, error) {
 		if serr := w.Stop(); serr != nil {
-			return nil, errcode.Wrap(errcode.DriverError, err.Error()+"; and "+serr.Error(), serr)
+			return nil, errcode.Wrap(errcode.DriverError, err.Error()+"; and "+serr.Error(), fmt.Errorf("%w: %w", ErrWDANotStopped, serr))
 		}
 		return nil, err
 	}
@@ -443,23 +457,82 @@ func (w *WDAProcess) PGID() int { return w.pgid }
 // Port is the loopback port WDA listens on.
 func (w *WDAProcess) Port() int { return w.port }
 
-// WDAGroupMatches reports whether the process pgid (the leader of a WDA process group) is alive and its command line
-// (ps -o command= -p <pgid>) is an xcodebuild test-without-building for the simulator udid. A process that does not
-// exist gives false and no error.
-func WDAGroupMatches(ctx context.Context, run Runner, pgid int, udid string) (bool, error) {
+// psInfo reads `ps -o pgid=,lstart=,command= -p <pid>`: the process group, the start time (lstart, its five
+// fields joined by single spaces) and the command line (fields joined by single spaces). alive is false, with no
+// error, when no process has that pid.
+func psInfo(ctx context.Context, run Runner, pid int) (pgid int, lstart, command string, alive bool, err error) {
+	out, _, err := run.Run(ctx, "ps", []string{"-o", "pgid=,lstart=,command=", "-p", strconv.Itoa(pid)}, nil)
+	line := strings.TrimSpace(string(out))
+	if err != nil {
+		if line == "" && !errors.Is(err, exec.ErrNotFound) && ctx.Err() == nil {
+			return 0, "", "", false, nil // ps exits 1 when no process has that pid
+		}
+		return 0, "", "", false, errcode.Wrap(errcode.DriverError, fmt.Sprintf("cannot read process %d", pid), err)
+	}
+	if line == "" {
+		return 0, "", "", false, nil
+	}
+	f := strings.Fields(strings.SplitN(line, "\n", 2)[0])
+	if len(f) < 7 {
+		return 0, "", "", false, errcode.New(errcode.DriverError, fmt.Sprintf("cannot parse ps output for process %d", pid))
+	}
+	g, err := strconv.Atoi(f[0])
+	if err != nil {
+		return 0, "", "", false, errcode.New(errcode.DriverError, fmt.Sprintf("cannot parse the process group of process %d", pid))
+	}
+	return g, strings.Join(f[1:6], " "), strings.Join(f[6:], " "), true, nil
+}
+
+// ProcessStart returns the start time of process pid as ps prints it (lstart), for WDAGroupMatches.
+func ProcessStart(ctx context.Context, run Runner, pid int) (string, error) {
+	if pid <= 0 {
+		return "", errcode.New(errcode.InvalidInput, "process id is not valid")
+	}
+	_, lstart, _, alive, err := psInfo(ctx, run, pid)
+	if err != nil {
+		return "", err
+	}
+	if !alive {
+		return "", errcode.New(errcode.DriverError, fmt.Sprintf("process %d is not running", pid))
+	}
+	return lstart, nil
+}
+
+// hasArg reports whether cmd contains arg followed by a space or the end of cmd.
+func hasArg(cmd, arg string) bool {
+	for i := 0; ; {
+		k := strings.Index(cmd[i:], arg)
+		if k < 0 {
+			return false
+		}
+		end := i + k + len(arg)
+		if end == len(cmd) || cmd[end] == ' ' {
+			return true
+		}
+		i = end
+	}
+}
+
+// WDAGroupMatches reports whether pgid is a live WDA process group of the simulator udid that StartWDA started:
+// the process pgid is alive and leads its group (its pgid is its pid), its command line is an xcodebuild
+// test-without-building of the WDA project and the WebDriverAgentRunner scheme with -destination id=<udid> as a
+// whole argument, and, when leaderStart is not empty, its start time equals leaderStart (a reused pid differs). A
+// process that does not exist gives false and no error.
+func WDAGroupMatches(ctx context.Context, run Runner, pgid int, udid, leaderStart string) (bool, error) {
 	if pgid <= 0 || udid == "" {
 		return false, nil
 	}
-	out, _, err := run.Run(ctx, "ps", []string{"-o", "command=", "-p", strconv.Itoa(pgid)}, nil)
-	cmdline := strings.TrimSpace(string(out))
-	if err != nil {
-		if cmdline == "" && !errors.Is(err, exec.ErrNotFound) && ctx.Err() == nil {
-			return false, nil // ps exits 1 when no process has that pid
-		}
-		return false, errcode.Wrap(errcode.DriverError, fmt.Sprintf("cannot read the command line of process %d", pgid), err)
+	g, lstart, cmd, alive, err := psInfo(ctx, run, pgid)
+	if err != nil || !alive {
+		return false, err
 	}
-	return strings.Contains(cmdline, "xcodebuild") && strings.Contains(cmdline, "test-without-building") &&
-		strings.Contains(cmdline, "id="+udid), nil
+	return g == pgid &&
+		strings.Contains(cmd, "xcodebuild") &&
+		strings.Contains(cmd, " test-without-building") &&
+		strings.Contains(cmd, wdaProject) &&
+		hasArg(cmd, " -scheme WebDriverAgentRunner") &&
+		hasArg(cmd, " -destination id="+udid) &&
+		(leaderStart == "" || lstart == leaderStart), nil
 }
 
 // Stop ends the whole process group: SIGTERM, then 10 seconds of polling the group (not only the parent), then

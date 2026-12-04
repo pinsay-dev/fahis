@@ -21,7 +21,7 @@ import (
 // Apple is the production Opener for ios simulator targets (macOS only).
 type Apple struct {
 	Run      apple.Runner                                                                                           // simctl, plutil, xcodebuild helpers; nil -> apple.ExecRunner{}
-	StartWDA func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) // nil -> apple.StartWDA(ctx, b, driver.IOS, udid, port, logPath, 0)
+	StartWDA func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) // nil -> apple.StartWDAHook(ctx, b, driver.IOS, udid, port, logPath, 0, <record the group>)
 	// NoReuse starts WDA for every session and stops it when the session closes (tests and debugging). By default
 	// a WDA stays running between the sessions of one process (ShutdownApple stops it).
 	NoReuse bool
@@ -66,19 +66,8 @@ func wdaReady(ctx context.Context, w WDAProcess) bool {
 	return err == nil && st.Ready
 }
 
-func (a Apple) startWDA(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
-	if a.StartWDA != nil {
-		return a.StartWDA(ctx, b, udid, port, logPath)
-	}
-	w, err := apple.StartWDA(ctx, b, driver.IOS, udid, port, logPath, 0)
-	if err != nil {
-		return nil, err
-	}
-	return w, nil
-}
-
 // Open turns an ios simulator target into a ready session. It never boots or creates a simulator.
-func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
+func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	if appleGOOS != "darwin" {
 		return nil, errcode.New(errcode.UnsupportedCapability, "iOS simulators need a macOS host")
 	}
@@ -160,20 +149,33 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "create logs directory", err)
 	}
-	start := func() (WDAProcess, error) {
+	// start records the group (pool callback) right after xcodebuild started, before the readiness wait, so a
+	// process killed while WDA starts leaves a record the next open reclaims.
+	start := func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
 		port, err := apple.FreePort(8100, 8199)
 		if err != nil {
 			return nil, err
 		}
-		return a.startWDA(ctx, b, udid, port, filepath.Join(logDir, "wda-"+udid+".log"))
+		logPath := filepath.Join(logDir, "wda-"+udid+".log")
+		if a.StartWDA != nil {
+			return a.StartWDA(ctx, b, udid, port, logPath)
+		}
+		w, err := apple.StartWDAHook(ctx, b, driver.IOS, udid, port, logPath, 0, func(pgid int) {
+			leaderStart, _ := apple.ProcessStart(ctx, run, pgid) // empty: matched without the start time
+			started(pgid, port, leaderStart)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return w, nil
 	}
 	// Under the lease a WDA another process left on udid is stale: stop its group, but only when the group is
-	// still an xcodebuild test-without-building for this simulator (a reused pid is left alone).
+	// provably that WDA (apple.WDAGroupMatches: leader, WDA project, scheme, destination, start time).
 	reclaim := func(ctx context.Context, rec wdaRecord) error {
 		if rec.PGID <= 0 {
 			return nil
 		}
-		ok, err := apple.WDAGroupMatches(ctx, run, rec.PGID, udid)
+		ok, err := apple.WDAGroupMatches(ctx, run, rec.PGID, udid, rec.LeaderStart)
 		if err != nil || !ok {
 			return err
 		}
@@ -189,8 +191,7 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 	}
 	c, err := apple.NewClient(w.BaseURL(), nil)
 	if err != nil {
-		_ = release(false)
-		return nil, err
+		return nil, errors.Join(err, release(false))
 	}
 	// From here every error path deletes the WDA session (when there is one) and releases WDA: kept when it
 	// answered (the session was deleted cleanly, or there was none and /status is ready), stopped otherwise.
@@ -207,7 +208,9 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 		} else {
 			keep = wdaReady(ctx, w)
 		}
-		_ = release(keep)
+		if rerr := release(keep); rerr != nil {
+			err = errors.Join(err, rerr) // a WDA that could not be stopped must not go unreported
+		}
 	}()
 	if o.Launch {
 		_, err = c.CreateSession(ctx, t.App)

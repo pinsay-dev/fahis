@@ -7,17 +7,22 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 )
 
 // A WebDriverAgent is used only by the holder of the simulator's device lease. The Apple opener takes the lease
 // before it acquires WDA, so under the lease any WDA on that UDID that is not ours-and-idle is stale and may be
 // stopped. Within one process the pool keeps a WDA running between sessions; the record file tells the next process
-// which WDA a process that died without cleaning up left behind.
+// which WDA a process that died without cleaning up left behind. The record is written as soon as the process
+// exists (before WDA is ready) and removed only once the process is known to be stopped: a failed stop keeps it, so
+// the next acquire reclaims the group instead of starting a second WDA beside it.
 
 // wdaRecord is <Home>/apple/wda-<udid>.json: which process runs the simulator's WDA (mode 0600, atomic write).
 type wdaRecord struct {
@@ -26,18 +31,26 @@ type wdaRecord struct {
 	Port     int    `json:"port"`
 	UDID     string `json:"udid"`
 	Started  string `json:"started"` // RFC 3339 UTC
+	// LeaderStart is the group leader's start time as ps prints it (apple.ProcessStart); empty when unknown.
+	LeaderStart string `json:"leaderStart"`
 }
 
 type pooledWDA struct {
 	proc WDAProcess // nil while the WDA is being started
 	home string
 	busy bool
+	gen  uint64 // from wdaPool.gen when the entry was created
 }
 
 type wdaPool struct {
 	mu  sync.Mutex
 	all map[string]*pooledWDA // by UDID
+	gen uint64
 }
+
+// wdaStartFunc starts a WDA. When it can, it calls started with the new process group (and its port and leader
+// start time) as soon as the process exists, before the readiness wait, so the pool records it at once.
+type wdaStartFunc func(started func(pgid, port int, leaderStart string)) (WDAProcess, error)
 
 var applePool = &wdaPool{all: map[string]*pooledWDA{}}
 
@@ -129,8 +142,9 @@ func removeRecordIfOurs(home, udid string, pgid int) error {
 
 // acquire returns a ready WDA for udid and its release. An idle WDA of this process is reused when its record still
 // names this process and it answers /status; otherwise a WDA another process left is reclaimed and start runs.
-// release(true) keeps the WDA running and idle; release(false) stops it. A second release call does nothing.
-func (p *wdaPool) acquire(ctx context.Context, home, udid string, start func() (WDAProcess, error),
+// release(true) keeps the WDA running and idle; release(false) stops it. A second release call does nothing. A WDA
+// that cannot be stopped keeps its record and no entry, and acquire never starts a second WDA beside it.
+func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStartFunc,
 	healthy func(ctx context.Context, w WDAProcess) bool, reclaim func(ctx context.Context, rec wdaRecord) error,
 ) (WDAProcess, func(keep bool) error, error) {
 	if udid == "" || strings.ContainsAny(udid, `/\`) || udid == "." || udid == ".." {
@@ -143,27 +157,13 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start func() (
 		return nil, nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("WDA for simulator %s is in use", udid))
 	}
 	if e == nil {
-		e = &pooledWDA{home: home}
+		p.gen++
+		e = &pooledWDA{home: home, gen: p.gen}
 		p.all[udid] = e
 	}
 	e.busy = true // also guards the start below against a second acquire on udid
+	gen := e.gen
 	p.mu.Unlock()
-
-	if e.proc != nil {
-		w, pgid := e.proc, pgidOf(e.proc)
-		switch {
-		case !recordIsOurs(e.home, udid, pgid):
-			// Someone else stopped or replaced it: forget it without Stop.
-		case healthy(ctx, w):
-			return w, p.releaser(udid, e, w), nil
-		default:
-			_ = w.Stop()
-			_ = removeRecordIfOurs(e.home, udid, pgid)
-		}
-		p.mu.Lock()
-		e.proc, e.home = nil, home
-		p.mu.Unlock()
-	}
 
 	fail := func(err error) (WDAProcess, func(bool) error, error) {
 		p.mu.Lock()
@@ -172,6 +172,34 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start func() (
 		}
 		p.mu.Unlock()
 		return nil, nil, err
+	}
+
+	if e.proc != nil {
+		w, pgid := e.proc, pgidOf(e.proc)
+		switch {
+		case !recordIsOurs(e.home, udid, pgid):
+			// Someone else stopped or replaced it: forget it without Stop.
+		case healthy(ctx, w):
+			p.mu.Lock()
+			retired := p.all[udid] != e || e.gen != gen || e.proc != w
+			p.mu.Unlock()
+			if retired {
+				// ShutdownApple took it during the probe and owns stopping it.
+				return nil, nil, errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it was checked")
+			}
+			return w, p.releaser(udid, e, w), nil
+		default:
+			if err := w.Stop(); err != nil {
+				// The record stays so the next acquire can reclaim the group.
+				return fail(errcode.Wrap(errcode.DriverError, fmt.Sprintf("the previous WebDriverAgent for simulator %s could not be stopped", udid), err))
+			}
+			if err := removeRecordIfOurs(e.home, udid, pgid); err != nil {
+				return fail(err)
+			}
+		}
+		p.mu.Lock()
+		e.proc, e.home = nil, home
+		p.mu.Unlock()
 	}
 
 	path := wdaRecordPath(home, udid)
@@ -193,29 +221,63 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start func() (
 		}
 	}
 
-	w, err := start()
+	// started writes the record as soon as the process exists; the record is not written again afterwards.
+	var (
+		recorded bool
+		nrec     wdaRecord
+		recErr   error
+	)
+	started := func(pgid, port int, leaderStart string) {
+		if recorded || recErr != nil {
+			return
+		}
+		nrec = wdaRecord{OwnerPID: os.Getpid(), PGID: pgid, Port: port, UDID: udid,
+			Started: time.Now().UTC().Format(time.RFC3339), LeaderStart: leaderStart}
+		if recErr = writeWDARecord(home, nrec); recErr == nil {
+			recorded = true
+		}
+	}
+	w, err := start(started)
 	if err != nil {
+		// StartWDA stopped the group on its way out; when that stop failed the group may live on: keep its record.
+		if recorded && !errors.Is(err, apple.ErrWDANotStopped) {
+			if rerr := removeRecordIfOurs(home, udid, nrec.PGID); rerr != nil {
+				err = errors.Join(err, rerr)
+			}
+		}
 		return fail(err)
 	}
-	nrec := wdaRecord{OwnerPID: os.Getpid(), UDID: udid, Started: time.Now().UTC().Format(time.RFC3339)}
-	if g, ok := w.(groupInfo); ok {
-		nrec.PGID, nrec.Port = g.PGID(), g.Port()
+	if recErr != nil {
+		return fail(errors.Join(errcode.Wrap(errcode.DriverError, "write the WDA record", recErr), w.Stop()))
 	}
-	if err := writeWDARecord(home, nrec); err != nil {
-		_ = w.Stop()
-		return fail(errcode.Wrap(errcode.DriverError, "write the WDA record", err))
+	if !recorded {
+		nrec = wdaRecord{OwnerPID: os.Getpid(), UDID: udid, Started: time.Now().UTC().Format(time.RFC3339)}
+		if g, ok := w.(groupInfo); ok {
+			nrec.PGID, nrec.Port = g.PGID(), g.Port()
+		}
+		if err := writeWDARecord(home, nrec); err != nil {
+			return fail(errors.Join(errcode.Wrap(errcode.DriverError, "write the WDA record", err), w.Stop()))
+		}
 	}
 	p.mu.Lock()
 	if p.all[udid] != e {
 		// ShutdownApple ran while WDA was starting.
 		p.mu.Unlock()
-		_ = w.Stop()
-		_ = removeRecordIfOurs(home, udid, nrec.PGID)
-		return nil, nil, errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it started")
+		serr := stopAndForget(home, udid, w)
+		return nil, nil, errors.Join(errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it started"), serr)
 	}
 	e.proc, e.home = w, home
 	p.mu.Unlock()
 	return w, p.releaser(udid, e, w), nil
+}
+
+// stopAndForget stops w and then removes its record if it is still ours. When Stop fails the record stays (the
+// group may still run) and the stop error is returned.
+func stopAndForget(home, udid string, w WDAProcess) error {
+	if err := w.Stop(); err != nil {
+		return err
+	}
+	return removeRecordIfOurs(home, udid, pgidOf(w))
 }
 
 func (p *wdaPool) releaser(udid string, e *pooledWDA, w WDAProcess) func(keep bool) error {
@@ -242,36 +304,54 @@ func (p *wdaPool) releaser(udid string, e *pooledWDA, w WDAProcess) func(keep bo
 			delete(p.all, udid)
 		}
 		p.mu.Unlock()
-		return errors.Join(w.Stop(), removeRecordIfOurs(home, udid, pgidOf(w)))
+		return stopAndForget(home, udid, w)
 	}
 }
 
+// shutdown stops what this process keeps. A busy WDA belongs to a session of ours that still holds the device
+// lease, so it is stopped directly. An idle one is stopped only under the device lease: when another process holds
+// the lease it has reclaimed (or will reclaim) the WDA, so the entry is forgotten without Stop and its record is
+// left alone.
 func (p *wdaPool) shutdown() error {
 	type running struct {
 		udid, home string
 		proc       WDAProcess
+		busy       bool
 	}
 	var stop []running
 	p.mu.Lock()
 	for udid, e := range p.all {
 		if e.proc != nil {
-			stop = append(stop, running{udid, e.home, e.proc})
+			stop = append(stop, running{udid, e.home, e.proc, e.busy})
 		}
 	}
 	p.all = map[string]*pooledWDA{}
 	p.mu.Unlock()
 	var errs []error
 	for _, r := range stop {
-		if err := r.proc.Stop(); err != nil {
-			errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
+		if !r.busy {
+			lease, err := session.LeaseStore{Dir: session.LeaseDir(r.home)}.Acquire(r.udid, "shutdown-"+strconv.Itoa(os.Getpid()))
+			if err != nil {
+				continue // another process holds the simulator
+			}
+			if recordIsOurs(r.home, r.udid, pgidOf(r.proc)) {
+				if err := stopAndForget(r.home, r.udid, r.proc); err != nil {
+					errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
+				}
+			}
+			if err := lease.Release(); err != nil {
+				errs = append(errs, err)
+			}
+			continue
 		}
-		if err := removeRecordIfOurs(r.home, r.udid, pgidOf(r.proc)); err != nil {
-			errs = append(errs, err)
+		if err := stopAndForget(r.home, r.udid, r.proc); err != nil {
+			errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// ShutdownApple stops every WebDriverAgent this process keeps (busy or idle) and removes their records. It is safe
-// to call when none runs and more than once; commands call it when they end.
+// ShutdownApple stops every WebDriverAgent this process keeps and removes their records: busy ones always, idle ones
+// under the simulator's device lease (one another process holds is left to it). It is safe to call when none runs
+// and more than once; commands call it when they end.
 func ShutdownApple() error { return applePool.shutdown() }

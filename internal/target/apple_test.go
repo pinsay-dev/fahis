@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/png"
 	"io"
@@ -126,9 +127,10 @@ func (f *fakeWDAServer) count(key string) int {
 }
 
 type fakeWDAProc struct {
-	url   string
-	mu    sync.Mutex
-	stops int
+	url     string
+	mu      sync.Mutex
+	stops   int
+	stopErr error
 }
 
 func (p *fakeWDAProc) BaseURL() string { return p.url }
@@ -136,7 +138,7 @@ func (p *fakeWDAProc) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.stops++
-	return nil
+	return p.stopErr
 }
 func (p *fakeWDAProc) stopCount() int {
 	p.mu.Lock()
@@ -371,6 +373,32 @@ func TestAppleOpenCreateSessionFailure(t *testing.T) {
 		t.Fatalf("stops = %d, want 1", fx.proc.stopCount())
 	}
 	leaseFree(t, fx)
+}
+
+// The open fails after WDA started and WDA then cannot be stopped: the error says both, and the record stays for
+// the next open to reclaim.
+func TestAppleOpenCleanupStopFailureIsReported(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.opener.NoReuse = true
+	fx.wda.failStart = true
+	fx.proc.mu.Lock()
+	fx.proc.stopErr = errors.New("WDA process group 4242 is still alive after SIGKILL")
+	fx.proc.mu.Unlock()
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err == nil || o != nil {
+		t.Fatalf("Open = %v, %v", o, err)
+	}
+	if !strings.Contains(err.Error(), "still alive after SIGKILL") || fx.proc.stopCount() != 1 {
+		t.Fatalf("err = %v, stops = %d", err, fx.proc.stopCount())
+	}
+	if rec, rerr := readWDARecord(fx.opts.Home, appleUDID); rerr != nil || rec.OwnerPID != os.Getpid() {
+		t.Fatalf("record = %+v, %v", rec, rerr)
+	}
+	leaseFree(t, fx)
+	fx.proc.mu.Lock()
+	fx.proc.stopErr = nil
+	fx.proc.mu.Unlock()
+	_ = os.Remove(wdaRecordPath(fx.opts.Home, appleUDID))
 }
 
 func TestAppleOpenReusesWDAAcrossSessions(t *testing.T) {

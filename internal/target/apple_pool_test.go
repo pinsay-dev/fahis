@@ -10,13 +10,16 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 )
 
 // poolProc is a fake WDAProcess with a Stop counter; pgid > 0 makes it offer PGID and Port like *apple.WDAProcess.
 type poolProc struct {
-	mu    sync.Mutex
-	stops int
+	mu      sync.Mutex
+	stops   int
+	stopErr error
 }
 
 func (p *poolProc) BaseURL() string { return "http://127.0.0.1:8100" }
@@ -24,7 +27,13 @@ func (p *poolProc) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.stops++
-	return nil
+	return p.stopErr
+}
+
+func (p *poolProc) failStops(err error) {
+	p.mu.Lock()
+	p.stopErr = err
+	p.mu.Unlock()
 }
 func (p *poolProc) stopCount() int {
 	p.mu.Lock()
@@ -58,7 +67,7 @@ func newPoolHarness(t *testing.T) *poolHarness {
 
 func (h *poolHarness) acquire(udid string) (WDAProcess, func(bool) error, error) {
 	return h.pool.acquire(context.Background(), h.home, udid,
-		func() (WDAProcess, error) {
+		func(func(pgid, port int, leaderStart string)) (WDAProcess, error) {
 			p := &poolProc{}
 			h.mu.Lock()
 			h.procs = append(h.procs, p)
@@ -242,7 +251,7 @@ func TestPoolRecordsGroupOfRealProcess(t *testing.T) {
 	h := newPoolHarness(t)
 	p := &groupProc{pgid: 4321, port: 8111}
 	_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID,
-		func() (WDAProcess, error) { return p, nil },
+		func(func(pgid, port int, leaderStart string)) (WDAProcess, error) { return p, nil },
 		func(context.Context, WDAProcess) bool { return true },
 		func(context.Context, wdaRecord) error { return nil })
 	if err != nil {
@@ -324,5 +333,257 @@ func TestPoolConcurrentAcquireTwoUDIDs(t *testing.T) {
 	}
 	if err := h.pool.shutdown(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A start that records its group through the hook leaves the record in place while WDA is still starting; after
+// the owner dies there (simulated by a record whose ownerPid is dead), the next acquire reclaims exactly that group.
+func TestPoolStartHookRecordsWhileStarting(t *testing.T) {
+	h := newPoolHarness(t)
+	const leader = "Fri Dec 4 10:00:00 2026"
+	inStart, unblock := make(chan struct{}), make(chan error)
+	type result struct{ err error }
+	done := make(chan result, 1)
+	go func() {
+		_, _, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+			func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+				started(4242, 8107, leader)
+				close(inStart)
+				return nil, <-unblock // blocked like a readiness wait
+			},
+			func(context.Context, WDAProcess) bool { return true },
+			func(context.Context, wdaRecord) error { return nil })
+		done <- result{err}
+	}()
+	<-inStart
+	rec, err := readWDARecord(h.home, appleUDID)
+	if err != nil || rec.OwnerPID != os.Getpid() || rec.PGID != 4242 || rec.Port != 8107 || rec.LeaderStart != leader || rec.Started == "" {
+		t.Fatalf("record while starting = %+v, %v", rec, err)
+	}
+	// The start then fails and its own cleanup could not stop the group: the record stays.
+	unblock <- fmt.Errorf("WDA was not ready; and %w: still alive", apple.ErrWDANotStopped)
+	if r := <-done; errcode.CodeOf(r.err) != errcode.DriverError {
+		t.Fatalf("acquire err = %v", r.err)
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != rec {
+		t.Fatalf("record after a failed stop = %+v, %v; want %+v", got, err, rec)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool kept an entry: %v", h.pool.all)
+	}
+
+	// The owner dies: its record is left behind with a dead ownerPid. A new process's acquire reclaims it.
+	dead := rec
+	dead.OwnerPID = 999999
+	if err := writeWDARecord(h.home, dead); err != nil {
+		t.Fatal(err)
+	}
+	h2 := &poolHarness{pool: &wdaPool{all: map[string]*pooledWDA{}}, home: h.home, healthy: true}
+	_, rel := mustAcquire(t, h2, appleUDID)
+	defer rel(false)
+	if len(h2.reclaimed) != 1 || h2.reclaimed[0] != dead {
+		t.Fatalf("reclaimed = %+v, want %+v", h2.reclaimed, dead)
+	}
+}
+
+// A failed start whose group was stopped removes the hook's record; a successful one keeps the hook's record and
+// never writes a second one.
+func TestPoolStartHookRecordLifecycle(t *testing.T) {
+	h := newPoolHarness(t)
+	_, _, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+		func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+			started(4242, 8107, "")
+			return nil, errcode.New(errcode.ActionTimeout, "WDA was not ready")
+		},
+		func(context.Context, WDAProcess) bool { return true },
+		func(context.Context, wdaRecord) error { return nil })
+	wantCode(t, err, errcode.ActionTimeout)
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record of a stopped failed start still there: %v", err)
+	}
+
+	p := &groupProc{pgid: 5555, port: 8199} // differs from what the hook recorded
+	var hooked wdaRecord
+	_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+		func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+			started(5555, 8108, "Fri Dec 4 10:00:00 2026")
+			hooked, _ = readWDARecord(h.home, appleUDID)
+			return p, nil // a second write would record port 8199
+		},
+		func(context.Context, WDAProcess) bool { return true },
+		func(context.Context, wdaRecord) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != hooked || got.Port != 8108 {
+		t.Fatalf("record = %+v, %v; want the hook's %+v", got, err, hooked)
+	}
+	if err := rel(false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+var errStillAlive = errors.New("WDA process group 4242 is still alive after SIGKILL")
+
+func TestPoolUnhealthyStopFailureKeepsRecordAndStartsNothing(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	_ = rel(true)
+	before, _ := readWDARecord(h.home, appleUDID)
+	h.healthy = false
+	h.procs[0].failStops(errStillAlive)
+	_, _, err := h.acquire(appleUDID)
+	wantCode(t, err, errcode.DriverError)
+	if want := "the previous WebDriverAgent for simulator " + appleUDID + " could not be stopped"; err == nil || !strings.Contains(err.Error(), want) || !errors.Is(err, errStillAlive) {
+		t.Fatalf("err = %v", err)
+	}
+	if h.starts() != 1 {
+		t.Fatalf("starts = %d, a second WDA was started", h.starts())
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != before {
+		t.Fatalf("record = %+v, %v; want %+v", got, err, before)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool kept an entry: %v", h.pool.all)
+	}
+	// The next acquire goes through the record: reclaim, then start.
+	_, rel2 := mustAcquire(t, h, appleUDID)
+	defer rel2(false)
+	if len(h.reclaimed) != 1 || h.reclaimed[0] != before || h.starts() != 2 {
+		t.Fatalf("reclaimed = %+v, starts = %d", h.reclaimed, h.starts())
+	}
+}
+
+func TestPoolReleaseStopFailureKeepsRecord(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	before, _ := readWDARecord(h.home, appleUDID)
+	h.procs[0].failStops(errStillAlive)
+	if err := rel(false); !errors.Is(err, errStillAlive) {
+		t.Fatalf("release err = %v", err)
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != before {
+		t.Fatalf("record = %+v, %v; want %+v", got, err, before)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool kept an entry: %v", h.pool.all)
+	}
+}
+
+func TestPoolShutdownStopFailureKeepsRecords(t *testing.T) {
+	h := newPoolHarness(t)
+	const udid2 = "BBBBBBBB-1111-2222-3333-444444444444"
+	_, rel1 := mustAcquire(t, h, appleUDID)
+	_ = rel1(true) // idle: stopped under the lease
+	_, rel2 := mustAcquire(t, h, udid2)
+	defer rel2(false) // busy
+	recs := map[string]wdaRecord{}
+	for i, u := range []string{appleUDID, udid2} {
+		recs[u], _ = readWDARecord(h.home, u)
+		h.procs[i].failStops(errStillAlive)
+	}
+	err := h.pool.shutdown()
+	if !errors.Is(err, errStillAlive) || !strings.Contains(err.Error(), appleUDID) || !strings.Contains(err.Error(), udid2) {
+		t.Fatalf("shutdown err = %v", err)
+	}
+	for i, u := range []string{appleUDID, udid2} {
+		if h.procs[i].stopCount() != 1 {
+			t.Fatalf("proc %d stops = %d", i, h.procs[i].stopCount())
+		}
+		if got, err := readWDARecord(h.home, u); err != nil || got != recs[u] {
+			t.Fatalf("record %s = %+v, %v", u, got, err)
+		}
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool kept entries: %v", h.pool.all)
+	}
+	leaseFreeAt(t, h.home, appleUDID) // shutdown released the lease it took
+}
+
+func leaseFreeAt(t *testing.T, home, udid string) {
+	t.Helper()
+	l, err := session.LeaseStore{Dir: session.LeaseDir(home)}.Acquire(udid, "check")
+	if err != nil {
+		t.Fatalf("lease not free: %v", err)
+	}
+	_ = l.Release()
+}
+
+// Another process holds the simulator's lease (it reclaimed or will reclaim the idle WDA): shutdown forgets the
+// entry without Stop and leaves the record alone.
+func TestPoolShutdownLeavesIdleWDAToLeaseHolder(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	_ = rel(true)
+	successor := wdaRecord{OwnerPID: 999999, PGID: 777, Port: 8110, UDID: appleUDID, Started: "2026-12-04T11:00:00Z"}
+	if err := writeWDARecord(h.home, successor); err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := session.LeaseStore{Dir: session.LeaseDir(h.home)}.Acquire(appleUDID, "sess_successor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer foreign.Release()
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if h.procs[0].stopCount() != 0 {
+		t.Fatalf("stops = %d, want 0", h.procs[0].stopCount())
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != successor {
+		t.Fatalf("record = %+v, %v; want the successor's", got, err)
+	}
+	if len(h.pool.all) != 0 || !foreign.Held() {
+		t.Fatalf("pool = %v, foreign lease held = %v", h.pool.all, foreign.Held())
+	}
+}
+
+// Shutdown runs while acquire's health probe of an idle WDA is in flight: acquire must not hand out the WDA that
+// shutdown retired, and must not stop it again.
+func TestPoolShutdownDuringHealthProbe(t *testing.T) {
+	h := newPoolHarness(t)
+	var p *poolProc
+	start := func(func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+		p = &poolProc{}
+		return p, nil
+	}
+	reclaim := func(context.Context, wdaRecord) error { return nil }
+	_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID, start,
+		func(context.Context, WDAProcess) bool { return true }, reclaim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rel(true)
+
+	inProbe, resume := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := h.pool.acquire(t.Context(), h.home, appleUDID, start,
+			func(context.Context, WDAProcess) bool {
+				close(inProbe)
+				<-resume
+				return true
+			}, reclaim)
+		done <- err
+	}()
+	<-inProbe
+	// The probing acquire marked the entry busy, so shutdown stops it directly.
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	close(resume)
+	err = <-done
+	wantCode(t, err, errcode.DriverError)
+	if err == nil || !strings.Contains(err.Error(), "WebDriverAgent was shut down while it was checked") {
+		t.Fatalf("err = %v", err)
+	}
+	if p.stopCount() != 1 {
+		t.Fatalf("stops = %d, want 1 (shutdown only)", p.stopCount())
+	}
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record still there: %v", err)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool = %v", h.pool.all)
 	}
 }
