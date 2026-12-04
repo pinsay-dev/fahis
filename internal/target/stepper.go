@@ -17,3 +17,24 @@ type Stepper interface {
 }
 
 var _ Stepper = (*session.Session)(nil)
+
+// OptionDoer is a Stepper that can dispatch with session.DoOptions (session.Session). Others use Do.
+type OptionDoer interface {
+	DoWith(ctx context.Context, a action.Action, p action.Policy, o session.DoOptions) (driver.ActionResult, *snapshot.Snapshot, error)
+}
+
+// LatestObserver is a Stepper that reports its newest capture and whether it is still valid (session.Session).
+type LatestObserver interface {
+	Latest() (*snapshot.Snapshot, bool)
+}
+
+// OptionObserver is a Stepper that observes with driver.ObserveOptions (session.Session).
+type OptionObserver interface {
+	ObserveWith(ctx context.Context, o driver.ObserveOptions) (*snapshot.Snapshot, error)
+}
+
+var (
+	_ OptionObserver = (*session.Session)(nil)
+	_ OptionDoer     = (*session.Session)(nil)
+	_ LatestObserver = (*session.Session)(nil)
+)

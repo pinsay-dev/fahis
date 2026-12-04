@@ -2,6 +2,8 @@ package android
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +26,7 @@ type fakeDevice struct {
 	ignoreInst bool              // "install" succeeds but changes nothing
 	installs   []string          // host APK paths installed
 	dumpsys    map[string]string // package -> dumpsys output (for the pre-fix version check)
+	sha256Mode string            // "" = real digest; "fail", "garbage" or "timeout" for "shell sha256sum"
 }
 
 func newFakeDevice() *fakeDevice {
@@ -113,6 +116,23 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 			return nil, nil, errors.New("exit status 1")
 		}
 		return []byte("package:/data/app/~~x==/" + pkg + "-y==/base.apk\n"), nil, nil
+	case rest[0] == "shell" && len(rest) == 2 && strings.HasPrefix(rest[1], "sha256sum '/data/app/"):
+		switch d.sha256Mode {
+		case "fail":
+			return fail("sha256sum: not found")
+		case "garbage":
+			return []byte("sha256sum: unknown option\n"), nil, nil
+		case "timeout":
+			return nil, nil, context.DeadlineExceeded
+		}
+		p := strings.Trim(strings.TrimPrefix(rest[1], "sha256sum "), "'")
+		for pkg, b := range d.installed {
+			if strings.Contains(p, "/"+pkg+"-y==/") {
+				sum := sha256.Sum256(b)
+				return []byte(hex.EncodeToString(sum[:]) + "  " + p + "\n"), nil, nil
+			}
+		}
+		return fail("No such file")
 	case rest[0] == "shell" && len(rest) == 2 && strings.HasPrefix(rest[1], "dumpsys package "):
 		return []byte(d.dumpsys[strings.TrimPrefix(rest[1], "dumpsys package ")]), nil, nil
 	case rest[0] == "shell":

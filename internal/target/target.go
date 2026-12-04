@@ -254,7 +254,11 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 	}
 	srv := &android.UIA2Server{ADB: adb, Serial: serial, Lock: o.Lock, CacheDir: cacheDir}
 
-	var ime *android.IME
+	var (
+		ime      *android.IME
+		uia2     *android.UIA2
+		stopUIA2 func(context.Context) error
+	)
 	if o.ReadOnly {
 		installed, err := srv.Installed(ctx)
 		if err != nil {
@@ -263,20 +267,42 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		if !installed {
 			return nil, errcode.New(errcode.PrerequisiteMissing, "read-only session needs the automation helper installed; run a normal session once")
 		}
+		if uia2, stopUIA2, err = srv.Start(ctx); err != nil {
+			return nil, err
+		}
 	} else {
-		if ime, warnings, err = readyIME(ctx, adb, serial, o, warnings); err != nil {
-			return nil, err
+		// The IME and UIA2 touch different packages and own different forwards, and ADB is safe for concurrent
+		// use: set them up side by side (each takes 1-3 s of adb round trips).
+		type imeSetup struct {
+			ime      *android.IME
+			warnings []string
+			err      error
 		}
-		if err := srv.EnsureInstalled(ctx); err != nil {
+		imeDone := make(chan imeSetup, 1)
+		go func() {
+			var r imeSetup
+			r.ime, r.warnings, r.err = readyIME(ctx, adb, serial, o, nil)
+			imeDone <- r
+		}()
+		uerr := srv.EnsureInstalled(ctx)
+		if uerr == nil {
+			uia2, stopUIA2, uerr = srv.Start(ctx)
+		}
+		r := <-imeDone
+		ime = r.ime
+		warnings = append(warnings, r.warnings...)
+		if r.err != nil || uerr != nil {
+			if uerr == nil {
+				stopCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				_ = stopUIA2(stopCtx)
+				cancel()
+			}
 			restoreIME(ime)
-			return nil, err
+			if r.err != nil { // the IME recovery error was reported first before this change: keep that
+				return nil, r.err
+			}
+			return nil, uerr
 		}
-	}
-
-	uia2, stopUIA2, err := srv.Start(ctx)
-	if err != nil {
-		restoreIME(ime)
-		return nil, err
 	}
 
 	drv := android.New(android.Config{

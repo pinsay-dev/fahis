@@ -269,6 +269,32 @@ func TestPoolRecordsGroupOfRealProcess(t *testing.T) {
 	}
 }
 
+func TestPoolRecordsTheLatestGroupWhenStartRetries(t *testing.T) {
+	h := newPoolHarness(t)
+	p := &groupProc{pgid: 222, port: 8102}
+	_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+		func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+			started(111, 8101, "")
+			started(222, 8102, "")
+			return p, nil
+		},
+		func(context.Context, WDAProcess) bool { return true },
+		func(context.Context, wdaRecord) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := readWDARecord(h.home, appleUDID)
+	if err != nil || rec.PGID != 222 || rec.Port != 8102 {
+		t.Fatalf("record = %+v, %v", rec, err)
+	}
+	if err := rel(false); err != nil || p.stopCount() != 1 {
+		t.Fatalf("release: %v, stops = %d", err, p.stopCount())
+	}
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record still there: %v", err)
+	}
+}
+
 func TestShutdownAppleStopsAllAndRemovesRecords(t *testing.T) {
 	h := newPoolHarness(t)
 	h.pool = applePool // ShutdownApple works on the process pool

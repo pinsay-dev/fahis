@@ -3,6 +3,7 @@ package android
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -182,6 +183,12 @@ func (s *UIA2Server) installedMatches(ctx context.Context, pkg string, comp buil
 	if len(paths) != 1 || !strings.HasPrefix(paths[0], "/") || strings.ContainsAny(paths[0], "\x00\r\n") {
 		return false, nil
 	}
+	if sum, ok, err := s.deviceSHA256(ctx, paths[0]); err != nil {
+		return false, err
+	} else if ok {
+		return strings.EqualFold(sum, comp.SHA256), nil
+	}
+	// No usable sha256sum on the device (very old toybox): hash the bytes on the host as before.
 	sum, n, err := s.ADB.ExecOutSHA256(ctx, s.Serial, comp.Size, "cat", paths[0])
 	if err != nil {
 		switch errcode.CodeOf(err) {
@@ -193,6 +200,28 @@ func (s *UIA2Server) installedMatches(ctx context.Context, pkg string, comp buil
 		return false, nil
 	}
 	return n == comp.Size && sum == comp.SHA256, nil
+}
+
+// deviceSHA256 asks the device for the SHA-256 of path ("sha256sum <path>", toybox since Android 6). ok is false
+// when the device gives no 64-hex-digit digest (command missing or failing): the caller then hashes the bytes
+// itself. Only a timeout is an error.
+func (s *UIA2Server) deviceSHA256(ctx context.Context, path string) (sum string, ok bool, err error) {
+	out, err := s.ADB.Shell(ctx, s.Serial, "sha256sum", path)
+	if err != nil {
+		if errcode.CodeOf(err) == errcode.ActionTimeout {
+			return "", false, err
+		}
+		return "", false, nil
+	}
+	f := strings.Fields(string(out))
+	if len(f) == 0 || len(f[0]) != 64 {
+		return "", false, nil
+	}
+	sum = strings.ToLower(f[0])
+	if _, derr := hex.DecodeString(sum); derr != nil {
+		return "", false, nil
+	}
+	return sum, true, nil
 }
 
 // Start force-stops any existing UIA2 processes, starts instrumentation in the background, has adb allocate a

@@ -9,10 +9,12 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,10 +34,12 @@ const (
 )
 
 type fakeSimRunner struct {
-	mu       sync.Mutex
-	devices  map[string][]map[string]any
-	runtimes string
-	calls    []string
+	mu          sync.Mutex
+	devices     map[string][]map[string]any
+	runtimes    string
+	calls       []string
+	wdaAddr     string // what lsof prints after n
+	listenerCmd string // what ps prints
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -50,6 +54,12 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 		case "runtimes":
 			return []byte(f.runtimes), nil, nil
 		}
+	}
+	if name == "lsof" && f.wdaAddr != "" {
+		return []byte("p4242\nn" + f.wdaAddr + "\n"), nil, nil
+	}
+	if name == "ps" && f.listenerCmd != "" {
+		return []byte(f.listenerCmd + "\n"), nil, nil
 	}
 	return nil, []byte("unexpected command"), io.ErrUnexpectedEOF
 }
@@ -130,12 +140,15 @@ func (f *fakeWDAServer) count(key string) int {
 
 type fakeWDAProc struct {
 	url     string
+	port    int
 	mu      sync.Mutex
 	stops   int
 	stopErr error
 }
 
 func (p *fakeWDAProc) BaseURL() string { return p.url }
+func (p *fakeWDAProc) PGID() int       { return 0 }
+func (p *fakeWDAProc) Port() int       { return p.port }
 func (p *fakeWDAProc) Stop() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -155,6 +168,7 @@ type appleFixture struct {
 	proc   *fakeWDAProc
 	opts   Options
 	starts int
+	ports  []int
 	t      *testing.T
 }
 
@@ -171,15 +185,18 @@ func newAppleFixture(t *testing.T) *appleFixture {
 			t.Errorf("ShutdownApple: %v", err)
 		}
 	})
-	fx.proc = &fakeWDAProc{url: fx.wda.srv.URL}
+	fx.proc = &fakeWDAProc{url: fx.wda.srv.URL, port: fx.wda.srv.Listener.Addr().(*net.TCPAddr).Port}
 	fx.run = &fakeSimRunner{
 		devices: map[string][]map[string]any{iosRuntimeID: {
 			{"udid": appleUDID, "name": appleName, "state": "Booted", "isAvailable": true},
 		}},
 		runtimes: qualifiedRuntimes(),
 	}
+	fx.run.wdaAddr = fx.wda.srv.Listener.Addr().String()
+	fx.run.listenerCmd = "/x/Library/Developer/CoreSimulator/Devices/" + appleUDID + "/data/Containers/Bundle/Application/1/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner"
 	fx.opener = Apple{Run: fx.run, StartWDA: func(_ context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
 		fx.starts++
+		fx.ports = append(fx.ports, port)
 		if udid != appleUDID || port < 8100 || port > 8199 || !strings.HasSuffix(logPath, filepath.Join("logs", "wda-"+appleUDID+".log")) {
 			t.Errorf("StartWDA(%s, %d, %s)", udid, port, logPath)
 		}
@@ -457,5 +474,127 @@ func TestAppleOpenCreateSessionFailureKeepsAnsweringWDA(t *testing.T) {
 	_ = o.Session.Close(t.Context())
 	if fx.starts != 1 {
 		t.Fatalf("starts = %d, want 1", fx.starts)
+	}
+}
+
+// wrapStartWDA replaces the fixture's StartWDA with one that calls pre first; pre returns (nil, nil) to go on with the
+// original.
+func (fx *appleFixture) wrapStartWDA(pre func(call int) (WDAProcess, error)) {
+	orig := fx.opener.StartWDA
+	calls := 0
+	fx.opener.StartWDA = func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
+		calls++
+		if w, err := pre(calls); w != nil || err != nil {
+			fx.ports = append(fx.ports, port)
+			return w, err
+		}
+		return orig(ctx, b, udid, port, logPath)
+	}
+}
+
+func takenPortErr() error {
+	return errcode.Wrap(errcode.ResourceLimit, "taken", apple.ErrWDAPortTaken)
+}
+
+func TestAppleOpenRetriesOnATakenWDAPort(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.opener.NoReuse = true
+	fx.wrapStartWDA(func(call int) (WDAProcess, error) {
+		if call == 1 {
+			return nil, takenPortErr()
+		}
+		return nil, nil
+	})
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fx.ports) != 2 || fx.ports[1] <= fx.ports[0] {
+		t.Fatalf("ports = %v", fx.ports)
+	}
+	if err := o.Session.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAppleOpenGivesUpAfterFiveTakenPorts(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.wrapStartWDA(func(int) (WDAProcess, error) { return nil, takenPortErr() })
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err == nil || o != nil {
+		t.Fatalf("Open = %v, %v", o, err)
+	}
+	if errcode.CodeOf(err) != errcode.ResourceLimit || !errors.Is(err, apple.ErrWDAPortTaken) {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(err.Error(), "could not start WebDriverAgent for simulator") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(fx.ports) != 5 {
+		t.Fatalf("ports = %v", fx.ports)
+	}
+	var strs []string
+	for i, p := range fx.ports {
+		if i > 0 && p <= fx.ports[i-1] {
+			t.Fatalf("ports not increasing: %v", fx.ports)
+		}
+		strs = append(strs, strconv.Itoa(p))
+	}
+	if !strings.Contains(err.Error(), strings.Join(strs, ", ")) {
+		t.Fatalf("err = %v, want ports %v", err, strs)
+	}
+	leaseFree(t, fx)
+}
+
+func TestAppleOpenDoesNotRetryOtherStartErrors(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.wrapStartWDA(func(int) (WDAProcess, error) { return nil, errcode.New(errcode.DriverError, "boom") })
+	if o, err := fx.opener.Open(t.Context(), fx.opts); err == nil || o != nil || errcode.CodeOf(err) != errcode.DriverError {
+		t.Fatalf("Open = %v, %v", o, err)
+	}
+	if len(fx.ports) != 1 {
+		t.Fatalf("StartWDA calls = %d", len(fx.ports))
+	}
+}
+
+func TestAppleOpenDoesNotReuseAForeignListener(t *testing.T) {
+	fx := newAppleFixture(t)
+	owned := fx.run.listenerCmd
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Session.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if fx.proc.stopCount() != 0 {
+		t.Fatalf("stops = %d; the WDA should be kept", fx.proc.stopCount())
+	}
+	fx.run.mu.Lock()
+	fx.run.listenerCmd = "/x/Library/Developer/CoreSimulator/Devices/99999999-1111-2222-3333-444444444444/data/y"
+	fx.run.mu.Unlock()
+	before := fx.wda.count("GET /status")
+	atStart := -1
+	orig := fx.opener.StartWDA
+	fx.opener.StartWDA = func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
+		atStart = fx.wda.count("GET /status")
+		fx.run.mu.Lock()
+		fx.run.listenerCmd = owned
+		fx.run.mu.Unlock()
+		return orig(ctx, b, udid, port, logPath)
+	}
+	fx.opts.SessionID = "s2"
+	o2, err := fx.opener.Open(t.Context(), fx.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fx.starts != 2 || fx.proc.stopCount() < 1 {
+		t.Fatalf("starts = %d, stops = %d", fx.starts, fx.proc.stopCount())
+	}
+	if atStart != before {
+		t.Fatalf("/status went to the foreign listener: %d -> %d", before, atStart)
+	}
+	if err := o2.Session.Close(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

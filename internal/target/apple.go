@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,31 @@ func wdaReady(ctx context.Context, w WDAProcess) bool {
 	defer cancel()
 	st, err := c.Status(ctx)
 	return err == nil && st.Ready
+}
+
+// The WDA ports one open may use, and how many of them it tries when other processes take them while WDA starts.
+const (
+	wdaPortLo       = 8100
+	wdaPortHi       = 8199
+	wdaPortAttempts = 5
+)
+
+// ownedReady is wdaReady for a WDA proven to be udid's: it must expose its port, and the only listener on that
+// port must be a process of the simulator (apple.WDABuild.VerifyOwnership) before /status is asked.
+func ownedReady(b apple.WDABuild, udid string) func(ctx context.Context, w WDAProcess) bool {
+	return func(ctx context.Context, w WDAProcess) bool {
+		g, ok := w.(groupInfo)
+		if !ok || g.Port() <= 0 {
+			return false
+		}
+		vctx, cancel := context.WithTimeout(ctx, wdaHealthBudget)
+		err := b.VerifyOwnership(vctx, g.Port(), udid)
+		cancel()
+		if err != nil {
+			return false
+		}
+		return wdaReady(ctx, w)
+	}
 }
 
 // Open turns an ios simulator target into a ready session. It never boots or creates a simulator.
@@ -149,25 +175,49 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "create logs directory", err)
 	}
-	// start records the group (pool callback) right after xcodebuild started, before the readiness wait, so a
-	// process killed while WDA starts leaves a record the next open reclaims.
+	// start tries up to wdaPortAttempts ports: a port another process holds or takes while WDA starts
+	// (apple.ErrWDAPortTaken) moves on to the next free one; any other error ends the open. Each try records its
+	// group (pool callback) right after xcodebuild started, before the readiness wait, so a process killed while
+	// WDA starts leaves a record the next open reclaims.
 	start := func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
-		port, err := apple.FreePort(8100, 8199)
-		if err != nil {
-			return nil, err
-		}
 		logPath := filepath.Join(logDir, "wda-"+udid+".log")
-		if a.StartWDA != nil {
-			return a.StartWDA(ctx, b, udid, port, logPath)
+		var tried []string
+		var lastErr error
+		next := wdaPortLo
+		for attempt := 0; attempt < wdaPortAttempts; attempt++ {
+			port, err := apple.FreePort(next, wdaPortHi)
+			if err != nil {
+				if lastErr == nil {
+					return nil, err
+				}
+				break
+			}
+			next = port + 1
+			tried = append(tried, strconv.Itoa(port))
+			var w WDAProcess
+			if a.StartWDA != nil {
+				w, err = a.StartWDA(ctx, b, udid, port, logPath)
+			} else {
+				var p *apple.WDAProcess
+				p, err = apple.StartWDAHook(ctx, b, driver.IOS, udid, port, logPath, 0, func(pgid int) {
+					leaderStart, _ := apple.ProcessStart(ctx, run, pgid) // empty: matched without the start time
+					started(pgid, port, leaderStart)
+				})
+				if err == nil {
+					w = p
+				}
+			}
+			if err == nil {
+				return w, nil
+			}
+			if !errors.Is(err, apple.ErrWDAPortTaken) {
+				return nil, err
+			}
+			lastErr = err
 		}
-		w, err := apple.StartWDAHook(ctx, b, driver.IOS, udid, port, logPath, 0, func(pgid int) {
-			leaderStart, _ := apple.ProcessStart(ctx, run, pgid) // empty: matched without the start time
-			started(pgid, port, leaderStart)
-		})
-		if err != nil {
-			return nil, err
-		}
-		return w, nil
+		return nil, errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf(
+			"could not start WebDriverAgent for simulator %s: port %s was taken by another process while it started; stop the other WebDriverAgent or free ports %d-%d",
+			udid, strings.Join(tried, ", "), wdaPortLo, wdaPortHi), lastErr)
 	}
 	// Under the lease a WDA another process left on udid is stale: stop its group, but only when the group is
 	// provably that WDA (apple.WDAGroupMatches: leader, WDA project, scheme, destination, start time).
@@ -181,7 +231,7 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		}
 		return apple.StopProcessGroup(rec.PGID)
 	}
-	w, release, err := applePool.acquire(ctx, o.Home, udid, start, wdaReady, reclaim)
+	w, release, err := applePool.acquire(ctx, o.Home, udid, start, ownedReady(b, udid), reclaim)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +256,7 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 			err := c.DeleteSession(ctx)
 			keep = err == nil || errcode.CodeOf(err) == errcode.SessionNotFound
 		} else {
-			keep = wdaReady(ctx, w)
+			keep = ownedReady(b, udid)(ctx, w)
 		}
 		if rerr := release(keep); rerr != nil {
 			err = errors.Join(err, rerr) // a WDA that could not be stopped must not go unreported
