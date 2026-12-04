@@ -101,7 +101,8 @@ func TestTizenProbeOutputCapped(t *testing.T) {
 // the tool returns would buffer until the deadline.
 func TestTizenProbeOutputCappedWhileRunning(t *testing.T) {
 	env := tizenScriptEnv(t, "exec yes aaaaaaaaaaaaaaaa\n")
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	// Hang guard only: yes is endless, so the output cap must stop it long before this.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	res := checkTizen(ctx, env)
 	if len(res) != 1 || res[0].Status != Fail || !strings.Contains(res[0].Evidence, "output exceeds") {

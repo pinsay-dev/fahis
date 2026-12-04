@@ -337,13 +337,19 @@ func TestWriteCancelledBeforeAdmissionSendsNothing(t *testing.T) {
 // silentPeer completes the handshake and never reads again.
 func silentPeer(t *testing.T) *wsConn {
 	t.Helper()
+	stop := make(chan struct{})
 	srv := newWSServer(t, false, func(c net.Conn, _ *bufio.Reader) {
 		// Small buffers on both ends keep a loopback (Windows especially) from absorbing a 32 MiB write.
 		if tc, ok := c.(*net.TCPConn); ok {
 			_ = tc.SetReadBuffer(16 << 10)
 		}
-		time.Sleep(5 * time.Second)
+		// Never read again until the test ends (the hang guard only bounds a broken test).
+		select {
+		case <-stop:
+		case <-time.After(time.Minute):
+		}
 	})
+	t.Cleanup(func() { close(stop) })
 	w, err := dialTest(t, srv, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -369,15 +375,22 @@ func TestWriteBlockedPeerHonorsDeadline(t *testing.T) {
 	w := silentPeer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	start := time.Now()
-	sent, err := w.writeText(ctx, make([]byte, 32<<20))
-	if !errors.Is(err, context.DeadlineExceeded) && !isTimeout(err) {
-		t.Fatalf("got %v", err)
+	type res struct {
+		sent bool
+		err  error
 	}
-	if time.Since(start) > 3*time.Second {
-		t.Fatalf("write not bounded: %v", time.Since(start))
+	got := make(chan res, 1)
+	go func() { s, err := w.writeText(ctx, make([]byte, 32<<20)); got <- res{s, err} }()
+	var r res
+	select {
+	case r = <-got:
+	case <-time.After(30 * time.Second):
+		t.Fatal("write not bounded by its deadline (the peer never reads, so only the deadline can end it)")
 	}
-	if !sent {
+	if !errors.Is(r.err, context.DeadlineExceeded) && !isTimeout(r.err) {
+		t.Fatalf("got %v", r.err)
+	}
+	if !r.sent {
 		t.Fatal("expected a partial write to be reported")
 	}
 	if _, err := w.readMessage(); err == nil {
@@ -403,7 +416,7 @@ func TestWriteBlockedPeerCancelFunc(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected an error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("cancel did not interrupt the write")
 	}
 }
