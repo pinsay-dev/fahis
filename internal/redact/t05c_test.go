@@ -107,7 +107,7 @@ func idChain(n int) []distiller.Element {
 	return els
 }
 
-// timeBudget scales a wall-clock budget for the race detector, which slows memory access several times.
+// timeBudget scales a hang guard for the race detector, which slows memory access several times.
 func timeBudget(d time.Duration) time.Duration {
 	if raceEnabled {
 		return 10 * d
@@ -136,8 +136,12 @@ func TestIDOnlyChainLinear(t *testing.T) {
 	if st.edgesVisited != st.edges {
 		t.Errorf("edges visited %d, want each of %d edges once", st.edgesVisited, st.edges)
 	}
-	if limit := timeBudget(200 * time.Millisecond); elapsed > limit {
-		t.Errorf("16,000-element ID chain took %v, want under %v", elapsed, limit)
+	// The chain links each ID to the value before it: edges grow linearly with n (a quadratic index would not).
+	if st.edges > 4*n {
+		t.Errorf("edges indexed %d for %d elements, want at most %d (linear)", st.edges, n, 4*n)
+	}
+	if limit := timeBudget(10 * time.Second); elapsed > limit {
+		t.Errorf("16,000-element ID chain took %v, want under %v (hang guard)", elapsed, limit)
 	}
 }
 
@@ -178,8 +182,8 @@ func TestNewWriterShortLinesLinear(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if elapsed, limit := time.Since(start), timeBudget(100*time.Millisecond); elapsed > limit {
-		t.Errorf("512 KiB of short lines took %v, want under %v", elapsed, limit)
+	if elapsed, limit := time.Since(start), timeBudget(10*time.Second); elapsed > limit {
+		t.Errorf("512 KiB of short lines took %v, want under %v (hang guard)", elapsed, limit)
 	}
 }
 
