@@ -66,13 +66,12 @@ func (a *app) newDevicesCmd() *cobra.Command {
 
 			found := make([]driver.Device, 0)
 			if wantAndroid {
-				adb, err := a.newADB()
+				devs, err := a.androidDevices(cmd.Context())
 				if err != nil {
-					return err
-				}
-				devs, err := adb.Devices(cmd.Context())
-				if err != nil {
-					return err
+					if len(platforms) > 0 || a.deps.goos != "darwin" {
+						return err
+					}
+					_, _ = fmt.Fprintln(a.stderr, "warning: Android devices not listed: "+err.Error())
 				}
 				for _, d := range devs {
 					if !all && d.State != "device" {
@@ -281,6 +280,14 @@ func (a *app) newDeviceStopCmd() *cobra.Command {
 	f.StringVar(&worker, "worker", "", "Remote worker name")
 	f.BoolVar(&force, "force", false, "Force-stop an emulator not started by Fahis")
 	return cmd
+}
+
+func (a *app) androidDevices(ctx context.Context) ([]driver.Device, error) {
+	adb, err := a.newADB()
+	if err != nil {
+		return nil, err
+	}
+	return adb.Devices(ctx)
 }
 
 func (a *app) newADB() (*android.ADB, error) {
