@@ -18,10 +18,13 @@ function needsVariables(step: AnyStep): boolean {
   return JSON.stringify(step).replaceAll("$${", "").includes("${");
 }
 
-/** Deep-copies a body: `appId: "$app"` becomes the appId option, and `$${` becomes `${`. */
-function prepare(v: unknown, appId: string | undefined, stepId: string, key?: string): unknown {
+/**
+ * Deep-copies a body: `$${` becomes `${` at every depth, and `$app` becomes the appId option only in the body's own
+ * top-level `appId` (depth 1 is the body's direct keys), never in a nested key such as a launch argument named `appId`.
+ */
+function prepare(v: unknown, appId: string | undefined, stepId: string, key?: string, depth = 0): unknown {
   if (typeof v === "string") {
-    if (key === "appId" && v === "$app") {
+    if (key === "appId" && depth === 1 && v === "$app") {
       if (appId === undefined) {
         throw new FahisError({
           code: "INVALID_INPUT",
@@ -33,9 +36,9 @@ function prepare(v: unknown, appId: string | undefined, stepId: string, key?: st
     }
     return v.replaceAll("$${", "${");
   }
-  if (Array.isArray(v)) return v.map((x) => prepare(x, appId, stepId));
+  if (Array.isArray(v)) return v.map((x) => prepare(x, appId, stepId, undefined, depth + 1));
   if (v !== null && typeof v === "object") {
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prepare(x, appId, stepId, k)]));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prepare(x, appId, stepId, k, depth + 1)]));
   }
   return v;
 }
@@ -63,6 +66,25 @@ async function runStep(
       await pressDpad(c, { sessionId, ...body } as Parameters<typeof pressDpad>[1]);
       return;
     default: {
+      if (op === "launch" && body["arguments"] !== null && typeof body["arguments"] === "object") {
+        body["arguments"] = Object.fromEntries(
+          Object.entries(body["arguments"] as Body).map(([name, value]) => {
+            if (value !== null && typeof value === "object" && typeof (value as Body)["secret"] === "string") {
+              const secret = (value as Body)["secret"] as string;
+              const env = test.secrets?.[secret];
+              if (env === undefined) {
+                throw new FahisError({
+                  code: "INVALID_INPUT",
+                  message: `secret ${secret} is not declared in secrets`,
+                  outcome: "not_started",
+                });
+              }
+              return [name, { secretEnv: env }];
+            }
+            return [name, value];
+          }),
+        );
+      }
       const action: Body = { op, ...body };
       if (op === "fill" && typeof body["secret"] === "string") {
         const env = test.secrets?.[body["secret"]];

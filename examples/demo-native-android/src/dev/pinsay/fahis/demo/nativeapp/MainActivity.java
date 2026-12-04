@@ -97,6 +97,24 @@ public class MainActivity extends Activity {
         }
         root.addView(titleView, new LinearLayout.LayoutParams(fullWidth));
 
+        TextView launchArgsView = new TextView(this);
+        launchArgsView.setId(R.id.launch_args);
+        Intent launchIntent = getIntent();
+        if (launchIntent != null && (launchIntent.hasExtra("fahis_text") || launchIntent.hasExtra("fahis_count")
+                || launchIntent.hasExtra("fahis_big") || launchIntent.hasExtra("fahis.flag")
+                || launchIntent.hasExtra("fahis_token"))) {
+            String text = launchIntent.getStringExtra("fahis_text");
+            String token = launchIntent.getStringExtra("fahis_token");
+            launchArgsView.setText("text=" + (text == null ? "-" : text)
+                    + " count=" + launchIntent.getIntExtra("fahis_count", -1)
+                    + " big=" + launchIntent.getLongExtra("fahis_big", -1L)
+                    + " flag=" + launchIntent.getBooleanExtra("fahis.flag", false)
+                    + " token=" + (token == null || token.isEmpty() ? "none" : "set"));
+        } else {
+            launchArgsView.setVisibility(View.GONE);
+        }
+        root.addView(launchArgsView, new LinearLayout.LayoutParams(fullWidth));
+
         langToggleButton = new Button(this);
         langToggleButton.setId(R.id.lang_toggle);
         langToggleButton.setOnClickListener(new View.OnClickListener() {

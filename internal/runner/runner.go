@@ -768,18 +768,23 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		return pre(errcode.CodeOf(err), errMsg(err))
 	}
 	var missingEnv *stepRef
+	var missingName string
 	walkSteps(steps, "", func(ref stepRef) bool {
 		s := ref.step
 		// A worker target resolves the value in the worker's environment (P4-6): the controller need not hold it.
-		if s.Action.Op == action.OpFill && s.Action.SecretEnv != "" && r.o.Config.Targets[targetName].Worker == "" &&
-			os.Getenv(s.Action.SecretEnv) == "" {
-			missingEnv = &ref
-			return false
+		if r.o.Config.Targets[targetName].Worker != "" {
+			return true
+		}
+		for _, env := range s.Action.SecretEnvs() {
+			if os.Getenv(env) == "" {
+				missingEnv, missingName = &ref, env
+				return false
+			}
 		}
 		return true
 	})
 	if missingEnv != nil {
-		return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", missingEnv.id, missingEnv.step.Action.SecretEnv))
+		return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", missingEnv.id, missingName))
 	}
 
 	ctx, cancel := context.WithTimeout(parent, r.o.Timeout)

@@ -835,7 +835,7 @@ A selector must contain at least one identity or role constraint; `within` or st
 | `swipe` | physical direction | target; `distance:0.6`, range 0.1–0.9; `durationMs:300`, range 50–5000 |
 | `navigate` | next/back; container target | forwardSwipe left/right |
 | `press_dpad` | key | `repeat:1`, range 1–20 |
-| `launch` | appId | `clearState:false`; `permissions` (below) |
+| `launch` | appId | `clearState:false`; `permissions` (below); `arguments` (below) |
 | `terminate` | appId | — |
 | `open_link` | `url`, appId | `url` ≤ 2048 bytes, has a scheme, no whitespace or control characters; schemes `file`, `content`, `javascript`, `intent`, `data` refused; YAML `appId` defaults to `$app`, MCP requires it |
 | `press_key` | `key`: `enter`, `back`, `home`, `backspace`, `tab`, `search` | `repeat:1`, range 1–20 |
@@ -856,6 +856,7 @@ New actions and capabilities:
 - `open_link` needs `deep_link`; `press_key` needs `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
 - `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`. Android: `pm grant` / `pm revoke` of the mapped runtime permissions (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy` (notifications unsupported).
 - `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
+- `launch` `arguments`: 1 to 32 entries; key `[A-Za-z_][A-Za-z0-9_.]*` (at most 128 bytes); value a string (UTF-8, at most 4096 bytes, no control characters), an integer (int64), a boolean, or a secret (`{secretEnv}` in an action, `{secret: name}` in a test file; needs `allowedSecretEnv`). Android: intent extras (`--es`, `--ei` within int32 else `--el`, `--ez`) on the launcher activity started with `am start -W -S` (a running app is stopped first). Apple simulators: `simctl launch --terminate-running-process` with `-key value` arguments. No activity name; not available in `setup`. Values are never logged or recorded. The schemas cannot express the 4096-**byte** limit (their `maxLength` counts characters) or, for JSON, the 64-bit integer range and the integer spelling (no fraction or exponent): those are checked at run time.
 - `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
 - `erase_text` with `chars` taps the field, moves to the end, and deletes that many characters; without `chars` it clears the element.
 
@@ -1036,7 +1037,18 @@ The generated JSON files are committed and checked against this contract. Runtim
             "calendar":{"enum":["allow","deny"]}
           }
         },
-        "clearState":{"type":"boolean"}
+        "clearState":{"type":"boolean"},
+        "arguments":{
+          "type":"object","minProperties":1,"maxProperties":32,
+          "propertyNames":{"pattern":"^[A-Za-z_][A-Za-z0-9_.]{0,127}$"},
+          "additionalProperties":{"oneOf":[
+            {"type":"string","maxLength":4096,"pattern":"^[^\\x00-\\x1F\\x7F]*$"},
+            {"type":"integer"},
+            {"type":"boolean"},
+            {"type":"object","additionalProperties":false,"required":["secretEnv"],
+             "properties":{"secretEnv":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]*$"}}}
+          ]}
+        }
       }
     },
     "Bounds": {

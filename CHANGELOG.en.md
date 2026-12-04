@@ -4,6 +4,9 @@
 
 ## 0.1.4 (2026-12-05)
 
+### Added
+- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
+
 ### Changed
 - **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).
 - **Fewer reads before every action:** the stability check counts the previous step's read as its first observation (still two reads at least `pollMs` apart) and the action is sent against the read that passed the check instead of a third one.

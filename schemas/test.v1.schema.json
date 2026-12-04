@@ -1364,6 +1364,41 @@
                   ]
                 }
               }
+            },
+            "arguments": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$"
+              },
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "secret"
+                    ],
+                    "properties": {
+                      "secret": {
+                        "$ref": "#/$defs/name"
+                      }
+                    }
+                  }
+                ]
+              }
             }
           }
         }

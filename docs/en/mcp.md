@@ -117,7 +117,7 @@ Text matching uses the same default as YAML: an omitted `match` takes the projec
 | `press_key` | `key`, `repeat` | `key` is one of `enter`, `back`, `home`, `backspace`, `tab`, `search` (lower case; the `press_dpad` tool keeps its upper-case TV keys). |
 | `erase_text` | `target`, `chars` | Without `chars` the field is cleared. |
 | `clear_state` | `appId` | Needs `appId` in `allowedApps`. Android only. |
-| `launch` | `appId`, `clearState`, `permissions` | `permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`. |
+| `launch` | `appId`, `clearState`, `permissions`, `arguments` | `permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`; `arguments` maps names to a string, an integer, a boolean or `{"secretEnv": "NAME"}` (see [YAML Tests](yaml-tests.md#launch-arguments)). |
 | `add_media` | `files` | 1 to 10 paths, relative to the project folder (where `fahis.config.json` is) and confined to it. |
 
 Their behaviour on each platform, bounds and capability names are in [YAML Tests](yaml-tests.md#new-actions). All of them are mutations: `--read-only` refuses them with `POLICY_DENIED`.

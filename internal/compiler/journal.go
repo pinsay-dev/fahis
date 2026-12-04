@@ -311,6 +311,19 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 		scrub(&a.AppID)
 		scrub(&a.Key)
 		scrub(&a.SecretEnv)
+		for _, k := range action.ArgKeys(a.Arguments) {
+			v := a.Arguments[k]
+			if v.String != nil {
+				s := *v.String
+				scrub(&s)
+				v.String = &s
+				a.Arguments[k] = v
+			}
+			if v.SecretEnv != "" {
+				scrub(&v.SecretEnv)
+				a.Arguments[k] = v
+			}
+		}
 		ent.Action = &a
 	}
 	if ent.Subject != nil {
@@ -351,6 +364,17 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 // copyAction deep-copies every pointer member SanitizeEntry may rewrite.
 func copyAction(a action.Action) action.Action {
 	a.Files = append([]string(nil), a.Files...)
+	if a.Arguments != nil {
+		m := make(map[string]action.LaunchArg, len(a.Arguments))
+		for k, v := range a.Arguments {
+			if v.String != nil {
+				s := *v.String
+				v.String = &s
+			}
+			m[k] = v
+		}
+		a.Arguments = m
+	}
 	if a.Until != nil {
 		u := *a.Until
 		if s := copySelector(&u.Selector); s != nil {
