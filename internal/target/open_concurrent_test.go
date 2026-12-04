@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -181,6 +182,9 @@ func (r *devRunner) startIMEPeer(port string) {
 // fakeAdbBin is an "adb" whose "shell am instrument" stays alive until it is killed.
 func fakeAdbBin(t *testing.T) string {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the stub adb is a POSIX shell script; this test runs on macOS and Linux")
+	}
 	p := filepath.Join(t.TempDir(), "adb")
 	if err := os.WriteFile(p, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
 		t.Fatal(err)
