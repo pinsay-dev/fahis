@@ -282,3 +282,24 @@ func TestParseSourceErrorsHideContent(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestParseSourceAccessibleImageClickable(t *testing.T) {
+	cases := map[string]bool{
+		`accessible="true"`:  true,
+		`accessible="false"`: false,
+		``:                   false,
+	}
+	for attr, want := range cases {
+		xml := `<XCUIElementTypeApplication type="XCUIElementTypeApplication" x="0" y="0" width="100" height="100">` +
+			`<XCUIElementTypeImage type="XCUIElementTypeImage" ` + attr + ` enabled="true" x="0" y="0" width="50" height="50"/>` +
+			`</XCUIElementTypeApplication>`
+		root, _, err := ParseSource([]byte(xml), SourceOptions{Scale: 1, Platform: driver.IOS})
+		if err != nil {
+			t.Fatal(err)
+		}
+		imgs := find(root, "Image")
+		if len(imgs) != 1 || imgs[0].Clickable != want {
+			t.Fatalf("%q: images %d, clickable want %v", attr, len(imgs), want)
+		}
+	}
+}

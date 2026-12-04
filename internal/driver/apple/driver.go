@@ -45,6 +45,12 @@ type Driver struct {
 
 var _ driver.Driver = (*Driver)(nil)
 
+// SnapshotMaxDepth is the WDA snapshotMaxDepth Fahis sets on every session. WDA's default (50) cuts React Native
+// and Expo screens: a system photo picker presented over one kept only its toolbar container. 62 is the deepest
+// XCTest returns: above it, WDA's source of a tree that deep fails with a stale-element error (measured on iOS
+// 27.2, 2026-12-04).
+const SnapshotMaxDepth = 62
+
 // New returns a driver on c, which must have a session. It measures the screenshot-pixel to point scale once.
 func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if opts.Platform != driver.IOS && opts.Platform != driver.TVOS {
@@ -55,6 +61,9 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if err := c.SetSnapshotMaxDepth(ctx, SnapshotMaxDepth); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "cannot set the WDA snapshot depth", err)
 	}
 	png, err := c.Screenshot(ctx)
 	if err != nil {

@@ -1138,3 +1138,32 @@ func TestHomeWaitsUntilTheAppHasLeft(t *testing.T) {
 		t.Fatalf("asked which app is in front %d times, want 3", asked.Load())
 	}
 }
+
+func TestNewSetsSnapshotDepth(t *testing.T) {
+	f := newFakeWDA(t)
+	f.png = pngOf(786, 1704)
+	c := f.session()
+	skip := len(f.requests())
+	if _, err := New(t.Context(), c, Options{Platform: driver.IOS}); err != nil {
+		t.Fatal(err)
+	}
+	reqs := f.requests()[skip:]
+	if len(reqs) < 2 {
+		t.Fatalf("requests = %+v", reqs)
+	}
+	checkReq(t, reqs[0], "POST", "/session/"+fakeSession+"/appium/settings", "", `{"settings":{"snapshotMaxDepth":62}}`)
+	checkReq(t, reqs[1], "GET", "/screenshot", "", "")
+
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasSuffix(r.URL.Path, "/appium/settings") {
+			writeJSON(w, 500, map[string]any{"value": map[string]any{"error": "unknown error", "message": "boom"}})
+			return true
+		}
+		return false
+	}
+	_, err := New(t.Context(), c, Options{Platform: driver.IOS})
+	wantCode(t, err, errcode.DriverError)
+	if !strings.Contains(err.Error(), "snapshot depth") {
+		t.Fatalf("message = %v", err)
+	}
+}

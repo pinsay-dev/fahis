@@ -100,6 +100,8 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 			reply(200, shot)
 		case "GET /session/w1/window/size":
 			reply(200, map[string]any{"width": 10, "height": 20})
+		case "POST /session/w1/appium/settings":
+			reply(200, map[string]any{"snapshotMaxDepth": 62})
 		case "GET /session/w1/source":
 			reply(200, "<XCUIElementTypeApplication/>")
 		case "DELETE /session/w1":

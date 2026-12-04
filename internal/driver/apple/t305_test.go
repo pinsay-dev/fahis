@@ -38,7 +38,7 @@ func TestOpenLinkArgv(t *testing.T) {
 		c[0].Args[2] != testUDID || c[0].Args[3] != url {
 		t.Fatalf("calls = %+v", c)
 	}
-	if len(f.requests()) != 3 { // session, screenshot, window size from New
+	if len(f.requests()) != 4 { // session, settings, screenshot, window size from New
 		t.Fatalf("open_link reached WDA: %+v", f.requests())
 	}
 	for _, u := range []string{"", "-x", "a\x00b"} {

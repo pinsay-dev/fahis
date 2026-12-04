@@ -168,6 +168,10 @@ func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, er
 		n.Editable = true
 	case "Button", "Cell", "Link", "Tab", "Key", "MenuItem":
 		n.Clickable = true
+	case "Image":
+		// An image that is its own accessibility element (a photo picker cell, a thumbnail) can be activated like a
+		// button; a decorative image (accessible="false") cannot.
+		n.Clickable = attrs["accessible"] == "true"
 	case "Switch", "Toggle", "CheckBox":
 		n.Checkable = true
 		if n.Class == typeNS+"Switch" {
