@@ -137,21 +137,12 @@ func (t TextMatch) Validate() error {
 		if l := len(t.Regex); l < 1 || l > maxRegexBytes {
 			return errcode.New(errcode.InvalidInput, "text regex must be 1 to 1024 bytes")
 		}
-		if HasCaptureRef(t.Regex) {
-			break // compiled after ExpandCaptures substitutes the real values
-		}
 		if _, err := regexp.Compile("^(?:" + arabic.NormalizeRegex(prof, t.Regex) + ")$"); err != nil {
 			return errcode.New(errcode.InvalidInput, "invalid regex: "+err.Error())
 		}
 	}
 	return nil
 }
-
-var captureRefPattern = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}`)
-
-// HasCaptureRef reports whether s holds a ${name} reference. A regex that does is only compiled once the
-// reference has been replaced by its value, so parse checks its length alone.
-func HasCaptureRef(s string) bool { return captureRefPattern.MatchString(s) }
 
 var regexCache sync.Map // string -> *regexp.Regexp
 
