@@ -7,7 +7,7 @@ title: التثبيت
 
 يُوزّع فاحِص (Fahis) كملف ثنائي واحد بلغة Go دون الحاجة إلى Node.js أو Python أو بيئة Java على الجهاز المضيف (إعادة تشغيل YAML وخادم MCP و`doctor --fix` مدمجة فيه). المتطلبات الخارجية الخاصة بكل منصة (مثل `adb` ومحاكي Android) موضحة في [إعداد Android](android-setup.md).
 
-> **ملاحظة:** فاحِص 0.1.0 منشور: npm وإصدارات GitHub Releases ومثبّت POSIX ومثبّت PowerShell متاحة الآن. أما مستودع Homebrew (`pinsay-dev/tap`) وScoop وWinget فلم تُنشر بعد. ويمكنك أيضاً البناء من المصدر بـ `go build -o fahis ./cmd/fahis` (إصدار Go كما في `go.mod`).
+> **ملاحظة:** فاحِص 0.1.1 منشور: npm وإصدارات GitHub Releases ومثبّت POSIX ومثبّت PowerShell متاحة الآن. أما مستودع Homebrew (`pinsay-dev/tap`) وScoop وWinget فلم تُنشر بعد. ويمكنك أيضاً البناء من المصدر بـ `go build -o fahis ./cmd/fahis` (إصدار Go كما في `go.mod`).
 
 ## القنوات
 
