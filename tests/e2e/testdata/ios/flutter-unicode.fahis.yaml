@@ -1,0 +1,68 @@
+schemaVersion: 1
+name: iOS Flutter demo unicode
+status: validated
+tags: [ios, flutter]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: home-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: nav-unicode
+
+  - id: open-unicode
+    tap:
+      target:
+        selector:
+          accessibilityId: nav-unicode
+
+  - id: unicode-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: unicode-input
+
+  - id: fill-unicode
+    fill:
+      target:
+        selector:
+          accessibilityId: unicode-input
+      text: "مرحبا بالعالم 123"
+      replace: true
+
+  - id: echo-shows-text
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: unicode-echo
+        expected: "مرحبا بالعالم 123"
+
+  - id: back-home
+    tap:
+      target:
+        selector:
+          accessibilityId: back
+
+  - id: home-again
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: nav-unicode
