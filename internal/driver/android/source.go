@@ -144,12 +144,9 @@ func ParseSource(r io.Reader, lim SourceLimits) (*driver.RawNode, SourceMeta, in
 }
 
 // hierarchyBounds gives the synthetic <hierarchy> root the screen rectangle, so the distiller does not prune
-// the whole tree as zero-sized: [0,0,width,height] when the source declares both, else the union of the
-// top-level nodes' bounds.
+// the whole tree as zero-sized: [0,0,width,height] from the source, extended to the top-level nodes' bounds,
+// because an edge-to-edge window draws under the system bars that the declared size leaves out.
 func hierarchyBounds(meta SourceMeta, children []*driver.RawNode) driver.Bounds {
-	if meta.Width > 0 && meta.Height > 0 {
-		return driver.Bounds{0, 0, meta.Width, meta.Height}
-	}
 	var u driver.Bounds
 	first := true
 	for _, c := range children {
@@ -161,6 +158,13 @@ func hierarchyBounds(meta SourceMeta, children []*driver.RawNode) driver.Bounds 
 			continue
 		}
 		u = driver.Bounds{min(u[0], c.Bounds[0]), min(u[1], c.Bounds[1]), max(u[2], c.Bounds[2]), max(u[3], c.Bounds[3])}
+	}
+	if meta.Width > 0 && meta.Height > 0 {
+		screen := driver.Bounds{0, 0, meta.Width, meta.Height}
+		if first {
+			return screen
+		}
+		return driver.Bounds{min(screen[0], u[0]), min(screen[1], u[1]), max(screen[2], u[2]), max(screen[3], u[3])}
 	}
 	return u
 }
