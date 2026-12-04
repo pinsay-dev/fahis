@@ -33,6 +33,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/orchestrator"
 	"github.com/pinsay-dev/fahis/internal/safefs"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 	"github.com/pinsay-dev/fahis/internal/target"
 	"github.com/pinsay-dev/fahis/internal/testspec"
@@ -1022,8 +1023,9 @@ type executor struct {
 	artifacts []Artifact
 	// lastSnap is the last snapshot a successful Observe in actionable returned; heal is the failure state of the
 	// first locator failure of the attempt (never set in cleanup, never when healing is off).
-	lastSnap *snapshot.Snapshot
-	heal     *healer.State
+	lastSnap  *snapshot.Snapshot
+	heal      *healer.State
+	settledID string // SnapshotID of the last capture settle proved still (two equal consecutive digests); "" when none
 
 	appID string   // the attempt's app (Opened.AppID)
 	guard *fgGuard // foreground guard of the step being run
@@ -1053,6 +1055,11 @@ func (e *executor) newGuard() *fgGuard {
 // snapshot anyway.
 func (e *executor) observeGuarded(ctx context.Context, sel selector.Selector) (*snapshot.Snapshot, error) {
 	snap, err := e.sess.Observe(ctx)
+	return e.guardCheck(sel, snap, err)
+}
+
+// guardCheck feeds one observation's result to the guard (observeGuarded's rule).
+func (e *executor) guardCheck(sel selector.Selector, snap *snapshot.Snapshot, err error) (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -1214,6 +1221,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 
 	// Mutating actions: wait until the target is one stable element, then dispatch exactly once.
+	var awaited *snapshot.Snapshot
 	if s.Action.Target != nil && s.Action.Target.Selector != nil {
 		coverOp := ""
 		switch s.Action.Op {
@@ -1236,13 +1244,27 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			return sr, false
 		}
+		awaited = e.lastSnap
 	}
 	actionTimeout := time.Duration(e.t.Defaults.ActionTimeoutMs) * time.Millisecond
 	if actionTimeout <= 0 {
 		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
 	}
 	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
-	res, _, err := e.sess.Do(dctx, s.Action, e.policy())
+	var res driver.ActionResult
+	var err error
+	var after *snapshot.Snapshot
+	od, isOD := e.sess.(target.OptionDoer)
+	swipeSettles := s.Action.Op == action.OpSwipe && isOD
+	if isOD && (awaited != nil || swipeSettles) {
+		o := session.DoOptions{Fresh: awaited}
+		if swipeSettles {
+			o.After = driver.ObserveOptions{NoIdleWait: true}
+		}
+		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
+	} else {
+		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
+	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = actionTimeout + 5*time.Second
 	}
@@ -1285,6 +1307,19 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.InputVerificationUnavailable), "the entered text did not verify"
 		return sr, false
 	}
+	if swipeSettles {
+		// The swipe happened (sr.Outcome stays the driver's): the next step starts on a screen that stopped moving.
+		var sel selector.Selector
+		if s.Action.Target != nil && s.Action.Target.Selector != nil {
+			sel = *s.Action.Target.Selector
+		}
+		snap, serr := e.settle(ctx, sel, after)
+		if serr != nil {
+			failStep(serr, sr.Outcome)
+			return sr, false
+		}
+		e.lastSnap = snap
+	}
 	sr.Status = StepPassed
 	return sr, false
 }
@@ -1304,12 +1339,56 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 	}
 	poll := e.pollInterval()
 	deadline := time.Now().Add(timeout)
+	actx, cancel := context.WithDeadline(ctx, deadline) // every observation ends with the action budget
+	defer cancel()
 	var prev *driver.Bounds
+	var prevAt time.Time // when the observation that set prev was captured
+	var tooClose bool    // the last two observations were equal but less than poll apart
 	var last error
 	var coverMsg string
+	timeoutErr := func() error {
+		if last != nil {
+			return last
+		}
+		if coverMsg != "" {
+			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
+				"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
+				WithOutcome(errcode.NotStarted)
+		}
+		if tooClose {
+			return errcode.New(errcode.ActionTimeout, fmt.Sprintf(
+				"the target could not be observed still twice %s apart within %s", poll, timeout))
+		}
+		return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
+	}
+	if lo, ok := e.sess.(target.LatestObserver); ok {
+		if snap, valid := lo.Latest(); valid && snap != nil {
+			if idx, rerr := selector.Resolve(sel, snap.Elements); rerr == nil {
+				b := snap.Elements[idx].Bounds
+				cx, cy := b.Center()
+				if coverOp == "" || action.CoveredBy(snap, idx, [2]int{cx, cy}) < 0 {
+					prev, prevAt = &b, snap.CapturedAt
+					if e.settledID != "" && snap.SnapshotID == e.settledID {
+						e.lastSnap = snap
+						return nil // settle already saw this capture twice with every element's bounds equal
+					}
+					if wait := poll - time.Since(snap.CapturedAt); wait > 0 {
+						select {
+						case <-time.After(min(wait, time.Until(deadline))):
+						case <-ctx.Done():
+							return ctx.Err()
+						}
+					}
+				}
+			}
+		}
+	}
 	for {
-		snap, err := e.observeGuarded(ctx, sel)
+		snap, err := e.observeGuarded(actx, sel)
 		if err != nil {
+			if ctx.Err() == nil && actx.Err() != nil {
+				return timeoutErr() // the read outlived the action deadline, not the run
+			}
 			return err
 		}
 		e.lastSnap = snap
@@ -1324,26 +1403,22 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 				}
 			}
 			if coverMsg != "" {
-				prev, last = nil, nil
+				prev, last, tooClose = nil, nil, false
 			} else {
+				tooClose = false
 				if prev != nil && *prev == b {
-					return nil
+					if snap.CapturedAt.Sub(prevAt) >= poll && time.Now().Before(deadline) {
+						return nil
+					}
+					tooClose = true // equal, but not a full poll apart: the deadline left no room for the gap
 				}
-				prev, last = &b, nil
+				prev, prevAt, last = &b, snap.CapturedAt, nil
 			}
 		} else {
-			prev, last = nil, rerr
+			prev, last, tooClose = nil, rerr, false
 		}
 		if !time.Now().Before(deadline) {
-			if last != nil {
-				return last
-			}
-			if coverMsg != "" {
-				return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
-					"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
-					WithOutcome(errcode.NotStarted)
-			}
-			return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
+			return timeoutErr()
 		}
 		select {
 		case <-time.After(min(poll, time.Until(deadline))):

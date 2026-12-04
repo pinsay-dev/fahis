@@ -50,6 +50,10 @@ type Driver struct {
 
 	sdkMu sync.Mutex
 	sdk   int // ro.build.version.sdk, read once; 0 until then
+
+	idleMu  sync.Mutex
+	idleMs  int  // the waitForIdleTimeout the UIA2 server runs at, -1 = unknown (a set failed, it may or may not have been applied); meaningful only when idleSet
+	idleSet bool // false in a fresh Driver: the server is assumed to run at UIA2DefaultIdleTimeoutMs
 }
 
 // New constructs a Driver with cached capabilities derived from cfg.
@@ -100,7 +104,7 @@ func (d *Driver) Capabilities(_ context.Context) (driver.Capabilities, error) {
 
 // Observe captures the current UI hierarchy and device metadata.
 // Viewport insets are [0,0,0,0] (UIA2 source does not report system insets).
-func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
+func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (driver.RawObservation, error) {
 	if d.cfg.UIA2 == nil {
 		return driver.RawObservation{}, errcode.New(errcode.DriverError, "UIA2 client is not configured")
 	}
@@ -108,6 +112,9 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 		return driver.RawObservation{}, errcode.New(errcode.DriverError, "ADB client is not configured")
 	}
 
+	if err := d.ensureIdleTimeout(ctx, opts.NoIdleWait); err != nil {
+		return driver.RawObservation{}, err
+	}
 	rc, err := d.cfg.UIA2.Source(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
@@ -153,6 +160,33 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 		NodeCount:       nodeCount,
 		CapturedAt:      time.Now().UTC(),
 	}, nil
+}
+
+// ensureIdleTimeout sets UIA2's waitForIdleTimeout to 0 when noIdle and to UIA2DefaultIdleTimeoutMs otherwise,
+// calling the server only when the wanted value differs from the last one set successfully (a fresh Driver
+// assumes the server default, so a session that never asks for NoIdleWait makes no extra call). A failed call
+// may still have been applied (only the reply lost), so the value becomes unknown (-1) and the next Observe,
+// whatever it wants, must set its value successfully before reading.
+func (d *Driver) ensureIdleTimeout(ctx context.Context, noIdle bool) error {
+	want := UIA2DefaultIdleTimeoutMs
+	if noIdle {
+		want = 0
+	}
+	d.idleMu.Lock()
+	defer d.idleMu.Unlock()
+	cur := UIA2DefaultIdleTimeoutMs
+	if d.idleSet {
+		cur = d.idleMs
+	}
+	if cur == want {
+		return nil
+	}
+	if err := d.cfg.UIA2.SetWaitForIdleTimeout(ctx, want); err != nil {
+		d.idleMs, d.idleSet = -1, true
+		return errcode.Wrap(errcode.DriverError, "UIA2 idle-wait setting failed", err)
+	}
+	d.idleMs, d.idleSet = want, true
+	return nil
 }
 
 func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err error) {
