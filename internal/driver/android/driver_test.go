@@ -240,6 +240,39 @@ func TestDriver_Observe(t *testing.T) {
 	}
 }
 
+func TestDriver_Observe_EdgeToEdgeViewportCoversWindow(t *testing.T) {
+	dumpsys := readDumpsysFixture(t)
+	runner := &driverFakeRunner{
+		handler: func(_ context.Context, args []string) ([]byte, []byte, error) {
+			joined := strings.Join(args, " ")
+			switch {
+			case strings.Contains(joined, "dumpsys window windows"):
+				return dumpsys, nil, nil
+			case strings.Contains(joined, "getprop persist.sys.locale"):
+				return []byte("en-US\n"), nil, nil
+			default:
+				return nil, nil, errors.New("unexpected adb command: " + joined)
+			}
+		},
+	}
+	uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/wd/hub/session/sess-1/source" {
+			writeUIA2JSON(w, edgeToEdgeSource)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	d := New(Config{ADB: NewADB("adb", runner), Serial: "emulator-5580", Platform: driver.Android, UIA2: uia2})
+
+	obs, err := d.Observe(context.Background(), driver.ObserveOptions{})
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if obs.Viewport.Width != 1080 || obs.Viewport.Height != 2400 {
+		t.Errorf("Viewport = %dx%d, want 1080x2400", obs.Viewport.Width, obs.Viewport.Height)
+	}
+}
+
 func TestDriver_Execute_TapHandleVsCoordinateFallback(t *testing.T) {
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{

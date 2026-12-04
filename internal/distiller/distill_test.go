@@ -647,3 +647,41 @@ func TestDistillElementFieldsAndActions(t *testing.T) {
 		t.Fatalf("Actions should be empty non-nil slice, got %#v", e1.Actions)
 	}
 }
+
+func TestDistillKeepsEdgeToEdgeBottomElement(t *testing.T) {
+	obs := &driver.RawObservation{
+		Platform: driver.Android,
+		Viewport: driver.Viewport{Width: 1080, Height: 2400, Unit: "px"},
+		Root: &driver.RawNode{
+			Class:   "android.widget.FrameLayout",
+			Bounds:  driver.Bounds{0, 0, 1080, 2400},
+			Enabled: true,
+			Children: []*driver.RawNode{
+				{
+					Class:   "android.widget.TextView",
+					Text:    "terms",
+					Bounds:  driver.Bounds{42, 2247, 1038, 2295},
+					Enabled: true,
+				},
+			},
+		},
+	}
+	res, err := Distill(obs, Options{})
+	if err != nil {
+		t.Fatalf("Distill failed: %v", err)
+	}
+	found := false
+	for _, el := range res.Elements {
+		if el.Text == "terms" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("terms element missing: %+v", res.Elements)
+	}
+	for _, w := range res.Warnings {
+		if strings.HasPrefix(w, "offscreen_pruned") {
+			t.Fatalf("unexpected warning %q", w)
+		}
+	}
+}

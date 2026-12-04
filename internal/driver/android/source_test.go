@@ -377,3 +377,28 @@ func TestParseSource_HierarchyRootBounds(t *testing.T) {
 		}
 	}
 }
+
+const edgeToEdgeSource = `<hierarchy index="0" class="hierarchy" rotation="0" width="1080" height="2201"><android.widget.FrameLayout index="0" package="com.example" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]" displayed="true" enabled="true"><android.widget.TextView index="0" package="com.example" class="android.widget.TextView" text="terms" bounds="[42,2247][1038,2295]" displayed="true" enabled="true"/></android.widget.FrameLayout></hierarchy>`
+
+func TestParseSourceEdgeToEdgeRootCoversWindow(t *testing.T) {
+	root, meta, _, err := ParseSource(strings.NewReader(edgeToEdgeSource), SourceLimits{})
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	if root.Bounds != (driver.Bounds{0, 0, 1080, 2400}) {
+		t.Fatalf("root.Bounds = %v, want [0 0 1080 2400]", root.Bounds)
+	}
+	if meta.Height != 2201 {
+		t.Fatalf("meta.Height = %d, want 2201", meta.Height)
+	}
+
+	inside := strings.Replace(edgeToEdgeSource, "[0,0][1080,2400]", "[0,0][1080,2000]", 1)
+	inside = strings.Replace(inside, "[42,2247][1038,2295]", "[42,100][1038,200]", 1)
+	root, _, _, err = ParseSource(strings.NewReader(inside), SourceLimits{})
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	if root.Bounds != (driver.Bounds{0, 0, 1080, 2201}) {
+		t.Fatalf("root.Bounds = %v, want [0 0 1080 2201]", root.Bounds)
+	}
+}

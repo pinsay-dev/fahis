@@ -118,14 +118,20 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 		}
 	}
 
+	// The declared size leaves out the system bars; an edge-to-edge window draws under them (F9).
+	vw, vh := meta.Width, meta.Height
+	if root != nil && root.Class == "hierarchy" {
+		vw, vh = max(vw, root.Bounds[2]), max(vh, root.Bounds[3])
+	}
+
 	return driver.RawObservation{
 		Platform: d.cfg.Platform,
 		AppID:    appID,
 		Context:  driver.ContextNative,
 		Window:   window,
 		Viewport: driver.Viewport{
-			Width:    meta.Width,
-			Height:   meta.Height,
+			Width:    vw,
+			Height:   vh,
 			Unit:     "px",
 			Rotation: meta.Rotation,
 			Insets:   [4]int{0, 0, 0, 0},
