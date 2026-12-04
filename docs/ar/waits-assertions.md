@@ -22,7 +22,7 @@ title: الانتظار والتحقق
 
 ## أنواع الشروط
 
-للشرط `kind` و`selector` (المحدّد نفسه المستخدم في [اختبارات YAML](yaml-tests.md#الخطوات)) إضافة إلى الحقول الإضافية لنوعه.
+للشرط `kind` و`selector` (المحدّد نفسه المستخدم في [اختبارات YAML](yaml-tests.md#الخطوات)) إضافة إلى الحقول الإضافية لنوعه. وحده `digits` يجوز أن يحذف المحدّد.
 
 | النوع | حقول إضافية | يتحقق عندما |
 |---|---|---|
@@ -32,10 +32,11 @@ title: الانتظار والتحقق
 | `visible` | لا شيء | العنصر المطابق الوحيد ظاهر. |
 | `enabled` | لا شيء | العنصر المطابق الوحيد مفعّل. |
 | `focused` | لا شيء | العنصر المطابق الوحيد عليه التركيز. وإن لم تبلّغ المنصة عن التركيز له: `UNSUPPORTED_CAPABILITY`. |
-| `text` | `expected` (نص)، `match` | يساوي نص العنصر `expected` وفق ملف المطابقة (`exact` ما لم يُضبط غيره). |
+| `text` | واحد بالضبط من `expected` أو `contains` أو `regex`؛ و`match`؛ و`negate` | يساوي نص العنصر `expected`، أو يحوي `contains`، أو يطابق `regex` كاملاً، وفق ملف المطابقة (`ar` ما لم يُضبط غيره). ومع `negate: true` يتحقق حين **لا** يطابق النص. انظر [`text`](#text). |
 | `layout_direction` | `expected` (`ltr` أو `rtl`) | يساوي اتجاه تخطيط العنصر `expected`. وإن كان مجهولاً: `UNSUPPORTED_CAPABILITY`. |
 | `within_bounds` | `other` و`tolerancePx` | تقع حدود العنصر داخل حدود العنصر `other` موسّعة بالتسامح. |
 | `relation` | `other` و`relation` و`tolerancePx` و`direction` | انظر أدناه. |
+| `digits` | `expected` (`arabic_indic` أو `latin`) و`except` و`selector` اختياري | لا يحوي أي نص أو اسم غير حساس في النطاق رقماً من نظام الأرقام الآخر. انظر [`digits`](#digits). |
 | `no_bidi_controls` | لا شيء | لا يحتوي اسم العنصر ولا نصه على محارف تحكم ثنائية الاتجاه في Unicode. غير متاح للعناصر الحساسة. |
 | `no_overflow` | `tolerancePx` | لا يتجاوز محتوى العنصر صندوقه. يحتاج إلى مقاييس DOM؛ وعلى Android الأصلي يعيد `UNSUPPORTED_CAPABILITY`. |
 | `visual_match` | `baseline` و`maxDiffRatio` | تطابق بكسلات العنصر الخط الأساسي المعتمد ضمن `maxDiffRatio`. يعمل في `fahis run` فقط ([الخطوط الأساسية البصرية](baselines.md)). |
@@ -52,12 +53,15 @@ title: الانتظار والتحقق
 
 ### الحقول المسموحة
 
-مجموعة الحقول مغلقة لكل نوع. الحقل الذي لا ينتمي إلى النوع هو `INVALID_INPUT` (مثل `predicate count: match is not allowed`)، وكذلك الحقل المطلوب المفقود والأعضاء `null` والأعضاء غير المعروفة.
+مجموعة الحقول مغلقة لكل نوع. الحقل الذي لا ينتمي إلى النوع هو `INVALID_INPUT` (مثل `predicate count: match is not allowed`، أو `negate` على نوع غير `text`)، وكذلك الحقل المطلوب المفقود والأعضاء `null` والأعضاء غير المعروفة.
 
 | الحقل | مسموح لـ | القاعدة |
 |---|---|---|
-| `expected` | `count` و`text` و`layout_direction` | مطلوب لهذه الأنواع. |
-| `match` | `text` | `exact` (الافتراضي) أو `nfc` أو `ar-search` أو `ar-legacy`. |
+| `expected` | `count` و`text` و`layout_direction` و`digits` | مطلوب لـ `count` و`layout_direction` و`digits`؛ ولـ `text` يلزم واحد بالضبط من `expected` أو `contains` أو `regex`. |
+| `contains`, `regex` | `text` | `contains` نص غير فارغ؛ و`regex` من 1 إلى 1024 بايتاً من RE2 ومثبَّت كمطابقة كاملة. |
+| `negate` | `text` | القيمة `true` تجعل الفحص ينجح حين لا يطابق النص. |
+| `except` | `digits` | حتى 20 مطابقة نصية (`value` أو `contains` أو `regex` مع `match`)؛ يُتخطّى العنصر الذي يطابق نصه أو اسمه إحداها. |
+| `match` | `text` | `ar` (الافتراضي) أو `exact` أو `nfc` أو `ar-search` أو `ar-legacy`. |
 | `other` | `within_bounds` و`relation` | مطلوب؛ وهو محدّد. |
 | `relation` | `relation` | مطلوب. |
 | `direction` | `relation` مع `aligned_start` فقط | مطلوب هناك، وبالقيمة `ltr` أو `rtl`. |
@@ -77,7 +81,47 @@ title: الانتظار والتحقق
 
 يستمر الانتظار في الاستطلاع عبر هذه الأسباب حتى انتهاء المهلة. ويستمر كذلك عبر الملاحظة الفاشلة (`DRIVER_ERROR`، مثلاً حين تكون واجهة التطبيق مشغولة فلا تُرجع شاشتها)؛ وإن بقي آخر استطلاع فاشلاً عند انتهاء المهلة انتهى الانتظار بذلك الخطأ. أما التحقق فيفشل فوراً.
 
-يبلّغ الفحص عن `kind` و`satisfied` و`snapshotId` و`count` و`otherCount` و`subject` و`other` (مراجع العناصر) و`reason` و`observed`. وفي MCP تحمل النتيجة الناجحة `check` فيه `passed` و`kind` و`message` وكذلك `observed` عند وجوده؛ أما الفشل فيحمل رمز الخطأ ورسالة بلا نص من التطبيق ولا يحمل `check`. والقيمة `observed` هي النص أو الاتجاه الذي رُصد؛ وللعنصر الحساس تكون دائماً `[REDACTED]`، ويقارن فحص `text` على عنصر حساس النص المنقّح.
+يبلّغ الفحص عن `kind` و`satisfied` و`snapshotId` و`count` و`otherCount` و`subject` و`other` (مراجع العناصر) و`reason` و`observed` و`match` (ملف المطابقة المستخدم) و`detail` (شرح فشل فحص النص أو `digits`، أو أقرب المرشحين لعنصر مفقود). وفي MCP تحمل النتيجة الناجحة `check` فيه `passed` و`kind` و`message` و`match` و`detail` عند وجودهما، وكذلك `observed`؛ أما الفشل في MCP فيحمل رمز الخطأ ورسالة بلا نص من التطبيق ولا يحمل `check`. والقيمة `observed` هي النص أو الاتجاه الذي رُصد؛ وللعنصر الحساس تكون دائماً `[REDACTED]`، ويقارن فحص `text` على عنصر حساس النص المنقّح.
+
+### `text`
+
+يقارن `text` نص عنصر واحد. بنمط واحد بالضبط من ثلاثة:
+
+| الحقل | يتحقق عندما |
+|---|---|
+| `expected` | يساوي النص كله القيمة وفق الملف. |
+| `contains` | يحوي النص القيمة وفق الملف. |
+| `regex` | يطابق النص كله نمط RE2 (مثبَّت؛ ولا تُوحَّد الأرقام، انظر [ملفات المطابقة العربية](arabic-profiles.md#أنماط-المطابقة)). |
+
+`negate: true` يعكس النتيجة: ينجح الفحص حين **لا** يطابق النص. ولا يزال يحتاج عنصراً واحداً بالضبط: العنصر المفقود أو الملتبس هو `not_found` أو `ambiguous`، وليس نجاحاً أبداً. وللتحقق من أنه لا يعرض أي عنصر نصاً ما (مثل `assertNotVisible` في Maestro) استخدم `absent` مع محدّد `text`:
+
+```yaml
+predicate:
+  kind: absent
+  selector:
+    text:
+      regex: ".*(guest|skip).*"
+```
+
+يحمل فحص `text` الفاشل `detail` يعرض النصين بعد التطبيع وأول اختلاف؛ ومع `negate` يذكر النمط الذي طابق.
+
+### `digits`
+
+يتحقق `digits` من أن الشاشة لا تعرض رقماً من نظام الأرقام الآخر:
+
+| `expected` | الممنوع في أي نص أو اسم مفحوص |
+|---|---|
+| `arabic_indic` | `U+0030`–`U+0039` (اللاتينية `0-9`) و`U+06F0`–`U+06F9` |
+| `latin` | `U+0660`–`U+0669` (العربية الهندية) و`U+06F0`–`U+06F9` |
+
+النطاق:
+
+- بدون `selector` تكون المراقبة كلها. ومع `selector` (يجب أن يطابق عنصراً واحداً بالضبط) يكون ذلك العنصر وكل ما بداخله.
+- لا تُحتسب إلا عناصر التطبيقات المسموح بها (`allowedApps`). على Android تتبع شريط الحالة والساعة والبطارية وغيرها من واجهة النظام حزماً أخرى ولا تُفحص أبداً، فلا يمكن للساعة `1:23` أن تُفشل الفحص. وحيث لا تبلّغ المنصة عن حزمة (محاكيات iOS) يُحتسب كل عنصر: اسرد نصوص النظام في `except`، أو حصر الفحص بـ `selector`.
+- تُتخطّى العناصر الحساسة.
+- يسرد `except` مطابقات نصية لاستثناءات مسموحة، كسطر الترخيص: يُتخطّى العنصر الذي يطابق نصه أو اسمه إحداها.
+
+عند الفشل يسرد `detail` حتى خمسة عناصر مخالفة (معرّف المورد أو الدور، والنص، والرقم بالشكل `U+0031 DIGIT ONE` مع موضعه) وعدد الباقي. تُفحص الأرقام في النص الكامل للعنصر واسمه كما كُتبا: لا ينطبق هنا توحيد `ar`.
 
 ## تطبيقات Flutter
 
@@ -94,6 +138,37 @@ title: الانتظار والتحقق
 مع `stableForMs: 0` تنهي أول مراقبة متحققة الانتظار. ومع قيمة أخرى يجب أن يبقى الشرط متحققاً طوال تلك المدة؛ وإذا كانت مراقبة غير متحققة تبدأ النافذة من جديد. استخدمها للشاشات التي تستقر بعد انتقال. وإذا انتهى الوقت فالخطأ `WAIT_TIMEOUT` مع آخر حالة (`satisfied-but-not-stable` إن تحقق الشرط ولم يدم كفاية). القيم خارج المدى `INVALID_INPUT`.
 
 في ملف YAML تأخذ خطوة `wait` التي تحذف `timeoutMs` أو `pollMs` القيمتين `defaults.waitTimeoutMs` و`defaults.pollMs`. ولكل محاولة أيضاً المهلة الكلية `--timeout` في `fahis run`.
+
+### تخطّي انتظار لا يجد شيئاً
+
+تنتهي خطوة `wait` التي فيها `skipIfAbsent: true` بالحالة `skipped` (السبب `absent`) عندما تمرّ المهلة ولم يطابق محدّدها أي عنصر قط. وتبقى تفشل إن طابق المحدّد لكن الشرط لم يتحقق (`mismatch`)، أو طابق عدة عناصر (`ambiguous`). استخدمها لشاشة تظهر أحياناً فقط، كنافذة إذن أو ورقة ترويج. والحقل `absentTimeoutMs` غير مسموح في `wait`: مهلتها `timeoutMs` هي مدة انتظارها. انظر [اختبارات YAML](yaml-tests.md#skipifabsent-تحمل-عنصر-غائب).
+
+## السحب حتى الظهور
+
+لعبارة «الإجراءات تُرسل مرة واحدة» استثناء صريح واحد: `swipe` مع `until`. هو تكرار محدود كل سحبة فيه إجراء مُرسل مستقل، ويتوقف من تلقاء نفسه:
+
+```yaml
+swipe:
+  direction: up
+  distance: 0.4
+  target:
+    selector:
+      resourceId: closet-grid
+  until:
+    selector:
+      text:
+        value: "قميصي الأزرق"
+    fully: true
+  maxSwipes: 8
+```
+
+- قبل أول سحبة وبعد كل سحبة يراقب فاحِص الشاشة ويفحص محدّد `until`: يجب أن يطابق عنصراً واحداً بالضبط ظاهراً، ومع `fully` (الافتراضي) حدوده داخل نافذة العرض. عندها تنجح الخطوة، وتذكر نتيجتها عدد السحبات.
+- السطح الذي يُسحب هو أقرب سلف للهدف `target` دوره `scroll_container`، أو `target` نفسه إن لم يوجد؛ وبدون `target` تكون نافذة العرض. يُحدَّد مرة واحدة ويُعثر عليه ثانية بمفتاحه قبل كل سحبة؛ وإن غادر الشاشة تفشل الخطوة بـ `ELEMENT_NOT_FOUND` (`swipe surface left the screen`).
+- بعد السحبة، إن كانت المراقبة كلها (مفتاح كل عنصر وحدوده) مطابقة تماماً لما قبلها فالقائمة انتهت: تفشل الخطوة بـ `ELEMENT_NOT_FOUND` (`reached the end after N swipes`) مع أقرب العناصر إلى محدّد `until`. ولا تستمر في السحب.
+- بعد `maxSwipes` (الافتراضي 10، من 1 إلى 50) تفشل بـ `ELEMENT_NOT_FOUND` (`not visible after N swipes`).
+- لا يُسمح بـ `maxSwipes` إلا مع `until`. و`until` يعمل في اختبارات YAML فقط، والسحب بدونه يُرسل مرة واحدة كما كان. وتبقى `direction` و`distance` و`durationMs` الخاصة بالسحب سارية في كل تمريرة.
+
+لا شيء هنا يعتمد على ارتفاع شريط الحالة ولا على نسب الشاشة: الفحص على العنصر لا على إحداثية.
 
 ## مثال YAML
 
@@ -187,6 +262,59 @@ steps:
         expected: 3
 ```
 
+## مثال YAML: contains والأرقام والسحب حتى الظهور
+
+يسحب هذا الاختبار شبكة الدولاب حتى تظهر قطعة، ويتحقق من أن الشاشة تعرض أرقاماً عربية هندية فقط (عدا سطر ترخيص)، ويتحقق من رسالة خطأ بمقطع منها، ويتحقق من أن تلميحاً لا يذكر guest أو skip.
+
+```yaml fahis
+schemaVersion: 1
+name: Arabic app checks
+status: validated
+platforms: [android]
+app:
+  android: com.example.closet
+steps:
+  - id: scroll-to-blue-shirt
+    swipe:
+      direction: up
+      distance: 0.4
+      target:
+        selector:
+          resourceId: closet-grid
+      until:
+        selector:
+          text:
+            value: "قميصي الأزرق"
+        fully: true
+      maxSwipes: 8
+
+  - id: no-latin-digits
+    assert:
+      predicate:
+        kind: digits
+        expected: arabic_indic
+        except:
+          - value: "CC BY 4.0"
+            match: exact
+
+  - id: error-is-shown
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: login-error
+        contains: "غير صحيحة"
+
+  - id: no-guest-button
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: login-hint
+        regex: ".*(guest|skip).*"
+        negate: true
+```
+
 ## مثال MCP
 
 `wait_for` بحقول التوقيت نفسها:
@@ -204,6 +332,6 @@ steps:
 }
 ```
 
-في `execute_batch` يأخذ إجراء `wait` أو `assert` الجسم نفسه (`predicate`، وحقول التوقيت للانتظار) بجانب `"op"`. والتحقق غير المتحقق يوقف الدفعة بالرمز `ASSERTION_FAILED` مع `failedIndex`.
+تعمل أنماط `text` (`contains` و`regex` و`negate`) وكذلك `digits` في MCP أيضاً؛ أما `swipe` مع `until` فلا ([خادم MCP](mcp.md#الإجراءات-الجديدة)). في `execute_batch` يأخذ إجراء `wait` أو `assert` الجسم نفسه (`predicate`، وحقول التوقيت للانتظار) بجانب `"op"`. والتحقق غير المتحقق يوقف الدفعة بالرمز `ASSERTION_FAILED` مع `failedIndex`.
 
 لاختيار ملف المطابقة راجع [ملفات المطابقة العربية](arabic-profiles.md).

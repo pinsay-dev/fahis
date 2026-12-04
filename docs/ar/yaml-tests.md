@@ -122,7 +122,7 @@ finally:
 
 المحلل صارم. يرفض بالرمز `INVALID_INPUT` (رمز الخروج `2`) مع السطر والعمود حيثما أمكن:
 
-- ملفاً يتجاوز 1 MiB، أو ترميزاً غير صالح لـ UTF-8 (يُقبل علامة ترتيب البايت في البداية وتُزال)، أو ملفاً فارغاً، أو أكثر من مستند YAML واحد، أو مستوى أعلى ليس خريطة، أو تداخلاً أعمق من 64، أو أكثر من 2000 خطوة في `steps` و`finally` معاً؛
+- ملفاً يتجاوز 1 MiB، أو ترميزاً غير صالح لـ UTF-8 (يُقبل علامة ترتيب البايت في البداية وتُزال)، أو ملفاً فارغاً، أو أكثر من مستند YAML واحد، أو مستوى أعلى ليس خريطة، أو تداخلاً أعمق من 64، أو أكثر من 2000 خطوة في `steps` و`finally` معاً (وتُحتسب الخطوات داخل كتل `run_flow` و`repeat` أيضاً)؛
 - المراسي (anchors) والمراجع (aliases) ومفاتيح الدمج (`<<`) والوسوم المخصصة والمفاتيح المكررة والمفاتيح غير النصية البسيطة (ضع القيمة بين علامتي اقتباس مثل `"2025"` أو `"no"` عندما تريد نصاً)؛
 - الحقول غير المعروفة في أي مستوى، والأسماء المتشابهة في حالة الأحرف.
 
@@ -136,21 +136,23 @@ finally:
 | `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها. |
 | `platforms` | نعم | قائمة غير فارغة من منصات فريدة: `android` و`android-tv` و`ios` و`tvos` و`tizen` و`webos`. |
 | `app` | نعم | معرّف تطبيق واحد بالضبط لكل منصة مُعلنة، ولا غيرها. |
-| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset`. يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
+| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
 | `variables` | لا | اسم إلى قيمة نصية. |
 | `secrets` | لا | اسم السر إلى اسم متغير البيئة. |
-| `defaults` | لا | `actionTimeoutMs` و`waitTimeoutMs` (كل منهما من 0 إلى 120000، الافتراضي 10000)، و`pollMs` (من 50 إلى 5000، الافتراضي 200)، و`match` (الافتراضي `exact`). |
+| `defaults` | لا | `actionTimeoutMs` و`waitTimeoutMs` (كل منهما من 0 إلى 120000، الافتراضي 10000)، و`pollMs` (من 50 إلى 5000، الافتراضي 200)، و`match` (الافتراضي: `textMatch` في المشروع، وافتراضيه `ar`)، و`foregroundGuardMs` (0 أو من 1000 إلى 60000، الافتراضي 3000؛ انظر [الاختبارات السلبية](negative-tests.md#حارس-الواجهة-الأمامية)). |
 | `setup` | لا | `reset` (`none` الافتراضي، أو `clear_data`) و`launch` (الافتراضي `true`). |
 | `steps` | نعم | قائمة خطوات غير فارغة. |
 | `finally` | لا | خطوات التنظيف. |
 | `fingerprints` | لا | أدلة يسجلها المصدِّر لكل خطوة؛ ويجب أن تكون المفاتيح معرّفات خطوات. |
+| `captures` | لا | أسماء الالتقاطات وقت التشغيل التي يملؤها `copy_text` (انظر [الالتقاط](#copy_text-والالتقاط)). فريدة، بالنمط `[A-Za-z_][A-Za-z0-9_]*`، وليست `app`، وليست أيضاً متغيراً أو سراً. |
+| `expect` | لا | يعلن اختباراً سلبياً يجب أن يفشل (انظر [الاختبارات السلبية](negative-tests.md#الكتلة-expect)): `result: failed`، و`step` و`errorCode` و`messageContains` اختيارية. |
 
 تعيد هذه النسخة من فاحِص تشغيل أهداف `android` و`android-tv` فقط؛ أسماء المنصات الأخرى صالحة في الملف لكنها تخص مراحل لاحقة (راجع [مصفوفة الدعم](support-matrix.md)).
 
 ## المتغيرات والأسرار
 
-- يُستبدل `${name}` في تمريرة واحدة في نص `fill` وقيم `text` و`name` في المحدّد وسلسلة `expected` في الشرط. لا يُعاد فحص النص المستبدَل أبداً، و`$${` تعطي `${` حرفياً، والاسم غير المعلن أو المشوّه خطأ. تطابق أسماء المتغيرات والأسرار النمط `[A-Za-z_][A-Za-z0-9_]*`؛ والاسم `app` محجوز. ولا يجوز أن تتجاوز القيمة بعد التوسيع 65536 بايتاً.
-- يمثّل `$app` معرّف تطبيق المنصة. ولا يصح إلا كامل قيمة `appId` في `launch` و`terminate`.
+- يُستبدل `${name}` في تمريرة واحدة في نص `fill` وقيم `text` و`name` في المحدّد (`value` و`contains` و`regex`) و`resourceId` و`accessibilityId` و`resourceIdRegex` و`accessibilityIdRegex` وسلاسل `expected` و`contains` و`regex` في الشرط و`url` و`appId` في `open_link` و`files` في `add_media`. ويستبدل `fahis run --var name=value` متغيراً معلناً ([مرجع سطر الأوامر](cli.md#fahis-run---var)). لا يُعاد فحص النص المستبدَل أبداً، و`$${` تعطي `${` حرفياً، والاسم غير المعلن أو المشوّه خطأ. تطابق أسماء المتغيرات والأسرار النمط `[A-Za-z_][A-Za-z0-9_]*`؛ والاسم `app` محجوز. ولا يجوز أن تتجاوز القيمة بعد التوسيع 65536 بايتاً.
+- يمثّل `$app` معرّف تطبيق المنصة. ولا يصح إلا كامل قيمة `appId` في `launch` و`terminate` و`open_link` و`clear_state`؛ ويستخدمه `open_link` و`clear_state` عند حذف `appId`.
 - السر ليس قيمة في الملف أبداً. أعلن `secrets: { password: FAHIS_DEMO_PASSWORD }` واستخدم `secret: password` في `fill`. يجب أن يكون المتغير مضبوطاً عند تشغيل الاختبار (وإلا تفشل تلك المحاولة قبل أن تبدأ بالرمز `INVALID_INPUT`) ويجب أن يكون اسمه ضمن `allowedSecretEnv` في `fahis.config.json` (وإلا `POLICY_DENIED`). وتُزال قيم الأسرار من سجل التشغيل.
 
 ## الخطوات
@@ -165,18 +167,28 @@ finally:
 | `swipe` | `direction` (`left` أو `right` أو `up` أو `down`)، و`target` اختيارياً، و`distance` (من 0.1 إلى 0.9، الافتراضي 0.6)، و`durationMs` (من 50 إلى 5000، الافتراضي 300) |
 | `navigate` | `target` و`direction` (`next` أو `back`)، و`forwardSwipe` اختيارياً (`left` أو `right`) |
 | `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
-| `launch`, `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`) |
+| `launch` | `appId` (إحدى قيم `allowedApps`، أو `$app`)، و`clearState` (منطقي)، و`permissions` (خريطة) |
+| `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
+| `open_link` | `url` و`appId` (الافتراضي `$app`) |
+| `press_key` | `key` (`enter` و`back` و`home` و`backspace` و`tab` و`search`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
+| `erase_text` | `target` و`chars` (من 1 إلى 1000، اختياري) |
+| `clear_state` | `appId` (الافتراضي `$app`) |
+| `add_media` | `files` (من 1 إلى 10 مسارات) |
 | `wait` | `predicate` و`timeoutMs` و`pollMs` و`stableForMs` (راجع [الانتظار والتحقق](waits-assertions.md)) |
 | `assert` | `predicate` |
+| `run_flow` و`repeat` | كتل من الخطوات (انظر [تدفق التحكم](#تدفق-التحكم)) |
+| `copy_text` | `target` و`from` (`text` أو `name`) و`into` (التقاط معلن) |
 
-الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `accessibilityId` أو `role` أو `text` أو `name`:
+كل خطوة `tap` أو `long_press` أو `fill` أو `erase_text` أو `copy_text` أو `wait`، وكل `swipe` له `target`، تقبل أيضاً `skipIfAbsent` و`absentTimeoutMs`. ويقبل `swipe` كذلك `until` و`maxSwipes` ([الانتظار والتحقق](waits-assertions.md#السحب-حتى-الظهور)). لكل خطوة مفتاح إجراء واحد بالضبط؛ ومفتاحا الكتلتين و`copy_text` يمنعان وجود مفتاح إجراء معهما.
+
+الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `resourceIdRegex` أو `accessibilityId` أو `accessibilityIdRegex` أو `role` أو `text` أو `name`:
 
 ```yaml
 selector:
   role: button
   text:
-    value: "تسجيل الدخول"
-    match: ar-search       # exact (الافتراضي) أو nfc أو ar-search أو ar-legacy
+    value: "تسجيل الدخول"  # أو contains: "..." أو regex: "..." (واحد من الثلاثة)
+    match: exact           # ar (الافتراضي) أو exact أو nfc أو ar-search أو ar-legacy
   state:
     enabled: true          # checked وenabled وfocused وselected وvisible
   within:
@@ -185,11 +197,258 @@ selector:
 
 قيم `role` الصالحة هي `button` و`input` و`text` و`heading` و`link` و`checkbox` و`radio` و`switch` و`image` و`list` و`list_item` و`scroll_container` و`container`.
 
-تُطبَّق `defaults.match` على كل قيمة `text` و`name` وكل شرط `text` لا يضبط `match`. راجع [ملفات المطابقة العربية](arabic-profiles.md).
+تُطبَّق `defaults.match` على كل قيمة `text` و`name` وكل شرط `text` لا يضبط `match`؛ وبدونها يُطبَّق `textMatch` في المشروع، وبدونه `ar`. و`resourceIdRegex` و`accessibilityIdRegex` نمطا RE2 مثبَّتان للمعرّفات، ولا يُجمعان مع `resourceId` أو `accessibilityId` في المحدّد نفسه. راجع [ملفات المطابقة العربية](arabic-profiles.md).
 
 ### التنظيف (`finally`)
 
 يقبل `finally` الإجراءين `terminate` و`press_dpad` فقط. تُنفَّذ هذه الخطوات بعد كل محاولة مهما حدث، ضمن ميزانية خاصة بها مدتها 15 ثانية، ولا تستبدل فشلاً سابقاً أبداً. وإن فشلت إحداها بينما كانت المحاولة ناجحة تصبح المحاولة `infrastructure_error`.
+
+### الإجراءات الجديدة
+
+| الإجراء | ماذا يفعل | Android | محاكي iOS |
+|---|---|---|---|
+| `open_link` | يفتح رابطاً في التطبيق `appId` (تطبيق مسموح). يبلغ الرابط 2048 بايتاً كحد أقصى، وله مخطط (scheme) وبلا مسافات؛ والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. | `am start -W -a android.intent.action.VIEW -d URL APP`؛ سطر `Error:` هو `DRIVER_ERROR` | `xcrun simctl openurl` |
+| `press_key` | يضغط مفتاح نظام `repeat` مرة. | `enter` و`back` و`home` و`backspace` و`tab` و`search` | `home` و`enter` و`backspace` و`tab`؛ و`back` و`search` هما `UNSUPPORTED_CAPABILITY` |
+| `erase_text` | بدون `chars` يمسح الحقل؛ ومع `chars` ينقر عليه وينتقل إلى النهاية ويحذف هذا العدد من المحارف. يحتاج قدرة `fill`. | مسح العنصر / مفتاح الحذف | مسح العنصر / backspace |
+| `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | `UNSUPPORTED_CAPABILITY` |
+| `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | `UNSUPPORTED_CAPABILITY` |
+| `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke` | `simctl privacy`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
+| `add_media` | ينسخ من 1 إلى 10 ملفات (`jpg` و`jpeg` و`png` و`gif` و`webp` و`mp4` و`mov`؛ كل منها 50 MiB كحد أقصى) إلى معرض الجهاز. المسارات نسبية لمجلد ملف الاختبار ولا تخرج منه؛ ويجب أن يوجد كل ملف عند التحقق من الملف. | `adb push` إلى `/sdcard/Pictures/Fahis/` ثم فحص الوسائط | `xcrun simctl addmedia` |
+
+الخطوة التي لا يدعم الهدف قدرتها تُفشل المحاولة قبل تنفيذ أي خطوة، كسائر الخطوات، إلا إن كانت `optional` ومُرِّر `--allow-optional`. وكل إجراء معدِّل يلتزم بسياسة `allowedApps`. و`terminate` هو `stopApp` في Maestro.
+
+```yaml
+- id: add-photo
+  add_media:
+    files: [fixtures/shirt.jpg]
+```
+
+العمليات نفسها موجودة في [MCP](mcp.md#الإجراءات-الجديدة) بالحقول نفسها (ومسارات `add_media` هناك نسبية لمجلد المشروع).
+
+## تدفق التحكم
+
+تدفق التحكم متاح في اختبارات YAML فقط، وليس في MCP: الجلسة استكشاف لوكيل واحد، أما الملف فيجب أن يبقى قابلاً للفحص قبل تشغيله. كل كتلة محدودة، وما تفعله مسجَّل خطوة بخطوة.
+
+### التدفقات (`run_flow`)
+
+يشغّل `run_flow` قائمة خطوات، إما داخلية (`steps`) أو من ملف تدفق (`file` مع `params`). واحد بالضبط من `file` و`steps`. ويجعل الشرطُ `when` الكتلةَ مشروطة.
+
+يُسمّى ملف التدفق `*.fahis-flow.yaml` (أو `.yml`). يُحلَّل بالصرامة نفسها كالاختبار، ولا يجمعه `fahis run` اختباراً أبداً:
+
+```yaml
+schemaVersion: 1
+kind: flow
+name: Log in
+params:
+  user: {}                 # required
+  password: {default: ""}  # optional, with a default
+steps:
+  - id: type-user
+    fill:
+      target:
+        selector:
+          accessibilityId: user-name
+      text: "${user}"
+```
+
+ويستدعيه اختبار هكذا:
+
+```yaml
+- id: login
+  run_flow:
+    file: flows/login.fahis-flow.yaml
+    params:
+      user: "${userName}"
+    when:
+      absent:
+        resourceId: home-title
+```
+
+- `file` نسبي للملف المستدعي ويجب أن يبقى داخل مجلد المشروع (فالروابط الرمزية و`..` لا تخرجه). ويجوز لملف أن يستدعي آخر؛ والدورة مرفوضة مع سلسلة الأسماء. بحد أقصى 100 ملف تدفق لكل اختبار.
+- `params` نصوص. المعامل بلا `default` مطلوب؛ والاسم الذي لا يعلنه التدفق مرفوض. داخل التدفق يكون `${name}` المعامل أولاً، ثم متغيرات الاختبار والتقاطاته. ولا يجوز لمعامل أن يعيد اسم متغير أو التقاط أو `app`. ولا يُسمح بـ `params` مع `steps` الداخلية.
+- لـ `when` مفتاح واحد بالضبط: `visible: <selector>` (العنصر على الشاشة الآن)، أو `absent: <selector>` (لا عنصر يطابق الآن)، أو `platform: [android]` (يعمل الاختبار على إحدى هذه المنصات). يُفحص الشرط مرة واحدة، على مراقبة جديدة، بلا انتظار. والشرط الكاذب يجعل الكتلة `skipped` (السبب `when_false`).
+- معرّفات الخطوات فريدة داخل كل قائمة، لا عبر الملف كله.
+
+### `repeat`
+
+```yaml
+- id: open-closet
+  repeat:
+    times: 5                 # required, 1 to 100
+    while:                   # optional predicate, checked before each pass
+      kind: absent
+      selector:
+        resourceId: closet-fab
+    steps:
+      - id: tap-tab
+        tap:
+          target:
+            selector:
+              text:
+                value: "دولابي"
+```
+
+يشغّل `repeat` خطواته حتى `times` مرة. ومع `while` يفحص الشرط على مراقبة جديدة قبل كل تمريرة ويتوقف حين لا يعود متحققاً. والخطوة الفاشلة في الداخل تنهي الكتلة فاشلة. وتسجّل نتيجة الكتلة `iterations` و`stopReason` (`while_false` أو `times`). نفاد `times` والشرط ما زال قائماً ليس خطأً: أضف تحققاً بعده لإثبات النتيجة.
+
+### `skipIfAbsent`: تحمل عنصر غائب
+
+```yaml
+- id: dismiss-sheet
+  tap:
+    target:
+      selector:
+        text:
+          regex: "Cancel|إلغاء"
+  skipIfAbsent: true
+  absentTimeoutMs: 1500
+```
+
+مع `skipIfAbsent: true` تنتهي الخطوة التي لا يطابق محدّدها شيئاً طوال `absentTimeoutMs` (من 0 إلى 120000، الافتراضي 3000) بالحالة `skipped` (السبب `absent`) ويستمر الاختبار. وكل ما عدا ذلك يفشل كالمعتاد: محدّد ملتبس، أو هدف معطّل، أو انتهاء مهلة والعنصر موجود. ويستخدم `wait` مهلته `timeoutMs` ([الانتظار والتحقق](waits-assertions.md#تخطّي-انتظار-لا-يجد-شيئاً)). وهو غير مسموح في `assert` ولا في الإجراءات الأخرى.
+
+`optional` لم يتغيّر: يتخطى الخطوة فقط حين يفتقد الهدف القدرة ويُمرَّر `--allow-optional`، ولا يتجاهل فشلاً وقت التشغيل أبداً. أما `skipIfAbsent` فيتحمل غياب العنصر وحده.
+
+### `copy_text` والالتقاط
+
+```yaml
+captures: [workOutfit]
+steps:
+  - id: remember-work-outfit
+    copy_text:
+      target:
+        selector:
+          resourceId: piece-top
+      from: text           # or name
+      into: workOutfit
+  - id: outfit-changed
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: piece-top
+        expected: "${workOutfit}"
+        negate: true
+```
+
+ينتظر `copy_text` حتى يصبح هدفه عنصراً واحداً مستقراً كما يفعل الإجراء، ويخزّن نصه الكامل (أو اسمه) في الالتقاط المعلن. ثم يمكن استخدام `${workOutfit}` في الخطوات اللاحقة في كل موضع يعمل فيه `${}`. ولا يُقرأ عنصر حساس أبداً (`POLICY_DENIED`). والالتقاط المستخدم قبل ضبطه يُفشل تلك الخطوة بـ `INVALID_INPUT` (`capture ${workOutfit} is not set yet`). وتُسجَّل القيمة الملتقطة في `value` لخطوتها في `run.json`، فلا تلتقط نصاً لا ينبغي أن يظهر في تقرير.
+
+### التوسيع
+
+تُوسَّع المتغيرات والأسرار ومعاملات التدفق عند تحميل الملف، في تمريرة واحدة، كما كان. أما `${name}` الذي يسمّي التقاطاً فيُترك في مكانه، وتُعلَّم الخطوة بأنها تحمل التقاطاً؛ وقبيل إرسال الخطوة يجري التوسيع نفسه في تمريرة واحدة بقيم الالتقاطات، وعندها فقط تُترجم التعابير النمطية ويُتحقق من المحدّدات. وتبقى `$${` هي `${` حرفياً.
+
+### النتائج والمعرّفات
+
+أبناء الكتلة معرّفهم `parent/child`؛ وكل تمريرة في `repeat` هي `parent[2]/child` (العد من 1)؛ والتدفق داخل التدفق يعطي `a/b/c`. تستخدم `expect.step` والتقارير هذه المعرّفات. وللكتلة نتيجة خاصة بها: `passed` أو `skipped` (`when_false`) أو `failed` (فشل ابن)، مع `iterations` و`stopReason` لـ `repeat`. وخطوة `skipIfAbsent` التي لم تجد شيئاً هي `skipped` بالسبب `absent`.
+
+### احتساب التحققات
+
+- ساكناً (`status: validated` و`fahis validate`): يُحتسب `assert` داخل `run_flow` غير مشروط تحققاً مطلوباً للمنصة. ولا يُحتسب `assert` داخل كتلة `when` أو `repeat`، لأنه قد لا يُنفَّذ أبداً.
+- وقت التشغيل: يُحتسب كل `assert` مطلوب نُفِّذ، أينما كان. وهذه هي [قاعدة النجاح](#قاعدة-النجاح).
+
+### الحدود
+
+| الحد | القيمة |
+|---|---|
+| تداخل `run_flow` و`repeat` | 8 مستويات |
+| `repeat.times` | من 1 إلى 100 |
+| الخطوات المنفَّذة في محاولة واحدة | 10 000 (ثم `INVALID_INPUT`: `step limit 10000 reached`) |
+| ملفات التدفق لكل اختبار | 100 |
+| موقع ملف التدفق | داخل مجلد المشروع |
+
+تغطي البصمات و`fahis heal` الخطوات في المستوى الأعلى فقط؛ ولا تُصلَح خطوة داخل كتلة.
+
+### مثال على تدفق التحكم
+
+يبدأ هذا الاختبار التطبيق ببيانات نظيفة مع إذن الموقع، ويفتح رابطاً، ويختار مدينة فقط حين تغيب الشارة، وينقر تبويباً حتى يظهر زر، ويغلق ورقة إن وُجدت، ويقارن بين طقمين عبر التقاط.
+
+```yaml fahis
+schemaVersion: 1
+name: Closet with a loop, a skippable tap and a capture
+status: validated
+platforms: [android]
+app:
+  android: com.example.closet
+variables:
+  city: jeddah
+captures: [workOutfit]
+steps:
+  - id: start
+    launch:
+      appId: "$app"
+      clearState: true
+      permissions:
+        location: allow
+
+  - id: open-city-link
+    open_link:
+      url: "https://example.com/app/city/${city}"
+
+  - id: pick-city
+    run_flow:
+      when:
+        absent:
+          resourceId: city-pill
+      steps:
+        - id: tap-city
+          tap:
+            target:
+              selector:
+                resourceId: "city-${city}"
+
+  - id: open-closet
+    repeat:
+      times: 5
+      while:
+        kind: absent
+        selector:
+          resourceId: closet-fab
+      steps:
+        - id: tap-tab
+          tap:
+            target:
+              selector:
+                text:
+                  value: "دولابي"
+        - id: settle
+          wait:
+            predicate:
+              kind: visible
+              selector:
+                resourceId: closet-grid
+            timeoutMs: 1000
+          skipIfAbsent: true
+
+  - id: dismiss-sheet
+    tap:
+      target:
+        selector:
+          text:
+            regex: "Cancel|إلغاء"
+    skipIfAbsent: true
+    absentTimeoutMs: 1500
+
+  - id: remember-work-outfit
+    copy_text:
+      target:
+        selector:
+          resourceId: piece-top
+      from: text
+      into: workOutfit
+
+  - id: pick-sport
+    tap:
+      target:
+        selector:
+          resourceId: occ-sport
+
+  - id: outfit-changed
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: piece-top
+        expected: "${workOutfit}"
+        negate: true
+```
 
 ## المسودة والمُتحقَّق منه
 
@@ -251,6 +510,7 @@ fahis run tests/ --target android-dev --retries 1 --report json,junit
 | `--timeout DURATION` | `2m` | مهلة محاولة واحدة. |
 | `--retries N` | `0` | إعادات بعد محاولة فاشلة، من 0 إلى 5. |
 | `--tag TAG` | الكل | قابل للتكرار؛ يعمل الاختبار الذي له أي وسم منها. |
+| `--var NAME=VALUE` | لا شيء | قابل للتكرار؛ يستبدل متغيراً معلناً ([مرجع سطر الأوامر](cli.md#fahis-run---var)). |
 | `--fail-fast` | `false` | لا يُقبل أي اختبار جديد بعد أول اختبار غير ناجح. |
 | `--allow-optional` | `false` | تخطّي خطوات `optional` التي قدرتها غير مدعومة. |
 | `--report FORMAT` | `json,junit` | `json` أو `junit` أو `html` ([التقارير](reports.md)). |
@@ -273,13 +533,17 @@ fahis run tests/ --target android-dev --retries 1 --report json,junit
 
 | النتيجة | المعنى | رمز الخروج |
 |---|---|---|
-| `passed` | نجحت المحاولة الأولى. | `0` |
+| `passed` | نجحت المحاولة الأولى، أو أعلن الاختبار `expect` وفشل تماماً كما أعلن (تقول الطرفية `passed (expected failure at STEP: CODE)`). | `0` |
 | `flaky` | فشلت محاولة سابقة ونجحت لاحقة. لا تُعرض أبداً كنجاح عادي. | `1` |
 | `failed` | فشل الاختبار أو التطبيق: تحقق أو انتهاء مهلة انتظار أو عنصر غير موجود أو محدّد ملتبس أو سياسة أو قدرة غير مدعومة ونحوها. | `1` |
 | `infrastructure_error` | فشل الجهاز أو المشغّل أو الجلسة، أو نتيجة تعديل غير معروفة. | `4` |
 | `skipped` | لم يُشغَّل، لأن `--fail-fast` أوقف القبول أو أُلغي التشغيل. التخطي ليس تغطية أبداً. | `0` |
 
 الفشل الذي خطؤه مدخل غير صالح أو متطلب مفقود أو رفض أمني يحتفظ برمز خروج فئته (`2` و`3` و`5`). والاختبار الذي نتيجة تعديله `unknown` لا يُعاد أبداً. رمز خروج التشغيل هو التجميع الموصوف في [مرجع سطر الأوامر](cli.md#رموز-الخروج). وإلغاء التشغيل بـ Ctrl+C يعطي `130`.
+
+### الاختبارات السلبية (`expect`)
+
+الاختبار الذي فيه كتلة `expect` يجب أن يفشل، عند الخطوة وبرمز الخطأ اللذين يسمّيهما. بهذا تثبت أن عطلاً مزروعاً يُكتشف، دون أن ينجح الاختبار لسبب خاطئ. الحقل `result: failed` مطلوب؛ و`step` (معرّف خطوة، أو `parent/child` داخل كتلة) و`errorCode` و`messageContains` تضيّق الشرط. تُجرَّب المحاولة مرة واحدة مهما قال `--retries`. والاختبار الذي ينجح، أو يفشل في موضع آخر، يفشل. انظر [الاختبارات السلبية وأدلة الفشل](negative-tests.md) لكل حقل والرموز المسموحة وما لا يُعدّ فشلاً متوقعاً أبداً ولقطة الفشل وحارس الواجهة الأمامية.
 
 ## التقارير
 

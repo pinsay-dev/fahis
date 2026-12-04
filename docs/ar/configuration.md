@@ -27,6 +27,7 @@ title: التكوين
 {
   "schemaVersion": 1,
   "language": "ar",
+  "textMatch": "ar",
   "targets": {
     "android-dev": {
       "platform": "android",
@@ -64,6 +65,7 @@ title: التكوين
     "sensitiveIds": ["password", "national_id"],
     "sensitiveLabels": [],
     "screenshots": "off",
+    "failureScreenshots": "masked",
     "video": false,
     "retentionDays": 7
   },
@@ -101,6 +103,13 @@ title: التكوين
 | `privacy.retentionDays` | `7` | عدد صحيح من 1 إلى 365. العمر الذي تنتهي بعده صلاحية الملفات ([الخصوصية](privacy.md)). |
 
 تُشرح طريقة حساب الفتحات في [الجدولة والموارد](scheduling.md).
+
+## مطابقة النص ولقطات الفشل
+
+| المفتاح | الافتراضي | القاعدة |
+|---|---|---|
+| `textMatch` | `ar` | ملف المطابقة الافتراضي للمشروع للنصوص والأسماء: `ar` أو `exact` أو `nfc` أو `ar-search` أو `ar-legacy`. يتفوق عليه `defaults.match` في الاختبار، ويتفوق `match` الخاص بالمحدّد أو الشرط على الاثنين. وهو يسري على جلسات MCP أيضاً، فيقارن الاستكشاف والاختبار المصدَّر منه النص بالطريقة نفسها. و`"textMatch": "exact"` يعطّل التوحيد العربي في المشروع كله ([ملفات المطابقة العربية](arabic-profiles.md#الافتراضي-وكيفية-التعطيل)). |
+| `privacy.failureScreenshots` | `masked` | اللقطة التي يأخذها `fahis run` عند فشل خطوة: `off` أو `masked` (تُطلى العناصر الحساسة بالأسود؛ ولا لقطة إن تعذّر ضمان الإخفاء) أو `explicit` (كما التُقطت؛ ولا تُسمح إلا مع `"screenshots": "explicit"`، وإلا `INVALID_INPUT`). وهي مستقلة عن `privacy.screenshots`، ولا تغيّر نتيجة الاختبار أبداً، وتبقى في مجلد التشغيل المحلي ([الاختبارات السلبية وأدلة الفشل](negative-tests.md#لقطة-الفشل)). |
 
 ## الأسرار
 

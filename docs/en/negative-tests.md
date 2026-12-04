@@ -1,0 +1,196 @@
+---
+topic: negative-tests
+title: Negative Tests and Failure Evidence
+---
+
+# Negative Tests and Failure Evidence
+
+A good suite proves two things: the app does the right thing, and the tests notice when it does not. This page covers the second half: checking an error path, declaring a test that must fail, what a failure report contains, what happens when the app crashes, and how one `fahis run` carries on after a failed test.
+
+## Two Ways to Test a Failure
+
+| You want to prove | Write | A passing test means |
+|---|---|---|
+| The app shows the right error (wrong password, empty field, offline banner) | A normal test with positive `assert` steps on the error text | The error was on screen |
+| The suite catches a bug (a seeded break, a known-bad build, a regression guard) | A test with an [`expect`](#the-expect-block) block | The test failed exactly where and why it said it would |
+
+**A positive error-path check** needs no new syntax. The error message is an element like any other: assert its text. With the default `ar` profile the comparison ignores Arabic spelling variants and digit systems; use `match: exact` when the exact characters matter; use `contains` for a fragment; use `digits` to verify the numeral system. The test passes when the error is shown.
+
+```yaml fahis
+schemaVersion: 1
+name: Wrong password shows an error
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+steps:
+  - id: fill-password
+    fill:
+      target:
+        selector:
+          accessibilityId: password
+      text: "not-the-password"
+
+  - id: submit
+    tap:
+      target:
+        selector:
+          role: button
+          name:
+            value: "دخول"
+
+  - id: error-exact
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: login-error
+        expected: "كلمة المرور غير صحيحة"
+        match: exact
+
+  - id: error-fragment
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: login-error
+        contains: "غير صحيحة"
+
+  - id: error-has-arabic-digits
+    assert:
+      predicate:
+        kind: digits
+        expected: arabic_indic
+```
+
+**An `expect` test** inverts the verdict: the body is written as if it should succeed, and the test passes only when it fails in the declared way. Use it for a build you broke on purpose, to prove the suite can see the break. It is the answer to "a test that passes is not proof if it cannot fail".
+
+## The `expect` Block
+
+`expect` is a top-level field of the test file (YAML only):
+
+```yaml fahis
+schemaVersion: 1
+name: Seeded break, the total must be caught
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+expect:
+  result: failed
+  step: total-is-ten
+  errorCode: ASSERTION_FAILED
+  messageContains: "mismatch"
+steps:
+  - id: open-cart
+    tap:
+      target:
+        selector:
+          accessibilityId: cart-tab
+
+  - id: total-is-ten
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: cart-total
+        expected: "10"
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `result` | yes | Always `failed`. |
+| `step` | no | The ID of the step that must fail. Inside a block, the full ID (`parent/child`, `loop[2]/child`); a block's own ID matches when its child fails. Omitted: any step. |
+| `errorCode` | no | `ELEMENT_NOT_FOUND`, `AMBIGUOUS_SELECTOR`, `ASSERTION_FAILED`, `WAIT_TIMEOUT`, `PRECONDITION_FAILED`, `ACTION_TIMEOUT` or `STALE_REFERENCE`. Omitted: any of these. |
+| `messageContains` | no | A substring of the failed step's raw message (at most 1024 bytes), compared under the `ar` profile. |
+
+How the verdict is made, after the attempt:
+
+- The test is attempted **once**, whatever `--retries` says: an expected failure is never retried.
+- The attempt fails at a step that matches `step`, `errorCode` and `messageContains` → the test is `passed`, and its record keeps an `expectation` with what was declared and what actually happened (`actualStep`, `actualCode`, `actualMessage`). The console prints `passed (expected failure at STEP: CODE)`, JUnit adds the properties `fahis.expected.*` and `fahis.actual.*`, and the HTML report shows an "expected failure" badge.
+- The attempt passes → the test is `failed` with `ASSERTION_FAILED` and an extra step `expect`: `expected the test to fail at step total-is-ten with ASSERTION_FAILED, but every step passed (false-pass guard)`.
+- The attempt fails somewhere else, or with another code or message → the test is `failed`, and the extra `expect` step says `expected failure at step total-is-ten (ASSERTION_FAILED); it failed at step open-cart (ELEMENT_NOT_FOUND): …`.
+
+**What never counts as an expected failure**, so a broken environment cannot pass for a caught bug:
+
+- A failure at `preflight`, `requires`, `setup` or `pass-rule`, or in the `expect` check itself.
+- The codes `INVALID_INPUT`, `POLICY_DENIED`, `UNSUPPORTED_CAPABILITY`, and every infrastructure code (device, driver, transport). These keep their own result and exit code.
+- An `infrastructure_error` and a cancelled run stay as they are; they are never turned into a pass.
+
+Cleanup (`finally`) runs as always. `expect` is not available over MCP: it describes a whole file run by `fahis run`. Static validation applies as usual: a `validated` test with `expect` still needs a required assertion.
+
+## Failure Evidence
+
+Every failed step (not a cleanup step, not a cancelled one) carries three things, in the console, the JSON record, the HTML report and JUnit:
+
+| Line | Meaning |
+|---|---|
+| `expected:` | What the step needed: the predicate kind, the selector in a fixed readable form, the expected value and its matching profile, or `one actionable element …` for an action's target. |
+| `actual:` | What was observed: the text that was found, `no element matches`, `N elements match`, or the error. |
+| detail lines | For a text mismatch, the normalized comparison and the first differing character; for a missing element, up to three `nearest` candidates; for `digits`, the offending elements. See [Failure Messages](arabic-profiles.md#failure-messages). |
+
+In `run.json` they are the step's `expected`, `actual` and `detail` fields. Sensitive elements are never quoted: their observed text is `[REDACTED]` and they are never listed as candidates.
+
+A failure printed by `fahis run`:
+
+```
+failed               tests/closet.fahis.yaml [android-dev]
+  step add-button: ELEMENT_NOT_FOUND selector matched 0 elements
+    expected: one actionable element text~"إضافة قطعة"(ar)
+    actual: selector matched 0 elements
+    nearest: match ar: expected "إضافة قطعة" → "اضافه قطعه"
+    match ar: observed "اضافة قطع" → "اضافه قطع"
+    first difference at character 10: expected U+0647 ARABIC LETTER HEH, observed end of text
+    screenshot: .fahis/runs/RUN_ID/failures/ARTIFACT_ID.png
+```
+
+### The Failure Screenshot
+
+When a step fails, `fahis run` takes one screenshot of the failing screen, whatever `privacy.screenshots` says (that setting governs the captures a test or an agent asks for). `privacy.failureScreenshots` in `fahis.config.json` ([Configuration](configuration.md)):
+
+| Value | Behavior |
+|---|---|
+| `masked` (default) | Sensitive elements are painted black. If the sensitive regions cannot be established, no screenshot is taken and a skipped step `failure-screenshot` says why. |
+| `off` | No failure screenshot. |
+| `explicit` | The screenshot as taken. Only valid together with `privacy.screenshots: "explicit"`; otherwise the configuration is `INVALID_INPUT`. |
+
+The file is stored in the run folder (`failures/<id>.png`, mode `0600`) as an artifact of kind `failure_screenshot` tied to the step, and the console, HTML and JSON records point to it. It is captured on its own 5-second budget, so it works after a timeout; it never changes the test's result; and on a remote worker target it is skipped with a note (`failure screenshots are not available on worker targets`). A test that failed as expected still gets one: the evidence of what the break looked like.
+
+Masking is not a guarantee against unknown personal data. It blacks out the elements Fahis knows are sensitive (`sensitiveIds`, `sensitiveLabels`, password fields); a name or an address drawn in a plain label is not one of them. Keep run folders as private as the app's data, set `"failureScreenshots": "off"` for flows that show such data, and see [Privacy and Redaction](privacy.md).
+
+## The Foreground Guard
+
+If the app crashes, or a step jumps to another app, the next wait would otherwise sit out its whole timeout. The foreground guard ends it early. In every place the runner observes the screen (waits, the settle before an action, swipe until), when the front app is known, is not the app under test and not in `allowedApps`, for `defaults.foregroundGuardMs` without interruption, the step fails with `PRECONDITION_FAILED`:
+
+```
+the app under test is not in front for 3.0 s (in front: com.android.launcher3); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
+```
+
+| Value | Meaning |
+|---|---|
+| omitted | 3000 ms |
+| `0` | The guard is off |
+| `1000` to `60000` | The grace period in milliseconds |
+
+A predicate that is satisfied always wins: a `wait` for a button of a system dialog still passes while that dialog is in front. Set `0` for a test that leaves the app on purpose for longer than the grace period (a browser sign-in, a share sheet you wait on with a different predicate), or add the other app to `allowedApps`.
+
+```yaml
+defaults:
+  foregroundGuardMs: 0
+```
+
+## When One Test Fails
+
+A failed test does not stop `fahis run`. Each test gets its own attempt and its own result, the device is cleaned up (cleanup steps run, the Fahis keyboard is restored), and the next test starts from its declared `setup`. Results are reported in order, the exit code is the aggregate (`1` for a failed test, `4` for infrastructure; see [CLI Reference](cli.md#exit-codes)), and every failure keeps its step, expected, actual and screenshot. Only `--fail-fast` stops admitting new tests after the first non-passing one, and the rest are reported `skipped`, never as passed. A test that crashes the app is therefore one `failed` row, and the tests after it still run.
+
+## Compared with Maestro
+
+| | Maestro | Fahis |
+|---|---|---|
+| A flow that must fail | No flag to declare it; the workaround lives outside Maestro (inverting the exit code in a script), which cannot say where or why the flow failed | `expect`: the step, the error code and the message are part of the test, and an unexpected pass or a failure elsewhere fails it |
+| Checking something is absent | `assertNotVisible` | `assert` with `absent` (and `text` with `negate` for "this element shows something else"); see [Waits and Assertions](waits-assertions.md) |
+| Evidence on failure | A screenshot and a view-hierarchy dump, and the failing command | `expected`, `actual`, the normalized text difference, the nearest candidates and a masked screenshot, in the console, HTML and JUnit |
+| App crash | Often seen only as the next command's timeout | `PRECONDITION_FAILED` after 3 s (the foreground guard) |
+| After a failed flow | `maestro test <folder>` continues with the next flow | The same: each test is its own result; `--fail-fast` is opt-in |
+
+See [Migrating from Maestro](maestro-migration.md) for the full table.

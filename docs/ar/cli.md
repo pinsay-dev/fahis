@@ -38,7 +38,7 @@ title: مرجع سطر الأوامر CLI
 | `fahis mcp` | متاح ([خادم MCP](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | متاح ([اختبارات YAML](yaml-tests.md))؛ و`--format typescript` يكتب ملف `.fahis.ts` ([TypeScript SDK](typescript.md)) | `--out` (مطلوب), `--name`, `--format` (`yaml` أو `typescript`), `--overwrite` |
 | `fahis validate PATH...` | متاح | `--strict=true` |
-| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
+| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`، و`--var` (أدناه)، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
 | `fahis report RUN_ID` | متاح لـ `json` و`junit` و`html` ([التقارير](reports.md))؛ و`--open` لاحقاً | `--format` (الافتراضي `html`)، و`--out` (مطلوب)، و`--output` |
 | `fahis heal propose RUN_ID` | متاح ([إصلاح المحدّدات](repair.md)) | `--out` (مطلوب)، و`--test`، و`--output` |
 | `fahis heal apply PATCH` | متاح ([إصلاح المحدّدات](repair.md)) | `--check`، و`--choose STEP=N` |
@@ -49,7 +49,19 @@ title: مرجع سطر الأوامر CLI
 | `fahis version` | متاح | `--dependencies` |
 | `fahis completion SHELL` | متاح | `bash`, `zsh`, `fish`, `powershell` |
 
-يبحث `fahis validate` و`fahis run` بشكل تكراري في المجلدات الممرَّرة عن `*.fahis.yaml` و`*.fahis.yml`.
+يبحث `fahis validate` و`fahis run` بشكل تكراري في المجلدات الممرَّرة عن `*.fahis.yaml` و`*.fahis.yml`. أما ملفات التدفق (`*.fahis-flow.yaml`، التي يستدعيها `run_flow`) فلا تُجمع اختباراتٍ أبداً ([اختبارات YAML](yaml-tests.md#التدفقات-run_flow)).
+
+### `fahis run --var`
+
+يستبدل `--var name=value` (قابل للتكرار) قيمة متغير يعلنه الاختبار تحت `variables`، دون تعديل الملف:
+
+```sh
+fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخدم تجريبي"
+```
+
+- يجب أن يطابق الاسم `[A-Za-z_][A-Za-z0-9_]*`. وتسري قيمة المتغير على كل اختبار مختار يعلنه.
+- الاسم الذي لا يعلنه أي اختبار مختار متغيراً (واسم السر لا يُحتسب) يُفشل التشغيل بالرمز `INVALID_INPUT` قبل لمس أي جهاز: `--var city: no selected test declares it`.
+- تستبدل القيمةُ المُعلنةَ فقط؛ وتمرّ بالتوسيع نفسه `${name}` في تمريرة واحدة، فقد تظهر في نص `fill` وقيم المحدّد و`resourceId` و`accessibilityId` وتعابير المعرّفات النمطية و`contains` و`regex` و`url` و`appId` و`files` ([اختبارات YAML](yaml-tests.md#المتغيرات-والأسرار)). ولا يضبط `--var` سراً ولا التقاطاً ولا معاملاً لتدفق.
 
 على macOS يعمل `--platform ios` أيضاً مع محاكيات iOS: يعرض `fahis devices` المحاكيات المتاحة (بما فيها ما لا يملكه فاحِص، ولا يغيّره أبداً)، وينشئ `fahis device start NAME` محاكياً ويشغّله باسم يبدأ بـ `fahis-`، ويقبل `fahis app install PATH` مجلد `.app` لهدف `ios`، ويعمل `fahis app launch` و`fahis app stop` على المحاكي المشغَّل للهدف. انظر [إعداد Apple](apple-setup.md).
 
