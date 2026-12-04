@@ -68,6 +68,10 @@ VERSION=$(python3 -I -c 'import json; print(json.load(open("dist/metadata.json")
 go run ./release/signmanifest --key "$KEY_PATH" --dist dist --version "$VERSION" >"$OUT/logs/signmanifest.log" 2>&1 \
 	|| fail "the snapshot manifest could not be signed (logs/signmanifest.log)"
 
+# 2b. Installer copies that trust the dev key (the real ones embed the release key).
+sh "$HERE/test-installers.sh" "$KEY_PATH" "$OUT/installers" >"$OUT/logs/test-installers.log" 2>&1 \
+	|| fail "test installer copies could not be written (logs/test-installers.log)"
+
 # 3. npm tarballs.
 sh scripts/npm-pack.sh dist "$VERSION" >"$OUT/logs/npm-pack.log" 2>&1 || fail "npm-pack failed (logs/npm-pack.log)"
 
@@ -109,7 +113,7 @@ printf '%s\n' "$HEADER" >"$OUT/build.json"
 
 PY=$(command -v python3)
 export MATRIX_OUT="$OUT" MATRIX_VERSION="$VERSION" MATRIX_PORT="$PORT" MATRIX_DIST="$ROOT/dist" MATRIX_PY="$PY" \
-	MATRIX_ROOT="$ROOT" MATRIX_DOCKER_HOST="$DOCKER_HOST_NAME"
+	MATRIX_INSTALLERS="$OUT/installers" MATRIX_ROOT="$ROOT" MATRIX_DOCKER_HOST="$DOCKER_HOST_NAME"
 
 # 6. macOS cells.
 echo "matrix: macOS cells"
@@ -127,7 +131,7 @@ done
 echo "matrix: Windows cells"
 win_ssh "if not exist $WIN_DIR mkdir $WIN_DIR" >/dev/null
 win_ssh "if exist $WIN_DIR\\pkg rmdir /s /q $WIN_DIR\\pkg" >/dev/null 2>&1 || true
-win_scp "$HERE/matrix-windows.ps1" "$HERE/judge_doctor.ps1" "$ROOT/scripts/install.ps1" "$WIN_HOST:$WIN_DIR_SCP/" >/dev/null
+win_scp "$HERE/matrix-windows.ps1" "$HERE/judge_doctor.ps1" "$OUT/installers/install.ps1" "$WIN_HOST:$WIN_DIR_SCP/" >/dev/null
 win_scp "$OUT/pkg" "$WIN_HOST:$WIN_DIR_SCP/" >/dev/null
 win_scp "dist/npm/pinsay-fahis-$VERSION.tgz" "dist/npm/pinsay-fahis-win32-arm64-$VERSION.tgz" "$WIN_HOST:$WIN_DIR_SCP/" >/dev/null
 ssh -i "$WIN_KEY" -o BatchMode=yes -o ExitOnForwardFailure=yes -N -R "$PORT:127.0.0.1:$PORT" "$WIN_HOST" &
