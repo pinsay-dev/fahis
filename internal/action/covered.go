@@ -24,7 +24,8 @@ func tapPoint(el distiller.Element) [2]int {
 // c is visible, contains pt, consumes touches (clickable or long-clickable) and is neither an ancestor nor a
 // descendant of idx. The two paths split at the first index where their TreePaths differ; c is above when its
 // DrawingOrder there is higher. An unknown order (0), missing paths or equal orders are no evidence: not covered.
-// The topmost cover is returned (ties: the later in traversal).
+// The topmost cover is returned: covers are ranked against each other at their own first split (ties or
+// unknown: the later in traversal).
 func CoveredBy(snap *snapshot.Snapshot, idx int, pt [2]int) int {
 	if snap == nil || !snap.Trusted || (snap.Platform != driver.Android && snap.Platform != driver.AndroidTV) {
 		return -1
@@ -33,7 +34,7 @@ func CoveredBy(snap *snapshot.Snapshot, idx int, pt [2]int) int {
 	if idx < 0 || idx >= len(els) {
 		return -1
 	}
-	covered, best := -1, 0
+	covered := -1
 	for i := range els {
 		c := els[i]
 		if i == idx || !c.Visible || !consumesTouch(c) || !containsPoint(c.Bounds, pt) {
@@ -43,9 +44,13 @@ func CoveredBy(snap *snapshot.Snapshot, idx int, pt [2]int) int {
 		if !ok || co <= 0 || to <= 0 || co <= to {
 			continue
 		}
-		if co >= best {
-			covered, best = i, co
+		if covered >= 0 {
+			// Rank against the best so far at their own first split; unknown or equal: the later one wins.
+			if bo, no, ok := splitOrders(els[covered], c); ok && bo > 0 && no > 0 && bo > no {
+				continue
+			}
 		}
+		covered = i
 	}
 	return covered
 }
