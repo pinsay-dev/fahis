@@ -212,7 +212,7 @@ selector:
 | `erase_text` | بدون `chars` يمسح الحقل؛ ومع `chars` ينقر عليه وينتقل إلى النهاية ويحذف هذا العدد من المحارف. يحتاج قدرة `fill`. | مسح العنصر / مفتاح الحذف | مسح العنصر / backspace |
 | `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | `UNSUPPORTED_CAPABILITY` |
-| `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke` | `simctl privacy`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
+| `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) أو يعيد إلى «لم يُسأل» (`unset`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke`؛ و`unset`: `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed` | `simctl privacy grant\|revoke\|reset`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
 | `add_media` | ينسخ من 1 إلى 10 ملفات (`jpg` و`jpeg` و`png` و`gif` و`webp` و`mp4` و`mov`؛ كل منها 50 MiB كحد أقصى) إلى معرض الجهاز. المسارات نسبية لمجلد ملف الاختبار ولا تخرج منه؛ ويجب أن يوجد كل ملف عند التحقق من الملف. | `adb push` إلى `/sdcard/Pictures/Fahis/` ثم فحص الوسائط | `xcrun simctl addmedia` |
 
 الخطوة التي لا يدعم الهدف قدرتها تُفشل المحاولة قبل تنفيذ أي خطوة، كسائر الخطوات، إلا إن كانت `optional` ومُرِّر `--allow-optional`. وكل إجراء معدِّل يلتزم بسياسة `allowedApps`. و`terminate` هو `stopApp` في Maestro.

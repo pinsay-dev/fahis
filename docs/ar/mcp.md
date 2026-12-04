@@ -117,7 +117,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `press_key` | `key` و`repeat` | `key` واحد من `enter` و`back` و`home` و`backspace` و`tab` و`search` (بأحرف صغيرة؛ وتحتفظ أداة `press_dpad` بمفاتيح التلفاز بأحرف كبيرة). |
 | `erase_text` | `target` و`chars` | بدون `chars` يُمسح الحقل. |
 | `clear_state` | `appId` | يحتاج `appId` ضمن `allowedApps`. Android فقط. |
-| `launch` | `appId` و`clearState` و`permissions` | تربط `permissions` كلاً من `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar` بـ `allow` أو `deny`. |
+| `launch` | `appId` و`clearState` و`permissions` | تربط `permissions` كلاً من `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar` بـ `allow` أو `deny` أو `unset`. على Android يكون `unset` هو `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed`؛ وعلى محاكيات iOS هو `simctl privacy reset`. |
 | `add_media` | `files` | من 1 إلى 10 مسارات نسبية لمجلد المشروع (حيث `fahis.config.json`) ومحصورة فيه. |
 
 سلوكها على كل منصة وحدودها وأسماء قدراتها في [اختبارات YAML](yaml-tests.md#الإجراءات-الجديدة). وكلها تعديلات: يرفضها `--read-only` بالرمز `POLICY_DENIED`.

@@ -45,7 +45,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `runFlow: {when: {platform: Android}, …}` | `run_flow: {when: {platform: [android]}, …}` | |
 | `runFlow: {when: {true: "${js}"}, …}` | no equivalent | No expressions. Use `visible`, `absent` or `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
-| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. |
+| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. `permissions: {camera: unset}` works the same as in Maestro (back to "not asked"). |
 | `clearState` | `clear_state: {}` (or `appId`) | Android only. `setup.reset: clear_data` does the same before a test. |
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | Opens in `appId` (default `$app`). `file`, `content`, `javascript`, `intent` and `data` schemes are refused. |

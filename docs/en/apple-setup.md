@@ -69,6 +69,62 @@ What differs from Android:
 - One WebDriverAgent per simulator is reused for the whole `fahis run` or MCP server process, and it is stopped when that process exits.
 - A WebDriverAgent left behind by a killed process is stopped by the next session on that simulator.
 
+## System photo picker
+
+The picker an app opens is PHPicker, or `UIImagePickerController` (Expo's image picker uses it with `allowsEditing`). iOS draws it, but reports it inside the app under test's own accessibility tree, under the app's bundle id. Fahis therefore treats it as part of the app. No `allowedApps` entry is needed and none should be added. If iOS ever reports another app in front (SpringBoard, Photos), the observation names that app and the usual `allowedApps` refusal applies.
+
+Use it like any other screen:
+
+```yaml
+- id: picker-shown
+  wait:
+    predicate:
+      kind: visible
+      selector: {role: button, name: {value: "Cancel"}}
+
+- id: tap-photo
+  tap:
+    target:
+      selector: {name: {regex: "Photo, [^,]* 2018, [^,]*"}}
+
+# Legacy picker only: the crop screen after a photo
+- id: choose
+  tap:
+    target:
+      selector: {role: button, name: {value: "Choose"}}
+
+# Or close the picker without a photo
+- id: cancel-picker
+  tap:
+    target:
+      selector: {role: button, name: {value: "Cancel"}}
+```
+
+- Photo cells have role `image` and a name such as `Photo, 30 March 2018, 10:14 PM`. Select them by `name` with a `regex` (a full match).
+- An `Image` that is an accessibility element is tappable on Apple. An image that is not one (decoration) is not.
+- iOS has no back key. Close the picker with its `Cancel` button.
+
+### Deep trees
+
+Fahis sets WebDriverAgent's `snapshotMaxDepth` to 62. WDA's default is 50, which cut React Native and Expo screens, so a picker over them showed only a toolbar. 62 is the deepest XCTest returns. Elements deeper than that cannot be seen by any XCTest-based tool.
+
+### Permissions
+
+`launch` with `permissions: {camera: unset}` puts the permission back to "not asked" (`simctl privacy reset`), so the app's own pre-permission screen and the system dialog appear again. `allow` and `deny` grant and revoke it. To start a test this way, set `setup: {launch: false}` and make the first step a `launch` with `permissions`:
+
+```yaml
+setup:
+  reset: none
+  launch: false
+
+steps:
+  - id: launch-unset
+    launch:
+      appId: $app
+      permissions:
+        camera: unset
+```
+
 ## Apple agreements
 
 Fahis accepts no Apple agreement on your behalf: not the Xcode license and not the developer program agreements. If Xcode asks you to accept the license, do it yourself (`sudo xcodebuild -license`) before running Fahis. Simulator work needs no paid developer account.

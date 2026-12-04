@@ -2,6 +2,15 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Added
+- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`); an `Image` that is an accessibility element is now tappable on Apple ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
+- `launch` permissions take `unset`: back to "not asked" on iOS simulators (`simctl privacy reset`) and Android (revoke and clear the user flags).
+
+### Fixed
+- iOS: React Native and Expo screens deeper than 50 levels lost their lower elements (a photo picker showed only a toolbar): Fahis now sets WebDriverAgent's snapshot depth to 62.
+
 ## 0.1.3 (2026-12-04)
 
 ### Fixed
