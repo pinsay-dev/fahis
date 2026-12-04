@@ -51,7 +51,7 @@ func t304Test(t *testing.T, steps string) (string, *Test, error) {
 func TestNewOpsParseAndExpand(t *testing.T) {
 	dir, test, err := t304Test(t, `  - id: link
     open_link:
-      url: "exp+labsni://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&disableOnboarding=1"
+      url: "exp+example://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&disableOnboarding=1"
   - id: key
     press_key: {key: backspace, repeat: 3}
   - id: erase
@@ -86,7 +86,7 @@ func TestNewOpsParseAndExpand(t *testing.T) {
 	for _, s := range steps {
 		by[s.ID] = s.Action
 	}
-	if a := by["link"]; a.Op != action.OpOpenLink || a.AppID != "com.example.app" || !strings.HasPrefix(a.URL, "exp+labsni://") {
+	if a := by["link"]; a.Op != action.OpOpenLink || a.AppID != "com.example.app" || !strings.HasPrefix(a.URL, "exp+example://") {
 		t.Errorf("open_link = %+v", a)
 	}
 	if a := by["clear"]; a.Op != action.OpClearState || a.AppID != "com.example.app" {

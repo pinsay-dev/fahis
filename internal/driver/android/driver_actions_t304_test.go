@@ -39,7 +39,7 @@ func newT304Driver(handler func(args []string) ([]byte, []byte, error)) (*Driver
 }
 
 func TestExecOpenLink(t *testing.T) {
-	const url = "exp+labsni://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&disableOnboarding=1"
+	const url = "exp+example://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&disableOnboarding=1"
 	d, r := newT304Driver(nil)
 	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindOpenLink, TargetApp: t304App, URL: url}); err != nil {
 		t.Fatal(err)
@@ -124,8 +124,10 @@ type eraseField struct {
 	text      string
 	focused   bool
 	password  bool
-	deletes   bool // DEL really edits the text
-	metaOnEnd bool // the cursor is at the end
+	deletes   bool   // DEL really edits the text
+	metaOnEnd bool   // the cursor is at the end
+	hint      string // shown as the text (and showing-hint true) while the value is empty
+	noShowing bool   // showing-hint is unavailable (the server refuses to read it)
 }
 
 func (f *eraseField) server(t *testing.T) *UIA2 {
@@ -141,10 +143,20 @@ func (f *eraseField) server(t *testing.T) *UIA2 {
 			f.log = append(f.log, "password?")
 			writeUIA2JSON(w, map[bool]string{true: "true", false: "false"}[f.password])
 		case strings.HasSuffix(r.URL.Path, "/attribute/showing-hint"):
-			writeUIA2JSON(w, "false")
+			if f.noShowing {
+				http.Error(w, "unavailable", http.StatusInternalServerError)
+				return
+			}
+			writeUIA2JSON(w, map[bool]string{true: "true", false: "false"}[f.text == "" && f.hint != ""])
+		case strings.HasSuffix(r.URL.Path, "/attribute/hint"):
+			writeUIA2JSON(w, f.hint)
 		case strings.HasSuffix(r.URL.Path, "/element/el-1/text"):
 			f.log = append(f.log, "read")
-			writeUIA2JSON(w, f.text)
+			if f.text == "" {
+				writeUIA2JSON(w, f.hint)
+			} else {
+				writeUIA2JSON(w, f.text)
+			}
 		case strings.HasSuffix(r.URL.Path, "/element/el-1/click"):
 			f.log = append(f.log, "click")
 			f.focused = true
@@ -237,6 +249,40 @@ func TestExecEraseText(t *testing.T) {
 		}
 		if res.Outcome != driver.OutcomeFailed || errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
 			t.Fatalf("outcome = %q code = %v", res.Outcome, errcode.CodeOf(err))
+		}
+	})
+	t.Run("a hint shown after the delete counts as empty", func(t *testing.T) {
+		for _, noShowing := range []bool{false, true} {
+			for name, chars := range map[string]int{"chars == length": 1, "chars > length": 3} {
+				f := &eraseField{text: "x", hint: "Your name", focused: true, deletes: true, noShowing: noShowing}
+				res, err := erase(f, chars, false)
+				if err != nil || res.Outcome != driver.OutcomeConfirmed {
+					t.Fatalf("%s noShowing=%v: res = %+v err = %v", name, noShowing, res, err)
+				}
+			}
+		}
+	})
+	t.Run("no effect with a hint set is still failed", func(t *testing.T) {
+		old := fillReadBackWait
+		fillReadBackWait = 50 * time.Millisecond
+		defer func() { fillReadBackWait = old }()
+		for _, noShowing := range []bool{false, true} {
+			f := &eraseField{text: "x", hint: "Your name", focused: true, noShowing: noShowing}
+			res, err := erase(f, 1, false)
+			if err == nil || res.Outcome != driver.OutcomeFailed || errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
+				t.Fatalf("noShowing=%v: res = %+v err = %v", noShowing, res, err)
+			}
+		}
+	})
+	t.Run("a protected field with a hint is never read", func(t *testing.T) {
+		f := &eraseField{text: "x", hint: "Your name", focused: true, password: true, deletes: true}
+		if res, err := erase(f, 1, false); err != nil || res.Outcome != driver.OutcomeConfirmed {
+			t.Fatalf("res = %+v err = %v", res, err)
+		}
+		for _, e := range f.log {
+			if e == "read" {
+				t.Fatalf("protected field was read: %v", f.log)
+			}
 		}
 	})
 	t.Run("an empty field has nothing to delete and stays confirmed", func(t *testing.T) {

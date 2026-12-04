@@ -717,7 +717,7 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 	}
 	// Never "confirmed" when nothing was deleted: the field must read shorter than before.
 	n := len(utf16.Encode([]rune(pre)))
-	got, readErr := d.readBack(ctx, handle, func(s string) bool { return len(utf16.Encode([]rune(s))) < n })
+	got, readErr := d.readBackWith(ctx, func() (string, error) { return d.readValue(ctx, handle) }, func(s string) bool { return len(utf16.Encode([]rune(s))) < n })
 	if readErr == nil && len(utf16.Encode([]rune(got))) < n {
 		return finish(nil, false)
 	}
@@ -1055,21 +1055,28 @@ func (d *Driver) requireEditable(ctx context.Context, handle string) error {
 // its non-empty hint attribute counts as showing the hint. An unreadable field refuses the fill before anything
 // is changed.
 func (d *Driver) readPre(ctx context.Context, handle string) (string, error) {
-	unavailable := func(err error) error {
-		return errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read before the append; nothing was changed", err).WithOutcome(errcode.NotStarted)
+	v, err := d.readValue(ctx, handle)
+	if err != nil {
+		return "", errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read before the append; nothing was changed", err).WithOutcome(errcode.NotStarted)
 	}
+	return v, nil
+}
+
+// readValue reads a non-protected field's content with a shown hint counted as empty (the rule readPre's comment
+// describes). It returns the raw read error; callers wrap it.
+func (d *Driver) readValue(ctx context.Context, handle string) (string, error) {
 	showing, showErr := d.cfg.UIA2.Attribute(ctx, handle, "showing-hint")
 	if showErr == nil && showing == "true" {
 		return "", nil
 	}
 	text, err := d.cfg.UIA2.Text(ctx, handle)
 	if err != nil {
-		return "", unavailable(err)
+		return "", err
 	}
 	if showErr != nil && text != "" {
 		hint, err := d.cfg.UIA2.Attribute(ctx, handle, "hint")
 		if err != nil {
-			return "", unavailable(err)
+			return "", err
 		}
 		if hint == text {
 			return "", nil
@@ -1141,12 +1148,17 @@ var (
 // readBack reads the field's text until match accepts it or fillReadBackWait has passed, and returns the last
 // read. It only reads: it never edits the field, so it is safe to repeat.
 func (d *Driver) readBack(ctx context.Context, handle string, match func(string) bool) (string, error) {
+	return d.readBackWith(ctx, func() (string, error) { return d.cfg.UIA2.Text(ctx, handle) }, match)
+}
+
+// readBackWith is readBack over any read function.
+func (d *Driver) readBackWith(ctx context.Context, read func() (string, error), match func(string) bool) (string, error) {
 	deadline := time.Now().Add(fillReadBackWait)
 	var last string
 	var lastErr error
 	haveRead := false
 	for {
-		got, err := d.cfg.UIA2.Text(ctx, handle)
+		got, err := read()
 		if err == nil {
 			if match(got) {
 				return got, nil

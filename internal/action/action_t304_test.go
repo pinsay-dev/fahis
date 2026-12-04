@@ -28,7 +28,7 @@ func TestNormalizeNewOps(t *testing.T) {
 		in   Action
 		bad  bool
 	}{
-		{"open_link ok", Action{Op: OpOpenLink, URL: "exp+labsni://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&x=1", AppID: app}, false},
+		{"open_link ok", Action{Op: OpOpenLink, URL: "exp+example://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8082&x=1", AppID: app}, false},
 		{"open_link https", Action{Op: OpOpenLink, URL: "https://example.com/a?b=c", AppID: app}, false},
 		{"open_link no url", Action{Op: OpOpenLink, AppID: app}, true},
 		{"open_link no appId", Action{Op: OpOpenLink, URL: "https://example.com"}, true},
