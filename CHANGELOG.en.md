@@ -5,13 +5,13 @@
 ## 0.1.4 (unreleased)
 
 ### Changed
-- **Faster swipes on Android:** after a swipe, Fahis waits for the screen to stop moving by comparing the element tree itself (the rule `swipe … until` already used) instead of UiAutomator's idle wait, and an action that starts on a screen proven still needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).
+- **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).
 - **Fewer reads before every action:** the stability check counts the previous step's read as its first observation (still two reads at least `pollMs` apart) and the action is sent against the read that passed the check instead of a third one.
-- **Faster session start on Android:** the installed helper APKs are checked with `sha256sum` on the device instead of being copied to the computer, and the Unicode keyboard is set up while the helper starts. Opening a session and closing it went from 3.6–6.2 s to 1.9–2.6 s on the native demo.
+- **Faster session start on Android:** the installed helper APKs are checked with `sha256sum` on the device instead of being copied to the computer, and the Unicode keyboard is set up while the helper starts. Opening a session (app launch included) and closing it went from 3.6–6.2 s to 1.9–2.6 s on the native demo.
 
 ### Fixed
-- The step after a plain swipe no longer reads a list that is still moving: a one-shot `assert` right after a swipe sees the final position.
-- With `actionTimeoutMs` shorter than `pollMs`, an action is no longer sent after two reads closer together than `pollMs`; it fails with `ACTION_TIMEOUT` instead.
+- A one-shot `assert` right after a plain swipe no longer reads a list in the middle of its fling when the list stops within 1.5 s (a list still moving after that is read as it is).
+- An action is no longer sent after two reads closer together than `pollMs` (possible when `actionTimeoutMs` is shorter than `pollMs`) or after a read that ended past `actionTimeoutMs`; it fails with `ACTION_TIMEOUT` instead.
 
 ## 0.1.3 (2026-12-04)
 
