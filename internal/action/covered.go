@@ -18,10 +18,13 @@ func tapPoint(el distiller.Element) [2]int {
 
 // CoveredBy returns the index of an element drawn above el's tap point that would receive the tap, or -1.
 //
-// Only trusted snapshots (they carry ParentIndex) on Android are checked: there the snapshot order is the
-// pre-order of the view tree, which is the drawing order of siblings. On Apple the accessibility order is not
-// the drawing order, so it returns -1. Candidates come after idx, are visible and clickable (a non-clickable
-// view lets the touch through), contain pt and are not descendants of idx; the last one is the topmost.
+// Only trusted snapshots on Android are checked; on Apple the accessibility order is not the drawing order, so it
+// returns -1. Snapshot order is accessibility traversal, not drawing order, so the order comes from each element's
+// TreePath/DrawingPath over the raw tree (pruned containers included; UIA2 drawing-order, Z included). A candidate
+// c is visible, contains pt, consumes touches (clickable or long-clickable) and is neither an ancestor nor a
+// descendant of idx. The two paths split at the first index where their TreePaths differ; c is above when its
+// DrawingOrder there is higher. An unknown order (0), missing paths or equal orders are no evidence: not covered.
+// The topmost cover is returned (ties: the later in traversal).
 func CoveredBy(snap *snapshot.Snapshot, idx int, pt [2]int) int {
 	if snap == nil || !snap.Trusted || (snap.Platform != driver.Android && snap.Platform != driver.AndroidTV) {
 		return -1
@@ -30,20 +33,42 @@ func CoveredBy(snap *snapshot.Snapshot, idx int, pt [2]int) int {
 	if idx < 0 || idx >= len(els) {
 		return -1
 	}
-	covered := -1
-	for i := idx + 1; i < len(els); i++ {
+	covered, best := -1, 0
+	for i := range els {
 		c := els[i]
-		if !c.Visible || !hasTap(c) || !containsPoint(c.Bounds, pt) || isDescendant(els, i, idx) {
+		if i == idx || !c.Visible || !consumesTouch(c) || !containsPoint(c.Bounds, pt) {
 			continue
 		}
-		covered = i
+		co, to, ok := splitOrders(c, els[idx])
+		if !ok || co <= 0 || to <= 0 || co <= to {
+			continue
+		}
+		if co >= best {
+			covered, best = i, co
+		}
 	}
 	return covered
 }
 
-func hasTap(el distiller.Element) bool {
+// splitOrders returns the drawing orders of a and b at the first index where their tree paths differ; ok is false
+// when a path is missing or malformed, or one path is a prefix of the other (ancestor, descendant or same node).
+func splitOrders(a, b distiller.Element) (oa, ob int, ok bool) {
+	ta, tb := a.TreePath, b.TreePath
+	if ta == nil || tb == nil || len(a.DrawingPath) != len(ta) || len(b.DrawingPath) != len(tb) {
+		return 0, 0, false
+	}
+	for k := 0; k < len(ta) && k < len(tb); k++ {
+		if ta[k] != tb[k] {
+			return a.DrawingPath[k], b.DrawingPath[k], true
+		}
+	}
+	return 0, 0, false
+}
+
+// consumesTouch reports whether the view takes the touch itself: clickable or long-clickable.
+func consumesTouch(el distiller.Element) bool {
 	for _, a := range el.Actions {
-		if a == "tap" {
+		if a == "tap" || a == "long_press" {
 			return true
 		}
 	}
@@ -52,15 +77,6 @@ func hasTap(el distiller.Element) bool {
 
 func containsPoint(b driver.Bounds, pt [2]int) bool {
 	return pt[0] >= b[0] && pt[0] < b[2] && pt[1] >= b[1] && pt[1] < b[3]
-}
-
-func isDescendant(els []distiller.Element, i, ancestor int) bool {
-	for p, n := els[i].ParentIndex, 0; p >= 0 && p < len(els) && n <= len(els); p, n = els[p].ParentIndex, n+1 {
-		if p == ancestor {
-			return true
-		}
-	}
-	return false
 }
 
 // CoveredError is the PRECONDITION_FAILED error for a tap or long-press whose target is covered by els[cover].

@@ -60,6 +60,7 @@ type RawObservation struct {
 type RawNode struct {
 	Class              string // platform class, e.g. "android.widget.Button"
 	Package            string
+	DrawingOrder       int    // Android: UIA2 drawing-order among siblings (Z included); 0 = unknown
 	ResourceID         string // Android resource-id verbatim; Apple/web accessibility identifier
 	AccessibilityLabel string // Android content-desc, Apple label, DOM aria-label
 	Text               string
