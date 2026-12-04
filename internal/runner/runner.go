@@ -1334,11 +1334,28 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 	}
 	poll := e.pollInterval()
 	deadline := time.Now().Add(timeout)
+	actx, cancel := context.WithDeadline(ctx, deadline) // every observation ends with the action budget
+	defer cancel()
 	var prev *driver.Bounds
 	var prevAt time.Time // when the observation that set prev was captured
 	var tooClose bool    // the last two observations were equal but less than poll apart
 	var last error
 	var coverMsg string
+	timeoutErr := func() error {
+		if last != nil {
+			return last
+		}
+		if coverMsg != "" {
+			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
+				"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
+				WithOutcome(errcode.NotStarted)
+		}
+		if tooClose {
+			return errcode.New(errcode.ActionTimeout, fmt.Sprintf(
+				"the target could not be observed still twice %s apart within %s", poll, timeout))
+		}
+		return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
+	}
 	if lo, ok := e.sess.(target.LatestObserver); ok {
 		if snap, valid := lo.Latest(); valid && snap != nil {
 			if idx, rerr := selector.Resolve(sel, snap.Elements); rerr == nil {
@@ -1362,8 +1379,11 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 		}
 	}
 	for {
-		snap, err := e.observeGuarded(ctx, sel)
+		snap, err := e.observeGuarded(actx, sel)
 		if err != nil {
+			if ctx.Err() == nil && actx.Err() != nil {
+				return timeoutErr() // the read outlived the action deadline, not the run
+			}
 			return err
 		}
 		e.lastSnap = snap
@@ -1382,7 +1402,7 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 			} else {
 				tooClose = false
 				if prev != nil && *prev == b {
-					if snap.CapturedAt.Sub(prevAt) >= poll {
+					if snap.CapturedAt.Sub(prevAt) >= poll && time.Now().Before(deadline) {
 						return nil
 					}
 					tooClose = true // equal, but not a full poll apart: the deadline left no room for the gap
@@ -1393,19 +1413,7 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 			prev, last, tooClose = nil, rerr, false
 		}
 		if !time.Now().Before(deadline) {
-			if last != nil {
-				return last
-			}
-			if coverMsg != "" {
-				return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
-					"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
-					WithOutcome(errcode.NotStarted)
-			}
-			if tooClose {
-				return errcode.New(errcode.ActionTimeout, fmt.Sprintf(
-					"the target could not be observed still twice %s apart within %s", poll, timeout))
-			}
-			return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
+			return timeoutErr()
 		}
 		select {
 		case <-time.After(min(poll, time.Until(deadline))):
