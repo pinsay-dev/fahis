@@ -666,6 +666,17 @@ func ExpandCaptures(s Step, values map[string]string) (Step, error) {
 	return s, nil
 }
 
+// ExpandPredicateCaptures returns a copy of p (a repeat block's while predicate template) with its ${name}
+// references replaced by values, validated again, as ExpandCaptures does for the block. The runner calls it
+// before each evaluation of the condition, so a capture a pass changed is seen by the next one.
+func ExpandPredicateCaptures(p *action.Predicate, values map[string]string) (*action.Predicate, error) {
+	s, err := ExpandCaptures(Step{Block: &Block{Kind: BlockRepeat, While: p}}, values)
+	if err != nil {
+		return nil, err
+	}
+	return s.Block.While, nil
+}
+
 // substituteCaptures replaces each ${name} of v with values[name].
 func substituteCaptures(v string, values map[string]string) (string, error) {
 	if !strings.Contains(v, "${") {

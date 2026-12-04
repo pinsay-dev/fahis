@@ -630,6 +630,8 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 		if extra != nil {
 			last.Steps = append(last.Steps, *extra)
 		}
+		// A cleanup failure is the infrastructure's, whatever the test expected.
+		res, c = promoteCleanup(res, c, final.cleanupErr)
 		last.Result, last.ErrorCode = res, c
 		tr.Result, code, tr.Expectation = res, c, &rec
 		if rec.Matched {
@@ -638,6 +640,15 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	}
 	tr.ExitCode = exitCodeOf(tr.Result, code, final.cancelled)
 	return tr
+}
+
+// promoteCleanup is the rule for a failed cleanup (finally step or session close): an otherwise passing result
+// becomes an infrastructure_error with DRIVER_ERROR; any other result is kept.
+func promoteCleanup(res Result, code, cleanupErr string) (Result, string) {
+	if cleanupErr != "" && res == Passed {
+		return InfrastructureError, string(errcode.DriverError)
+	}
+	return res, code
 }
 
 // exitCodeOf maps a test result to its exit code (SPEC §7.3): a code of another class (input, prerequisite,
@@ -681,7 +692,16 @@ type stepFail struct {
 	code    string
 	outcome string
 	msg     string
-	id      string // result id of the failing step; inside blocks, the innermost one
+	id      string    // result id of the failing step; inside blocks, the innermost one
+	leaf    *stepFail // a block's failure: the deepest failing step below it (nil = this one)
+}
+
+// leafOf is the deepest failing step: where the evidence (failure screenshot) belongs.
+func (f *stepFail) leafOf() *stepFail {
+	if f.leaf != nil {
+		return f.leaf
+	}
+	return f
 }
 
 // failedCodes are the codes of a step that did not pass because of the test or its app, not the infrastructure.
@@ -832,8 +852,8 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	}
 	if len(cleanupErrs) > 0 {
 		out.cleanupErr = strings.Join(cleanupErrs, "; ")
-		if res.Result == Passed {
-			return finish(InfrastructureError, string(errcode.DriverError))
+		if r, c := promoteCleanup(res.Result, res.ErrorCode, out.cleanupErr); r != res.Result {
+			return finish(r, c)
 		}
 	}
 	return finish(res.Result, res.ErrorCode)
@@ -953,8 +973,8 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
 		if parent.Err() == nil {
-			if art, skip := e.failureShot(first.id); skip != nil {
-				insertAfterStep(out, first.id, *skip)
+			if art, skip := e.failureShot(first.leafOf().id); skip != nil {
+				insertAfterStep(out, first.leafOf().id, *skip)
 			} else if art.ArtifactID != "" {
 				e.artifacts = append(e.artifacts, art)
 			}
