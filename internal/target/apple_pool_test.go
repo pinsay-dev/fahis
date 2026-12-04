@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -109,7 +110,8 @@ func TestPoolReusesIdleWDA(t *testing.T) {
 		t.Fatalf("reclaimed = %+v", h.reclaimed)
 	}
 	info, err := os.Stat(wdaRecordPath(h.home, appleUDID))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	// Windows has no POSIX file modes, so the 0600 check runs everywhere except there.
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("record: %v, %v", info, err)
 	}
 }

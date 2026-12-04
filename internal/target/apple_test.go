@@ -151,6 +151,7 @@ type appleFixture struct {
 	proc   *fakeWDAProc
 	opts   Options
 	starts int
+	t      *testing.T
 }
 
 func newAppleFixture(t *testing.T) *appleFixture {
@@ -159,7 +160,7 @@ func newAppleFixture(t *testing.T) *appleFixture {
 	appleGOOS = "darwin"
 	t.Cleanup(func() { appleGOOS = old })
 
-	fx := &appleFixture{wda: newFakeWDAServer(t)}
+	fx := &appleFixture{wda: newFakeWDAServer(t), t: t}
 	// The pool is per process: stop what a test kept before its fake WDA server closes.
 	t.Cleanup(func() {
 		if err := ShutdownApple(); err != nil {
@@ -313,9 +314,12 @@ func TestAppleOpenRefusals(t *testing.T) {
 			}
 		}, errcode.PrerequisiteMissing},
 		{"device held", func(fx *appleFixture) {
-			if _, err := (session.LeaseStore{Dir: session.LeaseDir(fx.opts.Home)}).Acquire(appleUDID, "other"); err != nil {
-				t.Fatal(err)
+			l, err := session.LeaseStore{Dir: session.LeaseDir(fx.opts.Home)}.Acquire(appleUDID, "other")
+			if err != nil {
+				fx.t.Fatal(err)
 			}
+			// Released before the subtest's TempDir is removed (Cleanup runs last-in, first-out).
+			fx.t.Cleanup(func() { _ = l.Release() })
 		}, errcode.SessionBusy},
 	}
 	for _, tc := range cases {
