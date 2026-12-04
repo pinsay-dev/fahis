@@ -174,7 +174,7 @@ the app under test is not in front for 3.0 s (in front: com.android.launcher3); 
 
 A predicate that is satisfied always wins: a `wait` for a button of a system dialog still passes while that dialog is in front. Set `0` for a test that leaves the app on purpose for longer than the grace period (a browser sign-in, a share sheet you wait on with a different predicate), or add the other app to `allowedApps`.
 
-On Android, a popup the app opens itself is the app, not another app: Fahis names a focused popup (for example the spell-check suggestions a tap on a focused text field opens) after the app whose window it is attached to, when it declares that app and runs under its user id. An overlay, a system window or another app's window is still another app for the guard and for `allowedApps`.
+On Android, a popup the app opens itself is the app, not another app: Fahis names a focused popup (for example the spell-check suggestions a tap on a focused text field opens) after the app whose window it is attached to, when it declares that app and runs under its user id. An overlay, a system window or another app's window is still another app for the guard and for `allowedApps`. On a device with more than one display the popup is not recognized and counts as another app, as before.
 
 ```yaml
 defaults:

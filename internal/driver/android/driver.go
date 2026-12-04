@@ -251,7 +251,10 @@ func resolveFocus(focusWindows, focusDisplays, windowList func() (string, error)
 
 // focusLinesAgree reports whether the displays output has a focus line and every line of both outputs that holds
 // "mCurrentFocus=" (a "mCurrentFocus=null" too, of any display) is exactly the reference (token, title). The real
-// focus line of each display is among them, so the real focus is that window.
+// focus line of each display is among them, so the real focus is that window. On a device with a second display that
+// has another focus (or none) this is false and the popup is not attributed (refused as before T340): telling which
+// display's line is the real one would again rest on text that window titles can imitate (display headers, the top
+// focused display id), so the rule stays the single, strict one.
 func focusLinesAgree(windows, displays, token, title string) bool {
 	inDisplays := 0
 	for i, out := range []string{windows, displays} {

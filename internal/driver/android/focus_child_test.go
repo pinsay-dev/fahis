@@ -226,6 +226,9 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 			"  mCurrentFocus=null\n  mLastWakeLockHoldingWindow=Window{f00d u0 " + poison + "}\n", ""},
 		{"title with two spaces", strings.ReplaceAll(windows, popupTitle, "Odd  "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd  "+popupTitle), "Odd  " + popupTitle},
 		{"title with a tab", strings.ReplaceAll(windows, popupTitle, "Odd\t"+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd\t"+popupTitle), "Odd\t" + popupTitle},
+		// Fix pass 3 (REVIEW-fix3-gpt.md): a second display without a focus. Kept refused on purpose (see
+		// focusLinesAgree): the popup is not attributed, as before T340, never wrongly attributed.
+		{"second display without a focus", windows, displays + "  Display: mDisplayId=1\n  mCurrentFocus=null\n", popupTitle},
 		{"title with outer spaces", strings.ReplaceAll(windows, popupTitle, " "+popupTitle+" "), strings.ReplaceAll(displays, popupTitle, " "+popupTitle+" "), " " + popupTitle + " "},
 	}
 	for _, c := range cases {
