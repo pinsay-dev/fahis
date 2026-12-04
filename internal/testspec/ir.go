@@ -6,6 +6,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/selector"
 )
 
 // Status is a test's lifecycle state.
@@ -47,6 +48,57 @@ type Step struct {
 	Optional    bool
 	Action      action.Action
 	Secret      string // fill.secret name, "" otherwise; declared in Test.Secrets
+
+	// Exactly one of Action.Op != "", Block != nil, CopyText != nil.
+	Block           *Block
+	CopyText        *CopyText
+	SkipIfAbsent    bool
+	AbsentTimeoutMs int  // 0 = not set (the runner default is DefaultAbsentTimeoutMs); only with SkipIfAbsent on non-wait steps
+	Captures        bool // some string of this step (or its Condition/While) still holds ${capture} after Expand
+}
+
+// Block kinds.
+const (
+	BlockRunFlow = "run_flow"
+	BlockRepeat  = "repeat"
+)
+
+// Control-flow limits.
+const (
+	MaxBlockDepth          = 8
+	MaxRepeatTimes         = 100
+	DefaultAbsentTimeoutMs = 3000
+	MaxFlowFiles           = 100
+)
+
+// Block is a run_flow or repeat step. Its Steps come from the YAML (inline or the flow file); Expand returns
+// them expanded for one platform.
+type Block struct {
+	Kind     string            // BlockRunFlow | BlockRepeat
+	FlowFile string            // run_flow from a file: path relative to Test.Root, for messages; "" for inline
+	FlowName string            // the flow file's name field
+	When     *Condition        // run_flow only; nil = always
+	Times    int               // repeat: 1..100
+	While    *action.Predicate // repeat: optional, normalized
+	Steps    []Step
+
+	params map[string]string // run_flow file: the call's params as written (expanded by Expand in the caller's scope)
+}
+
+// Condition is a run_flow's when. After Expand exactly one of Visible, Absent is set (a platform condition is
+// resolved by Expand: the block is dropped when the platform is not listed).
+type Condition struct {
+	Visible *selector.Selector
+	Absent  *selector.Selector
+
+	platforms []driver.Platform // when: {platform: [...]}, resolved by Expand
+}
+
+// CopyText is a copy_text step: read the target's text or name into a declared capture.
+type CopyText struct {
+	Target action.Target // selector only
+	From   string        // "text" | "name"
+	Into   string        // a declared capture name
 }
 
 // Fingerprint is the §12.4 evidence the compiler records for a step.
@@ -79,10 +131,14 @@ type Test struct {
 	Steps         []Step
 	Finally       []Step // only terminate and press_dpad
 	Fingerprints  map[string]Fingerprint
+	Captures      []string // declared runtime capture names
 
 	// Dir is the folder of the test file (absolute), set by the loaders that read a test from a path; add_media
 	// files are relative to it. Empty for a test parsed from bytes.
 	Dir string
+	// Root is the confinement root of flow files (absolute): the project's folder when the loader knows it, else
+	// Dir. Empty for a test parsed from bytes.
+	Root string
 }
 
 // Defaults applied when a file omits them (SPEC §11.1).
@@ -108,6 +164,7 @@ type fileV1 struct {
 	Steps         []stepV1               `json:"steps"`
 	Finally       []stepV1               `json:"finally"`
 	Fingerprints  map[string]Fingerprint `json:"fingerprints"`
+	Captures      []string               `json:"captures"`
 }
 
 type defaultsV1 struct {
@@ -145,6 +202,51 @@ type stepV1 struct {
 	EraseText  *bodyV1 `json:"erase_text"`
 	ClearState *bodyV1 `json:"clear_state"`
 	AddMedia   *bodyV1 `json:"add_media"`
+
+	RunFlow      *runFlowV1  `json:"run_flow"`
+	Repeat       *repeatV1   `json:"repeat"`
+	CopyText     *copyTextV1 `json:"copy_text"`
+	SkipIfAbsent bool        `json:"skipIfAbsent"`
+	// AbsentTimeoutMs is a pointer so that "written" is known.
+	AbsentTimeoutMs *int `json:"absentTimeoutMs"`
+}
+
+type runFlowV1 struct {
+	File   string            `json:"file"`
+	Steps  []stepV1          `json:"steps"`
+	Params map[string]string `json:"params"`
+	When   *whenV1           `json:"when"`
+}
+
+type whenV1 struct {
+	Visible  *selector.Selector `json:"visible"`
+	Absent   *selector.Selector `json:"absent"`
+	Platform []string           `json:"platform"`
+}
+
+type repeatV1 struct {
+	Times *int              `json:"times"`
+	While *action.Predicate `json:"while"`
+	Steps []stepV1          `json:"steps"`
+}
+
+type copyTextV1 struct {
+	Target *action.Target `json:"target"`
+	From   string         `json:"from"`
+	Into   string         `json:"into"`
+}
+
+// flowFileV1 is a *.fahis-flow.yaml file.
+type flowFileV1 struct {
+	SchemaVersion *int                   `json:"schemaVersion"`
+	Kind          string                 `json:"kind"`
+	Name          *string                `json:"name"`
+	Params        map[string]flowParamV1 `json:"params"`
+	Steps         []stepV1               `json:"steps"`
+}
+
+type flowParamV1 struct {
+	Default *string `json:"default"` // nil = required
 }
 
 // bodyV1 is an action body: the action.Action members minus op and secretEnv, plus secret.
@@ -190,17 +292,39 @@ func (s *stepV1) actions() []struct {
 }
 
 // ApplyProjectMatch gives a test that omits defaults.match the project's profile p: it sets Defaults.Match and
-// fills every omitted match profile of every step and cleanup step. A test with its own defaults.match is left
-// unchanged.
+// fills every omitted match profile of every step (blocks included: their steps, when selectors and while
+// predicates) and cleanup step. A test with its own defaults.match is left unchanged.
 func (t *Test) ApplyProjectMatch(p arabic.Profile) {
 	if t.Defaults.Match != "" {
 		return
 	}
 	t.Defaults.Match = p
-	for i := range t.Steps {
-		t.Steps[i].Action.InheritMatch(p)
-	}
-	for i := range t.Finally {
-		t.Finally[i].Action.InheritMatch(p)
+	inheritSteps(t.Steps, p)
+	inheritSteps(t.Finally, p)
+}
+
+func inheritSteps(list []Step, p arabic.Profile) {
+	for i := range list {
+		s := &list[i]
+		s.Action.InheritMatch(p)
+		if s.CopyText != nil {
+			a := action.Action{Target: &s.CopyText.Target}
+			a.InheritMatch(p)
+		}
+		if b := s.Block; b != nil {
+			if b.When != nil {
+				for _, sel := range []*selector.Selector{b.When.Visible, b.When.Absent} {
+					if sel != nil {
+						a := action.Action{Target: &action.Target{Selector: sel}}
+						a.InheritMatch(p)
+					}
+				}
+			}
+			if b.While != nil {
+				a := action.Action{Predicate: b.While}
+				a.InheritMatch(p)
+			}
+			inheritSteps(b.Steps, p)
+		}
 	}
 }

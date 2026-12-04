@@ -20,7 +20,9 @@ const appRef = "$app"
 
 // Expand returns the steps and cleanup steps for one platform with variables substituted (single pass), $app
 // resolved and fill.secret turned into SecretEnv (the environment variable NAME; secret values are never read
-// here). Every returned action has been normalized with real values.
+// here). Every returned action has been normalized with real values. Blocks are expanded recursively: a step's
+// platforms filter applies inside them, a run_flow whose when.platform omits p is dropped, flow params are
+// substituted, and ${capture} references stay in place (Step.Captures marks the steps that hold one).
 func (t *Test) Expand(p driver.Platform) (steps, finally []Step, err error) {
 	declared := false
 	for _, d := range t.Platforms {
@@ -31,26 +33,59 @@ func (t *Test) Expand(p driver.Platform) (steps, finally []Step, err error) {
 	if !declared {
 		return nil, nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("platform %s is not declared by the test", p))
 	}
-	if steps, err = t.expandList(t.Steps, p); err != nil {
+	c := t.newCtx(p, false)
+	if steps, err = c.list(t.Steps, nil); err != nil {
 		return nil, nil, err
 	}
-	if finally, err = t.expandList(t.Finally, p); err != nil {
+	if finally, err = c.list(t.Finally, nil); err != nil {
 		return nil, nil, err
 	}
 	return steps, finally, nil
 }
 
-func (t *Test) expandList(list []Step, p driver.Platform) ([]Step, error) {
+// expCtx is one Expand pass: the test, the platform, whether the test has no folder (parsed from bytes), and
+// the declared capture names.
+type expCtx struct {
+	t     *Test
+	p     driver.Platform
+	noDir bool
+	caps  map[string]bool
+}
+
+func (t *Test) newCtx(p driver.Platform, noDir bool) *expCtx {
+	caps := make(map[string]bool, len(t.Captures))
+	for _, n := range t.Captures {
+		caps[n] = true
+	}
+	return &expCtx{t: t, p: p, noDir: noDir, caps: caps}
+}
+
+// list expands the steps of one list in scope params (nil outside a flow call).
+func (c *expCtx) list(list []Step, params map[string]string) ([]Step, error) {
 	var out []Step
 	for _, s := range list {
-		if !s.appliesTo(p) {
+		if !s.appliesTo(c.p) {
 			continue
 		}
-		e, err := t.expandStep(s, p, false)
+		var (
+			e    Step
+			keep = true
+			err  error
+		)
+		switch {
+		case s.Block != nil:
+			e, keep, err = c.block(s, params)
+		case s.CopyText != nil:
+			e, err = c.copyText(s, params)
+		default:
+			e, err = c.step(s, params)
+		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, e)
+		if keep {
+			out = append(out, e)
+		}
 	}
 	return out, nil
 }
@@ -68,34 +103,42 @@ func (s Step) appliesTo(p driver.Platform) bool {
 	return false
 }
 
-// expandStep expands one step; with noDir (parsing bytes that have no folder) add_media files are not checked
+func (c *expCtx) fail(s Step, err error) (Step, error) {
+	return Step{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("step %q (%s): %s", s.ID, c.p, errMessage(err)))
+}
+
+// strs builds the string expander of one step in scope params: it sets *used when a ${capture} stays in a string.
+func (c *expCtx) strs(params map[string]string, used *bool, placeholder bool) func(string, bool) (string, error) {
+	r := resolver{vars: c.t.Variables, params: params, captures: c.caps, placeholder: placeholder}
+	return func(v string, captureOK bool) (string, error) { return r.expand(v, captureOK, used) }
+}
+
+// step expands one action step; with noDir (parsing bytes that have no folder) add_media files are not checked
 // against the disk: Expand does that once the test has a Dir.
-func (t *Test) expandStep(s Step, p driver.Platform, noDir bool) (Step, error) {
-	fail := func(err error) (Step, error) {
-		return Step{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("step %q (%s): %s", s.ID, p, errMessage(err)))
-	}
+func (c *expCtx) step(s Step, params map[string]string) (Step, error) {
+	t, p := c.t, c.p
 	a := cloneAction(s.Action)
-	err := mapStrings(&a, func(v string) (string, error) { return expandString(v, t.Variables) })
-	if err != nil {
-		return fail(err)
+	used := false
+	if err := mapStrings(&a, c.strs(params, &used, false)); err != nil {
+		return c.fail(s, err)
 	}
 	if a.AppID == appRef || (a.AppID == "" && (a.Op == action.OpOpenLink || a.Op == action.OpClearState)) {
 		a.AppID = t.App[p]
 	}
-	if a.Op == action.OpAddMedia && !(noDir && t.Dir == "") {
+	if a.Op == action.OpAddMedia && !(c.noDir && t.Dir == "") {
 		if err := a.Normalize(); err != nil {
-			return fail(err)
+			return c.fail(s, err)
 		}
 		files, err := action.ConfineMedia(t.Dir, a.Files)
 		if err != nil {
-			return fail(err)
+			return c.fail(s, err)
 		}
 		a.Files = files
 	}
 	if s.Secret != "" {
 		env, ok := t.Secrets[s.Secret]
 		if !ok {
-			return fail(errcode.New(errcode.InvalidInput, fmt.Sprintf("secret %q is not declared", s.Secret)))
+			return c.fail(s, errcode.New(errcode.InvalidInput, fmt.Sprintf("secret %q is not declared", s.Secret)))
 		}
 		a.SecretEnv = env
 	}
@@ -109,11 +152,152 @@ func (t *Test) expandStep(s Step, p driver.Platform, noDir bool) (Step, error) {
 			a.PollMs = &v
 		}
 	}
+	if used {
+		// Validate with a stand-in for each capture value: the real value only exists at run time.
+		v := cloneAction(s.Action)
+		var u bool
+		if err := mapStrings(&v, c.strs(params, &u, true)); err != nil {
+			return c.fail(s, err)
+		}
+		if a.AppID != "" {
+			v.AppID = a.AppID
+		}
+		v.TimeoutMs, v.PollMs = a.TimeoutMs, a.PollMs
+		if err := v.Normalize(); err != nil {
+			return c.fail(s, err)
+		}
+	}
 	if err := a.Normalize(); err != nil {
-		return fail(err)
+		return c.fail(s, err)
 	}
 	s.Action = a
+	s.Captures = used
 	return s, nil
+}
+
+// copyText expands a copy_text step's target.
+func (c *expCtx) copyText(s Step, params map[string]string) (Step, error) {
+	used := false
+	ct := *s.CopyText
+	tg, err := c.target(ct.Target, params, &used)
+	if err != nil {
+		return c.fail(s, err)
+	}
+	ct.Target = tg
+	s.CopyText = &ct
+	s.Captures = used
+	return s, nil
+}
+
+// target expands and validates a selector-only target.
+func (c *expCtx) target(t action.Target, params map[string]string, used *bool) (action.Target, error) {
+	a := cloneAction(action.Action{Target: &t})
+	if err := mapStrings(&a, c.strs(params, used, false)); err != nil {
+		return action.Target{}, err
+	}
+	if *used {
+		v := cloneAction(action.Action{Target: &t})
+		var u bool
+		if err := mapStrings(&v, c.strs(params, &u, true)); err != nil {
+			return action.Target{}, err
+		}
+		if err := v.Target.Validate(); err != nil {
+			return action.Target{}, err
+		}
+	}
+	if err := a.Target.Validate(); err != nil {
+		return action.Target{}, err
+	}
+	return *a.Target, nil
+}
+
+// selectorOf expands and validates a when selector.
+func (c *expCtx) selectorOf(sel *selector.Selector, params map[string]string, used *bool) (*selector.Selector, error) {
+	tg, err := c.target(action.Target{Selector: sel}, params, used)
+	if err != nil {
+		return nil, err
+	}
+	return tg.Selector, nil
+}
+
+// block expands a run_flow or repeat step. keep is false when the block is dropped for the platform.
+func (c *expCtx) block(s Step, params map[string]string) (Step, bool, error) {
+	b := *s.Block
+	if b.When != nil && b.When.platforms != nil && !slices.Contains(b.When.platforms, c.p) {
+		return Step{}, false, nil
+	}
+	used := false
+	wrap := func(err error) (Step, bool, error) {
+		_, e := c.fail(s, err)
+		return Step{}, false, e
+	}
+	inner := params
+	switch b.Kind {
+	case BlockRunFlow:
+		if b.When != nil {
+			w := Condition{}
+			var err error
+			if b.When.Visible != nil {
+				if w.Visible, err = c.selectorOf(b.When.Visible, params, &used); err != nil {
+					return wrap(err)
+				}
+			}
+			if b.When.Absent != nil {
+				if w.Absent, err = c.selectorOf(b.When.Absent, params, &used); err != nil {
+					return wrap(err)
+				}
+			}
+			if w.Visible == nil && w.Absent == nil {
+				b.When = nil
+			} else {
+				b.When = &w
+			}
+		}
+		if b.params != nil {
+			// Param values use the caller's scope and variables only.
+			inner = make(map[string]string, len(b.params))
+			for k, v := range b.params {
+				var u bool
+				r := resolver{vars: c.t.Variables, params: params, captures: c.caps}
+				e, err := r.expand(v, false, &u)
+				if err != nil {
+					if strings.Contains(errMessage(err), "cannot be used here") {
+						err = errcode.New(errcode.InvalidInput, fmt.Sprintf("flow param %q: params cannot use captures", k))
+					}
+					return wrap(err)
+				}
+				inner[k] = e
+			}
+		}
+	case BlockRepeat:
+		if b.While != nil {
+			a := cloneAction(action.Action{Op: action.OpAssert, Predicate: b.While})
+			if err := mapStrings(&a, c.strs(params, &used, false)); err != nil {
+				return wrap(err)
+			}
+			v := cloneAction(action.Action{Op: action.OpAssert, Predicate: b.While})
+			var u bool
+			if err := mapStrings(&v, c.strs(params, &u, true)); err != nil {
+				return wrap(err)
+			}
+			if err := v.Normalize(); err != nil {
+				return wrap(err)
+			}
+			if err := a.Normalize(); err != nil {
+				return wrap(err)
+			}
+			b.While = a.Predicate
+		}
+	}
+	kids, err := c.list(b.Steps, inner)
+	if err != nil {
+		return Step{}, false, err
+	}
+	b.Steps = kids
+	b.params = nil
+	s.Block = &b
+	s.Captures = used
+	return s, true, nil
 }
 
 // errMessage returns the message of an errcode error, or the error text.
@@ -127,29 +311,85 @@ func errMessage(err error) string {
 // expandString replaces ${name} with the declared variable's value in one pass: replacement text is never
 // re-scanned, and $${ yields a literal ${. A "${" without "}" or with an invalid or undeclared name fails.
 func expandString(s string, vars map[string]string) (string, error) {
+	return resolver{vars: vars}.expand(s, false, new(bool))
+}
+
+// resolver expands ${name} in one pass. A name resolves to the flow call's param, else the test's variable,
+// else (when declared as a capture) stays in place. placeholder replaces a capture reference with "x" instead,
+// to validate a string whose real value only exists at run time.
+type resolver struct {
+	vars, params map[string]string
+	captures     map[string]bool
+	placeholder  bool
+}
+
+func (r resolver) isCapture(name string) bool {
+	if !r.captures[name] {
+		return false
+	}
+	_, isParam := r.params[name]
+	_, isVar := r.vars[name]
+	return !isParam && !isVar
+}
+
+// expand expands s. captureOK says whether this field may hold a ${capture}; *used is set when s keeps one. In a
+// string that keeps a capture reference, $${ and inserted text containing ${ are refused: the runner expands
+// that string again with the capture values.
+func (r resolver) expand(s string, captureOK bool, used *bool) (string, error) {
 	if !strings.Contains(s, "${") {
 		return s, nil
 	}
-	var b strings.Builder
+	keeps := false
 	for i := 0; i < len(s); {
 		switch {
 		case strings.HasPrefix(s[i:], "$${"):
-			b.WriteString("${")
 			i += 3
 		case strings.HasPrefix(s[i:], "${"):
 			end := strings.IndexByte(s[i:], '}')
 			if end < 0 {
 				return "", errcode.New(errcode.InvalidInput, "unterminated ${ in value")
 			}
+			if name := s[i+2 : i+end]; namePattern.MatchString(name) && r.isCapture(name) {
+				if !captureOK {
+					return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("capture ${%s} cannot be used here (captures are allowed in fill text, selectors and assert/wait/while text values only)", name))
+				}
+				keeps = true
+			}
+			i += end + 1
+		default:
+			i++
+		}
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		switch {
+		case strings.HasPrefix(s[i:], "$${"):
+			if keeps {
+				return "", errcode.New(errcode.InvalidInput, "a value that uses a capture cannot contain $${")
+			}
+			b.WriteString("${")
+			i += 3
+		case strings.HasPrefix(s[i:], "${"):
+			end := strings.IndexByte(s[i:], '}')
 			name := s[i+2 : i+end]
 			if !namePattern.MatchString(name) {
 				return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("invalid variable name %q in ${...}", name))
 			}
-			v, ok := vars[name]
-			if !ok {
+			switch v, ok := r.lookup(name); {
+			case ok:
+				if keeps && strings.Contains(v, "${") {
+					return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("${%s} holds \"${\", which a value that uses a capture cannot contain", name))
+				}
+				b.WriteString(v)
+			case r.isCapture(name):
+				if r.placeholder {
+					b.WriteString("x")
+				} else {
+					b.WriteString("${" + name + "}")
+				}
+			default:
 				return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("variable ${%s} is not declared", name))
 			}
-			b.WriteString(v)
 			i += end + 1
 		default:
 			b.WriteByte(s[i])
@@ -159,38 +399,51 @@ func expandString(s string, vars map[string]string) (string, error) {
 			return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("expanded value exceeds %d bytes", action.MaxFillBytes))
 		}
 	}
+	if keeps {
+		*used = true
+	}
 	return b.String(), nil
 }
 
-// mapStrings applies f to every string where ${...} expands: fill text, selector text/name values (target,
-// within, predicate selector and other) and string predicate expected values. a must be a private clone.
-func mapStrings(a *action.Action, f func(string) (string, error)) error {
+func (r resolver) lookup(name string) (string, bool) {
+	if v, ok := r.params[name]; ok {
+		return v, true
+	}
+	v, ok := r.vars[name]
+	return v, ok
+}
+
+// mapStrings applies f to every string where ${...} expands: fill text, selector id/text/name values (target,
+// within, predicate selector and other), string predicate expected/contains/regex values, and the url, appId,
+// files and except values. f's second argument says whether the field may hold a ${capture} (fill text,
+// selectors and predicate expected/contains/regex only). a must be a private clone.
+func mapStrings(a *action.Action, f func(string, bool) (string, error)) error {
 	if a.Text != nil {
-		v, err := f(*a.Text)
+		v, err := f(*a.Text, true)
 		if err != nil {
 			return err
 		}
 		a.Text = &v
 	}
 	if a.URL != "" {
-		if err := mapOne(&a.URL, f); err != nil {
+		if err := mapOne(&a.URL, false, f); err != nil {
 			return err
 		}
 	}
 	if a.AppID != "" && a.AppID != appRef {
-		if err := mapOne(&a.AppID, f); err != nil {
+		if err := mapOne(&a.AppID, false, f); err != nil {
 			return err
 		}
 	}
 	for i := range a.Files {
-		if err := mapOne(&a.Files[i], f); err != nil {
+		if err := mapOne(&a.Files[i], false, f); err != nil {
 			return err
 		}
 	}
 	for _, sel := range selectorsOf(a) {
 		for _, at := range atomsOf(sel) {
 			for _, s := range []*string{&at.ResourceID, &at.AccessibilityID, &at.ResourceIDRegex, &at.AccessibilityIDRegex} {
-				if err := mapOne(s, f); err != nil {
+				if err := mapOne(s, true, f); err != nil {
 					return err
 				}
 			}
@@ -198,7 +451,7 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 				if tm == nil {
 					continue
 				}
-				if err := mapText(tm, f); err != nil {
+				if err := mapText(tm, true, f); err != nil {
 					return err
 				}
 			}
@@ -207,7 +460,7 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 	if a.Predicate != nil {
 		p := a.Predicate
 		if p.Expected != nil && p.Expected.Str != nil {
-			if err := mapOne(p.Expected.Str, f); err != nil {
+			if err := mapOne(p.Expected.Str, true, f); err != nil {
 				return err
 			}
 		}
@@ -215,12 +468,12 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 			if s == nil {
 				continue
 			}
-			if err := mapOne(s, f); err != nil {
+			if err := mapOne(s, true, f); err != nil {
 				return err
 			}
 		}
 		for i := range p.Except {
-			if err := mapText(&p.Except[i], f); err != nil {
+			if err := mapText(&p.Except[i], false, f); err != nil {
 				return err
 			}
 		}
@@ -228,8 +481,8 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 	return nil
 }
 
-func mapOne(s *string, f func(string) (string, error)) error {
-	v, err := f(*s)
+func mapOne(s *string, captureOK bool, f func(string, bool) (string, error)) error {
+	v, err := f(*s, captureOK)
 	if err != nil {
 		return err
 	}
@@ -238,9 +491,9 @@ func mapOne(s *string, f func(string) (string, error)) error {
 }
 
 // mapText expands the value, contains and regex of a text match in place.
-func mapText(tm *selector.TextMatch, f func(string) (string, error)) error {
+func mapText(tm *selector.TextMatch, captureOK bool, f func(string, bool) (string, error)) error {
 	for _, s := range []*string{&tm.Value, &tm.Contains, &tm.Regex} {
-		if err := mapOne(s, f); err != nil {
+		if err := mapOne(s, captureOK, f); err != nil {
 			return err
 		}
 	}

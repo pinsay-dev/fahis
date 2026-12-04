@@ -160,7 +160,11 @@ func ExpandPaths(paths []string) ([]string, error) {
 	return out, nil
 }
 
+// isTestFile reports whether path is a test: *.fahis.yaml or *.fahis.yml, never a *.fahis-flow.yaml/.yml flow file.
 func isTestFile(path string) bool {
+	if strings.HasSuffix(path, ".fahis-flow.yaml") || strings.HasSuffix(path, ".fahis-flow.yml") {
+		return false
+	}
 	return strings.HasSuffix(path, ".fahis.yaml") || strings.HasSuffix(path, ".fahis.yml")
 }
 
@@ -328,12 +332,17 @@ func loadAll(files []string, match arabic.Profile, vars map[string]string) ([]lo
 		if strings.HasSuffix(f, ".ts") {
 			return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: run does not execute TypeScript; export YAML", f))
 		}
-		t, err := testspec.ParseFile(f)
+		t, err := testspec.ParseFile(f, "")
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s (%s)", f, errMsg(err)))
 			continue
 		}
 		t.ApplyProjectMatch(match)
+		for _, st := range t.Steps {
+			if st.Block != nil || st.CopyText != nil || st.SkipIfAbsent {
+				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: step %q: control flow needs T307", f, st.ID))
+			}
+		}
 		if t.Status != testspec.StatusValidated || len(t.Validate(true)) > 0 {
 			bad = append(bad, fmt.Sprintf("%s (not validated)", f))
 			continue

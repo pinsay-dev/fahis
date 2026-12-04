@@ -1,0 +1,45 @@
+schemaVersion: 1
+name: Control flow, combined
+status: validated
+platforms: [android, ios]
+app:
+  android: com.example.app
+  ios: com.example.app
+variables:
+  userName: sara
+captures: [workOutfit]
+steps:
+  - id: login
+    run_flow:
+      file: flows/login.fahis-flow.yaml
+      params: {user: "${userName}"}
+      when: {visible: {resourceId: login-button}}
+  - id: android-only
+    run_flow:
+      when: {platform: [android]}
+      steps:
+        - id: back
+          press_key: {key: back}
+  - id: open-closet
+    repeat:
+      times: 5
+      while: {kind: absent, selector: {resourceId: closet-fab}}
+      steps:
+        - id: swipe-up
+          swipe: {direction: up}
+  - id: cancel-if-shown
+    tap: {target: {selector: {text: {regex: "Cancel|إلغاء"}}}}
+    skipIfAbsent: true
+    absentTimeoutMs: 1500
+  - id: remember-work-outfit
+    copy_text: {target: {selector: {resourceId: piece-top}}, from: text, into: workOutfit}
+  - id: different-outfit
+    assert:
+      predicate:
+        kind: text
+        selector: {resourceId: piece-top}
+        expected: "${workOutfit}"
+        negate: true
+  - id: home-visible
+    assert:
+      predicate: {kind: exists, selector: {resourceId: home}}

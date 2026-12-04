@@ -26,7 +26,7 @@ type validateFile struct {
 // validateOne parses and statically validates one file. Strict mode (the default) also fails a draft.
 func validateOne(path string, strict bool, match arabic.Profile) validateFile {
 	vf := validateFile{Path: path, Issues: []validateIssue{}}
-	t, err := testspec.ParseFile(path)
+	t, err := testspec.ParseFile(path, "")
 	if err != nil {
 		msg := err.Error()
 		if e, ok := errcode.As(err); ok {

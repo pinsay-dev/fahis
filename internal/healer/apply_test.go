@@ -60,7 +60,7 @@ func wantCode(t *testing.T, err error, code errcode.Code) {
 
 func parseFile(t *testing.T, dir string) *testspec.Test {
 	t.Helper()
-	tt, err := testspec.ParseFile(filepath.Join(dir, srcName))
+	tt, err := testspec.ParseFile(filepath.Join(dir, srcName), "")
 	if err != nil {
 		t.Fatal(err)
 	}

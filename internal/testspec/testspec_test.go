@@ -65,7 +65,7 @@ func TestFixtures(t *testing.T) {
 	for _, fx := range fixtures {
 		t.Run(fx.name, func(t *testing.T) {
 			path := filepath.Join(fixtureDir, fx.name+".fahis.yaml")
-			got, err := ParseFile(path)
+			got, err := ParseFile(path, "")
 			if fx.wantErr == "" {
 				if err != nil {
 					t.Fatalf("want ok, got %v", err)
@@ -257,31 +257,31 @@ func TestDepthLimit(t *testing.T) {
 
 func TestParseFileRules(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := ParseFile(filepath.Join(dir, "a.yaml")); err == nil || !strings.Contains(err.Error(), ".fahis.yaml") {
+	if _, err := ParseFile(filepath.Join(dir, "a.yaml"), ""); err == nil || !strings.Contains(err.Error(), ".fahis.yaml") {
 		t.Fatalf("extension: %v", err)
 	}
 	p := filepath.Join(dir, "a.fahis.yml")
 	if err := os.WriteFile(p, fixture(t, "valid_minimal"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(p); err != nil {
+	if _, err := ParseFile(p, ""); err != nil {
 		t.Fatal(err)
 	}
 	big := filepath.Join(dir, "big.fahis.yaml")
 	if err := os.WriteFile(big, []byte(strings.Repeat("#", MaxBytes+10)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(big); err == nil || !strings.Contains(err.Error(), "exceeds") {
+	if _, err := ParseFile(big, ""); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("oversize: %v", err)
 	}
-	if _, err := ParseFile(dir + "/dir.fahis.yaml"); err == nil {
+	if _, err := ParseFile(dir+"/dir.fahis.yaml", ""); err == nil {
 		t.Fatal("missing file")
 	}
 	bad := filepath.Join(dir, "bad.fahis.yaml")
 	if err := os.WriteFile(bad, []byte("name: \xff\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(bad); err == nil || !strings.Contains(err.Error(), "UTF-8") {
+	if _, err := ParseFile(bad, ""); err == nil || !strings.Contains(err.Error(), "UTF-8") {
 		t.Fatalf("utf8: %v", err)
 	}
 }

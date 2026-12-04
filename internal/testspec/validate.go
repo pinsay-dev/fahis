@@ -40,9 +40,22 @@ func (t *Test) Validate(strict bool) []Issue {
 	return issues
 }
 
-func (t *Test) hasRequiredAssertion(p driver.Platform) bool {
-	for _, s := range t.Steps {
-		if s.Action.Op == action.OpAssert && !s.Optional && s.appliesTo(p) {
+func (t *Test) hasRequiredAssertion(p driver.Platform) bool { return countsAssertion(t.Steps, p) }
+
+// countsAssertion reports whether list holds a required assert that runs on p and always runs: at the top
+// level or inside run_flow blocks without when (recursively). Asserts inside a when block or a repeat do not
+// count.
+func countsAssertion(list []Step, p driver.Platform) bool {
+	for _, s := range list {
+		if !s.appliesTo(p) {
+			continue
+		}
+		switch {
+		case s.Block != nil:
+			if s.Block.Kind == BlockRunFlow && s.Block.When == nil && countsAssertion(s.Block.Steps, p) {
+				return true
+			}
+		case s.Action.Op == action.OpAssert && !s.Optional:
 			return true
 		}
 	}

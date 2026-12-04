@@ -44,7 +44,7 @@ func t304Test(t *testing.T, steps string) (string, *Test, error) {
 	if err := os.WriteFile(path, []byte(t304Head+steps), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	test, err := ParseFile(path)
+	test, err := ParseFile(path, "")
 	return dir, test, err
 }
 
@@ -129,7 +129,7 @@ func TestAddMediaConfinement(t *testing.T) {
 	if err := os.WriteFile(path, []byte(t304Head+"  - id: media\n    add_media:\n      files: [link/x.jpg]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(path); errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "media") {
+	if _, err := ParseFile(path, ""); errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "media") {
 		t.Fatalf("symlink out: %v", err)
 	}
 }

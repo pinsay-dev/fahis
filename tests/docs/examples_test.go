@@ -77,7 +77,7 @@ func TestYAMLExamplesValidate(t *testing.T) {
 			if err := os.WriteFile(file, []byte(b.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			test, err := testspec.ParseFile(file)
+			test, err := testspec.ParseFile(file, "")
 			if err != nil {
 				t.Errorf("%s:%d: yaml fahis block does not parse: %v", path, b.line, err)
 				continue
@@ -194,7 +194,7 @@ func TestMarkedExamplesMatchAndValidate(t *testing.T) {
 		if err := os.WriteFile(path, []byte(blocks[0]), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		test, err := testspec.ParseFile(path)
+		test, err := testspec.ParseFile(path, "")
 		if err != nil {
 			t.Errorf("example %q does not parse: %v", name, err)
 			continue

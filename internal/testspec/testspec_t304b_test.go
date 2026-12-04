@@ -22,7 +22,7 @@ func t304bFile(t *testing.T, vars, steps string) (*Test, error) {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return ParseFile(path)
+	return ParseFile(path, "")
 }
 
 func TestVariablesInURLAppIDFiles(t *testing.T) {
