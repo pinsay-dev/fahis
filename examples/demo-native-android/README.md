@@ -51,6 +51,7 @@ adb -s emulator-5554 shell am start -n dev.pinsay.fahis.demo.nativeapp/.MainActi
 | `mixed` | `MainActivity` | `TextView` | النص المختلط (`رقم الطلب: ORD-2026-42`) |
 | `delay_start` | `MainActivity` | `Button` | زر بدء التأخير (2000 مللي ثانية) |
 | `delayed` | `MainActivity` | `TextView` | يعرض "جاهز" / "Ready" بعد انتهاء التأخير |
+| `launch_args` | `MainActivity` | `TextView` | إضافات التشغيل `fahis_text` و`fahis_count` و`fahis_big` و`fahis.flag` و`fahis_token` (تظهر فقط عند التشغيل بإحداها؛ والرمز السري يظهر فقط كـ `set` أو `none`) |
 | `open_list` | `MainActivity` | `Button` | يفتح شاشة القائمة (`ListActivity`) |
 | `open_web` | `MainActivity` | `Button` | يفتح شاشة الويب (`WebActivity`) |
 | `items` | `ListActivity` | `ListView` | قائمة من 200 صف |

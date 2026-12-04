@@ -124,6 +124,7 @@ func TestParityAndroid(t *testing.T) {
 	cfg.ArtifactsDir = filepath.Join(project, ".fahis", "artifacts")
 	cfg.Targets = map[string]config.Target{"demo": {Platform: "android", Device: serial, App: nativeDemoPkg}}
 	cfg.AllowedApps = []string{nativeDemoPkg}
+	cfg.AllowedSecretEnv = []string{"FAHIS_E2E_LAUNCH_TOKEN"}
 
 	run := func(t *testing.T, file string) runner.TestResult {
 		t.Helper()
@@ -179,6 +180,30 @@ func TestParityAndroid(t *testing.T) {
 	})
 
 	t.Run("actions", func(t *testing.T) { mustPass(t, "actions.fahis.yaml") })
+
+	// launch with arguments (T424): intent extras of every kind reach a fresh launcher activity, and the secret
+	// argument's value is in no file the run wrote.
+	t.Run("launch-arguments", func(t *testing.T) {
+		const token = "s3cr3t-launch-T424"
+		t.Setenv("FAHIS_E2E_LAUNCH_TOKEN", token)
+		mustPass(t, "launch-args.fahis.yaml")
+		err := filepath.WalkDir(project, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if strings.Contains(string(data), token) {
+				t.Errorf("%s holds the secret launch argument", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
 
 	t.Run("flow", func(t *testing.T) {
 		tr := mustPass(t, "flow.fahis.yaml")
