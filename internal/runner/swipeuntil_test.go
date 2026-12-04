@@ -144,6 +144,30 @@ func TestSwipeUntilEndOfContent(t *testing.T) {
 	}
 }
 
+// withIndicator adds a system scroll indicator whose bounds change with every swipe (iOS moves it with the content
+// and keeps moving it after the content has stopped); system is whether the driver marks it as one.
+func withIndicator(feed func(k int) []*driver.RawNode, system bool) func(k int) []*driver.RawNode {
+	return func(k int) []*driver.RawNode {
+		ind := rawView("", "0%", driver.Bounds{0, 60 + k, 30, 800})
+		ind.ScrollIndicator, ind.Clickable = system, false
+		return append(feed(k), ind)
+	}
+}
+
+func TestSwipeUntilEndIgnoresScrollIndicators(t *testing.T) {
+	op := newScrollOpener(withIndicator(movingFeed(2, -1), true))
+	sr := runSwipe(t, op, swipeStep("{selector: {resourceId: goal}}", "      maxSwipes: 8\n"))
+	if sr.Status != StepFailed || !contains(sr.Message, "reached the end after 3 swipes") || sr.Iterations != 3 {
+		t.Fatalf("step = %+v", sr)
+	}
+	// The same screen with an indicator the driver does not mark never settles: it runs to the swipe limit.
+	op = newScrollOpener(withIndicator(movingFeed(2, -1), false))
+	sr = runSwipe(t, op, swipeStep("{selector: {resourceId: goal}}", "      maxSwipes: 8\n"))
+	if sr.Status != StepFailed || sr.Iterations != 8 || !contains(sr.Message, "not visible after 8 swipes") {
+		t.Fatalf("unmarked indicator: step = %+v", sr)
+	}
+}
+
 func TestSwipeUntilMaxSwipes(t *testing.T) {
 	op := newScrollOpener(movingFeed(100, -1))
 	sr := runSwipe(t, op, swipeStep("{selector: {text: {value: Goalx}}}", "      maxSwipes: 4\n"))

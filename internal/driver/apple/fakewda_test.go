@@ -34,7 +34,11 @@ type fakeWDA struct {
 	override func(w http.ResponseWriter, r *http.Request) bool
 
 	sourceXML string
-	png       []byte
+	// activeBundle answers GET /wda/activeAppInfo ("" = the route is unknown); frontXML answers the session-less
+	// GET /source (a request with the session prefix always gets sourceXML or errName).
+	activeBundle string
+	frontXML     string
+	png          []byte
 }
 
 const fakeSession = "sess-1"
@@ -101,6 +105,10 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
+	case p == "/source" && f.frontXML != "":
+		value(f.frontXML)
+	case key == "GET /wda/activeAppInfo" && f.activeBundle != "":
+		value(map[string]any{"pid": 1, "bundleId": f.activeBundle, "name": "x", "processArguments": map[string]any{}})
 	case key == "GET /status":
 		value(map[string]any{"ready": true, "message": "WDA is ready", "build": map[string]any{"version": "16.16.0"}})
 	case key == "POST /session":

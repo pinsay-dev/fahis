@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/text/unicode/runenames"
 
+	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
@@ -42,7 +43,7 @@ func firstForbidden(expected, s string) (int, rune, bool) {
 
 // evalDigits checks every element of the scope (all elements, or the unique selector subject and its
 // descendants via ParentIndex) whose Package is "" or allowed by opts.AllowsApp, skipping sensitive elements and
-// elements whose text or name matches any Except item. An element offends when its full text or full name
+// system scroll indicators, and elements whose text or name matches any Except item. An element offends when its full text or full name
 // contains a forbidden digit.
 func evalDigits(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error) {
 	c := Check{Kind: KindDigits, SnapshotID: snap.SnapshotID}
@@ -80,7 +81,7 @@ func evalDigits(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, erro
 	c.Count = 0
 	var lines []string
 	for i, el := range els {
-		if !scoped[i] || el.Sensitive || (el.Package != "" && opts.AllowsApp != nil && !opts.AllowsApp(el.Package)) {
+		if !scoped[i] || el.Sensitive || distiller.IsScrollIndicator(el) || (el.Package != "" && opts.AllowsApp != nil && !opts.AllowsApp(el.Package)) {
 			continue
 		}
 		text, name := first(el.FullText, el.Text), first(el.FullName, el.Name)

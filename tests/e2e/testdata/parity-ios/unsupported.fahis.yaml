@@ -24,3 +24,8 @@ steps:
   - id: never-reached
     assert:
       predicate: {kind: exists, selector: {accessibilityId: open_parity}}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

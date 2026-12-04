@@ -28,6 +28,9 @@ func TestDigits(t *testing.T) {
 	sys.Package = "com.android.systemui"
 	app := func(e distiller.Element) distiller.Element { e.Package = "dev.app"; return e }
 	onlyApp := func(pkg string) bool { return pkg == "dev.app" }
+	// iOS: an Adjustable "Other" inside the scroll view, labelled "Vertical scroll bar, 3 pages", value "0%".
+	scrollBar := digitsEl("scroll", "0%")
+	scrollBar.Name, scrollBar.ScrollIndicator = "Vertical scroll bar, 3 pages", true
 	secret := digitsEl("pin", "1234")
 	secret.Sensitive = true
 
@@ -53,6 +56,9 @@ func TestDigits(t *testing.T) {
 			opts: Options{AllowsApp: onlyApp}, wantOK: true},
 		{name: "system ui counted with nil AllowsApp", els: []distiller.Element{sys}, pred: digitsPred(t, "arabic_indic", nil),
 			wantReason: "mismatch", wantCount: 1, detail: []string{"clock"}},
+		{name: "scroll indicator ignored", els: []distiller.Element{scrollBar, digitsEl("a", "٣")}, pred: digitsPred(t, "arabic_indic", nil), wantOK: true},
+		{name: "scroll indicator ignored, real digit still flagged", els: []distiller.Element{scrollBar, digitsEl("a", "الخطوة 1")},
+			pred: digitsPred(t, "arabic_indic", nil), wantReason: "mismatch", wantCount: 1, detail: []string{"a "}, noDetail: []string{"scroll"}},
 		{name: "except regex", els: []distiller.Element{digitsEl("a", "CC BY 4.0")},
 			pred: digitsPred(t, "arabic_indic", func(p *Predicate) { p.Except = []selector.TextMatch{*selector.RegexText(`CC BY 4\.0`, "")} }), wantOK: true},
 		{name: "except contains", els: []distiller.Element{digitsEl("a", "الإصدار 1.2")},

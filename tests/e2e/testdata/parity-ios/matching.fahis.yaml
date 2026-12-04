@@ -85,3 +85,8 @@ steps:
         selector: {accessibilityId: ar_step}
         expected: "الخطوة ١ من ٣"
         match: exact
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

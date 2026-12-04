@@ -110,3 +110,8 @@ steps:
         selector: {accessibilityId: counter}
         expected: "${before}"
         negate: true
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

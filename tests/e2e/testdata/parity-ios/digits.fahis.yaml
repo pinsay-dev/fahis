@@ -35,7 +35,8 @@ steps:
       predicate:
         kind: digits
         expected: arabic_indic
-        # iOS reports the scroll bars as elements whose value is a Latin-digit percentage ("0%"): the system's own
-        # text, not the app's.
-        except:
-          - regex: "[0-9]+%"
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

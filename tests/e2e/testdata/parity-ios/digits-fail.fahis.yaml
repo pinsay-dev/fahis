@@ -41,3 +41,8 @@ steps:
         kind: digits
         expected: arabic_indic
         selector: {accessibilityId: version_text}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

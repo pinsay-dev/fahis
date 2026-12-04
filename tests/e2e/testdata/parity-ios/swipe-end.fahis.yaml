@@ -42,3 +42,8 @@ steps:
   - id: never-reached
     assert:
       predicate: {kind: exists, selector: {accessibilityId: chip_01}}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

@@ -158,10 +158,14 @@ func indexByKey(els []distiller.Element, key string) int {
 	return -1
 }
 
-// digest is a hash of every element's key and bounds, in order: equal digests mean the screen did not move.
+// digest is a hash of every element's key and bounds (system scroll indicators excepted: they change with every
+// swipe), in order: equal digests mean the screen did not move.
 func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 	h := sha256.New()
 	for _, el := range snap.Elements {
+		if distiller.IsScrollIndicator(el) {
+			continue
+		}
 		fmt.Fprintf(h, "%s|%d,%d,%d,%d\n", el.Key, el.Bounds[0], el.Bounds[1], el.Bounds[2], el.Bounds[3])
 	}
 	var out [sha256.Size]byte

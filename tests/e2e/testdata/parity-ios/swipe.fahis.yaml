@@ -57,3 +57,8 @@ steps:
       predicate:
         kind: visible
         selector: {accessibilityId: row_end}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

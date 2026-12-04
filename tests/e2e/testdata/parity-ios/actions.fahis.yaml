@@ -117,6 +117,14 @@ steps:
     skipIfAbsent: true
     absentTimeoutMs: 1500
 
+  - id: scroll-to-count
+    swipe:
+      direction: up
+      target:
+        selector: {accessibilityId: parity_scroll}
+      until:
+        selector: {accessibilityId: media_count}
+
   - id: count-before
     tap:
       target:
@@ -146,3 +154,8 @@ steps:
         expected: "${before}"
         match: exact
         negate: true
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

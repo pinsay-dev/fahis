@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -596,8 +597,9 @@ func TestPressKeys(t *testing.T) {
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: "HOME"}); err != nil {
 		t.Fatal(err)
 	}
-	if r := f.last(); r.Path != "/wda/homescreen" || r.Method != "POST" {
-		t.Fatalf("ios HOME request = %+v", r)
+	if r := f.requests(); len(r) < 2 || r[len(r)-2].Path != "/wda/homescreen" || r[len(r)-2].Method != "POST" ||
+		r[len(r)-1].Path != "/wda/activeAppInfo" {
+		t.Fatalf("ios HOME requests = %+v", r)
 	}
 	n := len(f.requests())
 	for _, key := range []string{"UP", "SELECT", "BACK", "SEARCH", ""} {
@@ -1009,5 +1011,130 @@ func TestPartlyOffscreenElementMatchesItsHandle(t *testing.T) {
 	}
 	if countPaths(f, "/e3/click") != 1 {
 		t.Fatal("no click")
+	}
+}
+
+const springboardXML = `<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Home screen" label="Home screen" enabled="true" visible="true" x="0" y="0" width="393" height="852">
+<XCUIElementTypeIcon type="XCUIElementTypeIcon" name="Safari" label="Safari" enabled="true" visible="true" x="10" y="100" width="60" height="60"/>
+</XCUIElementTypeApplication>`
+
+// sessionSourceError makes only the session's own GET /source answer with the W3C error name.
+func (f *fakeWDA) sessionSourceError(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/session/"+fakeSession+"/source" {
+			return false
+		}
+		writeJSON(w, 400, map[string]any{"value": map[string]any{"error": name, "message": "x", "stacktrace": ""}})
+		return true
+	}
+}
+
+func sourcePaths(f *fakeWDA) []string {
+	var out []string
+	for _, r := range f.requests() {
+		if strings.HasSuffix(r.Path, "/source") || strings.HasSuffix(r.Path, "/activeAppInfo") {
+			out = append(out, r.Method+" "+strings.TrimPrefix(r.Path, "/session/"+fakeSession))
+		}
+	}
+	return out
+}
+
+func TestObserveFrontApp(t *testing.T) {
+	t.Run("own app in front reads the session source", func(t *testing.T) {
+		d, f, _ := newTestDriver(t, driver.IOS, nil)
+		f.sourceXML, f.frontXML, f.activeBundle = sampleXML, springboardXML, "dev.pinsay.fahis.demo"
+		obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+		if err != nil || obs.AppID != "dev.pinsay.fahis.demo" || obs.NodeCount != 3 {
+			t.Fatalf("obs = %+v, %v", obs, err)
+		}
+	})
+	t.Run("another app in front reads the front tree and names it", func(t *testing.T) {
+		d, f, _ := newTestDriver(t, driver.IOS, nil)
+		f.sourceXML, f.frontXML, f.activeBundle = sampleXML, springboardXML, "com.apple.springboard"
+		f.sessionSourceError("unknown error") // the session's app is gone: its source must not be asked at all
+		obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+		if err != nil || obs.AppID != "com.apple.springboard" || obs.Window != "com.apple.springboard" || obs.NodeCount != 2 {
+			t.Fatalf("obs = %+v, %v", obs, err)
+		}
+		if got := strings.Join(sourcePaths(f), ","); got != "GET /wda/activeAppInfo,GET /source" {
+			t.Fatalf("requests = %s", got)
+		}
+	})
+	for _, name := range []string{"stale element reference", "unknown error"} {
+		t.Run("session source "+name+" falls back to the front tree", func(t *testing.T) {
+			d, f, _ := newTestDriver(t, driver.IOS, nil)
+			f.frontXML, f.activeBundle = springboardXML, "dev.pinsay.fahis.demo"
+			f.sessionSourceError(name)
+			obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+			if err != nil || obs.AppID != "dev.pinsay.fahis.demo" || obs.NodeCount != 2 {
+				t.Fatalf("obs = %+v, %v", obs, err)
+			}
+		})
+	}
+	t.Run("other source errors keep today's behaviour", func(t *testing.T) {
+		d, f, _ := newTestDriver(t, driver.IOS, nil)
+		f.frontXML, f.activeBundle = springboardXML, "dev.pinsay.fahis.demo"
+		f.sessionSourceError("invalid session id")
+		if _, err := d.Observe(t.Context(), driver.ObserveOptions{}); errcode.CodeOf(err) != errcode.SessionNotFound {
+			t.Fatalf("err = %v, want SESSION_NOT_FOUND", err)
+		}
+	})
+	t.Run("activeAppInfo failing falls back to the session source", func(t *testing.T) {
+		d, f, _ := newTestDriver(t, driver.IOS, nil)
+		f.sourceXML, f.frontXML = sampleXML, springboardXML // activeBundle "" = unknown route
+		obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+		if err != nil || obs.AppID != "dev.pinsay.fahis.demo" || obs.NodeCount != 3 {
+			t.Fatalf("obs = %+v, %v", obs, err)
+		}
+	})
+}
+
+func TestParseSourceMarksScrollIndicators(t *testing.T) {
+	const xml = `<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Demo" enabled="true" visible="true" x="0" y="0" width="393" height="852">
+<XCUIElementTypeScrollView type="XCUIElementTypeScrollView" name="sv" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" value="0%" name="شريط التمرير العمودي" label="شريط التمرير العمودي" enabled="true" visible="true" accessible="false" x="-24" y="62" width="30" height="750" traits="Adjustable"/>
+<XCUIElementTypeOther type="XCUIElementTypeOther" value="5" name="stepper" label="stepper" enabled="true" visible="true" accessible="true" x="0" y="0" width="30" height="30" traits="Adjustable"/>
+</XCUIElementTypeScrollView>
+<XCUIElementTypeOther type="XCUIElementTypeOther" value="1%" name="loose" label="loose" enabled="true" visible="true" accessible="false" x="0" y="0" width="30" height="30" traits="Adjustable"/>
+</XCUIElementTypeApplication>`
+	root, _, err := ParseSource([]byte(xml), SourceOptions{Scale: 1, Platform: driver.IOS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv := root.Children[0]
+	if !sv.Children[0].ScrollIndicator {
+		t.Error("the Adjustable Other inside a scroll view is not marked")
+	}
+	if sv.Children[1].ScrollIndicator {
+		t.Error("an accessible Adjustable element (the app's own) is marked")
+	}
+	if root.Children[1].ScrollIndicator || sv.ScrollIndicator {
+		t.Error("an Adjustable Other outside a scroll view, or the scroll view, is marked")
+	}
+}
+
+func TestHomeWaitsUntilTheAppHasLeft(t *testing.T) {
+	d, f, _ := newTestDriver(t, driver.IOS, nil)
+	var asked atomic.Int32
+	f.mu.Lock()
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/wda/activeAppInfo" {
+			return false
+		}
+		bundle := "dev.pinsay.fahis.demo" // the first two answers still name the app, as WDA does right after home
+		if asked.Add(1) > 2 {
+			bundle = "com.apple.springboard"
+		}
+		writeJSON(w, 200, map[string]any{"value": map[string]any{"bundleId": bundle}})
+		return true
+	}
+	f.mu.Unlock()
+	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: "HOME"}); err != nil {
+		t.Fatal(err)
+	}
+	if asked.Load() != 3 {
+		t.Fatalf("asked which app is in front %d times, want 3", asked.Load())
 	}
 }
