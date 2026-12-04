@@ -172,6 +172,21 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 		}
 		a.Text = &v
 	}
+	if a.URL != "" {
+		if err := mapOne(&a.URL, f); err != nil {
+			return err
+		}
+	}
+	if a.AppID != "" && a.AppID != appRef {
+		if err := mapOne(&a.AppID, f); err != nil {
+			return err
+		}
+	}
+	for i := range a.Files {
+		if err := mapOne(&a.Files[i], f); err != nil {
+			return err
+		}
+	}
 	for _, sel := range selectorsOf(a) {
 		for _, at := range atomsOf(sel) {
 			for _, s := range []*string{&at.ResourceID, &at.AccessibilityID, &at.ResourceIDRegex, &at.AccessibilityIDRegex} {
@@ -256,6 +271,7 @@ func atomsOf(s *selector.Selector) []*selector.Atom {
 
 // cloneAction copies every part of a that mapStrings or the match default may modify.
 func cloneAction(a action.Action) action.Action {
+	a.Files = slices.Clone(a.Files)
 	if a.Target != nil {
 		t := *a.Target
 		if t.Selector != nil {

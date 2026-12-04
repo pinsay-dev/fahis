@@ -22,6 +22,7 @@ var wantStatus = map[string]testspec.Status{
 	"failed_mutation": testspec.StatusDraft, "failed_lookup": testspec.StatusValidated,
 	"no_assertion": testspec.StatusDraft, "arabic_rtl": testspec.StatusValidated,
 	"no_unique_selector": testspec.StatusDraft, "repeated_waits": testspec.StatusValidated,
+	"new_ops": testspec.StatusDraft,
 }
 
 func fixture(t *testing.T, name string) []Entry {
