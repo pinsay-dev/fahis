@@ -24,9 +24,9 @@ title: مصفوفة الدعم
 | هاتف Android (فعلي) | كل الواجهات | غير مؤهّل على العتاد الفعلي | لا يوجد | يتطلب اجتياز اختبارات العتاد الفعلي قبل إعلان الاستقرار |
 | Android TV (محاكي) | أصلي، DPAD والتركيز | مؤهَّل (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | صورة التلفاز API 34 (`fahis-tv-34`)؛ شُغّل في 2026-12-03 ولم يُعَد على الالتزام الأخير ([Android TV](android-tv.md)) |
 | Android TV (فعلي) | كل الواجهات | غير مؤهّل على العتاد الفعلي | لا يوجد | يتطلب التأهيل على تلفاز Android TV فعلي |
-| iOS (محاكي) | أصلي | مؤهَّل (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | على مستوى المشغّل: لم يُربط `fahis run` والعمّال بمشغّل Apple بعد ([إعداد Apple](apple-setup.md)) |
+| iOS (محاكي) | أصلي | مؤهَّل (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | `fahis run` وإعادة التشغيل وجلسات MCP على محاكيات `fahis-*` (macOS فقط)؛ جهّزها مرة واحدة بـ `fahis doctor --fix --platform ios` ([إعداد Apple](apple-setup.md)) |
 | iOS (iPhone فعلي) | كل الواجهات | غير مؤهّل على العتاد الفعلي | لا يوجد | يتطلب التوقيع و`iproxy` واختبارات الجهاز الفعلي |
-| tvOS (محاكي) | أصلي، التركيز والمفاتيح | مؤهَّل (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | على مستوى المشغّل كما في iOS؛ نجح التركيز وSELECT وBACK على محاكي tvOS 27.2 |
+| tvOS (محاكي) | أصلي، التركيز والمفاتيح | مؤهَّل (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | على مستوى المشغّل: لم يُربط `fahis run` وMCP بأهداف tvOS بعد؛ نجح التركيز وSELECT وBACK على محاكي tvOS 27.2 |
 | tvOS (Apple TV فعلي) | كل الواجهات | غير مؤهّل على العتاد الفعلي | لا يوجد | يتطلب مسار شبكة تطوير مؤهّل واختبارات العتاد |
 | Samsung Tizen | مشغّل تطبيقات الويب في Chrome | مؤهَّل (Chrome بلا واجهة) | [ويب التلفاز بلا واجهة](../../qualification/tv-web-headless.md) | المشغّل على `examples/demo-web` فقط؛ لم يُشغَّل أي تلفاز ([توافق التلفاز](tv-compatibility.md)) |
 | Samsung Tizen (تلفاز فعلي) | كل الواجهات | غير مؤهّل على العتاد الفعلي | لا يوجد | Tizen Studio CLI مثبّت على المضيف؛ لم يُجرَّب على تلفاز |

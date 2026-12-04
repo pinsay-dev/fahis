@@ -26,9 +26,9 @@ Levels:
 | Android phone (physical) | All surfaces | unqualified on hardware | none | Requires the physical hardware suite before any stable claim |
 | Android TV (emulator) | Native, DPAD and focus | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | API 34 TV image (`fahis-tv-34`); run on 2026-12-03, not re-run on the final commit ([Android TV](android-tv.md)) |
 | Android TV (physical) | All surfaces | unqualified on hardware | none | Requires physical Android TV qualification |
-| iOS (simulator) | Native | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | Driver level: `fahis run` and workers are not yet wired to the Apple driver ([Apple Setup](apple-setup.md)) |
+| iOS (simulator) | Native | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | `fahis run`, replay and MCP sessions on `fahis-*` simulators (macOS only); prepare once with `fahis doctor --fix --platform ios` ([Apple Setup](apple-setup.md)) |
 | iOS (physical iPhone) | All surfaces | unqualified on hardware | none | Requires signing, `iproxy` and a physical device suite |
-| tvOS (simulator) | Native, focus and keys | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | Driver level, as for iOS; focus, SELECT and BACK passed on the tvOS 27.2 simulator |
+| tvOS (simulator) | Native, focus and keys | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | Driver level: `fahis run` and MCP are not yet wired for tvOS targets; focus, SELECT and BACK passed on the tvOS 27.2 simulator |
 | tvOS (physical Apple TV) | All surfaces | unqualified on hardware | none | Requires a qualified development-network route and a hardware suite |
 | Samsung Tizen | Web app driver in Chrome | qualified (headless Chrome) | [TV web, headless](../../qualification/tv-web-headless.md) | Driver against `examples/demo-web` only; no television was driven ([TV Compatibility](tv-compatibility.md)) |
 | Samsung Tizen (physical TV) | All surfaces | unqualified on hardware | none | Host-installed Tizen Studio CLI; not run on a television |

@@ -28,7 +28,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | Command | Status | Key Flags |
 |---|---|---|
 | `fahis init [DIR]` | Available | `--platform`, `--agents`, `--force` |
-| `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
+| `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
 | `fahis devices` | Available | `--platform`, `--all`, `--worker NAME` ([Remote Workers](workers.md)) |
 | `fahis device start NAME` | Available | `--platform` (required), `--headed`, `--timeout` (`--worker`: Not in this version) |
 | `fahis device stop ID` | Available | `--force` (stop an emulator Fahis did not start) (`--worker`: Not in this version) |
@@ -50,6 +50,8 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis completion SHELL` | Available | `bash`, `zsh`, `fish`, `powershell` |
 
 `fahis validate` and `fahis run` search directory arguments recursively for `*.fahis.yaml` and `*.fahis.yml`.
+
+On macOS, `--platform ios` also covers iOS simulators: `fahis devices` lists the available simulators (including ones Fahis does not own, which it never changes), `fahis device start NAME` creates and boots a simulator whose name starts with `fahis-`, `fahis app install PATH` takes a `.app` directory for an `ios` target, and `fahis app launch` and `fahis app stop` act on the target's booted simulator. See [Apple Setup](apple-setup.md).
 
 ## Exit Codes
 

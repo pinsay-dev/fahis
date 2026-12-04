@@ -28,7 +28,7 @@ title: مرجع سطر الأوامر CLI
 | الأمر | الحالة | أبرز الخيارات |
 |---|---|---|
 | `fahis init [DIR]` | متاح | `--platform`, `--agents`, `--force` |
-| `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
+| `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
 | `fahis devices` | متاح | `--platform`, `--all`، و`--worker NAME` ([العمّال عن بُعد](workers.md)) |
 | `fahis device start NAME` | متاح | `--platform` (مطلوب), `--headed`, `--timeout` (`--worker`: غير متوفر في هذا الإصدار) |
 | `fahis device stop ID` | متاح | `--force` (إيقاف محاكٍ لم يشغّله فاحِص) (`--worker`: غير متوفر في هذا الإصدار) |
@@ -50,6 +50,8 @@ title: مرجع سطر الأوامر CLI
 | `fahis completion SHELL` | متاح | `bash`, `zsh`, `fish`, `powershell` |
 
 يبحث `fahis validate` و`fahis run` بشكل تكراري في المجلدات الممرَّرة عن `*.fahis.yaml` و`*.fahis.yml`.
+
+على macOS يعمل `--platform ios` أيضاً مع محاكيات iOS: يعرض `fahis devices` المحاكيات المتاحة (بما فيها ما لا يملكه فاحِص، ولا يغيّره أبداً)، وينشئ `fahis device start NAME` محاكياً ويشغّله باسم يبدأ بـ `fahis-`، ويقبل `fahis app install PATH` مجلد `.app` لهدف `ios`، ويعمل `fahis app launch` و`fahis app stop` على المحاكي المشغَّل للهدف. انظر [إعداد Apple](apple-setup.md).
 
 ## رموز الخروج
 
