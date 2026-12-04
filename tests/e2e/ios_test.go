@@ -97,7 +97,8 @@ func iosBuildIfMissing(ctx context.Context, t *testing.T, app, dir string, name 
 	t.Logf("built %s in %s", app, time.Since(start).Round(time.Second))
 }
 
-// wdaReady reports whether cache holds the locked WebDriverAgent source, verified, with its iOS build.
+// wdaReady reports whether the cache root (<FAHIS_HOME>/cache, holding wda/<version>) has the locked WebDriverAgent
+// source, verified, with its iOS build.
 func wdaReady(cache string) bool {
 	if _, err := apple.VerifiedWDASource(cache, apple.WDASource); err != nil {
 		return false
@@ -107,9 +108,18 @@ func wdaReady(cache string) bool {
 }
 
 func TestWDAReady(t *testing.T) {
-	ver := filepath.Join("wda", apple.WDASource.Version)
-	write := func(root, rel, body string) {
-		p := filepath.Join(root, rel)
+	ver := apple.WDASource.Version
+	// cacheRoot builds the layout newIOSEnv uses: a cache root whose wda entry is a symlink to a separate WDA cache dir.
+	// Files are written through the symlink, at <wda cache>/<rel>; wdaReady gets the cache root.
+	cacheRoot := func() string {
+		wda, cache := t.TempDir(), t.TempDir()
+		if err := os.Symlink(wda, filepath.Join(cache, "wda")); err != nil {
+			t.Fatal(err)
+		}
+		return cache
+	}
+	write := func(cache, rel, body string) {
+		p := filepath.Join(cache, "wda", rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -119,22 +129,22 @@ func TestWDAReady(t *testing.T) {
 	}
 	xctestrun := filepath.Join(ver, "dd-ios", "Build", "Products", "WebDriverAgentRunner_iphonesimulator27.2-arm64.xctestrun")
 
-	partial := t.TempDir()
+	partial := cacheRoot()
 	write(partial, filepath.Join(ver, "dd-ios", "x"), "x")
 	if wdaReady(partial) {
 		t.Error("dd-ios without an xctestrun reported ready")
 	}
 
-	old := t.TempDir()
-	write(old, filepath.Join("wda", "0.0.0-old", "dd-ios", "Build", "Products", "WebDriverAgentRunner_iphonesimulator1.xctestrun"), "x")
-	write(old, filepath.Join("wda", "0.0.0-old", ".verified"), apple.WDASource.SHA256+"\n")
+	old := cacheRoot()
+	write(old, filepath.Join("0.0.0-old", "dd-ios", "Build", "Products", "WebDriverAgentRunner_iphonesimulator1.xctestrun"), "x")
+	write(old, filepath.Join("0.0.0-old", ".verified"), apple.WDASource.SHA256+"\n")
 	if wdaReady(old) {
 		t.Error("an old version dir reported ready")
 	}
 
-	ok := t.TempDir()
+	ok := cacheRoot()
 	write(ok, filepath.Join(ver, ".verified"), apple.WDASource.SHA256+"\n")
-	if err := os.MkdirAll(filepath.Join(ok, ver, "package", "WebDriverAgent.xcodeproj"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(ok, "wda", ver, "package", "WebDriverAgent.xcodeproj"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if wdaReady(ok) {
@@ -143,6 +153,10 @@ func TestWDAReady(t *testing.T) {
 	write(ok, xctestrun, "x")
 	if !wdaReady(ok) {
 		t.Error("verified source with an xctestrun reported not ready")
+	}
+	// The WDA cache dir itself (one level too deep) is not a cache root.
+	if wda, err := filepath.EvalSymlinks(filepath.Join(ok, "wda")); err != nil || wdaReady(wda) {
+		t.Errorf("the wda dir itself reported ready (%v)", err)
 	}
 }
 
@@ -179,7 +193,7 @@ func newIOSEnv(t *testing.T, bundle string) *iosEnv {
 	if err := os.Symlink(wdaCache, filepath.Join(home, "cache", "wda")); err != nil {
 		t.Fatalf("symlink wda cache: %v", err)
 	}
-	if !wdaReady(wdaCache) {
+	if !wdaReady(filepath.Join(home, "cache")) {
 		start := time.Now()
 		cmd := exec.CommandContext(ctx, "go", "run", "./cmd/fahis", "doctor", "--fix", "--platform", "ios", "--device", sim)
 		cmd.Dir = repoRoot(t)

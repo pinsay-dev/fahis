@@ -39,7 +39,10 @@ type pooledWDA struct {
 	proc WDAProcess // nil while the WDA is being started
 	home string
 	busy bool
-	gen  uint64 // from wdaPool.gen when the entry was created
+	// retiring: ShutdownApple ran while the entry was busy. The session that holds it stops the WDA when it
+	// releases it (whatever keep says), still under its device lease; until then acquire refuses the UDID.
+	retiring bool
+	gen      uint64 // from wdaPool.gen when the entry was created
 }
 
 type wdaPool struct {
@@ -152,6 +155,10 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStart
 	}
 	p.mu.Lock()
 	e := p.all[udid]
+	if e != nil && e.retiring {
+		p.mu.Unlock()
+		return nil, nil, errcode.New(errcode.DriverError, fmt.Sprintf("WebDriverAgent for simulator %s is shutting down", udid))
+	}
 	if e != nil && e.busy {
 		p.mu.Unlock()
 		return nil, nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("WDA for simulator %s is in use", udid))
@@ -181,10 +188,16 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStart
 			// Someone else stopped or replaced it: forget it without Stop.
 		case healthy(ctx, w):
 			p.mu.Lock()
+			retiring := p.all[udid] == e && e.retiring
 			retired := p.all[udid] != e || e.gen != gen || e.proc != w
+			home := e.home
 			p.mu.Unlock()
+			if retiring {
+				// ShutdownApple ran during the probe and left the WDA to us: we hold the device lease, so stop it.
+				serr := p.retire(udid, e, home, w)
+				return nil, nil, errors.Join(errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it was checked"), serr)
+			}
 			if retired {
-				// ShutdownApple took it during the probe and owns stopping it.
 				return nil, nil, errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it was checked")
 			}
 			return w, p.releaser(udid, e, w), nil
@@ -199,7 +212,12 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStart
 		}
 		p.mu.Lock()
 		e.proc, e.home = nil, home
+		retiring := e.retiring
 		p.mu.Unlock()
+		if retiring {
+			// Nothing of ours runs any more; ShutdownApple ran meanwhile, so start nothing.
+			return fail(errcode.New(errcode.DriverError, fmt.Sprintf("WebDriverAgent for simulator %s is shutting down", udid)))
+		}
 	}
 
 	path := wdaRecordPath(home, udid)
@@ -260,10 +278,10 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStart
 		}
 	}
 	p.mu.Lock()
-	if p.all[udid] != e {
-		// ShutdownApple ran while WDA was starting.
+	if p.all[udid] != e || e.retiring {
+		// ShutdownApple ran while WDA was starting; we still hold the device lease, so stop it here.
 		p.mu.Unlock()
-		serr := stopAndForget(home, udid, w)
+		serr := p.retire(udid, e, home, w)
 		return nil, nil, errors.Join(errcode.New(errcode.DriverError, "WebDriverAgent was shut down while it started"), serr)
 	}
 	e.proc, e.home = w, home
@@ -292,6 +310,13 @@ func (p *wdaPool) releaser(udid string, e *pooledWDA, w WDAProcess) func(keep bo
 		done = true
 		p.mu.Lock()
 		mine := p.all[udid] == e && e.proc == w
+		if mine && e.retiring {
+			// ShutdownApple left this WDA to its session: stop it whatever keep says. The session calls release
+			// before it releases the device lease, so the record check and removal run under the lease.
+			home := e.home
+			p.mu.Unlock()
+			return p.retire(udid, e, home, w)
+		}
 		if keep {
 			if mine {
 				e.busy = false
@@ -308,50 +333,66 @@ func (p *wdaPool) releaser(udid string, e *pooledWDA, w WDAProcess) func(keep bo
 	}
 }
 
-// shutdown stops what this process keeps. A busy WDA belongs to a session of ours that still holds the device
-// lease, so it is stopped directly. An idle one is stopped only under the device lease: when another process holds
-// the lease it has reclaimed (or will reclaim) the WDA, so the entry is forgotten without Stop and its record is
-// left alone.
+// retire stops w of the retiring (or retired) entry e and removes its record (kept when Stop fails), then deletes
+// e. Its caller holds the simulator's device lease.
+func (p *wdaPool) retire(udid string, e *pooledWDA, home string, w WDAProcess) error {
+	err := stopAndForget(home, udid, w)
+	p.mu.Lock()
+	if p.all[udid] == e {
+		delete(p.all, udid)
+	}
+	p.mu.Unlock()
+	if err != nil {
+		return fmt.Errorf("WDA for simulator %s: %w", udid, err)
+	}
+	return nil
+}
+
+// shutdown stops what this process keeps. A busy entry belongs to a session of ours that holds the device lease:
+// shutdown neither stops it nor touches its record, it only marks it retiring, and that session's release stops
+// it before the lease goes. An idle one is removed and stopped only under the device lease: when another process
+// holds the lease it has reclaimed (or will reclaim) the WDA, so the entry is forgotten without Stop and its record
+// is left alone.
 func (p *wdaPool) shutdown() error {
-	type running struct {
+	type idle struct {
 		udid, home string
 		proc       WDAProcess
-		busy       bool
 	}
-	var stop []running
+	var stop []idle
 	p.mu.Lock()
 	for udid, e := range p.all {
+		if e.busy {
+			e.retiring = true
+			continue
+		}
+		delete(p.all, udid)
 		if e.proc != nil {
-			stop = append(stop, running{udid, e.home, e.proc, e.busy})
+			stop = append(stop, idle{udid, e.home, e.proc})
 		}
 	}
-	p.all = map[string]*pooledWDA{}
 	p.mu.Unlock()
 	var errs []error
 	for _, r := range stop {
-		if !r.busy {
-			lease, err := session.LeaseStore{Dir: session.LeaseDir(r.home)}.Acquire(r.udid, "shutdown-"+strconv.Itoa(os.Getpid()))
-			if err != nil {
-				continue // another process holds the simulator
-			}
-			if recordIsOurs(r.home, r.udid, pgidOf(r.proc)) {
-				if err := stopAndForget(r.home, r.udid, r.proc); err != nil {
-					errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
-				}
-			}
-			if err := lease.Release(); err != nil {
-				errs = append(errs, err)
-			}
-			continue
+		lease, err := session.LeaseStore{Dir: session.LeaseDir(r.home)}.Acquire(r.udid, "shutdown-"+strconv.Itoa(os.Getpid()))
+		if err != nil {
+			continue // another process holds the simulator
 		}
-		if err := stopAndForget(r.home, r.udid, r.proc); err != nil {
-			errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
+		if recordIsOurs(r.home, r.udid, pgidOf(r.proc)) {
+			if err := stopAndForget(r.home, r.udid, r.proc); err != nil {
+				errs = append(errs, fmt.Errorf("WDA for simulator %s: %w", r.udid, err))
+			}
+		}
+		if err := lease.Release(); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// ShutdownApple stops every WebDriverAgent this process keeps and removes their records: busy ones always, idle ones
-// under the simulator's device lease (one another process holds is left to it). It is safe to call when none runs
-// and more than once; commands call it when they end.
+// ShutdownApple stops the idle WebDriverAgents this process keeps and removes their records, under each simulator's
+// device lease (an idle WDA whose lease another process holds is left to it). A busy WDA (a session of this process
+// still holds its device lease) is not stopped here and its record is not touched: it is marked retiring, and the
+// session stops it and removes its record when it closes, before it releases the lease; acquire refuses the UDID
+// meanwhile. If the process exits before that session closes, the record lets the next process reclaim the WDA.
+// It is safe to call when none runs and more than once; commands call it when they end.
 func ShutdownApple() error { return applePool.shutdown() }

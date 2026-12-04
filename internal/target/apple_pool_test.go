@@ -277,28 +277,33 @@ func TestShutdownAppleStopsAllAndRemovesRecords(t *testing.T) {
 	_, rel1 := mustAcquire(t, h, appleUDID)
 	_ = rel1(true) // idle
 	_, rel2 := mustAcquire(t, h, udid2)
-	// udid2 stays busy
+	// udid2 stays busy: shutdown leaves it to its session's release
 	if err := ShutdownApple(); err != nil {
 		t.Fatal(err)
 	}
-	for i, p := range h.procs {
-		if p.stopCount() != 1 {
-			t.Fatalf("proc %d stops = %d", i, p.stopCount())
-		}
+	if h.procs[0].stopCount() != 1 || h.procs[1].stopCount() != 0 {
+		t.Fatalf("stops = %d, %d; want 1, 0", h.procs[0].stopCount(), h.procs[1].stopCount())
 	}
-	for _, u := range []string{appleUDID, udid2} {
-		if _, err := os.Stat(wdaRecordPath(h.home, u)); !os.IsNotExist(err) {
-			t.Fatalf("record for %s still there: %v", u, err)
-		}
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("idle record still there: %v", err)
 	}
-	if err := ShutdownApple(); err != nil {
-		t.Fatal(err)
+	if _, err := readWDARecord(h.home, udid2); err != nil {
+		t.Fatalf("busy record touched: %v", err)
+	}
+	if err := ShutdownApple(); err != nil || h.procs[1].stopCount() != 0 {
+		t.Fatalf("second shutdown: %v, stops = %d", err, h.procs[1].stopCount())
 	}
 	if err := rel2(true); err != nil || len(applePool.all) != 0 {
 		t.Fatalf("release after shutdown: %v, pool = %v", err, applePool.all)
 	}
 	if h.procs[1].stopCount() != 1 {
 		t.Fatalf("stops after late release = %d", h.procs[1].stopCount())
+	}
+	if _, err := os.Stat(wdaRecordPath(h.home, udid2)); !os.IsNotExist(err) {
+		t.Fatalf("busy record still there after release: %v", err)
+	}
+	if err := ShutdownApple(); err != nil || h.procs[1].stopCount() != 1 {
+		t.Fatalf("third shutdown: %v, stops = %d", err, h.procs[1].stopCount())
 	}
 }
 
@@ -472,32 +477,275 @@ func TestPoolReleaseStopFailureKeepsRecord(t *testing.T) {
 
 func TestPoolShutdownStopFailureKeepsRecords(t *testing.T) {
 	h := newPoolHarness(t)
-	const udid2 = "BBBBBBBB-1111-2222-3333-444444444444"
 	_, rel1 := mustAcquire(t, h, appleUDID)
 	_ = rel1(true) // idle: stopped under the lease
-	_, rel2 := mustAcquire(t, h, udid2)
-	defer rel2(false) // busy
-	recs := map[string]wdaRecord{}
-	for i, u := range []string{appleUDID, udid2} {
-		recs[u], _ = readWDARecord(h.home, u)
-		h.procs[i].failStops(errStillAlive)
-	}
+	rec, _ := readWDARecord(h.home, appleUDID)
+	h.procs[0].failStops(errStillAlive)
 	err := h.pool.shutdown()
-	if !errors.Is(err, errStillAlive) || !strings.Contains(err.Error(), appleUDID) || !strings.Contains(err.Error(), udid2) {
+	if !errors.Is(err, errStillAlive) || !strings.Contains(err.Error(), appleUDID) {
 		t.Fatalf("shutdown err = %v", err)
 	}
-	for i, u := range []string{appleUDID, udid2} {
-		if h.procs[i].stopCount() != 1 {
-			t.Fatalf("proc %d stops = %d", i, h.procs[i].stopCount())
-		}
-		if got, err := readWDARecord(h.home, u); err != nil || got != recs[u] {
-			t.Fatalf("record %s = %+v, %v", u, got, err)
-		}
+	if h.procs[0].stopCount() != 1 {
+		t.Fatalf("stops = %d", h.procs[0].stopCount())
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != rec {
+		t.Fatalf("record = %+v, %v", got, err)
 	}
 	if len(h.pool.all) != 0 {
 		t.Fatalf("pool kept entries: %v", h.pool.all)
 	}
 	leaseFreeAt(t, h.home, appleUDID) // shutdown released the lease it took
+}
+
+// (a) A busy WDA is left to its session: shutdown neither stops it nor touches its record, and marks it retiring.
+// The session's release(true) then stops it once and removes the record; the pool ends empty.
+func TestPoolShutdownLeavesBusyWDAToItsSession(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	rec, _ := readWDARecord(h.home, appleUDID)
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if h.procs[0].stopCount() != 0 {
+		t.Fatalf("stops = %d, want 0", h.procs[0].stopCount())
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != rec {
+		t.Fatalf("record = %+v, %v; want %+v", got, err, rec)
+	}
+	if e := h.pool.all[appleUDID]; e == nil || !e.retiring || !e.busy {
+		t.Fatalf("entry = %+v, want busy and retiring", e)
+	}
+	if err := rel(true); err != nil {
+		t.Fatal(err)
+	}
+	if h.procs[0].stopCount() != 1 {
+		t.Fatalf("stops after release = %d, want 1", h.procs[0].stopCount())
+	}
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record still there: %v", err)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool = %v", h.pool.all)
+	}
+	if err := h.pool.shutdown(); err != nil || h.procs[0].stopCount() != 1 {
+		t.Fatalf("second shutdown: %v, stops = %d", err, h.procs[0].stopCount())
+	}
+	if err := rel(true); err != nil || h.procs[0].stopCount() != 1 {
+		t.Fatalf("second release: %v, stops = %d", err, h.procs[0].stopCount())
+	}
+}
+
+// (b) The retiring WDA's Stop fails on release: the record stays for the next acquire to reclaim and the error is
+// returned.
+func TestPoolRetiringReleaseStopFailureKeepsRecord(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	rec, _ := readWDARecord(h.home, appleUDID)
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	h.procs[0].failStops(errStillAlive)
+	err := rel(true)
+	if !errors.Is(err, errStillAlive) || !strings.Contains(err.Error(), appleUDID) {
+		t.Fatalf("release err = %v", err)
+	}
+	if got, err := readWDARecord(h.home, appleUDID); err != nil || got != rec {
+		t.Fatalf("record = %+v, %v; want %+v", got, err, rec)
+	}
+	if len(h.pool.all) != 0 {
+		t.Fatalf("pool = %v", h.pool.all)
+	}
+	_, rel2 := mustAcquire(t, h, appleUDID)
+	defer rel2(false)
+	if len(h.reclaimed) != 1 || h.reclaimed[0] != rec {
+		t.Fatalf("reclaimed = %+v, want %+v", h.reclaimed, rec)
+	}
+}
+
+// (d) While a WDA is retiring, acquire refuses its UDID.
+func TestPoolAcquireRetiringRefused(t *testing.T) {
+	h := newPoolHarness(t)
+	_, rel := mustAcquire(t, h, appleUDID)
+	defer rel(true)
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := h.acquire(appleUDID)
+	wantCode(t, err, errcode.DriverError)
+	if want := "WebDriverAgent for simulator " + appleUDID + " is shutting down"; err == nil || err.Error() != errcode.New(errcode.DriverError, want).Error() {
+		t.Fatalf("err = %v", err)
+	}
+	if h.starts() != 1 {
+		t.Fatalf("starts = %d", h.starts())
+	}
+}
+
+// hookProc is a poolProc whose Stop first runs onStop (a barrier).
+type hookProc struct {
+	poolProc
+	onStop func()
+}
+
+func (p *hookProc) Stop() error {
+	if p.onStop != nil {
+		p.onStop()
+	}
+	return p.poolProc.Stop()
+}
+
+// (c) The review's scenario: session A (holding the device lease) closes while shutdown runs; after A releases the
+// lease, process B takes it and writes its record. Whatever order shutdown and release(true) take, this process never
+// removes B's record.
+func TestPoolShutdownRacingReleaseNeverRemovesSuccessorRecord(t *testing.T) {
+	successor := wdaRecord{OwnerPID: 999999, PGID: 777, Port: 8110, UDID: appleUDID, Started: "2026-12-04T11:00:00Z"}
+	leases := func(home string) session.LeaseStore { return session.LeaseStore{Dir: session.LeaseDir(home)} }
+	// takeLease waits for the lease like a second process would (shutdown may hold it for a moment).
+	takeLease := func(t *testing.T, home, holder string) *session.Lease {
+		t.Helper()
+		for range 2000 {
+			if l, err := leases(home).Acquire(appleUDID, holder); err == nil {
+				return l
+			}
+			runtime.Gosched()
+		}
+		t.Fatalf("lease for %s never came free", holder)
+		return nil
+	}
+
+	// Deterministic: shutdown marks the busy entry retiring; A's release stops it (blocked inside Stop while a
+	// second shutdown runs), removes A's record, then A releases the lease and B writes its record.
+	t.Run("barrier", func(t *testing.T) {
+		h := newPoolHarness(t)
+		inStop, resume := make(chan struct{}), make(chan struct{})
+		p := &hookProc{onStop: func() { close(inStop); <-resume }}
+		la := takeLease(t, h.home, "sess_A")
+		_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+			func(func(pgid, port int, leaderStart string)) (WDAProcess, error) { return p, nil },
+			func(context.Context, WDAProcess) bool { return true },
+			func(context.Context, wdaRecord) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.pool.shutdown(); err != nil {
+			t.Fatal(err)
+		}
+		released := make(chan error, 1)
+		go func() { released <- rel(true) }()
+		<-inStop
+		// Mid-stop: the entry is still retiring, so a second shutdown and an acquire leave it alone.
+		if err := h.pool.shutdown(); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := h.acquire(appleUDID); err == nil || !strings.Contains(err.Error(), "is shutting down") {
+			t.Fatalf("acquire during retirement: %v", err)
+		}
+		close(resume)
+		if err := <-released; err != nil {
+			t.Fatal(err)
+		}
+		if err := la.Release(); err != nil {
+			t.Fatal(err)
+		}
+		lb := takeLease(t, h.home, "sess_B")
+		defer lb.Release()
+		if err := writeWDARecord(h.home, successor); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.pool.shutdown(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := readWDARecord(h.home, appleUDID); err != nil || got != successor {
+			t.Fatalf("record = %+v, %v; want the successor's", got, err)
+		}
+		if p.stopCount() != 1 || len(h.pool.all) != 0 || h.starts() != 0 {
+			t.Fatalf("stops = %d, pool = %v, starts = %d", p.stopCount(), h.pool.all, h.starts())
+		}
+	})
+
+	// Racing: shutdown and A's close start together from a barrier, in many rounds; B writes its record as soon as it
+	// gets the lease, while shutdown may still be running.
+	t.Run("race", func(t *testing.T) {
+		for round := range 50 {
+			h := newPoolHarness(t)
+			p := &hookProc{}
+			la := takeLease(t, h.home, "sess_A")
+			_, rel, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+				func(func(pgid, port int, leaderStart string)) (WDAProcess, error) { return p, nil },
+				func(context.Context, WDAProcess) bool { return true },
+				func(context.Context, wdaRecord) error { return nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := make(chan struct{})
+			shut := make(chan error, 1)
+			go func() { <-gate; shut <- h.pool.shutdown() }()
+			closed := make(chan error, 1)
+			go func() {
+				<-gate
+				err := rel(true) // session close: release WDA, then the lease
+				closed <- errors.Join(err, la.Release())
+			}()
+			close(gate)
+			if err := <-closed; err != nil {
+				t.Fatalf("round %d: close: %v", round, err)
+			}
+			lb := takeLease(t, h.home, "sess_B")
+			if err := writeWDARecord(h.home, successor); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-shut; err != nil {
+				t.Fatalf("round %d: shutdown: %v", round, err)
+			}
+			if err := h.pool.shutdown(); err != nil {
+				t.Fatalf("round %d: second shutdown: %v", round, err)
+			}
+			if got, err := readWDARecord(h.home, appleUDID); err != nil || got != successor {
+				t.Fatalf("round %d: record = %+v, %v; want the successor's", round, got, err)
+			}
+			if p.stopCount() > 1 || len(h.pool.all) != 0 {
+				t.Fatalf("round %d: stops = %d, pool = %v", round, p.stopCount(), h.pool.all)
+			}
+			_ = lb.Release()
+		}
+	})
+}
+
+// Shutdown runs while WDA is starting: the starting acquire (which holds the lease) stops it and removes its record.
+func TestPoolShutdownDuringStart(t *testing.T) {
+	h := newPoolHarness(t)
+	p := &poolProc{}
+	inStart, resume := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := h.pool.acquire(t.Context(), h.home, appleUDID,
+			func(started func(pgid, port int, leaderStart string)) (WDAProcess, error) {
+				started(0, 8100, "")
+				close(inStart)
+				<-resume
+				return p, nil
+			},
+			func(context.Context, WDAProcess) bool { return true },
+			func(context.Context, wdaRecord) error { return nil })
+		done <- err
+	}()
+	<-inStart
+	if err := h.pool.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readWDARecord(h.home, appleUDID); err != nil {
+		t.Fatalf("shutdown touched the starting record: %v", err)
+	}
+	close(resume)
+	err := <-done
+	if err == nil || !strings.Contains(err.Error(), "WebDriverAgent was shut down while it started") {
+		t.Fatalf("err = %v", err)
+	}
+	if p.stopCount() != 1 || len(h.pool.all) != 0 {
+		t.Fatalf("stops = %d, pool = %v", p.stopCount(), h.pool.all)
+	}
+	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record still there: %v", err)
+	}
 }
 
 func leaseFreeAt(t *testing.T, home, udid string) {
@@ -538,8 +786,8 @@ func TestPoolShutdownLeavesIdleWDAToLeaseHolder(t *testing.T) {
 	}
 }
 
-// Shutdown runs while acquire's health probe of an idle WDA is in flight: acquire must not hand out the WDA that
-// shutdown retired, and must not stop it again.
+// Shutdown runs while acquire's health probe of an idle WDA is in flight: the probing acquire (which holds the
+// lease) must not hand out the WDA, and stops it itself; shutdown does not.
 func TestPoolShutdownDuringHealthProbe(t *testing.T) {
 	h := newPoolHarness(t)
 	var p *poolProc
@@ -567,9 +815,12 @@ func TestPoolShutdownDuringHealthProbe(t *testing.T) {
 		done <- err
 	}()
 	<-inProbe
-	// The probing acquire marked the entry busy, so shutdown stops it directly.
+	// The probing acquire marked the entry busy, so shutdown only marks it retiring.
 	if err := h.pool.shutdown(); err != nil {
 		t.Fatal(err)
+	}
+	if p.stopCount() != 0 {
+		t.Fatalf("shutdown stopped a busy WDA: stops = %d", p.stopCount())
 	}
 	close(resume)
 	err = <-done
@@ -578,7 +829,7 @@ func TestPoolShutdownDuringHealthProbe(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	if p.stopCount() != 1 {
-		t.Fatalf("stops = %d, want 1 (shutdown only)", p.stopCount())
+		t.Fatalf("stops = %d, want 1 (the probing acquire only)", p.stopCount())
 	}
 	if _, err := os.Stat(wdaRecordPath(h.home, appleUDID)); !os.IsNotExist(err) {
 		t.Fatalf("record still there: %v", err)
