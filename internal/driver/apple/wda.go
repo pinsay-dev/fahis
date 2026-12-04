@@ -690,12 +690,12 @@ func (c *Client) PressButton(ctx context.Context, platform driver.Platform, name
 	return err
 }
 
-// Homescreen calls POST /session/{id}/wda/homescreen.
+// Homescreen calls POST /wda/homescreen (a session-less WDA route; an open session is still required).
 func (c *Client) Homescreen(ctx context.Context) error {
 	if _, err := c.session(); err != nil {
 		return err
 	}
-	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/homescreen", body: struct{}{}, session: true, limit: smallResponseLimit})
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/homescreen", body: struct{}{}, session: false, limit: smallResponseLimit})
 	return err
 }
 

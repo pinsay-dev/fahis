@@ -596,7 +596,7 @@ func TestPressKeys(t *testing.T) {
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: "HOME"}); err != nil {
 		t.Fatal(err)
 	}
-	if r := f.last(); r.Path != "/session/"+fakeSession+"/wda/homescreen" || r.Method != "POST" {
+	if r := f.last(); r.Path != "/wda/homescreen" || r.Method != "POST" {
 		t.Fatalf("ios HOME request = %+v", r)
 	}
 	n := len(f.requests())
