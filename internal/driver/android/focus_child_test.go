@@ -187,27 +187,38 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 			"    WindowStateAnimator{123 " + title + "}:\n"
 	}
 	multiline := "ForeignPopup}:" + fake + "\n  Window #77 Window{abc999 u0 Decoy}:" // the reviewer's title T
-	cases := []struct{ name, windows, displays string }{
+	poison := "Poison\n    mCurrentFocus=Window{" + popupToken + " u0 " + popupTitle + "}\nTail"
+	const fg = "ForeignPopup"
+	cases := []struct{ name, windows, displays, want string }{
 		{"duplicate of the focused token", "  Window #0 Window{" + popupToken + " u0 " + popupTitle + "}:\n" +
-			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" + renumber(windows, 1), displays},
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=NONE\n" + renumber(windows, 1), displays, popupTitle},
 		{"duplicate of the parent token", windows + "\n  Window #16 " + parent + ":\n" +
-			"    mOwnerUid=10999 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE\n", displays},
-		{"lines in a title", foreign("ForeignPopup}"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}" + fake + "}\n"},
-		{"lines in a title ending like a header", foreign("ForeignPopup}:"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "}\n"},
+			"    mOwnerUid=10999 showForAllUsers=false package=dev.pinsay.fahis.demo.nativeapp appop=NONE\n", displays, popupTitle},
+		{"lines in a title", foreign("ForeignPopup}"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}" + fake + "}\n", fg},
+		{"lines in a title ending like a header", foreign("ForeignPopup}:"+fake) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "}\n", fg},
 		{"second mParentWindow in the child", strings.Replace(windows, "    mParentWindow="+parent,
-			"    mParentWindow="+parent+"\n    mParentWindow="+parent, 1), displays},
-		{"second mOwnerUid in the child", strings.Replace(windows, popupOwnerLine, popupOwnerLine+"\n    "+popupOwnerLine, 1), displays},
+			"    mParentWindow="+parent+"\n    mParentWindow="+parent, 1), displays, popupTitle},
+		{"second mOwnerUid in the child", strings.Replace(windows, popupOwnerLine, popupOwnerLine+"\n    "+popupOwnerLine, 1), displays, popupTitle},
 		// Second review (REVIEW-feature-gpt.md): titles cut at a space or a brace, two uids on one owner line, and a
 		// multi-line title that ends its own entry with a made-up one.
-		{"title with a space", strings.ReplaceAll(windows, popupTitle, "Odd "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd "+popupTitle)},
-		{"title with a brace", strings.ReplaceAll(windows, popupTitle, popupTitle+"}suffix"), strings.ReplaceAll(displays, popupTitle, popupTitle+"}suffix")},
-		{"focus and entry titles differ", strings.ReplaceAll(windows, popupTitle, "Entry "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Focus "+popupTitle)},
+		{"title with a space", strings.ReplaceAll(windows, popupTitle, "Odd "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Odd "+popupTitle), "Odd " + popupTitle},
+		{"title with a brace", strings.ReplaceAll(windows, popupTitle, popupTitle+"}suffix"), strings.ReplaceAll(displays, popupTitle, popupTitle+"}suffix"), popupTitle + "}suffix"},
+		{"focus and entry titles differ", strings.ReplaceAll(windows, popupTitle, "Entry "+popupTitle), strings.ReplaceAll(displays, popupTitle, "Focus "+popupTitle), "Focus " + popupTitle},
 		{"two uids on the owner line", strings.Replace(windows, popupOwnerLine,
-			"mOwnerUid=10999 showForAllUsers=false package=com.other.app mOwnerUid=10387 package=dev.pinsay.fahis.demo.nativeapp appop=NONE", 1), displays},
-		{"lines in a title with a made-up entry", foreign(multiline) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 " + multiline + "}\n"},
+			"mOwnerUid=10999 showForAllUsers=false package=com.other.app mOwnerUid=10387 package=dev.pinsay.fahis.demo.nativeapp appop=NONE", 1), displays, popupTitle},
+		{"lines in a title with a made-up entry", foreign(multiline) + renumber(windows, 1), "  mCurrentFocus=Window{badcafe u0 " + multiline + "}\n", fg},
 		{"made-up entry numbered in sequence", foreign("ForeignPopup}:"+fake+"\n  Window #1 Window{abc999 u0 Decoy}:") + renumber(windows, 1),
-			"  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "\n  Window #1 Window{abc999 u0 Decoy}:}\n"},
-		{"text after the focus reference", windows, strings.Replace(displays, popupTitle+"}", popupTitle+"}x", 1)},
+			"  mCurrentFocus=Window{badcafe u0 ForeignPopup}:" + fake + "\n  Window #1 Window{abc999 u0 Decoy}:}\n", fg},
+		{"text after the focus reference", windows, strings.Replace(displays, popupTitle+"}", popupTitle+"}x", 1), popupTitle},
+		// Fix pass (REVIEW-fix1-gpt.md): another window's title carries a focus line naming the app's real popup while
+		// a foreign overlay has the focus.
+		{"focus line in another window's title", "  Window #0 Window{badcafe u0 ForeignOverlay}:\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=SYSTEM_ALERT_WINDOW\n" +
+			"    WindowStateAnimator{123 ForeignOverlay}:\n" +
+			"  Window #1 Window{f00d u0 " + poison + "}:\n" +
+			"    mOwnerUid=10999 showForAllUsers=false package=com.other.app appop=SYSTEM_ALERT_WINDOW\n" +
+			"    WindowStateAnimator{456 " + poison + "}:\n" + renumber(windows, 2),
+			"  mCurrentFocus=Window{badcafe u0 ForeignOverlay}\n", "ForeignOverlay"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -217,8 +228,8 @@ func TestCurrentFocusChildWindowTitleTextProvesNothing(t *testing.T) {
 					adb = NewADB("adb", &fakeRunner{}, WithWireDialer(popupWireServer(c.windows, c.displays).dial))
 				}
 				app, win, err := CurrentFocus(context.Background(), adb, "S")
-				if err != nil || app == popupDemoPkg || app != win {
-					t.Fatalf("wire=%v: got %q %q %v, want the title as the app", wire, app, win, err)
+				if err != nil || app != c.want || win != c.want {
+					t.Fatalf("wire=%v: got %q %q %v, want %q as app and window", wire, app, win, err, c.want)
 				}
 			}
 		})

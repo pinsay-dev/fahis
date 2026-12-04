@@ -168,18 +168,54 @@ func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window s
 	if !adb.hasWire() { // fake or custom runner: exactly the calls it always saw
 		return currentFocusLegacy(ctx, adb, serial)
 	}
-	// grep exits 1 on no match; "; true" turns that into empty output.
-	out, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F mCurrentFocus=; true")
+	read := func(cmd string) func() (string, error) {
+		return func() (string, error) {
+			out, err := adb.FastShell(ctx, serial, cmd)
+			return string(out), err
+		}
+	}
+	// grep exits 1 on no match; "; true" turns that into empty output. The window list keeps only the entry headers,
+	// owners and parents (the rest of it is large and unused).
+	return resolveFocus(
+		read("dumpsys window windows | grep -F mCurrentFocus=; true"),
+		read("dumpsys window displays | grep -F mCurrentFocus=; true"),
+		read("dumpsys window windows | grep -F -e 'Window #' -e mOwnerUid= -e mParentWindow=; true"),
+	)
+}
+
+func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
+	windows := ""
+	return resolveFocus(
+		func() (string, error) {
+			out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+			windows = string(out)
+			return windows, err
+		},
+		func() (string, error) {
+			out, err := adb.Shell(ctx, serial, "dumpsys", "window", "displays")
+			return string(out), err
+		},
+		func() (string, error) { return windows, nil },
+	)
+}
+
+// resolveFocus reads the focus line from the windows section, else from the displays section (API 34 and 37 print
+// it only there). A child-window focus (strict reference, no "/") is attributed only when every focus line of both
+// sections names that same window: titles are printed unescaped, so a title can carry a line that looks like a focus
+// line; when the sections disagree the displays section's focus is reported, unattributed.
+func resolveFocus(focusWindows, focusDisplays, windowList func() (string, error)) (appID, window string, err error) {
+	w, err := focusWindows()
 	if err != nil {
 		return "", "", err
 	}
-	line := focusLine(string(out))
-	if _, title := parseFocusRef(line); title == "" {
-		// API 34 and 37 print mCurrentFocus only in the displays section, not in "windows".
-		if out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true"); err != nil {
+	line := focusLine(w)
+	d, haveD := "", false
+	if _, t := parseFocusRef(line); t == "" {
+		if d, err = focusDisplays(); err != nil {
 			return "", "", err
 		}
-		line = focusLine(string(out))
+		haveD = true
+		line = focusLine(d)
 	}
 	_, title := parseFocusRef(line)
 	token, strictTitle, ok := strictFocusRef(line)
@@ -187,38 +223,48 @@ func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window s
 		appID, window = focusApp(title)
 		return appID, window, nil
 	}
-	// A child window: read the window list's headers, owners and parents (the rest of it is large and unused).
-	wins, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F -e 'Window #' -e mOwnerUid= -e mParentWindow=; true")
+	if !haveD {
+		if d, err = focusDisplays(); err != nil {
+			return "", "", err
+		}
+	}
+	if !focusLinesAgree(w, d, token, title) {
+		if _, dt := parseFocusRef(focusLine(d)); dt != "" {
+			title = dt
+		}
+		appID, window = focusApp(title)
+		return appID, window, nil
+	}
+	list, err := windowList()
 	if err != nil {
 		return "", "", err
 	}
-	if pkg := childWindowOwner(string(wins), token, title); pkg != "" {
+	if pkg := childWindowOwner(list, token, title); pkg != "" {
 		return pkg, title, nil
 	}
 	return title, title, nil
 }
 
-func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
-	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
-	if err != nil {
-		return "", "", err
-	}
-	windows := string(out)
-	line := focusLine(windows)
-	if _, title := parseFocusRef(line); title == "" {
-		if out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays"); err != nil {
-			return "", "", err
+// focusLinesAgree reports whether the displays output has a focus line and every "mCurrentFocus=Window{" line of
+// both outputs is exactly the reference (token, title).
+func focusLinesAgree(windows, displays, token, title string) bool {
+	inDisplays := 0
+	for i, out := range []string{windows, displays} {
+		for _, raw := range strings.Split(out, "\n") {
+			line := strings.TrimSpace(raw)
+			if !strings.Contains(line, "mCurrentFocus=Window{") {
+				continue
+			}
+			tok, t, ok := strictFocusRef(line)
+			if !ok || tok != token || t != title {
+				return false
+			}
+			if i == 1 {
+				inDisplays++
+			}
 		}
-		line = focusLine(string(out))
 	}
-	_, title := parseFocusRef(line)
-	if token, strictTitle, ok := strictFocusRef(line); ok && strictTitle == title && !strings.Contains(title, "/") {
-		if pkg := childWindowOwner(windows, token, title); pkg != "" {
-			return pkg, title, nil
-		}
-	}
-	appID, window = focusApp(title)
-	return appID, window, nil
+	return inDisplays > 0
 }
 
 // focusApp splits a focused window title "<pkg>/<activity>" into its package and the title; a title without "/"
@@ -445,22 +491,27 @@ func parseFocusRef(output string) (token, title string) {
 	return "", ""
 }
 
-// parseWindowRef reads "Window{<token> [u0] <title>}" at the start of s: the token is the first field, the title the
-// last (as dumpsys prints a WindowState).
+// parseWindowRef reads "Window{<token> [u<n>] <title>}" at the start of s (one line): the token is the first field, the
+// title the rest up to the line's last closing brace, spaces and braces kept (titles are app-chosen).
 func parseWindowRef(s string) (token, title string, ok bool) {
 	rest, found := strings.CutPrefix(s, "Window{")
 	if !found {
 		return "", "", false
 	}
-	end := strings.IndexByte(rest, '}')
+	end := strings.LastIndexByte(rest, '}')
 	if end < 0 {
 		return "", "", false
 	}
 	fields := strings.Fields(rest[:end])
-	if len(fields) == 0 {
+	switch {
+	case len(fields) == 0:
 		return "", "", false
+	case len(fields) == 1:
+		return fields[0], fields[0], true
+	case len(fields) > 2 && userRE.MatchString(fields[1]):
+		return fields[0], strings.Join(fields[2:], " "), true
 	}
-	return fields[0], fields[len(fields)-1], true
+	return fields[0], strings.Join(fields[1:], " "), true
 }
 
 // Execute dispatches a resolved action after checking for foreground window drift.
