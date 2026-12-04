@@ -60,7 +60,8 @@ type Snapshot struct {
 	// and scroll-indicator marks. Snapshots read from JSON (worker observations) leave it false.
 	Trusted bool `json:"-"`
 
-	window string // platform window/activity identity from RawObservation.Window; never serialized
+	window   string // platform window/activity identity from RawObservation.Window; never serialized
+	appCrash string // RawObservation.AppCrash; never serialized
 	// occurrenceOnly[i] marks Elements[i]'s key as minted for a duplicate-group member: only its occurrence
 	// among indistinguishable siblings could identify it, so it never carries over (keys.go). Never serialized.
 	occurrenceOnly []bool
@@ -74,6 +75,14 @@ func (s *Snapshot) isOccurrenceOnly(i int) bool {
 
 // Window returns the platform window identity the snapshot was captured in. It is never serialized.
 func (s *Snapshot) Window() string { return s.window }
+
+// AppCrash returns the crash the driver saw in this capture ("" = none). It is never serialized.
+func (s *Snapshot) AppCrash() string {
+	if s == nil {
+		return ""
+	}
+	return s.appCrash
+}
 
 // SameScreenContext reports whether s and o were captured in the same session, platform, app, context and
 // window. A false result means references of one never carry over to the other.
@@ -154,6 +163,7 @@ func (s *Store) Capture(obs *driver.RawObservation, els []distiller.Element) (*S
 		Complete:   true,
 		Elements:   make([]distiller.Element, len(els)),
 		window:     obs.Window,
+		appCrash:   obs.AppCrash,
 		Trusted:    true,
 	}
 	jsonSafeMetadata(&snap.Metadata)

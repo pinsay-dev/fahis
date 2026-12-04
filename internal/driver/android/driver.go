@@ -53,6 +53,13 @@ type Driver struct {
 	idleMu  sync.Mutex
 	idleMs  int  // the waitForIdleTimeout the UIA2 server runs at, -1 = unknown (a set failed, it may or may not have been applied); meaningful only when idleSet
 	idleSet bool // false in a fresh Driver: the server is assumed to run at UIA2DefaultIdleTimeoutMs
+
+	pidMu   sync.Mutex
+	pidBase string // pid(s) of the app under test as last seen in front; "" = not learned yet
+	crash   string // latched crash detail; "" = none. Both cleared by resetPID.
+	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
+	// read failed); no crash is reported then. Tests replace it.
+	pidOf func(ctx context.Context, pkg string) (pid string, ok bool)
 }
 
 // New constructs a Driver with cached capabilities derived from cfg.
@@ -88,10 +95,12 @@ func New(cfg Config) *Driver {
 	if cfg.Platform == driver.AndroidTV {
 		applyTVCapabilities(caps)
 	}
-	return &Driver{
+	d := &Driver{
 		cfg:  cfg,
 		caps: caps,
 	}
+	d.pidOf = d.devicePID
+	return d
 }
 
 // Capabilities returns the driver's capability table.
@@ -130,6 +139,8 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, err
 	}
 
+	crash := d.checkCrash(ctx, appID)
+
 	locale, err := d.deviceLocale(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
@@ -146,6 +157,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		AppID:    appID,
 		Context:  driver.ContextNative,
 		Window:   window,
+		AppCrash: crash,
 		Viewport: driver.Viewport{
 			Width:    vw,
 			Height:   vh,
@@ -511,6 +523,110 @@ func (d *Driver) clearLocale() {
 	d.mu.Unlock()
 }
 
+// devicePID runs "pidof <pkg>" over the adb wire (no host process). Without the wire it cannot tell.
+func (d *Driver) devicePID(ctx context.Context, pkg string) (string, bool) {
+	if d.cfg.ADB == nil || !d.cfg.ADB.hasWire() {
+		return "", false
+	}
+	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "pidof "+QuoteRemote(pkg)+"; true")
+	if err != nil {
+		return "", false
+	}
+	return strings.Join(strings.Fields(string(out)), " "), true
+}
+
+// resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
+func (d *Driver) resetPID() {
+	d.pidMu.Lock()
+	d.pidBase, d.crash = "", ""
+	d.pidMu.Unlock()
+}
+
+// checkCrash compares the app's pid now with the one learned while it was in front (focusApp is this
+// observation's foreground package). A crash stays reported until resetPID.
+func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
+	pkg := string(d.cfg.AppID)
+	if pkg == "" || d.pidOf == nil {
+		return ""
+	}
+	pid, ok := d.pidOf(ctx, pkg)
+	if !ok {
+		d.pidMu.Lock()
+		defer d.pidMu.Unlock()
+		return d.crash
+	}
+	d.pidMu.Lock()
+	if d.crash != "" {
+		c := d.crash
+		d.pidMu.Unlock()
+		return c
+	}
+	if d.pidBase == "" {
+		if pid != "" && focusApp == pkg {
+			d.pidBase = pid
+		}
+		d.pidMu.Unlock()
+		return ""
+	}
+	base := d.pidBase
+	d.pidMu.Unlock()
+	if pid == base {
+		return ""
+	}
+	detail := "process " + base + " ended"
+	if pid != "" {
+		detail += "; Android restarted the app as process " + pid
+	}
+	if cls := d.fatalClass(ctx, pkg, strings.Fields(base)[0]); cls != "" {
+		detail += "; " + cls
+	}
+	d.pidMu.Lock()
+	d.crash, d.pidBase = detail, ""
+	d.pidMu.Unlock()
+	return detail
+}
+
+// fatalClass reads the crash log once and returns the exception class of pkg's crash in process pid
+// ("" when not found). Never the exception message: it can hold user data.
+func (d *Driver) fatalClass(ctx context.Context, pkg, pid string) string {
+	if d.cfg.ADB == nil || !d.cfg.ADB.hasWire() {
+		return ""
+	}
+	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 200; true")
+	if err != nil {
+		return ""
+	}
+	return parseFatalClass(string(out), pkg, pid)
+}
+
+// parseFatalClass finds "Process: <pkg>, PID: <pid>" in logcat crash output and returns the exception class on
+// the first of the next 5 lines that has one: the text after "AndroidRuntime: " (or the whole trimmed line),
+// up to the first ':' or space, accepted only when it contains a '.' and ends in "Exception" or "Error".
+func parseFatalClass(out, pkg, pid string) string {
+	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
+	want := "Process: " + pkg + ", PID: " + pid
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if !strings.HasSuffix(line, want) {
+			continue
+		}
+		for j := i + 1; j < len(lines) && j <= i+5; j++ {
+			t := strings.TrimSpace(lines[j])
+			if k := strings.Index(t, "AndroidRuntime: "); k >= 0 {
+				t = strings.TrimSpace(t[k+len("AndroidRuntime: "):])
+			}
+			if k := strings.IndexAny(t, ": "); k >= 0 {
+				t = t[:k]
+			}
+			if strings.Contains(t, ".") && (strings.HasSuffix(t, "Exception") || strings.HasSuffix(t, "Error")) {
+				return t
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
 // "mCurrentFocus=Window{... u0 <pkg>/<activity>}" in dumpsys window output.
 func parseCurrentFocus(output string) (appID, window string) {
@@ -756,6 +872,7 @@ func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
@@ -825,6 +942,7 @@ func (d *Driver) clearAppData(ctx context.Context, pkg string) error {
 }
 
 func (d *Driver) execClearState(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
@@ -853,6 +971,7 @@ func (d *Driver) execOpenLink(ctx context.Context, a driver.ResolvedAction) (dri
 	if a.URL == "" {
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "open_link requires a url")
 	}
+	d.resetPID()
 	d.clearLocale()
 	dispatchedAt := time.Now().UTC()
 	line := "am start -W -a android.intent.action.VIEW -d " + shellQuote(a.URL) + " " + QuoteRemote(pkg)
@@ -1060,6 +1179,7 @@ func (d *Driver) execAddMedia(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execTerminate(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {

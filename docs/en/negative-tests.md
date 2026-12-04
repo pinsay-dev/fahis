@@ -166,6 +166,8 @@ If the app crashes, or a step jumps to another app, the next wait would otherwis
 the app under test is not in front for 3.0 s (in front: com.android.launcher3); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
 ```
 
+On Android the guard also fails the step at once when the app's process ended or was replaced (a crash Android recovered into an earlier screen, so the app is still in front): the message names the exception class (never its message), and `0` turns this off too.
+
 | Value | Meaning |
 |---|---|
 | omitted | 3000 ms |
