@@ -394,14 +394,6 @@ func unknownKey(msg string) bool {
 		strings.Contains(m, "not allowed here") || strings.Contains(m, "unexpected key")
 }
 
-// mustBeValid fails unless the test is accepted.
-func mustBeValid(t *testing.T, extra, steps string) {
-	t.Helper()
-	if msg := refusal(t, extra, steps); msg != "" {
-		t.Fatalf("refused: %s\n%s", msg, steps)
-	}
-}
-
 // runFilesErr is runFiles that returns the run's refusal instead of failing.
 func runFilesErr(t *testing.T, o runner.Options, files ...string) (*runner.RunResult, error) {
 	t.Helper()
