@@ -1,0 +1,15 @@
+schemaVersion: 1
+kind: flow
+name: Open the parity screen by deep link
+params:
+  query: {}
+steps:
+  - id: open
+    open_link:
+      url: "fahisdemo://parity?${query}"
+  - id: shown
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
