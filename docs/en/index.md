@@ -11,7 +11,7 @@ Arabic documentation: [فهرس التوثيق](../ar/index.md)
 
 ## Getting Started
 
-- [Installation](installation.md) — Homebrew, POSIX installer, GitHub Releases, building from source, and planned Phase 2 channels.
+- [Installation](installation.md) — npm, POSIX and PowerShell installers, GitHub Releases, building from source, and channels not published yet (Homebrew, Scoop, Winget).
 - [Quick Start](quick-start.md) — From `fahis doctor` and an Android emulator to MCP exploration, saving a test, and replaying it.
 - [Android Setup](android-setup.md) — Android SDK, `adb`, AVDs, headless mode, hardware acceleration, and `ADB_SERVER_SOCKET`.
 - [Apple Setup (iOS and tvOS)](apple-setup.md) — `fahis-` simulators only, Xcode 27.2, WebDriverAgent 16.16.0, tvOS status, and unqualified physical devices.

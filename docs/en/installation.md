@@ -58,7 +58,7 @@ Fahis release binaries for macOS are not signed with an Apple Developer ID or no
 These installs set no quarantine flag and run without the warning; they are recommended on macOS:
 
 - npm: `npm install -g @pinsay/fahis`
-- the Homebrew cask (it clears the flag after install)
+- the Homebrew cask, once the tap is published (it clears the flag after install)
 - the POSIX installer (`install.sh`, which downloads with curl or wget)
 
 A release archive downloaded in a browser gets the quarantine flag, and macOS shows "Apple could not verify "fahis" is free of malware that may harm your Mac or compromise your privacy." First verify the archive against the signed manifest as described in GitHub Releases (Manual Verification), then:
@@ -73,7 +73,7 @@ or open System Settings > Privacy & Security > Open Anyway.
 
 ### GitHub Releases (Manual Verification)
 
-Prebuilt archives for macOS (`arm64`, `amd64`), Linux (`arm64`, `amd64`), and Windows (`arm64`, `amd64`) will be published on the [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) page alongside `manifest.json`, `manifest.json.sig`, and `checksums.txt`.
+Prebuilt archives for macOS (`arm64`, `amd64`), Linux (`arm64`, `amd64`), and Windows (`arm64`, `amd64`) are published on the [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) page alongside `manifest.json`, `manifest.json.sig`, and `checksums.txt`.
 
 Always authenticate `manifest.json` with the trusted Fahis Ed25519 public key before trusting any archive hash:
 

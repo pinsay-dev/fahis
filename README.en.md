@@ -18,11 +18,10 @@ Status: Fahis 0.1.0 is the first release (December 2026). Phases 1 to 6 are impl
 - Phase 3 (in 0.1.0): [resource scheduler](docs/en/scheduling.md), [locator repair](docs/en/repair.md) (`fahis heal`), [visual baselines](docs/en/baselines.md), [TypeScript SDK](docs/en/typescript.md), [offline HTML reports](docs/en/reports.md) (`fahis report --format html`), and artifact retention ([privacy](docs/en/privacy.md)).
 - Bilingual Arabic/English documentation.
 
-## Roadmap (Later Phases)
+## Roadmap
 
-- **Phase 2 (remaining):** the npm/Scoop/Winget/PowerShell channels.
-- **Phase 4:** iOS and tvOS (`simctl`, WDA, remote macOS workers).
-- **Phase 5:** Samsung Tizen and LG webOS Smart TV web apps.
+- Homebrew tap, Scoop and Winget packages.
+- Hardware qualification on physical devices (see the Support Matrix).
 
 See the [Support Matrix](docs/en/support-matrix.md) for qualification status by phase.
 

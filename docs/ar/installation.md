@@ -58,7 +58,7 @@ export PATH="$HOME/.local/bin:$PATH"
 طرق التثبيت التالية لا تضع علامة الحجر (quarantine) وتعمل دون التحذير، وهي الموصى بها على macOS:
 
 - npm: `npm install -g @pinsay/fahis`
-- الـ cask الخاص بـ Homebrew (يزيل العلامة بعد التثبيت)
+- الـ cask الخاص بـ Homebrew بعد نشر المستودع (يزيل العلامة بعد التثبيت)
 - مثبّت POSIX (`install.sh`، الذي ينزّل الملفات بـ curl أو wget)
 
 أما أرشيف الإصدار الذي يُنزَّل من المتصفح فيحصل على علامة الحجر، ويعرض macOS الرسالة "Apple could not verify "fahis" is free of malware that may harm your Mac or compromise your privacy." وللإصلاح، تحقق أولاً من الأرشيف مقابل البيان الموقّع كما هو موضح في إصدارات GitHub Releases (التحقق اليدوي)، ثم:
@@ -73,7 +73,7 @@ xattr -d com.apple.quarantine /path/to/fahis
 
 ### إصدارات GitHub Releases (التحقق اليدوي)
 
-ستُنشر الأرشيفات الجاهزة لأنظمة macOS (`arm64` و`amd64`) وLinux (`arm64` و`amd64`) وWindows (`arm64` و`amd64`) على صفحة [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) إلى جانب `manifest.json` و`manifest.json.sig` و`checksums.txt`.
+تُنشر الأرشيفات الجاهزة لأنظمة macOS (`arm64` و`amd64`) وLinux (`arm64` و`amd64`) وWindows (`arm64` و`amd64`) على صفحة [GitHub Releases](https://github.com/pinsay-dev/fahis/releases) إلى جانب `manifest.json` و`manifest.json.sig` و`checksums.txt`.
 
 تحقق دائماً من صحة `manifest.json` باستخدام مفتاح Ed25519 العام الموثوق لفاحِص قبل الوثوق ببصمة أي أرشيف:
 

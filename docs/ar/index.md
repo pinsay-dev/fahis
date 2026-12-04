@@ -11,7 +11,7 @@ title: فهرس التوثيق
 
 ## البداية
 
-- [التثبيت](installation.md) — Homebrew، المثبّت المتوافق مع POSIX، وإصدارات GitHub Releases، والبناء من المصدر، والقنوات المخطط لها في المرحلة 2.
+- [التثبيت](installation.md) — npm، ومثبّتا POSIX وPowerShell، وإصدارات GitHub Releases، والبناء من المصدر، والقنوات التي لم تُنشر بعد (Homebrew وScoop وWinget).
 - [البداية السريعة](quick-start.md) — من `fahis doctor` ومحاكي Android إلى الاستكشاف عبر MCP وحفظ اختبار وإعادة تشغيله.
 - [إعداد Android](android-setup.md) — حزمة Android SDK، وأداة `adb`، وأجهزة AVD، والوضع بلا واجهة، وتسريع العتاد، ومتغير `ADB_SERVER_SOCKET`.
 - [إعداد Apple (iOS وtvOS)](apple-setup.md) — محاكيات `fahis-` فقط، وXcode 27.2، وWebDriverAgent 16.16.0، وحالة tvOS، والأجهزة الفعلية غير مؤهّلة.
