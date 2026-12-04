@@ -291,6 +291,22 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 				scrub(pr.Expected.Str)
 			}
 			scrub(&pr.Baseline)
+			if pr.Contains != nil {
+				scrub(pr.Contains)
+			}
+			if pr.Regex != nil {
+				scrub(pr.Regex)
+			}
+			for i := range pr.Except {
+				scrubMatch(&pr.Except[i], scrub)
+			}
+		}
+		if a.Until != nil {
+			scrubSelector(&a.Until.Selector, scrub)
+		}
+		scrub(&a.URL)
+		for i := range a.Files {
+			scrub(&a.Files[i])
 		}
 		scrub(&a.AppID)
 		scrub(&a.Key)
@@ -314,7 +330,7 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 			n := *c.OtherCount
 			c.OtherCount = &n
 		}
-		for _, f := range []*string{&c.SnapshotID, &c.Subject, &c.Other, &c.Reason, &c.Observed} {
+		for _, f := range []*string{&c.SnapshotID, &c.Subject, &c.Other, &c.Reason, &c.Observed, &c.Detail} {
 			scrub(f)
 		}
 		ent.Check = &c
@@ -334,6 +350,14 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 
 // copyAction deep-copies every pointer member SanitizeEntry may rewrite.
 func copyAction(a action.Action) action.Action {
+	a.Files = append([]string(nil), a.Files...)
+	if a.Until != nil {
+		u := *a.Until
+		if s := copySelector(&u.Selector); s != nil {
+			u.Selector = *s
+		}
+		a.Until = &u
+	}
 	if a.Text != nil {
 		t := *a.Text
 		a.Text = &t
@@ -349,6 +373,15 @@ func copyAction(a action.Action) action.Action {
 			p.Selector = *s
 		}
 		p.Other = copySelector(p.Other)
+		if p.Contains != nil {
+			v := *p.Contains
+			p.Contains = &v
+		}
+		if p.Regex != nil {
+			v := *p.Regex
+			p.Regex = &v
+		}
+		p.Except = append([]selector.TextMatch(nil), p.Except...)
 		if p.Expected != nil {
 			x := *p.Expected
 			if x.Str != nil {
@@ -399,14 +432,21 @@ func scrubSelector(s *selector.Selector, scrub func(*string)) {
 
 func scrubAtom(a *selector.Atom, scrub func(*string)) {
 	scrub(&a.ResourceID)
+	scrub(&a.ResourceIDRegex)
 	scrub(&a.AccessibilityID)
+	scrub(&a.AccessibilityIDRegex)
 	scrub(&a.Role)
-	if a.Text != nil {
-		scrub(&a.Text.Value)
+	scrubMatch(a.Text, scrub)
+	scrubMatch(a.Name, scrub)
+}
+
+func scrubMatch(m *selector.TextMatch, scrub func(*string)) {
+	if m == nil {
+		return
 	}
-	if a.Name != nil {
-		scrub(&a.Name.Value)
-	}
+	scrub(&m.Value)
+	scrub(&m.Contains)
+	scrub(&m.Regex)
 }
 
 // EvidenceOf records snap.Elements[idx] as selector evidence. profile is the matching profile the agent's own

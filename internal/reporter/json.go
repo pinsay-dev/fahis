@@ -114,6 +114,8 @@ type Step struct {
 	Expected string `json:"expected,omitempty"`
 	Actual   string `json:"actual,omitempty"`
 	Detail   string `json:"detail,omitempty"`
+	// Warnings the driver reported for the step (for example a permission that was skipped).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // ScrubPolicy is the secret-value policy BuildRecord scrubs texts with; the CLI uses it for the healing state.
@@ -156,13 +158,14 @@ func BuildRecord(r *runner.RunResult) *Record {
 				check := s.Check
 				if check != nil {
 					c := *check
-					c.Observed = scrub(c.Observed)
+					c.Observed, c.Detail = scrub(c.Observed), scrub(c.Detail)
 					check = &c
 				}
 				ra.Steps = append(ra.Steps, Step{ID: s.ID, Op: s.Op, Status: s.Status, ErrorCode: s.ErrorCode,
 					Message: scrub(s.Message), Outcome: s.Outcome, DurationMs: s.DurationMs, Check: check, Cleanup: s.Cleanup,
 					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value),
-					Expected: scrub(s.Expected), Actual: scrub(s.Actual), Detail: scrub(s.Detail)})
+					Expected: scrub(s.Expected), Actual: scrub(s.Actual), Detail: scrub(s.Detail),
+					Warnings: scrubAll(s.Warnings, scrub)})
 			}
 			rt.Attempts = append(rt.Attempts, ra)
 		}
@@ -182,6 +185,17 @@ func BuildRecord(r *runner.RunResult) *Record {
 		}
 	}
 	return rec
+}
+
+func scrubAll(in []string, scrub func(string) string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, len(in))
+	for i, s := range in {
+		out[i] = scrub(s)
+	}
+	return out
 }
 
 func sortedCopy(in []string) []string {
