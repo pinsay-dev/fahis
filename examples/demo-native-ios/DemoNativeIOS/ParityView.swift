@@ -160,35 +160,6 @@ struct SystemPhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-/// Presents the legacy system picker (UIImagePickerController, photo library, editing on), which UIKit hosts in a
-/// separate system process: the path Expo's image picker takes when allowsEditing is true.
-struct LegacyPhotoPicker: UIViewControllerRepresentable {
-    let done: (Int?) -> Void // nil: cancelled; 1: a photo picked
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .photoLibrary
-        picker.mediaTypes = ["public.image"]
-        picker.allowsEditing = true
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let done: (Int?) -> Void
-        init(done: @escaping (Int?) -> Void) { self.done = done }
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            done(1)
-        }
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
-    }
-}
-
 /// Presents the legacy picker exactly as Expo's image picker does: UIKit present() from the top view controller with
 /// the automatic presentation style.
 @MainActor
