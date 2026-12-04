@@ -28,6 +28,7 @@ var en = map[string]string{
 	"cli.ambiguous_target":            "Multiple targets specified; choose a single target.",
 	"cli.no_target":                   "No target specified; provide a target to run against.",
 	"cli.done":                        "Done.",
+	"cli.ios_needs_macos":             "iOS simulators need a macOS host",
 	"cli.version":                     "Fahis version %s",
 
 	"doctor.status.pass":           "pass",

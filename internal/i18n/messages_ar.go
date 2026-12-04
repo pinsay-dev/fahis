@@ -28,6 +28,7 @@ var ar = map[string]string{
 	"cli.ambiguous_target":            "تم تحديد أكثر من هدف؛ يرجى اختيار هدف واحد فقط.",
 	"cli.no_target":                   "لم يتم تحديد هدف؛ يرجى تحديد هدف للتنفيذ.",
 	"cli.done":                        "تم التنفيذ بنجاح.",
+	"cli.ios_needs_macos":             "محاكيات iOS تحتاج إلى مضيف macOS",
 	"cli.version":                     "فاحص الإصدار %s",
 
 	"doctor.status.pass":           "ناجح",
