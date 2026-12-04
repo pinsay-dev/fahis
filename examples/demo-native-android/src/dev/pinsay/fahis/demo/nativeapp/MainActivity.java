@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private TextView delayedView;
     private Button openListButton;
     private Button openWebButton;
+    private Button openParityButton;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable delayRunnable = new Runnable() {
@@ -204,6 +205,16 @@ public class MainActivity extends Activity {
         });
         root.addView(openWebButton, new LinearLayout.LayoutParams(fullWidth));
 
+        openParityButton = new Button(this);
+        openParityButton.setId(R.id.open_parity);
+        openParityButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, ParityActivity.class));
+            }
+        });
+        root.addView(openParityButton, new LinearLayout.LayoutParams(fullWidth));
+
         setContentView(root);
         renderTexts();
     }
@@ -224,6 +235,7 @@ public class MainActivity extends Activity {
         delayStartButton.setText(isArabic ? "بدء التأخير" : "Start delay");
         openListButton.setText(isArabic ? "فتح القائمة" : "Open list");
         openWebButton.setText(isArabic ? "فتح الويب" : "Open web");
+        openParityButton.setText(isArabic ? "فتح شاشة التكافؤ" : "Open parity");
 
         if (hasError) {
             errorView.setText(isArabic ? "اسم المستخدم مطلوب" : "User name is required");

@@ -1,0 +1,592 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/parity_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:layoutDirection="rtl">
+    <TextView
+        android:id="@+id/link_params"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="لا رابط" />
+    <TextView
+        android:id="@+id/ar_tashkeel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="مُسْتَخْدِمٌ جَدِيدٌ" />
+    <TextView
+        android:id="@+id/ar_tatweel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="كلاسيـــك رايق" />
+    <TextView
+        android:id="@+id/ar_step"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="الخطوة ١ من ٣" />
+    <TextView
+        android:id="@+id/ar_bidi"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="&#x200F;تبوك ٢٤°" />
+    <TextView
+        android:id="@+id/ar_marbuta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="قطعة عيّنة" />
+    <TextView
+        android:id="@+id/version_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="الإصدار ١٫٢" />
+    <Button
+        android:id="@+id/toggle_latin"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:textSize="13sp"
+        android:text="أرقام لاتينية" />
+    <TextView
+        android:id="@+id/visits"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="الزيارات ٠" />
+    <EditText
+        android:id="@+id/field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:textSize="14sp"
+        android:singleLine="true"
+        android:inputType="text"
+        android:imeOptions="actionDone"
+        android:hint="اكتب هنا" />
+    <TextView
+        android:id="@+id/submitted"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="" />
+    <Button
+        android:id="@+id/show_later"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:textSize="13sp"
+        android:text="أظهر لاحقًا" />
+    <TextView
+        android:id="@+id/late_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:visibility="gone"
+        android:text="ظهرت الرسالة" />
+    <Button
+        android:id="@+id/inc"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:textSize="13sp"
+        android:text="زِد" />
+    <TextView
+        android:id="@+id/counter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="العدد ٠" />
+    <Button
+        android:id="@+id/open_list"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:textSize="13sp"
+        android:text="فتح القائمة" />
+    <Button
+        android:id="@+id/count_media"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:textSize="13sp"
+        android:text="عدّ الصور" />
+    <TextView
+        android:id="@+id/media_count"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صور: ٠" />
+    <HorizontalScrollView
+        android:id="@+id/chips_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/chip_01"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١" />
+            <Button
+                android:id="@+id/chip_02"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٢" />
+            <Button
+                android:id="@+id/chip_03"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٣" />
+            <Button
+                android:id="@+id/chip_04"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٤" />
+            <Button
+                android:id="@+id/chip_05"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٥" />
+            <Button
+                android:id="@+id/chip_06"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٦" />
+            <Button
+                android:id="@+id/chip_07"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٧" />
+            <Button
+                android:id="@+id/chip_08"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٨" />
+            <Button
+                android:id="@+id/chip_09"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٩" />
+            <Button
+                android:id="@+id/chip_10"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٠" />
+            <Button
+                android:id="@+id/chip_11"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١١" />
+            <Button
+                android:id="@+id/chip_12"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٢" />
+            <Button
+                android:id="@+id/chip_13"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٣" />
+            <Button
+                android:id="@+id/chip_14"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٤" />
+            <Button
+                android:id="@+id/chip_15"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٥" />
+            <Button
+                android:id="@+id/chip_16"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٦" />
+            <Button
+                android:id="@+id/chip_17"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٧" />
+            <Button
+                android:id="@+id/chip_18"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٨" />
+            <Button
+                android:id="@+id/chip_19"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ١٩" />
+            <Button
+                android:id="@+id/chip_20"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:textSize="13sp"
+                android:text="شريحة ٢٠" />
+        </LinearLayout>
+    </HorizontalScrollView>
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٤" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٥" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٦" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٧" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٨" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٩" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٠" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١١" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٢" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٣" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٤" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٥" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٦" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٧" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٨" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ١٩" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٠" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢١" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٢" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٣" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٤" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٥" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٦" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٧" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٨" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٢٩" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٠" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣١" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٢" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٣" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٤" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٥" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٦" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٧" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٨" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٣٩" />
+    <TextView
+        android:id="@+id/row_end"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="صف ٤٠" />
+</LinearLayout>
+</ScrollView>
