@@ -63,3 +63,16 @@ func TestCrashGuardOffWaitPasses(t *testing.T) {
 		t.Fatalf("step = %+v", s)
 	}
 }
+
+func TestCrashOneShotAssert(t *testing.T) {
+	body := "  - id: w\n    assert:\n      predicate: {kind: exists, selector: {accessibilityId: title}}\n"
+	tr := guardRun(t, crashOptions(), "1000", body, "")
+	if s := stepByID(lastAttempt(tr), "w"); tr.Result != Failed || s.ErrorCode != string(errcode.PreconditionFailed) ||
+		!strings.Contains(s.Message, "crashed") {
+		t.Fatalf("result=%s step=%+v", tr.Result, s)
+	}
+	tr = guardRun(t, crashOptions(), "0", body, "")
+	if s := stepByID(lastAttempt(tr), "w"); s.Status != StepPassed {
+		t.Fatalf("guard off: step = %+v", s)
+	}
+}

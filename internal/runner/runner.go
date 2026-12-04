@@ -1182,6 +1182,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		snap, err := e.sess.Observe(ctx)
 		var check assertion.Check
 		if err == nil {
+			err = e.guard.crashed(snap)
+		}
+		if err == nil {
 			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 		}
 		if err != nil {
