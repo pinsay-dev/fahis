@@ -173,11 +173,13 @@ func TestQAParityNegative(t *testing.T) {
 	})
 
 	t.Run("parity item5 — the failure report names the step, expected vs actual, and a screenshot", func(t *testing.T) {
-		// masked (the default) needs a trusted snapshot the fake cannot give: never an unmasked shot, a skipped
-		// step says why. The live test (TestQAParityLive item5) checks the masked file on the emulator.
+		// masked (the default): the fake's two observations agree and nothing is sensitive, so the shot is stored as it is; fail-closed masking is unit-tested in internal/shotmask and live in TestQAParityLive
 		tr := runSteps(t, options(t, newOpener(errorScreen())), "", tapLogin+errorShown("e", "x", ""))
-		if b := stepJSON(t, tr, "failure-screenshot"); stepStr(b, "status") != runner.StepSkipped || stepStr(b, "errorCode") != string(errcode.PolicyDenied) {
-			t.Errorf("masked failure screenshot on the fake = %v, want skipped POLICY_DENIED", b)
+		if failureShot(t, tr, "e") == "" {
+			t.Errorf("masked failure screenshot on the fake: no artifact for step e:\n%s", dump(tr.Artifacts))
+		}
+		if step(tr, "failure-screenshot") != nil {
+			t.Errorf("masked failure screenshot on the fake: unexpected step failure-screenshot:\n%s", dump(tr))
 		}
 		o := options(t, newOpener(errorScreen()))
 		o.Config.Privacy.Screenshots, o.Config.Privacy.FailureScreenshots = "explicit", "explicit"
