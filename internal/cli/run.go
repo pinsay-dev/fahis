@@ -179,5 +179,5 @@ func (a *app) opener() fahistarget.Opener {
 	if a.deps.opener != nil {
 		return a.deps.opener
 	}
-	return fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}}, Remote: worker.Opener{}}
+	return fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, Remote: worker.Opener{}}
 }

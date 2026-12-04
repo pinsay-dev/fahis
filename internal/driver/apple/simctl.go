@@ -400,6 +400,9 @@ func betterRuntime(a, b SimRuntime) bool {
 	return a.Identifier < b.Identifier
 }
 
+// IsQualifiedRuntime reports whether r is a runtime this build lists as qualified.
+func IsQualifiedRuntime(r SimRuntime) bool { return isQualifiedRuntime(r) }
+
 func isQualifiedRuntime(r SimRuntime) bool {
 	for _, q := range Qualified {
 		if q.Status == "qualified" && q.Platform == r.Platform && q.Runtime == r.Version && q.RuntimeBuild == r.BuildVersion {

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -42,10 +43,8 @@ func EnsureWDASource(ctx context.Context, hc *http.Client, src LockedSource, cac
 	pkg := filepath.Join(dir, "package")
 	verified := filepath.Join(dir, ".verified")
 
-	if b, err := os.ReadFile(verified); err == nil && strings.TrimSpace(string(b)) == src.SHA256 {
-		if st, err := os.Stat(filepath.Join(pkg, wdaProject)); err == nil && st.IsDir() {
-			return pkg, nil
-		}
+	if sourceVerified(dir, src) {
+		return pkg, nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", errcode.Wrap(errcode.DriverError, "cannot create the WDA cache directory", err)
@@ -87,6 +86,34 @@ func EnsureWDASource(ctx context.Context, hc *http.Client, src LockedSource, cac
 		return "", errcode.Wrap(errcode.DriverError, "cannot record the WDA source hash", err)
 	}
 	return pkg, nil
+}
+
+// sourceVerified reports whether dir (cacheDir/wda/<version>) holds the verified, extracted src.
+func sourceVerified(dir string, src LockedSource) bool {
+	b, err := os.ReadFile(filepath.Join(dir, ".verified"))
+	if err != nil || strings.TrimSpace(string(b)) != src.SHA256 {
+		return false
+	}
+	st, err := os.Stat(filepath.Join(dir, "package", wdaProject))
+	return err == nil && st.IsDir()
+}
+
+// VerifiedWDASource returns cacheDir/wda/<version>/package when EnsureWDASource already downloaded and verified
+// src there (the .verified file holds src.SHA256 and the project exists); otherwise PREREQUISITE_MISSING
+// "WebDriverAgent is not built for iOS; run `fahis doctor --fix --platform ios` once". It never downloads.
+func VerifiedWDASource(cacheDir string, src LockedSource) (string, error) {
+	if versionRE.MatchString(src.Version) && cacheDir != "" {
+		dir := filepath.Join(cacheDir, "wda", src.Version)
+		if sourceVerified(dir, src) {
+			return filepath.Join(dir, "package"), nil
+		}
+	}
+	return "", errcode.New(errcode.PrerequisiteMissing, "WebDriverAgent is not built for iOS; run `fahis doctor --fix --platform ios` once")
+}
+
+// WDADerivedData is the derived data directory for p: cacheDir/wda/<version>/dd-ios or dd-tvos.
+func WDADerivedData(cacheDir string, src LockedSource, p driver.Platform) string {
+	return filepath.Join(cacheDir, "wda", src.Version, "dd-"+string(p))
 }
 
 // download fetches src.URL into a temp file in dir, checking the size cap, the exact size and the SHA-256.

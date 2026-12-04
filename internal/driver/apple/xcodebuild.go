@@ -83,6 +83,29 @@ func (b WDABuild) Scheme(p driver.Platform) (string, error) {
 	return "", errcode.New(errcode.InvalidInput, "WDA runs on ios or tvos, not "+string(p))
 }
 
+// Built reports whether BuildForTesting has produced the test bundle for p in b.DerivedData: a file
+// Build/Products/<scheme>_<sdk>*.xctestrun, sdk iphonesimulator (ios) or appletvsimulator (tvos).
+func (b WDABuild) Built(p driver.Platform) bool {
+	scheme, err := b.Scheme(p)
+	if err != nil || b.DerivedData == "" {
+		return false
+	}
+	sdk := "iphonesimulator"
+	if p == driver.TVOS {
+		sdk = "appletvsimulator"
+	}
+	m, err := filepath.Glob(filepath.Join(b.DerivedData, "Build", "Products", scheme+"_"+sdk+"*.xctestrun"))
+	if err != nil {
+		return false
+	}
+	for _, f := range m {
+		if st, err := os.Stat(f); err == nil && st.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
 func (b WDABuild) args(verb string, p driver.Platform, udid string, extra ...string) ([]string, error) {
 	scheme, err := b.Scheme(p)
 	if err != nil {

@@ -1,0 +1,248 @@
+package target
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
+)
+
+// Apple is the production Opener for ios simulator targets (macOS only).
+type Apple struct {
+	Run      apple.Runner                                                                                           // simctl, plutil, xcodebuild helpers; nil -> apple.ExecRunner{}
+	StartWDA func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) // nil -> apple.StartWDA(ctx, b, driver.IOS, udid, port, logPath, 0)
+}
+
+var _ Opener = Apple{}
+
+// WDAProcess is a running WebDriverAgent (*apple.WDAProcess satisfies it).
+type WDAProcess interface {
+	BaseURL() string
+	Stop() error
+}
+
+var appleGOOS = runtime.GOOS // tests set "darwin"
+
+const wdaNotBuilt = "WebDriverAgent is not built for iOS; run `fahis doctor --fix --platform ios` once"
+
+// appleSessionDriver closes the WDA session and then releases the WDA process.
+type appleSessionDriver struct {
+	*apple.Driver
+	release func() error
+}
+
+func (d appleSessionDriver) Close(ctx context.Context) error {
+	return errors.Join(d.Driver.Close(ctx), d.release())
+}
+
+func (a Apple) startWDA(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
+	if a.StartWDA != nil {
+		return a.StartWDA(ctx, b, udid, port, logPath)
+	}
+	w, err := apple.StartWDA(ctx, b, driver.IOS, udid, port, logPath, 0)
+	if err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// Open turns an ios simulator target into a ready session. It never boots or creates a simulator.
+func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
+	if appleGOOS != "darwin" {
+		return nil, errcode.New(errcode.UnsupportedCapability, "iOS simulators need a macOS host")
+	}
+	name := o.TargetName
+	if name == "" {
+		n, err := DefaultTarget(o.Config, "name one")
+		if err != nil {
+			return nil, err
+		}
+		name = n
+	}
+	t, ok := o.Config.Targets[name]
+	if !ok {
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown target %q", name))
+	}
+	switch p := driver.Platform(t.Platform); p {
+	case driver.IOS:
+	case driver.TVOS, driver.Tizen, driver.WebOS:
+		return nil, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("platform %s is not supported yet", p))
+	default:
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("target %s is not an ios target", name))
+	}
+	if !slices.Contains(o.Config.AllowedApps, t.App) {
+		return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("app %q is not in allowedApps", t.App))
+	}
+	if t.Worker != "" {
+		return nil, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("target %s runs on worker %s: use the routed opener", name, t.Worker))
+	}
+	if o.ReadOnly && o.Launch {
+		return nil, errcode.New(errcode.InvalidInput, "read-only sessions require launch:false")
+	}
+	if strings.TrimSpace(o.Home) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "FAHIS_HOME is required")
+	}
+	if strings.TrimSpace(t.Device) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "target has no device")
+	}
+
+	var run apple.Runner = apple.ExecRunner{}
+	if a.Run != nil {
+		run = a.Run
+	}
+	sim := apple.Simctl{Run: run}
+	dev, err := findSimulator(ctx, sim, t.Device)
+	if err != nil {
+		return nil, err
+	}
+	udid := dev.UDID
+
+	// The device lease comes before anything touches the simulator (SPEC §4.1); every error path releases it
+	// until session.Open takes it over.
+	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(udid, o.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lease.Release()
+		}
+	}()
+
+	cacheDir := filepath.Join(o.Home, "cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "create cache directory", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(cacheDir); err == nil {
+		cacheDir = resolved
+	}
+	proj, err := apple.VerifiedWDASource(cacheDir, apple.WDASource)
+	if err != nil {
+		return nil, err
+	}
+	b := apple.WDABuild{Run: run, Sim: sim, ProjectDir: proj, DerivedData: apple.WDADerivedData(cacheDir, apple.WDASource, driver.IOS)}
+	if !b.Built(driver.IOS) {
+		return nil, errcode.New(errcode.PrerequisiteMissing, wdaNotBuilt)
+	}
+	port, err := apple.FreePort(8100, 8199)
+	if err != nil {
+		return nil, err
+	}
+	logDir := filepath.Join(o.Home, "logs")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "create logs directory", err)
+	}
+	w, err := a.startWDA(ctx, b, udid, port, filepath.Join(logDir, "wda-"+udid+".log"))
+	if err != nil {
+		return nil, err
+	}
+	c, err := apple.NewClient(w.BaseURL(), nil)
+	if err != nil {
+		_ = w.Stop()
+		return nil, err
+	}
+	// From here every error path deletes the WDA session (when there is one) and stops WDA.
+	defer func() {
+		if owned {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if c.SessionID() != "" {
+			_ = c.DeleteSession(ctx)
+		}
+		_ = w.Stop()
+	}()
+	if o.Launch {
+		_, err = c.CreateSession(ctx, t.App)
+	} else {
+		_, err = c.CreateAttachedSession(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	apps := &apple.Apps{Sim: sim, Run: run, UDID: udid}
+	drv, err := apple.New(ctx, c, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps})
+	if err != nil {
+		return nil, err
+	}
+	caps, err := drv.Capabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sess, err := session.Open(o.SessionID, lease, appleSessionDriver{Driver: drv, release: w.Stop}, sessionPolicy(o.Config), session.DefaultIdleTimeout)
+	if err != nil {
+		return nil, err
+	}
+	owned = true // the session releases the lease, the WDA session and WDA when it closes
+
+	var warnings []string
+	if rts, err := sim.Runtimes(ctx); err != nil {
+		warnings = append(warnings, "iOS runtimes not listed: "+err.Error())
+	} else {
+		for _, r := range rts {
+			if r.Identifier == dev.RuntimeID && !apple.IsQualifiedRuntime(r) {
+				warnings = append(warnings, fmt.Sprintf("iOS runtime %s (%s) is not qualified; results are unqualified", r.Version, r.BuildVersion))
+			}
+		}
+	}
+	return &Opened{
+		Session:      sess,
+		Stepper:      sess,
+		Capabilities: caps,
+		Platform:     driver.IOS,
+		AppID:        driver.AppID(t.App),
+		Serial:       udid,
+		Warnings:     warnings,
+		Launch:       func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) },
+		Video:        apple.NewSimVideoRecorder(sim, udid),
+	}, nil
+}
+
+// findSimulator resolves device (a UDID first, else a simulator name) against simctl and applies D3.2's checks.
+func findSimulator(ctx context.Context, sim apple.Simctl, device string) (apple.SimDevice, error) {
+	devs, err := sim.Devices(ctx)
+	if err != nil {
+		return apple.SimDevice{}, err
+	}
+	var dev apple.SimDevice
+	found := false
+	for _, d := range devs {
+		if d.UDID == device {
+			dev, found = d, true
+			break
+		}
+	}
+	if !found {
+		for _, d := range devs {
+			if d.Name == device {
+				dev, found = d, true
+				break
+			}
+		}
+	}
+	switch {
+	case !found:
+		return dev, errcode.New(errcode.InvalidInput, fmt.Sprintf("simulator %q was not found", device))
+	case !dev.Available:
+		return dev, errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("simulator %q is not available", dev.Name))
+	case !strings.HasPrefix(dev.Name, apple.OwnedPrefix):
+		return dev, errcode.New(errcode.PolicyDenied, "Fahis drives only simulators named fahis-*; create one with `fahis device start --platform ios`")
+	case dev.Platform != driver.IOS:
+		return dev, errcode.New(errcode.InvalidInput, fmt.Sprintf("simulator %q is %s, not ios", dev.Name, dev.Platform))
+	case dev.State != "Booted":
+		return dev, errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("simulator %s is not booted; start it with `fahis device start --platform ios` or `xcrun simctl boot %s`", dev.Name, dev.UDID))
+	}
+	return dev, nil
+}
