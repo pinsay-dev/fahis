@@ -7,13 +7,13 @@ title: Installation
 
 Fahis is distributed as a single Go binary without Node.js, Python, or a host Java runtime (YAML replay, the MCP server and `doctor --fix` are built in). Platform prerequisites (such as `adb` and an Android emulator) are documented in [Android Setup](android-setup.md).
 
-> **Note:** No release is published yet. Homebrew, the POSIX installer, and GitHub Releases become available with the first release. Until then you can build from source with `go build -o fahis ./cmd/fahis` (Go version as in `go.mod`).
+> **Note:** Fahis 0.1.0 is published: npm, GitHub Releases, the POSIX installer and the PowerShell installer are available now. The Homebrew tap (`pinsay-dev/tap`), Scoop and Winget are not published yet. You can also build from source with `go build -o fahis ./cmd/fahis` (Go version as in `go.mod`).
 
-## Channels (Available with First Release)
+## Channels
 
 ### Homebrew (macOS and Linux)
 
-Available once the first release is published:
+Not published yet. Once the tap is published:
 
 ```sh
 brew install pinsay-dev/tap/fahis
@@ -93,14 +93,30 @@ openssl pkeyutl -verify -pubin -inkey pub.pem -rawin -in manifest.json -sigfile 
 fahis version
 ```
 
-## Planned Channels (Phase 2)
+## npm
 
-The following distribution channels are planned for Phase 2 and are not available yet (their documentation arrives when they are delivered):
+```sh
+npm install -g @pinsay/fahis
+# or, without installing:
+npx @pinsay/fahis version
+```
 
-- **npm** (`@pinsay/fahis` wrapper and platform packages) — Phase 2
-- **Scoop** (Windows) — Phase 2
-- **Winget** (Windows) — Phase 2
-- **PowerShell installer** (`scripts/install.ps1`) — Phase 2
+The `@pinsay/fahis` wrapper installs the matching platform package (`@pinsay/fahis-<os>-<arch>`) and runs its binary. npm checks the registry integrity hash; it does not verify the Fahis release signature.
+
+## PowerShell Installer (Windows)
+
+`scripts/install.ps1` requires an exact `-Version` and verifies the signed manifest and the archive SHA-256 like the POSIX installer. It installs into `%LOCALAPPDATA%\Programs\fahis` (override with `-InstallDir`):
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/pinsay-dev/fahis/v0.1.0/scripts/install.ps1 -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version 0.1.0
+```
+
+## Not Published Yet
+
+- **Homebrew** tap `pinsay-dev/tap`
+- **Scoop** bucket (Windows)
+- **Winget** (Windows)
 
 After installing, run `fahis doctor --platform android`; `fahis doctor --fix` can install a managed Android SDK (see [doctor --fix and SDK Licences](doctor-licenses.md)).
 

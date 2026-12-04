@@ -5,7 +5,7 @@ title: Documentation Index
 
 # Fahis Documentation
 
-Welcome to the documentation for Fahis (فاحِص), covering Phases 1–3 as implemented on the integration branch (no release is published yet). Features planned for later phases are explicitly labeled with their target phase.
+Welcome to the documentation for Fahis (فاحِص), covering Fahis 0.1.0. Features planned for later phases are explicitly labeled with their target phase.
 
 Arabic documentation: [فهرس التوثيق](../ar/index.md)
 
