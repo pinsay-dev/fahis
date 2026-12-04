@@ -505,7 +505,7 @@ func (r resolver) lookup(name string) (string, bool) {
 
 // mapStrings applies f to every string where ${...} expands: fill text, selector id/text/name values (target,
 // within, predicate selector and other), string predicate expected/contains/regex values, and the url, appId,
-// files and except values. f's second argument says whether the field may hold a ${capture} (fill text,
+// files and except values, and launch argument string values. f's second argument says whether the field may hold a ${capture} (fill text,
 // selectors and predicate expected/contains/regex only). a must be a private clone.
 func mapStrings(a *action.Action, f func(string, bool) (string, error)) error {
 	if a.Text != nil {
@@ -529,6 +529,16 @@ func mapStrings(a *action.Action, f func(string, bool) (string, error)) error {
 		if err := mapOne(&a.Files[i], false, f); err != nil {
 			return err
 		}
+	}
+	for _, k := range action.ArgKeys(a.Arguments) {
+		v := a.Arguments[k]
+		if v.String == nil {
+			continue
+		}
+		if err := mapOne(v.String, false, f); err != nil {
+			return err
+		}
+		a.Arguments[k] = v
 	}
 	for _, sel := range selectorsOf(a) {
 		for _, at := range atomsOf(sel) {
@@ -618,6 +628,17 @@ func atomsOf(s *selector.Selector) []*selector.Atom {
 // cloneAction copies every part of a that mapStrings or the match default may modify.
 func cloneAction(a action.Action) action.Action {
 	a.Files = slices.Clone(a.Files)
+	if a.Arguments != nil {
+		m := make(map[string]action.LaunchArg, len(a.Arguments))
+		for k, v := range a.Arguments {
+			if v.String != nil {
+				s := *v.String
+				v.String = &s
+			}
+			m[k] = v
+		}
+		a.Arguments = m
+	}
 	if a.Target != nil {
 		t := *a.Target
 		if t.Selector != nil {

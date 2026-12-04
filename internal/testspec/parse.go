@@ -605,6 +605,20 @@ func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
 		URL: body.URL, Chars: body.Chars, Files: body.Files, Permissions: body.Permissions, ClearState: body.ClearState,
 		Until: body.Until, MaxSwipes: body.MaxSwipes,
 	}
+	if body.Arguments != nil {
+		a.Arguments = make(map[string]action.LaunchArg, len(body.Arguments))
+		for k, v := range body.Arguments {
+			if v.Secret == "" {
+				a.Arguments[k] = v.Value
+				continue
+			}
+			env, ok := t.Secrets[v.Secret]
+			if !ok {
+				return Step{}, fail("step %q: launch argument %q: secret %q is not declared in secrets", s.ID, k, v.Secret)
+			}
+			a.Arguments[k] = action.SecretArg(env)
+		}
+	}
 	secretPresent := false
 	if bn != nil {
 		for i := 0; i+1 < len(bn.Content); i += 2 {

@@ -91,8 +91,10 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 		if s.cfg.ReadOnly && mutating(a.Op) {
 			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d (%s) is a mutation and is not allowed in read-only mode", i, a.Op))
 		}
-		if a.Op == action.OpFill && a.SecretEnv != "" && !policy.AllowsSecretEnv(a.SecretEnv) {
-			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: secretEnv %q is not allowed by policy", i, a.SecretEnv))
+		for _, env := range a.SecretEnvs() {
+			if !policy.AllowsSecretEnv(env) {
+				return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: secretEnv %q is not allowed by policy", i, env))
+			}
 		}
 		if (a.Op == action.OpLaunch || a.Op == action.OpTerminate || a.Op == action.OpOpenLink || a.Op == action.OpClearState) && !policy.AllowsApp(a.AppID) {
 			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: appId %q is not allowed by policy", i, a.AppID))
