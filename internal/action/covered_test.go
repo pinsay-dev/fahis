@@ -68,6 +68,8 @@ func TestCoveredBy(t *testing.T) {
 		{"b: earlier elevated sibling covers, later lower does not", driver.Android, []distiller.Element{root, el("elevated", coverB, 0, 9, "tap"), el("t", coverB, 1, 2, "tap"), el("low", coverB, 2, 1, "tap")}, 2, 1},
 		{"b: exposed target with the higher order is not refused", driver.Android, []distiller.Element{root, el("t", coverB, 0, 9, "tap"), el("later", coverB, 1, 2, "tap")}, 1, -1},
 		{"b: topmost of two covers", driver.Android, []distiller.Element{root, el("t", coverB, 0, 1, "tap"), el("c1", coverB, 1, 3, "tap"), el("c2", coverB, 2, 7, "tap"), el("c3", coverB, 3, 4, "tap")}, 1, 3},
+		{"topmost across depths", driver.Android, []distiller.Element{
+			coverEl("t", coverB, -1, path{{0, 1}, {0, 1}}, "tap"), coverEl("inner", coverB, -1, path{{0, 1}, {1, 100}}, "tap"), coverEl("outer", coverB, -1, path{{1, 2}}, "tap")}, 0, 2},
 		{"c: long-press-only cover", driver.Android, []distiller.Element{root, el("t", coverB, 0, 1, "tap"), el("c", coverB, 1, 2, "long")}, 1, 2},
 		{"neither capability never covers", driver.Android, []distiller.Element{root, el("t", coverB, 0, 1, "tap"), el("c", coverB, 1, 2, "")}, 1, -1},
 		{"d: cover order unknown", driver.Android, []distiller.Element{root, el("t", coverB, 0, 1, "tap"), el("c", coverB, 1, 0, "tap")}, 1, -1},
