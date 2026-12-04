@@ -83,8 +83,11 @@ func newInstallServer(t *testing.T, dev *fakeDevice) *UIA2Server {
 
 func isInstall(c []string) bool { return len(c) >= 3 && c[2] == "install" }
 
+func isExecOut(c []string) bool { return len(c) >= 3 && c[2] == "exec-out" }
+
 func TestEnsureInstalledSkipsWhenBytesMatch(t *testing.T) {
 	dev := newFakeDevice()
+	dev.sha256Mode = "fail" // no usable sha256sum: the bytes are streamed and hashed on the host
 	dev.installed[UIA2ServerPackage] = fakeServerAPK
 	dev.installed[UIA2TestPackage] = fakeTestAPK
 	srv := newInstallServer(t, dev)
@@ -101,6 +104,64 @@ func TestEnsureInstalledSkipsWhenBytesMatch(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected exec-out cat of the pm path, calls %v", dev.snapshot())
+	}
+}
+
+func TestUIA2InstalledMatchesDeviceHash(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = fakeServerAPK
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	ok, err := newInstallServer(t, dev).Installed(context.Background())
+	if err != nil || !ok {
+		t.Fatalf("Installed = %v, %v; want true, nil", ok, err)
+	}
+	if n := dev.countCalls(isExecOut); n != 0 {
+		t.Fatalf("exec-out calls = %d, want 0: %v", n, dev.snapshot())
+	}
+}
+
+func TestUIA2InstalledMatchesDeviceHashMismatch(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	ok, err := newInstallServer(t, dev).Installed(context.Background())
+	if err != nil || ok {
+		t.Fatalf("Installed = %v, %v; want false, nil", ok, err)
+	}
+	if n := dev.countCalls(isExecOut); n != 0 {
+		t.Fatalf("exec-out calls = %d, want 0: %v", n, dev.snapshot())
+	}
+}
+
+func TestUIA2InstalledMatchesFallsBackToStream(t *testing.T) {
+	for _, mode := range []string{"fail", "garbage"} {
+		t.Run(mode, func(t *testing.T) {
+			dev := newFakeDevice()
+			dev.sha256Mode = mode
+			dev.installed[UIA2ServerPackage] = fakeServerAPK
+			dev.installed[UIA2TestPackage] = fakeTestAPK
+			ok, err := newInstallServer(t, dev).Installed(context.Background())
+			if err != nil || !ok {
+				t.Fatalf("Installed = %v, %v; want true, nil", ok, err)
+			}
+			if n := dev.countCalls(isExecOut); n != 2 {
+				t.Fatalf("exec-out calls = %d, want 2: %v", n, dev.snapshot())
+			}
+		})
+	}
+}
+
+func TestUIA2InstalledMatchesDeviceHashTimeout(t *testing.T) {
+	dev := newFakeDevice()
+	dev.sha256Mode = "timeout"
+	dev.installed[UIA2ServerPackage] = fakeServerAPK
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	_, err := newInstallServer(t, dev).Installed(context.Background())
+	if errcode.CodeOf(err) != errcode.ActionTimeout {
+		t.Fatalf("code = %v, want ACTION_TIMEOUT (err=%v)", errcode.CodeOf(err), err)
+	}
+	if n := dev.countCalls(isExecOut); n != 0 {
+		t.Fatalf("exec-out calls = %d, want 0", n)
 	}
 }
 

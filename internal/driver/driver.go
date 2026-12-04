@@ -104,5 +104,9 @@ type AppArtifact struct {
 	ID   AppID
 }
 
-// ObserveOptions controls one observation. Reserved for later fields; the zero value observes the current context.
-type ObserveOptions struct{}
+// ObserveOptions controls one observation. The zero value observes the current context the usual way.
+type ObserveOptions struct {
+	// NoIdleWait reads the tree without the platform's own wait for the UI to go idle (Android: UiAutomator's
+	// waitForIdle). Callers that set it settle by comparing observations themselves.
+	NoIdleWait bool
+}

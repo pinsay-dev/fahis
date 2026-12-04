@@ -151,6 +151,11 @@ func (s *Session) Closed() bool {
 
 // Observe captures a fresh observation from the driver, distills and redacts it, and stores it as a snapshot.
 func (s *Session) Observe(ctx context.Context) (*snapshot.Snapshot, error) {
+	return s.ObserveWith(ctx, driver.ObserveOptions{})
+}
+
+// ObserveWith is Observe with options.
+func (s *Session) ObserveWith(ctx context.Context, opts driver.ObserveOptions) (*snapshot.Snapshot, error) {
 	if err := s.acquire(ctx); err != nil {
 		return nil, err
 	}
@@ -162,7 +167,7 @@ func (s *Session) Observe(ctx context.Context) (*snapshot.Snapshot, error) {
 	s.pauseIdle()
 	defer s.renewIdle()
 
-	snap, err := s.observeLocked(ctx)
+	snap, err := s.observeLocked(ctx, opts)
 	return snap, s.scrubErr(err)
 }
 
@@ -200,7 +205,7 @@ func (s *Session) MaskedScreenshot(ctx context.Context, mask func(png []byte, be
 	s.pauseIdle()
 	defer s.renewIdle()
 
-	before, err := s.observeLocked(ctx)
+	before, err := s.observeLocked(ctx, driver.ObserveOptions{})
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
@@ -208,7 +213,7 @@ func (s *Session) MaskedScreenshot(ctx context.Context, mask func(png []byte, be
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
-	after, err := s.observeLocked(ctx)
+	after, err := s.observeLocked(ctx, driver.ObserveOptions{})
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
@@ -236,9 +241,31 @@ func (s *Session) Do(ctx context.Context, a action.Action, policy action.Policy)
 	return res, after, err
 }
 
+// DoOptions adjust one action. The zero value is Do.
+type DoOptions struct {
+	// Fresh, when it is still this session's newest valid capture (same SnapshotID, no action since), is the
+	// snapshot the action resolves against instead of a new observation.
+	Fresh *snapshot.Snapshot
+	// After is how the post-action observation is taken (NoIdleWait for callers that settle themselves).
+	After driver.ObserveOptions
+}
+
+// Latest returns a copy of this session's newest capture and whether it is still valid (no action since).
+func (s *Session) Latest() (*snapshot.Snapshot, bool) { return s.Store.CurrentValid() }
+
+// DoWith is Do with options.
+func (s *Session) DoWith(ctx context.Context, a action.Action, policy action.Policy, o DoOptions) (driver.ActionResult, *snapshot.Snapshot, error) {
+	res, after, _, err := s.doSubject(ctx, a, policy, o)
+	return res, after, err
+}
+
 // DoSubject is Do that also returns the element the action resolved to (nil when the action has no subject or
 // failed before resolving), even when dispatch failed afterwards. The journal records it as selector evidence.
 func (s *Session) DoSubject(ctx context.Context, a action.Action, policy action.Policy) (driver.ActionResult, *snapshot.Snapshot, *Subject, error) {
+	return s.doSubject(ctx, a, policy, DoOptions{})
+}
+
+func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.Policy, o DoOptions) (driver.ActionResult, *snapshot.Snapshot, *Subject, error) {
 	if err := s.acquire(ctx); err != nil {
 		return driver.ActionResult{}, nil, nil, err
 	}
@@ -254,9 +281,17 @@ func (s *Session) DoSubject(ctx context.Context, a action.Action, policy action.
 		return driver.ActionResult{}, nil, nil, err
 	}
 
-	fresh, err := s.observeLocked(ctx)
-	if err != nil {
-		return driver.ActionResult{}, nil, nil, s.scrubErr(err)
+	var fresh *snapshot.Snapshot
+	if o.Fresh != nil {
+		if cur, ok := s.Store.CurrentValid(); ok && cur.SnapshotID == o.Fresh.SnapshotID {
+			fresh = cur
+		}
+	}
+	if fresh == nil {
+		var err error
+		if fresh, err = s.observeLocked(ctx, driver.ObserveOptions{}); err != nil {
+			return driver.ActionResult{}, nil, nil, s.scrubErr(err)
+		}
 	}
 
 	resolved, err := action.Resolve(a, fresh, s.Store, fresh, policy)
@@ -280,7 +315,7 @@ func (s *Session) DoSubject(ctx context.Context, a action.Action, policy action.
 		return res, nil, subject, s.scrubErr(executeErr(res, execErr))
 	}
 
-	after, err := s.observeLocked(ctx)
+	after, err := s.observeLocked(ctx, o.After)
 	if err != nil {
 		return res, nil, subject, s.scrubErr(uncertain(err, "post-action observation failed"))
 	}
@@ -367,11 +402,11 @@ func (s *Session) Close(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (s *Session) observeLocked(ctx context.Context) (*snapshot.Snapshot, error) {
+func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions) (*snapshot.Snapshot, error) {
 	if s.Driver == nil {
 		return nil, errcode.New(errcode.DriverError, "session has no driver")
 	}
-	raw, err := s.Driver.Observe(ctx, driver.ObserveOptions{})
+	raw, err := s.Driver.Observe(ctx, opts)
 	if err != nil {
 		return nil, err
 	}

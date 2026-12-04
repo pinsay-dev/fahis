@@ -16,6 +16,7 @@ type fakeDriver struct {
 	executeHook func(ctx context.Context, ra driver.ResolvedAction) (driver.ActionResult, error)
 	shotHook    func(ctx context.Context) (driver.Image, error)
 	executed    []driver.ResolvedAction
+	observeOpts []driver.ObserveOptions // the options of each Observe call, in order
 	closed      int
 }
 
@@ -46,8 +47,9 @@ func (f *fakeDriver) Capabilities(_ context.Context) (driver.Capabilities, error
 	return out, nil
 }
 
-func (f *fakeDriver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
+func (f *fakeDriver) Observe(ctx context.Context, opts driver.ObserveOptions) (driver.RawObservation, error) {
 	f.mu.Lock()
+	f.observeOpts = append(f.observeOpts, opts)
 	hook := f.observeHook
 	obs := f.obs
 	f.mu.Unlock()

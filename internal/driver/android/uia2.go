@@ -386,6 +386,21 @@ func (c *UIA2) Source(ctx context.Context) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader(xmlStr)), nil
 }
 
+// UIA2DefaultIdleTimeoutMs is the UIA2 server's default waitForIdleTimeout setting.
+const UIA2DefaultIdleTimeoutMs = 10000
+
+// SetWaitForIdleTimeout sets the session's waitForIdleTimeout (POST /session/{sid}/appium/settings): how long a
+// tree read waits for the UI to go idle; 0 reads at once.
+func (c *UIA2) SetWaitForIdleTimeout(ctx context.Context, ms int) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	_, err = c.do(ctx, http.MethodPost, "/session/"+sid+"/appium/settings",
+		map[string]any{"settings": map[string]any{"waitForIdleTimeout": ms}}, false, uia2MaxResponseBytes)
+	return err
+}
+
 // FindElements locates matching elements (POST /session/{sid}/elements).
 func (c *UIA2) FindElements(ctx context.Context, using, value string) ([]string, error) {
 	sid, err := c.requireSession()
