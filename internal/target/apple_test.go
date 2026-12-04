@@ -103,6 +103,8 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 			reply(200, "<XCUIElementTypeApplication/>")
 		case "DELETE /session/w1":
 			reply(200, nil)
+		case "GET /status":
+			reply(200, map[string]any{"ready": true, "message": "WebDriverAgent is ready to accept commands"})
 		default:
 			reply(404, map[string]any{"error": "unknown command", "message": key})
 		}
@@ -158,6 +160,12 @@ func newAppleFixture(t *testing.T) *appleFixture {
 	t.Cleanup(func() { appleGOOS = old })
 
 	fx := &appleFixture{wda: newFakeWDAServer(t)}
+	// The pool is per process: stop what a test kept before its fake WDA server closes.
+	t.Cleanup(func() {
+		if err := ShutdownApple(); err != nil {
+			t.Errorf("ShutdownApple: %v", err)
+		}
+	})
 	fx.proc = &fakeWDAProc{url: fx.wda.srv.URL}
 	fx.run = &fakeSimRunner{
 		devices: map[string][]map[string]any{iosRuntimeID: {
@@ -226,6 +234,7 @@ func leaseFree(t *testing.T, fx *appleFixture) {
 
 func TestAppleOpenLaunchTrue(t *testing.T) {
 	fx := newAppleFixture(t)
+	fx.opener.NoReuse = true
 	o, err := fx.opener.Open(t.Context(), fx.opts)
 	if err != nil {
 		t.Fatal(err)
@@ -348,6 +357,7 @@ func TestAppleOpenDeviceByNameAndUnqualifiedRuntime(t *testing.T) {
 
 func TestAppleOpenCreateSessionFailure(t *testing.T) {
 	fx := newAppleFixture(t)
+	fx.opener.NoReuse = true
 	fx.wda.failStart = true
 	o, err := fx.opener.Open(t.Context(), fx.opts)
 	if err == nil || o != nil {
@@ -357,4 +367,61 @@ func TestAppleOpenCreateSessionFailure(t *testing.T) {
 		t.Fatalf("stops = %d, want 1", fx.proc.stopCount())
 	}
 	leaseFree(t, fx)
+}
+
+func TestAppleOpenReusesWDAAcrossSessions(t *testing.T) {
+	fx := newAppleFixture(t)
+	for i, id := range []string{"s1", "s2"} {
+		fx.opts.SessionID = id
+		o, err := fx.opener.Open(t.Context(), fx.opts)
+		if err != nil {
+			t.Fatalf("open %d: %v", i+1, err)
+		}
+		if err := o.Session.Close(t.Context()); err != nil {
+			t.Fatalf("close %d: %v", i+1, err)
+		}
+		leaseFree(t, fx)
+	}
+	if fx.starts != 1 || fx.proc.stopCount() != 0 {
+		t.Fatalf("starts = %d, stops = %d; want 1, 0", fx.starts, fx.proc.stopCount())
+	}
+	if fx.wda.count("POST /session") != 2 || fx.wda.count("DELETE /session/w1") != 2 || fx.wda.count("GET /status") != 1 {
+		t.Fatalf("requests = %v", fx.wda.reqs)
+	}
+	rec, err := readWDARecord(fx.opts.Home, appleUDID)
+	if err != nil || rec.OwnerPID != os.Getpid() || rec.UDID != appleUDID {
+		t.Fatalf("record = %+v, %v", rec, err)
+	}
+	if err := ShutdownApple(); err != nil {
+		t.Fatal(err)
+	}
+	if fx.proc.stopCount() != 1 {
+		t.Fatalf("stops after ShutdownApple = %d", fx.proc.stopCount())
+	}
+	if _, err := os.Stat(wdaRecordPath(fx.opts.Home, appleUDID)); !os.IsNotExist(err) {
+		t.Fatalf("record still there: %v", err)
+	}
+}
+
+func TestAppleOpenCreateSessionFailureKeepsAnsweringWDA(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.wda.failStart = true
+	if o, err := fx.opener.Open(t.Context(), fx.opts); err == nil || o != nil {
+		t.Fatalf("Open = %v, %v", o, err)
+	}
+	if fx.proc.stopCount() != 0 {
+		t.Fatalf("stops = %d, want 0 (WDA answered)", fx.proc.stopCount())
+	}
+	leaseFree(t, fx)
+	fx.wda.mu.Lock()
+	fx.wda.failStart = false
+	fx.wda.mu.Unlock()
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = o.Session.Close(t.Context())
+	if fx.starts != 1 {
+		t.Fatalf("starts = %d, want 1", fx.starts)
+	}
 }

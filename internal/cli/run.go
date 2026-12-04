@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"path/filepath"
 	"slices"
 	"time"
@@ -68,6 +69,7 @@ func (a *app) newRunCmd() *cobra.Command {
 			if changed("workers") {
 				w = workers
 			}
+			defer shutdownApple(cmd.ErrOrStderr())
 			res, err := runner.Run(cmd.Context(), files, runner.Options{
 				Config: a.loaded.Config, Opener: a.opener(), Targets: targets, Timeout: timeout,
 				Retries: retries, AllowOptional: allowOptional, FailFast: failFast, Tags: tags, Workers: w, Healing: healing,
@@ -172,6 +174,14 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 	_, _ = fmt.Fprintf(a.stdout, "%d tests: %d passed, %d failed, %d flaky, %d infrastructure_error, %d skipped (%s)\n",
 		len(rec.Tests), counts[runner.Passed], counts[runner.Failed], counts[runner.Flaky],
 		counts[runner.InfrastructureError], counts[runner.Skipped], path)
+}
+
+// shutdownApple stops the WebDriverAgents this process kept between sessions. A failure is a warning on stderr
+// and never changes the exit code.
+func shutdownApple(stderr io.Writer) {
+	if err := fahistarget.ShutdownApple(); err != nil {
+		fmt.Fprintf(stderr, "warning: WebDriverAgent shutdown: %v\n", err)
+	}
 }
 
 // opener is the target opener the run command uses: worker targets through the worker client, others by platform (ByPlatform), unless a test injected another.

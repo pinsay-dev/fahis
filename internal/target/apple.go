@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,6 +22,9 @@ import (
 type Apple struct {
 	Run      apple.Runner                                                                                           // simctl, plutil, xcodebuild helpers; nil -> apple.ExecRunner{}
 	StartWDA func(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) // nil -> apple.StartWDA(ctx, b, driver.IOS, udid, port, logPath, 0)
+	// NoReuse starts WDA for every session and stops it when the session closes (tests and debugging). By default
+	// a WDA stays running between the sessions of one process (ShutdownApple stops it).
+	NoReuse bool
 }
 
 var _ Opener = Apple{}
@@ -35,14 +39,31 @@ var appleGOOS = runtime.GOOS // tests set "darwin"
 
 const wdaNotBuilt = "WebDriverAgent is not built for iOS; run `fahis doctor --fix --platform ios` once"
 
-// appleSessionDriver closes the WDA session and then releases the WDA process.
+// appleSessionDriver closes the WDA session and then releases the WDA process: kept for the next session when the
+// WDA session was deleted cleanly, stopped otherwise.
 type appleSessionDriver struct {
 	*apple.Driver
-	release func() error
+	release func(keep bool) error
 }
 
 func (d appleSessionDriver) Close(ctx context.Context) error {
-	return errors.Join(d.Driver.Close(ctx), d.release())
+	err := d.Driver.Close(ctx) // SESSION_NOT_FOUND already counts as deleted
+	return errors.Join(err, d.release(err == nil))
+}
+
+// wdaHealthBudget bounds the /status check of an idle WDA before it is reused.
+const wdaHealthBudget = 3 * time.Second
+
+// wdaReady reports whether w answers GET /status with ready:true within wdaHealthBudget.
+func wdaReady(ctx context.Context, w WDAProcess) bool {
+	c, err := apple.NewClient(w.BaseURL(), &http.Client{Timeout: wdaHealthBudget})
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, wdaHealthBudget)
+	defer cancel()
+	st, err := c.Status(ctx)
+	return err == nil && st.Ready
 }
 
 func (a Apple) startWDA(ctx context.Context, b apple.WDABuild, udid string, port int, logPath string) (WDAProcess, error) {
@@ -135,34 +156,58 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 	if !b.Built(driver.IOS) {
 		return nil, errcode.New(errcode.PrerequisiteMissing, wdaNotBuilt)
 	}
-	port, err := apple.FreePort(8100, 8199)
-	if err != nil {
-		return nil, err
-	}
 	logDir := filepath.Join(o.Home, "logs")
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "create logs directory", err)
 	}
-	w, err := a.startWDA(ctx, b, udid, port, filepath.Join(logDir, "wda-"+udid+".log"))
+	start := func() (WDAProcess, error) {
+		port, err := apple.FreePort(8100, 8199)
+		if err != nil {
+			return nil, err
+		}
+		return a.startWDA(ctx, b, udid, port, filepath.Join(logDir, "wda-"+udid+".log"))
+	}
+	// Under the lease a WDA another process left on udid is stale: stop its group, but only when the group is
+	// still an xcodebuild test-without-building for this simulator (a reused pid is left alone).
+	reclaim := func(ctx context.Context, rec wdaRecord) error {
+		if rec.PGID <= 0 {
+			return nil
+		}
+		ok, err := apple.WDAGroupMatches(ctx, run, rec.PGID, udid)
+		if err != nil || !ok {
+			return err
+		}
+		return apple.StopProcessGroup(rec.PGID)
+	}
+	w, release, err := applePool.acquire(ctx, o.Home, udid, start, wdaReady, reclaim)
 	if err != nil {
 		return nil, err
+	}
+	if a.NoReuse {
+		pooled := release
+		release = func(bool) error { return pooled(false) }
 	}
 	c, err := apple.NewClient(w.BaseURL(), nil)
 	if err != nil {
-		_ = w.Stop()
+		_ = release(false)
 		return nil, err
 	}
-	// From here every error path deletes the WDA session (when there is one) and stops WDA.
+	// From here every error path deletes the WDA session (when there is one) and releases WDA: kept when it
+	// answered (the session was deleted cleanly, or there was none and /status is ready), stopped otherwise.
 	defer func() {
 		if owned {
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
+		var keep bool
 		if c.SessionID() != "" {
-			_ = c.DeleteSession(ctx)
+			err := c.DeleteSession(ctx)
+			keep = err == nil || errcode.CodeOf(err) == errcode.SessionNotFound
+		} else {
+			keep = wdaReady(ctx, w)
 		}
-		_ = w.Stop()
+		_ = release(keep)
 	}()
 	if o.Launch {
 		_, err = c.CreateSession(ctx, t.App)
@@ -181,7 +226,7 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 	if err != nil {
 		return nil, err
 	}
-	sess, err := session.Open(o.SessionID, lease, appleSessionDriver{Driver: drv, release: w.Stop}, sessionPolicy(o.Config), session.DefaultIdleTimeout)
+	sess, err := session.Open(o.SessionID, lease, appleSessionDriver{Driver: drv, release: release}, sessionPolicy(o.Config), session.DefaultIdleTimeout)
 	if err != nil {
 		return nil, err
 	}

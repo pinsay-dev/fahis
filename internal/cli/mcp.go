@@ -74,6 +74,8 @@ func (a *app) newMCPCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// After the server stops serving (it closes its sessions first), stop the WDAs kept between them.
+			defer shutdownApple(cmd.ErrOrStderr())
 			if transport == "http" {
 				return serveMCPHTTP(cmd.Context(), srv, listen, tlsCert, tlsKey)
 			}

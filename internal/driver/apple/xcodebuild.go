@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -435,6 +436,31 @@ func (w *WDAProcess) logTail() string {
 
 // BaseURL is the WDA address, for NewClient.
 func (w *WDAProcess) BaseURL() string { return fmt.Sprintf("http://127.0.0.1:%d", w.port) }
+
+// PGID is the process group (and group leader pid) of the xcodebuild that hosts WDA.
+func (w *WDAProcess) PGID() int { return w.pgid }
+
+// Port is the loopback port WDA listens on.
+func (w *WDAProcess) Port() int { return w.port }
+
+// WDAGroupMatches reports whether the process pgid (the leader of a WDA process group) is alive and its command line
+// (ps -o command= -p <pgid>) is an xcodebuild test-without-building for the simulator udid. A process that does not
+// exist gives false and no error.
+func WDAGroupMatches(ctx context.Context, run Runner, pgid int, udid string) (bool, error) {
+	if pgid <= 0 || udid == "" {
+		return false, nil
+	}
+	out, _, err := run.Run(ctx, "ps", []string{"-o", "command=", "-p", strconv.Itoa(pgid)}, nil)
+	cmdline := strings.TrimSpace(string(out))
+	if err != nil {
+		if cmdline == "" && !errors.Is(err, exec.ErrNotFound) && ctx.Err() == nil {
+			return false, nil // ps exits 1 when no process has that pid
+		}
+		return false, errcode.Wrap(errcode.DriverError, fmt.Sprintf("cannot read the command line of process %d", pgid), err)
+	}
+	return strings.Contains(cmdline, "xcodebuild") && strings.Contains(cmdline, "test-without-building") &&
+		strings.Contains(cmdline, "id="+udid), nil
+}
 
 // Stop ends the whole process group: SIGTERM, then 10 seconds of polling the group (not only the parent), then
 // SIGKILL and up to 5 more seconds until no member is left. A group that survives gives a DriverError. It is

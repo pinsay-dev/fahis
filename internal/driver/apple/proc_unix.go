@@ -37,3 +37,7 @@ func signalGroup(pgid int, sig syscall.Signal) error {
 func termGroup(pgid int) error { return signalGroup(pgid, syscall.SIGTERM) }
 
 func killGroup(pgid int) error { return signalGroup(pgid, syscall.SIGKILL) }
+
+// StopProcessGroup ends the process group pgid the way WDAProcess.Stop does: SIGTERM, a grace period, then SIGKILL.
+// A group that is already gone is not an error.
+func StopProcessGroup(pgid int) error { return stopGroup(pgid) }
