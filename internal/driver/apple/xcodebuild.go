@@ -1,6 +1,7 @@
 package apple
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,32 +36,47 @@ var (
 	wdaKillWait  = 5 * time.Second  // SIGKILL until the group is gone
 )
 
-// reservedPorts are the WDA ports of the live WDAProcess values of this process, so two launches never share one.
+// reservedPorts are the WDA ports of the live WDAProcess values of this process with their cross-process claim
+// files (portclaim.go), so no two launches, in this process or any other Fahis process, share one.
 var (
 	portMu        sync.Mutex
-	reservedPorts = map[int]bool{}
+	reservedPorts = map[int]*os.File{}
 )
 
-func reservePort(p int) bool {
+// reservePort claims p in this process and, through its claim file, against every other Fahis process. The
+// error wraps ErrWDAPortTaken when another holder has it.
+func reservePort(p int) error {
 	portMu.Lock()
 	defer portMu.Unlock()
-	if reservedPorts[p] {
-		return false
+	if _, ok := reservedPorts[p]; ok {
+		return errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use by this process", p), ErrWDAPortTaken)
 	}
-	reservedPorts[p] = true
-	return true
+	f, err := claimPort(p)
+	if err != nil {
+		return errcode.Wrap(errcode.DriverError, fmt.Sprintf("claim WDA port %d", p), err)
+	}
+	if f == nil {
+		return errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is claimed by another Fahis process", p), ErrWDAPortTaken)
+	}
+	reservedPorts[p] = f
+	return nil
 }
 
 func releasePort(p int) {
 	portMu.Lock()
+	f := reservedPorts[p]
 	delete(reservedPorts, p)
 	portMu.Unlock()
+	if f != nil {
+		f.Close()
+	}
 }
 
 func portReserved(p int) bool {
 	portMu.Lock()
 	defer portMu.Unlock()
-	return reservedPorts[p]
+	_, ok := reservedPorts[p]
+	return ok
 }
 
 // WDABuild builds and starts WebDriverAgent from a locked source with xcodebuild.
@@ -276,8 +293,8 @@ func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid strin
 	if err := b.authorizeDestination(ctx, p, udid); err != nil {
 		return nil, err
 	}
-	if !reservePort(port) {
-		return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use", port))
+	if err := reservePort(port); err != nil {
+		return nil, err
 	}
 	started := false
 	defer func() {
@@ -287,7 +304,7 @@ func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid strin
 	}()
 	if c, err := net.DialTimeout("tcp", net.JoinHostPort(wdaLoopback, strconv.Itoa(port)), time.Second); err == nil {
 		c.Close()
-		return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use", port))
+		return nil, errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d is in use", port), ErrWDAPortTaken)
 	}
 	client, err := NewClient(fmt.Sprintf("http://%s:%d", wdaLoopback, port), &http.Client{Timeout: 3 * time.Second})
 	if err != nil {
@@ -345,55 +362,80 @@ func StartWDAHook(ctx context.Context, b WDABuild, p driver.Platform, udid strin
 	defer deadline.Stop()
 	tick := time.NewTicker(wdaPollInterval)
 	defer tick.Stop()
+	lastWhy := "nothing listens"
 	for {
 		if exited() {
 			return fail(errcode.New(errcode.DriverError, "WDA exited before it was ready:\n"+w.logTail()))
 		}
-		sctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		st, serr := client.Status(sctx)
-		cancel()
-		if serr == nil && st.Ready {
-			if exited() {
-				return fail(errcode.New(errcode.DriverError, "WDA exited before it was ready:\n"+w.logTail()))
+		// Nothing is sent to the port until its listener is proven to be this simulator's: a WebDriverAgent
+		// another process started there is never talked to.
+		st, why, lerr := b.portListener(ctx, port, udid)
+		if lerr != nil {
+			return fail(lerr)
+		}
+		lastWhy = why
+		switch st {
+		case listenerForeign:
+			return fail(errcode.Wrap(errcode.ResourceLimit, fmt.Sprintf("WDA port %d was taken by another process while WebDriverAgent started: %s", port, why), ErrWDAPortTaken))
+		case listenerOurs:
+			sctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			s, serr := client.Status(sctx)
+			cancel()
+			if serr == nil && s.Ready {
+				if exited() {
+					return fail(errcode.New(errcode.DriverError, "WDA exited before it was ready:\n"+w.logTail()))
+				}
+				if err := b.VerifyOwnership(ctx, port, udid); err != nil {
+					return fail(err)
+				}
+				return w, nil
 			}
-			if err := b.verifyOwnership(ctx, port, udid); err != nil {
-				return fail(err)
-			}
-			return w, nil
 		}
 		select {
 		case <-w.done:
 		case <-ctx.Done():
 			return fail(errcode.Wrap(errcode.ActionTimeout, "starting WDA was cancelled", ctx.Err()))
 		case <-deadline.C:
-			return fail(errcode.New(errcode.ActionTimeout, fmt.Sprintf("WDA was not ready after %s:\n%s", ready, w.logTail())))
+			return fail(errcode.New(errcode.ActionTimeout, fmt.Sprintf("WDA was not ready after %s (port %d: %s):\n%s", ready, port, lastWhy, w.logTail())))
 		case <-tick.C:
 		}
 	}
 }
 
-// verifyOwnership proves that the only listener on the loopback port is a process of the simulator udid: lsof
-// must show exactly one listening pid, bound to 127.0.0.1:port (not * or another address), and its command line
-// must run from that simulator's data folder (/Devices/<udid>/).
-func (b WDABuild) verifyOwnership(ctx context.Context, port int, udid string) error {
+// listenerState is what lsof and ps say about the listener of a WDA loopback port.
+type listenerState int
+
+const (
+	listenerNone    listenerState = iota // nothing (provable) listens yet
+	listenerOurs                         // exactly one listener, only on 127.0.0.1:port, running from /Devices/<udid>/
+	listenerForeign                      // any other listener
+)
+
+// simulatorInPath finds the simulator UDID in a command line that runs from a simulator's data folder.
+var simulatorInPath = regexp.MustCompile(`/Devices/([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})/`)
+
+// portListener classifies the listener of the loopback port for udid with lsof and ps, without connecting to
+// it. why says what was found, for messages.
+func (b WDABuild) portListener(ctx context.Context, port int, udid string) (listenerState, string, error) {
 	run := b.Run
 	if run == nil {
 		run = ExecRunner{}
 	}
-	deny := func(why string) error {
-		return errcode.New(errcode.PolicyDenied, fmt.Sprintf("WDA readiness on port %d cannot be attributed to simulator %s: %s", port, udid, why))
-	}
 	out, _, err := run.Run(ctx, "lsof", []string{"-nP", "-a", "-iTCP:" + strconv.Itoa(port), "-sTCP:LISTEN", "-Fpn"}, nil)
 	if err != nil {
 		if e, ok := errcode.As(err); ok && e.Code == errcode.ResourceLimit {
-			return e
+			return listenerNone, "", e
 		}
-		return deny("lsof found no listener or failed")
+		if ctx.Err() != nil {
+			return listenerNone, "", errcode.Wrap(errcode.ActionTimeout, "starting WDA was cancelled", ctx.Err())
+		}
+		if len(bytes.TrimSpace(out)) == 0 {
+			return listenerNone, "lsof found no listener or failed", nil // lsof exits 1 when nothing listens
+		}
 	}
 	pids := map[string]bool{}
 	var pid string
-	seenAddr := false
-	want := net.JoinHostPort(wdaLoopback, strconv.Itoa(port))
+	var addrs []string
 	for _, l := range strings.Split(string(out), "\n") {
 		l = strings.TrimSpace(l)
 		switch {
@@ -401,27 +443,57 @@ func (b WDABuild) verifyOwnership(ctx context.Context, port int, udid string) er
 			pid = l[1:]
 			pids[pid] = true
 		case strings.HasPrefix(l, "n"):
-			if l[1:] != want {
-				return deny("the listener address is " + clip(l[1:], 80) + ", not " + want)
-			}
-			seenAddr = true
+			addrs = append(addrs, l[1:])
 		}
 	}
-	if !seenAddr {
-		return deny("lsof printed no listener address")
-	}
-	if len(pids) != 1 {
-		return deny(fmt.Sprintf("%d listening processes, want exactly one", len(pids)))
+	switch {
+	case len(pids) == 0 && len(addrs) == 0:
+		return listenerNone, "lsof found no listener or failed", nil
+	case len(pids) != 1:
+		return listenerForeign, fmt.Sprintf("%d listening processes, want exactly one", len(pids)), nil
+	case len(addrs) == 0:
+		return listenerNone, "lsof printed no listener address", nil
 	}
 	if n, err := strconv.Atoi(pid); err != nil || n < 1 {
-		return deny("lsof printed an invalid pid")
+		return listenerForeign, "lsof printed an invalid pid", nil
 	}
 	cmdline, _, err := run.Run(ctx, "ps", []string{"-o", "command=", "-p", pid}, nil)
 	if err != nil {
-		return deny("cannot read the listener's command line")
+		// The process may have exited since lsof ran: not proven ours, so wait.
+		return listenerNone, "cannot read the listener's command line (pid " + pid + ")", nil
 	}
-	if !strings.Contains(string(cmdline), "/Devices/"+udid+"/") {
-		return deny("the listener does not run from this simulator's data folder")
+	cmd := strings.TrimSpace(string(cmdline))
+	who := "pid " + pid
+	if m := simulatorInPath.FindStringSubmatch(cmd); m != nil {
+		who += ", a process of simulator " + m[1]
+	} else {
+		who += ", " + clip(cmd, 80)
+	}
+	if !strings.Contains(cmd, "/Devices/"+udid+"/") {
+		return listenerForeign, "the listener does not run from this simulator's data folder (" + who + ")", nil
+	}
+	want := net.JoinHostPort(wdaLoopback, strconv.Itoa(port))
+	for _, a := range addrs {
+		if a != want {
+			return listenerForeign, "the listener address is " + clip(a, 80) + ", not " + want + " (" + who + ")", nil
+		}
+	}
+	return listenerOurs, who, nil
+}
+
+// VerifyOwnership proves that the only listener on the loopback port is a process of the simulator udid: lsof
+// must show exactly one listening pid, bound to 127.0.0.1:port (not * or another address), and its command line
+// must run from that simulator's data folder (/Devices/<udid>/).
+func (b WDABuild) VerifyOwnership(ctx context.Context, port int, udid string) error {
+	st, why, err := b.portListener(ctx, port, udid)
+	if err != nil {
+		if e, ok := errcode.As(err); ok && e.Code == errcode.ResourceLimit {
+			return e
+		}
+		why = "lsof found no listener or failed"
+	}
+	if err != nil || st != listenerOurs {
+		return errcode.New(errcode.PolicyDenied, fmt.Sprintf("WDA readiness on port %d cannot be attributed to simulator %s: %s", port, udid, why))
 	}
 	return nil
 }
@@ -593,7 +665,7 @@ func FreePort(lo, hi int) (int, error) {
 		return 0, errcode.New(errcode.InvalidInput, "port range is not valid")
 	}
 	for p := lo; p <= hi; p++ {
-		if portReserved(p) {
+		if portReserved(p) || portClaimedElsewhere(p) {
 			continue
 		}
 		l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(p))

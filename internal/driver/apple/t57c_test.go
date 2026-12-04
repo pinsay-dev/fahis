@@ -18,7 +18,7 @@ func TestVerifyOwnershipNeedsAnAddressLine(t *testing.T) {
 		}
 		return []byte("/x/Devices/" + ownedUDID + "/data/y\n"), nil, nil
 	})
-	err := WDABuild{Run: r}.verifyOwnership(t.Context(), 8100, ownedUDID)
+	err := WDABuild{Run: r}.VerifyOwnership(t.Context(), 8100, ownedUDID)
 	if errcode.CodeOf(err) != errcode.PolicyDenied || !strings.Contains(err.Error(), "no listener address") {
 		t.Fatalf("err = %v", err)
 	}
