@@ -303,8 +303,8 @@ func checkBundleID(id string) error {
 	return nil
 }
 
-// Launch launches bundleID.
-func (s Simctl) Launch(ctx context.Context, udid, bundleID string) error {
+// Launch launches bundleID; args, when given, are passed to the app's process after a running copy is terminated.
+func (s Simctl) Launch(ctx context.Context, udid, bundleID string, args ...string) error {
 	if err := checkUDID(udid); err != nil {
 		return err
 	}
@@ -314,7 +314,14 @@ func (s Simctl) Launch(ctx context.Context, udid, bundleID string) error {
 	if _, err := s.owned(ctx, udid, "launch on"); err != nil {
 		return err
 	}
-	_, stderr, err := s.simctl(ctx, "launch", udid, bundleID)
+	cmd := []string{"launch"}
+	if len(args) > 0 {
+		// Arguments only reach a fresh process: a running app is terminated first.
+		cmd = append(cmd, "--terminate-running-process")
+	}
+	cmd = append(cmd, udid, bundleID)
+	cmd = append(cmd, args...)
+	_, stderr, err := s.simctl(ctx, cmd...)
 	if err != nil {
 		return failure("simctl launch", stderr, err)
 	}

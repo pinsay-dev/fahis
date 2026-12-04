@@ -10,6 +10,7 @@ import (
 	"image"
 	_ "image/png"
 	"maps"
+	"math"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -743,8 +744,11 @@ func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (drive
 			return d.adbFailure(err, dispatchedAt, warnings)
 		}
 	}
-	_, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
-	if err != nil {
+	if len(a.Arguments) > 0 {
+		if err := d.startWithArguments(ctx, pkg, a.Arguments); err != nil {
+			return d.adbFailure(err, dispatchedAt, warnings)
+		}
+	} else if _, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"); err != nil {
 		return d.adbFailure(err, dispatchedAt, warnings)
 	}
 	return driver.ActionResult{
@@ -753,6 +757,73 @@ func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (drive
 		Duration:     time.Since(dispatchedAt),
 		Warnings:     warnings,
 	}, nil
+}
+
+// startWithArguments cold-starts pkg's launcher activity with the arguments as intent extras: "am start -S"
+// force-stops a running app first, so the extras always reach a fresh activity. Extras go in sorted key order:
+// string --es, integer --ei (int32 range) or --el, boolean --ez. No message repeats an argument value.
+func (d *Driver) startWithArguments(ctx context.Context, pkg string, args map[string]driver.LaunchArg) error {
+	out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "cmd", "package", "resolve-activity", "--brief",
+		"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", pkg)
+	if err != nil {
+		return err
+	}
+	component := ""
+	for _, l := range strings.Split(string(out), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			component = l
+		}
+	}
+	if !strings.HasPrefix(component, pkg+"/") || len(component) == len(pkg)+1 || strings.ContainsAny(component, " \t") {
+		return refused("the app has no launcher activity")
+	}
+	cmd := []string{"am", "start", "-W", "-S", "-n", component,
+		"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"}
+	keys := make([]string, 0, len(args))
+	for k := range args {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := args[k]
+		switch v.Kind {
+		case driver.LaunchArgString:
+			cmd = append(cmd, "--es", k, v.Str)
+		case driver.LaunchArgInt:
+			flag := "--el"
+			if v.Int >= math.MinInt32 && v.Int <= math.MaxInt32 {
+				flag = "--ei"
+			}
+			cmd = append(cmd, flag, k, strconv.FormatInt(v.Int, 10))
+		case driver.LaunchArgBool:
+			cmd = append(cmd, "--ez", k, strconv.FormatBool(v.Bool))
+		default:
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch argument %q has no value", k))
+		}
+	}
+	out, err = d.cfg.ADB.Shell(ctx, d.cfg.Serial, cmd...)
+	if err != nil {
+		return err
+	}
+	for _, l := range strings.Split(string(out), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.Contains(l, "Error:") || strings.Contains(l, "Exception") || strings.Contains(l, "Warning: Activity not started") {
+			for _, k := range keys {
+				if v := args[k]; v.Kind == driver.LaunchArgString && v.Str != "" {
+					l = strings.ReplaceAll(l, v.Str, "<argument>")
+				}
+			}
+			return refused("am start: " + clipLine(l, 300))
+		}
+	}
+	return nil
+}
+
+func clipLine(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
 }
 
 // adbFailure is the result and error of an adb mutation that failed: a coded failure the driver raised itself keeps
