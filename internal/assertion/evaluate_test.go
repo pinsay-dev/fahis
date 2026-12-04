@@ -9,6 +9,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
@@ -90,7 +91,7 @@ func TestEvaluateKinds(t *testing.T) {
 		{"text exact not satisfied", Predicate{Kind: KindText, Selector: sel("login"), Expected: StringExpected("Login")}, false, 1, "mismatch", "تسجيل الدخول"},
 		{"text mixed", Predicate{Kind: KindText, Selector: sel("mixed"), Expected: StringExpected("Total: ١٢٣ SAR")}, true, 1, "", "Total: ١٢٣ SAR"},
 		{"text ar-search matches diacritic-free", Predicate{Kind: KindText, Selector: sel("diac"), Expected: StringExpected("تسجيل"), Match: "ar-search"}, true, 1, "", "تَسْجِيل"},
-		{"text exact does not match diacritic-free", Predicate{Kind: KindText, Selector: sel("diac"), Expected: StringExpected("تسجيل")}, false, 1, "mismatch", "تَسْجِيل"},
+		{"text exact does not match diacritic-free", Predicate{Kind: KindText, Selector: sel("diac"), Expected: StringExpected("تسجيل"), Match: "exact"}, false, 1, "mismatch", "تَسْجِيل"},
 		{"text uses FullText", Predicate{Kind: KindText, Selector: sel("bidi"), Expected: StringExpected("abc\u202edef")}, true, 1, "", "abc\u202edef"},
 		{"layout_direction satisfied", Predicate{Kind: KindLayoutDirection, Selector: sel("login"), Expected: StringExpected("rtl")}, true, 1, "", "rtl"},
 		{"layout_direction not satisfied", Predicate{Kind: KindLayoutDirection, Selector: sel("eng"), Expected: StringExpected("rtl")}, false, 1, "mismatch", "ltr"},
@@ -340,5 +341,56 @@ func TestEvaluateSearchesAllElements(t *testing.T) {
 	c, err = Evaluate(Predicate{Kind: KindVisible, Selector: sel("last")}, s, Options{})
 	if err != nil || !c.Satisfied || c.Subject != "snap_0001:300" {
 		t.Fatalf("visible: %+v, %v", c, err)
+	}
+}
+
+func TestEvaluateTextModesAndDetail(t *testing.T) {
+	secret := rtlEl("pw", "الخطوة ١ من ٣", driver.Bounds{0, 0, 10, 10})
+	secret.Sensitive = true
+	s := snap(driver.Android, rtlEl("step", "الخطوة ١ من ٣", driver.Bounds{0, 0, 10, 10}), secret)
+	str := func(v string) *string { return &v }
+	sel := func(id string) selector.Selector { return selector.Selector{Atom: selector.Atom{ResourceID: id}} }
+	tests := []struct {
+		name       string
+		p          Predicate
+		sat        bool
+		wantDetail string // substring; "" means Detail must be empty
+	}{
+		{"contains", Predicate{Kind: KindText, Selector: sel("step"), Contains: str("1 من 3")}, true, ""},
+		{"regex", Predicate{Kind: KindText, Selector: sel("step"), Regex: str(".*١ من ٣.*")}, true, ""},
+		{"regex mismatch", Predicate{Kind: KindText, Selector: sel("step"), Regex: str(".*2 من 3.*")}, false, "regex"},
+		{"equals mismatch", Predicate{Kind: KindText, Selector: sel("step"), Expected: StringExpected("الخطوة 2 من 3")}, false, "first difference at character 8"},
+		{"negate pass", Predicate{Kind: KindText, Selector: sel("step"), Contains: str("zzz"), Negate: true}, true, ""},
+		{"negate fail", Predicate{Kind: KindText, Selector: sel("step"), Contains: str("من"), Negate: true}, false, "negate: text matched"},
+		{"sensitive no detail", Predicate{Kind: KindText, Selector: sel("pw"), Expected: StringExpected("other")}, false, ""},
+	}
+	for _, tt := range tests {
+		c, err := Evaluate(tt.p, s, Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if c.Satisfied != tt.sat || c.Match != "ar" {
+			t.Errorf("%s: %+v", tt.name, c)
+		}
+		if (tt.wantDetail == "") != (c.Detail == "") || !strings.Contains(c.Detail, tt.wantDetail) {
+			t.Errorf("%s: detail %q, want containing %q", tt.name, c.Detail, tt.wantDetail)
+		}
+	}
+	nf := Predicate{Kind: KindVisible, Selector: selector.Selector{Atom: selector.Atom{Text: selector.Equals("الخطوة 2 من 3", "")}}}
+	c, err := Evaluate(nf, s, Options{})
+	if err != nil || c.Reason != "not_found" || !strings.Contains(c.Detail, "nearest: match ar") || strings.Contains(c.Detail, "REDACTED") {
+		t.Fatalf("not_found: %+v %v", c, err)
+	}
+	for _, bad := range []Predicate{
+		{Kind: KindText, Selector: sel("step")},
+		{Kind: KindText, Selector: sel("step"), Expected: StringExpected("a"), Contains: str("a")},
+		{Kind: KindText, Selector: sel("step"), Contains: str("")},
+		{Kind: KindText, Selector: sel("step"), Regex: str("(")},
+		{Kind: KindExists, Selector: sel("step"), Negate: true},
+		{Kind: KindExists, Selector: sel("step"), Contains: str("a")},
+	} {
+		if _, err := bad.Normalize(); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%+v: %v", bad, err)
+		}
 	}
 }

@@ -28,6 +28,7 @@ type ProposeOptions struct {
 	RunID   string
 	Test    string // --test PATH; required when the run's repairable failures span more than one source file
 	Dir     string // working directory sourcePath is relative to
+	Root    string // project folder run_flow files must stay inside; "" = the test's own folder
 	Log     io.Writer
 }
 
@@ -102,7 +103,7 @@ func Propose(o ProposeOptions) (*Patch, error) {
 	if sum != rec0.SHA256 {
 		return nil, errcode.New(errcode.PreconditionFailed, "source changed since the run; run the test again")
 	}
-	test, err := testspec.Parse(data, srcPath)
+	test, err := testspec.ParseBytes(data, filepath.Join(o.Dir, rel), o.Root)
 	if err != nil {
 		return nil, err
 	}

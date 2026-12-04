@@ -56,6 +56,10 @@ type Snapshot struct {
 	NextCursor *string             `json:"nextCursor"`
 	Elements   []distiller.Element `json:"elements"` // never nil
 
+	// Trusted is set only by Capture: the elements came from a local distiller pass and carry parents, packages
+	// and scroll-indicator marks. Snapshots read from JSON (worker observations) leave it false.
+	Trusted bool `json:"-"`
+
 	window string // platform window/activity identity from RawObservation.Window; never serialized
 	// occurrenceOnly[i] marks Elements[i]'s key as minted for a duplicate-group member: only its occurrence
 	// among indistinguishable siblings could identify it, so it never carries over (keys.go). Never serialized.
@@ -150,6 +154,7 @@ func (s *Store) Capture(obs *driver.RawObservation, els []distiller.Element) (*S
 		Complete:   true,
 		Elements:   make([]distiller.Element, len(els)),
 		window:     obs.Window,
+		Trusted:    true,
 	}
 	jsonSafeMetadata(&snap.Metadata)
 	for i := range els {

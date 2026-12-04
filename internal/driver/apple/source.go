@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -89,7 +90,11 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]
 				p.Children = append(p.Children, n)
+				if n.ScrollIndicator && !p.Scrollable {
+					n.ScrollIndicator = false
+				}
 			} else {
+				n.ScrollIndicator = false
 				root = n
 			}
 			stack = append(stack, n)
@@ -128,6 +133,10 @@ func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, er
 		return &b
 	}
 	n.Displayed, n.Focused, n.Selected = flag("visible"), flag("focused"), flag("selected")
+	// iOS draws a scroll indicator as an unnamed-by-the-app "Other" with the Adjustable trait, inside the scroll
+	// container (its label, e.g. "Vertical scroll bar, 3 pages", and its "0%" value are localized system text):
+	// ParseSource keeps the flag only when the parent scrolls.
+	n.ScrollIndicator = n.Class == typeNS+"Other" && attrs["accessible"] == "false" && slices.Contains(strings.FieldsFunc(attrs["traits"], func(r rune) bool { return r == ',' || r == ' ' }), "Adjustable")
 
 	if v, ok := attrs["index"]; ok {
 		i, err := strconv.Atoi(v)

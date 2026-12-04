@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,6 +29,7 @@ type ADB struct {
 	// Home is FAHIS_HOME: forwards this process creates are recorded under Home/run/forwards so a later session
 	// can remove them if this process dies without cleaning up (ReclaimDeadForwards). "" -> nothing is recorded.
 	Home  string
+	wire  *wire // adb server protocol for FastShell; nil -> always the adb binary
 	mu    sync.Mutex
 	owned map[string]ownedForward // local spec -> forward this process created
 	fwdMu sync.Mutex              // serializes forward create/remove with the ownership map and its records
@@ -45,6 +47,11 @@ func WithHome(home string) ADBOption {
 	return func(a *ADB) { a.Home = home }
 }
 
+// WithWireDialer makes FastShell talk to the adb server through d instead of the default TCP address.
+func WithWireDialer(d func(ctx context.Context) (net.Conn, error)) ADBOption {
+	return func(a *ADB) { a.wire = &wire{dial: d} }
+}
+
 // ownedForward is a forward this ADB instance created with --no-rebind.
 type ownedForward struct {
 	serial string
@@ -60,6 +67,9 @@ func NewADB(path string, r Runner, opts ...ADBOption) *ADB {
 		Path:   path,
 		Runner: r,
 		owned:  make(map[string]ownedForward),
+	}
+	if _, ok := r.(ExecRunner); ok {
+		a.wire = defaultWire()
 	}
 	for _, o := range opts {
 		o(a)
@@ -191,12 +201,47 @@ func (a *ADB) Shell(ctx context.Context, serial string, args ...string) ([]byte,
 	return a.ShellStdin(ctx, serial, nil, args...)
 }
 
+func (a *ADB) hasWire() bool { return a.wire != nil }
+
+// FastShell runs one device-shell command line. It uses the adb server protocol when available and falls
+// back to `adb -s <serial> shell <cmdline>` otherwise; the output is the same either way.
+func (a *ADB) FastShell(ctx context.Context, serial, cmdline string) ([]byte, error) {
+	if strings.TrimSpace(serial) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "device serial is required")
+	}
+	if a.wire != nil {
+		out, err := a.wire.shell(ctx, serial, cmdline)
+		if !errors.Is(err, errWireUnavailable) {
+			return out, err
+		}
+	}
+	return a.runDevice(ctx, serial, []string{"shell", cmdline}, nil)
+}
+
 // ShellStdin runs a remote shell command on serial with stdin and safely quoted arguments.
 func (a *ADB) ShellStdin(ctx context.Context, serial string, stdin io.Reader, args ...string) ([]byte, error) {
 	if len(args) == 0 {
 		return nil, errcode.New(errcode.InvalidInput, "adb shell command is required")
 	}
 	return a.runDevice(ctx, serial, []string{"shell", joinRemote(args)}, stdin)
+}
+
+// ShellLine runs one device-shell command line exactly as given (no per-argument quoting): the device shell parses
+// line itself, so a caller that quotes a value inside line (a URL with "&") gets it whole.
+func (a *ADB) ShellLine(ctx context.Context, serial, line string) ([]byte, error) {
+	if strings.TrimSpace(line) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "adb shell command is required")
+	}
+	return a.runDevice(ctx, serial, []string{"shell", line}, nil)
+}
+
+// Push copies the host file local to remote on serial ("adb -s SERIAL push local remote").
+func (a *ADB) Push(ctx context.Context, serial, local, remote string) error {
+	if strings.TrimSpace(local) == "" || strings.TrimSpace(remote) == "" {
+		return errcode.New(errcode.InvalidInput, "adb push needs a local and a remote path")
+	}
+	_, err := a.runDevice(ctx, serial, []string{"push", local, remote}, nil)
+	return err
 }
 
 // ExecOut runs "adb -s SERIAL exec-out" with safely quoted arguments.

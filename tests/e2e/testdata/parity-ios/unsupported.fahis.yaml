@@ -1,0 +1,31 @@
+schemaVersion: 1
+name: "iOS parity: unsupported on Apple"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: clear-state
+    clear_state:
+      appId: $app
+
+  - id: never-reached
+    assert:
+      predicate: {kind: exists, selector: {accessibilityId: open_parity}}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

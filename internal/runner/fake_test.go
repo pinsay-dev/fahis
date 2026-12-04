@@ -46,6 +46,8 @@ type fakeDriver struct {
 	closeCtxErr     error  // the context error Close saw
 	screenshot      []byte // returned by Screenshot
 	shots           int    // Screenshot calls
+	// appAt, when set, is the AppID of observation n (default testApp).
+	appAt func(n int) string
 }
 
 func defaultCaps() driver.Capabilities {
@@ -78,13 +80,17 @@ func (f *fakeDriver) Observe(context.Context, driver.ObserveOptions) (driver.Raw
 		}
 		kids = append(kids, &driver.RawNode{
 			Class: cls, Package: testApp, ResourceID: nd.id, Text: nd.text, AccessibilityLabel: nd.label, Bounds: nd.bounds,
-			Index: i, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
+			Index: i, DrawingOrder: i + 1, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
 		})
 	}
 	root := &driver.RawNode{Class: "android.widget.FrameLayout", Package: testApp, Enabled: true, Displayed: bptr(true),
 		Bounds: driver.Bounds{0, 0, 1080, 2400}, Children: kids}
+	app := testApp
+	if f.appAt != nil {
+		app = f.appAt(n)
+	}
 	return driver.RawObservation{
-		Platform: driver.Android, AppID: testApp, Context: driver.ContextNative, Window: "Main",
+		Platform: driver.Android, AppID: app, Context: driver.ContextNative, Window: "Main",
 		Viewport: driver.Viewport{Width: 1080, Height: 2400, Unit: "px"}, Root: root, CapturedAt: time.Now().UTC(),
 	}, nil
 }

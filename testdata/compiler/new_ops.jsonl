@@ -1,0 +1,7 @@
+{"seq":1,"at":"2026-12-04T10:00:00Z","kind":"session_start","outcome":"confirmed","durationMs":0,"platform":"android","appId":"dev.pinsay.fahis.demo","capabilities":["tree","tap","fill"]}
+{"seq":2,"at":"2026-12-04T10:00:01Z","kind":"action","op":"launch","action":{"op":"launch","appId":"dev.pinsay.fahis.demo","clearState":true,"permissions":{"camera":"allow","location":"deny"}},"outcome":"confirmed","durationMs":900}
+{"seq":3,"at":"2026-12-04T10:00:02Z","kind":"action","op":"open_link","action":{"op":"open_link","appId":"dev.pinsay.fahis.demo","url":"exp+demo://login?token=${raw}&x=1"},"outcome":"confirmed","durationMs":300}
+{"seq":4,"at":"2026-12-04T10:00:03Z","kind":"action","op":"press_key","action":{"op":"press_key","key":"backspace","repeat":3},"outcome":"confirmed","durationMs":50}
+{"seq":5,"at":"2026-12-04T10:00:04Z","kind":"action","op":"erase_text","action":{"op":"erase_text","target":{"selector":{"accessibilityId":"user-name"}},"chars":5},"subject":{"accessibilityId":"user-name","role":"input","match":"exact","ancestors":["login-form"],"order":2,"bounds":[0.1,0.2,0.9,0.25],"uniqueBy":"accessibilityId"},"outcome":"confirmed","snapshotId":"snap_0005","durationMs":120}
+{"seq":6,"at":"2026-12-04T10:00:05Z","kind":"action","op":"clear_state","action":{"op":"clear_state","appId":"dev.pinsay.fahis.demo"},"outcome":"confirmed","durationMs":400}
+{"seq":7,"at":"2026-12-04T10:00:06Z","kind":"action","op":"add_media","action":{"op":"add_media","files":["/Users/someone/pics/a.png","/tmp/b.mp4"]},"outcome":"confirmed","durationMs":700}

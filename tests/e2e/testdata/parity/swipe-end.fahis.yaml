@@ -1,0 +1,32 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Parity swipe reaches the end
+steps:
+  - id: open
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "k=v"}
+  - id: chips-end
+    swipe:
+      direction: right
+      target:
+        selector: {accessibilityId: chip_01}
+      until:
+        selector: {accessibilityId: chip-99}
+      maxSwipes: 30
+  - id: never-reached
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: chip-99}
+finally:
+  - id: stop
+    terminate:
+      appId: $app
+

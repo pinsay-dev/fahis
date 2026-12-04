@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
@@ -24,6 +25,16 @@ type Config struct {
 	BaselinesDir     string            `json:"baselinesDir"`
 	AllowedApps      []string          `json:"allowedApps"`
 	AllowedSecretEnv []string          `json:"allowedSecretEnv"`
+	TextMatch        string            `json:"textMatch,omitempty"`
+}
+
+// MatchProfile returns the project's text matching profile; an unset textMatch is arabic.Default.
+func (c Config) MatchProfile() arabic.Profile {
+	p, err := arabic.ParseProfile(c.TextMatch)
+	if err != nil {
+		return arabic.Default
+	}
+	return p
 }
 
 // Target configures a named device/app automation target.
@@ -70,11 +81,12 @@ type Resources struct {
 
 // Privacy configures redaction, capture, and retention policy.
 type Privacy struct {
-	SensitiveIDs    []string `json:"sensitiveIds"`
-	SensitiveLabels []string `json:"sensitiveLabels"`
-	Screenshots     string   `json:"screenshots"`
-	Video           bool     `json:"video"`
-	RetentionDays   int      `json:"retentionDays"`
+	SensitiveIDs       []string `json:"sensitiveIds"`
+	SensitiveLabels    []string `json:"sensitiveLabels"`
+	Screenshots        string   `json:"screenshots"`
+	FailureScreenshots string   `json:"failureScreenshots"`
+	Video              bool     `json:"video"`
+	RetentionDays      int      `json:"retentionDays"`
 }
 
 // Defaults returns the SPEC §6 default configuration.
@@ -95,9 +107,10 @@ func Defaults() Config {
 			ExistingSessionMiB: 256,
 		},
 		Privacy: Privacy{
-			Screenshots:   "off",
-			Video:         false,
-			RetentionDays: 7,
+			Screenshots:        "off",
+			FailureScreenshots: "masked",
+			Video:              false,
+			RetentionDays:      7,
 		},
 		ArtifactsDir: ".fahis/artifacts",
 		BaselinesDir: ".fahis/baselines",

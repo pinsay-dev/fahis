@@ -15,6 +15,7 @@ steps:
           role: list_item
           text:
             value: Item
+            match: exact
   - id: step-002
     assert:
       predicate:

@@ -7,11 +7,13 @@ import (
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -70,7 +72,7 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if !(scale > 0 && scale <= 4) || math.IsNaN(scale) {
 		return nil, errcode.New(errcode.DriverError, "WDA screenshot and window sizes give an invalid pixel scale")
 	}
-	caps := capabilitiesFor(opts.Platform)
+	caps := capabilitiesFor(opts.Platform, opts.Apps != nil)
 	if err := caps.Validate(); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "invalid capability table", err)
 	}
@@ -80,7 +82,9 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 // Scale returns screenshot pixels per WDA point.
 func (d *Driver) Scale() float64 { return d.scale }
 
-func capabilitiesFor(p driver.Platform) driver.Capabilities {
+// capabilitiesFor builds the table. simulator is true when the driver has a simctl app manager (Options.Apps): the
+// simctl-based operations need a simulator, key presses and clearing need only WDA.
+func capabilitiesFor(p driver.Platform, simulator bool) driver.Capabilities {
 	if p == driver.TVOS {
 		touch := driver.Unsupported("touch is not available on tvOS")
 		return driver.Capabilities{
@@ -99,6 +103,10 @@ func capabilitiesFor(p driver.Platform) driver.Capabilities {
 			driver.CapDOM:               driver.Unsupported("no DOM on tvOS"),
 			driver.CapAppInstall:        driver.Supported(),
 			driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+			driver.CapDeepLink:          driver.Unsupported("not implemented for Apple yet"),
+			driver.CapKeyPress:          driver.Unsupported("not implemented for Apple yet"),
+			driver.CapMediaPush:         driver.Unsupported("not implemented for Apple yet"),
+			driver.CapPermissions:       driver.Unsupported("not implemented for Apple yet"),
 		}
 	}
 	return driver.Capabilities{
@@ -117,7 +125,18 @@ func capabilitiesFor(p driver.Platform) driver.Capabilities {
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
 		driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+		driver.CapDeepLink:          simOnly(simulator),
+		driver.CapKeyPress:          driver.Supported(),
+		driver.CapMediaPush:         simOnly(simulator),
+		driver.CapPermissions:       simOnly(simulator),
 	}
+}
+
+func simOnly(simulator bool) driver.Capability {
+	if simulator {
+		return driver.Supported()
+	}
+	return driver.Unsupported("needs a simulator")
 }
 
 // Capabilities returns a copy of the capability table.
@@ -129,7 +148,7 @@ func (d *Driver) Capabilities(context.Context) (driver.Capabilities, error) {
 
 // Observe reads the WDA source into a RawObservation with a handle on every node.
 func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
-	src, err := d.c.Source(ctx)
+	src, appID, err := d.source(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
 	}
@@ -140,14 +159,51 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 	decorate(root)
 	return driver.RawObservation{
 		Platform:   d.opts.Platform,
-		AppID:      d.opts.BundleID,
+		AppID:      appID,
 		Context:    driver.ContextNative,
-		Window:     d.opts.BundleID,
+		Window:     appID,
 		Viewport:   driver.Viewport{Width: d.width, Height: d.height, Unit: "px"},
 		Root:       root,
 		NodeCount:  n,
 		CapturedAt: d.opts.Now().UTC(),
 	}, nil
+}
+
+// source reads the tree of the app in front and names it. The session's own /source describes the session's app,
+// which is gone after a terminate and blocks after home, so the front app is asked first (session-less
+// activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
+// dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
+// source that says its app is gone, falls back (the first to the old path, the second to the front tree).
+func (d *Driver) source(ctx context.Context) ([]byte, string, error) {
+	own := d.opts.BundleID
+	front, ferr := d.c.ActiveBundleID(ctx)
+	if ferr == nil && front != "" && own != "" && front != own {
+		src, err := d.c.FrontSource(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		return src, front, nil
+	}
+	src, err := d.c.Source(ctx)
+	if err == nil {
+		return src, own, nil
+	}
+	if ferr == nil && front != "" && sourceGone(err) {
+		if fsrc, ferr2 := d.c.FrontSource(ctx); ferr2 == nil {
+			return fsrc, front, nil
+		}
+	}
+	return nil, "", err
+}
+
+// sourceGone reports the errors WDA gives for the session's app having stopped: a stale element reference or its
+// unnamed server error.
+func sourceGone(err error) bool {
+	ec, ok := errcode.As(err)
+	if !ok {
+		return false
+	}
+	return ec.Code == errcode.StaleReference || (ec.Code == errcode.DriverError && strings.HasSuffix(ec.Message, ": server error"))
 }
 
 // decorate puts a handle on every node and reports whether n or a descendant is displayed. XCUITest (Flutter apps
@@ -220,6 +276,14 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		err = d.pressKey(ctx, a)
 	case driver.KindLaunch, driver.KindTerminate:
 		err = d.app(ctx, a)
+	case driver.KindOpenLink:
+		err = d.openLink(ctx, a)
+	case driver.KindEraseText:
+		err = d.eraseText(ctx, a)
+	case driver.KindClearState:
+		err = unsupported(clearStateMsg)
+	case driver.KindAddMedia:
+		err = d.addMedia(ctx, a)
 	default:
 		err = unsupported("action kind " + string(a.Kind) + " is not supported")
 	}
@@ -487,16 +551,32 @@ var tvosKeys = map[string]string{"UP": "up", "DOWN": "down", "LEFT": "left", "RI
 
 func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	var button string
+	var typed string // iOS: the character WDA types for the key
 	if d.opts.Platform == driver.TVOS {
 		if err := d.require(driver.CapDPad); err != nil {
 			return err
 		}
 		button = tvosKeys[a.Key]
-	} else if a.Key == "HOME" {
-		button = "home"
-	}
-	if button == "" {
-		return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		if button == "" {
+			return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		}
+	} else {
+		if err := d.require(driver.CapKeyPress); err != nil {
+			return err
+		}
+		switch a.Key {
+		case "HOME":
+		case "ENTER":
+			typed = "\n"
+		case "DEL":
+			typed = "\b"
+		case "TAB":
+			typed = "\t"
+		case "BACK", "SEARCH":
+			return unsupported("press_key " + strings.ToLower(a.Key) + " has no iOS equivalent")
+		default:
+			return unsupported("key " + clip(a.Key, 32) + " is not supported on " + string(d.opts.Platform))
+		}
 	}
 	n := a.Repeat
 	if n == 0 {
@@ -507,20 +587,182 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	var p progress
 	for range n {
-		if err := p.mutate(func() error { return d.c.PressButton(ctx, d.opts.Platform, button) }); err != nil {
+		err := p.mutate(func() error {
+			switch {
+			case button != "":
+				return d.c.PressButton(ctx, d.opts.Platform, button)
+			case typed != "":
+				return d.c.Keys(ctx, []string{typed})
+			}
+			return d.c.Homescreen(ctx)
+		})
+		if err != nil {
 			return err
+		}
+		if button == "" && typed == "" {
+			d.waitLeftApp(ctx)
 		}
 	}
 	return nil
 }
 
+// homeLeaveWait bounds waitLeftApp; the poll is how often it asks which app is in front.
+const (
+	homeLeaveWait = 3 * time.Second
+	homeLeavePoll = 100 * time.Millisecond
+)
+
+// waitLeftApp returns once WDA reports another app than the session's in front, or after homeLeaveWait. WDA still
+// names the session's app for a moment after the home button, and the session's /source of an app that is
+// backgrounding blocks until the client times out, so the home action is not over before the app has left.
+func (d *Driver) waitLeftApp(ctx context.Context) {
+	if d.opts.BundleID == "" {
+		return
+	}
+	deadline := time.Now().Add(homeLeaveWait)
+	for time.Now().Before(deadline) {
+		if front, err := d.c.ActiveBundleID(ctx); err != nil || (front != "" && front != d.opts.BundleID) {
+			return
+		}
+		select {
+		case <-time.After(homeLeavePoll):
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+const clearStateMsg = "clear_state is not supported on Apple"
+
+// simctlFailure keeps the rejections that happened before simctl ran and marks anything later uncertain.
+func simctlFailure(err error) error {
+	switch errcode.CodeOf(err) {
+	case errcode.InvalidInput, errcode.PolicyDenied:
+		return err
+	}
+	return (&progress{dispatched: true}).after(err)
+}
+
+func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapDeepLink); err != nil {
+		return err
+	}
+	if a.URL == "" || strings.HasPrefix(a.URL, "-") || strings.ContainsRune(a.URL, 0) {
+		return errcode.New(errcode.InvalidInput, "open_link needs a URL")
+	}
+	return simctlFailure(d.opts.Apps.Sim.OpenURL(ctx, d.opts.Apps.UDID, a.URL))
+}
+
+func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapMediaPush); err != nil {
+		return err
+	}
+	if len(a.Files) == 0 || len(a.Files) > 10 {
+		return errcode.New(errcode.InvalidInput, "add_media needs 1 to 10 files")
+	}
+	staged, cleanup, err := action.StageMedia(ctx, a.MediaRoot, a.Files)
+	defer cleanup()
+	if err != nil {
+		return err
+	}
+	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, staged))
+}
+
+// eraseText clears the target field (Chars 0) or taps it and sends Chars backspaces in one keys request.
+func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
+	if err := d.require(driver.CapFill); err != nil {
+		return err
+	}
+	if a.Chars < 0 || a.Chars > 1000 {
+		return errcode.New(errcode.InvalidInput, "erase_text chars must be between 0 and 1000")
+	}
+	if a.Handle == "" {
+		return errcode.New(errcode.InvalidInput, "erase_text needs an element handle")
+	}
+	h, err := decodeHandle(a.Handle)
+	if err != nil {
+		return err
+	}
+	if h.I == "" && h.L == "" {
+		return errcode.New(errcode.InvalidInput, "erase_text target has no identifier or label to find it by")
+	}
+	id, _, err := d.lookup(ctx, h)
+	if err != nil {
+		return err
+	}
+	if a.Chars == 0 {
+		var p progress
+		return p.mutate(func() error { return d.c.Clear(ctx, id) })
+	}
+	var p progress
+	if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+		return err
+	}
+	keys := make([]string, a.Chars)
+	for i := range keys {
+		keys[i] = "\b"
+	}
+	return p.mutate(func() error { return d.c.Keys(ctx, keys) })
+}
+
+// privacyServices maps a launch permission to its simctl privacy service.
+var privacyServices = map[string]string{"location": "location", "camera": "camera", "microphone": "microphone",
+	"photos": "photos", "contacts": "contacts", "calendar": "calendar"}
+
+// applyPermissions validates every permission first, so a refused one changes nothing, then runs simctl privacy
+// grant|revoke in sorted permission order.
+func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms map[string]string) error {
+	if err := d.require(driver.CapPermissions); err != nil {
+		return err
+	}
+	names := slices.Sorted(maps.Keys(perms))
+	for _, n := range names {
+		if n == "notifications" {
+			return unsupported("the notifications permission is not supported on Apple simulators")
+		}
+		if _, ok := privacyServices[n]; !ok {
+			return errcode.New(errcode.InvalidInput, "permission name is not valid")
+		}
+		if v := perms[n]; v != "allow" && v != "deny" {
+			return errcode.New(errcode.InvalidInput, "permission value must be allow or deny")
+		}
+	}
+	if err := checkBundleID(bundleID); err != nil {
+		return err
+	}
+	dispatched := false
+	for _, n := range names {
+		action := "grant"
+		if perms[n] == "deny" {
+			action = "revoke"
+		}
+		err := d.opts.Apps.Sim.Privacy(ctx, d.opts.Apps.UDID, action, privacyServices[n], bundleID)
+		if err != nil {
+			if dispatched {
+				return (&progress{dispatched: true}).after(err)
+			}
+			return simctlFailure(err)
+		}
+		dispatched = true
+	}
+	return nil
+}
+
 func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
+	if a.Kind == driver.KindLaunch && a.ClearState {
+		return unsupported(clearStateMsg)
+	}
 	if d.opts.Apps == nil {
 		return unsupported("no app manager is configured for launch and terminate")
 	}
 	id := a.TargetApp
 	if id == "" {
 		id = driver.AppID(d.opts.BundleID)
+	}
+	if a.Kind == driver.KindLaunch && len(a.Permissions) > 0 {
+		if err := d.applyPermissions(ctx, string(id), a.Permissions); err != nil {
+			return err
+		}
 	}
 	var err error
 	if a.Kind == driver.KindLaunch {

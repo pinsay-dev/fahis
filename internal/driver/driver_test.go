@@ -19,7 +19,7 @@ func TestCapabilities(t *testing.T) {
 	if err := (Capabilities{CapFill: {Status: StatusLimited}}).Validate(); err == nil {
 		t.Fatal("limited without reason accepted")
 	}
-	if len(AllCapabilities()) != 15 {
+	if len(AllCapabilities()) != 19 {
 		t.Fatal("capability list changed")
 	}
 }

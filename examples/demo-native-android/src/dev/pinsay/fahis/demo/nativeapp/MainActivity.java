@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
     private TextView delayedView;
     private Button openListButton;
     private Button openWebButton;
+    private Button openParityButton;
+    private Button openNegativeButton;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable delayRunnable = new Runnable() {
@@ -204,6 +206,26 @@ public class MainActivity extends Activity {
         });
         root.addView(openWebButton, new LinearLayout.LayoutParams(fullWidth));
 
+        openParityButton = new Button(this);
+        openParityButton.setId(R.id.open_parity);
+        openParityButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, ParityActivity.class));
+            }
+        });
+        root.addView(openParityButton, new LinearLayout.LayoutParams(fullWidth));
+
+        openNegativeButton = new Button(this);
+        openNegativeButton.setId(R.id.open_negative);
+        openNegativeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, NegativeActivity.class));
+            }
+        });
+        root.addView(openNegativeButton, new LinearLayout.LayoutParams(fullWidth));
+
         setContentView(root);
         renderTexts();
     }
@@ -224,6 +246,8 @@ public class MainActivity extends Activity {
         delayStartButton.setText(isArabic ? "بدء التأخير" : "Start delay");
         openListButton.setText(isArabic ? "فتح القائمة" : "Open list");
         openWebButton.setText(isArabic ? "فتح الويب" : "Open web");
+        openParityButton.setText(isArabic ? "فتح شاشة التكافؤ" : "Open parity");
+        openNegativeButton.setText(isArabic ? "فتح شاشة السلبي" : "Open negative");
 
         if (hasError) {
             errorView.setText(isArabic ? "اسم المستخدم مطلوب" : "User name is required");

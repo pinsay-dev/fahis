@@ -2,6 +2,8 @@ package assertion
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
@@ -31,6 +33,9 @@ type Options struct {
 	// Overflow returns DOM scroll/client metrics for an element of the SAME observation (webtv drivers provide it).
 	// nil means the observation has no DOM metrics.
 	Overflow func(el distiller.Element) (OverflowMetrics, bool)
+	// AllowsApp reports whether elements of an application package count for the digits predicate. nil means
+	// every package counts.
+	AllowsApp func(pkg string) bool
 }
 
 // Check is the evidence of one evaluation. It never contains a sensitive element's text.
@@ -44,7 +49,12 @@ type Check struct {
 	Other      string `json:"other,omitempty"`      // ref of the unique other element when there is one
 	Reason     string `json:"reason,omitempty"`     // "", not_found, ambiguous, other_not_found, other_ambiguous, mismatch
 	Observed   string `json:"observed,omitempty"`   // observed value, "[REDACTED]" for sensitive text
+	Match      string `json:"match,omitempty"`      // resolved text-match profile (kind text, or a text/name selector)
+	Detail     string `json:"detail,omitempty"`     // why a text check failed, or the nearest candidates; never sensitive text
 }
+
+// digitsLocalOnly is the refusal for a digits predicate on a snapshot that lacks the local distiller's fields.
+const digitsLocalOnly = "digits needs a local session: worker observations do not carry element parents, packages or scroll-indicator marks"
 
 func unsupported(msg string) error { return errcode.New(errcode.UnsupportedCapability, msg) }
 
@@ -63,7 +73,21 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 	if p.Kind == KindVisualMatch {
 		return Check{}, errcode.New(errcode.UnavailableFeature, "visual_match needs a screenshot: it runs in `fahis run` (YAML replay), not in this call")
 	}
+	if p.Kind == KindDigits {
+		if !snap.Trusted {
+			return Check{}, unsupported(digitsLocalOnly)
+		}
+		return evalDigits(p, snap, opts)
+	}
 	c := Check{Kind: p.Kind, SnapshotID: snap.SnapshotID}
+	switch {
+	case p.Kind == KindText:
+		c.Match = string(p.Match)
+	case p.Selector.Text != nil:
+		c.Match = string(resolvedProfile(p.Selector.Text))
+	case p.Selector.Name != nil:
+		c.Match = string(resolvedProfile(p.Selector.Name))
+	}
 	matches := selector.Find(p.Selector, snap.Elements)
 	c.Count = len(matches)
 
@@ -82,6 +106,7 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 	switch len(matches) {
 	case 0:
 		c.Reason = reasonNotFound
+		c.Detail = nearestDetail(p.Selector, snap.Elements)
 		return c, nil
 	case 1:
 	default:
@@ -124,11 +149,27 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 		if el.Sensitive {
 			observed = el.Text // a sensitive element is compared by its redacted text only
 		}
-		c.Satisfied = arabic.Equal(p.Match, observed, *p.Expected.Str)
+		var tm *selector.TextMatch
+		switch {
+		case p.Contains != nil:
+			tm = selector.ContainsText(*p.Contains, p.Match)
+		case p.Regex != nil:
+			tm = selector.RegexText(*p.Regex, p.Match)
+		default:
+			tm = selector.Equals(*p.Expected.Str, p.Match)
+		}
+		c.Satisfied = tm.Matches(observed) != p.Negate
 		if el.Sensitive {
 			c.Observed = redacted
 		} else {
 			c.Observed = observed
+			if !c.Satisfied {
+				if p.Negate {
+					c.Detail = "negate: text matched " + strconv.Quote(tm.Expected())
+				} else {
+					c.Detail = tm.Explain(observed)
+				}
+			}
 		}
 	case KindLayoutDirection:
 		if el.LayoutDirection == "" {
@@ -165,6 +206,22 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 		c.Observed = fmt.Sprintf("scroll %gx%g client %gx%g", m.ScrollWidth, m.ScrollHeight, m.ClientWidth, m.ClientHeight)
 	}
 	return finish(c), nil
+}
+
+func resolvedProfile(t *selector.TextMatch) arabic.Profile {
+	if t.Match == "" {
+		return arabic.Default
+	}
+	return t.Match
+}
+
+// nearestDetail lists the elements closest to a missing selector's text or name, never a sensitive one's.
+func nearestDetail(s selector.Selector, els []distiller.Element) string {
+	var lines []string
+	for _, cand := range selector.Nearest(s, els, 3) {
+		lines = append(lines, "nearest: "+cand.Explain)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func finish(c Check) Check {

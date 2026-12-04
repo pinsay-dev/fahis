@@ -418,6 +418,31 @@ func (c *Client) Source(ctx context.Context) ([]byte, error) {
 	return []byte(s), nil
 }
 
+// FrontSource calls the session-less GET /source?format=xml: the tree of whichever app is in front (SpringBoard
+// after a terminate or home, a system dialog, another app), not of the session's app.
+func (c *Client) FrontSource(ctx context.Context) ([]byte, error) {
+	s, err := c.stringValue(ctx, request{method: http.MethodGet, route: "/source", query: "format=xml", session: false, limit: bigResponseLimit})
+	if err != nil {
+		return nil, err
+	}
+	return []byte(s), nil
+}
+
+// ActiveBundleID calls the session-less GET /wda/activeAppInfo and returns the bundle id of the app in front.
+func (c *Client) ActiveBundleID(ctx context.Context) (string, error) {
+	r, err := c.call(ctx, request{method: http.MethodGet, route: "/wda/activeAppInfo", session: false, limit: smallResponseLimit})
+	if err != nil {
+		return "", err
+	}
+	var v struct {
+		BundleID string `json:"bundleId"`
+	}
+	if err := r.decode(&v, "activeAppInfo value is not an object"); err != nil {
+		return "", err
+	}
+	return v.BundleID, nil
+}
+
 var validUsing = map[string]bool{"accessibility id": true, "class name": true, "predicate string": true, "class chain": true}
 
 // FindElements calls POST /session/{id}/elements and returns the element ids.
@@ -687,6 +712,27 @@ func (c *Client) PressButton(ctx context.Context, platform driver.Platform, name
 		return err
 	}
 	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/pressButton", body: map[string]string{"name": name}, session: true, limit: smallResponseLimit})
+	return err
+}
+
+// Homescreen calls POST /wda/homescreen (a session-less WDA route; an open session is still required).
+func (c *Client) Homescreen(ctx context.Context) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/homescreen", body: struct{}{}, session: false, limit: smallResponseLimit})
+	return err
+}
+
+// Keys calls POST /session/{id}/wda/keys with {"value": keys}: each element is typed into the focused element.
+func (c *Client) Keys(ctx context.Context, keys []string) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return errcode.New(errcode.InvalidInput, "no keys to send")
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keys", body: map[string][]string{"value": keys}, session: true, limit: smallResponseLimit})
 	return err
 }
 

@@ -95,3 +95,51 @@ func TestRunUnavailableFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestRunVarFlag(t *testing.T) {
+	var v varFlag = map[string]string{}
+	for _, s := range []string{"a=1", "b=2", "a=3=4"} {
+		if err := v.Set(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(v) != 2 || v["a"] != "3=4" || v["b"] != "2" {
+		t.Fatalf("vars = %v", v)
+	}
+	for _, bad := range []string{"bad", "1x=2", "a-b=2", "=x"} {
+		if err := (&v).Set(bad); err == nil {
+			t.Errorf("%q must be rejected", bad)
+		}
+	}
+	isolateEnv(t)
+	var stdout, stderr bytes.Buffer
+	if code := Execute(context.Background(), []string{"run", "--var", "bad", "x.fahis.yaml"}, &stdout, &stderr); code != errcode.ExitInvalidInput {
+		t.Fatalf("exit = %d, want 2; %s %s", code, stdout.String(), stderr.String())
+	}
+}
+
+// T323 #7: validate confines flow files to the project folder (the config's folder), not the test's folder.
+func TestValidateFlowsUseProjectRoot(t *testing.T) {
+	isolateEnv(t)
+	proj := t.TempDir()
+	cfg := writeCLIFile(t, proj, "fahis.config.json", "{}")
+	writeCLIFile(t, proj, "common.fahis-flow.yaml", "schemaVersion: 1\nkind: flow\nname: C\nsteps:\n  - id: x\n    tap:\n      target: {selector: {accessibilityId: x}}\n")
+	sub := filepath.Join(proj, "tests")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	call := func(f string) string {
+		return cliHeader + "status: validated\nsteps:\n  - id: c\n    run_flow: {file: " + f + "}\n" +
+			"  - id: a\n    assert:\n      predicate: {kind: exists, selector: {accessibilityId: x}}\n"
+	}
+	in := writeCLIFile(t, sub, "in.fahis.yaml", call("../common.fahis-flow.yaml"))
+	out := writeCLIFile(t, sub, "out.fahis.yaml", call("../../common.fahis-flow.yaml"))
+	var stdout, stderr bytes.Buffer
+	if code := Execute(context.Background(), []string{"validate", "--config", cfg, in}, &stdout, &stderr); code != 0 {
+		t.Fatalf("inside the project: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	if code := Execute(context.Background(), []string{"validate", "--config", cfg, out}, &stdout, &stderr); code == 0 || !strings.Contains(stdout.String()+stderr.String(), "outside the project folder") {
+		t.Fatalf("outside the project: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+}

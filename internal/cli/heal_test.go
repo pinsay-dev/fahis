@@ -13,10 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/healer"
 	"github.com/pinsay-dev/fahis/internal/reporter"
 	"github.com/pinsay-dev/fahis/internal/runner"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
@@ -117,7 +119,7 @@ func TestHealProposeApplyFlow(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "patched login.fahis.yaml (steps: submit); applied repairs require a new run: fahis run login.fahis.yaml") {
 		t.Fatalf("apply exit=%d %s %s", code, out, se)
 	}
-	tt, err := testspec.ParseFile("login.fahis.yaml")
+	tt, err := testspec.ParseFile("login.fahis.yaml", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,5 +278,37 @@ func TestWriteHealStatesRefusesSymlinkedDir(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
 		t.Fatalf("heal state written outside the runs directory: %v", ents)
+	}
+}
+
+// healTextPatch writes a hand-made patch moving the submit step from its id to a text selector at profile ar.
+func healTextPatch(t *testing.T, src []byte) {
+	t.Helper()
+	sum := sha256.Sum256(src)
+	p := &healer.Patch{SchemaVersion: 1, SourcePath: "login.fahis.yaml", SourceSha256: hex.EncodeToString(sum[:]),
+		Proposals: []healer.Proposal{{StepID: "submit", Score: 0.5, Confidence: healer.Low, Evidence: []string{"x"},
+			OldSelector: selector.Selector{Atom: selector.Atom{Role: "button", AccessibilityID: "login-submit"}},
+			NewSelector: selector.Selector{Atom: selector.Atom{Role: "button", Text: &selector.TextMatch{Value: "Sign in", Match: arabic.AR}}}}}}
+	data, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("hand.json", data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHealApplyHonoursProjectTextMatch(t *testing.T) {
+	_, src := healWorkdir(t)
+	healTextPatch(t, src)
+	// No project config: the default is ar, so a text selector at ar is the test's own profile.
+	if code, out, se := healExec("heal", "apply", "hand.json", "--check"); code != 0 {
+		t.Fatalf("no config: exit=%d %s %s", code, out, se)
+	}
+	// A project with textMatch exact: the same patch would loosen matching and is refused.
+	cfg := writeConfig(t, `{"textMatch":"exact"}`)
+	code, _, se := healExec("--config", cfg, "heal", "apply", "hand.json", "--check")
+	if code != errcode.ExitInvalidInput || !strings.Contains(se, "weaken") {
+		t.Fatalf("textMatch exact: exit=%d %s", code, se)
 	}
 }

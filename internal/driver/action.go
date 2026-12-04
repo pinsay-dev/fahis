@@ -14,6 +14,11 @@ const (
 	KindPressKey  ActionKind = "press_key"
 	KindLaunch    ActionKind = "launch"
 	KindTerminate ActionKind = "terminate"
+
+	KindOpenLink   ActionKind = "open_link"
+	KindEraseText  ActionKind = "erase_text"
+	KindClearState ActionKind = "clear_state"
+	KindAddMedia   ActionKind = "add_media"
 )
 
 // ResolvedAction is an action whose subject was resolved against a fresh observation (SPEC §4.2, §8.3).
@@ -46,11 +51,26 @@ type ResolvedAction struct {
 	From, To   [2]int // swipe start and end in screenshot pixels
 
 	// press_key
-	Key    string // UP, DOWN, LEFT, RIGHT, SELECT, BACK, HOME
+	Key    string // UP, DOWN, LEFT, RIGHT, SELECT, BACK, HOME; press_key also ENTER, DEL, TAB, SEARCH
 	Repeat int
 
-	// launch, terminate
+	// launch, terminate, open_link, clear_state
 	TargetApp AppID
+
+	// open_link
+	URL string `json:"-"` // may carry tokens; never logged
+
+	// erase_text: characters to delete, 0 clears the whole field
+	Chars int
+
+	// add_media: Files are slash-separated names relative to MediaRoot (the absolute folder); the driver stages
+	// their bytes with action.StageMedia at upload time.
+	MediaRoot string   `json:"-"`
+	Files     []string `json:"-"`
+
+	// launch: permission name -> "allow" | "deny"; ClearState resets the app's data first
+	Permissions map[string]string
+	ClearState  bool
 }
 
 // Locator is native identity evidence for a resolved subject, copied from the element's identity
@@ -84,6 +104,7 @@ type ActionResult struct {
 	UsedCoordinates bool   // true when Point was used instead of Handle
 	DispatchedAt    time.Time
 	Duration        time.Duration
+	Warnings        []string // non-fatal notes of the action (for example a permission the app does not declare)
 }
 
 // Image is a PNG screenshot in screenshot pixels.

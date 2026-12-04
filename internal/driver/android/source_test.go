@@ -402,3 +402,20 @@ func TestParseSourceEdgeToEdgeRootCoversWindow(t *testing.T) {
 		t.Fatalf("root.Bounds = %v, want [0 0 1080 2201]", root.Bounds)
 	}
 }
+
+func TestParseSource_DrawingOrder(t *testing.T) {
+	xmlInput := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="a" drawing-order="3" bounds="[0,0][10,10]" />
+  <node class="b" bounds="[0,0][10,10]" />
+  <node class="c" drawing-order="x" bounds="[0,0][10,10]" />
+</hierarchy>`
+	root, _, _, err := ParseSource(strings.NewReader(xmlInput), SourceLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []int{root.Children[0].DrawingOrder, root.Children[1].DrawingOrder, root.Children[2].DrawingOrder}
+	if got[0] != 3 || got[1] != 0 || got[2] != 0 {
+		t.Fatalf("DrawingOrder = %v, want [3 0 0]", got)
+	}
+}

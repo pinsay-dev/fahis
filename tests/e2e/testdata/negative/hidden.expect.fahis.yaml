@@ -1,0 +1,37 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+defaults:
+  actionTimeoutMs: 3000
+setup:
+  reset: none
+  launch: false
+name: Negative seed hidden (expected failure)
+expect:
+  result: failed
+  step: tap-covered
+  errorCode: PRECONDITION_FAILED
+steps:
+  - id: open
+    open_link:
+      url: "fahisdemo://negative"
+  - id: shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: login}
+  - id: tap-covered
+    tap:
+      target:
+        selector: {accessibilityId: covered}
+  - id: after-tap
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: login}
+finally:
+  - id: stop
+    terminate:
+      appId: $app

@@ -3,6 +3,7 @@ package compiler
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -53,6 +54,11 @@ type body struct {
 	TimeoutMs    *int              `json:"timeoutMs,omitempty"`
 	PollMs       *int              `json:"pollMs,omitempty"`
 	StableForMs  *int              `json:"stableForMs,omitempty"`
+	URL          string            `json:"url,omitempty"`
+	Chars        *int              `json:"chars,omitempty"`
+	Files        []string          `json:"files,omitempty"`
+	Permissions  map[string]string `json:"permissions,omitempty"`
+	ClearState   *bool             `json:"clearState,omitempty"`
 }
 
 type step struct {
@@ -210,6 +216,16 @@ func (c *compiler) build(e *Entry) (step, error) {
 		Replace: a.Replace, InputMode: a.InputMode, DurationMs: a.DurationMs, Distance: a.Distance,
 		Direction: a.Direction, ForwardSwipe: a.ForwardSwipe, Key: a.Key, Repeat: a.Repeat, AppID: a.AppID,
 		TimeoutMs: a.TimeoutMs, PollMs: a.PollMs, StableForMs: a.StableForMs,
+		URL: escapeVars(a.URL), Chars: a.Chars, Permissions: a.Permissions, ClearState: a.ClearState,
+	}
+	if a.Op == action.OpAddMedia {
+		// The files are host paths of the MCP session: keep only base names and ask for a copy next to the test.
+		names := make([]string, 0, len(a.Files))
+		for _, f := range a.Files {
+			names = append(names, escapeVars(filepath.Base(filepath.ToSlash(f))))
+		}
+		b.Files = names
+		c.forceDraft("add_media at seq %d: copy %s next to the test file", e.Seq, strings.Join(names, ", "))
 	}
 	if a.Predicate != nil {
 		p := escapePredicate(*a.Predicate)
@@ -294,7 +310,7 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("journal entry %d targets a ref but records no evidence", e.Seq))
 	}
 	profile := arabic.Profile("")
-	if ev.Match != "" && ev.Match != string(arabic.Exact) {
+	if ev.Match != "" && ev.Match != string(arabic.Default) {
 		profile = arabic.Profile(ev.Match)
 	}
 	var s selector.Selector
@@ -427,10 +443,26 @@ func escapeMatch(m *selector.TextMatch) *selector.TextMatch {
 	if m == nil {
 		return nil
 	}
-	return &selector.TextMatch{Value: escapeVars(m.Value), Match: m.Match}
+	switch {
+	case m.Regex != "":
+		return selector.RegexText(escapeVars(m.Regex), m.Match)
+	case m.Contains != "":
+		return selector.ContainsText(escapeVars(m.Contains), m.Match)
+	}
+	return selector.Equals(escapeVars(m.Value), m.Match)
+}
+
+func escapeStrPtr(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	v := escapeVars(*s)
+	return &v
 }
 
 func escapeAtom(a selector.Atom) selector.Atom {
+	a.ResourceID, a.ResourceIDRegex = escapeVars(a.ResourceID), escapeVars(a.ResourceIDRegex)
+	a.AccessibilityID, a.AccessibilityIDRegex = escapeVars(a.AccessibilityID), escapeVars(a.AccessibilityIDRegex)
 	a.Text, a.Name = escapeMatch(a.Text), escapeMatch(a.Name)
 	return a
 }
@@ -446,6 +478,14 @@ func escapeSelector(s selector.Selector) selector.Selector {
 
 func escapePredicate(p assertion.Predicate) assertion.Predicate {
 	p.Selector = escapeSelector(p.Selector)
+	p.Contains, p.Regex = escapeStrPtr(p.Contains), escapeStrPtr(p.Regex)
+	if p.Except != nil {
+		ex := make([]selector.TextMatch, len(p.Except))
+		for i := range p.Except {
+			ex[i] = *escapeMatch(&p.Except[i])
+		}
+		p.Except = ex
+	}
 	if p.Other != nil {
 		o := escapeSelector(*p.Other)
 		p.Other = &o

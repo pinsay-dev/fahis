@@ -1,0 +1,122 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Parity actions
+steps:
+  - id: link
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "a=1&b=2"}
+  - id: link-params
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: link_params}
+        expected: "a=1&b=2"
+  - id: fill-field
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "مرحبا بالعالم"
+  - id: erase-tail
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+      chars: 7
+  - id: field-hello
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: field}
+        expected: "مرحبا"
+  - id: erase-all
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+  - id: fill-salam
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "سلام"
+  - id: enter
+    press_key: {key: enter}
+  - id: submitted
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: submitted}
+        expected: "تم: سلام"
+  - id: open-list
+    tap:
+      target:
+        selector: {accessibilityId: open_list}
+  - id: list-shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: items}
+  - id: back
+    press_key: {key: back}
+  - id: field-back
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: field}
+  - id: home
+    press_key: {key: home}
+  - id: reopen
+    open_link:
+      url: "fahisdemo://parity?back=1"
+  - id: link-back
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: link_params}
+  - id: reset
+    clear_state: {}
+  - id: relaunch
+    launch: {appId: $app}
+  - id: to-parity
+    tap:
+      target:
+        selector: {accessibilityId: open_parity}
+  - id: visits-one
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: visits}
+        expected: "الزيارات ١"
+  - id: media
+    add_media:
+      files: [media/one.png]
+  - id: stop-before-photos
+    terminate:
+      appId: $app
+  - id: relaunch-photos
+    launch:
+      appId: $app
+      permissions: {photos: allow}
+  - id: to-parity-again
+    tap:
+      target:
+        selector: {accessibilityId: open_parity}
+  - id: count
+    tap:
+      target:
+        selector: {accessibilityId: count_media}
+  - id: media-count
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: media_count}
+        contains: "1"
+finally:
+  - id: stop
+    terminate:
+      appId: $app
+

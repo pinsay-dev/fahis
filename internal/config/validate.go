@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -105,6 +106,12 @@ func (c Config) Validate() error {
 	if !validScreenshots[c.Privacy.Screenshots] {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("privacy.screenshots: must be off, masked, or explicit, got %q", c.Privacy.Screenshots))
 	}
+	if !validScreenshots[c.Privacy.FailureScreenshots] {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("privacy.failureScreenshots: must be off, masked, or explicit, got %q", c.Privacy.FailureScreenshots))
+	}
+	if c.Privacy.FailureScreenshots == "explicit" && c.Privacy.Screenshots != "explicit" {
+		return errcode.New(errcode.InvalidInput, "privacy.failureScreenshots: explicit needs privacy.screenshots explicit")
+	}
 	if c.Privacy.RetentionDays < 1 || c.Privacy.RetentionDays > 365 {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("privacy.retentionDays: must be 1..365, got %d", c.Privacy.RetentionDays))
 	}
@@ -112,6 +119,12 @@ func (c Config) Validate() error {
 	for i, name := range c.AllowedSecretEnv {
 		if !envNamePattern.MatchString(name) {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("allowedSecretEnv[%d]: invalid env var name %q", i, name))
+		}
+	}
+
+	if c.TextMatch != "" {
+		if _, err := arabic.ParseProfile(c.TextMatch); err != nil {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("textMatch: unknown match profile %q", c.TextMatch))
 		}
 	}
 

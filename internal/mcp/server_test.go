@@ -785,16 +785,16 @@ func TestTextAssertionHintAndCloseWarning(t *testing.T) {
 	pred := map[string]any{"kind": "text", "selector": map[string]any{"accessibilityId": "title"}, "expected": "Other"}
 	const hint = " (the element has no text; its accessible name is set: use a name selector with exists or visible)"
 	e := h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "ASSERTION_FAILED")
-	if !strings.HasSuffix(e.Message, hint) || strings.Contains(e.Message, "Secret Value") {
+	if !strings.Contains(e.Message, hint) || strings.Contains(e.Message, "Secret Value") {
 		t.Errorf("assert_state message %q", e.Message)
 	}
 	e = h.mustFail(h.call("wait_for", map[string]any{"sessionId": id, "predicate": pred, "timeoutMs": 150, "pollMs": 50}), "WAIT_TIMEOUT")
-	if !strings.HasSuffix(e.Message, hint) {
+	if !strings.Contains(e.Message, hint) {
 		t.Errorf("wait_for message %q", e.Message)
 	}
 	batch := h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "b1",
 		"actions": []any{map[string]any{"op": "assert", "predicate": pred}}}), "ASSERTION_FAILED")
-	if !strings.HasSuffix(batch.Message, hint) {
+	if !strings.Contains(batch.Message, hint) {
 		t.Errorf("execute_batch message %q", batch.Message)
 	}
 
@@ -851,4 +851,25 @@ func TestScreenshotMaskedRejectsOversizedPNG(t *testing.T) {
 	if !strings.Contains(e.Message, "screenshot dimensions exceed the limit") {
 		t.Errorf("message %q", e.Message)
 	}
+}
+
+// A selector without match uses the project's textMatch (default ar; exact when configured).
+func TestSelectorWithoutMatchUsesConfigProfile(t *testing.T) {
+	scene := func() driver.RawObservation {
+		title := &driver.RawNode{Class: "android.widget.TextView", Package: "dev.pinsay.fahis.demo", Text: "مَرْحَبًا",
+			Bounds: driver.Bounds{80, 200, 1000, 300}, Enabled: true, Displayed: bptr(true), Heading: true}
+		return rawBase(rawRoot(title))
+	}
+	pred := map[string]any{"kind": "exists", "selector": map[string]any{"text": map[string]any{"value": "مرحبا"}}}
+	h := newHarness(t, scene, nil)
+	id, _ := h.start(nil)
+	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": pred})
+	h.mustOK("execute_batch", batchArgs(id, "b1", map[string]any{"op": "assert", "predicate": pred}))
+
+	h = newHarness(t, scene, func(c *Config) { c.Config.TextMatch = "exact" })
+	id, _ = h.start(nil)
+	h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "ASSERTION_FAILED")
+	// A call that sets match keeps it.
+	set := map[string]any{"kind": "exists", "selector": map[string]any{"text": map[string]any{"value": "مرحبا", "match": "ar"}}}
+	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": set})
 }

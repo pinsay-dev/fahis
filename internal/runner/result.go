@@ -45,6 +45,17 @@ type StepResult struct {
 	DurationMs int64            `json:"durationMs"`
 	Check      *assertion.Check `json:"check,omitempty"`
 	Cleanup    bool             `json:"cleanup,omitempty"`
+	Warnings   []string         `json:"warnings,omitempty"`
+	// Control flow (T307): Reason is why a step was skipped (when_false, absent); Iterations and StopReason
+	// describe a repeat (StopReason while_false | times); Value is what copy_text captured.
+	Reason     string `json:"reason,omitempty"`
+	Iterations int    `json:"iterations,omitempty"`
+	StopReason string `json:"stopReason,omitempty"`
+	Value      string `json:"value,omitempty"`
+	// Failure evidence (T313): what the step expected, what was there, and the check's detail lines.
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.
@@ -73,6 +84,7 @@ type TestResult struct {
 	Device                     *Device         `json:"device,omitempty"`
 	Artifacts                  []Artifact      `json:"artifacts,omitempty"`
 	ExitCode                   int             `json:"exitCode"`
+	Expectation                *Expectation    `json:"expectation,omitempty"`
 	Repair                     *RepairRef      `json:"repair,omitempty"`
 	HealState                  *healer.State   `json:"-"` // written by the CLI to Repair.StateFile
 }
@@ -105,8 +117,9 @@ type Artifact struct {
 
 // Privacy is the capture policy a run used (SPEC §17.5).
 type Privacy struct {
-	Screenshots string `json:"screenshots"`
-	Video       bool   `json:"video"`
+	Screenshots        string `json:"screenshots"`
+	FailureScreenshots string `json:"failureScreenshots"`
+	Video              bool   `json:"video"`
 }
 
 // RunResult is one `fahis run`.

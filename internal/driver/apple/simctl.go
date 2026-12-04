@@ -339,6 +339,45 @@ func (s Simctl) Terminate(ctx context.Context, udid, bundleID string) error {
 	return nil
 }
 
+// OpenURL opens url on the simulator (simctl openurl). The URL is one argv element; no shell runs.
+func (s Simctl) OpenURL(ctx context.Context, udid, url string) error {
+	if _, err := s.owned(ctx, udid, "open a link on"); err != nil {
+		return err
+	}
+	_, stderr, err := s.simctl(ctx, "openurl", udid, url)
+	if err != nil {
+		return failure("simctl openurl", stderr, err)
+	}
+	return nil
+}
+
+// Privacy grants or revokes service for bundleID (simctl privacy); action is "grant" or "revoke".
+func (s Simctl) Privacy(ctx context.Context, udid, action, service, bundleID string) error {
+	if err := checkBundleID(bundleID); err != nil {
+		return err
+	}
+	if _, err := s.owned(ctx, udid, "change privacy on"); err != nil {
+		return err
+	}
+	_, stderr, err := s.simctl(ctx, "privacy", udid, action, service, bundleID)
+	if err != nil {
+		return failure("simctl privacy", stderr, err)
+	}
+	return nil
+}
+
+// AddMedia adds the absolute host files to the simulator's photo library (simctl addmedia) in one call.
+func (s Simctl) AddMedia(ctx context.Context, udid string, files []string) error {
+	if _, err := s.owned(ctx, udid, "add media to"); err != nil {
+		return err
+	}
+	_, stderr, err := s.simctl(ctx, append([]string{"addmedia", udid}, files...)...)
+	if err != nil {
+		return failure("simctl addmedia", stderr, err)
+	}
+	return nil
+}
+
 // Manager implements driver.DeviceManager for Apple simulators.
 type Manager struct {
 	Sim Simctl

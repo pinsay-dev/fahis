@@ -1,0 +1,24 @@
+schemaVersion: 1
+kind: flow
+name: Open the Parity screen by URL
+params:
+  query: {}
+steps:
+  - id: open-link
+    open_link:
+      url: "fahisdemo://parity?${query}"
+
+  - id: confirm-open-dialog
+    tap:
+      target:
+        selector:
+          name: {value: "Open"}
+    skipIfAbsent: true
+    absentTimeoutMs: 3000
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params

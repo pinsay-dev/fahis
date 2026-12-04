@@ -10,12 +10,16 @@ import (
 	"image"
 	_ "image/png"
 	"maps"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -37,6 +41,13 @@ type Config struct {
 type Driver struct {
 	cfg  Config
 	caps driver.Capabilities
+
+	mu       sync.Mutex
+	locale   string // cached device locale; cleared when the app under test is relaunched, stopped or cleared
+	localeOK bool
+
+	sdkMu sync.Mutex
+	sdk   int // ro.build.version.sdk, read once; 0 until then
 }
 
 // New constructs a Driver with cached capabilities derived from cfg.
@@ -64,6 +75,10 @@ func New(cfg Config) *Driver {
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
 		driver.CapAppReset:          driver.Supported(),
+		driver.CapDeepLink:          driver.Supported(),
+		driver.CapKeyPress:          driver.Supported(),
+		driver.CapMediaPush:         driver.Supported(),
+		driver.CapPermissions:       driver.Supported(),
 	}
 	if cfg.Platform == driver.AndroidTV {
 		applyTVCapabilities(caps)
@@ -107,15 +122,9 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 		return driver.RawObservation{}, err
 	}
 
-	locale, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "persist.sys.locale")
+	locale, err := d.deviceLocale(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
-	}
-	if locale == "" {
-		locale, err = d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.product.locale")
-		if err != nil {
-			return driver.RawObservation{}, err
-		}
 	}
 
 	// The declared size leaves out the system bars; an edge-to-edge window draws under them (F9).
@@ -150,7 +159,11 @@ func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err er
 
 // CurrentFocus reads the focused window of serial: its package and "<pkg>/<activity>" (both empty when none).
 func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
-	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	if !adb.hasWire() { // fake or custom runner: exactly the calls it always saw
+		return currentFocusLegacy(ctx, adb, serial)
+	}
+	// grep exits 1 on no match; "; true" turns that into empty output.
+	out, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F mCurrentFocus=; true")
 	if err != nil {
 		return "", "", err
 	}
@@ -158,12 +171,63 @@ func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window s
 		return appID, window, nil
 	}
 	// API 37 prints mCurrentFocus only in the displays section, not in "windows".
+	out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true")
+	if err != nil {
+		return "", "", err
+	}
+	appID, window = parseCurrentFocus(string(out))
+	return appID, window, nil
+}
+
+func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
+	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	if err != nil {
+		return "", "", err
+	}
+	if appID, window = parseCurrentFocus(string(out)); window != "" {
+		return appID, window, nil
+	}
 	out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays")
 	if err != nil {
 		return "", "", err
 	}
 	appID, window = parseCurrentFocus(string(out))
 	return appID, window, nil
+}
+
+// deviceLocale reads persist.sys.locale, else ro.product.locale, once per Driver.
+func (d *Driver) deviceLocale(ctx context.Context) (string, error) {
+	if !d.cfg.ADB.hasWire() { // fake or custom runner: exactly the calls it always saw
+		locale, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "persist.sys.locale")
+		if err == nil && locale == "" {
+			locale, err = d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.product.locale")
+		}
+		return locale, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.localeOK {
+		return d.locale, nil
+	}
+	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "getprop persist.sys.locale; getprop ro.product.locale")
+	if err != nil {
+		return "", err
+	}
+	locale := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			locale = line
+			break
+		}
+	}
+	d.locale, d.localeOK = locale, true
+	return locale, nil
+}
+
+func (d *Driver) clearLocale() {
+	d.mu.Lock()
+	d.locale, d.localeOK = "", false
+	d.mu.Unlock()
 }
 
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
@@ -226,6 +290,14 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		return d.execTerminate(ctx, a)
 	case driver.KindFill:
 		return d.execFill(ctx, a)
+	case driver.KindOpenLink:
+		return d.execOpenLink(ctx, a)
+	case driver.KindEraseText:
+		return d.execEraseText(ctx, a)
+	case driver.KindClearState:
+		return d.execClearState(ctx, a)
+	case driver.KindAddMedia:
+		return d.execAddMedia(ctx, a)
 	default:
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported action kind %q", a.Kind))
 	}
@@ -335,7 +407,16 @@ var dpadKeyCodes = map[string]int{
 	"SELECT": 23, // KEYCODE_DPAD_CENTER
 	"BACK":   4,  // KEYCODE_BACK
 	"HOME":   3,  // KEYCODE_HOME
+	"ENTER":  66, // KEYCODE_ENTER
+	"DEL":    67, // KEYCODE_DEL (backspace)
+	"TAB":    61, // KEYCODE_TAB
+	"SEARCH": 84, // KEYCODE_SEARCH
 }
+
+const (
+	keyCodeMoveEnd = 123    // KEYCODE_MOVE_END
+	metaCtrlOn     = 0x1000 // META_CTRL_ON
+)
 
 func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
 	code, ok := dpadKeyCodes[a.Key]
@@ -369,6 +450,7 @@ func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
@@ -377,24 +459,302 @@ func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (drive
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "target app package is required for launch")
 	}
 	dispatchedAt := time.Now().UTC()
+	var warnings []string
+	if a.ClearState {
+		if err := d.clearAppData(ctx, pkg); err != nil {
+			return d.adbFailure(err, dispatchedAt, warnings)
+		}
+	}
+	if len(a.Permissions) > 0 {
+		var err error
+		if warnings, err = d.applyPermissions(ctx, pkg, a.Permissions); err != nil {
+			return d.adbFailure(err, dispatchedAt, warnings)
+		}
+	}
 	_, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
-	dur := time.Since(dispatchedAt)
 	if err != nil {
-		err = classifyADBDispatchErr(ctx, err)
-		return driver.ActionResult{
-			Outcome:      firstWriteOutcome(err),
-			DispatchedAt: dispatchedAt,
-			Duration:     dur,
-		}, err
+		return d.adbFailure(err, dispatchedAt, warnings)
 	}
 	return driver.ActionResult{
 		Outcome:      driver.OutcomeConfirmed,
 		DispatchedAt: dispatchedAt,
-		Duration:     dur,
+		Duration:     time.Since(dispatchedAt),
+		Warnings:     warnings,
 	}, nil
 }
 
+// adbFailure is the result and error of an adb mutation that failed: a coded failure the driver raised itself keeps
+// its code; any other error is classified like every adb mutation (outcome unknown once adb may have run).
+func (d *Driver) adbFailure(err error, dispatchedAt time.Time, warnings []string) (driver.ActionResult, error) {
+	if errcode.CodeOf(err) != errcode.DriverError || !errors.Is(err, errDriverRefused) {
+		err = classifyADBDispatchErr(context.Background(), err)
+	}
+	return driver.ActionResult{
+		Outcome:      firstWriteOutcome(err),
+		DispatchedAt: dispatchedAt,
+		Duration:     time.Since(dispatchedAt),
+		Warnings:     warnings,
+	}, err
+}
+
+// errDriverRefused marks a DRIVER_ERROR built from the device's own refusal (am said Error:, pm clear failed): the
+// device answered, so the outcome is a known failure.
+var errDriverRefused = errors.New("device refused the command")
+
+func refused(msg string) error {
+	return errcode.Wrap(errcode.DriverError, msg, errDriverRefused).WithOutcome(errcode.Failed)
+}
+
+// clearAppData is the app-data reset of setup.reset clear_data: "pm clear <pkg>" must report Success.
+func (d *Driver) clearAppData(ctx context.Context, pkg string) error {
+	d.clearLocale()
+	out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "pm", "clear", pkg)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(string(out), "Success") {
+		return refused("pm clear did not report success")
+	}
+	return nil
+}
+
+func (d *Driver) execClearState(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	pkg := string(a.TargetApp)
+	if pkg == "" {
+		pkg = string(d.cfg.AppID)
+	}
+	if pkg == "" {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "target app package is required for clear_state")
+	}
+	dispatchedAt := time.Now().UTC()
+	if err := d.clearAppData(ctx, pkg); err != nil {
+		return d.adbFailure(err, dispatchedAt, nil)
+	}
+	return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: dispatchedAt, Duration: time.Since(dispatchedAt)}, nil
+}
+
+// shellQuote single-quotes s for the device shell (every ' becomes '\”).
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func (d *Driver) execOpenLink(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	pkg := string(a.TargetApp)
+	if pkg == "" {
+		pkg = string(d.cfg.AppID)
+	}
+	if pkg == "" {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "target app package is required for open_link")
+	}
+	if a.URL == "" {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "open_link requires a url")
+	}
+	d.clearLocale()
+	dispatchedAt := time.Now().UTC()
+	line := "am start -W -a android.intent.action.VIEW -d " + shellQuote(a.URL) + " " + QuoteRemote(pkg)
+	out, err := d.cfg.ADB.ShellLine(ctx, d.cfg.Serial, line)
+	if err != nil {
+		return d.adbFailure(err, dispatchedAt, nil)
+	}
+	for _, l := range strings.Split(string(out), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.Contains(l, "Error:") || strings.Contains(l, "Warning: Activity not started") {
+			// The URL may carry a token: the message never repeats it.
+			return d.adbFailure(refused(strings.ReplaceAll(l, a.URL, "<url>")), dispatchedAt, nil)
+		}
+	}
+	return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: dispatchedAt, Duration: time.Since(dispatchedAt)}, nil
+}
+
+// sdkInt reads ro.build.version.sdk once per Driver.
+func (d *Driver) sdkInt(ctx context.Context) (int, error) {
+	d.sdkMu.Lock()
+	defer d.sdkMu.Unlock()
+	if d.sdk > 0 {
+		return d.sdk, nil
+	}
+	v, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.build.version.sdk")
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0, errcode.New(errcode.DriverError, fmt.Sprintf("cannot read the Android API level (ro.build.version.sdk %q)", v))
+	}
+	d.sdk = n
+	return n, nil
+}
+
+// androidPermissions maps a launch permission to the Android permissions it grants or revokes on API level sdk
+// (none: the permission does not exist there).
+func androidPermissions(name string, sdk int) []string {
+	const p = "android.permission."
+	switch name {
+	case "location":
+		return []string{p + "ACCESS_FINE_LOCATION", p + "ACCESS_COARSE_LOCATION"}
+	case "camera":
+		return []string{p + "CAMERA"}
+	case "microphone":
+		return []string{p + "RECORD_AUDIO"}
+	case "photos":
+		if sdk >= 33 {
+			return []string{p + "READ_MEDIA_IMAGES", p + "READ_MEDIA_VIDEO"}
+		}
+		return []string{p + "READ_EXTERNAL_STORAGE"}
+	case "notifications":
+		if sdk >= 33 {
+			return []string{p + "POST_NOTIFICATIONS"}
+		}
+		return nil
+	case "contacts":
+		return []string{p + "READ_CONTACTS"}
+	case "calendar":
+		return []string{p + "READ_CALENDAR"}
+	}
+	return nil
+}
+
+// applyPermissions runs "pm grant|revoke" for each permission in sorted name order. A permission the app does not
+// declare (or the device does not know) is a warning, not an error.
+func (d *Driver) applyPermissions(ctx context.Context, pkg string, perms map[string]string) ([]string, error) {
+	sdk, err := d.sdkInt(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(perms))
+	for n := range perms {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var warnings []string
+	for _, name := range names {
+		verb := "revoke"
+		if perms[name] == "allow" {
+			verb = "grant"
+		}
+		for _, perm := range androidPermissions(name, sdk) {
+			out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "pm", verb, pkg, perm)
+			text := string(out)
+			if err != nil {
+				text += " " + err.Error()
+			}
+			if strings.Contains(text, "has not requested permission") || strings.Contains(text, "Unknown permission") {
+				warnings = append(warnings, fmt.Sprintf("permission %s: %s is not declared by %s; skipped", name, perm, pkg))
+				continue
+			}
+			if err != nil {
+				return warnings, err
+			}
+		}
+	}
+	return warnings, nil
+}
+
+func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	handle, _, ok, err := d.resolveHandle(ctx, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	if !ok {
+		return driver.ActionResult{}, errcode.New(errcode.ElementNotFound, "no unique element matching locator and bounds for erase_text")
+	}
+	handle, _, err = d.editableTarget(ctx, handle, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	if err := d.requireEditable(ctx, handle); err != nil {
+		return driver.ActionResult{}, err
+	}
+	dispatchedAt := time.Now().UTC()
+	finish := func(err error, first bool) (driver.ActionResult, error) {
+		res := driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: dispatchedAt, Duration: time.Since(dispatchedAt)}
+		if err != nil {
+			res.Outcome = actionOutcomeFromErr(err)
+			if first {
+				res.Outcome = firstWriteOutcome(err)
+			}
+		}
+		return res, err
+	}
+	if a.Chars <= 0 {
+		return finish(d.cfg.UIA2.Clear(ctx, handle), true)
+	}
+	// T330: a plain MOVE_END moves to the visual right edge of the line, which in right-to-left text is the
+	// logical start, so the DELs that followed deleted nothing (seen live: Arabic text, "confirmed", no effect).
+	// Ctrl+MOVE_END goes to the end of the text in either direction (live: P2 of the T330 diagnosis).
+	//
+	// The field must hold input focus. A focused field is left alone (a tap on it opens the cursor handle's popup
+	// window, which then fails the next action's foreground-app policy check); otherwise it is clicked and focus
+	// is proven.
+	if _, err := d.focusEditor(ctx, handle); err != nil {
+		return finish(err, true)
+	}
+	// A protected field is never read (SPEC 13.2), so its delete cannot be verified and keeps the earlier
+	// behaviour: confirmed once the keys were sent.
+	protected := a.Secret
+	if !protected {
+		if pw, err := d.cfg.UIA2.Attribute(ctx, handle, "password"); err != nil {
+			return finish(err, true)
+		} else if pw == "true" {
+			protected = true
+		}
+	}
+	var pre string
+	if !protected {
+		var err error
+		if pre, err = d.readPre(ctx, handle); err != nil {
+			return finish(err, true)
+		}
+	}
+	if err := d.cfg.UIA2.PressKeyCodeMeta(ctx, keyCodeMoveEnd, metaCtrlOn); err != nil {
+		return finish(err, true)
+	}
+	for range a.Chars {
+		if err := d.cfg.UIA2.PressKeyCode(ctx, dpadKeyCodes["DEL"]); err != nil {
+			return finish(err, false)
+		}
+	}
+	if protected || pre == "" {
+		return finish(nil, false)
+	}
+	// Never "confirmed" when nothing was deleted: the field must read shorter than before.
+	n := len(utf16.Encode([]rune(pre)))
+	got, readErr := d.readBackWith(ctx, func() (string, error) { return d.readValue(ctx, handle) }, func(s string) bool { return len(utf16.Encode([]rune(s))) < n })
+	if readErr == nil && len(utf16.Encode([]rune(got))) < n {
+		return finish(nil, false)
+	}
+	res, err := verifyFailed(readErr, "", false, dispatchedAt, "erase_text did not shorten the field")
+	return res, err
+}
+
+const mediaDir = "/sdcard/Pictures/Fahis"
+
+func (d *Driver) execAddMedia(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	if len(a.Files) == 0 {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "add_media requires files")
+	}
+	staged, cleanup, err := action.StageMedia(ctx, a.MediaRoot, a.Files)
+	defer cleanup()
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	dispatchedAt := time.Now().UTC()
+	if _, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "mkdir", "-p", mediaDir); err != nil {
+		return d.adbFailure(err, dispatchedAt, nil)
+	}
+	for i, f := range a.Files {
+		base := filepath.Base(f)
+		if err := d.cfg.ADB.Push(ctx, d.cfg.Serial, staged[i], mediaDir+"/"+base); err != nil {
+			return d.adbFailure(err, dispatchedAt, nil)
+		}
+		line := "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d " + shellQuote("file://"+mediaDir+"/"+base)
+		if _, err := d.cfg.ADB.ShellLine(ctx, d.cfg.Serial, line); err != nil {
+			return d.adbFailure(err, dispatchedAt, nil)
+		}
+	}
+	return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: dispatchedAt, Duration: time.Since(dispatchedAt)}, nil
+}
+
 func (d *Driver) execTerminate(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
@@ -695,21 +1055,28 @@ func (d *Driver) requireEditable(ctx context.Context, handle string) error {
 // its non-empty hint attribute counts as showing the hint. An unreadable field refuses the fill before anything
 // is changed.
 func (d *Driver) readPre(ctx context.Context, handle string) (string, error) {
-	unavailable := func(err error) error {
-		return errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read before the append; nothing was changed", err).WithOutcome(errcode.NotStarted)
+	v, err := d.readValue(ctx, handle)
+	if err != nil {
+		return "", errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read before the append; nothing was changed", err).WithOutcome(errcode.NotStarted)
 	}
+	return v, nil
+}
+
+// readValue reads a non-protected field's content with a shown hint counted as empty (the rule readPre's comment
+// describes). It returns the raw read error; callers wrap it.
+func (d *Driver) readValue(ctx context.Context, handle string) (string, error) {
 	showing, showErr := d.cfg.UIA2.Attribute(ctx, handle, "showing-hint")
 	if showErr == nil && showing == "true" {
 		return "", nil
 	}
 	text, err := d.cfg.UIA2.Text(ctx, handle)
 	if err != nil {
-		return "", unavailable(err)
+		return "", err
 	}
 	if showErr != nil && text != "" {
 		hint, err := d.cfg.UIA2.Attribute(ctx, handle, "hint")
 		if err != nil {
-			return "", unavailable(err)
+			return "", err
 		}
 		if hint == text {
 			return "", nil
@@ -781,12 +1148,17 @@ var (
 // readBack reads the field's text until match accepts it or fillReadBackWait has passed, and returns the last
 // read. It only reads: it never edits the field, so it is safe to repeat.
 func (d *Driver) readBack(ctx context.Context, handle string, match func(string) bool) (string, error) {
+	return d.readBackWith(ctx, func() (string, error) { return d.cfg.UIA2.Text(ctx, handle) }, match)
+}
+
+// readBackWith is readBack over any read function.
+func (d *Driver) readBackWith(ctx context.Context, read func() (string, error), match func(string) bool) (string, error) {
 	deadline := time.Now().Add(fillReadBackWait)
 	var last string
 	var lastErr error
 	haveRead := false
 	for {
-		got, err := d.cfg.UIA2.Text(ctx, handle)
+		got, err := read()
 		if err == nil {
 			if match(got) {
 				return got, nil

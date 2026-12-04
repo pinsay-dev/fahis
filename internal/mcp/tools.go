@@ -6,11 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
-	"image/draw"
+	"github.com/pinsay-dev/fahis/internal/redact"
 	"image/png"
-	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +22,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/mcp/schema"
 	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/shotmask"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 	"github.com/pinsay-dev/fahis/internal/target"
@@ -349,9 +347,12 @@ type checkData struct {
 	Kind     string `json:"kind"`
 	Message  string `json:"message"`
 	Observed any    `json:"observed,omitempty"`
+	Match    string `json:"match,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
-func checkOf(c assertion.Check) checkData {
+// checkOf builds the response check; Observed, Match and Detail are scrubbed of the session's secret values.
+func checkOf(c assertion.Check, secrets []string) checkData {
 	msg := string(c.Kind) + " satisfied"
 	if !c.Satisfied {
 		reason := c.Reason
@@ -362,9 +363,32 @@ func checkOf(c assertion.Check) checkData {
 	}
 	d := checkData{Passed: c.Satisfied, Kind: string(c.Kind), Message: msg}
 	if c.Observed != "" {
-		d.Observed = c.Observed
+		d.Observed = scrubText(c.Observed, secrets)
 	}
+	d.Match = c.Match
+	d.Detail = scrubText(c.Detail, secrets)
 	return d
+}
+
+func scrubText(s string, secrets []string) string {
+	if s == "" || len(secrets) == 0 {
+		return s
+	}
+	return redact.Text(s, redact.Policy{SecretValues: secrets})
+}
+
+// detailLines is the check's scrubbed Detail on a new line of an error message, as YAML replay prints it.
+func detailLines(c assertion.Check, secrets []string) string {
+	if d := scrubText(c.Detail, secrets); d != "" {
+		return "\n" + d
+	}
+	return ""
+}
+
+// inheritMatch gives every omitted match profile of a tool call's predicate the project's textMatch.
+func (s *Server) inheritMatch(p *assertion.Predicate) {
+	a := action.Action{Predicate: p}
+	a.InheritMatch(s.cfg.Config.MatchProfile())
 }
 
 type waitInput struct {
@@ -395,21 +419,22 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 	if in.StableForMs != nil {
 		wo.StableFor = time.Duration(*in.StableForMs) * time.Millisecond
 	}
+	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
-	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	s.journalCheck(e, compiler.KindWait, waitAction(in.Predicate, in.TimeoutMs, in.PollMs, in.StableForMs), check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		id := ""
 		if snap != nil {
 			id = snap.SnapshotID
 		}
-		return failAt(hintWaitErr(err, check, snap), id)
+		return failAt(hintWaitErr(err, check, snap, e.secretValues()), id)
 	}
 	page, err := firstPage(e.sess, snap)
 	if err != nil {
 		return fail(err)
 	}
-	return waitData{Check: checkOf(check), Snapshot: page}, nil
+	return waitData{Check: checkOf(check, e.secretValues()), Snapshot: page}, nil
 }
 
 type assertInput struct {
@@ -426,17 +451,18 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 	if err != nil {
 		return fail(err)
 	}
+	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
-	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{})
+	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 	pred, _ := in.Predicate.Normalize()
 	s.journalCheck(e, compiler.KindAssert, action.Action{Op: action.OpAssert, Predicate: &pred}, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		return failAt(err, snap.SnapshotID)
 	}
 	if !check.Satisfied {
-		return failAt(failure(errcode.AssertionFailed, "assertion failed: "+checkOf(check).Message+assertion.HintFor(check, snap)), snap.SnapshotID)
+		return failAt(failure(errcode.AssertionFailed, "assertion failed: "+checkOf(check, e.secretValues()).Message+assertion.HintFor(check, snap)+detailLines(check, e.secretValues())), snap.SnapshotID)
 	}
-	return checkOf(check), nil
+	return checkOf(check, e.secretValues()), nil
 }
 
 // ---- get_focused_element ----
@@ -492,7 +518,7 @@ func (s *Server) captureScreenshot(ctx context.Context, owner string, in *sessio
 			return fail(failure(errcode.DriverError, "the driver returned an image that is not a PNG"))
 		}
 	case "masked":
-		data, _, err = e.sess.MaskedScreenshot(ctx, maskPNG)
+		data, _, err = e.sess.MaskedScreenshot(ctx, shotmask.Mask)
 		if err != nil {
 			return fail(err)
 		}
@@ -504,88 +530,6 @@ func (s *Server) captureScreenshot(ctx context.Context, owner string, in *sessio
 		return fail(err)
 	}
 	return art, nil
-}
-
-var errMasking = failure(errcode.PolicyDenied, "masking could not be established")
-
-// sensitiveBounds lists the bounds of every sensitive element, sorted, for comparison.
-func sensitiveBounds(snap *snapshot.Snapshot) []driver.Bounds {
-	var out []driver.Bounds
-	for _, el := range snap.Elements {
-		if el.Sensitive {
-			out = append(out, el.Bounds)
-		}
-	}
-	slices.SortFunc(out, func(a, b driver.Bounds) int {
-		for i := range a {
-			if a[i] != b[i] {
-				return a[i] - b[i]
-			}
-		}
-		return 0
-	})
-	return out
-}
-
-// Screenshot dimension limits, checked before any pixel allocation.
-const (
-	maxShotSide   = 16384
-	maxShotPixels = 64 << 20
-)
-
-// maskPNG blacks out the sensitive regions of img. before and after are the observations from right before and
-// right after the screenshot; anything short of two that agree on the screen context fails closed.
-func maskPNG(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
-	if !before.SameScreenContext(after) {
-		return nil, errMasking
-	}
-	regions := sensitiveBounds(before)
-	if !slices.Equal(regions, sensitiveBounds(after)) || before.Viewport != after.Viewport {
-		return nil, errMasking
-	}
-	cfg, err := png.DecodeConfig(bytes.NewReader(img))
-	if err != nil {
-		return nil, errMasking
-	}
-	if cfg.Width > maxShotSide || cfg.Height > maxShotSide || cfg.Width*cfg.Height > maxShotPixels {
-		return nil, failure(errcode.ResourceLimit, "screenshot dimensions exceed the limit")
-	}
-	src, err := png.Decode(bytes.NewReader(img))
-	if err != nil {
-		return nil, errMasking
-	}
-	vw, vh := after.Viewport.Width, after.Viewport.Height
-	if vw <= 0 || vh <= 0 {
-		return nil, errMasking
-	}
-	rgba := image.NewRGBA(src.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
-	b := rgba.Bounds()
-	sx, sy := float64(b.Dx())/float64(vw), float64(b.Dy())/float64(vh)
-	for _, r := range regions {
-		x0 := b.Min.X + int(float64(r[0])*sx)
-		y0 := b.Min.Y + int(float64(r[1])*sy)
-		x1 := b.Min.X + ceilInt(float64(r[2])*sx)
-		y1 := b.Min.Y + ceilInt(float64(r[3])*sy)
-		rect := image.Rect(x0, y0, x1, y1).Intersect(b)
-		if rect.Empty() {
-			continue
-		}
-		draw.Draw(rgba, rect, image.NewUniform(color.Black), image.Point{}, draw.Src)
-	}
-	var out bytes.Buffer
-	if err := png.Encode(&out, rgba); err != nil {
-		return nil, errMasking
-	}
-	return out.Bytes(), nil
-}
-
-func ceilInt(f float64) int {
-	i := int(f)
-	if float64(i) < f {
-		i++
-	}
-	return i
 }
 
 // ---- end_session ----
@@ -637,8 +581,9 @@ func waitAction(p assertion.Predicate, timeoutMs, pollMs, stableForMs *int) acti
 }
 
 // hintWaitErr appends the name hint to a wait timeout whose last check was a text mismatch on a nameful element.
-func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot) error {
-	h := assertion.HintFor(check, snap)
+// It also appends the check's scrubbed Detail on a new line to any wait timeout.
+func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot, secrets []string) error {
+	h := assertion.HintFor(check, snap) + detailLines(check, secrets)
 	e, ok := errcode.As(err)
 	if h == "" || !ok || e.Code != errcode.WaitTimeout {
 		return err

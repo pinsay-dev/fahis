@@ -1,0 +1,49 @@
+schemaVersion: 1
+name: "iOS parity: swipe stops at the end"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-parity
+    tap:
+      target:
+        selector:
+          accessibilityId: open_parity
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
+
+  - id: chips-to-nowhere
+    swipe:
+      direction: right
+      target:
+        selector: {accessibilityId: chip_01}
+      until:
+        selector: {accessibilityId: chip-99}
+      maxSwipes: 30
+
+  - id: never-reached
+    assert:
+      predicate: {kind: exists, selector: {accessibilityId: chip_01}}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

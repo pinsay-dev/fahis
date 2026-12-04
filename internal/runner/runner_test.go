@@ -69,7 +69,7 @@ func TestFailedTextAssertionHintsAtName(t *testing.T) {
 	op := newOpener(staticScene(node{id: "title", label: "Welcome", bounds: titleNode.bounds}))
 	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", assertTitle))
 	sr := stepByID(lastAttempt(tr), "check")
-	if tr.Result != Failed || sr == nil || !strings.HasSuffix(sr.Message, assertion.NameHint) || strings.Contains(sr.Message, "Welcome") {
+	if tr.Result != Failed || sr == nil || !strings.Contains(sr.Message, assertion.NameHint) || strings.Contains(sr.Message, `observed "Welcome"`) {
 		t.Fatalf("result=%s step=%+v", tr.Result, sr)
 	}
 	// An element with text that differs gets no hint.
@@ -991,5 +991,62 @@ func TestNoHealStateWhenLocatorFailureEndsAsTimeout(t *testing.T) {
 	}
 	if tr.Repair != nil || tr.HealState != nil {
 		t.Fatalf("repair %+v, heal state %+v, want none (code %q)", tr.Repair, tr.HealState, code)
+	}
+}
+
+const fillVar = `  - id: fill-go
+    fill:
+      target: {selector: {accessibilityId: go}}
+      text: "${who}"
+` + assertTitle
+
+func TestVarOverridesDeclaredVariable(t *testing.T) {
+	field := node{id: "field", class: "android.widget.EditText", bounds: driver.Bounds{80, 300, 1000, 400}}
+	op := newOpener(staticScene(titleNode, field))
+	o := testOptions(op)
+	o.Vars = map[string]string{"who": "override"}
+	runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "variables:\n  who: declared\n", strings.Replace(fillVar, "accessibilityId: go", "accessibilityId: field", 1)))
+	found := false
+	for _, d := range op.drivers {
+		for _, ra := range d.executed {
+			if ra.Text == "override" {
+				found = true
+			}
+			if ra.Text == "declared" {
+				t.Fatal("the declared value was used")
+			}
+		}
+	}
+	if !found {
+		t.Fatal("the --var value never reached the fill")
+	}
+}
+
+func TestUndeclaredVarFailsBeforeOpen(t *testing.T) {
+	op := newOpener(staticScene(titleNode, goNode))
+	o := testOptions(op)
+	o.Vars = map[string]string{"nope": "1"}
+	_, err := Run(context.Background(), []string{writeTest(t, t.TempDir(), "a.fahis.yaml", "variables:\n  who: declared\n", fillVar)}, o)
+	if codeOf(err) != errcode.InvalidInput || !contains(err.Error(), "--var nope: no selected test declares it") {
+		t.Fatalf("err = %v", err)
+	}
+	if op.openCount() != 0 {
+		t.Fatal("a device was opened")
+	}
+	// A secret name is not a variable.
+	o.Vars = map[string]string{"pw": "1"}
+	_, err = Run(context.Background(), []string{writeTest(t, t.TempDir(), "b.fahis.yaml", "secrets:\n  pw: FAHIS_TEST_PASSWORD\n", assertTitle)}, o)
+	if codeOf(err) != errcode.InvalidInput || op.openCount() != 0 {
+		t.Fatalf("secret as --var: %v", err)
+	}
+}
+
+func TestFailedTextAssertionPrintsDetail(t *testing.T) {
+	op := newOpener(staticScene(node{id: "title", text: "Welcom", bounds: titleNode.bounds}))
+	steps := strings.Replace(assertTitle, "        match: exact\n", "        match: ar\n", 1)
+	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+	sr := stepByID(lastAttempt(tr), "check")
+	if tr.Result != Failed || sr == nil || !strings.Contains(sr.Message, "first difference at character") {
+		t.Fatalf("result=%s step=%+v", tr.Result, sr)
 	}
 }

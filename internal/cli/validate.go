@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/testspec"
@@ -23,9 +24,9 @@ type validateFile struct {
 }
 
 // validateOne parses and statically validates one file. Strict mode (the default) also fails a draft.
-func validateOne(path string, strict bool) validateFile {
+func validateOne(path, root string, strict bool, match arabic.Profile) validateFile {
 	vf := validateFile{Path: path, Issues: []validateIssue{}}
-	t, err := testspec.ParseFile(path)
+	t, err := testspec.ParseFile(path, root)
 	if err != nil {
 		msg := err.Error()
 		if e, ok := errcode.As(err); ok {
@@ -35,6 +36,7 @@ func validateOne(path string, strict bool) validateFile {
 		vf.Issues = append(vf.Issues, validateIssue{Message: msg})
 		return vf
 	}
+	t.ApplyProjectMatch(match)
 	vf.Status = string(t.Status)
 	for _, is := range t.Validate(strict) {
 		vf.Issues = append(vf.Issues, validateIssue{StepID: is.StepID, Message: is.Message})
@@ -64,7 +66,7 @@ func (a *app) newValidateCmd() *cobra.Command {
 			out := make([]validateFile, 0, len(files))
 			bad := false
 			for _, f := range files {
-				vf := validateOne(f, strict)
+				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile())
 				bad = bad || !vf.Valid
 				out = append(out, vf)
 			}

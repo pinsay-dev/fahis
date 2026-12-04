@@ -34,7 +34,11 @@ type fakeWDA struct {
 	override func(w http.ResponseWriter, r *http.Request) bool
 
 	sourceXML string
-	png       []byte
+	// activeBundle answers GET /wda/activeAppInfo ("" = the route is unknown); frontXML answers the session-less
+	// GET /source (a request with the session prefix always gets sourceXML or errName).
+	activeBundle string
+	frontXML     string
+	png          []byte
 }
 
 const fakeSession = "sess-1"
@@ -101,6 +105,10 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
+	case p == "/source" && f.frontXML != "":
+		value(f.frontXML)
+	case key == "GET /wda/activeAppInfo" && f.activeBundle != "":
+		value(map[string]any{"pid": 1, "bundleId": f.activeBundle, "name": "x", "processArguments": map[string]any{}})
 	case key == "GET /status":
 		value(map[string]any{"ready": true, "message": "WDA is ready", "build": map[string]any{"version": "16.16.0"}})
 	case key == "POST /session":
@@ -111,7 +119,7 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 		value(f.sourceXML)
 	case key == "POST /elements":
 		value([]any{map[string]string{"ELEMENT": "e1"}, map[string]string{"element-6066-11e4-a52e-4f735466cecf": "e2"}})
-	case key == "POST /element/e1/click", key == "POST /element/e1/clear", key == "POST /element/e1/value", key == "POST /actions", key == "POST /wda/pressButton":
+	case key == "POST /element/e1/click", key == "POST /element/e1/clear", key == "POST /element/e1/value", key == "POST /actions", key == "POST /wda/pressButton", key == "POST /wda/homescreen", key == "POST /wda/keys":
 		value(nil)
 	case key == "GET /element/e1/rect":
 		value(map[string]any{"x": 10.5, "y": 20, "width": 100, "height": 50})
