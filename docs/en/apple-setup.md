@@ -101,7 +101,7 @@ Use it like any other screen:
 ```
 
 - Photo cells have role `image` and a name such as `Photo, 30 March 2018, 10:14 PM`. Select them by `name` with a `regex` (a full match).
-- An `Image` that is an accessibility element is tappable on Apple. An image that is not one (decoration) is not.
+- A tap needs only a visible, enabled element, so a photo cell is tapped like a button although its role is `image`.
 - iOS has no back key. Close the picker with its `Cancel` button.
 
 ### Deep trees

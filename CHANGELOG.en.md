@@ -5,7 +5,7 @@
 ## Unreleased
 
 ### Added
-- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`); an `Image` that is an accessibility element is now tappable on Apple ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
+- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`) ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
 - `launch` permissions take `unset`: back to "not asked" on iOS simulators (`simctl privacy reset`) and Android (revoke and clear the user flags).
 
 ### Fixed
