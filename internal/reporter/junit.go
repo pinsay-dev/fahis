@@ -212,6 +212,12 @@ func detail(t Test) string {
 		for _, s := range a.Steps {
 			if s.Status == runner.StepFailed {
 				fmt.Fprintf(&b, "  step %s (%s): %s %s outcome=%s\n", s.ID, s.Op, s.ErrorCode, s.Message, s.Outcome)
+				for _, l := range EvidenceLines(s) {
+					fmt.Fprintf(&b, "    %s\n", l)
+				}
+				if a, ok := FailureShot(t, s.ID); ok {
+					fmt.Fprintf(&b, "    screenshot: %s\n", a.Path)
+				}
 			}
 		}
 	}

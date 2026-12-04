@@ -420,6 +420,13 @@ func (b *builder) defaults(f *fileV1, t *Test) error {
 		}
 		t.Defaults.PollMs = *d.PollMs
 	}
+	if d.ForegroundGuardMs != nil {
+		if v := *d.ForegroundGuardMs; v != 0 && (v < 1000 || v > 60000) {
+			return b.fail("defaults.foregroundGuardMs %d must be 0 or within 1000..60000", v)
+		}
+		v := *d.ForegroundGuardMs
+		t.Defaults.ForegroundGuardMs = &v
+	}
 	if d.Match != "" {
 		m, err := arabic.ParseProfile(d.Match)
 		if err != nil {

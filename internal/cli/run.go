@@ -170,6 +170,12 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 		for _, s := range last.Steps {
 			if s.Status == string(runner.StepFailed) {
 				_, _ = fmt.Fprintf(a.stdout, "  step %s: %s %s\n", s.ID, s.ErrorCode, s.Message)
+				for _, l := range reporter.EvidenceLines(s) {
+					_, _ = fmt.Fprintf(a.stdout, "    %s\n", l)
+				}
+				if art, ok := reporter.FailureShot(t, s.ID); ok {
+					_, _ = fmt.Fprintf(a.stdout, "    screenshot: %s\n", filepath.Join(filepath.Dir(path), filepath.FromSlash(art.Path)))
+				}
 			}
 		}
 		if t.Repair.Status == "available" {

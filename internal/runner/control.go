@@ -118,6 +118,7 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 	start := time.Now()
 	sr := StepResult{ID: id, Op: opOf(s)}
 	plain := s.Block == nil && s.CopyText == nil
+	e.guard = e.newGuard()
 	pre := ""
 	if plain {
 		pre = string(errcode.NotStarted)
@@ -182,6 +183,7 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 		res.ErrorCode == string(errcode.WaitTimeout) && res.Check != nil && res.Check.Reason == "not_found" {
 		res.Status, res.Reason = StepSkipped, reasonAbsent
 		res.ErrorCode, res.Message, res.Outcome = "", "", ""
+		res.Expected, res.Actual, res.Detail = "", "", ""
 	}
 	return e.record(out, res)
 }

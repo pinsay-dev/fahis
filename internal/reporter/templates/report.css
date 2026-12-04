@@ -18,3 +18,6 @@ th, td { border: 1px solid #8887; padding: 0.25rem 0.5rem; text-align: start; ve
 .note { color: #6e7781; font-style: italic; }
 img { max-inline-size: 100%; border: 1px solid #8887; }
 bdi { unicode-bidi: isolate; }
+.ev { margin-block-start: .25em; }
+.ev .detail { white-space: pre-wrap; }
+img.shot { max-inline-size: 320px; }

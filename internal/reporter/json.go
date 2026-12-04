@@ -110,6 +110,10 @@ type Step struct {
 	Iterations int    `json:"iterations,omitempty"`
 	StopReason string `json:"stopReason,omitempty"`
 	Value      string `json:"value,omitempty"`
+	// Failure evidence: what the step expected, what was there, the check's detail lines.
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
 // ScrubPolicy is the secret-value policy BuildRecord scrubs texts with; the CLI uses it for the healing state.
@@ -157,7 +161,8 @@ func BuildRecord(r *runner.RunResult) *Record {
 				}
 				ra.Steps = append(ra.Steps, Step{ID: s.ID, Op: s.Op, Status: s.Status, ErrorCode: s.ErrorCode,
 					Message: scrub(s.Message), Outcome: s.Outcome, DurationMs: s.DurationMs, Check: check, Cleanup: s.Cleanup,
-					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value)})
+					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value),
+					Expected: scrub(s.Expected), Actual: scrub(s.Actual), Detail: scrub(s.Detail)})
 			}
 			rt.Attempts = append(rt.Attempts, ra)
 		}

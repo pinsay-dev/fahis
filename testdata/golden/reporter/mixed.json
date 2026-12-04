@@ -7,6 +7,7 @@
   "exitCode": 0,
   "privacy": {
     "screenshots": "off",
+    "failureScreenshots": "",
     "video": false
   },
   "summary": {

@@ -87,6 +87,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "foregroundGuardMs": {
+          "anyOf": [
+            {
+              "const": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 60000
+            }
+          ]
+        },
         "actionTimeoutMs": {
           "type": "integer",
           "minimum": 0,

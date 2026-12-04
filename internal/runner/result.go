@@ -52,6 +52,10 @@ type StepResult struct {
 	Iterations int    `json:"iterations,omitempty"`
 	StopReason string `json:"stopReason,omitempty"`
 	Value      string `json:"value,omitempty"`
+	// Failure evidence (T313): what the step expected, what was there, and the check's detail lines.
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.
@@ -113,8 +117,9 @@ type Artifact struct {
 
 // Privacy is the capture policy a run used (SPEC §17.5).
 type Privacy struct {
-	Screenshots string `json:"screenshots"`
-	Video       bool   `json:"video"`
+	Screenshots        string `json:"screenshots"`
+	FailureScreenshots string `json:"failureScreenshots"`
+	Video              bool   `json:"video"`
 }
 
 // RunResult is one `fahis run`.

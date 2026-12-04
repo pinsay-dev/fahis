@@ -81,11 +81,12 @@ type Resources struct {
 
 // Privacy configures redaction, capture, and retention policy.
 type Privacy struct {
-	SensitiveIDs    []string `json:"sensitiveIds"`
-	SensitiveLabels []string `json:"sensitiveLabels"`
-	Screenshots     string   `json:"screenshots"`
-	Video           bool     `json:"video"`
-	RetentionDays   int      `json:"retentionDays"`
+	SensitiveIDs       []string `json:"sensitiveIds"`
+	SensitiveLabels    []string `json:"sensitiveLabels"`
+	Screenshots        string   `json:"screenshots"`
+	FailureScreenshots string   `json:"failureScreenshots"`
+	Video              bool     `json:"video"`
+	RetentionDays      int      `json:"retentionDays"`
 }
 
 // Defaults returns the SPEC §6 default configuration.
@@ -106,9 +107,10 @@ func Defaults() Config {
 			ExistingSessionMiB: 256,
 		},
 		Privacy: Privacy{
-			Screenshots:   "off",
-			Video:         false,
-			RetentionDays: 7,
+			Screenshots:        "off",
+			FailureScreenshots: "masked",
+			Video:              false,
+			RetentionDays:      7,
 		},
 		ArtifactsDir: ".fahis/artifacts",
 		BaselinesDir: ".fahis/baselines",

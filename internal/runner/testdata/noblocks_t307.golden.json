@@ -29,7 +29,10 @@
        "observed": "Welcome",
        "match": "exact",
        "detail": "match exact: expected \"Nope\"\nmatch exact: observed \"Welcome\""
-      }
+      },
+      "expected": "text accessibilityId=\"title\" expected \"Nope\" (match exact)",
+      "actual": "Welcome",
+      "detail": "match exact: expected \"Nope\"\nmatch exact: observed \"Welcome\""
      },
      {
       "id": "check",
@@ -115,7 +118,9 @@
        "snapshotId": "snap_0007",
        "count": 0,
        "reason": "mismatch"
-      }
+      },
+      "expected": "exists accessibilityId=\"nothing\"",
+      "actual": "no element matches"
      },
      {
       "id": "stop",

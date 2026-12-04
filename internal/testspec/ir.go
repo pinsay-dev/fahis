@@ -31,6 +31,8 @@ type Defaults struct {
 	WaitTimeoutMs   int
 	PollMs          int
 	Match           arabic.Profile
+	// ForegroundGuardMs is defaults.foregroundGuardMs: nil = DefaultForegroundGuardMs, 0 = off.
+	ForegroundGuardMs *int
 }
 
 // Setup holds the app reset and launch rules.
@@ -164,6 +166,9 @@ const (
 	DefaultActionTimeoutMs = 10000
 	DefaultWaitTimeoutMs   = 10000
 	DefaultPollMs          = 200
+
+	// DefaultForegroundGuardMs is how long a foreign app may be in front before a step fails (T313).
+	DefaultForegroundGuardMs = 3000
 )
 
 // fileV1 mirrors the §11.1 top-level shape for strict decoding.
@@ -196,6 +201,8 @@ type defaultsV1 struct {
 	WaitTimeoutMs   *int   `json:"waitTimeoutMs"`
 	PollMs          *int   `json:"pollMs"`
 	Match           string `json:"match"`
+
+	ForegroundGuardMs *int `json:"foregroundGuardMs"`
 }
 
 type setupV1 struct {
