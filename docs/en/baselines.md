@@ -7,7 +7,7 @@ title: Visual Baselines
 
 `visual_match` compares the pixels of one element on screen with an approved image, the baseline. It runs in `fahis run` (YAML replay). The MCP tool `assert_state` refuses `visual_match` with `UNAVAILABLE_FEATURE`, because it has no fresh screenshot to compare.
 
-Phase 3 is implemented on the integration branch (not released).
+Phase 3, released in Fahis 0.1.0.
 
 ## Writing the assertion
 

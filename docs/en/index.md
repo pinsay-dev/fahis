@@ -40,7 +40,7 @@ Arabic documentation: [فهرس التوثيق](../ar/index.md)
 
 ## Phase 3 Features
 
-Delivered on the integration branch, not released.
+Released in Fahis 0.1.0.
 
 - [Scheduling and Resources](scheduling.md) — Worker slots, the `resources` configuration, and the scheduling record in `run.json`.
 - [Locator Repair](repair.md) — Locator failures, `heal propose` and `heal apply`, the patch format, scores and confidence.

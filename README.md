@@ -15,7 +15,7 @@
 - `fahis mcp`: خادم MCP عبر stdio أو HTTP موثّق، مع الدفعات ومنع تكرار الطلبات ووضع القراءة فقط ([خادم MCP](docs/ar/mcp.md)).
 - اختبارات YAML: `fahis init` و`fahis save` و`fahis validate` و`fahis run`، مع الانتظار والتحقق وإعادة المحاولة وتقارير JSON وJUnit ([اختبارات YAML](docs/ar/yaml-tests.md)، [الانتظار والتحقق](docs/ar/waits-assertions.md)، [التكامل المستمر](docs/ar/ci.md)).
 - أدوات توقيع بيان الإصدار والتحقق منه (`internal/trust` و`release/signmanifest`) ومثبّت POSIX الموثّق (`scripts/install.sh`).
-- المرحلة 3 منفّذة على فرع الدمج ولم تُصدر بعد: [مجدول الموارد](docs/ar/scheduling.md)، و[إصلاح المحدّدات](docs/ar/repair.md) القابل للمراجعة (`fahis heal`)، و[الخطوط الأساسية البصرية](docs/ar/baselines.md)، و[حزمة TypeScript SDK](docs/ar/typescript.md)، و[تقارير HTML دون اتصال](docs/ar/reports.md) (`fahis report --format html`)، والاحتفاظ بالملفات ([الخصوصية](docs/ar/privacy.md)).
+- المرحلة 3 (ضمن الإصدار 0.1.0): [مجدول الموارد](docs/ar/scheduling.md)، و[إصلاح المحدّدات](docs/ar/repair.md) القابل للمراجعة (`fahis heal`)، و[الخطوط الأساسية البصرية](docs/ar/baselines.md)، و[حزمة TypeScript SDK](docs/ar/typescript.md)، و[تقارير HTML دون اتصال](docs/ar/reports.md) (`fahis report --format html`)، والاحتفاظ بالملفات ([الخصوصية](docs/ar/privacy.md)).
 - التوثيق الثنائي اللغة (العربية والإنجليزية).
 
 ## خارطة الطريق (المراحل اللاحقة)

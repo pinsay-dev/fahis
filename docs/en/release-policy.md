@@ -11,7 +11,7 @@ Fahis is delivered in six phases. A platform or capability is advertised as supp
 
 - **Phase 1:** Android emulator foundation (CLI, config, `adb`/UIA2, secure Unicode IME, distiller, redaction, strict selectors, read-only doctor, Homebrew/POSIX/GitHub Releases).
 - **Phase 2:** Stdio MCP, YAML export and deterministic replay, waits/assertions, Android TV DPAD/focus, `doctor --fix` Go Android SDK installer, npm/Scoop/Winget/PowerShell.
-- **Phase 3:** Resource scheduler, reviewable locator repair (`heal`), visual baselines, TypeScript SDK, offline bilingual HTML report, artifact retention. Delivered on the integration branch; not released.
+- **Phase 3:** Resource scheduler, reviewable locator repair (`heal`), visual baselines, TypeScript SDK, offline bilingual HTML report, artifact retention. Released in 0.1.0.
 - **Phase 4:** iOS and tvOS (WDA, `simctl`, remote macOS workers).
 - **Phase 5:** Samsung Tizen and LG webOS TV web apps (CDP + vendor CLIs).
 - **Phase 6:** Benchmarks, clean-host distribution matrix, security review, qualified optional video, stable schema policy.

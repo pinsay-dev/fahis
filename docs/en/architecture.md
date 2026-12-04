@@ -5,7 +5,7 @@ title: Architecture
 
 # Architecture
 
-Fahis separates platform-specific transport and device lifecycle from common automation semantics (observation distillation, redaction, snapshot references, selectors, assertions, replay, and reporting). The Phase 3 packages (`orchestrator`, `healer`, `artifact`, and the HTML reporter) are delivered on the integration branch and are not released.
+Fahis separates platform-specific transport and device lifecycle from common automation semantics (observation distillation, redaction, snapshot references, selectors, assertions, replay, and reporting). The Phase 3 packages (`orchestrator`, `healer`, `artifact`, and the HTML reporter) ship in Fahis 0.1.0.
 
 ## Component Diagram
 
