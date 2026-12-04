@@ -236,9 +236,29 @@ func (s *Session) Do(ctx context.Context, a action.Action, policy action.Policy)
 	return res, after, err
 }
 
+// DoOptions adjust one action. The zero value is Do.
+type DoOptions struct {
+	// Fresh, when it is still this session's newest valid capture (same SnapshotID, no action since), is the
+	// snapshot the action resolves against instead of a new observation.
+	Fresh *snapshot.Snapshot
+}
+
+// Latest returns a copy of this session's newest capture and whether it is still valid (no action since).
+func (s *Session) Latest() (*snapshot.Snapshot, bool) { return s.Store.CurrentValid() }
+
+// DoWith is Do with options.
+func (s *Session) DoWith(ctx context.Context, a action.Action, policy action.Policy, o DoOptions) (driver.ActionResult, *snapshot.Snapshot, error) {
+	res, after, _, err := s.doSubject(ctx, a, policy, o)
+	return res, after, err
+}
+
 // DoSubject is Do that also returns the element the action resolved to (nil when the action has no subject or
 // failed before resolving), even when dispatch failed afterwards. The journal records it as selector evidence.
 func (s *Session) DoSubject(ctx context.Context, a action.Action, policy action.Policy) (driver.ActionResult, *snapshot.Snapshot, *Subject, error) {
+	return s.doSubject(ctx, a, policy, DoOptions{})
+}
+
+func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.Policy, o DoOptions) (driver.ActionResult, *snapshot.Snapshot, *Subject, error) {
 	if err := s.acquire(ctx); err != nil {
 		return driver.ActionResult{}, nil, nil, err
 	}
@@ -254,9 +274,17 @@ func (s *Session) DoSubject(ctx context.Context, a action.Action, policy action.
 		return driver.ActionResult{}, nil, nil, err
 	}
 
-	fresh, err := s.observeLocked(ctx)
-	if err != nil {
-		return driver.ActionResult{}, nil, nil, s.scrubErr(err)
+	var fresh *snapshot.Snapshot
+	if o.Fresh != nil {
+		if cur, ok := s.Store.CurrentValid(); ok && cur.SnapshotID == o.Fresh.SnapshotID {
+			fresh = cur
+		}
+	}
+	if fresh == nil {
+		var err error
+		if fresh, err = s.observeLocked(ctx); err != nil {
+			return driver.ActionResult{}, nil, nil, s.scrubErr(err)
+		}
 	}
 
 	resolved, err := action.Resolve(a, fresh, s.Store, fresh, policy)

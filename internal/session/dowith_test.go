@@ -1,0 +1,93 @@
+package session
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/selector"
+)
+
+func countingSession(t *testing.T) (*Session, *fakeDriver, *atomic.Int32) {
+	t.Helper()
+	d := newFakeDriver(sampleObs(rawButton("com.example:id/go", "Go", "h1", driver.Bounds{10, 10, 210, 90})))
+	var n atomic.Int32
+	d.observeHook = func(context.Context) (driver.RawObservation, error) {
+		n.Add(1)
+		return sampleObs(rawButton("com.example:id/go", "Go", "h1", driver.Bounds{10, 10, 210, 90})), nil
+	}
+	s := New("sess_dowith", d, redact.Policy{}, time.Minute)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	return s, d, &n
+}
+
+func tapGo() action.Action {
+	return action.Action{Op: action.OpTap, Target: &action.Target{
+		Selector: &selector.Selector{Atom: selector.Atom{ResourceID: "com.example:id/go"}}}}
+}
+
+func TestDoWithFreshSkipsObserve(t *testing.T) {
+	s, d, n := countingSession(t)
+	that, err := s.Observe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, valid := s.Latest(); !valid {
+		t.Fatal("the capture must be valid before any action")
+	}
+	if _, _, err := s.DoWith(context.Background(), tapGo(), allowExample, DoOptions{Fresh: that}); err != nil {
+		t.Fatalf("DoWith: %v", err)
+	}
+	if got := n.Load(); got != 2 {
+		t.Fatalf("observes = %d, want 2 (the first, then only the post-action one)", got)
+	}
+	if d.executeCount() != 1 || d.executed[0].SnapshotID != that.SnapshotID {
+		t.Fatalf("the action must resolve against %s: %+v", that.SnapshotID, d.executed)
+	}
+}
+
+func TestDoWithStaleFreshObserves(t *testing.T) {
+	s, d, n := countingSession(t)
+	that, err := s.Observe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Do(context.Background(), tapGo(), allowExample); err != nil { // invalidates `that`
+		t.Fatal(err)
+	}
+	before := n.Load()
+	if _, _, err := s.DoWith(context.Background(), tapGo(), allowExample, DoOptions{Fresh: that}); err != nil {
+		t.Fatalf("DoWith: %v", err)
+	}
+	if got := n.Load() - before; got != 2 {
+		t.Fatalf("observes = %d, want 2 (before dispatch and after)", got)
+	}
+	if d.executed[1].SnapshotID == that.SnapshotID {
+		t.Fatal("a stale capture must not be dispatched against")
+	}
+}
+
+func TestDoWithOlderFreshObserves(t *testing.T) {
+	s, d, n := countingSession(t)
+	that, err := s.Observe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Observe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	before := n.Load()
+	if _, _, err := s.DoWith(context.Background(), tapGo(), allowExample, DoOptions{Fresh: that}); err != nil {
+		t.Fatalf("DoWith: %v", err)
+	}
+	if got := n.Load() - before; got != 2 {
+		t.Fatalf("observes = %d, want 2", got)
+	}
+	if d.executed[0].SnapshotID == that.SnapshotID {
+		t.Fatal("an older capture must not be dispatched against")
+	}
+}

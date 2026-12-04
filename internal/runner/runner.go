@@ -33,6 +33,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/orchestrator"
 	"github.com/pinsay-dev/fahis/internal/safefs"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 	"github.com/pinsay-dev/fahis/internal/target"
 	"github.com/pinsay-dev/fahis/internal/testspec"
@@ -1209,6 +1210,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 
 	// Mutating actions: wait until the target is one stable element, then dispatch exactly once.
+	var awaited *snapshot.Snapshot
 	if s.Action.Target != nil && s.Action.Target.Selector != nil {
 		coverOp := ""
 		switch s.Action.Op {
@@ -1231,13 +1233,20 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			return sr, false
 		}
+		awaited = e.lastSnap
 	}
 	actionTimeout := time.Duration(e.t.Defaults.ActionTimeoutMs) * time.Millisecond
 	if actionTimeout <= 0 {
 		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
 	}
 	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
-	res, _, err := e.sess.Do(dctx, s.Action, e.policy())
+	var res driver.ActionResult
+	var err error
+	if od, ok := e.sess.(target.OptionDoer); ok && awaited != nil {
+		res, _, err = od.DoWith(dctx, s.Action, e.policy(), session.DoOptions{Fresh: awaited})
+	} else {
+		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
+	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = actionTimeout + 5*time.Second
 	}
@@ -1302,6 +1311,24 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 	var prev *driver.Bounds
 	var last error
 	var coverMsg string
+	if lo, ok := e.sess.(target.LatestObserver); ok {
+		if snap, valid := lo.Latest(); valid && snap != nil {
+			if idx, rerr := selector.Resolve(sel, snap.Elements); rerr == nil {
+				b := snap.Elements[idx].Bounds
+				cx, cy := b.Center()
+				if coverOp == "" || action.CoveredBy(snap, idx, [2]int{cx, cy}) < 0 {
+					prev = &b
+					if wait := poll - time.Since(snap.CapturedAt); wait > 0 {
+						select {
+						case <-time.After(min(wait, time.Until(deadline))):
+						case <-ctx.Done():
+							return ctx.Err()
+						}
+					}
+				}
+			}
+		}
+	}
 	for {
 		snap, err := e.observeGuarded(ctx, sel)
 		if err != nil {
