@@ -242,3 +242,44 @@ func TestWaitNilClockUsesSystemClock(t *testing.T) {
 		t.Fatalf("c=%+v err=%v n=%d", c, err, n)
 	}
 }
+
+func TestWaitPollsThroughDriverError(t *testing.T) {
+	var n int
+	obs := func(context.Context) (*snapshot.Snapshot, error) {
+		n++
+		if n <= 2 {
+			return nil, errcode.New(errcode.DriverError, "root timeout")
+		}
+		return waitSnap("a"), nil
+	}
+	c, _, err := Wait(context.Background(), obs, existsA, WaitOptions{Timeout: 5 * time.Second}, Options{}, &fakeClock{})
+	if err != nil || !c.Satisfied || n != 3 {
+		t.Fatalf("c=%+v err=%v n=%d", c, err, n)
+	}
+}
+
+func TestWaitDriverErrorUntilTimeout(t *testing.T) {
+	var n int
+	obs := func(context.Context) (*snapshot.Snapshot, error) {
+		n++
+		return nil, errcode.New(errcode.DriverError, "root timeout")
+	}
+	clk := &fakeClock{}
+	start := clk.Now()
+	_, _, err := Wait(context.Background(), obs, existsA, WaitOptions{Timeout: time.Second, Poll: 100 * time.Millisecond}, Options{}, clk)
+	if codeOf(err) != errcode.DriverError || n < 2 || clk.Now().Sub(start) < time.Second {
+		t.Fatalf("err=%v n=%d elapsed=%s", err, n, clk.Now().Sub(start))
+	}
+}
+
+func TestWaitOtherErrorReturnsAtOnce(t *testing.T) {
+	var n int
+	obs := func(context.Context) (*snapshot.Snapshot, error) {
+		n++
+		return nil, errcode.New(errcode.PolicyDenied, "x")
+	}
+	_, _, err := Wait(context.Background(), obs, existsA, WaitOptions{Timeout: 5 * time.Second}, Options{}, &fakeClock{})
+	if codeOf(err) != errcode.PolicyDenied || n != 1 {
+		t.Fatalf("err=%v n=%d", err, n)
+	}
+}

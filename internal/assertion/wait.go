@@ -42,7 +42,9 @@ const (
 type Observer func(ctx context.Context) (*snapshot.Snapshot, error)
 
 // Wait samples observe every Poll until p has been satisfied continuously for StableFor, or Timeout passes.
-// Errors from observe and Evaluate are returned at once, unchanged. At the timeout it returns the last Check and
+// A DRIVER_ERROR from observe counts as one unsatisfied poll
+// (when the last poll at the timeout still fails, that error is returned); other errors from observe and Evaluate are
+// returned at once, unchanged. At the timeout it returns the last Check and
 // snapshot with WAIT_TIMEOUT; when ctx ends first it returns them with ctx.Err().
 func Wait(ctx context.Context, observe Observer, p Predicate, wo WaitOptions, opts Options, clock Clock) (Check, *snapshot.Snapshot, error) {
 	if clock == nil {
@@ -79,7 +81,22 @@ func Wait(ctx context.Context, observe Observer, p Predicate, wo WaitOptions, op
 		}
 		s, err := observe(ctx)
 		if err != nil {
-			return Check{}, nil, err
+			// A failed observation (DRIVER_ERROR: e.g. the app's UI thread is too busy to give the accessibility
+			// root) is one unsatisfied poll, not the end of the wait. Any other code ends the wait at once.
+			if errcode.CodeOf(err) != errcode.DriverError || ctx.Err() != nil {
+				return Check{}, nil, err
+			}
+			inWindow = false
+			now := clock.Now()
+			if !now.Before(deadline) {
+				return check, snap, err
+			}
+			select {
+			case <-clock.After(min(poll, deadline.Sub(now))):
+			case <-ctx.Done():
+				return check, snap, ctx.Err()
+			}
+			continue
 		}
 		c, err := Evaluate(p, s, opts)
 		if err != nil {
