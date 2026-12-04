@@ -60,6 +60,14 @@ func preflightCaps(s testspec.Step) []driver.CapabilityName {
 	return capabilitiesOf(s)
 }
 
+// usesDigits reports whether the step itself (not its children) evaluates a digits predicate.
+func usesDigits(s testspec.Step) bool {
+	if s.Block != nil {
+		return s.Block.While != nil && s.Block.While.Kind == assertion.KindDigits
+	}
+	return s.Action.Predicate != nil && s.Action.Predicate.Kind == assertion.KindDigits
+}
+
 // opOf is the op recorded for a step: the action's, the block kind or copy_text.
 func opOf(s testspec.Step) string {
 	switch {
@@ -98,6 +106,14 @@ func failOf(sr StepResult) *stepFail {
 	return &stepFail{code: sr.ErrorCode, outcome: sr.Outcome, msg: sr.Message, id: sr.ID}
 }
 
+// withLeaf returns the block's failure f carrying the deepest failure below it (child's own leaf, else child).
+func withLeaf(f, child *stepFail) *stepFail {
+	if f != nil && child != nil {
+		f.leaf = child.leafOf()
+	}
+	return f
+}
+
 // failErr marks sr failed with err, as runStep does: a cancelled run has no code, a dead step context is an
 // ACTION_TIMEOUT.
 func failErr(ctx, parent context.Context, sr *StepResult, err error, outcome string) {
@@ -118,6 +134,7 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 	start := time.Now()
 	sr := StepResult{ID: id, Op: opOf(s)}
 	plain := s.Block == nil && s.CopyText == nil
+	e.guard = e.newGuard()
 	pre := ""
 	if plain {
 		pre = string(errcode.NotStarted)
@@ -130,6 +147,10 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 	if e.executed++; e.executed > maxExecutedSteps {
 		failErr(ctx, parent, &sr, errcode.New(errcode.InvalidInput, fmt.Sprintf("step limit %d reached", maxExecutedSteps)), pre)
 		return e.record(out, done())
+	}
+	tmplWhile := (*action.Predicate)(nil)
+	if s.Block != nil && s.Captures {
+		tmplWhile = s.Block.While // only a condition that holds a capture reference is expanded again per pass
 	}
 	if s.Captures {
 		s2, err := testspec.ExpandCaptures(s, e.captures)
@@ -144,7 +165,7 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 	case s.Block != nil && s.Block.Kind == testspec.BlockRunFlow:
 		return e.runFlow(ctx, parent, s, id, out, start)
 	case s.Block != nil:
-		return e.runRepeat(ctx, parent, s, id, out, start)
+		return e.runRepeat(ctx, parent, s, tmplWhile, id, out, start)
 	case s.CopyText != nil:
 		if s.SkipIfAbsent {
 			skipped, err := e.absent(ctx, *s.CopyText.Target.Selector, s.AbsentTimeoutMs)
@@ -182,12 +203,16 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 		res.ErrorCode == string(errcode.WaitTimeout) && res.Check != nil && res.Check.Reason == "not_found" {
 		res.Status, res.Reason = StepSkipped, reasonAbsent
 		res.ErrorCode, res.Message, res.Outcome = "", "", ""
+		res.Expected, res.Actual, res.Detail = "", "", ""
 	}
 	return e.record(out, res)
 }
 
 // absent polls fresh observations every pollInterval until sel matches an element (false) or timeoutMs (0 = the
 // default) has passed without a match (true).
+//
+// Every observation feeds the step's foreground guard: when it trips and sel has no match in that observation the
+// step fails PRECONDITION_FAILED (a foreign app in front is not an absent control). A match always wins.
 func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs int) (bool, error) {
 	if timeoutMs <= 0 {
 		timeoutMs = testspec.DefaultAbsentTimeoutMs
@@ -201,6 +226,9 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 		}
 		if len(selector.Find(sel, snap.Elements)) > 0 {
 			return false, nil
+		}
+		if gerr := e.guard.see(snap); gerr != nil {
+			return false, gerr
 		}
 		if !time.Now().Before(deadline) {
 			return true, nil
@@ -263,20 +291,31 @@ func (e *executor) runFlow(ctx, parent context.Context, s testspec.Step, id stri
 	}
 	sr.DurationMs = time.Since(start).Milliseconds()
 	out.Steps[idx] = sr
-	return failOf(sr)
+	return withLeaf(failOf(sr), f)
 }
 
 // runRepeat runs a repeat block: up to Times passes, each preceded by one evaluation of While.
-func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, id string, out *attemptOut, start time.Time) *stepFail {
+//
+// while is the condition as written when it holds capture references (nil otherwise): it is expanded again before
+// every evaluation, so a capture that a pass changed is seen by the next condition. Without capture references the
+// statically expanded b.While is evaluated as it is.
+func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, while *action.Predicate, id string, out *attemptOut, start time.Time) *stepFail {
 	b := s.Block
 	sr := StepResult{ID: id, Op: b.Kind}
 	idx := len(out.Steps)
 	out.Steps = append(out.Steps, sr)
-	var f *stepFail
+	var f, child *stepFail
 	stop := stopTimes
 	for i := 1; i <= b.Times; i++ {
 		if b.While != nil {
-			check, err := e.evaluate(ctx, *b.While)
+			cond, err := b.While, error(nil)
+			if while != nil {
+				cond, err = testspec.ExpandPredicateCaptures(while, e.captures)
+			}
+			var check assertion.Check
+			if err == nil {
+				check, err = e.evaluate(ctx, *cond)
+			}
 			if err != nil {
 				failErr(ctx, parent, &sr, err, "")
 				f = failOf(sr)
@@ -293,6 +332,7 @@ func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, id st
 		e.depth--
 		if f != nil {
 			blockFailure(&sr, f)
+			child = f
 			break
 		}
 	}
@@ -301,7 +341,10 @@ func (e *executor) runRepeat(ctx, parent context.Context, s testspec.Step, id st
 	}
 	sr.DurationMs = time.Since(start).Milliseconds()
 	out.Steps[idx] = sr
-	return failOf(sr)
+	if child == nil {
+		return failOf(sr)
+	}
+	return withLeaf(failOf(sr), child)
 }
 
 // copyText waits for the target to be one stable element (as an action does), then stores its full text or name

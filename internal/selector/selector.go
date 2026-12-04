@@ -83,15 +83,22 @@ func validateAtom(a Atom, label string) error {
 	}
 	if a.Text != nil {
 		if err := a.Text.Validate(); err != nil {
-			return err
+			return errcode.New(errcode.CodeOf(err), label+" text: "+errMsg(err))
 		}
 	}
 	if a.Name != nil {
 		if err := a.Name.Validate(); err != nil {
-			return err
+			return errcode.New(errcode.CodeOf(err), label+" name: "+errMsg(err))
 		}
 	}
 	return nil
+}
+
+func errMsg(err error) string {
+	if e, ok := errcode.As(err); ok {
+		return e.Message
+	}
+	return err.Error()
 }
 
 // Find returns the indices of all elements in els that match s, in element order.

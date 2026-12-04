@@ -53,6 +53,9 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		if err := requireEnabled(el, "tap"); err != nil {
 			return driver.ResolvedAction{}, err
 		}
+		if err := requireUncovered(el, fresh, "tap"); err != nil {
+			return driver.ResolvedAction{}, err
+		}
 		ra.Kind = driver.KindTap
 		setSubject(&ra, el, false)
 		return ra, nil
@@ -63,6 +66,9 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 			return driver.ResolvedAction{}, err
 		}
 		if err := requireEnabled(el, "long-press"); err != nil {
+			return driver.ResolvedAction{}, err
+		}
+		if err := requireUncovered(el, fresh, "long-press"); err != nil {
 			return driver.ResolvedAction{}, err
 		}
 		ra.Kind = driver.KindLongPress
@@ -203,12 +209,16 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		return ra, nil
 
 	case OpAddMedia:
+		if !filepath.IsAbs(a.MediaRoot) {
+			return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be confined to a folder before dispatch")
+		}
 		for _, f := range a.Files {
-			if !filepath.IsAbs(f) {
-				return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be resolved to absolute paths before dispatch")
+			if filepath.IsAbs(f) {
+				return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be relative names inside the folder")
 			}
 		}
 		ra.Kind = driver.KindAddMedia
+		ra.MediaRoot = a.MediaRoot
 		ra.Files = slices.Clone(a.Files)
 		return ra, nil
 
@@ -275,11 +285,22 @@ func requireEnabled(el distiller.Element, op string) error {
 	return nil
 }
 
+// requireUncovered refuses a tap or long-press whose tap point lies under another clickable element (T328).
+func requireUncovered(el distiller.Element, fresh *snapshot.Snapshot, op string) error {
+	idx := elementIndex(fresh, el)
+	if idx < 0 {
+		return nil
+	}
+	if c := CoveredBy(fresh, idx, tapPoint(el)); c >= 0 {
+		return CoveredError(op, fresh, c)
+	}
+	return nil
+}
+
 func setSubject(ra *driver.ResolvedAction, el distiller.Element, secretFill bool) {
-	cx, cy := el.Bounds.Center()
 	ra.Handle = el.Handle
 	ra.Bounds = el.Bounds
-	ra.Point = [2]int{cx, cy}
+	ra.Point = tapPoint(el)
 	loc := driver.Locator{
 		Class:           el.Identity.Class,
 		ResourceID:      el.Identity.ResourceID,

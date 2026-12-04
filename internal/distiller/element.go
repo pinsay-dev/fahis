@@ -61,13 +61,20 @@ type Element struct {
 	Actions         []string      `json:"actions"` // never nil; empty slice when none
 
 	// Trusted-process only.
-	FullName    string   `json:"-"` // untruncated Name when Truncated
-	FullText    string   `json:"-"` // untruncated Text when Truncated
-	ParentIndex int      `json:"-"` // index of the nearest retained ancestor in the element list, -1 for none
-	IDRedacted  bool     `json:"-"` // an ID field was redacted; the compiler must not export it as a locator
-	Handle      string   `json:"-"` // driver-native handle from RawNode.Handle
-	Package     string   `json:"-"` // owning application package from RawNode.Package; "" when unknown
-	Identity    Identity `json:"-"`
+	FullName    string `json:"-"` // untruncated Name when Truncated
+	FullText    string `json:"-"` // untruncated Text when Truncated
+	ParentIndex int    `json:"-"` // index of the nearest retained ancestor in the element list, -1 for none
+	IDRedacted  bool   `json:"-"` // an ID field was redacted; the compiler must not export it as a locator
+	Handle      string `json:"-"` // driver-native handle from RawNode.Handle
+	// TreePath and DrawingPath are aligned paths over the raw tree (pruned nodes included), root to node: the child
+	// index in the raw parent and the node's drawing order (RawNode.DrawingOrder, 0 = unknown). Nil when the raw tree
+	// is deeper than MaxPathDepth (no evidence). Used to rank overlapping views.
+	TreePath    []int  `json:"-"`
+	DrawingPath []int  `json:"-"`
+	Package     string `json:"-"` // owning application package from RawNode.Package; "" when unknown
+	// ScrollIndicator marks a system scroll indicator (RawNode.ScrollIndicator); see IsScrollIndicator.
+	ScrollIndicator bool     `json:"-"`
+	Identity        Identity `json:"-"`
 }
 
 // Identity is conservative evidence used by snapshot to compute keys and correspondence (SPEC §8.4).
@@ -90,3 +97,10 @@ type Identity struct {
 	Text            string
 	Bounds          driver.Bounds
 }
+
+// MaxPathDepth caps TreePath/DrawingPath.
+const MaxPathDepth = 256
+
+// IsScrollIndicator reports whether el is a system scroll indicator (iOS draws one as an element with a localized
+// label and a percentage value): system chrome, never the app's own text, and it changes whenever the page scrolls.
+func IsScrollIndicator(el Element) bool { return el.ScrollIndicator }

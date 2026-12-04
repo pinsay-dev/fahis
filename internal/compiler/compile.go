@@ -443,10 +443,26 @@ func escapeMatch(m *selector.TextMatch) *selector.TextMatch {
 	if m == nil {
 		return nil
 	}
-	return &selector.TextMatch{Value: escapeVars(m.Value), Match: m.Match}
+	switch {
+	case m.Regex != "":
+		return selector.RegexText(escapeVars(m.Regex), m.Match)
+	case m.Contains != "":
+		return selector.ContainsText(escapeVars(m.Contains), m.Match)
+	}
+	return selector.Equals(escapeVars(m.Value), m.Match)
+}
+
+func escapeStrPtr(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	v := escapeVars(*s)
+	return &v
 }
 
 func escapeAtom(a selector.Atom) selector.Atom {
+	a.ResourceID, a.ResourceIDRegex = escapeVars(a.ResourceID), escapeVars(a.ResourceIDRegex)
+	a.AccessibilityID, a.AccessibilityIDRegex = escapeVars(a.AccessibilityID), escapeVars(a.AccessibilityIDRegex)
 	a.Text, a.Name = escapeMatch(a.Text), escapeMatch(a.Name)
 	return a
 }
@@ -462,6 +478,14 @@ func escapeSelector(s selector.Selector) selector.Selector {
 
 func escapePredicate(p assertion.Predicate) assertion.Predicate {
 	p.Selector = escapeSelector(p.Selector)
+	p.Contains, p.Regex = escapeStrPtr(p.Contains), escapeStrPtr(p.Regex)
+	if p.Except != nil {
+		ex := make([]selector.TextMatch, len(p.Except))
+		for i := range p.Except {
+			ex[i] = *escapeMatch(&p.Except[i])
+		}
+		p.Except = ex
+	}
 	if p.Other != nil {
 		o := escapeSelector(*p.Other)
 		p.Other = &o

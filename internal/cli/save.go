@@ -19,6 +19,15 @@ func (a *app) projectRoot() (string, error) {
 	return os.Getwd()
 }
 
+// flowRoot is the folder that holds the discovered project config, where run_flow files may live; "" when no
+// config was found (a test's flows then stay inside the test's own folder).
+func (a *app) flowRoot() string {
+	if a.loaded.ProjectPath == "" {
+		return ""
+	}
+	return filepath.Dir(a.loaded.ProjectPath)
+}
+
 func (a *app) newSaveCmd() *cobra.Command {
 	var (
 		out       string

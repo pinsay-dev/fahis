@@ -77,7 +77,7 @@ func (a *app) newRunCmd() *cobra.Command {
 				Config: a.loaded.Config, Opener: a.opener(), Targets: targets, Timeout: timeout,
 				Retries: retries, AllowOptional: allowOptional, FailFast: failFast, Tags: tags, Vars: vars, Workers: w, Healing: healing,
 				Home: a.loaded.Home, SDKRoot: sdkRoot, Lock: lock, Log: cmd.ErrOrStderr(),
-				RecordBaselines: recordBaselines, RunsDir: output,
+				ProjectRoot: a.flowRoot(), RecordBaselines: recordBaselines, RunsDir: output,
 			})
 			if err != nil {
 				return err
@@ -158,15 +158,35 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 		if t.Target != "" {
 			target = " [" + t.Target + "]"
 		}
-		_, _ = fmt.Fprintf(a.stdout, "%-20s %s%s\n", t.Result, t.Path, target)
-		if t.Result == runner.Passed || t.Result == runner.Skipped || len(t.Attempts) == 0 {
+		label := string(t.Result)
+		if x := t.Expectation; t.Result == runner.Passed && x != nil && x.Matched {
+			label += fmt.Sprintf(" (expected failure at %s: %s)", x.ActualStep, x.ActualCode)
+		}
+		_, _ = fmt.Fprintf(a.stdout, "%-20s %s%s\n", label, t.Path, target)
+		if len(t.Attempts) == 0 {
 			continue
 		}
 		last := t.Attempts[len(t.Attempts)-1]
+		showFailures := t.Result != runner.Passed && t.Result != runner.Skipped
 		for _, s := range last.Steps {
-			if s.Status == string(runner.StepFailed) {
+			failed := showFailures && s.Status == string(runner.StepFailed)
+			if failed {
 				_, _ = fmt.Fprintf(a.stdout, "  step %s: %s %s\n", s.ID, s.ErrorCode, s.Message)
+				for _, l := range reporter.EvidenceLines(s) {
+					_, _ = fmt.Fprintf(a.stdout, "    %s\n", l)
+				}
+				if art, ok := reporter.FailureShot(t, s.ID); ok {
+					_, _ = fmt.Fprintf(a.stdout, "    screenshot: %s\n", filepath.Join(filepath.Dir(path), filepath.FromSlash(art.Path)))
+				}
+			} else if len(s.Warnings) > 0 {
+				_, _ = fmt.Fprintf(a.stdout, "  step %s (%s):\n", s.ID, s.Op)
 			}
+			for _, w := range s.Warnings {
+				_, _ = fmt.Fprintf(a.stdout, "    warning: %s\n", w)
+			}
+		}
+		if t.Result == runner.Passed || t.Result == runner.Skipped {
+			continue
 		}
 		if t.Repair.Status == "available" {
 			_, _ = fmt.Fprintf(a.stdout, "  repair: fahis heal propose %s --out <file>\n", rec.RunID)

@@ -27,7 +27,7 @@ func TestNewOpsNeedTheirCapability(t *testing.T) {
 		{"press_key", action.Action{Op: action.OpPressKey, Key: "enter"}, driver.CapKeyPress},
 		{"erase_text", action.Action{Op: action.OpEraseText}, driver.CapFill},
 		{"clear_state", action.Action{Op: action.OpClearState, AppID: "com.example.app"}, driver.CapAppReset},
-		{"add_media", action.Action{Op: action.OpAddMedia, Files: []string{t.TempDir() + "/a.png"}}, driver.CapMediaPush},
+		{"add_media", action.Action{Op: action.OpAddMedia, MediaRoot: t.TempDir(), Files: []string{"a.png"}}, driver.CapMediaPush},
 		{"launch clearState", action.Action{Op: action.OpLaunch, AppID: "com.example.app", ClearState: &yes}, driver.CapAppReset},
 		{"launch permissions", action.Action{Op: action.OpLaunch, AppID: "com.example.app", Permissions: map[string]string{"camera": "allow"}}, driver.CapPermissions},
 	}

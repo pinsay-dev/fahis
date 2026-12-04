@@ -132,7 +132,7 @@ func TestArabicLoginParsedShape(t *testing.T) {
 	if tt.Secrets["password"] != "FAHIS_DEMO_PASSWORD" || tt.Steps[2].Secret != "password" {
 		t.Fatal("secret not mapped")
 	}
-	if tt.Defaults != (Defaults{10000, 10000, 200, arabic.Exact}) || tt.Setup != (Setup{ResetNone, true}) {
+	if tt.Defaults != (Defaults{10000, 10000, 200, arabic.Exact, nil}) || tt.Setup != (Setup{ResetNone, true}) {
 		t.Fatalf("defaults/setup: %+v %+v", tt.Defaults, tt.Setup)
 	}
 	if tt.Steps[0].Action.Op != action.OpWait || tt.Steps[5].Action.Predicate.Match != arabic.Exact {

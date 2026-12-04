@@ -45,6 +45,7 @@ type annotatedNode struct {
 	role     Role
 	kept     bool
 	children []*annotatedNode
+	rawIdx   int // index in the raw parent's Children
 }
 
 // Distill turns a driver.RawObservation into the ordered, pruned element list of SPEC §8.2.
@@ -89,7 +90,7 @@ func Distill(obs *driver.RawObservation, opts Options) (Result, error) {
 	elements := []Element{}
 	siblingCounts := map[int]int{}
 	if root != nil {
-		emit(root, -1, nil, maxFieldBytes, siblingCounts, &elements)
+		emit(root, -1, nil, maxFieldBytes, siblingCounts, &elements, []int{}, []int{})
 	}
 
 	if obs.Platform == driver.AndroidTV {
@@ -188,12 +189,13 @@ func annotate(platform driver.Platform, n *driver.RawNode, parentRole Role, vp d
 
 	children := make([]*annotatedNode, 0, len(n.Children))
 	keptDesc := 0
-	for _, c := range n.Children {
+	for ci, c := range n.Children {
 		if c == nil {
 			continue
 		}
 		ac, ck := annotate(platform, c, role, vp, sens, hiddenPruned, offscreenPruned)
 		if ac != nil {
+			ac.rawIdx = ci
 			children = append(children, ac)
 			keptDesc += ck
 		}
@@ -258,7 +260,7 @@ func keepDirect(n *driver.RawNode, role Role, sens map[string]struct{}) bool {
 	return false
 }
 
-func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes int, siblingCounts map[int]int, out *[]Element) {
+func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes int, siblingCounts map[int]int, out *[]Element, tree, draw []int) {
 	if an == nil {
 		return
 	}
@@ -270,6 +272,7 @@ func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes
 		siblingCounts[parentIdx] = sibIdx + 1
 
 		elem := buildElement(an.raw, an.role, parentIdx, sibIdx, ancestorPath, maxFieldBytes)
+		elem.TreePath, elem.DrawingPath = tree, draw
 		myIdx := len(*out)
 		*out = append(*out, elem)
 
@@ -285,7 +288,12 @@ func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes
 	}
 
 	for _, c := range an.children {
-		emit(c, nextParent, nextPath, maxFieldBytes, siblingCounts, out)
+		var ct, cd []int // nil (no evidence) once the raw tree is deeper than MaxPathDepth
+		if tree != nil && len(tree) < MaxPathDepth {
+			ct = append(tree[:len(tree):len(tree)], c.rawIdx)
+			cd = append(draw[:len(draw):len(draw)], c.raw.DrawingOrder)
+		}
+		emit(c, nextParent, nextPath, maxFieldBytes, siblingCounts, out, ct, cd)
 	}
 }
 
@@ -365,6 +373,7 @@ func buildElement(n *driver.RawNode, role Role, parentIdx, siblingIdx int, ances
 		ParentIndex:     parentIdx,
 		Handle:          n.Handle,
 		Package:         n.Package,
+		ScrollIndicator: n.ScrollIndicator,
 		Identity: Identity{
 			Class:           n.Class,
 			ResourceID:      n.ResourceID,

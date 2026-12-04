@@ -3,10 +3,8 @@ package runner
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
@@ -47,7 +45,7 @@ func (e *executor) swipeUntil(ctx context.Context, s testspec.Step) (StepResult,
 		surfaceKey = snap.Elements[scrollSurface(snap.Elements, idx)].Key
 	}
 
-	snap, err := e.sess.Observe(ctx)
+	snap, err := e.observeGuarded(ctx, until.Selector)
 	if err != nil {
 		return sr, err
 	}
@@ -89,7 +87,7 @@ func (e *executor) swipeUntil(ctx context.Context, s testspec.Step) (StepResult,
 			sr.Outcome = string(errcode.Failed)
 			return sr, errcode.New(errcode.DriverError, "the action failed")
 		}
-		if snap, err = e.settle(ctx, after); err != nil {
+		if snap, err = e.settle(ctx, until.Selector, after); err != nil {
 			return sr, err
 		}
 		e.lastSnap = snap
@@ -158,10 +156,14 @@ func indexByKey(els []distiller.Element, key string) int {
 	return -1
 }
 
-// digest is a hash of every element's key and bounds, in order: equal digests mean the screen did not move.
+// digest is a hash of every element's key and bounds (system scroll indicators excepted: they change with every
+// swipe), in order: equal digests mean the screen did not move.
 func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 	h := sha256.New()
 	for _, el := range snap.Elements {
+		if distiller.IsScrollIndicator(el) {
+			continue
+		}
 		fmt.Fprintf(h, "%s|%d,%d,%d,%d\n", el.Key, el.Bounds[0], el.Bounds[1], el.Bounds[2], el.Bounds[3])
 	}
 	var out [sha256.Size]byte
@@ -171,12 +173,12 @@ func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 
 // settle observes every pollInterval, starting from first (the post-swipe observation, if any), until two
 // consecutive digests are equal or swipeSettleTimeout has passed, and returns the last snapshot.
-func (e *executor) settle(ctx context.Context, first *snapshot.Snapshot) (*snapshot.Snapshot, error) {
+func (e *executor) settle(ctx context.Context, sel selector.Selector, first *snapshot.Snapshot) (*snapshot.Snapshot, error) {
 	deadline := time.Now().Add(swipeSettleTimeout)
 	prev := first
 	var err error
 	if prev == nil {
-		if prev, err = e.sess.Observe(ctx); err != nil {
+		if prev, err = e.observeGuarded(ctx, sel); err != nil {
 			return nil, err
 		}
 	}
@@ -186,7 +188,7 @@ func (e *executor) settle(ctx context.Context, first *snapshot.Snapshot) (*snaps
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		cur, err := e.sess.Observe(ctx)
+		cur, err := e.observeGuarded(ctx, sel)
 		if err != nil {
 			return nil, err
 		}
@@ -219,13 +221,4 @@ func swipeOutcome(ctx context.Context, res driver.ActionResult, err error) strin
 		outcome = string(errcode.Unknown)
 	}
 	return outcome
-}
-
-// selectorSummary is the selector as compact JSON, for messages.
-func selectorSummary(sel selector.Selector) string {
-	b, err := json.Marshal(sel)
-	if err != nil {
-		return "selector"
-	}
-	return "selector " + strings.TrimSpace(string(b))
 }

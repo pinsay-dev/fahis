@@ -87,6 +87,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "foregroundGuardMs": {
+          "anyOf": [
+            {
+              "const": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 60000
+            }
+          ]
+        },
         "actionTimeoutMs": {
           "type": "integer",
           "minimum": 0,
@@ -148,6 +160,38 @@
       "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/name"
+      }
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result"
+      ],
+      "properties": {
+        "result": {
+          "const": "failed"
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1
+        },
+        "errorCode": {
+          "enum": [
+            "ELEMENT_NOT_FOUND",
+            "AMBIGUOUS_SELECTOR",
+            "ASSERTION_FAILED",
+            "WAIT_TIMEOUT",
+            "PRECONDITION_FAILED",
+            "ACTION_TIMEOUT",
+            "STALE_REFERENCE"
+          ]
+        },
+        "messageContains": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
       }
     }
   },

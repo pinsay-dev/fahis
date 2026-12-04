@@ -1,0 +1,92 @@
+schemaVersion: 1
+name: "iOS parity: Arabic matching modes"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-parity
+    tap:
+      target:
+        selector:
+          accessibilityId: open_parity
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
+
+  - id: tashkeel
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_tashkeel}
+        expected: "مستخدم جديد"
+
+  - id: tatweel
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_tatweel}
+        expected: "كلاسيك رايق"
+
+  - id: step-digits-and-ha
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_step}
+        expected: "الخطوه 1 من 3"
+
+  - id: bidi-controls
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_bidi}
+        expected: "تبوك 24°"
+
+  - id: regex
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_step}
+        regex: ".*١ من ٣.*"
+
+  - id: contains
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_marbuta}
+        contains: "عينة"
+
+  - id: id-regex
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityIdRegex: "ar_step|ar_nothing"}
+
+  - id: exact
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: ar_step}
+        expected: "الخطوة ١ من ٣"
+        match: exact
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

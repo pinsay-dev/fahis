@@ -223,6 +223,10 @@ func buildRawNode(se xml.StartElement) (*driver.RawNode, error) {
 			node.Class = a.Value
 		case "package":
 			node.Package = a.Value
+		case "drawing-order":
+			if n, err := strconv.Atoi(a.Value); err == nil && n > 0 {
+				node.DrawingOrder = n
+			}
 		case "resource-id":
 			node.ResourceID = a.Value
 		case "content-desc":

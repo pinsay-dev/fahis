@@ -1,6 +1,7 @@
 package distiller
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -683,5 +684,33 @@ func TestDistillKeepsEdgeToEdgeBottomElement(t *testing.T) {
 		if strings.HasPrefix(w, "offscreen_pruned") {
 			t.Fatalf("unexpected warning %q", w)
 		}
+	}
+}
+
+// T329: TreePath/DrawingPath cover the raw tree, pruned containers included.
+func TestDistillTreeAndDrawingPaths(t *testing.T) {
+	btn := func(id string, ord int) *driver.RawNode {
+		return &driver.RawNode{Class: "android.widget.Button", ResourceID: id, Clickable: true, Enabled: true,
+			Bounds: driver.Bounds{0, 0, 100, 100}, DrawingOrder: ord}
+	}
+	wrap := &driver.RawNode{Class: "android.widget.FrameLayout", Bounds: driver.Bounds{0, 0, 200, 200}, DrawingOrder: 4,
+		Children: []*driver.RawNode{btn("a", 1), btn("b", 2)}}
+	root := &driver.RawNode{Class: "android.widget.FrameLayout", Bounds: driver.Bounds{0, 0, 200, 200}, Children: []*driver.RawNode{wrap}}
+	res, err := Distill(&driver.RawObservation{Platform: driver.Android, Root: root,
+		Viewport: driver.Viewport{Width: 200, Height: 200}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a, b Element
+	for _, e := range res.Elements {
+		switch e.ResourceID {
+		case "a":
+			a = e
+		case "b":
+			b = e
+		}
+	}
+	if fmt.Sprint(a.TreePath) != "[0 0]" || fmt.Sprint(a.DrawingPath) != "[4 1]" || fmt.Sprint(b.TreePath) != "[0 1]" || fmt.Sprint(b.DrawingPath) != "[4 2]" {
+		t.Fatalf("a=%v/%v b=%v/%v", a.TreePath, a.DrawingPath, b.TreePath, b.DrawingPath)
 	}
 }

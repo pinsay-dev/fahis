@@ -19,6 +19,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -694,13 +695,18 @@ func (d *Driver) execAddMedia(ctx context.Context, a driver.ResolvedAction) (dri
 	if len(a.Files) == 0 {
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "add_media requires files")
 	}
+	staged, cleanup, err := action.StageMedia(ctx, a.MediaRoot, a.Files)
+	defer cleanup()
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
 	dispatchedAt := time.Now().UTC()
 	if _, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "mkdir", "-p", mediaDir); err != nil {
 		return d.adbFailure(err, dispatchedAt, nil)
 	}
-	for _, f := range a.Files {
+	for i, f := range a.Files {
 		base := filepath.Base(f)
-		if err := d.cfg.ADB.Push(ctx, d.cfg.Serial, f, mediaDir+"/"+base); err != nil {
+		if err := d.cfg.ADB.Push(ctx, d.cfg.Serial, staged[i], mediaDir+"/"+base); err != nil {
 			return d.adbFailure(err, dispatchedAt, nil)
 		}
 		line := "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d " + shellQuote("file://"+mediaDir+"/"+base)

@@ -217,6 +217,13 @@
             "explicit"
           ]
         },
+        "failureScreenshots": {
+          "enum": [
+            "off",
+            "masked",
+            "explicit"
+          ]
+        },
         "video": {
           "type": "boolean"
         },

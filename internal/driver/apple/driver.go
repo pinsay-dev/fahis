@@ -7,13 +7,13 @@ import (
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
 	"math"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -148,7 +148,7 @@ func (d *Driver) Capabilities(context.Context) (driver.Capabilities, error) {
 
 // Observe reads the WDA source into a RawObservation with a handle on every node.
 func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
-	src, err := d.c.Source(ctx)
+	src, appID, err := d.source(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
 	}
@@ -159,14 +159,51 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 	decorate(root)
 	return driver.RawObservation{
 		Platform:   d.opts.Platform,
-		AppID:      d.opts.BundleID,
+		AppID:      appID,
 		Context:    driver.ContextNative,
-		Window:     d.opts.BundleID,
+		Window:     appID,
 		Viewport:   driver.Viewport{Width: d.width, Height: d.height, Unit: "px"},
 		Root:       root,
 		NodeCount:  n,
 		CapturedAt: d.opts.Now().UTC(),
 	}, nil
+}
+
+// source reads the tree of the app in front and names it. The session's own /source describes the session's app,
+// which is gone after a terminate and blocks after home, so the front app is asked first (session-less
+// activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
+// dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
+// source that says its app is gone, falls back (the first to the old path, the second to the front tree).
+func (d *Driver) source(ctx context.Context) ([]byte, string, error) {
+	own := d.opts.BundleID
+	front, ferr := d.c.ActiveBundleID(ctx)
+	if ferr == nil && front != "" && own != "" && front != own {
+		src, err := d.c.FrontSource(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		return src, front, nil
+	}
+	src, err := d.c.Source(ctx)
+	if err == nil {
+		return src, own, nil
+	}
+	if ferr == nil && front != "" && sourceGone(err) {
+		if fsrc, ferr2 := d.c.FrontSource(ctx); ferr2 == nil {
+			return fsrc, front, nil
+		}
+	}
+	return nil, "", err
+}
+
+// sourceGone reports the errors WDA gives for the session's app having stopped: a stale element reference or its
+// unnamed server error.
+func sourceGone(err error) bool {
+	ec, ok := errcode.As(err)
+	if !ok {
+		return false
+	}
+	return ec.Code == errcode.StaleReference || (ec.Code == errcode.DriverError && strings.HasSuffix(ec.Message, ": server error"))
 }
 
 // decorate puts a handle on every node and reports whether n or a descendant is displayed. XCUITest (Flutter apps
@@ -562,8 +599,37 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 		if err != nil {
 			return err
 		}
+		if button == "" && typed == "" {
+			d.waitLeftApp(ctx)
+		}
 	}
 	return nil
+}
+
+// homeLeaveWait bounds waitLeftApp; the poll is how often it asks which app is in front.
+const (
+	homeLeaveWait = 3 * time.Second
+	homeLeavePoll = 100 * time.Millisecond
+)
+
+// waitLeftApp returns once WDA reports another app than the session's in front, or after homeLeaveWait. WDA still
+// names the session's app for a moment after the home button, and the session's /source of an app that is
+// backgrounding blocks until the client times out, so the home action is not over before the app has left.
+func (d *Driver) waitLeftApp(ctx context.Context) {
+	if d.opts.BundleID == "" {
+		return
+	}
+	deadline := time.Now().Add(homeLeaveWait)
+	for time.Now().Before(deadline) {
+		if front, err := d.c.ActiveBundleID(ctx); err != nil || (front != "" && front != d.opts.BundleID) {
+			return
+		}
+		select {
+		case <-time.After(homeLeavePoll):
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 const clearStateMsg = "clear_state is not supported on Apple"
@@ -594,12 +660,12 @@ func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
 	if len(a.Files) == 0 || len(a.Files) > 10 {
 		return errcode.New(errcode.InvalidInput, "add_media needs 1 to 10 files")
 	}
-	for _, f := range a.Files {
-		if !filepath.IsAbs(f) || strings.ContainsRune(f, 0) {
-			return errcode.New(errcode.InvalidInput, "add_media files must be absolute paths")
-		}
+	staged, cleanup, err := action.StageMedia(ctx, a.MediaRoot, a.Files)
+	defer cleanup()
+	if err != nil {
+		return err
 	}
-	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, a.Files))
+	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, staged))
 }
 
 // eraseText clears the target field (Chars 0) or taps it and sends Chars backspaces in one keys request.

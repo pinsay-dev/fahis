@@ -60,6 +60,7 @@ type RawObservation struct {
 type RawNode struct {
 	Class              string // platform class, e.g. "android.widget.Button"
 	Package            string
+	DrawingOrder       int    // Android: UIA2 drawing-order among siblings (Z included); 0 = unknown
 	ResourceID         string // Android resource-id verbatim; Apple/web accessibility identifier
 	AccessibilityLabel string // Android content-desc, Apple label, DOM aria-label
 	Text               string
@@ -79,6 +80,7 @@ type RawNode struct {
 	Editable           bool
 	Password           bool
 	Heading            bool
+	ScrollIndicator    bool   // Apple: a system scroll indicator (never the app's own element); Android and web leave it false
 	LayoutDirection    string // "ltr", "rtl" or "" when the platform does not report it
 	Handle             string // driver-native handle when the source exposes one
 	Children           []*RawNode

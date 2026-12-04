@@ -23,8 +23,12 @@ import (
 // ApplyOptions controls Apply.
 type ApplyOptions struct {
 	Dir    string         // working directory
+	Root   string         // project folder run_flow files must stay inside; "" = the test's own folder
 	Choose map[string]int // stepId -> 1-based index among that step's proposals (--choose STEP=N, repeatable)
 	Check  bool           // verify only
+	// Match is the project's textMatch profile, applied to a test that omits defaults.match exactly as run and
+	// validate do. Empty means arabic.Default.
+	Match arabic.Profile
 }
 
 // ApplyResult is what Apply did (or, with Check, would do).
@@ -99,10 +103,15 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 	if sha256Hex(data) != p.SourceSha256 {
 		return nil, errcode.New(errcode.PreconditionFailed, "source changed since the patch was proposed")
 	}
-	old, err := testspec.Parse(data, p.SourcePath)
+	old, err := testspec.ParseBytes(data, filepath.Join(o.Dir, filepath.FromSlash(p.SourcePath)), o.Root)
 	if err != nil {
 		return nil, err
 	}
+	match := o.Match
+	if match == "" {
+		match = arabic.Default
+	}
+	old.ApplyProjectMatch(match)
 
 	byID := map[string]selector.Selector{}
 	ids := make([]string, 0, len(chosen))
@@ -126,7 +135,7 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 		if !bytes.Equal(cur, want) {
 			return nil, errcode.New(errcode.PreconditionFailed, fmt.Sprintf("step %s: selector differs from the patch's oldSelector", pr.StepID))
 		}
-		if weakens(oldSel, newSel) {
+		if weakens(oldSel, newSel, old.Defaults.Match) {
 			return nil, errcode.New(errcode.InvalidInput, "repair cannot weaken matching")
 		}
 		byID[pr.StepID] = newSel
@@ -137,7 +146,7 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, errMore, err)
 	}
-	if err := guard(old, newBytes, p.SourcePath, byID); err != nil {
+	if err := guard(old, newBytes, filepath.Join(o.Dir, filepath.FromSlash(p.SourcePath)), o.Root, byID); err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, errMore, err)
 	}
 	res := &ApplyResult{SourcePath: p.SourcePath, OldSha256: p.SourceSha256, NewSha256: sha256Hex(newBytes), Steps: ids}
@@ -222,7 +231,7 @@ func findStep(steps []testspec.Step, id string) *testspec.Step {
 // (the test's defaults.match), exactly as testspec.Parse fills it.
 func withMatch(s selector.Selector, def arabic.Profile) selector.Selector {
 	if def == "" {
-		def = arabic.Exact
+		def = arabic.Default
 	}
 	fill := func(m *selector.TextMatch) *selector.TextMatch {
 		if m == nil {
@@ -243,10 +252,18 @@ func withMatch(s selector.Selector, def arabic.Profile) selector.Selector {
 	return s
 }
 
-// weakens reports whether next uses a lossy matching profile in a field where old did not use the same one.
-func weakens(old, next selector.Selector) bool {
+// weakens reports whether next uses a lossy matching profile that old did not already use. A lossy profile equal
+// to def (the test's own default) is allowed for a field old did not constrain; a field whose old match was not
+// lossy (a step that chose exact) is never loosened, whatever the default.
+func weakens(old, next selector.Selector, def arabic.Profile) bool {
 	lossy := func(n, o *selector.TextMatch) bool {
-		return n != nil && arabic.Profile(n.Match).Lossy() && (o == nil || o.Match != n.Match)
+		if n == nil || !arabic.Profile(n.Match).Lossy() {
+			return false
+		}
+		if o != nil && !arabic.Profile(o.Match).Lossy() {
+			return true
+		}
+		return n.Match != def && (o == nil || o.Match != n.Match)
 	}
 	if lossy(next.Text, old.Text) || lossy(next.Name, old.Name) {
 		return true
@@ -369,11 +386,12 @@ func clearStyle(n *yaml.Node) {
 }
 
 // guard proves the rewritten bytes differ from the old test only in the patched steps' target selectors.
-func guard(old *testspec.Test, newBytes []byte, name string, byID map[string]selector.Selector) error {
-	nw, err := testspec.Parse(newBytes, name)
+func guard(old *testspec.Test, newBytes []byte, name, root string, byID map[string]selector.Selector) error {
+	nw, err := testspec.ParseBytes(newBytes, name, root)
 	if err != nil {
 		return err
 	}
+	nw.ApplyProjectMatch(old.Defaults.Match) // the effective default old already carries
 	for id, want := range byID {
 		step := findStep(nw.Steps, id)
 		if step == nil || step.Action.Target == nil || step.Action.Target.Selector == nil {

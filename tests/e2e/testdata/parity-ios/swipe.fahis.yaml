@@ -1,0 +1,64 @@
+schemaVersion: 1
+name: "iOS parity: swipe until visible"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-parity
+    tap:
+      target:
+        selector:
+          accessibilityId: open_parity
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
+
+  - id: chips-to-20
+    swipe:
+      direction: right
+      target:
+        selector: {accessibilityId: chip_01}
+      until:
+        selector: {accessibilityId: chip_20}
+
+  - id: chip-20-visible
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: chip_20}
+
+  - id: rows-to-end
+    swipe:
+      direction: up
+      target:
+        selector: {accessibilityId: parity_scroll}
+      until:
+        selector: {accessibilityId: row_end}
+
+  - id: row-end-visible
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: row_end}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

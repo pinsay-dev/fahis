@@ -1,0 +1,161 @@
+schemaVersion: 1
+name: "iOS parity: new actions"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+captures: [before]
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-by-link
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params:
+        query: "a=1&b=2"
+
+  - id: link-params
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: link_params}
+        expected: "a=1&b=2"
+
+  - id: fill-field
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "مرحبا بالعالم"
+      replace: true
+
+  - id: erase-seven
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+      chars: 7
+
+  - id: field-trimmed
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: field}
+        expected: "مرحبا"
+
+  - id: erase-all
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+
+  - id: fill-again
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "سلام"
+      replace: true
+
+  - id: press-enter
+    press_key:
+      key: enter
+
+  - id: submitted
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: submitted}
+        expected: "تم: سلام"
+
+  - id: home
+    press_key:
+      key: home
+
+  - id: back-by-link
+    open_link:
+      url: "fahisdemo://parity?back=1"
+
+  - id: confirm-open-again
+    tap:
+      target:
+        selector:
+          name: {value: "Open"}
+    skipIfAbsent: true
+    absentTimeoutMs: 3000
+
+  - id: link-visible-again
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: link_params}
+
+  - id: back-link-params
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: link_params}
+        expected: "back=1"
+
+  - id: grant-photos
+    launch:
+      appId: $app
+      permissions:
+        photos: allow
+
+  - id: parity-after-launch
+    tap:
+      target:
+        selector: {accessibilityId: open_parity}
+    skipIfAbsent: true
+    absentTimeoutMs: 1500
+
+  - id: scroll-to-count
+    swipe:
+      direction: up
+      target:
+        selector: {accessibilityId: parity_scroll}
+      until:
+        selector: {accessibilityId: media_count}
+
+  - id: count-before
+    tap:
+      target:
+        selector: {accessibilityId: count_media}
+
+  - id: media-before
+    copy_text:
+      target:
+        selector: {accessibilityId: media_count}
+      from: text
+      into: before
+
+  - id: add-photo
+    add_media:
+      files: [media/one.png]
+
+  - id: count-after
+    tap:
+      target:
+        selector: {accessibilityId: count_media}
+
+  - id: count-changed
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: media_count}
+        expected: "${before}"
+        match: exact
+        negate: true
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

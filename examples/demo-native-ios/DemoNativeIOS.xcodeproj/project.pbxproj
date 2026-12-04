@@ -12,6 +12,7 @@
 		A10000000000000000000003 /* Strings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* Strings.swift */; };
 		A10000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* Assets.xcassets */; };
 		A10000000000000000000005 /* ListScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* ListScreen.swift */; };
+		A10000000000000000000006 /* ParityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* ParityView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +22,8 @@
 		A10000000000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A10000000000000000000015 /* DemoNativeIOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DemoNativeIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000016 /* ListScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListScreen.swift; sourceTree = "<group>"; };
+		A10000000000000000000017 /* ParityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParityView.swift; sourceTree = "<group>"; };
+		A10000000000000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +51,8 @@
 				A10000000000000000000011 /* DemoNativeIOSApp.swift */,
 				A10000000000000000000012 /* ContentView.swift */,
 				A10000000000000000000016 /* ListScreen.swift */,
+				A10000000000000000000017 /* ParityView.swift */,
+				A10000000000000000000018 /* Info.plist */,
 				A10000000000000000000013 /* Strings.swift */,
 				A10000000000000000000014 /* Assets.xcassets */,
 			);
@@ -130,6 +135,7 @@
 				A10000000000000000000001 /* DemoNativeIOSApp.swift in Sources */,
 				A10000000000000000000002 /* ContentView.swift in Sources */,
 				A10000000000000000000005 /* ListScreen.swift in Sources */,
+				A10000000000000000000006 /* ParityView.swift in Sources */,
 				A10000000000000000000003 /* Strings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -179,6 +185,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DemoNativeIOS/Info.plist;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -198,6 +205,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DemoNativeIOS/Info.plist;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

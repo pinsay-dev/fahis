@@ -122,7 +122,7 @@ finally:
 
 The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the line and column where it can:
 
-- a file over 1 MiB, invalid UTF-8 (a leading byte-order mark is accepted and removed), an empty file, more than one YAML document, a top level that is not a mapping, nesting deeper than 64, and more than 2000 steps in `steps` and `finally` together;
+- a file over 1 MiB, invalid UTF-8 (a leading byte-order mark is accepted and removed), an empty file, more than one YAML document, a top level that is not a mapping, nesting deeper than 64, and more than 2000 steps in `steps` and `finally` together (steps inside `run_flow` and `repeat` blocks count too);
 - anchors, aliases, merge keys (`<<`), custom tags, duplicate keys and non-scalar keys (quote a value such as `"2025"` or `"no"` when you need a string);
 - unknown fields at any level, and case-confusable names.
 
@@ -136,21 +136,23 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `tags` | no | Unique non-empty strings; `fahis run --tag` selects by them. |
 | `platforms` | yes | Non-empty list of unique platforms: `android`, `android-tv`, `ios`, `tvos`, `tizen`, `webos`. |
 | `app` | yes | Exactly one app ID for each declared platform, and no other. |
-| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`. The run fails before any step if the target reports one as unsupported. |
+| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
 | `variables` | no | Name to string value. |
 | `secrets` | no | Secret name to environment variable name. |
-| `defaults` | no | `actionTimeoutMs`, `waitTimeoutMs` (each 0 to 120000, default 10000), `pollMs` (50 to 5000, default 200), `match` (default `exact`). |
+| `defaults` | no | `actionTimeoutMs`, `waitTimeoutMs` (each 0 to 120000, default 10000), `pollMs` (50 to 5000, default 200), `match` (default: the project's `textMatch`, which defaults to `ar`), `foregroundGuardMs` (0 or 1000 to 60000, default 3000; see [Negative Tests](negative-tests.md#the-foreground-guard)). |
 | `setup` | no | `reset` (`none` default, or `clear_data`) and `launch` (default `true`). |
 | `steps` | yes | Non-empty list of steps. |
 | `finally` | no | Cleanup steps. |
 | `fingerprints` | no | Evidence the exporter records per step; keys must be step IDs. |
+| `captures` | no | Names of runtime captures that `copy_text` fills (see [Captures](#copy_text-and-captures)). Unique, `[A-Za-z_][A-Za-z0-9_]*`, not `app`, and not also a variable or secret. |
+| `expect` | no | Declares a negative test that must fail (see [Negative Tests](negative-tests.md#the-expect-block)): `result: failed`, optional `step`, `errorCode`, `messageContains`. |
 
 This version of Fahis only replays `android` and `android-tv` targets; the other platform names are valid in a file but belong to later phases (see the [Support Matrix](support-matrix.md)).
 
 ## Variables and Secrets
 
-- `${name}` is replaced in one pass in `fill` text, selector `text` and `name` values, and the `expected` string of a predicate. Replaced text is never scanned again, `$${` gives a literal `${`, and an undeclared or malformed name is an error. Variable and secret names match `[A-Za-z_][A-Za-z0-9_]*`; `app` is reserved. An expanded value may not exceed 65536 bytes.
-- `$app` stands for the platform's `app` ID. It is valid only as the whole `appId` of `launch` and `terminate`.
+- `${name}` is replaced in one pass in `fill` text, selector `text` and `name` values (`value`, `contains` and `regex`), `resourceId`, `accessibilityId`, `resourceIdRegex` and `accessibilityIdRegex`, the `expected`, `contains` and `regex` strings of a predicate, and `open_link` `url`, `appId` and `add_media` `files`. `fahis run --var name=value` overrides a declared variable ([CLI Reference](cli.md#fahis-run---var)). Replaced text is never scanned again, `$${` gives a literal `${`, and an undeclared or malformed name is an error. Variable and secret names match `[A-Za-z_][A-Za-z0-9_]*`; `app` is reserved. An expanded value may not exceed 65536 bytes.
+- `$app` stands for the platform's `app` ID. It is valid only as the whole `appId` of `launch`, `terminate`, `open_link` and `clear_state`; `open_link` and `clear_state` use it when `appId` is omitted.
 - A secret is never a value in the file. Declare `secrets: { password: FAHIS_DEMO_PASSWORD }` and use `secret: password` in `fill`. The variable must be set when you run the test (otherwise that attempt fails before it starts, with `INVALID_INPUT`) and its name must be in `allowedSecretEnv` in `fahis.config.json` (otherwise `POLICY_DENIED`). Secret values are removed from the run record.
 
 ## Steps
@@ -165,18 +167,28 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `swipe` | `direction` (`left`, `right`, `up`, `down`), optional `target`, `distance` (0.1 to 0.9, default 0.6), `durationMs` (50 to 5000, default 300) |
 | `navigate` | `target`, `direction` (`next` or `back`), optional `forwardSwipe` (`left` or `right`) |
 | `press_dpad` | `key` (`UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK`, `HOME`), `repeat` (1 to 20, default 1) |
-| `launch`, `terminate` | `appId` (an `allowedApps` entry, or `$app`) |
+| `launch` | `appId` (an `allowedApps` entry, or `$app`), `clearState` (boolean), `permissions` (map) |
+| `terminate` | `appId` (an `allowedApps` entry, or `$app`); the Maestro `stopApp` |
+| `open_link` | `url`, `appId` (default `$app`) |
+| `press_key` | `key` (`enter`, `back`, `home`, `backspace`, `tab`, `search`), `repeat` (1 to 20, default 1) |
+| `erase_text` | `target`, `chars` (1 to 1000, optional) |
+| `clear_state` | `appId` (default `$app`) |
+| `add_media` | `files` (1 to 10 paths) |
 | `wait` | `predicate`, `timeoutMs`, `pollMs`, `stableForMs` (see [Waits and Assertions](waits-assertions.md)) |
 | `assert` | `predicate` |
+| `run_flow`, `repeat` | Blocks of steps (see [Control Flow](#control-flow)) |
+| `copy_text` | `target`, `from` (`text` or `name`), `into` (a declared capture) |
 
-A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `accessibilityId`, `role`, `text` or `name`:
+Any `tap`, `long_press`, `fill`, `erase_text`, `copy_text` or `wait` step, and a `swipe` that has a `target`, also accepts `skipIfAbsent` and `absentTimeoutMs`. A `swipe` also accepts `until` and `maxSwipes` ([Waits and Assertions](waits-assertions.md#swipe-until-visible)). Each step has exactly one action key; the block keys and `copy_text` are exclusive with the action keys.
+
+A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text` or `name`:
 
 ```yaml
 selector:
   role: button
   text:
-    value: "تسجيل الدخول"
-    match: ar-search       # exact (default), nfc, ar-search or ar-legacy
+    value: "تسجيل الدخول"  # or contains: "..." or regex: "..." (one of the three)
+    match: exact           # ar (default), exact, nfc, ar-search or ar-legacy
   state:
     enabled: true          # checked, enabled, focused, selected, visible
   within:
@@ -185,11 +197,259 @@ selector:
 
 Valid `role` values are `button`, `input`, `text`, `heading`, `link`, `checkbox`, `radio`, `switch`, `image`, `list`, `list_item`, `scroll_container` and `container`.
 
-`defaults.match` applies to every `text` and `name` value and every `text` predicate that does not set `match`. See [Arabic Matching Profiles](arabic-profiles.md).
+`defaults.match` applies to every `text` and `name` value and every `text` predicate that does not set `match`; without it the project's `textMatch` applies, and without that `ar`. `resourceIdRegex` and `accessibilityIdRegex` are anchored RE2 patterns for the IDs and cannot be combined with `resourceId` or `accessibilityId` in the same selector. See [Arabic Matching Profiles](arabic-profiles.md).
 
 ### Cleanup (`finally`)
 
 `finally` accepts only `terminate` and `press_dpad`. These steps run after every attempt, whatever happened, on their own 15-second budget, and they never replace an earlier failure. If one of them fails and the attempt had passed, the attempt becomes an `infrastructure_error`.
+
+### New Actions
+
+| Action | What it does | Android | iOS simulator |
+|---|---|---|---|
+| `open_link` | Opens a URL in the app `appId` (an allowed app). The URL is at most 2048 bytes, has a scheme and no whitespace; the schemes `file`, `content`, `javascript`, `intent` and `data` are refused. | `am start -W -a android.intent.action.VIEW -d URL APP`; an `Error:` line is `DRIVER_ERROR` | `xcrun simctl openurl` |
+| `press_key` | Presses a system key, `repeat` times. | `enter`, `back`, `home`, `backspace`, `tab`, `search` | `home`, `enter`, `backspace`, `tab`; `back` and `search` are `UNSUPPORTED_CAPABILITY` |
+| `erase_text` | Without `chars`, clears the field; with `chars`, taps it, moves to the end and deletes that many characters. Needs the `fill` capability. | element clear / delete key | element clear / backspace |
+| `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | `UNSUPPORTED_CAPABILITY` |
+| `launch` with `clearState: true` | Clears the data first, then launches. | Supported | `UNSUPPORTED_CAPABILITY` |
+| `launch` with `permissions` | Grants (`allow`) or revokes (`deny`) before launching: `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`. A permission the app never declared is ignored and recorded as a warning. | `pm grant` / `pm revoke` | `simctl privacy`; `notifications` is `UNSUPPORTED_CAPABILITY` |
+| `add_media` | Copies 1 to 10 files (`jpg`, `jpeg`, `png`, `gif`, `webp`, `mp4`, `mov`; each at most 50 MiB) into the device's gallery. Paths are relative to the test file's folder and cannot leave it; each file must exist when the file is validated. | `adb push` to `/sdcard/Pictures/Fahis/` and a media scan | `xcrun simctl addmedia` |
+
+A step whose capability the target lacks fails the attempt before any step runs, like every other step, unless it is `optional` and `--allow-optional` is given. Every mutating action obeys the `allowedApps` policy. `terminate` is the Maestro `stopApp`.
+
+```yaml
+- id: add-photo
+  add_media:
+    files: [fixtures/shirt.jpg]
+```
+
+The same operations exist in [MCP](mcp.md#new-actions) with the same fields (`add_media` paths there are relative to the project folder).
+
+## Control Flow
+
+Control flow is available in YAML tests only, never in MCP: a session is one agent's exploration, while a file must stay checkable before it runs. Every block is bounded, and what it does is recorded step by step.
+
+### Flows (`run_flow`)
+
+`run_flow` runs a list of steps, either inline (`steps`) or from a flow file (`file`, with `params`). Exactly one of `file` and `steps`. A `when` condition makes the block conditional.
+
+A flow file is named `*.fahis-flow.yaml` (or `.yml`). It is parsed as strictly as a test and is never collected as a test by `fahis run`:
+
+```yaml
+schemaVersion: 1
+kind: flow
+name: Log in
+params:
+  user: {}                 # required
+  password: {default: ""}  # optional, with a default
+steps:
+  - id: type-user
+    fill:
+      target:
+        selector:
+          accessibilityId: user-name
+      text: "${user}"
+```
+
+and a test calls it:
+
+```yaml
+- id: login
+  run_flow:
+    file: flows/login.fahis-flow.yaml
+    params:
+      user: "${userName}"
+    when:
+      absent:
+        resourceId: home-title
+```
+
+- `file` is relative to the calling file and must stay inside the project folder (symbolic links and `..` cannot leave it). A file may call another; a cycle is refused with the chain of names. At most 100 flow files per test.
+- `params` are strings. A parameter without `default` is required; a name the flow does not declare is refused. Inside the flow, `${name}` is the parameter first, then the test's variables and captures. A parameter may not reuse the name of a variable, a capture or `app`. `params` are not allowed with inline `steps`.
+- `when` has exactly one key: `visible: <selector>` (the element is on screen now), `absent: <selector>` (no element matches now) or `platform: [android]` (the test runs on one of these platforms). The condition is checked once, on a fresh observation, without waiting. A false condition makes the block `skipped` (reason `when_false`).
+- Step IDs are unique inside each list, not across the file.
+
+### `repeat`
+
+```yaml
+- id: open-closet
+  repeat:
+    times: 5                 # required, 1 to 100
+    while:                   # optional predicate, checked before each pass
+      kind: absent
+      selector:
+        resourceId: closet-fab
+    steps:
+      - id: tap-tab
+        tap:
+          target:
+            selector:
+              text:
+                value: "دولابي"
+```
+
+`repeat` runs its steps up to `times` times. With `while`, it checks the predicate on a fresh observation before every pass and stops when it no longer holds. A failed step inside ends the block as failed. The block's result records `iterations` and `stopReason` (`while_false` or `times`). Running out of `times` while the condition still holds is not an error: add an assertion afterwards to prove the outcome.
+
+### `skipIfAbsent`: Tolerating an Absent Element
+
+```yaml
+- id: dismiss-sheet
+  tap:
+    target:
+      selector:
+        text:
+          regex: "Cancel|إلغاء"
+  skipIfAbsent: true
+  absentTimeoutMs: 1500
+```
+
+With `skipIfAbsent: true` a step whose selector matches nothing for `absentTimeoutMs` (0 to 120000, default 3000) ends as `skipped` (reason `absent`) and the test goes on. Anything else still fails normally: an ambiguous selector, a disabled target, a timeout while the element is present. A `wait` uses its own `timeoutMs` ([Waits and Assertions](waits-assertions.md#skipping-a-wait-that-finds-nothing)). It is not allowed on `assert` or on other actions.
+
+`optional` is unchanged: it skips a step only when the target lacks the capability and `--allow-optional` is given, and never ignores a runtime failure. `skipIfAbsent` tolerates only the absence of an element.
+
+### `copy_text` and Captures
+
+```yaml
+captures: [workOutfit]
+steps:
+  - id: remember-work-outfit
+    copy_text:
+      target:
+        selector:
+          resourceId: piece-top
+      from: text           # or name
+      into: workOutfit
+  - id: outfit-changed
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: piece-top
+        expected: "${workOutfit}"
+        negate: true
+```
+
+`copy_text` waits for its target to be one stable element, as an action does, and stores its full text (or name) in the declared capture. `${workOutfit}` can then be used in later steps, in every place `${}` works. A sensitive element is never read (`POLICY_DENIED`). A capture used before it is set fails that step with `INVALID_INPUT` (`capture ${workOutfit} is not set yet`). The captured value is recorded in the step's `value` in `run.json`, so do not capture text that should not appear in a report.
+
+### Expansion
+
+Variables, secrets and flow parameters are expanded when the file is loaded, in one pass, as before. A `${name}` that names a capture is left in place, and the step is marked as holding a capture; just before the step is dispatched the same single-pass expansion runs with the capture values, and only then are regular expressions compiled and selectors validated. `$${` stays a literal `${`.
+
+### Results and IDs
+
+Children of a block have the ID `parent/child`; each pass of a `repeat` is `parent[2]/child` (counting from 1); a flow inside a flow gives `a/b/c`. `expect.step` and the reports use these IDs. The block step has a result of its own: `passed`, `skipped` (`when_false`) or `failed` (a child failed), with `iterations` and `stopReason` for `repeat`. A `skipIfAbsent` step that found nothing is `skipped` with the reason `absent`.
+
+### Counting Assertions
+
+- Statically (`status: validated`, `fahis validate`): an `assert` inside an unconditional `run_flow` counts as the platform's required assertion. An `assert` inside a `when` block or a `repeat` does not, because it may never run.
+- At run time: every executed, required `assert` counts, wherever it is. This is the [pass rule](#the-pass-rule).
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Nesting of `run_flow` and `repeat` | 8 levels |
+| `repeat.times` | 1 to 100 |
+| Steps executed in one attempt | 10 000 (then `INVALID_INPUT`: `step limit 10000 reached`) |
+| Flow files per test | 100 |
+| Flow file location | inside the project folder |
+
+Fingerprints and `fahis heal` cover top-level steps only; a step inside a block is not repaired.
+
+### Control Flow Example
+
+This test starts the app from clean data with the location permission, opens a link, picks a city only when the pill is missing, taps a tab until a button shows, dismisses a sheet if there is one, and compares two outfits through a capture.
+
+```yaml fahis
+schemaVersion: 1
+name: Closet with a loop, a skippable tap and a capture
+status: validated
+platforms: [android]
+app:
+  android: com.example.closet
+variables:
+  city: jeddah
+captures: [workOutfit]
+steps:
+  - id: start
+    launch:
+      appId: "$app"
+      clearState: true
+      permissions:
+        location: allow
+
+  - id: open-city-link
+    open_link:
+      url: "https://example.com/app/city/${city}"
+
+  - id: pick-city
+    run_flow:
+      when:
+        absent:
+          resourceId: city-pill
+      steps:
+        - id: tap-city
+          tap:
+            target:
+              selector:
+                resourceId: "city-${city}"
+
+  - id: open-closet
+    repeat:
+      times: 5
+      while:
+        kind: absent
+        selector:
+          resourceId: closet-fab
+      steps:
+        - id: tap-tab
+          tap:
+            target:
+              selector:
+                text:
+                  value: "دولابي"
+        - id: settle
+          wait:
+            predicate:
+              kind: visible
+              selector:
+                resourceId: closet-grid
+            timeoutMs: 1000
+          skipIfAbsent: true
+
+  - id: dismiss-sheet
+    tap:
+      target:
+        selector:
+          text:
+            regex: "Cancel|إلغاء"
+    skipIfAbsent: true
+    absentTimeoutMs: 1500
+
+  - id: remember-work-outfit
+    copy_text:
+      target:
+        selector:
+          resourceId: piece-top
+      from: text
+      into: workOutfit
+
+  - id: pick-sport
+    tap:
+      target:
+        selector:
+          resourceId: occ-sport
+
+  - id: outfit-changed
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: piece-top
+        expected: "${workOutfit}"
+        negate: true
+```
+
 
 ## Draft and Validated
 
@@ -251,6 +511,7 @@ All files are parsed and validated before any device is touched. A test runs on 
 | `--timeout DURATION` | `2m` | Deadline of one attempt. |
 | `--retries N` | `0` | Retries after a failed attempt, 0 to 5. |
 | `--tag TAG` | all | Repeatable; a test with any of the tags runs. |
+| `--var NAME=VALUE` | none | Repeatable; overrides a declared variable ([CLI Reference](cli.md#fahis-run---var)). |
 | `--fail-fast` | `false` | Admit no new test after the first non-passing one. |
 | `--allow-optional` | `false` | Skip `optional` steps whose capability is unsupported. |
 | `--report FORMAT` | `json,junit` | `json`, `junit`, `html` ([Reports](reports.md)). |
@@ -273,13 +534,17 @@ An attempt passes only when every step passed and at least one required assertio
 
 | Result | Meaning | Exit code |
 |---|---|---|
-| `passed` | The first attempt passed. | `0` |
+| `passed` | The first attempt passed, or the test declares `expect` and failed exactly as declared (the console says `passed (expected failure at STEP: CODE)`). | `0` |
 | `flaky` | An earlier attempt failed and a later one passed. Never reported as a plain pass. | `1` |
 | `failed` | The test or the app failed: assertion, wait timeout, element not found, ambiguous selector, policy, unsupported capability and similar. | `1` |
 | `infrastructure_error` | The device, driver or session failed, or a mutation's outcome is unknown. | `4` |
 | `skipped` | Not run, because `--fail-fast` stopped admission or the run was cancelled. A skip is never coverage. | `0` |
 
 A failure whose error is invalid input, a missing prerequisite or a security refusal keeps that class's exit code (`2`, `3`, `5`). A test whose mutation outcome is `unknown` is never retried. The run's exit code is the aggregate described in [CLI Reference](cli.md#exit-codes). Cancelling with Ctrl+C gives `130`.
+
+### Negative Tests (`expect`)
+
+A test with an `expect` block must fail, at the step and with the error code it names. It is how you prove that a seeded break is caught, without the test passing for the wrong reason. `result: failed` is required; `step` (a step ID, or `parent/child` inside a block), `errorCode` and `messageContains` narrow it. The test is attempted once, whatever `--retries` says. A test that passes, or fails somewhere else, fails. See [Negative Tests and Failure Evidence](negative-tests.md) for every field, the allowed codes, what never counts as an expected failure, the failure screenshot and the foreground guard.
 
 ## Reports
 
