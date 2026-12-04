@@ -220,6 +220,17 @@ func TestRemoteSecretEnvControllerDenied(t *testing.T) {
 	}
 }
 
+func TestRemoteLaunchArgumentSecretEnvControllerDenied(t *testing.T) {
+	e := startRemote(t, nil)
+	op := e.open(t, nil)
+	launch := action.Action{Op: action.OpLaunch, AppID: "dev.pinsay.fahis.demo", Arguments: map[string]action.LaunchArg{"tok": action.SecretArg("FAHIS_TEST_PW")}}
+	_, _, err := op.Stepper.Do(context.Background(), launch, action.Policy{AllowedSecretEnv: []string{"OTHER"}})
+	wantCode(t, "controller denial", err, errcode.PolicyDenied)
+	if n := e.op.last().executeCount(); n != 0 {
+		t.Fatalf("driver executed %d actions", n)
+	}
+}
+
 func TestRemoteSecretEnvWorkerDenied(t *testing.T) {
 	e := startRemote(t, func(p *Policy) { p.AllowedSecretEnv = []string{"OTHER_ONLY"} })
 	t.Setenv("FAHIS_TEST_PW", "s3cret")

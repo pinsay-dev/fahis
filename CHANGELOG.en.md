@@ -2,7 +2,16 @@
 
 [العربية](CHANGELOG.md)
 
-## 0.1.4 (unreleased)
+## Unreleased
+
+### Fixed
+- Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
+- On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
+
+## 0.1.4 (2026-12-05)
+
+### Added
+- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
 
 ### Changed
 - **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).

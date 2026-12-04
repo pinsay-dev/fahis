@@ -8,6 +8,8 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -766,7 +768,11 @@ func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	var err error
 	if a.Kind == driver.KindLaunch {
-		err = d.opts.Apps.Launch(ctx, id)
+		if len(a.Arguments) > 0 {
+			err = d.opts.Apps.LaunchWithArguments(ctx, id, launchArgv(a.Arguments))
+		} else {
+			err = d.opts.Apps.Launch(ctx, id)
+		}
 	} else {
 		err = d.opts.Apps.Terminate(ctx, id)
 	}
@@ -776,4 +782,27 @@ func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	// The simctl subprocess may have run whatever it reported.
 	return (&progress{dispatched: true}).after(err)
+}
+
+// launchArgv turns launch arguments into process arguments "-key value" in sorted key order, the form
+// UserDefaults' argument domain and ProcessInfo.arguments read: integers in decimal, booleans true or false.
+func launchArgv(args map[string]driver.LaunchArg) []string {
+	keys := make([]string, 0, len(args))
+	for k := range args {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, 2*len(keys))
+	for _, k := range keys {
+		v := args[k]
+		val := v.Str
+		switch v.Kind {
+		case driver.LaunchArgInt:
+			val = strconv.FormatInt(v.Int, 10)
+		case driver.LaunchArgBool:
+			val = strconv.FormatBool(v.Bool)
+		}
+		out = append(out, "-"+k, val)
+	}
+	return out
 }

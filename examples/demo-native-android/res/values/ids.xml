@@ -17,4 +17,5 @@
     <item type="id" name="items" />
     <item type="id" name="web" />
     <item type="id" name="unsafe_input" />
+    <item type="id" name="launch_args" />
 </resources>

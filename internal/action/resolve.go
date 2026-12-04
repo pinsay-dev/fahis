@@ -171,6 +171,13 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		if len(a.Permissions) > 0 {
 			ra.Permissions = maps.Clone(a.Permissions)
 		}
+		if len(a.Arguments) > 0 {
+			args, err := resolveArguments(a.Arguments, policy)
+			if err != nil {
+				return driver.ResolvedAction{}, err
+			}
+			ra.Arguments = args
+		}
 		return ra, nil
 
 	case OpOpenLink, OpClearState:
@@ -369,4 +376,36 @@ func clamp(v, lo, hi int) int {
 		return hi
 	}
 	return v
+}
+
+// resolveArguments turns launch arguments into driver values, reading each secretEnv from the environment
+// (allowed by policy, set, and a valid string value). Messages name the key and the variable, never a value.
+func resolveArguments(in map[string]LaunchArg, policy Policy) (map[string]driver.LaunchArg, error) {
+	out := make(map[string]driver.LaunchArg, len(in))
+	for _, k := range ArgKeys(in) {
+		v := in[k]
+		switch {
+		case v.SecretEnv != "":
+			if !policy.AllowsSecretEnv(v.SecretEnv) {
+				return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("launch argument %q: secretEnv %q is not allowed by policy", k, v.SecretEnv))
+			}
+			val, ok := os.LookupEnv(v.SecretEnv)
+			if !ok {
+				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("launch argument %q: secretEnv %q is not set", k, v.SecretEnv))
+			}
+			if !CheckLaunchArgString(val) {
+				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("launch argument %q: the value of secretEnv %q must be valid UTF-8 of at most %d bytes without control characters", k, v.SecretEnv, MaxLaunchArgValueBytes))
+			}
+			out[k] = driver.LaunchArg{Kind: driver.LaunchArgString, Str: val, Secret: true}
+		case v.String != nil:
+			out[k] = driver.LaunchArg{Kind: driver.LaunchArgString, Str: *v.String}
+		case v.Int != nil:
+			out[k] = driver.LaunchArg{Kind: driver.LaunchArgInt, Int: *v.Int}
+		case v.Bool != nil:
+			out[k] = driver.LaunchArg{Kind: driver.LaunchArgBool, Bool: *v.Bool}
+		default:
+			return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("launch argument %q must have exactly one value", k))
+		}
+	}
+	return out, nil
 }

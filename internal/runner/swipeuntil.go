@@ -212,6 +212,11 @@ func (e *executor) settle(ctx context.Context, sel selector.Selector, first *sna
 		}
 		return snap, false, nil
 	}
+	if first != nil {
+		if cerr := e.guard.crashed(first); cerr != nil {
+			return nil, cerr
+		}
+	}
 	prev := first
 	if prev == nil {
 		snap, done, err := read()

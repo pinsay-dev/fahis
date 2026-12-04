@@ -26,7 +26,7 @@ var mapped = map[string]bool{
 
 // keywords that carry no shape and are dropped.
 var dropped = map[string]bool{
-	"not": true, "minProperties": true, "propertyNames": true, "pattern": true, "format": true, "default": true,
+	"not": true, "minProperties": true, "maxProperties": true, "propertyNames": true, "pattern": true, "format": true, "default": true,
 	"title": true, "description": true, "$id": true, "$schema": true, "$defs": true, "uniqueItems": true,
 	"minLength": true, "maxLength": true, "minItems": true, "maxItems": true, "minimum": true, "maximum": true,
 	"exclusiveMinimum": true,

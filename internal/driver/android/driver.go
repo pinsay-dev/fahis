@@ -10,6 +10,7 @@ import (
 	"image"
 	_ "image/png"
 	"maps"
+	"math"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -53,6 +54,13 @@ type Driver struct {
 	idleMu  sync.Mutex
 	idleMs  int  // the waitForIdleTimeout the UIA2 server runs at, -1 = unknown (a set failed, it may or may not have been applied); meaningful only when idleSet
 	idleSet bool // false in a fresh Driver: the server is assumed to run at UIA2DefaultIdleTimeoutMs
+
+	pidMu   sync.Mutex
+	pidBase string // pid(s) of the app under test as last seen in front; "" = not learned yet
+	crash   string // latched crash detail; "" = none. Both cleared by resetPID.
+	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
+	// read failed); no crash is reported then. Tests replace it.
+	pidOf func(ctx context.Context, pkg string) (pid string, ok bool)
 }
 
 // New constructs a Driver with cached capabilities derived from cfg.
@@ -88,10 +96,12 @@ func New(cfg Config) *Driver {
 	if cfg.Platform == driver.AndroidTV {
 		applyTVCapabilities(caps)
 	}
-	return &Driver{
+	d := &Driver{
 		cfg:  cfg,
 		caps: caps,
 	}
+	d.pidOf = d.devicePID
+	return d
 }
 
 // Capabilities returns the driver's capability table.
@@ -130,6 +140,8 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, err
 	}
 
+	crash := d.checkCrash(ctx, appID)
+
 	locale, err := d.deviceLocale(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
@@ -146,6 +158,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		AppID:    appID,
 		Context:  driver.ContextNative,
 		Window:   window,
+		AppCrash: crash,
 		Viewport: driver.Viewport{
 			Width:    vw,
 			Height:   vh,
@@ -511,6 +524,142 @@ func (d *Driver) clearLocale() {
 	d.mu.Unlock()
 }
 
+// devicePID runs "pidof <pkg>" over the adb wire (no host process). Without the wire it cannot tell.
+func (d *Driver) devicePID(ctx context.Context, pkg string) (string, bool) {
+	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "pidof "+QuoteRemote(pkg)+"; true")
+	if !ok || err != nil {
+		return "", false
+	}
+	return parsePIDs(string(out))
+}
+
+// parsePIDs turns pidof output into a canonical pid set: the numeric tokens sorted ascending (as numbers),
+// joined by one space. Empty output = no process (ok). Any non-numeric token (a shell diagnostic such as
+// "pidof: /proc: Permission denied") = cannot tell (ok=false).
+func parsePIDs(out string) (pids string, ok bool) {
+	type pid struct {
+		n int
+		s string
+	}
+	var list []pid
+	for _, tok := range strings.Fields(out) {
+		if len(tok) > 10 {
+			return "", false
+		}
+		for i := 0; i < len(tok); i++ {
+			if tok[i] < '0' || tok[i] > '9' {
+				return "", false
+			}
+		}
+		n, err := strconv.Atoi(tok)
+		if err != nil {
+			return "", false
+		}
+		list = append(list, pid{n, tok})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].n < list[j].n })
+	toks := make([]string, len(list))
+	for i, p := range list {
+		toks[i] = p.s
+	}
+	return strings.Join(toks, " "), true
+}
+
+// resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
+func (d *Driver) resetPID() {
+	d.pidMu.Lock()
+	d.pidBase, d.crash = "", ""
+	d.pidMu.Unlock()
+}
+
+// checkCrash compares the app's pid now with the one learned while it was in front (focusApp is this
+// observation's foreground package). A crash stays reported until resetPID.
+func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
+	pkg := string(d.cfg.AppID)
+	if pkg == "" || d.pidOf == nil {
+		return ""
+	}
+	pid, ok := d.pidOf(ctx, pkg)
+	if !ok {
+		d.pidMu.Lock()
+		defer d.pidMu.Unlock()
+		return d.crash
+	}
+	d.pidMu.Lock()
+	if d.crash != "" {
+		c := d.crash
+		d.pidMu.Unlock()
+		return c
+	}
+	if d.pidBase == "" {
+		if pid != "" && focusApp == pkg {
+			d.pidBase = pid
+		}
+		d.pidMu.Unlock()
+		return ""
+	}
+	base := d.pidBase
+	d.pidMu.Unlock()
+	if pid == base {
+		return ""
+	}
+	detail := "process " + base + " ended"
+	if pid != "" {
+		detail += "; Android restarted the app as process " + pid
+	}
+	if cls := d.fatalClass(ctx, pkg, strings.Fields(base)[0]); cls != "" {
+		detail += "; " + cls
+	}
+	if len(detail) > 512 {
+		detail = detail[:512]
+		for len(detail) > 0 && !utf8.ValidString(detail) {
+			detail = detail[:len(detail)-1]
+		}
+	}
+	d.pidMu.Lock()
+	d.crash, d.pidBase = detail, ""
+	d.pidMu.Unlock()
+	return detail
+}
+
+// fatalClass reads the crash log once and returns the exception class of pkg's crash in process pid
+// ("" when not found). Never the exception message: it can hold user data.
+func (d *Driver) fatalClass(ctx context.Context, pkg, pid string) string {
+	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 200; true")
+	if !ok || err != nil {
+		return ""
+	}
+	return parseFatalClass(string(out), pkg, pid)
+}
+
+// parseFatalClass finds "Process: <pkg>, PID: <pid>" in logcat crash output and returns the exception class on
+// the first of the next 5 lines that has one: the text after "AndroidRuntime: " (or the whole trimmed line),
+// up to the first ':' or space, accepted only when it contains a '.' and ends in "Exception" or "Error".
+func parseFatalClass(out, pkg, pid string) string {
+	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
+	want := "Process: " + pkg + ", PID: " + pid
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if !strings.HasSuffix(line, want) {
+			continue
+		}
+		for j := i + 1; j < len(lines) && j <= i+5; j++ {
+			t := strings.TrimSpace(lines[j])
+			if k := strings.Index(t, "AndroidRuntime: "); k >= 0 {
+				t = strings.TrimSpace(t[k+len("AndroidRuntime: "):])
+			}
+			if k := strings.IndexAny(t, ": "); k >= 0 {
+				t = t[:k]
+			}
+			if strings.Contains(t, ".") && (strings.HasSuffix(t, "Exception") || strings.HasSuffix(t, "Error")) {
+				return t
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
 // "mCurrentFocus=Window{... u0 <pkg>/<activity>}" in dumpsys window output.
 func parseCurrentFocus(output string) (appID, window string) {
@@ -756,6 +905,7 @@ func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
@@ -777,8 +927,11 @@ func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (drive
 			return d.adbFailure(err, dispatchedAt, warnings)
 		}
 	}
-	_, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
-	if err != nil {
+	if len(a.Arguments) > 0 {
+		if err := d.startWithArguments(ctx, pkg, a.Arguments); err != nil {
+			return d.adbFailure(err, dispatchedAt, warnings)
+		}
+	} else if _, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"); err != nil {
 		return d.adbFailure(err, dispatchedAt, warnings)
 	}
 	return driver.ActionResult{
@@ -787,6 +940,111 @@ func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (drive
 		Duration:     time.Since(dispatchedAt),
 		Warnings:     warnings,
 	}, nil
+}
+
+// startWithArguments cold-starts pkg's launcher activity with the arguments as intent extras: "am start -S"
+// force-stops a running app first, so the extras always reach a fresh activity. Extras go in sorted key order:
+// string --es, integer --ei (int32 range) or --el, boolean --ez. No message repeats an argument value.
+func (d *Driver) startWithArguments(ctx context.Context, pkg string, args map[string]driver.LaunchArg) error {
+	out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "cmd", "package", "resolve-activity", "--brief",
+		"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", pkg)
+	if err != nil {
+		return err
+	}
+	component := ""
+	for _, l := range strings.Split(string(out), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			component = l
+		}
+	}
+	if !strings.HasPrefix(component, pkg+"/") || len(component) == len(pkg)+1 || strings.ContainsAny(component, " \t") {
+		return refused("the app has no launcher activity")
+	}
+	cmd := []string{"am", "start", "-W", "-S", "-n", component,
+		"-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"}
+	keys := make([]string, 0, len(args))
+	for k := range args {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := args[k]
+		switch v.Kind {
+		case driver.LaunchArgString:
+			cmd = append(cmd, "--es", k, v.Str)
+		case driver.LaunchArgInt:
+			flag := "--el"
+			if v.Int >= math.MinInt32 && v.Int <= math.MaxInt32 {
+				flag = "--ei"
+			}
+			cmd = append(cmd, flag, k, strconv.FormatInt(v.Int, 10))
+		case driver.LaunchArgBool:
+			cmd = append(cmd, "--ez", k, strconv.FormatBool(v.Bool))
+		default:
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch argument %q has no value", k))
+		}
+	}
+	out, err = d.cfg.ADB.Shell(ctx, d.cfg.Serial, cmd...)
+	if err != nil {
+		return err
+	}
+	for _, l := range strings.Split(string(out), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.Contains(l, "Error:") || strings.Contains(l, "Exception") || strings.Contains(l, "Warning: Activity not started") {
+			var values []string
+			for _, k := range keys {
+				if v := args[k]; v.Kind == driver.LaunchArgString && v.Str != "" {
+					values = append(values, v.Str)
+				}
+			}
+			return refused("am start: " + clipLine(maskValues(l, values), 300))
+		}
+	}
+	return nil
+}
+
+func clipLine(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
+}
+
+// maskValues replaces every byte range of s covered by any occurrence of any value (overlaps included, all
+// matched against the original s) with one "<argument>" per maximal covered run.
+func maskValues(s string, values []string) string {
+	covered := make([]bool, len(s))
+	for _, v := range values {
+		for i := 0; ; {
+			j := strings.Index(s[i:], v)
+			if j < 0 {
+				break
+			}
+			for k := i + j; k < i+j+len(v); k++ {
+				covered[k] = true
+			}
+			i += j + 1
+			if i >= len(s) {
+				break
+			}
+		}
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if !covered[i] {
+			b.WriteByte(s[i])
+			i++
+			continue
+		}
+		b.WriteString("<argument>")
+		for i < len(s) && covered[i] {
+			i++
+		}
+	}
+	return b.String()
 }
 
 // adbFailure is the result and error of an adb mutation that failed: a coded failure the driver raised itself keeps
@@ -825,6 +1083,7 @@ func (d *Driver) clearAppData(ctx context.Context, pkg string) error {
 }
 
 func (d *Driver) execClearState(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	pkg := string(a.TargetApp)
 	if pkg == "" {
 		pkg = string(d.cfg.AppID)
@@ -853,6 +1112,7 @@ func (d *Driver) execOpenLink(ctx context.Context, a driver.ResolvedAction) (dri
 	if a.URL == "" {
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "open_link requires a url")
 	}
+	d.resetPID()
 	d.clearLocale()
 	dispatchedAt := time.Now().UTC()
 	line := "am start -W -a android.intent.action.VIEW -d " + shellQuote(a.URL) + " " + QuoteRemote(pkg)
@@ -1060,6 +1320,7 @@ func (d *Driver) execAddMedia(ctx context.Context, a driver.ResolvedAction) (dri
 }
 
 func (d *Driver) execTerminate(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	d.resetPID()
 	d.clearLocale()
 	pkg := string(a.TargetApp)
 	if pkg == "" {

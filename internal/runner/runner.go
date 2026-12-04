@@ -768,18 +768,23 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		return pre(errcode.CodeOf(err), errMsg(err))
 	}
 	var missingEnv *stepRef
+	var missingName string
 	walkSteps(steps, "", func(ref stepRef) bool {
 		s := ref.step
 		// A worker target resolves the value in the worker's environment (P4-6): the controller need not hold it.
-		if s.Action.Op == action.OpFill && s.Action.SecretEnv != "" && r.o.Config.Targets[targetName].Worker == "" &&
-			os.Getenv(s.Action.SecretEnv) == "" {
-			missingEnv = &ref
-			return false
+		if r.o.Config.Targets[targetName].Worker != "" {
+			return true
+		}
+		for _, env := range s.Action.SecretEnvs() {
+			if os.Getenv(env) == "" {
+				missingEnv, missingName = &ref, env
+				return false
+			}
 		}
 		return true
 	})
 	if missingEnv != nil {
-		return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", missingEnv.id, missingEnv.step.Action.SecretEnv))
+		return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", missingEnv.id, missingName))
 	}
 
 	ctx, cancel := context.WithTimeout(parent, r.o.Timeout)
@@ -1059,6 +1064,9 @@ func (e *executor) guardCheck(sel selector.Selector, snap *snapshot.Snapshot, er
 		return nil, err
 	}
 	if gerr := e.guard.see(snap); gerr != nil {
+		if isCrash(gerr) {
+			return nil, gerr
+		}
 		if _, rerr := selector.Resolve(sel, snap.Elements); rerr != nil {
 			return nil, gerr
 		}
@@ -1140,6 +1148,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			snap, err := e.sess.Observe(ctx)
 			if err == nil {
 				if gerr := e.guard.see(snap); gerr != nil {
+					if isCrash(gerr) {
+						return nil, gerr
+					}
 					// A satisfied predicate wins over the guard.
 					if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
 						return nil, gerr
@@ -1175,6 +1186,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		snap, err := e.sess.Observe(ctx)
 		var check assertion.Check
+		if err == nil {
+			err = e.guard.crashed(snap)
+		}
 		if err == nil {
 			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 		}

@@ -151,9 +151,9 @@ This version of Fahis only replays `android` and `android-tv` targets; the other
 
 ## Variables and Secrets
 
-- `${name}` is replaced in one pass in `fill` text, selector `text` and `name` values (`value`, `contains` and `regex`), `resourceId`, `accessibilityId`, `resourceIdRegex` and `accessibilityIdRegex`, the `expected`, `contains` and `regex` strings of a predicate, and `open_link` `url`, `appId` and `add_media` `files`. `fahis run --var name=value` overrides a declared variable ([CLI Reference](cli.md#fahis-run---var)). Replaced text is never scanned again, `$${` gives a literal `${`, and an undeclared or malformed name is an error. Variable and secret names match `[A-Za-z_][A-Za-z0-9_]*`; `app` is reserved. An expanded value may not exceed 65536 bytes.
+- `${name}` is replaced in one pass in `fill` text, selector `text` and `name` values (`value`, `contains` and `regex`), `resourceId`, `accessibilityId`, `resourceIdRegex` and `accessibilityIdRegex`, the `expected`, `contains` and `regex` strings of a predicate, and `open_link` `url`, `appId`, `add_media` `files` and `launch` `arguments` string values. `fahis run --var name=value` overrides a declared variable ([CLI Reference](cli.md#fahis-run---var)). Replaced text is never scanned again, `$${` gives a literal `${`, and an undeclared or malformed name is an error. Variable and secret names match `[A-Za-z_][A-Za-z0-9_]*`; `app` is reserved. An expanded value may not exceed 65536 bytes. A `${}` in an argument gives a string; write integers and booleans literally.
 - `$app` stands for the platform's `app` ID. It is valid only as the whole `appId` of `launch`, `terminate`, `open_link` and `clear_state`; `open_link` and `clear_state` use it when `appId` is omitted.
-- A secret is never a value in the file. Declare `secrets: { password: FAHIS_DEMO_PASSWORD }` and use `secret: password` in `fill`. The variable must be set when you run the test (otherwise that attempt fails before it starts, with `INVALID_INPUT`) and its name must be in `allowedSecretEnv` in `fahis.config.json` (otherwise `POLICY_DENIED`). Secret values are removed from the run record.
+- A secret is never a value in the file. Declare `secrets: { password: FAHIS_DEMO_PASSWORD }` and use `secret: password` in `fill`. The variable must be set when you run the test (otherwise that attempt fails before it starts, with `INVALID_INPUT`) and its name must be in `allowedSecretEnv` in `fahis.config.json` (otherwise `POLICY_DENIED`). Secret values are removed from the run record. A secret can also be a launch argument: `arguments: { token: { secret: apiToken } }`.
 
 ## Steps
 
@@ -167,7 +167,7 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `swipe` | `direction` (`left`, `right`, `up`, `down`), optional `target`, `distance` (0.1 to 0.9, default 0.6), `durationMs` (50 to 5000, default 300) |
 | `navigate` | `target`, `direction` (`next` or `back`), optional `forwardSwipe` (`left` or `right`) |
 | `press_dpad` | `key` (`UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK`, `HOME`), `repeat` (1 to 20, default 1) |
-| `launch` | `appId` (an `allowedApps` entry, or `$app`), `clearState` (boolean), `permissions` (map) |
+| `launch` | `appId` (an `allowedApps` entry, or `$app`), `clearState` (boolean), `permissions` (map), `arguments` (map, see [Launch Arguments](#launch-arguments)) |
 | `terminate` | `appId` (an `allowedApps` entry, or `$app`); the Maestro `stopApp` |
 | `open_link` | `url`, `appId` (default `$app`) |
 | `press_key` | `key` (`enter`, `back`, `home`, `backspace`, `tab`, `search`), `repeat` (1 to 20, default 1) |
@@ -213,6 +213,7 @@ Valid `role` values are `button`, `input`, `text`, `heading`, `link`, `checkbox`
 | `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | `UNSUPPORTED_CAPABILITY` |
 | `launch` with `clearState: true` | Clears the data first, then launches. | Supported | `UNSUPPORTED_CAPABILITY` |
 | `launch` with `permissions` | Grants (`allow`) or revokes (`deny`) before launching: `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`. A permission the app never declared is ignored and recorded as a warning. | `pm grant` / `pm revoke` | `simctl privacy`; `notifications` is `UNSUPPORTED_CAPABILITY` |
+| `launch` with `arguments` | Passes 1 to 32 values to the app: strings, integers, booleans or secrets. The app is always started fresh. | Intent extras on the launcher activity: `am start -W -S` with `--es` / `--ei` (or `--el` beyond 32 bits) / `--ez` | `simctl launch --terminate-running-process`, arguments `-key value` |
 | `add_media` | Copies 1 to 10 files (`jpg`, `jpeg`, `png`, `gif`, `webp`, `mp4`, `mov`; each at most 50 MiB) into the device's gallery. Paths are relative to the test file's folder and cannot leave it; each file must exist when the file is validated. | `adb push` to `/sdcard/Pictures/Fahis/` and a media scan | `xcrun simctl addmedia` |
 
 A step whose capability the target lacks fails the attempt before any step runs, like every other step, unless it is `optional` and `--allow-optional` is given. Every mutating action obeys the `allowedApps` policy. `terminate` is the Maestro `stopApp`.
@@ -224,6 +225,55 @@ A step whose capability the target lacks fails the attempt before any step runs,
 ```
 
 The same operations exist in [MCP](mcp.md#new-actions) with the same fields (`add_media` paths there are relative to the project folder).
+
+### Launch Arguments
+
+Maestro's `launchApp: arguments` starts the app with a map of values it can read at startup. The Fahis `launch` step takes the same map:
+
+- Keys match `[A-Za-z_][A-Za-z0-9_.]*` and are at most 128 bytes, so `com.example.EXTRA_ID` works. There are 1 to 32 entries.
+- A value is a string (at most 4096 bytes, no control characters), an integer (64-bit, no fraction), a boolean, or `{secret: name}`.
+- `${}` is replaced in string values.
+- A running app is stopped first (Maestro's `launchApp` stops it too), so the values always reach a fresh start.
+- Android passes them as intent extras. Read them with `getIntent().getStringExtra(key)`, `getIntExtra` (or `getLongExtra` for values beyond 32 bits) and `getBooleanExtra`.
+- iOS simulators pass them as launch arguments. Read them with `UserDefaults.standard.string(forKey:)`, `integer(forKey:)` and `bool(forKey:)`, or from `ProcessInfo.processInfo.arguments` (`-key`, `value`).
+
+Fahis always opens the app's launcher activity: naming another Android activity is not supported, because `allowedApps` allows apps, not activities, and iOS has no counterpart.
+
+`setup` has no `arguments`: write `setup: { launch: false }` and start with a `launch` step.
+
+Values never appear in `run.json`, logs or error messages; a secret is read when the step runs and is removed from the run record. On the device and the host, the values are command arguments (`adb shell`, `xcrun simctl`) while the launch runs.
+
+```yaml fahis
+schemaVersion: 1
+name: Open a feed by id
+status: validated
+platforms: [android, ios]
+app:
+  android: com.example.podcasts
+  ios: com.example.podcasts
+variables:
+  feedId: "42"
+secrets:
+  apiToken: PODCASTS_API_TOKEN
+setup:
+  launch: false
+steps:
+  - id: open-feed
+    launch:
+      appId: "$app"
+      arguments:
+        com.example.EXTRA_FEED_ID: "${feedId}"
+        page: 2
+        offline: true
+        token:
+          secret: apiToken
+  - id: feed-title
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: feed-title
+```
 
 ## Control Flow
 

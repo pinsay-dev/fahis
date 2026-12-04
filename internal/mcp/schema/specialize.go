@@ -102,7 +102,7 @@ func actionBranches(p map[string]any) []any {
 		op("swipe", []string{"direction"}, swipeProps),
 		op("navigate", []string{"direction", "target"}, navProps),
 		op("press_dpad", []string{"key"}, dpadProps),
-		op("launch", []string{"appId"}, pick(p, "appId", "clearState", "permissions")),
+		op("launch", []string{"appId"}, pick(p, "appId", "clearState", "permissions", "arguments")),
 		op("terminate", []string{"appId"}, pick(p, "appId")),
 		op("wait", []string{"predicate"}, pick(p, "predicate", "timeoutMs", "pollMs", "stableForMs")),
 		op("assert", []string{"predicate"}, pick(p, "predicate")),

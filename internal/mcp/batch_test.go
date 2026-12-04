@@ -3,6 +3,9 @@ package mcp
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
 func sel(text string) map[string]any {
@@ -124,6 +127,22 @@ func TestBatchSecretEnvNotAllowed(t *testing.T) {
 	e := h.mustFail(h.call("execute_batch", batchArgs(id, "b1", fill)), "POLICY_DENIED")
 	if e.FailedIndex == nil || *e.FailedIndex != 0 {
 		t.Fatalf("%+v", e)
+	}
+	if n := h.op.last().executeCount(); n != 0 {
+		t.Fatalf("dispatched %d", n)
+	}
+}
+
+// The MCP input schema learns "arguments" in T423, so this calls validateBatch directly: the policy check must
+// refuse a launch argument secretEnv before any driver call.
+func TestBatchLaunchArgumentSecretEnvNotAllowed(t *testing.T) {
+	h := newHarness(t, formScene(), nil)
+	id, _ := h.start(nil)
+	in := &batchInput{SessionID: id, Actions: []action.Action{{Op: action.OpLaunch, AppID: "dev.pinsay.fahis.demo",
+		Arguments: map[string]action.LaunchArg{"tok": action.SecretArg("NOT_ALLOWED")}}}}
+	i, err := h.srv.validateBatch(in)
+	if i != 0 || errcode.CodeOf(err) != errcode.PolicyDenied {
+		t.Fatalf("index=%d err=%v", i, err)
 	}
 	if n := h.op.last().executeCount(); n != 0 {
 		t.Fatalf("dispatched %d", n)
