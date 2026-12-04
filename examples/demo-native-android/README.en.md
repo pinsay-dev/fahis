@@ -50,7 +50,7 @@ Android resource IDs (`dev.pinsay.fahis.demo.nativeapp:id/<name>`):
 | `error` | `MainActivity` | `TextView` | Empty until `login` is tapped with an empty user name |
 | `mixed` | `MainActivity` | `TextView` | Mixed Arabic/ASCII text (`رقم الطلب: ORD-2026-42`) |
 | `delay_start` | `MainActivity` | `Button` | Triggers the 2000 ms delayed label |
-| `delayed` | `MainActivity` | `TextView` | Shows "جاهز" / "Ready" 2000 ms after `delay_start` |
+| `delayed` | `MainActivity` | `TextView` | Shows "انتظار" / "Waiting" after `delay_start`, then "جاهز" / "Ready" 2000 ms later |
 | `open_list` | `MainActivity` | `Button` | Opens `ListActivity` |
 | `open_web` | `MainActivity` | `Button` | Opens `WebActivity` |
 | `items` | `ListActivity` | `ListView` | 200-item list |
