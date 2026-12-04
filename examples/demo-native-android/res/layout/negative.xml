@@ -83,7 +83,7 @@
             android:layout_height="match_parent"
             android:background="#FF445566"
             android:clickable="true"
-            android:importantForAccessibility="no" />
+            android:contentDescription="غطاء" />
     </FrameLayout>
     <Button
         android:id="@+id/go_list"

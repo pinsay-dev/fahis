@@ -3,6 +3,8 @@ status: validated
 platforms: [android]
 app:
   android: dev.pinsay.fahis.demo.nativeapp
+defaults:
+  actionTimeoutMs: 3000
 setup:
   reset: none
   launch: false
@@ -10,6 +12,7 @@ name: Negative seed hidden (expected failure)
 expect:
   result: failed
   step: tap-covered
+  errorCode: PRECONDITION_FAILED
 steps:
   - id: open
     open_link:

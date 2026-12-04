@@ -3,6 +3,8 @@ status: validated
 platforms: [android]
 app:
   android: dev.pinsay.fahis.demo.nativeapp
+defaults:
+  actionTimeoutMs: 3000
 setup:
   reset: none
   launch: false

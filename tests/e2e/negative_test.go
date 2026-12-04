@@ -162,7 +162,7 @@ var negSeeds = []negSeed{
 	{"one-letter", "check", "ASSERTION_FAILED"},
 	{"diacritic-exact", "check", "ASSERTION_FAILED"},
 	{"digit-form", "check", "ASSERTION_FAILED"},
-	{"hidden", "tap-covered", ""},
+	{"hidden", "tap-covered", "PRECONDITION_FAILED"},
 	{"slow", "wait-slow", "WAIT_TIMEOUT"},
 	{"crash", "wait-after-crash", "PRECONDITION_FAILED"},
 	{"wrong-screen", "check", "ASSERTION_FAILED"},
@@ -220,6 +220,9 @@ func TestNegativeAndroid(t *testing.T) {
 			t.Logf("seed %s: step %s code %s; time to report %s; screenshot %s (%d bytes)\n  expected: %s\n  actual: %s\n  detail: %s",
 				s.name, st.ID, st.ErrorCode, negTimeToReport(tr, st.ID).Round(time.Millisecond), shots[0].Path, len(png), st.Expected, st.Actual, st.Detail)
 
+			if s.name == "hidden" && !strings.Contains(st.Message, "covered") {
+				t.Errorf("the hidden step message lacks \"covered\": %q", st.Message)
+			}
 			if s.name == "crash" && st.DurationMs >= 8000 {
 				t.Errorf("the crash step took %d ms, want < 8000 (its timeout is 30000)", st.DurationMs)
 			}
@@ -275,7 +278,8 @@ func TestNegativeSuiteAndroid(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	files := []string{"crash.fahis.yaml", "slow.fahis.yaml", "one-letter.expect.fahis.yaml", "error-wrong-password.fahis.yaml"}
+	// fahis run sorts its files, so the results come back in this (alphabetical) order.
+	files := []string{"crash.fahis.yaml", "error-wrong-password.fahis.yaml", "one-letter.expect.fahis.yaml", "slow.fahis.yaml"}
 	args := []string{"run"}
 	for _, f := range files {
 		args = append(args, e.file(f))
@@ -316,7 +320,7 @@ func TestNegativeSuiteAndroid(t *testing.T) {
 	if err := json.Unmarshal(data, &run); err != nil {
 		t.Fatalf("run.json: %v", err)
 	}
-	want := []runner.Result{runner.Failed, runner.Failed, runner.Passed, runner.Passed}
+	want := []runner.Result{runner.Failed, runner.Passed, runner.Passed, runner.Failed}
 	if len(run.Tests) != len(files) {
 		t.Fatalf("%d results, want %d", len(run.Tests), len(files))
 	}
@@ -329,9 +333,9 @@ func TestNegativeSuiteAndroid(t *testing.T) {
 	// The crash test's report names expected, actual and the screenshot (T313's printRun).
 	text := stdout.String()
 	crashAt := strings.Index(text, "crash.fahis.yaml")
-	slowAt := strings.Index(text, "slow.fahis.yaml")
+	slowAt := strings.Index(text, "error-wrong-password.fahis.yaml")
 	if crashAt < 0 || slowAt < crashAt {
-		t.Fatalf("stdout has no crash section before the slow one")
+		t.Fatalf("stdout has no crash section before the next test")
 	}
 	section := text[crashAt:slowAt]
 	for _, w := range []string{"expected:", "actual:", "screenshot:"} {
