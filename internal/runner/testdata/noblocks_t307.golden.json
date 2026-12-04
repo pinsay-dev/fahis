@@ -1,0 +1,139 @@
+[
+ {
+  "attempts": [
+   {
+    "number": 1,
+    "result": "failed",
+    "steps": [
+     {
+      "id": "go",
+      "op": "tap",
+      "status": "passed",
+      "outcome": "confirmed",
+      "durationMs": 0
+     },
+     {
+      "id": "bad",
+      "op": "assert",
+      "status": "failed",
+      "errorCode": "ASSERTION_FAILED",
+      "message": "assertion not satisfied: mismatch\nmatch exact: expected \"Nope\"\nmatch exact: observed \"Welcome\"",
+      "durationMs": 0,
+      "check": {
+       "kind": "text",
+       "satisfied": false,
+       "snapshotId": "snap_0005",
+       "count": 1,
+       "subject": "snap_0005:1",
+       "reason": "mismatch",
+       "observed": "Welcome",
+       "match": "exact",
+       "detail": "match exact: expected \"Nope\"\nmatch exact: observed \"Welcome\""
+      }
+     },
+     {
+      "id": "check",
+      "op": "assert",
+      "status": "not_run",
+      "durationMs": 0
+     },
+     {
+      "id": "after",
+      "op": "tap",
+      "status": "not_run",
+      "durationMs": 0
+     },
+     {
+      "id": "stop",
+      "op": "terminate",
+      "status": "passed",
+      "outcome": "confirmed",
+      "durationMs": 0,
+      "cleanup": true
+     }
+    ],
+    "errorCode": "ASSERTION_FAILED",
+    "started": "0001-01-01T00:00:00Z",
+    "durationMs": 0
+   }
+  ],
+  "exit": 1,
+  "name": "fail.fahis.yaml",
+  "required": 1,
+  "result": "failed"
+ },
+ {
+  "attempts": [
+   {
+    "number": 1,
+    "result": "failed",
+    "steps": [
+     {
+      "id": "check",
+      "op": "assert",
+      "status": "passed",
+      "durationMs": 0,
+      "check": {
+       "kind": "text",
+       "satisfied": true,
+       "snapshotId": "snap_0001",
+       "count": 1,
+       "subject": "snap_0001:1",
+       "observed": "Welcome",
+       "match": "exact"
+      }
+     },
+     {
+      "id": "go",
+      "op": "tap",
+      "status": "passed",
+      "outcome": "confirmed",
+      "durationMs": 0
+     },
+     {
+      "id": "w",
+      "op": "wait",
+      "status": "passed",
+      "durationMs": 0,
+      "check": {
+       "kind": "exists",
+       "satisfied": true,
+       "snapshotId": "snap_0006",
+       "count": 1
+      }
+     },
+     {
+      "id": "opt",
+      "op": "assert",
+      "status": "failed",
+      "errorCode": "ASSERTION_FAILED",
+      "message": "assertion not satisfied: mismatch",
+      "durationMs": 0,
+      "check": {
+       "kind": "exists",
+       "satisfied": false,
+       "snapshotId": "snap_0007",
+       "count": 0,
+       "reason": "mismatch"
+      }
+     },
+     {
+      "id": "stop",
+      "op": "terminate",
+      "status": "passed",
+      "outcome": "confirmed",
+      "durationMs": 0,
+      "cleanup": true
+     }
+    ],
+    "errorCode": "ASSERTION_FAILED",
+    "started": "0001-01-01T00:00:00Z",
+    "durationMs": 0
+   }
+  ],
+  "exit": 1,
+  "name": "pass.fahis.yaml",
+  "required": 1,
+  "result": "failed"
+ }
+]

@@ -585,3 +585,104 @@ func cloneAtom(a selector.Atom) selector.Atom {
 	}
 	return a
 }
+
+// ExpandCaptures returns a copy of s with every ${name} of its capture-bearing strings replaced by the value in
+// values (single pass: inserted text is never re-scanned), then validated again. It is what the runner calls just
+// before dispatching a step with Captures set. A capture without a value fails with INVALID_INPUT "capture ${x} is
+// not set yet". For a block only its when selectors and its while predicate are expanded; its child steps are
+// expanded when they run. Only the fields that may hold a capture are touched (fill text, selector and predicate
+// text values, ids); a literal "${x}" elsewhere is left as it is.
+func ExpandCaptures(s Step, values map[string]string) (Step, error) {
+	f := func(v string, captureOK bool) (string, error) {
+		if !captureOK {
+			return v, nil
+		}
+		return substituteCaptures(v, values)
+	}
+	fail := func(err error) (Step, error) {
+		return Step{}, errcode.New(errcode.CodeOf(err), fmt.Sprintf("step %q: %s", s.ID, errMessage(err)))
+	}
+	switch {
+	case s.Block != nil:
+		b := *s.Block
+		if b.When != nil {
+			w := *b.When
+			for _, sel := range []**selector.Selector{&w.Visible, &w.Absent} {
+				if *sel == nil {
+					continue
+				}
+				a := cloneAction(action.Action{Target: &action.Target{Selector: *sel}})
+				if err := mapStrings(&a, f); err != nil {
+					return fail(err)
+				}
+				if err := a.Target.Validate(); err != nil {
+					return fail(err)
+				}
+				*sel = a.Target.Selector
+			}
+			b.When = &w
+		}
+		if b.While != nil {
+			a := cloneAction(action.Action{Op: action.OpAssert, Predicate: b.While})
+			if err := mapStrings(&a, f); err != nil {
+				return fail(err)
+			}
+			if err := a.Normalize(); err != nil {
+				return fail(err)
+			}
+			b.While = a.Predicate
+		}
+		s.Block = &b
+	case s.CopyText != nil:
+		ct := *s.CopyText
+		a := cloneAction(action.Action{Target: &ct.Target})
+		if err := mapStrings(&a, f); err != nil {
+			return fail(err)
+		}
+		if err := a.Target.Validate(); err != nil {
+			return fail(err)
+		}
+		ct.Target = *a.Target
+		s.CopyText = &ct
+	default:
+		a := cloneAction(s.Action)
+		if err := mapStrings(&a, f); err != nil {
+			return fail(err)
+		}
+		if err := a.Normalize(); err != nil {
+			return fail(err)
+		}
+		s.Action = a
+	}
+	s.Captures = false
+	return s, nil
+}
+
+// substituteCaptures replaces each ${name} of v with values[name].
+func substituteCaptures(v string, values map[string]string) (string, error) {
+	if !strings.Contains(v, "${") {
+		return v, nil
+	}
+	var b strings.Builder
+	for i := 0; i < len(v); {
+		if strings.HasPrefix(v[i:], "${") {
+			if end := strings.IndexByte(v[i:], '}'); end > 0 {
+				if name := v[i+2 : i+end]; namePattern.MatchString(name) {
+					val, ok := values[name]
+					if !ok {
+						return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("capture ${%s} is not set yet", name))
+					}
+					b.WriteString(val)
+					i += end + 1
+					continue
+				}
+			}
+		}
+		b.WriteByte(v[i])
+		i++
+		if b.Len() > action.MaxFillBytes {
+			return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("expanded value exceeds %d bytes", action.MaxFillBytes))
+		}
+	}
+	return b.String(), nil
+}

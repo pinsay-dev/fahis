@@ -338,11 +338,6 @@ func loadAll(files []string, match arabic.Profile, vars map[string]string) ([]lo
 			continue
 		}
 		t.ApplyProjectMatch(match)
-		for _, st := range t.Steps {
-			if st.Block != nil || st.CopyText != nil || st.SkipIfAbsent {
-				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: step %q: control flow needs T307", f, st.ID))
-			}
-		}
 		if t.Status != testspec.StatusValidated || len(t.Validate(true)) > 0 {
 			bad = append(bad, fmt.Sprintf("%s (not validated)", f))
 			continue
@@ -668,6 +663,7 @@ type stepFail struct {
 	code    string
 	outcome string
 	msg     string
+	id      string // result id of the failing step; inside blocks, the innermost one
 }
 
 // failedCodes are the codes of a step that did not pass because of the test or its app, not the infrastructure.
@@ -731,12 +727,19 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if err != nil {
 		return pre(errcode.CodeOf(err), errMsg(err))
 	}
-	for _, s := range steps {
+	var missingEnv *stepRef
+	walkSteps(steps, "", func(ref stepRef) bool {
+		s := ref.step
 		// A worker target resolves the value in the worker's environment (P4-6): the controller need not hold it.
 		if s.Action.Op == action.OpFill && s.Action.SecretEnv != "" && r.o.Config.Targets[targetName].Worker == "" &&
 			os.Getenv(s.Action.SecretEnv) == "" {
-			return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", s.ID, s.Action.SecretEnv))
+			missingEnv = &ref
+			return false
 		}
+		return true
+	})
+	if missingEnv != nil {
+		return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", missingEnv.id, missingEnv.step.Action.SecretEnv))
 	}
 
 	ctx, cancel := context.WithTimeout(parent, r.o.Timeout)
@@ -888,17 +891,23 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		}
 	}
 	// Preflight: a step whose capability is unsupported fails the test, unless it is optional and --allow-optional
-	// lets it skip.
-	for _, s := range steps {
-		for _, c := range capabilitiesOf(s) {
+	// lets it skip. Blocks are walked recursively; a block's while predicate counts like an assert's.
+	var unsupported *StepResult
+	walkSteps(steps, "", func(ref stepRef) bool {
+		s := ref.step
+		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
 				continue
 			}
-			msg := fmt.Sprintf("step %s needs capability %s: %s", s.ID, c, cp.Reason)
-			return fail(StepResult{ID: s.ID, Op: s.Action.Op, Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability), Message: msg},
-				stepFail{code: string(errcode.UnsupportedCapability), outcome: string(errcode.NotStarted)})
+			msg := fmt.Sprintf("step %s needs capability %s: %s", ref.id, c, cp.Reason)
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability), Message: msg}
+			return false
 		}
+		return true
+	})
+	if unsupported != nil {
+		return fail(*unsupported, stepFail{code: string(errcode.UnsupportedCapability), outcome: string(errcode.NotStarted)})
 	}
 	// Setup, before every attempt.
 	setupFail := func(err error) Attempt {
@@ -923,21 +932,7 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		}
 	}
 
-	var first *stepFail
-	for _, s := range steps {
-		if first != nil {
-			out.Steps = append(out.Steps, StepResult{ID: s.ID, Op: s.Action.Op, Status: StepNotRun})
-			continue
-		}
-		sr, counted := e.runStep(ctx, parent, s, false)
-		out.Steps = append(out.Steps, sr)
-		if counted {
-			out.required++
-		}
-		if sr.Status == StepFailed {
-			first = &stepFail{code: sr.ErrorCode, outcome: sr.Outcome, msg: sr.Message}
-		}
-	}
+	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
 		return failWith(*first).Attempt
 	}
@@ -973,6 +968,10 @@ type executor struct {
 	// first locator failure of the attempt (never set in cleanup, never when healing is off).
 	lastSnap *snapshot.Snapshot
 	heal     *healer.State
+
+	captures map[string]string // copy_text values by capture name
+	executed int               // steps started in this attempt (all lists, blocks included)
+	depth    int               // block nesting of the step being run; 0 = top level
 }
 
 func (e *executor) policy() action.Policy {
@@ -1094,7 +1093,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			failStep(err, string(errcode.NotStarted))
 			if (sr.ErrorCode == string(errcode.ElementNotFound) || sr.ErrorCode == string(errcode.AmbiguousSelector)) &&
-				!cleanup && e.r.o.Healing != "off" && e.lastSnap != nil && e.heal == nil {
+				!cleanup && e.depth == 0 && e.r.o.Healing != "off" && e.lastSnap != nil && e.heal == nil {
 				e.heal = healer.StateFrom(e.lastSnap, s.ID, sr.ErrorCode)
 			}
 			return sr, false

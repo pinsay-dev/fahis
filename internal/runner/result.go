@@ -46,6 +46,12 @@ type StepResult struct {
 	Check      *assertion.Check `json:"check,omitempty"`
 	Cleanup    bool             `json:"cleanup,omitempty"`
 	Warnings   []string         `json:"warnings,omitempty"`
+	// Control flow (T307): Reason is why a step was skipped (when_false, absent); Iterations and StopReason
+	// describe a repeat (StopReason while_false | times); Value is what copy_text captured.
+	Reason     string `json:"reason,omitempty"`
+	Iterations int    `json:"iterations,omitempty"`
+	StopReason string `json:"stopReason,omitempty"`
+	Value      string `json:"value,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.
