@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## 0.1.4 (unreleased)
+
+### Fixed
+- On iOS, a session no longer fails to start when another WebDriverAgent (another tool, or another Fahis run) takes the same local port while Fahis starts its own (since 0.1.1). Fahis now claims WDA ports across its processes, sends nothing to a port until it has proven the listener belongs to the target simulator, and moves on to the next free port (up to 5 tries); otherwise it fails with `RESOURCE_LIMIT` and names the ports.
+
 ## 0.1.3 (2026-12-04)
 
 ### Fixed
