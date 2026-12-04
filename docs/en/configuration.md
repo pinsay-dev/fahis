@@ -27,6 +27,7 @@ Fahis searches from the current working directory upward to the repository root 
 {
   "schemaVersion": 1,
   "language": "ar",
+  "textMatch": "ar",
   "targets": {
     "android-dev": {
       "platform": "android",
@@ -64,6 +65,7 @@ Fahis searches from the current working directory upward to the repository root 
     "sensitiveIds": ["password", "national_id"],
     "sensitiveLabels": [],
     "screenshots": "off",
+    "failureScreenshots": "masked",
     "video": false,
     "retentionDays": 7
   },
@@ -101,6 +103,13 @@ A target with a `worker` field runs on that worker. Its `device` must be a devic
 | `privacy.retentionDays` | `7` | Integer from 1 to 365. The age after which artifacts expire ([Privacy](privacy.md)). |
 
 How slots are computed is described in [Scheduling and Resources](scheduling.md).
+
+## Text Matching and Failure Screenshots
+
+| Key | Default | Rule |
+|---|---|---|
+| `textMatch` | `ar` | The project's default matching profile for text and names: `ar`, `exact`, `nfc`, `ar-search` or `ar-legacy`. A test's `defaults.match` overrides it, and a selector's or predicate's own `match` overrides both. It also applies to MCP sessions, so an exploration and the test exported from it compare text alike. `"textMatch": "exact"` turns the Arabic folding off for the whole project ([Arabic Matching Profiles](arabic-profiles.md#default-and-how-to-opt-out)). |
+| `privacy.failureScreenshots` | `masked` | The screenshot `fahis run` takes when a step fails: `off`, `masked` (sensitive elements painted black; no screenshot if masking cannot be established) or `explicit` (as taken; only allowed together with `"screenshots": "explicit"`, otherwise `INVALID_INPUT`). It is independent of `privacy.screenshots`, never changes a test's result, and stays in the local run folder ([Negative Tests and Failure Evidence](negative-tests.md#the-failure-screenshot)). |
 
 ## Secrets
 

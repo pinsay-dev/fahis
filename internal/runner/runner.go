@@ -226,7 +226,8 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		return nil, errcode.Wrap(errcode.DriverError, "cannot create a run id", err)
 	}
 	res := &RunResult{RunID: runID, Started: o.Now().UTC(), FahisVersion: buildinfo.Version, Tests: []TestResult{},
-		Privacy: Privacy{Screenshots: o.Config.Privacy.Screenshots, Video: o.Config.Privacy.Video}}
+		Privacy: Privacy{Screenshots: o.Config.Privacy.Screenshots, FailureScreenshots: o.Config.Privacy.FailureScreenshots,
+			Video: o.Config.Privacy.Video}}
 	for _, name := range o.Config.AllowedSecretEnv {
 		if v := os.Getenv(name); v != "" {
 			res.SecretValues = append(res.SecretValues, v)
@@ -585,7 +586,11 @@ func (r *runCtx) admit(ctx context.Context, lt loadedTest, targetName string, pl
 func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) TestResult {
 	r.logf("run %s on %s\n", tr.Path, tr.Target)
 	var final *attemptOut
-	for n := 1; n <= 1+r.o.Retries; n++ {
+	attempts := 1 + r.o.Retries
+	if t.Expect != nil {
+		attempts = 1 // an expected failure is never retried
+	}
+	for n := 1; n <= attempts; n++ {
 		out := r.attempt(ctx, t, tr.Target, tr.Platform, n)
 		tr.Attempts = append(tr.Attempts, out.Attempt)
 		tr.Artifacts = append(tr.Artifacts, out.artifacts...)
@@ -618,7 +623,20 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	default:
 		tr.Result = final.Result
 	}
-	tr.ExitCode = exitCodeOf(tr.Result, final.ErrorCode, final.cancelled)
+	code := final.ErrorCode
+	if t.Expect != nil {
+		last := &tr.Attempts[len(tr.Attempts)-1]
+		res, c, rec, extra := applyExpect(t.Expect, *last)
+		if extra != nil {
+			last.Steps = append(last.Steps, *extra)
+		}
+		last.Result, last.ErrorCode = res, c
+		tr.Result, code, tr.Expectation = res, c, &rec
+		if rec.Matched {
+			tr.HealState, tr.Repair = nil, nil // a failure the test expected needs no repair
+		}
+	}
+	tr.ExitCode = exitCodeOf(tr.Result, code, final.cancelled)
 	return tr
 }
 
@@ -765,7 +783,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if stepper == nil && op.Session != nil {
 		stepper = op.Session
 	}
-	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64)}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID)}
 	var rec driver.VideoRecording
 	if r.o.Config.Privacy.Video {
 		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
@@ -934,6 +952,13 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 
 	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
+		if parent.Err() == nil {
+			if art, skip := e.failureShot(first.id); skip != nil {
+				insertAfterStep(out, first.id, *skip)
+			} else if art.ArtifactID != "" {
+				e.artifacts = append(e.artifacts, art)
+			}
+		}
 		return failWith(*first).Attempt
 	}
 	if out.required < 1 {
@@ -969,9 +994,43 @@ type executor struct {
 	lastSnap *snapshot.Snapshot
 	heal     *healer.State
 
+	appID string   // the attempt's app (Opened.AppID)
+	guard *fgGuard // foreground guard of the step being run
+
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
 	depth    int               // block nesting of the step being run; 0 = top level
+}
+
+// newGuard makes the foreground guard of one step: defaults.foregroundGuardMs (nil = 3000, 0 = off).
+func (e *executor) newGuard() *fgGuard {
+	ms := testspec.DefaultForegroundGuardMs
+	if e.t.Defaults.ForegroundGuardMs != nil {
+		ms = *e.t.Defaults.ForegroundGuardMs
+	}
+	allowed := map[string]bool{}
+	if e.appID != "" {
+		allowed[e.appID] = true
+	}
+	for _, a := range e.r.o.Config.AllowedApps {
+		allowed[a] = true
+	}
+	return &fgGuard{allowed: allowed, grace: time.Duration(ms) * time.Millisecond}
+}
+
+// observeGuarded observes and feeds the guard; a foreign app in front ends the step unless sel resolves in the
+// snapshot anyway.
+func (e *executor) observeGuarded(ctx context.Context, sel selector.Selector) (*snapshot.Snapshot, error) {
+	snap, err := e.sess.Observe(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if gerr := e.guard.see(snap); gerr != nil {
+		if _, rerr := selector.Resolve(sel, snap.Elements); rerr != nil {
+			return nil, gerr
+		}
+	}
+	return snap, nil
 }
 
 func (e *executor) policy() action.Policy {
@@ -989,14 +1048,25 @@ func (e *executor) pollInterval() time.Duration {
 func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup bool) (sr StepResult, counted bool) {
 	start := time.Now()
 	sr = StepResult{ID: s.ID, Op: s.Action.Op, Cleanup: cleanup}
-	defer func() { sr.DurationMs = time.Since(start).Milliseconds() }()
+	e.guard = e.newGuard()
+	defer func() {
+		sr.DurationMs = time.Since(start).Milliseconds()
+		describeFailure(s, &sr)
+	}()
 
+	// dispatchTimeout is set when a driver call outlived its own bound (actionTimeoutMs + 5 s) while the attempt
+	// was still alive.
+	var dispatchTimeout time.Duration
 	failStep := func(err error, outcome string) {
 		sr.Status, sr.Outcome = StepFailed, outcome
 		sr.Message = errMsg(err)
 		switch {
 		case parent.Err() != nil:
 			sr.ErrorCode = codeCancelled
+		case dispatchTimeout > 0 && ctx.Err() == nil:
+			sr.ErrorCode, sr.Outcome = string(errcode.ActionTimeout), string(errcode.Unknown)
+			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (actionTimeoutMs + 5 s); the action may or may not have happened",
+				dispatchTimeout.Seconds())
 		case ctx.Err() != nil:
 			sr.ErrorCode, sr.Message = string(errcode.ActionTimeout), "deadline exceeded"
 		default:
@@ -1033,7 +1103,19 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
-		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
+		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
+			snap, err := e.sess.Observe(ctx)
+			if err == nil {
+				if gerr := e.guard.see(snap); gerr != nil {
+					// A satisfied predicate wins over the guard.
+					if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
+						return nil, gerr
+					}
+				}
+			}
+			return snap, err
+		}
+		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
 		if check.Kind != "" {
 			c := check
 			sr.Check = &c
@@ -1107,6 +1189,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 				return sr, false
 			}
 			failStep(err, string(errcode.NotStarted))
+			if sr.ErrorCode == string(errcode.ElementNotFound) && e.lastSnap != nil {
+				sr.Detail = nearestDetail(*s.Action.Target.Selector, e.lastSnap.Elements)
+			}
 			if (sr.ErrorCode == string(errcode.ElementNotFound) || sr.ErrorCode == string(errcode.AmbiguousSelector)) &&
 				!cleanup && e.depth == 0 && e.r.o.Healing != "off" && e.lastSnap != nil && e.heal == nil {
 				e.heal = healer.StateFrom(e.lastSnap, s.ID, sr.ErrorCode)
@@ -1114,7 +1199,16 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			return sr, false
 		}
 	}
-	res, _, err := e.sess.Do(ctx, s.Action, e.policy())
+	actionTimeout := time.Duration(e.t.Defaults.ActionTimeoutMs) * time.Millisecond
+	if actionTimeout <= 0 {
+		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
+	}
+	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
+	res, _, err := e.sess.Do(dctx, s.Action, e.policy())
+	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
+		dispatchTimeout = actionTimeout + 5*time.Second
+	}
+	dcancel()
 	sr.Outcome = res.Outcome
 	sr.Warnings = res.Warnings
 	if err != nil {
@@ -1134,7 +1228,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 				outcome = string(errcode.Failed)
 			}
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || dispatchTimeout > 0 {
 			// The context ended while the action may have been in flight: never assume it did not happen.
 			outcome = string(errcode.Unknown)
 		}
@@ -1169,7 +1263,7 @@ func (e *executor) actionable(ctx context.Context, sel selector.Selector) error 
 	var prev *driver.Bounds
 	var last error
 	for {
-		snap, err := e.sess.Observe(ctx)
+		snap, err := e.observeGuarded(ctx, sel)
 		if err != nil {
 			return err
 		}

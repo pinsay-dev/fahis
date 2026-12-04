@@ -66,21 +66,22 @@ type Repair struct {
 
 // Test is one test on one target.
 type Test struct {
-	Path                       string            `json:"path"`
-	Name                       string            `json:"name"`
-	SHA256                     string            `json:"sha256"`
-	Target                     string            `json:"target,omitempty"`
-	Platform                   string            `json:"platform,omitempty"`
-	Device                     *Device           `json:"device,omitempty"`
-	App                        App               `json:"app"`
-	Result                     runner.Result     `json:"result"`
-	ExitCode                   int               `json:"exitCode"`
-	RequiredAssertionsExecuted int               `json:"requiredAssertionsExecuted"`
-	Capabilities               []string          `json:"capabilities"`
-	CleanupError               string            `json:"cleanupError,omitempty"`
-	Attempts                   []Attempt         `json:"attempts"`
-	Repair                     Repair            `json:"repair"`
-	Artifacts                  []runner.Artifact `json:"artifacts"`
+	Path                       string              `json:"path"`
+	Name                       string              `json:"name"`
+	SHA256                     string              `json:"sha256"`
+	Target                     string              `json:"target,omitempty"`
+	Platform                   string              `json:"platform,omitempty"`
+	Device                     *Device             `json:"device,omitempty"`
+	App                        App                 `json:"app"`
+	Result                     runner.Result       `json:"result"`
+	ExitCode                   int                 `json:"exitCode"`
+	RequiredAssertionsExecuted int                 `json:"requiredAssertionsExecuted"`
+	Capabilities               []string            `json:"capabilities"`
+	CleanupError               string              `json:"cleanupError,omitempty"`
+	Attempts                   []Attempt           `json:"attempts"`
+	Repair                     Repair              `json:"repair"`
+	Artifacts                  []runner.Artifact   `json:"artifacts"`
+	Expectation                *runner.Expectation `json:"expectation,omitempty"`
 }
 
 // Attempt is one execution of a test.
@@ -109,6 +110,10 @@ type Step struct {
 	Iterations int    `json:"iterations,omitempty"`
 	StopReason string `json:"stopReason,omitempty"`
 	Value      string `json:"value,omitempty"`
+	// Failure evidence: what the step expected, what was there, the check's detail lines.
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Detail   string `json:"detail,omitempty"`
 }
 
 // ScrubPolicy is the secret-value policy BuildRecord scrubs texts with; the CLI uses it for the healing state.
@@ -139,6 +144,11 @@ func BuildRecord(r *runner.RunResult) *Record {
 			rt.Device = &Device{Serial: t.Device.Serial, OS: t.Device.OS, Model: t.Device.Model}
 		}
 		rt.Artifacts = append(rt.Artifacts, t.Artifacts...)
+		if t.Expectation != nil {
+			x := *t.Expectation
+			x.ActualMessage, x.MessageContains = scrub(x.ActualMessage), scrub(x.MessageContains)
+			rt.Expectation = &x
+		}
 		for _, a := range t.Attempts {
 			ra := Attempt{Number: a.Number, Result: a.Result, ErrorCode: a.ErrorCode, StartedAt: a.Started.UTC(),
 				DurationMs: a.DurationMs, Steps: []Step{}}
@@ -151,7 +161,8 @@ func BuildRecord(r *runner.RunResult) *Record {
 				}
 				ra.Steps = append(ra.Steps, Step{ID: s.ID, Op: s.Op, Status: s.Status, ErrorCode: s.ErrorCode,
 					Message: scrub(s.Message), Outcome: s.Outcome, DurationMs: s.DurationMs, Check: check, Cleanup: s.Cleanup,
-					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value)})
+					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value),
+					Expected: scrub(s.Expected), Actual: scrub(s.Actual), Detail: scrub(s.Detail)})
 			}
 			rt.Attempts = append(rt.Attempts, ra)
 		}

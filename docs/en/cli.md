@@ -38,7 +38,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis mcp` | Available ([MCP Server](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | Available ([YAML Tests](yaml-tests.md)); `--format typescript` writes a `.fahis.ts` file ([TypeScript SDK](typescript.md)) | `--out` (required), `--name`, `--format yaml` or `typescript`, `--overwrite` |
 | `fahis validate PATH...` | Available | `--strict=true` |
-| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`, `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
+| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`, `--var` (below), `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
 | `fahis report RUN_ID` | Available for `json`, `junit` and `html` ([Reports](reports.md)); `--open` later | `--format` (default `html`), `--out` (required), `--output` |
 | `fahis heal propose RUN_ID` | Available ([Repair](repair.md)) | `--out` (required), `--test`, `--output` |
 | `fahis heal apply PATCH` | Available ([Repair](repair.md)) | `--check`, `--choose STEP=N` |
@@ -49,7 +49,19 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis version` | Available | `--dependencies` |
 | `fahis completion SHELL` | Available | `bash`, `zsh`, `fish`, `powershell` |
 
-`fahis validate` and `fahis run` search directory arguments recursively for `*.fahis.yaml` and `*.fahis.yml`.
+`fahis validate` and `fahis run` search directory arguments recursively for `*.fahis.yaml` and `*.fahis.yml`. Flow files (`*.fahis-flow.yaml`, called with `run_flow`) are never collected as tests ([YAML Tests](yaml-tests.md#flows-run_flow)).
+
+### `fahis run --var`
+
+`--var name=value` (repeatable) replaces the value of a variable that a test declares under `variables`, without editing the file:
+
+```sh
+fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخدم تجريبي"
+```
+
+- The name must match `[A-Za-z_][A-Za-z0-9_]*`. A variable's value applies to every selected test that declares it.
+- A name that no selected test declares as a variable (a secret name does not count) fails the run with `INVALID_INPUT` before any device is touched: `--var city: no selected test declares it`.
+- A value replaces only the declared one; it goes through the same single-pass `${name}` expansion, so it may appear in fill text, selector values, `resourceId`, `accessibilityId`, the ID regexes, `contains`, `regex`, `url`, `appId` and `files` ([YAML Tests](yaml-tests.md#variables-and-secrets)). `--var` cannot set a secret, a capture or a flow parameter.
 
 On macOS, `--platform ios` also covers iOS simulators: `fahis devices` lists the available simulators (including ones Fahis does not own, which it never changes), `fahis device start NAME` creates and boots a simulator whose name starts with `fahis-`, `fahis app install PATH` takes a `.app` directory for an `ios` target, and `fahis app launch` and `fahis app stop` act on the target's booted simulator. See [Apple Setup](apple-setup.md).
 

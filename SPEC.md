@@ -53,7 +53,7 @@ A selected dependency version is an integration baseline, not evidence that its 
 - Arbitrary TV system automation through an application’s web debugger.
 - A hosted device cloud in the initial roadmap.
 - LLM calls during replay or repair proposal generation.
-- Arbitrary shell commands, JavaScript, XPath, or driver URLs in tests.
+- Arbitrary shell commands, JavaScript, XPath, or driver URLs in tests. This includes script steps and expression evaluation (for example Maestro `evalScript`, `runScript`, `assertTrue` with an expression): replay MUST stay checkable before it runs. The alternatives are `copy_text` with captures, `text` with `contains`/`regex`/`negate`, the `digits` predicate, and `run_flow` `when` and `repeat` `while` (sections 9.3, 11.1).
 - Guaranteed visual correctness from accessibility bounds.
 - Fixed binary size, RAM, token, or delivery-time claims before measurement.
 
@@ -806,11 +806,15 @@ Retain the latest 32 immutable captures per active session, subject to bounded m
 
 Selector fields combine with logical AND:
 
-`resourceId`, `accessibilityId`, `role`, `text`, `name`, `within`, `state`.
+`resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text`, `name`, `within`, `state`.
+
+`resourceIdRegex` and `accessibilityIdRegex` are RE2 patterns of 1–1024 bytes, anchored as a full match (`^(?:pattern)$`), always exact (no profile). They MUST NOT appear together with `resourceId` / `accessibilityId` respectively in one selector or `within` atom.
 
 `within` contains one nonrecursive ancestor selector.
 
-Text/name values contain `{value, match}`. Profiles are `exact`, `nfc`, `ar-search`, `ar-legacy`; default `exact`.
+Text/name values contain exactly one of `value` (equals), `contains` (substring, nonempty) or `regex` (RE2, anchored full match, 1–1024 bytes, compiled at validation), plus an optional `match`. Profiles are `ar`, `exact`, `nfc`, `ar-search`, `ar-legacy`; the default is `ar` (section 13.1). An omitted `match` is resolved, in order, from `defaults.match` of the test file, the project's `textMatch` in `fahis.config.json`, then `ar`; MCP resolves it from `textMatch`, then `ar`. For `regex`, the subject and the pattern's literal text are normalized by the profile without the digit step (digits are never folded in a regular expression).
+
+Every check records the profile it used (`match`). When a text or name constraint finds no element, the failure carries up to three nearest elements (rune edit distance within 40 % of the expected length, nonsensitive elements only), each with the explanation of section 13.1.
 
 Actions requiring a subject require exactly one result:
 
@@ -831,8 +835,13 @@ A selector must contain at least one identity or role constraint; `within` or st
 | `swipe` | physical direction | target; `distance:0.6`, range 0.1–0.9; `durationMs:300`, range 50–5000 |
 | `navigate` | next/back; container target | forwardSwipe left/right |
 | `press_dpad` | key | `repeat:1`, range 1–20 |
-| `launch` | appId | — |
+| `launch` | appId | `clearState:false`; `permissions` (below) |
 | `terminate` | appId | — |
+| `open_link` | `url`, appId | `url` ≤ 2048 bytes, has a scheme, no whitespace or control characters; schemes `file`, `content`, `javascript`, `intent`, `data` refused; YAML `appId` defaults to `$app`, MCP requires it |
+| `press_key` | `key`: `enter`, `back`, `home`, `backspace`, `tab`, `search` | `repeat:1`, range 1–20 |
+| `erase_text` | target | `chars` 1–1000; without it the field is cleared |
+| `clear_state` | appId | YAML `appId` defaults to `$app` |
+| `add_media` | `files`: 1–10 paths | each ≤ 50 MiB; extensions jpg, jpeg, png, gif, webp, mp4, mov; confined to the test file's folder (YAML) or the project folder (MCP) |
 | `wait` | predicate | timeout/poll/stability |
 | `assert` | predicate | — |
 
@@ -842,6 +851,21 @@ A selector must contain at least one identity or role constraint; `within` or st
 
 All mutation app IDs must be allowed by policy.
 
+New actions and capabilities:
+
+- `open_link` needs `deep_link`; `press_key` needs `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
+- `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`. Android: `pm grant` / `pm revoke` of the mapped runtime permissions (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy` (notifications unsupported).
+- `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
+- `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
+- `erase_text` with `chars` taps the field, moves to the end, and deletes that many characters; without `chars` it clears the element.
+
+`swipe` MAY carry `until` and `maxSwipes` in YAML tests only (MCP refuses `until`):
+
+- `until` is `{selector, fully}`; `fully` defaults to true; `maxSwipes` defaults to 10, range 1–50, and requires `until`.
+- The swiped surface is the nearest ancestor of the `target` with role `scroll_container`, else the target itself; without a target, the viewport. It is resolved on the first observation and found again by key before each swipe (gone: `ELEMENT_NOT_FOUND`, "swipe surface left the screen").
+- Before the first swipe and after each swipe a fresh observation is checked: the `until` selector resolves to one visible element and, with `fully`, its bounds lie inside the viewport. Satisfied: the step passes and records `swipes: n`.
+- After a swipe, an observation whose digest (key and bounds of every element) equals the previous one means the end of the list: `ELEMENT_NOT_FOUND`, "reached the end after n swipes". After `maxSwipes`: `ELEMENT_NOT_FOUND`, "not visible after n swipes". Failures carry the nearest elements to the `until` selector.
+
 ### 9.3 Predicates
 
 | Kind | Fields and semantics |
@@ -850,15 +874,18 @@ All mutation app IDs must be allowed by policy.
 | `absent` | Zero results |
 | `count` | Nonnegative integer `expected`; any cardinality |
 | `visible`, `enabled`, `focused` | Unique subject; named state is true |
-| `text` | Unique subject; string expected; optional match |
+| `text` | Unique subject; exactly one of `expected` (equals), `contains`, `regex`; optional `match`; optional `negate` (satisfied when the text does not match; the subject must still exist) |
 | `layout_direction` | Unique subject; expected ltr/rtl |
 | `within_bounds` | Unique subject/container; optional tolerancePx |
 | `relation` | Unique subject/other; left_of/right_of/above/below/aligned_start |
 | `no_overflow` | Unique DOM subject; client/scroll measurement |
 | `no_bidi_controls` | Unique subject; inspect original text |
 | `visual_match` | Unique subject; baseline; optional maxDiffRatio |
+| `digits` | `expected` `arabic_indic` or `latin`; optional `selector` (the unique subject and its descendants; omitted: the whole observation); optional `except` of up to 20 TextMatch items |
 
 `aligned_start` requires explicit direction. `tolerancePx` defaults to 0.
+
+`digits` checks the full text and full name of every nonsensitive element in scope whose package is an allowed application (an element with no package information counts). `arabic_indic` forbids U+0030–U+0039 and U+06F0–U+06F9; `latin` forbids U+0660–U+0669 and U+06F0–U+06F9. An element whose text or name matches an `except` item (each with its own mode and profile) is skipped. The check is satisfied when no element offends; otherwise its `detail` lists up to five offending elements (resource ID or role, the text, the digit as `U+XXXX NAME` and its position) and the count of the rest. No profile folding applies. System UI of other packages (status bar, clock, battery) is never checked.
 
 Geometric relations:
 
@@ -1523,7 +1550,7 @@ Parser requirements:
 
 - UTF-8.
 - Reject duplicate keys, unknown fields, custom tags, merge keys, and aliases.
-- Maximum 1 MiB, 2,000 total steps, nesting depth 64.
+- Maximum 1 MiB, 2,000 total steps (steps inside `run_flow` and `repeat` blocks included), nesting depth 64.
 - Validate before device acquisition.
 - No expressions or code execution.
 
@@ -1543,27 +1570,43 @@ Parser requirements:
 | `steps` | Required nonempty steps |
 | `finally` | Optional cleanup steps |
 | `fingerprints` | Optional compiler evidence keyed by step ID |
+| `captures` | Optional unique names (`[A-Za-z_][A-Za-z0-9_]*`, not `app`, not a variable or secret) of runtime captures filled by `copy_text` |
+| `expect` | Optional negative-test declaration: `result` (required, `failed`), `step`, `errorCode`, `messageContains` |
 
 Each step contains:
 
-- Required unique `id`.
+- Required `id`, unique within its list of steps.
 - Optional `description`.
 - Optional nonempty `platforms` subset.
-- Optional `optional`, default false.
-- Exactly one action-name field.
+- Optional `optional`, default false. Its meaning is unchanged: it skips a step only when the target lacks the capability and `--allow-optional` is set; it never ignores a runtime failure.
+- Exactly one action-name field, or one block (`run_flow`, `repeat`), or `copy_text`.
+- Optional `skipIfAbsent` (boolean) and `absentTimeoutMs` (0–120000, default 3000; not on `wait`, which uses its own `timeoutMs`) on `tap`, `long_press`, `fill`, `erase_text`, `copy_text`, `wait`, and `swipe` with a target. A step whose selector matches nothing for `absentTimeoutMs` ends `skipped` (reason `absent`); a `wait` is skipped when it times out with reason `not_found`. Ambiguity, state mismatches and driver errors still fail.
 
 Unknown fields fail.
 
+Blocks (YAML only, never MCP):
+
+- `run_flow`: exactly one of `file` and `steps`; `params` (file only); optional `when` with exactly one of `visible: <selector>`, `absent: <selector>`, `platform: [<declared platform>]`. The condition is checked once on a fresh observation without waiting; false: the block is `skipped` (reason `when_false`).
+- `repeat`: `times` (required, 1–100), `steps`, optional `while` predicate checked on a fresh observation before every pass.
+- `copy_text`: `target` (selector), `from` (`text` or `name`), `into` (a declared capture). It waits for one stable element like an action and stores the full text or name; a sensitive element fails with `POLICY_DENIED`. The value is recorded in the step result.
+- Nesting depth of blocks ≤ 8; at most 10,000 steps execute in one attempt (`INVALID_INPUT`, "step limit"); at most 100 flow files per test.
+
+Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as tests. They contain `schemaVersion: 1`, `kind: flow`, `name`, optional `params` (name to `{default: string}` or `{}` for required) and `steps`, and are parsed as strictly as tests. A `file` is relative to the calling file and MUST resolve inside the project folder (symbolic links and `..` cannot leave it); a cycle fails validation. A param MUST NOT reuse the name of a variable, a capture or `app`.
+
 `defaults` allows only:
 
-`actionTimeoutMs`, `waitTimeoutMs`, `pollMs`, `match`.
+`actionTimeoutMs`, `waitTimeoutMs`, `pollMs`, `match`, `foregroundGuardMs`.
+
+`foregroundGuardMs` is 0 (off) or 1000–60000, default 3000: when the front application of an observation is known and is neither the application under test nor in `allowedApps`, a step that stays in that state for that long fails with `PRECONDITION_FAILED` ("the app under test is not in front for N s …"). A satisfied predicate wins. It applies in every observe loop of the runner (waits, actionability checks, swipe until).
+
+`expect` declares that the test MUST fail. `errorCode` is one of `ELEMENT_NOT_FOUND`, `AMBIGUOUS_SELECTOR`, `ASSERTION_FAILED`, `WAIT_TIMEOUT`, `PRECONDITION_FAILED`, `ACTION_TIMEOUT`, `STALE_REFERENCE`; `messageContains` is at most 1024 bytes and compared under `ar`; `step` names a step ID (`parent/child` inside blocks). Semantics in section 12.3. `expect` is not available over MCP.
 
 `setup` allows:
 
 - `reset`: `none` or `clear_data`, default none.
 - `launch`: boolean, default true.
 
-`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data.
+`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
 
 Cleanup supports only `terminate` and `press_dpad`. Cleanup assertions cannot satisfy test assertion coverage.
 
@@ -1668,18 +1711,22 @@ Action bodies use MCP fields minus `op`, with these differences:
 - `fill.secret` references a declared secret; `secretEnv` is prohibited in YAML.
 - Targets use selectors only.
 - `$app` is allowed as the complete `appId` value.
-- `${name}` expands declared nonsecret variables in fill text, selector text/name values, and string predicate expected values.
+- `${name}` expands declared nonsecret variables in fill text; selector `text`/`name` values (`value`, `contains`, `regex`), `resourceId`, `accessibilityId`, `resourceIdRegex`, `accessibilityIdRegex`; predicate `expected`, `contains`, `regex` strings; `open_link` `url` and `appId`; `add_media` `files`.
 - `$${` escapes literal `${`.
 - Expansion is single-pass.
+- `fahis run --var name=value` (repeatable) replaces the value of a declared variable in every selected test that declares it; a name that no selected test declares fails with `INVALID_INPUT` before any device work. It cannot set a secret, capture or param.
+- Flow params expand when the file is loaded, in the caller's scope; inside a flow, `${name}` resolves params first, then variables and captures.
+- A `${name}` that names a capture is left in place and the step is marked as holding a capture. Just before dispatch the runner runs the same single-pass expansion with the capture values over that step's strings (a `$${` escape in such strings also stays until then); an unset capture fails that step with `INVALID_INPUT`, and regular expressions are compiled and selectors validated after that pass.
+- Results use the ID `parent/child` for a block's children and `parent[n]/child` (1-based) for the passes of a `repeat`. A block has its own result (`passed`, `skipped`, `failed`) with `iterations` and `stopReason` (`while_false` or `times`) for `repeat`. Fingerprints and the healer cover top-level steps only.
 - Secrets cannot be interpolated into arbitrary strings.
 - Variables cannot shadow `app`.
 - Missing variables or secrets fail before dispatch.
-- Omitted match inherits `defaults.match`, default exact.
-- MCP omitted match always means exact.
+- Omitted match inherits `defaults.match`; without it, the project's `textMatch`, default `ar`. The compiler writes `match` only when it differs from `ar`.
+- MCP omitted match means the project's `textMatch`, default `ar`, so an exploration and its compiled replay agree.
 
 Optional steps can skip only when unsupported and `--allow-optional` is set. Runtime failures are never ignored because a step is optional.
 
-Static validation requires one required assertion for every declared platform after filtering. Runtime independently requires one executed required assertion.
+Static validation requires one required assertion for every declared platform after filtering. An `assert` inside an unconditional `run_flow` counts; an `assert` inside a `when` block or a `repeat` does not. Runtime independently requires one executed required assertion, and every executed required `assert` counts wherever it is.
 
 ### 11.4 Waits and assertions
 
@@ -1706,7 +1753,9 @@ During waits:
 - At timeout, report the last resolution/evaluation state.
 - Absence/count search the complete current driver observation, never an MCP page.
 
-Actions are dispatched once. Missing postconditions do not repeat input.
+Actions are dispatched once. Missing postconditions do not repeat input. The one explicit bounded repetition is `swipe` with `until` (section 9.2): each swipe is a separate dispatched action, it is bounded by `maxSwipes`, and it stops at the end of the list. `repeat` repeats whole steps up to `times`, each pass a separate execution recorded in the results.
+
+A wait with `skipIfAbsent` ends `skipped` instead of `WAIT_TIMEOUT` only when the selector never matched (reason `not_found`).
 
 Fixed sleeps are not supported.
 
@@ -1794,6 +1843,9 @@ Repeated waits and observations may be compacted only when semantics are preserv
 - Apply declared setup before each attempt.
 - Run cleanup after failure within a separate 15-second budget.
 - Preserve the original failure when cleanup also fails.
+- A test with `expect` is attempted once. After the attempt the failing leaf step is compared with `expect`: a match on step (the failing chain includes it), error code and message makes the test `passed` with an `expectation` record `{result, step, errorCode, matched: true, actualStep, actualCode, actualMessage}`; a passing attempt makes it `failed` with `ASSERTION_FAILED` and an extra step `expect` (false-pass guard); a failure elsewhere or with another code makes it `failed` with an extra `expect` step naming both. A failure at `preflight`, `requires`, `setup`, `pass-rule` or `expect`, or with `INVALID_INPUT`, `POLICY_DENIED`, `UNSUPPORTED_CAPABILITY` or an infrastructure code, never satisfies `expect`; `infrastructure_error` and cancellation are never turned into a pass.
+- Every failed step that is not cleanup or cancelled records `expected` and `actual` (human lines: predicate kind, selector summary, expected value with its match profile; observed value, "no element matches", "N elements match", or the error) and `detail` (the `Check` detail), and, when `privacy.failureScreenshots` is not `off`, a `failure_screenshot` artifact tied to the step (`failures/<id>.png`, 5-second budget of its own, local sessions only; worker targets record a skipped `failure-screenshot` step). A screenshot failure or a masking failure never changes the result. The console, the HTML report and JUnit print the step, code, message, `expected`, `actual`, the detail lines and the screenshot path; an expected failure is printed as `passed (expected failure at STEP: CODE)` and JUnit carries `fahis.expected.*` and `fahis.actual.*` properties.
+- A test that fails does not stop the run: each test has its own attempt and result; only `--fail-fast` stops admitting new tests.
 
 Results:
 
@@ -1907,25 +1959,28 @@ Node.js is required only for SDK execution. Fahis core never automatically execu
 
 Original text remains unchanged in the trusted pipeline, subject to output redaction.
 
-Fahis never reverses strings, strips bidi controls silently, normalizes entered text, or silently weakens matching.
+Fahis never reverses strings, strips bidi controls silently, or normalizes entered text. Matching is normalized by the default profile `ar`; the profile of every comparison is explicit in the result.
 
 | Profile | Ordered transformation |
 |---|---|
+| ar (default) | 1. NFC. 2. Remove U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF (ZWJ and ZWNJ stay). 3. Remove U+0640, U+064B–U+065F, U+0670, U+06D6–U+06ED. 4. Fold U+0622/U+0623/U+0625/U+0671/U+0672/U+0673 to U+0627; U+0649/U+06CC to U+064A; U+0629 to U+0647; U+06A9 to U+0643. 5. Fold U+0660–U+0669 and U+06F0–U+06F9 to U+0030–U+0039 (equals and contains only, never for regex). 6. Each run of space characters (`unicode.IsSpace` or category Zs, including U+00A0 and U+202F) becomes one U+0020; trim both ends |
 | exact | Unicode scalar equality |
 | nfc | NFC only |
 | ar-search | NFC; remove U+0640, U+064B–U+0652, U+0670; fold U+0622/U+0623/U+0625/U+0671 to U+0627; fold U+0649 to U+064A |
 | ar-legacy | ar-search; then U+0629 to U+0647 |
 
-Lossy profiles are explicit, opt-in, and recorded.
+The default profile is `ar`, and every check records the profile it used (`match`). Collisions stay errors: a selector that matches several elements after normalization is `AMBIGUOUS_SELECTOR` and nothing is dispatched. Exact comparison is one word away: `match: exact` on a selector or predicate, `defaults.match: exact` in a test file, or `textMatch: "exact"` in `fahis.config.json`. `ar`, `ar-search` and `ar-legacy` are lossy profiles; a repair (section 12.5) MUST NOT introduce a lossy profile where the original step had none.
 
-All profiles preserve:
+When a text comparison fails, the message includes the profile, the expected and observed text as written and normalized (cut to 120 characters around the first difference), and the first differing character as `U+XXXX NAME`.
+
+`exact`, `nfc`, `ar-search` and `ar-legacy` preserve:
 
 - Western, Arabic-Indic, and Extended Arabic-Indic digits.
 - Punctuation and whitespace.
 - ZWJ U+200D and ZWNJ U+200C.
 - Bidi controls.
 
-No arbitrary combining-mark stripping occurs. Unicode data version is pinned in the release lock.
+`ar` instead folds digits and whitespace and removes bidi controls and the marks listed above. No arbitrary combining-mark stripping occurs in any profile. Unicode data version is pinned in the release lock.
 
 Normalization collisions return `AMBIGUOUS_SELECTOR`.
 
@@ -2273,6 +2328,8 @@ Policies:
 - `explicit`: project-authorized unmasked capture where permitted.
 
 An MCP argument cannot elevate screenshot policy.
+
+Failure screenshots (`privacy.failureScreenshots`) are a separate setting taken by `fahis run` when a step fails: `masked` (default; sensitive regions painted, fail closed: no screenshot and a skipped step if masking cannot be established), `off`, or `explicit` (valid only with `privacy.screenshots: explicit`, otherwise `INVALID_INPUT`). They stay in the local run directory, are never taken on worker targets, and never change a test result.
 
 Masked capture is not a guarantee against unknown PII. Reports document that limitation.
 
@@ -2900,6 +2957,9 @@ Schema 1 rejects unknown fields. Additions that change accepted inputs require a
 - D50 — Android element identity: `resourceId` is the raw resource-id; `accessibilityId` is the resource-id without a `<package>:id/` prefix (Flutter `Semantics.identifier` and native IDs then match iOS `accessibilityIdentifier`); `name` is content-desc (hint for inputs without a label) — Claude (lead), 2026-12-03.
 - D51 — Element `layoutDirection`/`directionSource` are omitted when the platform does not report them (UIA2 source does not); the snapshot-level `layoutDirection` stays required and may be `unknown` — Claude (lead), 2026-12-03.
 - D52 — The IME helper and the native Android demo are Java built with Android build-tools (aapt2, d8, apksigner) and JDK 17 directly, no Gradle or Kotlin toolchain; the Flutter demo uses Flutter's own toolchain — Claude (lead), 2026-12-03.
+- D53 — Arabic normalization is on by default: profile `ar` is the default for every text and name comparison in YAML and MCP, recorded in every check; `exact` stays one word away (supersedes the earlier rule that lossy profiles are opt-in; D12 now means the original text is preserved and the profile used is explicit) — maintainer request, recorded by the lead, 2026-12-04.
+- D54 — Tests have no script or expression step; `copy_text` captures, `text` contains/regex/negate, `digits`, `run_flow` `when` and `repeat` `while` cover what scripts were used for — Claude (lead), 2026-12-04.
+- D55 — Failure screenshots are on by default and masked (`privacy.failureScreenshots`), independent of `privacy.screenshots`, local run directory only — maintainer request, recorded by the lead, 2026-12-04.
 
 ## Open questions
 

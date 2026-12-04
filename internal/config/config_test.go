@@ -555,3 +555,31 @@ func TestTextMatchValidation(t *testing.T) {
 		t.Fatalf("foo: %v", err)
 	}
 }
+
+func TestFailureScreenshotsPolicy(t *testing.T) {
+	c := Defaults()
+	if c.Privacy.FailureScreenshots != "masked" {
+		t.Fatalf("default = %q, want masked", c.Privacy.FailureScreenshots)
+	}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("default config invalid: %v", err)
+	}
+	c.Privacy.FailureScreenshots = "off"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("off must be valid: %v", err)
+	}
+	c.Privacy.FailureScreenshots = "explicit"
+	err := c.Validate()
+	if err == nil || errcode.CodeOf(err) != errcode.InvalidInput ||
+		!strings.Contains(err.Error(), "privacy.failureScreenshots: explicit needs privacy.screenshots explicit") {
+		t.Fatalf("explicit without screenshots explicit: %v", err)
+	}
+	c.Privacy.Screenshots = "explicit"
+	if err := c.Validate(); err != nil {
+		t.Fatalf("explicit with screenshots explicit must be valid: %v", err)
+	}
+	c.Privacy.FailureScreenshots = "bogus"
+	if err := c.Validate(); err == nil {
+		t.Fatal("bogus value accepted")
+	}
+}

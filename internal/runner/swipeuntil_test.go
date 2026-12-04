@@ -135,7 +135,7 @@ func TestSwipeUntilFully(t *testing.T) {
 func TestSwipeUntilEndOfContent(t *testing.T) {
 	op := newScrollOpener(movingFeed(2, -1))
 	sr := runSwipe(t, op, swipeStep("{selector: {resourceId: goal}}", ""))
-	want := `reached the end after 3 swipes; selector {"resourceId":"goal"} not found`
+	want := `reached the end after 3 swipes; resourceId="goal" not found`
 	if sr.Status != StepFailed || sr.ErrorCode != string(errcode.ElementNotFound) || sr.Message != want {
 		t.Fatalf("step = %+v, want message %q", sr, want)
 	}

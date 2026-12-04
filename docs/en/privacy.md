@@ -36,6 +36,8 @@ Screenshot policies (`privacy.screenshots`):
 
 An MCP argument cannot elevate the configured screenshot policy. Masked capture is not a guarantee against unknown PII.
 
+A failed step in `fahis run` is the one exception to "off": `privacy.failureScreenshots` (default `masked`) takes a masked screenshot of the failure, which stays in the local run folder and never changes a test's result. Set it to `off` to take none. See [Negative Tests and Failure Evidence](negative-tests.md#the-failure-screenshot).
+
 Video (`privacy.video`) defaults to `false` and requires explicit opt-in (qualified optional video is planned for Phase 6). Video is never described as reliably redacted.
 
 ## Artifact Retention

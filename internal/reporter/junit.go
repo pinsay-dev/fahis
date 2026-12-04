@@ -154,6 +154,12 @@ func junitCaseOf(t Test) junitCase {
 	if t.CleanupError != "" {
 		props = append(props, junitProp{"fahis.cleanupError", t.CleanupError})
 	}
+	if x := t.Expectation; x != nil && x.Matched {
+		props = append(props,
+			junitProp{"fahis.expected.step", x.Step}, junitProp{"fahis.expected.errorCode", x.ErrorCode},
+			junitProp{"fahis.actual.step", x.ActualStep}, junitProp{"fahis.actual.errorCode", x.ActualCode},
+			junitProp{"fahis.actual.message", x.ActualMessage})
+	}
 	c.Properties = junitProps{Items: props}
 	code, msg := failingStep(t)
 	switch t.Result {
@@ -206,6 +212,12 @@ func detail(t Test) string {
 		for _, s := range a.Steps {
 			if s.Status == runner.StepFailed {
 				fmt.Fprintf(&b, "  step %s (%s): %s %s outcome=%s\n", s.ID, s.Op, s.ErrorCode, s.Message, s.Outcome)
+				for _, l := range EvidenceLines(s) {
+					fmt.Fprintf(&b, "    %s\n", l)
+				}
+				if a, ok := FailureShot(t, s.ID); ok {
+					fmt.Fprintf(&b, "    screenshot: %s\n", a.Path)
+				}
 			}
 		}
 	}

@@ -24,7 +24,8 @@
 <main>
 {{range .Tests}}
 <section class="test">
-<h2><bdi>{{.T.Name}}</bdi> <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span></h2>
+<h2><bdi>{{.T.Name}}</bdi> <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span>{{if and .T.Expectation .T.Expectation.Matched}} <span class="badge badge-expected">{{t "expected_failure"}}</span>{{end}}</h2>{{if and .T.Expectation .T.Expectation.Matched}}
+<p class="note">{{t "failed_as_expected"}} <bdi>{{.T.Expectation.ActualStep}}</bdi>: <bdi>{{.T.Expectation.ActualCode}}</bdi> <bdi>{{.T.Expectation.ActualMessage}}</bdi></p>{{end}}
 <dl>
 <dt>{{t "path"}}</dt><dd><bdi>{{.T.Path}}</bdi></dd>
 <dt>{{t "target"}}</dt><dd><bdi>{{.T.Target}}</bdi></dd>
@@ -42,7 +43,7 @@
 <table>
 <thead><tr><th>{{t "step_id"}}</th><th>{{t "op"}}</th><th>{{t "status"}}</th><th>{{t "error_code"}}</th><th>{{t "message"}}</th><th>{{t "outcome"}}</th><th>{{t "duration"}}</th><th>{{t "check"}}</th></tr></thead>
 <tbody>
-{{range .Steps}}<tr><td><bdi>{{.ID}}</bdi></td><td><bdi>{{.Op}}</bdi></td><td>{{.StatusLabel}}</td><td><bdi>{{.ErrorCode}}</bdi></td><td><bdi>{{.Message}}</bdi></td><td><bdi>{{.Outcome}}</bdi></td><td>{{.DurationMs}} {{t "ms"}}</td><td>{{with .Check}}<bdi>{{.Reason}}</bdi> <bdi>{{.Observed}}</bdi>{{end}}</td></tr>
+{{range .Steps}}<tr><td><bdi>{{.ID}}</bdi></td><td><bdi>{{.Op}}</bdi></td><td>{{.StatusLabel}}</td><td><bdi>{{.ErrorCode}}</bdi></td><td><bdi>{{.Message}}</bdi>{{if or .Expected .Actual .Detail .ShotSrc .ShotNote}}<div class="ev">{{if .Expected}}<div>{{t "ev.expected"}}: <bdi>{{.Expected}}</bdi></div>{{end}}{{if .Actual}}<div>{{t "ev.actual"}}: <bdi>{{.Actual}}</bdi></div>{{end}}{{if .Detail}}<div class="detail"><bdi>{{.Detail}}</bdi></div>{{end}}{{if .ShotSrc}}<div><img class="shot" alt="{{t "ev.screenshot"}}" src="{{.ShotSrc}}"></div>{{end}}{{if .ShotNote}}<div class="note">{{.ShotNote}}</div>{{end}}</div>{{end}}</td><td><bdi>{{.Outcome}}</bdi></td><td>{{.DurationMs}} {{t "ms"}}</td><td>{{with .Check}}<bdi>{{.Reason}}</bdi> <bdi>{{.Observed}}</bdi>{{end}}</td></tr>
 {{end}}</tbody>
 </table>
 {{end}}

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -310,6 +311,9 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		}
 	}
 	t.Fingerprints = f.Fingerprints
+	if err := b.expect(f, t); err != nil {
+		return nil, err
+	}
 
 	// Every step must expand and normalize with the real values on every platform it runs on, so no expansion
 	// error can appear after a successful parse.
@@ -327,6 +331,63 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		}
 	}
 	return t, nil
+}
+
+// expect validates the test-level expect block (PLAN § F.1).
+func (b *builder) expect(f *fileV1, t *Test) error {
+	x := f.Expect
+	if x == nil {
+		return nil
+	}
+	if x.Result != "failed" {
+		return b.fail("expect.result is required and must be \"failed\" (got %q)", x.Result)
+	}
+	if x.ErrorCode != "" && !slices.Contains(ExpectableCodes, x.ErrorCode) {
+		return b.fail("expect.errorCode %q must be one of %s", x.ErrorCode, strings.Join(ExpectableCodes, ", "))
+	}
+	if v := mapValue(mapValue(b.root, "expect"), "messageContains"); v != nil {
+		if v.Kind != yaml.ScalarNode || v.Value == "" {
+			return b.fail("expect.messageContains must not be empty")
+		}
+	}
+	if len(x.MessageContains) > MaxExpectMessageBytes {
+		return b.fail("expect.messageContains exceeds %d bytes", MaxExpectMessageBytes)
+	}
+	if x.Step != "" && !stepPathExists(t.Steps, x.Step) {
+		return b.fail("expect.step %q does not name a step of steps (or a child as id/child, id[n]/child)", x.Step)
+	}
+	if v := mapValue(mapValue(b.root, "expect"), "step"); v != nil && v.Kind == yaml.ScalarNode && v.Value == "" {
+		return b.fail("expect.step must not be empty")
+	}
+	t.Expect = &Expectation{Result: x.Result, Step: x.Step, ErrorCode: x.ErrorCode, MessageContains: x.MessageContains}
+	return nil
+}
+
+// stepPathExists reports whether path names a step: top-level ids, children as id/child, and repeat passes as
+// id[n]/child with n >= 1.
+func stepPathExists(steps []Step, path string) bool {
+	head, rest, nested := strings.Cut(path, "/")
+	id, pass := head, false
+	if i := strings.IndexByte(head, '['); i > 0 && strings.HasSuffix(head, "]") {
+		n, err := strconv.Atoi(head[i+1 : len(head)-1])
+		if err != nil || n < 1 {
+			return false
+		}
+		id, pass = head[:i], true
+	}
+	for _, s := range steps {
+		if s.ID != id {
+			continue
+		}
+		if pass && (s.Block == nil || s.Block.Kind != BlockRepeat) {
+			return false
+		}
+		if !nested {
+			return !pass
+		}
+		return s.Block != nil && stepPathExists(s.Block.Steps, rest)
+	}
+	return false
 }
 
 func (b *builder) defaults(f *fileV1, t *Test) error {
@@ -358,6 +419,13 @@ func (b *builder) defaults(f *fileV1, t *Test) error {
 			return b.fail("defaults.pollMs %d is outside %d..%d", *d.PollMs, action.MinPollMs, action.MaxPollMs)
 		}
 		t.Defaults.PollMs = *d.PollMs
+	}
+	if d.ForegroundGuardMs != nil {
+		if v := *d.ForegroundGuardMs; v != 0 && (v < 1000 || v > 60000) {
+			return b.fail("defaults.foregroundGuardMs %d must be 0 or within 1000..60000", v)
+		}
+		v := *d.ForegroundGuardMs
+		t.Defaults.ForegroundGuardMs = &v
 	}
 	if d.Match != "" {
 		m, err := arabic.ParseProfile(d.Match)

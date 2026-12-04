@@ -100,7 +100,7 @@ func (a *app) newHealCmd() *cobra.Command {
 			if err != nil {
 				return errcode.Wrap(errcode.DriverError, "cannot read the working directory", err)
 			}
-			res, err := healer.Apply(patch, healer.ApplyOptions{Dir: dir, Choose: picks, Check: applyCheck})
+			res, err := healer.Apply(patch, healer.ApplyOptions{Dir: dir, Choose: picks, Check: applyCheck, Match: a.loaded.Config.MatchProfile()})
 			if err != nil {
 				return err
 			}

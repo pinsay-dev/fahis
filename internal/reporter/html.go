@@ -134,6 +134,8 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"cat.assertion_failure": "فشل تحقق", "cat.selector_failure": "فشل محدد", "cat.capability_omission": "قدرة غير مدعومة",
 		"cat.infrastructure_failure": "فشل في البنية", "cat.optional_skip": "تخطٍّ اختياري", "cat.flaky_pass": "نجاح متقلب",
 		"cat.unapplied_repair": "إصلاح غير مطبّق", "cat.baseline_candidate": "مرشح للمرجع",
+		"ev.expected": "المتوقع", "ev.actual": "الفعلي", "ev.screenshot": "لقطة الفشل",
+		"expected_failure": "فشل متوقع", "failed_as_expected": "فشل كما هو متوقع عند الخطوة",
 		"artifacts": "الملفات المرفقة", "note.privacy": "الصورة غير معروضة (سياسة الخصوصية)",
 		"note.unavailable": "الملف غير متاح أو منتهي الصلاحية",
 		"note.expired":     "انتهت صلاحية الملف وحُذف (سياسة الاحتفاظ)", "note.not_embedded": "الملف مدرج فقط",
@@ -153,6 +155,8 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"cat.assertion_failure": "assertion failure", "cat.selector_failure": "selector failure", "cat.capability_omission": "capability omission",
 		"cat.infrastructure_failure": "infrastructure failure", "cat.optional_skip": "optional skip", "cat.flaky_pass": "flaky pass",
 		"cat.unapplied_repair": "unapplied repair", "cat.baseline_candidate": "baseline candidate",
+		"ev.expected": "expected", "ev.actual": "actual", "ev.screenshot": "failure screenshot",
+		"expected_failure": "expected failure", "failed_as_expected": "failed as expected at",
 		"artifacts": "Artifacts", "note.privacy": "image not shown (privacy policy)",
 		"note.unavailable": "artifact unavailable or expired",
 		"note.expired":     "artifact expired and was pruned (retention policy)", "note.not_embedded": "artifact listed only",
@@ -163,6 +167,8 @@ var htmlText = map[i18n.Lang]map[string]string{
 type stepView struct {
 	Step
 	StatusLabel string
+	ShotSrc     template.URL // failure screenshot, embedded like every artifact image
+	ShotNote    string
 }
 
 type attemptView struct {
@@ -223,6 +229,7 @@ func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
 		pv.Video = tr("yes")
 	}
 	showImages := rec.Privacy.Screenshots == "masked" || rec.Privacy.Screenshots == "explicit"
+	showFailures := rec.Privacy.FailureScreenshots == "masked" || rec.Privacy.FailureScreenshots == "explicit"
 	for _, t := range rec.Tests {
 		tv := testView{T: t, ResultClass: resultClass(t.Result), ResultLabel: resultLabel(t.Result)}
 		for _, c := range Categorize(t) {
@@ -235,12 +242,16 @@ func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
 				if l == "" {
 					l = s.Status
 				}
-				av.Steps = append(av.Steps, stepView{Step: s, StatusLabel: l})
+				sv := stepView{Step: s, StatusLabel: l}
+				if shot, ok := FailureShot(t, s.ID); ok {
+					sv.ShotNote, sv.ShotSrc = artifactImage(shot, showFailures, o, tr)
+				}
+				av.Steps = append(av.Steps, sv)
 			}
 			tv.Attempts = append(tv.Attempts, av)
 		}
 		for _, a := range t.Artifacts {
-			note, src := artifactImage(a, showImages, o, tr)
+			note, src := artifactImage(a, showImages || (showFailures && a.Kind == "failure_screenshot"), o, tr)
 			tv.Artifacts = append(tv.Artifacts, artifactView{A: a, Note: note, Src: src})
 		}
 		pv.Tests = append(pv.Tests, tv)
