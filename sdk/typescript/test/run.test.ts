@@ -124,6 +124,69 @@ test("$app without the appId option fails with INVALID_INPUT and sends no action
   });
 });
 
+test("launch argument secrets are sent as secretEnv and other values pass unchanged", async () => {
+  const t = {
+    ...base,
+    secrets: { tok: "TOKEN_ENV" },
+    steps: [{ id: "s1", launch: { appId: "a.b", arguments: { n: 42, f: true, s: "x", token: { secret: "tok" } } } }],
+  } as unknown as TestDefinition;
+  await withClient({ TOKEN_ENV: "tok-value" }, async (c, calls) => {
+    await runTest(c, t, { target: "phone" });
+    assert.deepEqual(calls().find((x) => x.name === "execute_batch")?.args.actions, [
+      { op: "launch", appId: "a.b", arguments: { n: 42, f: true, s: "x", token: { secretEnv: "TOKEN_ENV" } } },
+    ]);
+    assert.ok(!JSON.stringify(calls()).includes("tok-value"));
+  });
+});
+
+test("an undeclared launch argument secret fails with INVALID_INPUT and sends no action", async () => {
+  const t = {
+    ...base,
+    steps: [{ id: "s1", launch: { appId: "a.b", arguments: { token: { secret: "tok" } } } }],
+  } as unknown as TestDefinition;
+  await withClient({}, async (c, calls) => {
+    await assert.rejects(runTest(c, t, { target: "phone" }), (e) => {
+      assert.ok(e instanceof FahisError);
+      assert.equal(e.code, "INVALID_INPUT");
+      assert.match(e.message, /secret tok is not declared in secrets/);
+      return true;
+    });
+    assert.equal(calls().filter((x) => x.name === "execute_batch").length, 0);
+  });
+});
+
+test("$app is replaced only in the launch body's own appId, never in an argument named appId", async () => {
+  const t = {
+    ...base,
+    steps: [{ id: "s1", launch: { appId: "$app", arguments: { appId: "$app" } } }],
+  } as unknown as TestDefinition;
+  await withClient({}, async (c, calls) => {
+    await runTest(c, t, { target: "phone", appId: "a.b" });
+    assert.deepEqual(calls().find((x) => x.name === "execute_batch")?.args.actions, [
+      { op: "launch", appId: "a.b", arguments: { appId: "$app" } },
+    ]);
+  });
+  await withClient({}, async (c, calls) => {
+    await assert.rejects(runTest(c, t, { target: "phone" }), (e) => {
+      assert.ok(e instanceof FahisError);
+      assert.equal(e.code, "INVALID_INPUT");
+      assert.match(e.message, /s1/);
+      return true;
+    });
+    assert.equal(calls().filter((x) => x.name === "execute_batch").length, 0);
+  });
+  const literal = {
+    ...base,
+    steps: [{ id: "s1", launch: { appId: "a.b", arguments: { appId: "$app" } } }],
+  } as unknown as TestDefinition;
+  await withClient({}, async (c, calls) => {
+    await runTest(c, literal, { target: "phone" });
+    assert.deepEqual(calls().find((x) => x.name === "execute_batch")?.args.actions, [
+      { op: "launch", appId: "a.b", arguments: { appId: "$app" } },
+    ]);
+  });
+});
+
 test("an escaped $${ is sent as ${", async () => {
   const t = { ...base, steps: [{ id: "s1", fill: { target: sel, text: "a$${b}" } }] } satisfies TestDefinition;
   await withClient({}, async (c, calls) => {
