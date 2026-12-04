@@ -83,14 +83,6 @@ steps:
     open_link:
       url: "fahisdemo://parity?back=1"
 
-  - id: confirm-open-again
-    tap:
-      target:
-        selector:
-          name: {value: "Open"}
-    skipIfAbsent: true
-    absentTimeoutMs: 3000
-
   - id: link-visible-again
     wait:
       predicate:
