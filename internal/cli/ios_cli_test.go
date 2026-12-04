@@ -263,3 +263,50 @@ func TestAppCommandsOnIOSNeedMacOS(t *testing.T) {
 		t.Errorf("calls on linux: %v", f.recorded())
 	}
 }
+
+type failingADB struct{}
+
+func (failingADB) Run(context.Context, string, []string, io.Reader) ([]byte, []byte, error) {
+	return nil, []byte("adb broke"), errors.New("adb broke")
+}
+
+func runIOSNoADB(t *testing.T, f *iosFake, args ...string) (int, string, string) {
+	t.Helper()
+	isolateEnv(t)
+	home := t.TempDir()
+	adbPath := filepath.Join(home, "android-sdk", "platform-tools", "adb")
+	if err := os.MkdirAll(filepath.Dir(adbPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(adbPath, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(k string) string {
+		if k == "FAHIS_HOME" {
+			return home
+		}
+		return ""
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), append(args, "--lang", "en"), &stdout, &stderr,
+		deps{goos: "darwin", appleRunner: f, runner: failingADB{}, getenv: getenv})
+	return code, stdout.String(), stderr.String()
+}
+
+func TestDevicesListsIOSWhenADBFails(t *testing.T) {
+	code, out, errOut := runIOSNoADB(t, newIOSFake(), "devices")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.Contains(out, iosFahisUDID+"\tios\tBooted\tvirtual\tfahis-ios-27-2") {
+		t.Errorf("iOS row missing:\n%s", out)
+	}
+	if !strings.Contains(errOut, "warning: Android devices not listed:") {
+		t.Errorf("no Android warning on stderr: %q", errOut)
+	}
+
+	code, _, errOut = runIOSNoADB(t, newIOSFake(), "devices", "--platform", "android")
+	if code == 0 {
+		t.Errorf("--platform android with adb failing exited 0 (stderr %q)", errOut)
+	}
+}

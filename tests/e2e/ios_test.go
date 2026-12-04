@@ -17,6 +17,8 @@ import (
 	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
 	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	fahismcp "github.com/pinsay-dev/fahis/internal/mcp"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/target"
@@ -95,6 +97,55 @@ func iosBuildIfMissing(ctx context.Context, t *testing.T, app, dir string, name 
 	t.Logf("built %s in %s", app, time.Since(start).Round(time.Second))
 }
 
+// wdaReady reports whether cache holds the locked WebDriverAgent source, verified, with its iOS build.
+func wdaReady(cache string) bool {
+	if _, err := apple.VerifiedWDASource(cache, apple.WDASource); err != nil {
+		return false
+	}
+	dd := apple.WDADerivedData(cache, apple.WDASource, driver.IOS)
+	return apple.WDABuild{DerivedData: dd}.Built(driver.IOS)
+}
+
+func TestWDAReady(t *testing.T) {
+	ver := filepath.Join("wda", apple.WDASource.Version)
+	write := func(root, rel, body string) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	xctestrun := filepath.Join(ver, "dd-ios", "Build", "Products", "WebDriverAgentRunner_iphonesimulator27.2-arm64.xctestrun")
+
+	partial := t.TempDir()
+	write(partial, filepath.Join(ver, "dd-ios", "x"), "x")
+	if wdaReady(partial) {
+		t.Error("dd-ios without an xctestrun reported ready")
+	}
+
+	old := t.TempDir()
+	write(old, filepath.Join("wda", "0.0.0-old", "dd-ios", "Build", "Products", "WebDriverAgentRunner_iphonesimulator1.xctestrun"), "x")
+	write(old, filepath.Join("wda", "0.0.0-old", ".verified"), apple.WDASource.SHA256+"\n")
+	if wdaReady(old) {
+		t.Error("an old version dir reported ready")
+	}
+
+	ok := t.TempDir()
+	write(ok, filepath.Join(ver, ".verified"), apple.WDASource.SHA256+"\n")
+	if err := os.MkdirAll(filepath.Join(ok, ver, "package", "WebDriverAgent.xcodeproj"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if wdaReady(ok) {
+		t.Error("verified source without a build reported ready")
+	}
+	write(ok, xctestrun, "x")
+	if !wdaReady(ok) {
+		t.Error("verified source with an xctestrun reported not ready")
+	}
+}
+
 // newIOSEnv prepares the simulator, WebDriverAgent cache, demo apps and config. bundle is the app the target
 // launches; both demos are installed.
 func newIOSEnv(t *testing.T, bundle string) *iosEnv {
@@ -128,7 +179,7 @@ func newIOSEnv(t *testing.T, bundle string) *iosEnv {
 	if err := os.Symlink(wdaCache, filepath.Join(home, "cache", "wda")); err != nil {
 		t.Fatalf("symlink wda cache: %v", err)
 	}
-	if built, _ := filepath.Glob(filepath.Join(wdaCache, "*", "dd-ios")); len(built) == 0 {
+	if !wdaReady(wdaCache) {
 		start := time.Now()
 		cmd := exec.CommandContext(ctx, "go", "run", "./cmd/fahis", "doctor", "--fix", "--platform", "ios", "--device", sim)
 		cmd.Dir = repoRoot(t)
