@@ -1210,7 +1210,14 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 
 	// Mutating actions: wait until the target is one stable element, then dispatch exactly once.
 	if s.Action.Target != nil && s.Action.Target.Selector != nil {
-		if err := e.actionable(ctx, *s.Action.Target.Selector); err != nil {
+		coverOp := ""
+		switch s.Action.Op {
+		case action.OpTap:
+			coverOp = "tap"
+		case action.OpLongPress:
+			coverOp = "long-press"
+		}
+		if err := e.awaitActionable(ctx, *s.Action.Target.Selector, coverOp); err != nil {
 			if skipUnsupported(err) {
 				return sr, false
 			}
@@ -1280,6 +1287,12 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive
 // observations (Flutter moves elements about 0.5 s after navigation), bounded by defaults.actionTimeoutMs.
 func (e *executor) actionable(ctx context.Context, sel selector.Selector) error {
+	return e.awaitActionable(ctx, sel, "")
+}
+
+// awaitActionable is actionable; a non-empty coverOp (tap, long-press) also treats a target whose tap point is
+// covered by another clickable element as not stable yet, and fails PRECONDITION_FAILED if it stays covered (T328).
+func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, coverOp string) error {
 	timeout := time.Duration(e.t.Defaults.ActionTimeoutMs) * time.Millisecond
 	if timeout <= 0 {
 		timeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
@@ -1288,6 +1301,7 @@ func (e *executor) actionable(ctx context.Context, sel selector.Selector) error 
 	deadline := time.Now().Add(timeout)
 	var prev *driver.Bounds
 	var last error
+	var coverMsg string
 	for {
 		snap, err := e.observeGuarded(ctx, sel)
 		if err != nil {
@@ -1295,18 +1309,34 @@ func (e *executor) actionable(ctx context.Context, sel selector.Selector) error 
 		}
 		e.lastSnap = snap
 		idx, rerr := selector.Resolve(sel, snap.Elements)
+		coverMsg = ""
 		if rerr == nil {
 			b := snap.Elements[idx].Bounds
-			if prev != nil && *prev == b {
-				return nil
+			if coverOp != "" {
+				cx, cy := b.Center()
+				if c := action.CoveredBy(snap, idx, [2]int{cx, cy}); c >= 0 {
+					coverMsg = action.CoverSummary(snap.Elements[c])
+				}
 			}
-			prev, last = &b, nil
+			if coverMsg != "" {
+				prev, last = nil, nil
+			} else {
+				if prev != nil && *prev == b {
+					return nil
+				}
+				prev, last = &b, nil
+			}
 		} else {
 			prev, last = nil, rerr
 		}
 		if !time.Now().Before(deadline) {
 			if last != nil {
 				return last
+			}
+			if coverMsg != "" {
+				return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
+					"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
+					WithOutcome(errcode.NotStarted)
 			}
 			return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
 		}
