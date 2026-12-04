@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/negative_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp"
+    android:layoutDirection="rtl">
+    <EditText
+        android:id="@+id/email"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:inputType="textEmailAddress"
+        android:hint="البريد" />
+    <EditText
+        android:id="@+id/password"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:inputType="textPassword"
+        android:hint="كلمة المرور" />
+    <Button
+        android:id="@+id/login"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:text="دخول" />
+    <TextView
+        android:id="@+id/login_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#D00000"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/welcome"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="أهلًا بك"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/greeting"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="مَرْحَبًا" />
+    <TextView
+        android:id="@+id/total"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="المجموع ١٢" />
+    <Button
+        android:id="@+id/slow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:text="بطيء" />
+    <TextView
+        android:id="@+id/slow_done"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="انتهى"
+        android:visibility="gone" />
+    <Button
+        android:id="@+id/crash"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:text="انهيار" />
+    <FrameLayout
+        android:id="@+id/stack"
+        android:layout_width="match_parent"
+        android:layout_height="56dp">
+        <Button
+            android:id="@+id/covered"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:text="مخفي" />
+        <View
+            android:id="@+id/cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF445566"
+            android:clickable="true"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+    <Button
+        android:id="@+id/go_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:text="القائمة" />
+</LinearLayout>
+</ScrollView>

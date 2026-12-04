@@ -1,0 +1,41 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Negative seed crash (expected failure)
+expect:
+  result: failed
+  step: wait-after-crash
+  errorCode: PRECONDITION_FAILED
+steps:
+  - id: open
+    open_link:
+      url: "fahisdemo://negative"
+  - id: shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: login}
+  - id: tap-crash
+    tap:
+      target:
+        selector: {accessibilityId: crash}
+  - id: wait-after-crash
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: welcome}
+      timeoutMs: 30000
+  - id: after-wait
+    assert:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: welcome}
+finally:
+  - id: stop
+    terminate:
+      appId: $app

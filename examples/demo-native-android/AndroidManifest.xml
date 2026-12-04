@@ -40,6 +40,18 @@
         </activity>
 
         <activity
+            android:name=".NegativeActivity"
+            android:exported="true"
+            android:windowSoftInputMode="stateHidden|adjustPan">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fahisdemo" android:host="negative" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".ListActivity"
             android:exported="false" />
 

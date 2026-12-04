@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private Button openListButton;
     private Button openWebButton;
     private Button openParityButton;
+    private Button openNegativeButton;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable delayRunnable = new Runnable() {
@@ -215,6 +216,16 @@ public class MainActivity extends Activity {
         });
         root.addView(openParityButton, new LinearLayout.LayoutParams(fullWidth));
 
+        openNegativeButton = new Button(this);
+        openNegativeButton.setId(R.id.open_negative);
+        openNegativeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, NegativeActivity.class));
+            }
+        });
+        root.addView(openNegativeButton, new LinearLayout.LayoutParams(fullWidth));
+
         setContentView(root);
         renderTexts();
     }
@@ -236,6 +247,7 @@ public class MainActivity extends Activity {
         openListButton.setText(isArabic ? "فتح القائمة" : "Open list");
         openWebButton.setText(isArabic ? "فتح الويب" : "Open web");
         openParityButton.setText(isArabic ? "فتح شاشة التكافؤ" : "Open parity");
+        openNegativeButton.setText(isArabic ? "فتح شاشة السلبي" : "Open negative");
 
         if (hasError) {
             errorView.setText(isArabic ? "اسم المستخدم مطلوب" : "User name is required");
