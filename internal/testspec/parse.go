@@ -529,6 +529,7 @@ func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
 		ForwardSwipe: body.ForwardSwipe, Key: body.Key, Repeat: body.Repeat, AppID: body.AppID,
 		Predicate: body.Predicate, TimeoutMs: body.TimeoutMs, PollMs: body.PollMs, StableForMs: body.StableForMs,
 		URL: body.URL, Chars: body.Chars, Files: body.Files, Permissions: body.Permissions, ClearState: body.ClearState,
+		Until: body.Until, MaxSwipes: body.MaxSwipes,
 	}
 	secretPresent := false
 	if bn != nil {

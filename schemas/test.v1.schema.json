@@ -1075,6 +1075,26 @@
               "type": "integer",
               "minimum": 50,
               "maximum": 5000
+            },
+            "until": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "selector"
+              ],
+              "properties": {
+                "selector": {
+                  "$ref": "#/$defs/selector"
+                },
+                "fully": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "maxSwipes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
             }
           }
         },

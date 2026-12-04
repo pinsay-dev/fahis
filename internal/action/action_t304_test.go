@@ -10,6 +10,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
 
@@ -275,5 +276,65 @@ func TestConfineMediaSizeLimit(t *testing.T) {
 	f.Close()
 	if _, err := ConfineMedia(dir, []string{"big.mp4"}); errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Fatalf("got %v, want INVALID_INPUT", err)
+	}
+}
+
+func TestNormalizeSwipeUntil(t *testing.T) {
+	sel := selector.Selector{Atom: selector.Atom{AccessibilityID: "goal"}}
+	until := func() *SwipeUntil { return &SwipeUntil{Selector: sel} }
+	n := func(v int) *int { return &v }
+	f := func(v bool) *bool { return &v }
+	tests := []struct {
+		name string
+		in   Action
+		bad  bool
+	}{
+		{"until", Action{Op: OpSwipe, Direction: "up", Until: until()}, false},
+		{"until fully false, maxSwipes 50", Action{Op: OpSwipe, Direction: "up", Until: &SwipeUntil{Selector: sel, Fully: f(false)}, MaxSwipes: n(50)}, false},
+		{"maxSwipes 1", Action{Op: OpSwipe, Direction: "up", Until: until(), MaxSwipes: n(1)}, false},
+		{"maxSwipes without until", Action{Op: OpSwipe, Direction: "up", MaxSwipes: n(3)}, true},
+		{"maxSwipes 51", Action{Op: OpSwipe, Direction: "up", Until: until(), MaxSwipes: n(51)}, true},
+		{"maxSwipes 0", Action{Op: OpSwipe, Direction: "up", Until: until(), MaxSwipes: n(0)}, true},
+		{"invalid selector", Action{Op: OpSwipe, Direction: "up", Until: &SwipeUntil{}}, true},
+		{"until on tap", Action{Op: OpTap, Target: &Target{Selector: &sel}, Until: until()}, true},
+		{"maxSwipes on tap", Action{Op: OpTap, Target: &Target{Selector: &sel}, MaxSwipes: n(3)}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a := tc.in
+			err := a.Normalize()
+			if tc.bad {
+				if errcode.CodeOf(err) != errcode.InvalidInput {
+					t.Fatalf("err = %v, want INVALID_INPUT", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a.Until.Fully == nil {
+				t.Fatal("Fully not defaulted")
+			}
+			if tc.in.Until.Fully == nil && (!*a.Until.Fully || tc.in.Until.Fully != nil) {
+				t.Fatalf("Fully = %v (caller's %v), want default true and the caller's until untouched", *a.Until.Fully, tc.in.Until.Fully)
+			}
+			if tc.in.MaxSwipes == nil && *a.MaxSwipes != DefaultMaxSwipes {
+				t.Fatalf("MaxSwipes = %d, want %d", *a.MaxSwipes, DefaultMaxSwipes)
+			}
+		})
+	}
+}
+
+func TestSwipeUntilFromJSON(t *testing.T) {
+	var a Action
+	if err := json.Unmarshal([]byte(`{"op":"swipe","direction":"up","until":{"selector":{"accessibilityId":"g"}},"maxSwipes":4}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Normalize(); err != nil || *a.MaxSwipes != 4 || !*a.Until.Fully {
+		t.Fatalf("err %v, action %+v", err, a)
+	}
+	var b Action
+	if err := json.Unmarshal([]byte(`{"op":"swipe","direction":"up","until":{"selector":{"accessibilityId":"g"},"bogus":1}}`), &b); err == nil {
+		t.Fatal("unknown member of until accepted")
 	}
 }

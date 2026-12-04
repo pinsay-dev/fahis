@@ -50,6 +50,10 @@ const (
 	MinSwipeDurationMs     = 50
 	MaxSwipeDurationMs     = 5000
 
+	DefaultMaxSwipes = 10
+	MinMaxSwipes     = 1
+	MaxMaxSwipes     = 50
+
 	DefaultRepeat = 1
 	MinRepeat     = 1
 	MaxRepeat     = 20
@@ -163,6 +167,13 @@ const (
 	MaxStableForMs   = 30000
 )
 
+// SwipeUntil makes a swipe repeat until Selector is visible (YAML tests only). Fully (default true) also
+// requires the element's bounds to lie inside the viewport.
+type SwipeUntil struct {
+	Selector selector.Selector `json:"selector"`
+	Fully    *bool             `json:"fully,omitempty"`
+}
+
 // Action is a schema-1 action request (SPEC §10.1 Action).
 type Action struct {
 	Op           string     `json:"op"`
@@ -189,6 +200,9 @@ type Action struct {
 	Permissions map[string]string `json:"permissions,omitempty"`
 	ClearState  *bool             `json:"clearState,omitempty"`
 
+	Until     *SwipeUntil `json:"until,omitempty"`
+	MaxSwipes *int        `json:"maxSwipes,omitempty"`
+
 	present fieldMask // members supplied in JSON; never serialized
 }
 
@@ -199,7 +213,7 @@ var actionMembers = map[string]fieldMask{
 	"direction": fieldDirection, "forwardSwipe": fieldForwardSwipe, "key": fieldKey, "repeat": fieldRepeat,
 	"appId": fieldAppID, "predicate": fieldPredicate, "timeoutMs": fieldTimeoutMs, "pollMs": fieldPollMs,
 	"stableForMs": fieldStableForMs, "url": fieldURL, "chars": fieldChars, "files": fieldFiles,
-	"permissions": fieldPermissions, "clearState": fieldClearState,
+	"permissions": fieldPermissions, "clearState": fieldClearState, "until": fieldUntil, "maxSwipes": fieldMaxSwipes,
 }
 
 // UnmarshalJSON decodes an action strictly: null members and unknown members are INVALID_INPUT, and the set of
@@ -335,7 +349,10 @@ func (a *Action) Normalize() error {
 		return nil
 
 	case OpSwipe:
-		if err := a.rejectFields(fieldTarget | fieldDirection | fieldDistance | fieldDurationMs); err != nil {
+		if err := a.rejectFields(fieldTarget | fieldDirection | fieldDistance | fieldDurationMs | fieldUntil | fieldMaxSwipes); err != nil {
+			return err
+		}
+		if err := a.normalizeUntil(); err != nil {
 			return err
 		}
 		switch a.Direction {
@@ -505,6 +522,8 @@ const (
 	fieldFiles
 	fieldPermissions
 	fieldClearState
+	fieldUntil
+	fieldMaxSwipes
 )
 
 func (a *Action) rejectFields(allowed fieldMask) error {
@@ -534,11 +553,43 @@ func (a *Action) rejectFields(allowed fieldMask) error {
 		{fieldFiles, "files", a.Files != nil || a.present&actionMembers["files"] != 0},
 		{fieldPermissions, "permissions", a.Permissions != nil || a.present&actionMembers["permissions"] != 0},
 		{fieldClearState, "clearState", a.ClearState != nil || a.present&actionMembers["clearState"] != 0},
+		{fieldUntil, "until", a.Until != nil || a.present&actionMembers["until"] != 0},
+		{fieldMaxSwipes, "maxSwipes", a.MaxSwipes != nil || a.present&actionMembers["maxSwipes"] != 0},
 	}
 	for _, c := range checks {
 		if c.set && allowed&c.mask == 0 {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("field %q is not allowed for op %q", c.name, a.Op))
 		}
+	}
+	return nil
+}
+
+// normalizeUntil validates a swipe's until and maxSwipes and applies their defaults (Fully true, MaxSwipes 10).
+// maxSwipes is only allowed together with until.
+func (a *Action) normalizeUntil() error {
+	if a.Until == nil {
+		if a.present&fieldUntil != 0 {
+			return errcode.New(errcode.InvalidInput, "swipe until must not be empty")
+		}
+		if a.MaxSwipes != nil || a.present&fieldMaxSwipes != 0 {
+			return errcode.New(errcode.InvalidInput, "swipe maxSwipes requires until")
+		}
+		return nil
+	}
+	if err := a.Until.Selector.Validate(); err != nil {
+		return err
+	}
+	u := *a.Until
+	if u.Fully == nil {
+		f := true
+		u.Fully = &f
+	}
+	a.Until = &u
+	if a.MaxSwipes == nil {
+		n := DefaultMaxSwipes
+		a.MaxSwipes = &n
+	} else if *a.MaxSwipes < MinMaxSwipes || *a.MaxSwipes > MaxMaxSwipes {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("swipe maxSwipes must be between %d and %d", MinMaxSwipes, MaxMaxSwipes))
 	}
 	return nil
 }

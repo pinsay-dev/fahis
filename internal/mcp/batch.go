@@ -82,6 +82,9 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 	for i := range in.Actions {
 		a := &in.Actions[i]
 		a.InheritMatch(s.cfg.Config.MatchProfile())
+		if a.Op == action.OpSwipe && (a.Until != nil || a.MaxSwipes != nil) {
+			return i, failure(errcode.InvalidInput, "swipe.until is only available in YAML tests")
+		}
 		if err := a.Normalize(); err != nil {
 			return i, err
 		}

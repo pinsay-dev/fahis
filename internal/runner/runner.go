@@ -1085,6 +1085,21 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		return sr, counted
 	}
 
+	if s.Action.Op == action.OpSwipe && s.Action.Until != nil {
+		r, err := e.swipeUntil(ctx, s)
+		sr.Iterations, sr.Outcome, sr.Message = r.Iterations, r.Outcome, r.Message
+		if err != nil {
+			if skipUnsupported(err) {
+				return sr, false
+			}
+			outcome := r.Outcome
+			failStep(err, outcome)
+			return sr, false
+		}
+		sr.Status = StepPassed
+		return sr, false
+	}
+
 	// Mutating actions: wait until the target is one stable element, then dispatch exactly once.
 	if s.Action.Target != nil && s.Action.Target.Selector != nil {
 		if err := e.actionable(ctx, *s.Action.Target.Selector); err != nil {

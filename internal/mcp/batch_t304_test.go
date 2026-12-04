@@ -1,8 +1,12 @@
 package mcp
 
 import (
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,5 +62,32 @@ func TestReadOnlyRejectsNewOps(t *testing.T) {
 		{"op": "add_media", "files": []string{"a.png"}},
 	} {
 		h.mustFail(h.call("execute_batch", batchArgs(id, "r-"+a["op"].(string), assertWelcome(), a)), "POLICY_DENIED")
+	}
+}
+
+func TestBatchSwipeUntilIsYAMLOnly(t *testing.T) {
+	h := newHarness(t, formScene(), nil)
+	id, _ := h.start(nil)
+	for name, a := range map[string]map[string]any{
+		"until":     {"op": "swipe", "direction": "up", "until": map[string]any{"selector": map[string]any{"accessibilityId": "x"}}},
+		"maxSwipes": {"op": "swipe", "direction": "up", "maxSwipes": 3},
+	} {
+		e := h.mustFail(h.call("execute_batch", batchArgs(id, "su-"+name, a)), "INVALID_INPUT")
+		_ = e
+		if n := h.op.last().executeCount(); n != 0 {
+			t.Fatalf("dispatched %d", n)
+		}
+	}
+}
+
+// The wire schema already refuses until; validateBatch still refuses it by name for any decode path that skips it.
+func TestValidateBatchNamesSwipeUntil(t *testing.T) {
+	h := newHarness(t, formScene(), nil)
+	n := 3
+	in := &batchInput{Actions: []action.Action{{Op: action.OpSwipe, Direction: "up", MaxSwipes: &n,
+		Until: &action.SwipeUntil{Selector: selector.Selector{Atom: selector.Atom{AccessibilityID: "x"}}}}}}
+	idx, err := h.srv.validateBatch(in)
+	if idx != 0 || errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "swipe.until is only available in YAML tests") {
+		t.Fatalf("index %d, err %v", idx, err)
 	}
 }

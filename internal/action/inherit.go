@@ -14,6 +14,9 @@ func (a *Action) InheritMatch(p arabic.Profile) {
 	if a.Target != nil && a.Target.Selector != nil {
 		sels = append(sels, a.Target.Selector)
 	}
+	if a.Until != nil {
+		sels = append(sels, &a.Until.Selector)
+	}
 	if a.Predicate != nil {
 		sels = append(sels, &a.Predicate.Selector)
 		if a.Predicate.Other != nil {

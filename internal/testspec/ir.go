@@ -251,27 +251,29 @@ type flowParamV1 struct {
 
 // bodyV1 is an action body: the action.Action members minus op and secretEnv, plus secret.
 type bodyV1 struct {
-	Target       *action.Target    `json:"target"`
-	Text         *string           `json:"text"`
-	Secret       string            `json:"secret"`
-	Replace      *bool             `json:"replace"`
-	InputMode    string            `json:"inputMode"`
-	DurationMs   *int              `json:"durationMs"`
-	Distance     *float64          `json:"distance"`
-	Direction    string            `json:"direction"`
-	ForwardSwipe string            `json:"forwardSwipe"`
-	Key          string            `json:"key"`
-	Repeat       *int              `json:"repeat"`
-	AppID        string            `json:"appId"`
-	Predicate    *action.Predicate `json:"predicate"`
-	TimeoutMs    *int              `json:"timeoutMs"`
-	PollMs       *int              `json:"pollMs"`
-	StableForMs  *int              `json:"stableForMs"`
-	URL          string            `json:"url"`
-	Chars        *int              `json:"chars"`
-	Files        []string          `json:"files"`
-	Permissions  map[string]string `json:"permissions"`
-	ClearState   *bool             `json:"clearState"`
+	Target       *action.Target     `json:"target"`
+	Text         *string            `json:"text"`
+	Secret       string             `json:"secret"`
+	Replace      *bool              `json:"replace"`
+	InputMode    string             `json:"inputMode"`
+	DurationMs   *int               `json:"durationMs"`
+	Distance     *float64           `json:"distance"`
+	Direction    string             `json:"direction"`
+	ForwardSwipe string             `json:"forwardSwipe"`
+	Key          string             `json:"key"`
+	Repeat       *int               `json:"repeat"`
+	AppID        string             `json:"appId"`
+	Predicate    *action.Predicate  `json:"predicate"`
+	TimeoutMs    *int               `json:"timeoutMs"`
+	PollMs       *int               `json:"pollMs"`
+	StableForMs  *int               `json:"stableForMs"`
+	URL          string             `json:"url"`
+	Chars        *int               `json:"chars"`
+	Files        []string           `json:"files"`
+	Permissions  map[string]string  `json:"permissions"`
+	ClearState   *bool              `json:"clearState"`
+	Until        *action.SwipeUntil `json:"until"`
+	MaxSwipes    *int               `json:"maxSwipes"`
 }
 
 // actions lists the step's action bodies, set or not, in a fixed order.

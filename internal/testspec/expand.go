@@ -505,6 +505,9 @@ func selectorsOf(a *action.Action) []*selector.Selector {
 	if a.Target != nil && a.Target.Selector != nil {
 		out = append(out, a.Target.Selector)
 	}
+	if a.Until != nil {
+		out = append(out, &a.Until.Selector)
+	}
 	if a.Predicate != nil {
 		out = append(out, &a.Predicate.Selector)
 		if a.Predicate.Other != nil {
@@ -535,6 +538,11 @@ func cloneAction(a action.Action) action.Action {
 	if a.Text != nil {
 		v := *a.Text
 		a.Text = &v
+	}
+	if a.Until != nil {
+		u := *a.Until
+		u.Selector = *cloneSelector(&u.Selector)
+		a.Until = &u
 	}
 	if a.Predicate != nil {
 		p := *a.Predicate
