@@ -753,6 +753,10 @@ func TestPhase1(t *testing.T) {
 		if err != nil {
 			t.Fatalf("observe after delay_start: %v", err)
 		}
+		// The demo starts in Arabic; either language's words count.
+		isWaiting := func(s string) bool { return s == "Waiting" || s == "انتظار" }
+		isReady := func(s string) bool { return s == "Ready" || s == "جاهز" }
+
 		// The label always has text while the app's timer runs (the demo shows "Waiting"), so it is always in the
 		// capture and its own text changes: no assumption about how the platform lays out an empty TextView.
 		delayedIdx, derr := selector.Resolve(delayed, snap.Elements)
@@ -760,8 +764,8 @@ func TestPhase1(t *testing.T) {
 		if derr != nil || lerr != nil {
 			t.Fatalf("resolve delayed/lang_toggle: %v / %v", derr, lerr)
 		}
-		if e := snap.Elements[delayedIdx]; e.Text != "Waiting" && e.Name != "Waiting" {
-			t.Fatalf("delayed label after delay_start: text %q, name %q, want \"Waiting\"", e.Text, e.Name)
+		if e := snap.Elements[delayedIdx]; !isWaiting(e.Text) && !isWaiting(e.Name) {
+			t.Fatalf("delayed label after delay_start: text %q, name %q, want Waiting or انتظار", e.Text, e.Name)
 		}
 		moved := snap.Elements[delayedIdx].Ref
 		t.Logf("capture 2: delayed ref=%s", moved)
@@ -778,11 +782,11 @@ func TestPhase1(t *testing.T) {
 				t.Fatalf("observe while waiting for the delayed label: %v", err)
 			}
 			if ci, err := selector.Resolve(delayed, cur.Elements); err == nil {
-				ready = cur.Elements[ci].Text == "Ready" || cur.Elements[ci].Name == "Ready"
+				ready = isReady(cur.Elements[ci].Text) || isReady(cur.Elements[ci].Name)
 			}
 		}
 		if !ready {
-			t.Fatalf("the delayed label never read Ready within 24 observations")
+			t.Fatalf("the delayed label never read Ready or جاهز within 24 observations")
 		}
 
 		execBefore := h.driver.execs.Load()
