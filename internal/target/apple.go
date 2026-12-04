@@ -122,7 +122,7 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 		run = a.Run
 	}
 	sim := apple.Simctl{Run: run}
-	dev, err := findSimulator(ctx, sim, t.Device)
+	dev, err := ResolveSimulator(ctx, sim, t.Device, true)
 	if err != nil {
 		return nil, err
 	}
@@ -255,8 +255,9 @@ func (a Apple) Open(ctx context.Context, o Options) (*Opened, error) {
 	}, nil
 }
 
-// findSimulator resolves device (a UDID first, else a simulator name) against simctl and applies D3.2's checks.
-func findSimulator(ctx context.Context, sim apple.Simctl, device string) (apple.SimDevice, error) {
+// ResolveSimulator finds an ios simulator by UDID or exact name and applies the opener's rules (available,
+// named fahis-*, platform ios); booted is required only when requireBooted. Errors as PLAN D3.2.
+func ResolveSimulator(ctx context.Context, sim apple.Simctl, device string, requireBooted bool) (apple.SimDevice, error) {
 	devs, err := sim.Devices(ctx)
 	if err != nil {
 		return apple.SimDevice{}, err
@@ -286,7 +287,7 @@ func findSimulator(ctx context.Context, sim apple.Simctl, device string) (apple.
 		return dev, errcode.New(errcode.PolicyDenied, "Fahis drives only simulators named fahis-*; create one with `fahis device start --platform ios`")
 	case dev.Platform != driver.IOS:
 		return dev, errcode.New(errcode.InvalidInput, fmt.Sprintf("simulator %q is %s, not ios", dev.Name, dev.Platform))
-	case dev.State != "Booted":
+	case requireBooted && dev.State != "Booted":
 		return dev, errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("simulator %s is not booted; start it with `fahis device start --platform ios` or `xcrun simctl boot %s`", dev.Name, dev.UDID))
 	}
 	return dev, nil

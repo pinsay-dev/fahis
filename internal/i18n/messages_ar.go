@@ -147,4 +147,7 @@ var ar = map[string]string{
 	"doctor.fix.prompt.proceed":       "هل تتابع؟ [y/N] ",
 	"doctor.fix.prompt.license":       "اكتب yes لقبول الترخيص %s (sha256 %s): ",
 	"doctor.fix.nothing":              "لا شيء تلقائي لـ %s",
+	"doctor.fix.apple.source":         "مصدر WebDriverAgent %s: %s",
+	"doctor.fix.apple.build":          "جارٍ بناء WebDriverAgent لـ %s (%s)؛ البناء الأول يستغرق بضع دقائق",
+	"doctor.fix.apple.ready":          "WebDriverAgent جاهز لمحاكيات iOS (%s)",
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/redact"
@@ -43,10 +44,11 @@ type jsonErrorDetail struct {
 }
 
 type deps struct {
-	getenv func(string) string
-	runner android.Runner
-	goos   string
-	opener fahistarget.Opener // nil: the default opener (tests inject another)
+	getenv      func(string) string
+	runner      android.Runner
+	appleRunner apple.Runner // nil in production: prepareApple uses apple.ExecRunner (tests inject a fake)
+	goos        string
+	opener      fahistarget.Opener // nil: the default opener (tests inject another)
 }
 
 func defaultDeps() deps {

@@ -147,4 +147,7 @@ var en = map[string]string{
 	"doctor.fix.prompt.proceed":       "Proceed? [y/N] ",
 	"doctor.fix.prompt.license":       "Type yes to accept licence %s (sha256 %s): ",
 	"doctor.fix.nothing":              "nothing automatic for %s",
+	"doctor.fix.apple.source":         "WebDriverAgent %s source: %s",
+	"doctor.fix.apple.build":          "Building WebDriverAgent for %s (%s); the first build takes a few minutes",
+	"doctor.fix.apple.ready":          "WebDriverAgent is ready for iOS simulators (%s)",
 }

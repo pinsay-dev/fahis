@@ -304,13 +304,13 @@ func TestDoctorFixFlagErrors(t *testing.T) {
 		{[]string{"doctor", "--fix", "--offline"}, errcode.ExitPrerequisite},
 		{[]string{"doctor", "--fix", "--offline", "--accept-license", "android-sdk-license=abc"}, 2},
 		{[]string{"doctor", "--yes"}, 2},
-		{[]string{"doctor", "--fix", "--offline", "--platform", "ios"}, 0},
+		{[]string{"doctor", "--fix", "--offline", "--platform", "tvos"}, 0},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Execute(context.Background(), tc.args, &stdout, &stderr); code != tc.want && !(tc.want == 0 && code == errcode.ExitPrerequisite) {
 			t.Errorf("%v: exit = %d, want %d; stderr=%s", tc.args, code, tc.want, stderr.String())
 		}
-		if tc.want == 0 && !strings.Contains(stdout.String(), "ios") {
+		if tc.want == 0 && !strings.Contains(stdout.String(), "tvos") {
 			t.Errorf("%v: stdout lacks the nothing-automatic line: %s", tc.args, stdout.String())
 		}
 	}
