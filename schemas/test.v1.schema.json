@@ -1376,7 +1376,8 @@
                 "oneOf": [
                   {
                     "type": "string",
-                    "maxLength": 4096
+                    "maxLength": 4096,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]*$"
                   },
                   {
                     "type": "integer"

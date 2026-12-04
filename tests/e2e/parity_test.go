@@ -18,6 +18,7 @@ import (
 	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
 	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/reporter"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/target"
 	"github.com/pinsay-dev/fahis/internal/testsupport/avdguard"
@@ -126,7 +127,7 @@ func TestParityAndroid(t *testing.T) {
 	cfg.AllowedApps = []string{nativeDemoPkg}
 	cfg.AllowedSecretEnv = []string{"FAHIS_E2E_LAUNCH_TOKEN"}
 
-	run := func(t *testing.T, file string) runner.TestResult {
+	runRes := func(t *testing.T, file string) *runner.RunResult {
 		t.Helper()
 		if _, err := adb.Shell(ctx, serial, "am", "force-stop", nativeDemoPkg); err != nil {
 			t.Fatalf("force-stop: %v", err)
@@ -141,7 +142,11 @@ func TestParityAndroid(t *testing.T) {
 		if len(res.Tests) != 1 {
 			t.Fatalf("run %s: %d tests", file, len(res.Tests))
 		}
-		return res.Tests[0]
+		return res
+	}
+	run := func(t *testing.T, file string) runner.TestResult {
+		t.Helper()
+		return runRes(t, file).Tests[0]
 	}
 	mustPass := func(t *testing.T, file string) runner.TestResult {
 		t.Helper()
@@ -186,14 +191,30 @@ func TestParityAndroid(t *testing.T) {
 	t.Run("launch-arguments", func(t *testing.T) {
 		const token = "s3cr3t-launch-T424"
 		t.Setenv("FAHIS_E2E_LAUNCH_TOKEN", token)
-		mustPass(t, "launch-args.fahis.yaml")
-		err := filepath.WalkDir(project, func(path string, d os.DirEntry, err error) error {
+		res := runRes(t, "launch-args.fahis.yaml")
+		if tr := res.Tests[0]; tr.Result != runner.Passed {
+			t.Fatalf("launch-args.fahis.yaml: result %s, want passed\n%s", tr.Result, parityDump(tr))
+		}
+		dir := filepath.Join(project, "runs", res.RunID)
+		written, err := reporter.Write(dir, res, []string{"json"}, reporter.RenderOptions{LoadArtifact: reporter.RunDirLoader(dir)})
+		if err != nil {
+			t.Fatalf("write reports: %v", err)
+		}
+		if len(written) == 0 || filepath.Base(written[0]) != "run.json" {
+			t.Fatalf("reports written = %v, want run.json first", written)
+		}
+		scanned, sawRunJSON := 0, false
+		err = filepath.WalkDir(project, func(path string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
 			}
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return err
+			}
+			scanned++
+			if path == written[0] {
+				sawRunJSON = true
 			}
 			if strings.Contains(string(data), token) {
 				t.Errorf("%s holds the secret launch argument", path)
@@ -202,6 +223,9 @@ func TestParityAndroid(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if !sawRunJSON {
+			t.Fatalf("the scan of %d files did not read %s", scanned, written[0])
 		}
 	})
 

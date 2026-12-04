@@ -78,3 +78,22 @@ func TestLaunchArgumentsRefused(t *testing.T) {
 		t.Fatalf("undeclared variable: %v", err)
 	}
 }
+
+func TestLaunchArgumentsYAMLNumbers(t *testing.T) {
+	for _, lit := range []string{"1.0", "1e3", "1.0000000000000001"} {
+		_, err := Parse(launchArgsDoc("    launch: {appId: $app, arguments: {n: "+lit+"}}\n"), "m")
+		if err == nil || !strings.Contains(err.Error(), "numbers must be integers") {
+			t.Fatalf("%s: err = %v", lit, err)
+		}
+	}
+	_, err := Parse(launchArgsDoc("    launch: {appId: $app, arguments: {n: 9223372036854775808}}\n"), "m")
+	if err == nil || strings.Contains(err.Error(), "9223372036854775808") {
+		t.Fatalf("overflow: err = %v", err)
+	}
+	if _, err := Parse(launchArgsDoc("    launch: {appId: $app, arguments: {n: 42}}\n"), "m"); err != nil {
+		t.Fatalf("42: %v", err)
+	}
+	if _, err := Parse(launchArgsDoc("    swipe: {direction: up, distance: 0.5}\n"), "m"); err != nil {
+		t.Fatalf("swipe distance: %v", err)
+	}
+}

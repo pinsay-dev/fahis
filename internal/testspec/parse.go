@@ -608,6 +608,9 @@ func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
 	if body.Arguments != nil {
 		a.Arguments = make(map[string]action.LaunchArg, len(body.Arguments))
 		for k, v := range body.Arguments {
+			if vn := mapValue(mapValue(bn, "arguments"), k); vn != nil && vn.Kind == yaml.ScalarNode && vn.ShortTag() == "!!float" {
+				return Step{}, fail("step %q: launch argument %q: numbers must be integers (no fraction or exponent)", s.ID, k)
+			}
 			if v.Secret == "" {
 				a.Arguments[k] = v.Value
 				continue

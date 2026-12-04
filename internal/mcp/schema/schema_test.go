@@ -510,3 +510,25 @@ func TestPredicateMatrixAgreesWithNormalize(t *testing.T) {
 		}
 	}
 }
+
+func TestLaunchArgumentStringsRefuseControlCharacters(t *testing.T) {
+	s := defValidator(t, "Action")
+	launch := func(v string) string {
+		return `{"op":"launch","appId":"com.example.app","arguments":{"k":` + v + `}}`
+	}
+	for _, c := range []struct {
+		v  string
+		ok bool
+	}{
+		{`"مرحبا"`, true},
+		{`"a b"`, true},
+		{`"a\nb"`, false},
+		{`"a\u0000b"`, false},
+		{`"a\u001fb"`, false},
+		{`"a\u007fb"`, false},
+	} {
+		if got := schemaValid(t, s, launch(c.v)); got != c.ok {
+			t.Errorf("argument %s: valid = %v, want %v", c.v, got, c.ok)
+		}
+	}
+}
