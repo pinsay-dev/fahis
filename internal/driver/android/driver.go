@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -158,41 +159,287 @@ func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err er
 }
 
 // CurrentFocus reads the focused window of serial: its package and "<pkg>/<activity>" (both empty when none).
+//
+// A focused child window has no "<pkg>/" in its title (e.g. "PopupWindow:761eba4": the spell-check suggestions
+// popup a tap on a focused text field opens). Its package is then the app it provably belongs to (childWindowOwner),
+// else its title as before (which no allowedApps entry matches). window stays the popup's own title either way, so a
+// popup opening or closing between observe and act is still a window change.
 func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
 	if !adb.hasWire() { // fake or custom runner: exactly the calls it always saw
 		return currentFocusLegacy(ctx, adb, serial)
 	}
-	// grep exits 1 on no match; "; true" turns that into empty output.
-	out, err := adb.FastShell(ctx, serial, "dumpsys window windows | grep -F mCurrentFocus=; true")
-	if err != nil {
-		return "", "", err
+	read := func(cmd string) func() (string, error) {
+		return func() (string, error) {
+			out, err := adb.FastShell(ctx, serial, cmd)
+			return string(out), err
+		}
 	}
-	if appID, window = parseCurrentFocus(string(out)); window != "" {
-		return appID, window, nil
-	}
-	// API 37 prints mCurrentFocus only in the displays section, not in "windows".
-	out, err = adb.FastShell(ctx, serial, "dumpsys window displays | grep -F mCurrentFocus=; true")
-	if err != nil {
-		return "", "", err
-	}
-	appID, window = parseCurrentFocus(string(out))
-	return appID, window, nil
+	// grep exits 1 on no match; "; true" turns that into empty output. The window list keeps only the entry headers,
+	// owners and parents (the rest of it is large and unused).
+	return resolveFocus(
+		read("dumpsys window windows | grep -F mCurrentFocus=; true"),
+		read("dumpsys window displays | grep -F mCurrentFocus=; true"),
+		read("dumpsys window windows | grep -F -e 'Window #' -e mOwnerUid= -e mParentWindow=; true"),
+	)
 }
 
 func currentFocusLegacy(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
-	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	windows := ""
+	return resolveFocus(
+		func() (string, error) {
+			out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+			windows = string(out)
+			return windows, err
+		},
+		func() (string, error) {
+			out, err := adb.Shell(ctx, serial, "dumpsys", "window", "displays")
+			return string(out), err
+		},
+		func() (string, error) { return windows, nil },
+	)
+}
+
+// resolveFocus reads the focus line from the windows section, else from the displays section (API 34 and 37 print
+// it only there). A child-window focus (strict reference, no "/") is attributed only when every focus line of both
+// sections names that same window: titles are printed unescaped, so a title can carry a line that looks like a focus
+// line; when the sections disagree the displays section's focus is reported, unattributed.
+func resolveFocus(focusWindows, focusDisplays, windowList func() (string, error)) (appID, window string, err error) {
+	w, err := focusWindows()
 	if err != nil {
 		return "", "", err
 	}
-	if appID, window = parseCurrentFocus(string(out)); window != "" {
+	line := focusLine(w)
+	d, haveD := "", false
+	if _, t := parseFocusRef(line); t == "" {
+		if d, err = focusDisplays(); err != nil {
+			return "", "", err
+		}
+		haveD = true
+		line = focusLine(d)
+	}
+	_, title := parseFocusRef(line)
+	token, strictTitle, ok := strictFocusRef(line)
+	if !ok || strictTitle != title || strings.Contains(title, "/") {
+		appID, window = focusApp(title)
 		return appID, window, nil
 	}
-	out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays")
+	if !haveD {
+		if d, err = focusDisplays(); err != nil {
+			return "", "", err
+		}
+	}
+	if !focusLinesAgree(w, d, token, title) {
+		// Report what the displays section's first focus line says ("mCurrentFocus=null": no focus).
+		for _, raw := range strings.Split(d, "\n") {
+			if line := strings.TrimSpace(raw); strings.Contains(line, "mCurrentFocus=") {
+				_, title = parseFocusRef(line)
+				break
+			}
+		}
+		appID, window = focusApp(title)
+		return appID, window, nil
+	}
+	list, err := windowList()
 	if err != nil {
 		return "", "", err
 	}
-	appID, window = parseCurrentFocus(string(out))
-	return appID, window, nil
+	if pkg := childWindowOwner(list, token, title); pkg != "" {
+		return pkg, title, nil
+	}
+	return title, title, nil
+}
+
+// focusLinesAgree reports whether the displays output has a focus line and every line of both outputs that holds
+// "mCurrentFocus=" (a "mCurrentFocus=null" too, of any display) is exactly the reference (token, title). The real
+// focus line of each display is among them, so the real focus is that window. On a device with a second display that
+// has another focus (or none) this is false and the popup is not attributed (refused as before T340): telling which
+// display's line is the real one would again rest on text that window titles can imitate (display headers, the top
+// focused display id), so the rule stays the single, strict one.
+func focusLinesAgree(windows, displays, token, title string) bool {
+	inDisplays := 0
+	for i, out := range []string{windows, displays} {
+		for _, raw := range strings.Split(out, "\n") {
+			line := strings.TrimSpace(raw)
+			if !strings.Contains(line, "mCurrentFocus=") {
+				continue
+			}
+			tok, t, ok := strictFocusRef(line)
+			if !ok || tok != token || t != title {
+				return false
+			}
+			if i == 1 {
+				inDisplays++
+			}
+		}
+	}
+	return inDisplays > 0
+}
+
+// focusApp splits a focused window title "<pkg>/<activity>" into its package and the title; a title without "/"
+// is its own app id (which no allowedApps entry matches).
+func focusApp(title string) (appID, window string) {
+	if pkg, _, ok := strings.Cut(title, "/"); ok {
+		return pkg, title
+	}
+	return title, title
+}
+
+// childWindowOwner returns the package of the app the focused child window (token, title) belongs to, or "" when
+// that is not proven. windows is "dumpsys window windows" output (whole, or only its "Window #", mOwnerUid= and
+// mParentWindow= lines). The window manager prints mParentWindow only for a child window (a PopupWindow, a panel), and
+// a child can be attached only by the client that holds its parent window. So the child is app P's when its parent
+// is a "P/<activity>" window in the list, and the child declares package=P and runs under the parent's uid. An
+// overlay, a system window, a dialog of another app, or a child naming another package or uid gets "": the
+// foreground policy keeps refusing it.
+//
+// Window titles are chosen by apps and printed as they are, so a title may hold line breaks and text that looks like
+// dumpsys lines. The window manager numbers its entries "Window #0", "Window #1", … in order, so a line that only looks
+// like an entry breaks that sequence: then nothing is attributed. The focused, child and parent references must be
+// exactly "Window{<hex> u<n> <title>}" with a plain title (plainWindowTitle; the parent "P/<class>"), a token listed
+// twice proves nothing, the child entry needs exactly one owner line and one mParentWindow line, the parent exactly
+// one owner line, and an owner line exactly one mOwnerUid and one package field.
+func childWindowOwner(windows, token, title string) string {
+	if !plainWindowTitle(title) {
+		return ""
+	}
+	type win struct {
+		title, uid, pkg          string
+		parentToken, parentTitle string
+		owners, parents, seen    int
+		bad                      bool
+	}
+	list := map[string]*win{}
+	var cur *win
+	next := 0 // the number the next "Window #" entry must have
+	for _, raw := range strings.Split(windows, "\n") {
+		line := strings.TrimSpace(raw)
+		switch {
+		case strings.HasPrefix(line, "Window #"):
+			num, ref, _ := strings.Cut(strings.TrimPrefix(line, "Window #"), " ")
+			if num != strconv.Itoa(next) {
+				return "" // not the window manager's numbering: some title holds entry-like lines
+			}
+			next++
+			cur = nil
+			tok, t, rest, ok := parseStrictWindowRef(ref)
+			if !ok || rest != ":" {
+				continue // a title with spaces or odd characters: never a child or parent here
+			}
+			if w := list[tok]; w != nil {
+				w.seen++ // listed twice: neither entry counts
+				continue
+			}
+			cur = &win{title: t, seen: 1}
+			list[tok] = cur
+		case cur == nil:
+		case strings.HasPrefix(line, "mOwnerUid="):
+			cur.owners++
+			uids, pkgs := 0, 0
+			for i, f := range strings.Fields(line) {
+				if v, ok := strings.CutPrefix(f, "mOwnerUid="); ok {
+					uids++
+					if i != 0 {
+						cur.bad = true
+					}
+					cur.uid = v
+				} else if v, ok := strings.CutPrefix(f, "package="); ok {
+					pkgs++
+					cur.pkg = v
+				}
+			}
+			if uids != 1 || pkgs != 1 {
+				cur.bad = true
+			}
+		case strings.HasPrefix(line, "mParentWindow="):
+			cur.parents++
+			tok, t, rest, ok := parseStrictWindowRef(strings.TrimPrefix(line, "mParentWindow="))
+			if !ok || (rest != "" && !strings.HasPrefix(rest, " ")) {
+				cur.bad = true
+				continue
+			}
+			cur.parentToken, cur.parentTitle = tok, t
+		}
+	}
+	child := list[token]
+	if child == nil || child.bad || child.seen != 1 || child.title != title || child.owners != 1 || child.parents != 1 ||
+		child.parentToken == "" {
+		return ""
+	}
+	parent := list[child.parentToken]
+	if parent == nil || parent.bad || parent.seen != 1 || parent.title != child.parentTitle || parent.owners != 1 {
+		return ""
+	}
+	pkg, class, ok := strings.Cut(parent.title, "/")
+	if !ok || !packageNameRE.MatchString(pkg) || !plainWindowTitle(class) || child.pkg != pkg || parent.pkg != pkg ||
+		child.uid == "" || child.uid != parent.uid {
+		return ""
+	}
+	return pkg
+}
+
+// parseStrictWindowRef reads "Window{<hex token> u<digits> <title>}" at the start of s, exactly three fields, and
+// returns what follows the closing brace.
+func parseStrictWindowRef(s string) (token, title, rest string, ok bool) {
+	body, found := strings.CutPrefix(s, "Window{")
+	if !found {
+		return "", "", "", false
+	}
+	end := strings.IndexByte(body, '}')
+	if end < 0 {
+		return "", "", "", false
+	}
+	f := strings.Split(body[:end], " ")
+	if len(f) != 3 || !hexTokenRE.MatchString(f[0]) || !userRE.MatchString(f[1]) || f[2] == "" {
+		return "", "", "", false
+	}
+	return f[0], f[2], body[end+1:], true
+}
+
+var (
+	hexTokenRE = regexp.MustCompile(`^[0-9a-f]+$`)
+	userRE     = regexp.MustCompile(`^u[0-9]+$`)
+)
+
+// focusLine returns the first "mCurrentFocus=Window{" line of output, trimmed ("" when none; "mCurrentFocus=null"
+// lines are skipped as parseCurrentFocus always did).
+func focusLine(output string) string {
+	for _, raw := range strings.Split(output, "\n") {
+		if line := strings.TrimSpace(raw); strings.Contains(line, "mCurrentFocus=Window{") {
+			return line
+		}
+	}
+	return ""
+}
+
+// strictFocusRef parses a focus line that is exactly "mCurrentFocus=Window{<hex> u<n> <title>}".
+func strictFocusRef(line string) (token, title string, ok bool) {
+	ref, found := strings.CutPrefix(line, "mCurrentFocus=")
+	if !found { // the line holds more than the focus reference
+		return "", "", false
+	}
+	token, title, rest, ok := parseStrictWindowRef(ref)
+	if !ok || rest != "" {
+		return "", "", false
+	}
+	return token, title, true
+}
+
+// packageNameRE is an Android application id: two or more dot-separated segments, each a letter then letters,
+// digits or underscores.
+var packageNameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+
+// plainWindowTitle reports whether a focused window title is one token of letters, digits and "._:$-" (as
+// "PopupWindow:761eba4"): no spaces, line breaks, braces or slashes.
+func plainWindowTitle(t string) bool {
+	if t == "" {
+		return false
+	}
+	for _, r := range t {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._:$-", r)) {
+			return false
+		}
+	}
+	return true
 }
 
 // deviceLocale reads persist.sys.locale, else ro.product.locale, once per Driver.
@@ -233,28 +480,53 @@ func (d *Driver) clearLocale() {
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
 // "mCurrentFocus=Window{... u0 <pkg>/<activity>}" in dumpsys window output.
 func parseCurrentFocus(output string) (appID, window string) {
+	_, title := parseFocusRef(output)
+	return focusApp(title)
+}
+
+// parseFocusRef returns the token and title of the first "mCurrentFocus=Window{<token> u0 <title>}" in output.
+func parseFocusRef(output string) (token, title string) {
 	for _, rawLine := range strings.Split(output, "\n") {
 		line := strings.TrimSpace(rawLine)
 		idx := strings.Index(line, "mCurrentFocus=Window{")
 		if idx < 0 {
 			continue
 		}
-		rest := line[idx+len("mCurrentFocus=Window{"):]
-		end := strings.IndexByte(rest, '}')
-		if end < 0 {
-			continue
+		if tok, t, ok := parseWindowRef(line[idx+len("mCurrentFocus="):]); ok {
+			return tok, t
 		}
-		fields := strings.Fields(rest[:end])
-		if len(fields) == 0 {
-			continue
-		}
-		win := fields[len(fields)-1]
-		if pkg, _, ok := strings.Cut(win, "/"); ok {
-			return pkg, win
-		}
-		return win, win
 	}
 	return "", ""
+}
+
+// parseWindowRef reads "Window{<token> u<n> <title>}" at the start of s (one line) as dumpsys prints a WindowState
+// ("Window{" + token + " u" + user + " " + title + "}"): the title is the exact text after "<token> u<n> " up to the
+// line's last closing brace, spaces and braces kept (titles are app-chosen). Without a user field the title is the
+// text after the token; a lone field is both.
+func parseWindowRef(s string) (token, title string, ok bool) {
+	rest, found := strings.CutPrefix(s, "Window{")
+	if !found {
+		return "", "", false
+	}
+	end := strings.LastIndexByte(rest, '}')
+	if end < 0 {
+		return "", "", false
+	}
+	body := rest[:end]
+	token, after, sep := strings.Cut(body, " ")
+	if token == "" {
+		return "", "", false
+	}
+	if !sep {
+		return token, token, true
+	}
+	if user, t, ok := strings.Cut(after, " "); ok && userRE.MatchString(user) {
+		after = t
+	}
+	if after == "" {
+		return "", "", false
+	}
+	return token, after, true
 }
 
 // Execute dispatches a resolved action after checking for foreground window drift.

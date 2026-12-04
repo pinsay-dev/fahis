@@ -1,0 +1,46 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+setup:
+  reset: none
+  launch: false
+name: Spell-check popup on a focused field is the app's own window
+# A tap on a focused field with spell-flagged words opens Android's suggestions popup, a focusable child window
+# ("PopupWindow:<hash>") of the activity. It belongs to the app under test: the next step runs (Fahis <= 0.1.2 refused
+# it with POLICY_DENIED: foreground app "PopupWindow:…").
+steps:
+  - id: link
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params: {query: "a=1"}
+  - id: fill-1
+    fill: {target: {selector: {accessibilityId: field}}, text: "مرحبا بالعالم"}
+  - id: erase-3
+    erase_text: {target: {selector: {accessibilityId: field}}, chars: 3}
+  - id: erase-7
+    erase_text: {target: {selector: {accessibilityId: field}}, chars: 7}
+  - id: fill-2
+    fill: {target: {selector: {accessibilityId: field}}, text: "مرحبا بالعالم"}
+  - id: tap-focused-field
+    tap: {target: {selector: {accessibilityId: field}}}
+  - id: suggestions-open
+    wait:
+      predicate:
+        kind: visible
+        selector: {text: {regex: "(?i)add to dictionary"}}
+      timeoutMs: 5000
+  - id: close-suggestions
+    press_key: {key: back}
+  - id: suggestions-closed
+    wait:
+      predicate:
+        kind: absent
+        selector: {text: {regex: "(?i)add to dictionary"}}
+      timeoutMs: 5000
+  - id: fill-after
+    fill: {target: {selector: {accessibilityId: field}}, text: "hello"}
+  - id: field-hello
+    assert:
+      predicate: {kind: text, selector: {accessibilityId: field}, expected: "hello"}
