@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
-	"runtime"
 	"slices"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -71,8 +70,6 @@ func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 		// nothing to black out: the device's PNG as it is, no decode
 		return img, nil
 	}
-	// the failure path runs once per failed test: free the run's garbage so the decode reuses that memory
-	runtime.GC()
 	src, err := png.Decode(bytes.NewReader(img))
 	if err != nil {
 		return nil, ErrMasking
