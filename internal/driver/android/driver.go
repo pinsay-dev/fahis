@@ -51,7 +51,7 @@ type Driver struct {
 	sdk   int // ro.build.version.sdk, read once; 0 until then
 
 	idleMu  sync.Mutex
-	idleMs  int  // the waitForIdleTimeout this driver last set on the UIA2 server successfully; meaningful only when idleSet
+	idleMs  int  // the waitForIdleTimeout the UIA2 server runs at, -1 = unknown (a set failed, it may or may not have been applied); meaningful only when idleSet
 	idleSet bool // false in a fresh Driver: the server is assumed to run at UIA2DefaultIdleTimeoutMs
 }
 
@@ -164,7 +164,8 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 // ensureIdleTimeout sets UIA2's waitForIdleTimeout to 0 when noIdle and to UIA2DefaultIdleTimeoutMs otherwise,
 // calling the server only when the wanted value differs from the last one set successfully (a fresh Driver
 // assumes the server default, so a session that never asks for NoIdleWait makes no extra call). A failed call
-// leaves the remembered value unchanged, so the next Observe tries again.
+// may still have been applied (only the reply lost), so the value becomes unknown (-1) and the next Observe,
+// whatever it wants, must set its value successfully before reading.
 func (d *Driver) ensureIdleTimeout(ctx context.Context, noIdle bool) error {
 	want := UIA2DefaultIdleTimeoutMs
 	if noIdle {
@@ -180,6 +181,7 @@ func (d *Driver) ensureIdleTimeout(ctx context.Context, noIdle bool) error {
 		return nil
 	}
 	if err := d.cfg.UIA2.SetWaitForIdleTimeout(ctx, want); err != nil {
+		d.idleMs, d.idleSet = -1, true
 		return errcode.Wrap(errcode.DriverError, "UIA2 idle-wait setting failed", err)
 	}
 	d.idleMs, d.idleSet = want, true

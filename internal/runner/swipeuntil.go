@@ -184,16 +184,44 @@ func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 }
 
 // settle observes every swipeSettlePoll (without the platform's idle wait), starting from first (the post-swipe observation, if any), until two
-// consecutive digests are equal or swipeSettleTimeout has passed, and returns the last snapshot.
+// consecutive digests are equal or swipeSettleTimeout has passed, and returns the last snapshot. Every read runs
+// under the settle deadline: a read it ends, or a match that finished after it, leaves settledID empty and returns
+// the last successful capture without an error (parent cancellation and other errors are returned).
 func (e *executor) settle(ctx context.Context, sel selector.Selector, first *snapshot.Snapshot) (*snapshot.Snapshot, error) {
 	e.settledID = ""
 	deadline := time.Now().Add(swipeSettleTimeout)
+	rctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	// read returns done when the settle deadline ended the read (or passed before it started).
+	read := func() (snap *snapshot.Snapshot, done bool, err error) {
+		if !time.Now().Before(deadline) {
+			return nil, true, ctx.Err()
+		}
+		snap, err = e.observeNoIdle(rctx, sel)
+		if err != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, false, cerr
+			}
+			if rctx.Err() != nil {
+				return nil, true, nil
+			}
+			return nil, false, err
+		}
+		if !time.Now().Before(deadline) {
+			return snap, true, nil
+		}
+		return snap, false, nil
+	}
 	prev := first
-	var err error
 	if prev == nil {
-		if prev, err = e.observeNoIdle(ctx, sel); err != nil {
+		snap, done, err := read()
+		if err != nil {
 			return nil, err
 		}
+		if snap == nil && done {
+			return nil, context.DeadlineExceeded // no capture to return: the first read hit the settle deadline
+		}
+		prev = snap
 	}
 	for time.Now().Before(deadline) {
 		select {
@@ -201,12 +229,18 @@ func (e *executor) settle(ctx context.Context, sel selector.Selector, first *sna
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		cur, err := e.observeNoIdle(ctx, sel)
+		cur, done, err := read()
 		if err != nil {
 			return nil, err
 		}
+		if cur == nil {
+			break
+		}
 		same := digest(cur) == digest(prev)
 		prev = cur
+		if done {
+			break // captured too late to count as a settled proof
+		}
 		if same {
 			e.settledID = cur.SnapshotID
 			break

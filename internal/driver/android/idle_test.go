@@ -96,9 +96,10 @@ func TestObserveIdleSettingFailureIsDriverError(t *testing.T) {
 	if err == nil || errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "UIA2 idle-wait setting failed") {
 		t.Fatalf("err = %v (code %s), want DRIVER_ERROR 'UIA2 idle-wait setting failed'", err, errcode.CodeOf(err))
 	}
-	// The remembered value is unchanged: a normal observe still assumes the server default and asks for nothing.
-	if _, err := d.Observe(context.Background(), driver.ObserveOptions{}); err != nil {
-		t.Fatalf("normal Observe after a failed setting: %v", err)
+	// The server's value is now unknown (the POST may have been applied): a normal observe must set it first, and
+	// while that keeps failing it fails too (idleTestDriver's failing server never answers a settings call).
+	if _, err := d.Observe(context.Background(), driver.ObserveOptions{}); err == nil || !strings.Contains(err.Error(), "UIA2 idle-wait setting failed") {
+		t.Fatalf("normal Observe after a failed setting: %v, want the idle-wait setting error", err)
 	}
 	if got := posted(); len(got) != 0 {
 		t.Fatalf("posted %v, want none", got)

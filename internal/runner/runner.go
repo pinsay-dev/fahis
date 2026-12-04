@@ -1335,6 +1335,8 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 	poll := e.pollInterval()
 	deadline := time.Now().Add(timeout)
 	var prev *driver.Bounds
+	var prevAt time.Time // when the observation that set prev was captured
+	var tooClose bool    // the last two observations were equal but less than poll apart
 	var last error
 	var coverMsg string
 	if lo, ok := e.sess.(target.LatestObserver); ok {
@@ -1343,7 +1345,7 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 				b := snap.Elements[idx].Bounds
 				cx, cy := b.Center()
 				if coverOp == "" || action.CoveredBy(snap, idx, [2]int{cx, cy}) < 0 {
-					prev = &b
+					prev, prevAt = &b, snap.CapturedAt
 					if e.settledID != "" && snap.SnapshotID == e.settledID {
 						e.lastSnap = snap
 						return nil // settle already saw this capture twice with every element's bounds equal
@@ -1376,15 +1378,19 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 				}
 			}
 			if coverMsg != "" {
-				prev, last = nil, nil
+				prev, last, tooClose = nil, nil, false
 			} else {
+				tooClose = false
 				if prev != nil && *prev == b {
-					return nil
+					if snap.CapturedAt.Sub(prevAt) >= poll {
+						return nil
+					}
+					tooClose = true // equal, but not a full poll apart: the deadline left no room for the gap
 				}
-				prev, last = &b, nil
+				prev, prevAt, last = &b, snap.CapturedAt, nil
 			}
 		} else {
-			prev, last = nil, rerr
+			prev, last, tooClose = nil, rerr, false
 		}
 		if !time.Now().Before(deadline) {
 			if last != nil {
@@ -1394,6 +1400,10 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 				return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
 					"%s target stayed covered by %s at its tap point for %s; nothing was dispatched", coverOp, coverMsg, timeout)).
 					WithOutcome(errcode.NotStarted)
+			}
+			if tooClose {
+				return errcode.New(errcode.ActionTimeout, fmt.Sprintf(
+					"the target could not be observed still twice %s apart within %s", poll, timeout))
 			}
 			return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
 		}
