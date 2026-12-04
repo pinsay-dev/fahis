@@ -1,4 +1,6 @@
+import AVFoundation
 import Photos
+import PhotosUI
 import SwiftUI
 
 /// Arabic-Indic digits for a number (٠–٩), the way the Android twin shows counters.
@@ -126,6 +128,199 @@ struct ParityView: View {
             return arabicIndic(PHAsset.fetchAssets(with: .image, options: nil).count)
         default:
             return "بلا إذن"
+        }
+    }
+}
+
+// MARK: - Picker screen (system photo picker and camera permission)
+
+/// Presents the system photo picker (PHPickerViewController, out of process) the way UIKit apps and Expo do.
+struct SystemPhotoPicker: UIViewControllerRepresentable {
+    let done: (Int?) -> Void // nil: cancelled; n: n items picked
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let done: (Int?) -> Void
+        init(done: @escaping (Int?) -> Void) { self.done = done }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            done(results.isEmpty ? nil : results.count)
+        }
+    }
+}
+
+/// Presents the legacy system picker (UIImagePickerController, photo library, editing on), which UIKit hosts in a
+/// separate system process: the path Expo's image picker takes when allowsEditing is true.
+struct LegacyPhotoPicker: UIViewControllerRepresentable {
+    let done: (Int?) -> Void // nil: cancelled; 1: a photo picked
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.mediaTypes = ["public.image"]
+        picker.allowsEditing = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (Int?) -> Void
+        init(done: @escaping (Int?) -> Void) { self.done = done }
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(1)
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
+    }
+}
+
+/// Presents the legacy picker exactly as Expo's image picker does: UIKit present() from the top view controller with
+/// the automatic presentation style.
+@MainActor
+final class LegacyPickerPresenter: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    static let shared = LegacyPickerPresenter()
+    private var done: ((Int?) -> Void)?
+
+    func present(done: @escaping (Int?) -> Void) {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              var top = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.mediaTypes = ["public.image"]
+        picker.allowsEditing = true
+        picker.modalPresentationStyle = .automatic
+        picker.delegate = self
+        self.done = done
+        top.present(picker, animated: true)
+    }
+
+    func imagePickerController(_ picker: UIImagePickerController,
+                               didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: true)
+        done?(1)
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        done?(nil)
+    }
+}
+
+/// A label nested `levels` UIKit views deep (each level has an identifier, so the accessibility tree keeps it), the
+/// way React Native wraps every screen: a tree deeper than WebDriverAgent's default snapshot depth of 50.
+struct DeepNest: UIViewRepresentable {
+    let levels: Int
+
+    func makeUIView(context: Context) -> UIView {
+        let root = UIView()
+        var parent = root
+        for i in 1...levels {
+            let v = UIView()
+            v.accessibilityIdentifier = "deep_\(i)"
+            v.translatesAutoresizingMaskIntoConstraints = false
+            parent.addSubview(v)
+            NSLayoutConstraint.activate([
+                v.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                v.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                v.topAnchor.constraint(equalTo: parent.topAnchor),
+                v.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+            ])
+            parent = v
+        }
+        let label = UILabel()
+        label.text = "عميق"
+        label.accessibilityIdentifier = "deep_end"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        parent.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: parent.centerYAnchor),
+        ])
+        return root
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// The Picker screen: opens the system photo picker (pick_result says what came back) and asks for the camera
+/// (camera_status says the permission state), so tests can drive the picker and reset the permission.
+struct PickerView: View {
+    let onBack: () -> Void
+    @State private var showPicker = false
+    @State private var pickResult = "لا شيء"
+    @State private var cameraStatus = PickerView.cameraText()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button("رجوع", action: onBack)
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("picker_back")
+            Button("اختر صورة") { showPicker = true }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("pick_photo")
+            Button("اختر صورة وقصّها") {
+                LegacyPickerPresenter.shared.present { n in
+                    pickResult = n.map { "اخترت " + arabicIndic($0) } ?? "أُلغي"
+                }
+            }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("pick_photo_legacy")
+            line(pickResult, id: "pick_result")
+            Button("اطلب الكاميرا") {
+                AVCaptureDevice.requestAccess(for: .video) { _ in
+                    DispatchQueue.main.async { cameraStatus = PickerView.cameraText() }
+                }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("ask_camera")
+            line(cameraStatus, id: "camera_status")
+            DeepNest(levels: 45)
+                .frame(height: 40)
+            Spacer()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { cameraStatus = PickerView.cameraText() }
+        .sheet(isPresented: $showPicker) {
+            SystemPhotoPicker { n in
+                showPicker = false
+                pickResult = n.map { "اخترت " + arabicIndic($0) } ?? "أُلغي"
+            }
+        }
+    }
+
+    private func line(_ text: String, id: String) -> some View {
+        Text(text)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+            .accessibilityValue(text)
+            .accessibilityIdentifier(id)
+    }
+
+    /// The camera permission state in words: لم يُسأل (not determined), مسموح, مرفوض, مقيّد.
+    static func cameraText() -> String {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .notDetermined: return "الكاميرا: لم يُسأل"
+        case .authorized: return "الكاميرا: مسموح"
+        case .denied: return "الكاميرا: مرفوض"
+        default: return "الكاميرا: مقيّد"
         }
     }
 }
