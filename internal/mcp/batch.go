@@ -56,6 +56,7 @@ func batchFail(err error, snapshotID string, index, completed int, started bool)
 func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 	policy := s.actionPolicy()
 	for i := range in.Preconditions {
+		s.inheritMatch(&in.Preconditions[i])
 		p, err := in.Preconditions[i].Normalize()
 		if err != nil {
 			return i, err
@@ -65,6 +66,7 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 	mutated := false
 	for i := range in.Actions {
 		a := &in.Actions[i]
+		a.InheritMatch(s.cfg.Config.MatchProfile())
 		if err := a.Normalize(); err != nil {
 			return i, err
 		}

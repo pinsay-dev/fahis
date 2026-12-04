@@ -540,3 +540,18 @@ func TestValidateRules(t *testing.T) {
 		})
 	}
 }
+
+func TestTextMatchValidation(t *testing.T) {
+	c := Defaults()
+	if c.MatchProfile() != "ar" {
+		t.Fatalf("default profile = %q", c.MatchProfile())
+	}
+	c.TextMatch = "ar-search"
+	if err := c.Validate(); err != nil || c.MatchProfile() != "ar-search" {
+		t.Fatalf("ar-search: %v %q", err, c.MatchProfile())
+	}
+	c.TextMatch = "foo"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "textMatch") {
+		t.Fatalf("foo: %v", err)
+	}
+}

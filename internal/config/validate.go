@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -112,6 +113,12 @@ func (c Config) Validate() error {
 	for i, name := range c.AllowedSecretEnv {
 		if !envNamePattern.MatchString(name) {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("allowedSecretEnv[%d]: invalid env var name %q", i, name))
+		}
+	}
+
+	if c.TextMatch != "" {
+		if _, err := arabic.ParseProfile(c.TextMatch); err != nil {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("textMatch: unknown match profile %q", c.TextMatch))
 		}
 	}
 

@@ -367,6 +367,12 @@ func checkOf(c assertion.Check) checkData {
 	return d
 }
 
+// inheritMatch gives every omitted match profile of a tool call's predicate the project's textMatch.
+func (s *Server) inheritMatch(p *assertion.Predicate) {
+	a := action.Action{Predicate: p}
+	a.InheritMatch(s.cfg.Config.MatchProfile())
+}
+
 type waitInput struct {
 	SessionID   string              `json:"sessionId"`
 	Predicate   assertion.Predicate `json:"predicate"`
@@ -395,6 +401,7 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 	if in.StableForMs != nil {
 		wo.StableFor = time.Duration(*in.StableForMs) * time.Millisecond
 	}
+	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
 	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	s.journalCheck(e, compiler.KindWait, waitAction(in.Predicate, in.TimeoutMs, in.PollMs, in.StableForMs), check, snap, s.cfg.Now().Sub(start), err)
@@ -426,6 +433,7 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 	if err != nil {
 		return fail(err)
 	}
+	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
 	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 	pred, _ := in.Predicate.Normalize()

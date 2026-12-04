@@ -13,7 +13,6 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
-	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
@@ -272,7 +271,6 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 func (b *builder) defaults(f *fileV1, t *Test) error {
 	t.Defaults = Defaults{
 		ActionTimeoutMs: DefaultActionTimeoutMs, WaitTimeoutMs: DefaultWaitTimeoutMs, PollMs: DefaultPollMs,
-		Match: arabic.Exact,
 	}
 	d := f.Defaults
 	if d == nil {
@@ -416,28 +414,16 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 	if strings.Contains(a.AppID, appRef) && a.AppID != appRef {
 		return Step{}, fail("step %q: $app is only allowed as the whole appId", s.ID)
 	}
-	inheritMatch(&a, t.Defaults.Match)
+	if t.Defaults.Match != "" {
+		inheritMatch(&a, t.Defaults.Match)
+	}
 	out.Action = a
 	return out, nil
 }
 
-// inheritMatch applies defaults.match to every selector text/name and text predicate that omits its match.
-// a is freshly decoded and private.
-func inheritMatch(a *action.Action, m arabic.Profile) {
-	for _, sel := range selectorsOf(a) {
-		for _, at := range atomsOf(sel) {
-			if at.Text != nil && at.Text.Match == "" {
-				at.Text.Match = m
-			}
-			if at.Name != nil && at.Name.Match == "" {
-				at.Name.Match = m
-			}
-		}
-	}
-	if a.Predicate != nil && a.Predicate.Kind == assertion.KindText && a.Predicate.Match == "" {
-		a.Predicate.Match = m
-	}
-}
+// inheritMatch applies a profile to every omitted match of a (action.Action.InheritMatch). a is freshly decoded
+// and private.
+func inheritMatch(a *action.Action, m arabic.Profile) { a.InheritMatch(m) }
 
 // mapValue returns the value node of key in the mapping n, or nil when n is not a mapping or lacks the key.
 func mapValue(n *yaml.Node, key string) *yaml.Node {

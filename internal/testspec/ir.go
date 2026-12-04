@@ -23,7 +23,8 @@ const (
 	ResetClearData = "clear_data"
 )
 
-// Defaults holds timing and matching defaults (SPEC §11.1). Zero values never occur after Parse.
+// Defaults holds timing and matching defaults (SPEC §11.1). The timings are never zero after Parse; Match is ""
+// when the file omits defaults.match, until ApplyProjectMatch fills it from the project's textMatch.
 type Defaults struct {
 	ActionTimeoutMs int
 	WaitTimeoutMs   int
@@ -169,5 +170,21 @@ func (s *stepV1) actions() []struct {
 		{action.OpSwipe, s.Swipe}, {action.OpNavigate, s.Navigate}, {action.OpPressDPad, s.PressDPad},
 		{action.OpLaunch, s.Launch}, {action.OpTerminate, s.Terminate}, {action.OpWait, s.Wait},
 		{action.OpAssert, s.Assert},
+	}
+}
+
+// ApplyProjectMatch gives a test that omits defaults.match the project's profile p: it sets Defaults.Match and
+// fills every omitted match profile of every step and cleanup step. A test with its own defaults.match is left
+// unchanged.
+func (t *Test) ApplyProjectMatch(p arabic.Profile) {
+	if t.Defaults.Match != "" {
+		return
+	}
+	t.Defaults.Match = p
+	for i := range t.Steps {
+		t.Steps[i].Action.InheritMatch(p)
+	}
+	for i := range t.Finally {
+		t.Finally[i].Action.InheritMatch(p)
 	}
 }

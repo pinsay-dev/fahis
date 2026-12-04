@@ -294,7 +294,7 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("journal entry %d targets a ref but records no evidence", e.Seq))
 	}
 	profile := arabic.Profile("")
-	if ev.Match != "" && ev.Match != string(arabic.Exact) {
+	if ev.Match != "" && ev.Match != string(arabic.Default) {
 		profile = arabic.Profile(ev.Match)
 	}
 	var s selector.Selector

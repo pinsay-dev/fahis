@@ -852,3 +852,24 @@ func TestScreenshotMaskedRejectsOversizedPNG(t *testing.T) {
 		t.Errorf("message %q", e.Message)
 	}
 }
+
+// A selector without match uses the project's textMatch (default ar; exact when configured).
+func TestSelectorWithoutMatchUsesConfigProfile(t *testing.T) {
+	scene := func() driver.RawObservation {
+		title := &driver.RawNode{Class: "android.widget.TextView", Package: "dev.pinsay.fahis.demo", Text: "مَرْحَبًا",
+			Bounds: driver.Bounds{80, 200, 1000, 300}, Enabled: true, Displayed: bptr(true), Heading: true}
+		return rawBase(rawRoot(title))
+	}
+	pred := map[string]any{"kind": "exists", "selector": map[string]any{"text": map[string]any{"value": "مرحبا"}}}
+	h := newHarness(t, scene, nil)
+	id, _ := h.start(nil)
+	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": pred})
+	h.mustOK("execute_batch", batchArgs(id, "b1", map[string]any{"op": "assert", "predicate": pred}))
+
+	h = newHarness(t, scene, func(c *Config) { c.Config.TextMatch = "exact" })
+	id, _ = h.start(nil)
+	h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "ASSERTION_FAILED")
+	// A call that sets match keeps it.
+	set := map[string]any{"kind": "exists", "selector": map[string]any{"text": map[string]any{"value": "مرحبا", "match": "ar"}}}
+	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": set})
+}

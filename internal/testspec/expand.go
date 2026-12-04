@@ -3,6 +3,7 @@ package testspec
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/action"
@@ -161,24 +162,60 @@ func mapStrings(a *action.Action, f func(string) (string, error)) error {
 	}
 	for _, sel := range selectorsOf(a) {
 		for _, at := range atomsOf(sel) {
+			for _, s := range []*string{&at.ResourceID, &at.AccessibilityID, &at.ResourceIDRegex, &at.AccessibilityIDRegex} {
+				if err := mapOne(s, f); err != nil {
+					return err
+				}
+			}
 			for _, tm := range []*selector.TextMatch{at.Text, at.Name} {
 				if tm == nil {
 					continue
 				}
-				v, err := f(tm.Value)
-				if err != nil {
+				if err := mapText(tm, f); err != nil {
 					return err
 				}
-				tm.Value = v
 			}
 		}
 	}
-	if a.Predicate != nil && a.Predicate.Expected != nil && a.Predicate.Expected.Str != nil {
-		v, err := f(*a.Predicate.Expected.Str)
-		if err != nil {
+	if a.Predicate != nil {
+		p := a.Predicate
+		if p.Expected != nil && p.Expected.Str != nil {
+			if err := mapOne(p.Expected.Str, f); err != nil {
+				return err
+			}
+		}
+		for _, s := range []*string{p.Contains, p.Regex} {
+			if s == nil {
+				continue
+			}
+			if err := mapOne(s, f); err != nil {
+				return err
+			}
+		}
+		for i := range p.Except {
+			if err := mapText(&p.Except[i], f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func mapOne(s *string, f func(string) (string, error)) error {
+	v, err := f(*s)
+	if err != nil {
+		return err
+	}
+	*s = v
+	return nil
+}
+
+// mapText expands the value, contains and regex of a text match in place.
+func mapText(tm *selector.TextMatch, f func(string) (string, error)) error {
+	for _, s := range []*string{&tm.Value, &tm.Contains, &tm.Regex} {
+		if err := mapOne(s, f); err != nil {
 			return err
 		}
-		a.Predicate.Expected.Str = &v
 	}
 	return nil
 }
@@ -232,6 +269,15 @@ func cloneAction(a action.Action) action.Action {
 			}
 			p.Expected = &e
 		}
+		if p.Contains != nil {
+			v := *p.Contains
+			p.Contains = &v
+		}
+		if p.Regex != nil {
+			v := *p.Regex
+			p.Regex = &v
+		}
+		p.Except = slices.Clone(p.Except)
 		a.Predicate = &p
 	}
 	return a
