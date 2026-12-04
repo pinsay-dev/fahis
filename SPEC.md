@@ -959,9 +959,9 @@ The generated JSON files are committed and checked against this contract. Runtim
     },
     "Predicate": {
       "type":"object","additionalProperties":false,
-      "required":["kind","selector"],
+      "required":["kind"],
       "properties":{
-        "kind":{"enum":["exists","absent","count","visible","enabled","focused","text","layout_direction","within_bounds","relation","no_overflow","no_bidi_controls","visual_match"]},
+        "kind":{"enum":["exists","absent","count","visible","enabled","focused","text","layout_direction","within_bounds","relation","no_overflow","no_bidi_controls","visual_match","digits"]},
         "selector":{"$ref":"#/$defs/Selector"},
         "expected":{"type":["string","integer"],"minimum":0},
         "contains":{"type":"string","minLength":1},
@@ -973,7 +973,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "direction":{"enum":["ltr","rtl"]},
         "tolerancePx":{"type":"number","minimum":0,"maximum":100},
         "baseline":{"type":"string","minLength":1,"maxLength":256},
-        "maxDiffRatio":{"type":"number","minimum":0,"maximum":1}
+        "maxDiffRatio":{"type":"number","minimum":0,"maximum":1},
+        "except":{"type":"array","maxItems":20,"items":{"$ref":"#/$defs/TextMatch"}}
       }
     },
     "Action": {

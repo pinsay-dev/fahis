@@ -1017,6 +1017,35 @@
             "baseline"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "except": {
+              "items": {
+                "$ref": "#/$defs/TextMatch"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            "expected": {
+              "enum": [
+                "arabic_indic",
+                "latin"
+              ]
+            },
+            "kind": {
+              "const": "digits"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "expected"
+          ],
+          "type": "object"
         }
       ]
     },

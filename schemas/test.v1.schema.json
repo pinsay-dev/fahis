@@ -604,6 +604,35 @@
               "maximum": 1
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "expected"
+          ],
+          "properties": {
+            "kind": {
+              "const": "digits"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "expected": {
+              "enum": [
+                "arabic_indic",
+                "latin"
+              ]
+            },
+            "except": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "$ref": "#/$defs/textMatch"
+              }
+            }
+          }
         }
       ]
     },

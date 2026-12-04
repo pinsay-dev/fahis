@@ -396,7 +396,7 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 		wo.StableFor = time.Duration(*in.StableForMs) * time.Millisecond
 	}
 	start := s.cfg.Now()
-	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	s.journalCheck(e, compiler.KindWait, waitAction(in.Predicate, in.TimeoutMs, in.PollMs, in.StableForMs), check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		id := ""
@@ -427,7 +427,7 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 		return fail(err)
 	}
 	start := s.cfg.Now()
-	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{})
+	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 	pred, _ := in.Predicate.Normalize()
 	s.journalCheck(e, compiler.KindAssert, action.Action{Op: action.OpAssert, Predicate: &pred}, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {

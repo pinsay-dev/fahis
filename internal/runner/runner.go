@@ -984,7 +984,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
-		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
 		if check.Kind != "" {
 			c := check
 			sr.Check = &c
@@ -1009,7 +1009,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		snap, err := e.sess.Observe(ctx)
 		var check assertion.Check
 		if err == nil {
-			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{})
+			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 		}
 		if err != nil {
 			if skipUnsupported(err) {

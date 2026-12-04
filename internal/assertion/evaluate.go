@@ -33,6 +33,9 @@ type Options struct {
 	// Overflow returns DOM scroll/client metrics for an element of the SAME observation (webtv drivers provide it).
 	// nil means the observation has no DOM metrics.
 	Overflow func(el distiller.Element) (OverflowMetrics, bool)
+	// AllowsApp reports whether elements of an application package count for the digits predicate. nil means
+	// every package counts.
+	AllowsApp func(pkg string) bool
 }
 
 // Check is the evidence of one evaluation. It never contains a sensitive element's text.
@@ -66,6 +69,9 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 	}
 	if p.Kind == KindVisualMatch {
 		return Check{}, errcode.New(errcode.UnavailableFeature, "visual_match needs a screenshot: it runs in `fahis run` (YAML replay), not in this call")
+	}
+	if p.Kind == KindDigits {
+		return evalDigits(p, snap, opts)
 	}
 	c := Check{Kind: p.Kind, SnapshotID: snap.SnapshotID}
 	switch {

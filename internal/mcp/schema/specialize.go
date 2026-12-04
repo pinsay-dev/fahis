@@ -132,5 +132,12 @@ func predicateBranches(p map[string]any) []any {
 		kind("no_overflow", nil, pick(p, "tolerancePx")),
 		kind("visual_match", []string{"baseline"}, pick(p, "baseline", "maxDiffRatio")),
 	)
+	// digits takes an optional selector (the whole screen when omitted).
+	out = append(out, obj([]string{"kind", "expected"}, map[string]any{
+		"kind":     constOf("digits"),
+		"selector": p["selector"],
+		"expected": enumOf("arabic_indic", "latin"),
+		"except":   p["except"],
+	}))
 	return out
 }

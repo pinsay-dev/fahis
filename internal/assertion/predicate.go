@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math"
 	"math/big"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -35,6 +36,7 @@ const (
 	KindNoOverflow      Kind = "no_overflow"
 	KindNoBidiControls  Kind = "no_bidi_controls"
 	KindVisualMatch     Kind = "visual_match"
+	KindDigits          Kind = "digits"
 )
 
 // Relation is a physical relation between two elements (SPEC §9.3).
@@ -133,19 +135,20 @@ func exactInt(lit string) (int, error) {
 
 // Predicate is a SPEC §10.1 Predicate.
 type Predicate struct {
-	Kind         Kind               `json:"kind"`
-	Selector     selector.Selector  `json:"selector"`
-	Expected     *Expected          `json:"expected,omitempty"`
-	Contains     *string            `json:"contains,omitempty"`
-	Regex        *string            `json:"regex,omitempty"`
-	Negate       bool               `json:"negate,omitempty"`
-	Match        arabic.Profile     `json:"match,omitempty"`
-	Other        *selector.Selector `json:"other,omitempty"`
-	Relation     Relation           `json:"relation,omitempty"`
-	Direction    string             `json:"direction,omitempty"` // "ltr" | "rtl"
-	TolerancePx  *float64           `json:"tolerancePx,omitempty"`
-	Baseline     string             `json:"baseline,omitempty"`
-	MaxDiffRatio *float64           `json:"maxDiffRatio,omitempty"`
+	Kind         Kind                 `json:"kind"`
+	Selector     selector.Selector    `json:"selector,omitzero"`
+	Expected     *Expected            `json:"expected,omitempty"`
+	Contains     *string              `json:"contains,omitempty"`
+	Regex        *string              `json:"regex,omitempty"`
+	Negate       bool                 `json:"negate,omitempty"`
+	Match        arabic.Profile       `json:"match,omitempty"`
+	Other        *selector.Selector   `json:"other,omitempty"`
+	Relation     Relation             `json:"relation,omitempty"`
+	Direction    string               `json:"direction,omitempty"` // "ltr" | "rtl"
+	TolerancePx  *float64             `json:"tolerancePx,omitempty"`
+	Baseline     string               `json:"baseline,omitempty"`
+	MaxDiffRatio *float64             `json:"maxDiffRatio,omitempty"`
+	Except       []selector.TextMatch `json:"except,omitempty"`
 
 	present fieldSet // members supplied in JSON; never serialized
 }
@@ -167,12 +170,13 @@ const (
 	fContains
 	fRegex
 	fNegate
+	fExcept
 )
 
 var memberBits = map[string]fieldSet{
 	"kind": fKind, "selector": fSelector, "expected": fExpected, "match": fMatch, "other": fOther,
 	"relation": fRelation, "direction": fDirection, "tolerancePx": fTolerancePx, "baseline": fBaseline,
-	"maxDiffRatio": fMaxDiffRatio, "contains": fContains, "regex": fRegex, "negate": fNegate,
+	"maxDiffRatio": fMaxDiffRatio, "contains": fContains, "regex": fRegex, "negate": fNegate, "except": fExcept,
 }
 
 // UnmarshalJSON decodes a predicate strictly: null members, unknown members, duplicates and case-confusable
@@ -201,7 +205,7 @@ func (p *Predicate) UnmarshalJSON(b []byte) error {
 
 // fields is the set of optional predicate members a kind allows or requires.
 type fields struct {
-	expected, match, other, relation, direction, tol, baseline, maxDiff, textModes bool
+	expected, match, other, relation, direction, tol, baseline, maxDiff, textModes, except bool
 }
 
 func invalid(k Kind, field, why string) error {
@@ -227,13 +231,18 @@ func (p Predicate) Normalize() (Predicate, error) {
 		allow.tol = true
 	case KindVisualMatch:
 		allow.baseline, allow.maxDiff = true, true
+	case KindDigits:
+		allow.expected, allow.except = true, true
 	default:
 		return Predicate{}, errcode.New(errcode.InvalidInput, "unknown predicate kind: "+string(p.Kind))
 	}
 	k := p.Kind
 
-	if err := p.Selector.Validate(); err != nil {
-		return Predicate{}, invalid(k, "selector", "is invalid: "+err.Error())
+	// digits takes an optional selector: the zero value means the whole screen.
+	if !(k == KindDigits && reflect.DeepEqual(p.Selector, selector.Selector{})) {
+		if err := p.Selector.Validate(); err != nil {
+			return Predicate{}, invalid(k, "selector", "is invalid: "+err.Error())
+		}
 	}
 	// Forbidden fields.
 	forbid := []struct {
@@ -252,6 +261,7 @@ func (p Predicate) Normalize() (Predicate, error) {
 		{"tolerancePx", p.TolerancePx != nil || p.present&fTolerancePx != 0, allow.tol},
 		{"baseline", p.Baseline != "" || p.present&fBaseline != 0, allow.baseline},
 		{"maxDiffRatio", p.MaxDiffRatio != nil || p.present&fMaxDiffRatio != 0, allow.maxDiff},
+		{"except", len(p.Except) > 0 || p.present&fExcept != 0, allow.except},
 	}
 	for _, f := range forbid {
 		if f.present && !f.ok {
@@ -299,9 +309,23 @@ func (p Predicate) Normalize() (Predicate, error) {
 			if p.Expected.Str == nil {
 				return Predicate{}, invalid(k, "expected", "must be a string")
 			}
+		case KindDigits:
+			if p.Expected.Str == nil || (*p.Expected.Str != "arabic_indic" && *p.Expected.Str != "latin") {
+				return Predicate{}, invalid(k, "expected", "must be \"arabic_indic\" or \"latin\"")
+			}
 		case KindLayoutDirection:
 			if p.Expected.Str == nil || (*p.Expected.Str != "ltr" && *p.Expected.Str != "rtl") {
 				return Predicate{}, invalid(k, "expected", "must be \"ltr\" or \"rtl\"")
+			}
+		}
+	}
+	if allow.except {
+		if len(p.Except) > 20 {
+			return Predicate{}, invalid(k, "except", "must have 0 to 20 items")
+		}
+		for i := range p.Except {
+			if err := p.Except[i].Validate(); err != nil {
+				return Predicate{}, invalid(k, "except", "item "+strconv.Itoa(i)+" is invalid: "+err.Error())
 			}
 		}
 	}

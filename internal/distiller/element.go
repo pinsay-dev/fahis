@@ -66,6 +66,7 @@ type Element struct {
 	ParentIndex int      `json:"-"` // index of the nearest retained ancestor in the element list, -1 for none
 	IDRedacted  bool     `json:"-"` // an ID field was redacted; the compiler must not export it as a locator
 	Handle      string   `json:"-"` // driver-native handle from RawNode.Handle
+	Package     string   `json:"-"` // owning application package from RawNode.Package; "" when unknown
 	Identity    Identity `json:"-"`
 }
 
