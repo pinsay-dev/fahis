@@ -323,9 +323,28 @@ func (s Simctl) Launch(ctx context.Context, udid, bundleID string, args ...strin
 	cmd = append(cmd, args...)
 	_, stderr, err := s.simctl(ctx, cmd...)
 	if err != nil {
-		return failure("simctl launch", stderr, err)
+		if len(args) == 0 {
+			return failure("simctl launch", stderr, err)
+		}
+		return launchArgsFailure(err)
 	}
 	return nil
+}
+
+// launchArgsFailure is the error of a simctl launch that carried arguments: they may hold secrets and simctl may
+// echo them, so neither its stderr nor the underlying error text is kept. Coded errors raised before simctl ran
+// (invalid input, policy, resource limit) keep their own message, which never holds an argument.
+func launchArgsFailure(err error) error {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return errcode.New(errcode.ActionTimeout, "simctl launch timed out")
+	case errors.Is(err, context.Canceled):
+		return errcode.New(errcode.ActionTimeout, "simctl launch was cancelled")
+	}
+	if e, ok := errcode.As(err); ok && e.Code != errcode.DriverError {
+		return errcode.New(e.Code, e.Message)
+	}
+	return errcode.New(errcode.DriverError, "simctl launch failed (its output is not shown: launch arguments may hold secrets)")
 }
 
 // Terminate terminates bundleID; an app that is not running is fine.

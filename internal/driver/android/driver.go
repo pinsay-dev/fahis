@@ -842,12 +842,13 @@ func (d *Driver) startWithArguments(ctx context.Context, pkg string, args map[st
 	for _, l := range strings.Split(string(out), "\n") {
 		l = strings.TrimSpace(l)
 		if strings.Contains(l, "Error:") || strings.Contains(l, "Exception") || strings.Contains(l, "Warning: Activity not started") {
+			var values []string
 			for _, k := range keys {
 				if v := args[k]; v.Kind == driver.LaunchArgString && v.Str != "" {
-					l = strings.ReplaceAll(l, v.Str, "<argument>")
+					values = append(values, v.Str)
 				}
 			}
-			return refused("am start: " + clipLine(l, 300))
+			return refused("am start: " + clipLine(maskValues(l, values), 300))
 		}
 	}
 	return nil
@@ -857,7 +858,44 @@ func clipLine(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
 	return s[:n] + "…"
+}
+
+// maskValues replaces every byte range of s covered by any occurrence of any value (overlaps included, all
+// matched against the original s) with one "<argument>" per maximal covered run.
+func maskValues(s string, values []string) string {
+	covered := make([]bool, len(s))
+	for _, v := range values {
+		for i := 0; ; {
+			j := strings.Index(s[i:], v)
+			if j < 0 {
+				break
+			}
+			for k := i + j; k < i+j+len(v); k++ {
+				covered[k] = true
+			}
+			i += j + 1
+			if i >= len(s) {
+				break
+			}
+		}
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if !covered[i] {
+			b.WriteByte(s[i])
+			i++
+			continue
+		}
+		b.WriteString("<argument>")
+		for i < len(s) && covered[i] {
+			i++
+		}
+	}
+	return b.String()
 }
 
 // adbFailure is the result and error of an adb mutation that failed: a coded failure the driver raised itself keeps

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -108,5 +109,65 @@ func TestLaunchArgumentsFailures(t *testing.T) {
 				t.Fatalf("error %q lacks %q", err, c.in)
 			}
 		})
+	}
+}
+
+func TestLaunchArgumentsMasksEveryValue(t *testing.T) {
+	cases := map[string]struct{ a, secret, out, want string }{
+		"short value inside secret": {"s3", "s3cr3t", "Error: bad s3cr3t and s3", "am start: Error: bad <argument> and <argument>"},
+		"shared prefix":             {"s3cr", "s3cr3t", "Error: bad s3cr3t and s3cr", "am start: Error: bad <argument> and <argument>"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d, _ := newT304Driver(launchArgsHandler(launchResolveOK, c.out+"\n"))
+			a := driver.ResolvedAction{Kind: driver.KindLaunch, TargetApp: t304App, Arguments: map[string]driver.LaunchArg{
+				"a":     {Kind: driver.LaunchArgString, Str: c.a},
+				"token": {Kind: driver.LaunchArgString, Str: c.secret, Secret: true},
+			}}
+			_, err := d.Execute(context.Background(), a)
+			e, ok := errcode.As(err)
+			if !ok {
+				t.Fatalf("err = %v", err)
+			}
+			if e.Message != c.want {
+				t.Fatalf("message = %q, want %q", e.Message, c.want)
+			}
+			for _, bad := range []string{"s3cr3t", "cr3t", "3t"} {
+				if strings.Contains(err.Error(), bad) {
+					t.Fatalf("error %q holds %q", err, bad)
+				}
+			}
+		})
+	}
+}
+
+func TestMaskValues(t *testing.T) {
+	cases := []struct {
+		name, s string
+		values  []string
+		want    string
+	}{
+		{"no values", "Error: x", nil, "Error: x"},
+		{"value absent", "Error: x", []string{"zz"}, "Error: x"},
+		{"adjacent", "abab", []string{"ab"}, "<argument>"},
+		{"overlapping", "aaaa", []string{"aaa"}, "<argument>"},
+		{"overlap of two values", "xabcdy", []string{"abc", "bcd"}, "x<argument>y"},
+		{"twice", "a-k-k-b", []string{"k"}, "a-<argument>-<argument>-b"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := maskValues(c.s, c.values); got != c.want {
+				t.Fatalf("maskValues(%q, %q) = %q, want %q", c.s, c.values, got, c.want)
+			}
+		})
+	}
+}
+
+func TestClipLineKeepsRunes(t *testing.T) {
+	s := strings.Repeat("ع", 200) // 400 bytes
+	for n := 295; n <= 301; n++ {
+		if got := clipLine(s, n); !utf8.ValidString(got) {
+			t.Fatalf("clipLine(_, %d) is not valid UTF-8", n)
+		}
 	}
 }
