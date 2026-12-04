@@ -5,6 +5,7 @@
 ## Unreleased
 
 ### Fixed
+- Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
 - On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
 
 ## 0.1.4 (2026-12-05)
