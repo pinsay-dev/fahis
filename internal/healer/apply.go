@@ -25,6 +25,9 @@ type ApplyOptions struct {
 	Dir    string         // working directory
 	Choose map[string]int // stepId -> 1-based index among that step's proposals (--choose STEP=N, repeatable)
 	Check  bool           // verify only
+	// Match is the project's textMatch profile, applied to a test that omits defaults.match exactly as run and
+	// validate do. Empty means arabic.Default.
+	Match arabic.Profile
 }
 
 // ApplyResult is what Apply did (or, with Check, would do).
@@ -103,6 +106,11 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	match := o.Match
+	if match == "" {
+		match = arabic.Default
+	}
+	old.ApplyProjectMatch(match)
 
 	byID := map[string]selector.Selector{}
 	ids := make([]string, 0, len(chosen))
@@ -126,7 +134,7 @@ func Apply(p *Patch, o ApplyOptions) (*ApplyResult, error) {
 		if !bytes.Equal(cur, want) {
 			return nil, errcode.New(errcode.PreconditionFailed, fmt.Sprintf("step %s: selector differs from the patch's oldSelector", pr.StepID))
 		}
-		if weakens(oldSel, newSel) {
+		if weakens(oldSel, newSel, old.Defaults.Match) {
 			return nil, errcode.New(errcode.InvalidInput, "repair cannot weaken matching")
 		}
 		byID[pr.StepID] = newSel
@@ -222,7 +230,7 @@ func findStep(steps []testspec.Step, id string) *testspec.Step {
 // (the test's defaults.match), exactly as testspec.Parse fills it.
 func withMatch(s selector.Selector, def arabic.Profile) selector.Selector {
 	if def == "" {
-		def = arabic.Exact
+		def = arabic.Default
 	}
 	fill := func(m *selector.TextMatch) *selector.TextMatch {
 		if m == nil {
@@ -243,10 +251,18 @@ func withMatch(s selector.Selector, def arabic.Profile) selector.Selector {
 	return s
 }
 
-// weakens reports whether next uses a lossy matching profile in a field where old did not use the same one.
-func weakens(old, next selector.Selector) bool {
+// weakens reports whether next uses a lossy matching profile that old did not already use. A lossy profile equal
+// to def (the test's own default) is allowed for a field old did not constrain; a field whose old match was not
+// lossy (a step that chose exact) is never loosened, whatever the default.
+func weakens(old, next selector.Selector, def arabic.Profile) bool {
 	lossy := func(n, o *selector.TextMatch) bool {
-		return n != nil && arabic.Profile(n.Match).Lossy() && (o == nil || o.Match != n.Match)
+		if n == nil || !arabic.Profile(n.Match).Lossy() {
+			return false
+		}
+		if o != nil && !arabic.Profile(o.Match).Lossy() {
+			return true
+		}
+		return n.Match != def && (o == nil || o.Match != n.Match)
 	}
 	if lossy(next.Text, old.Text) || lossy(next.Name, old.Name) {
 		return true
@@ -374,6 +390,7 @@ func guard(old *testspec.Test, newBytes []byte, name string, byID map[string]sel
 	if err != nil {
 		return err
 	}
+	nw.ApplyProjectMatch(old.Defaults.Match) // the effective default old already carries
 	for id, want := range byID {
 		step := findStep(nw.Steps, id)
 		if step == nil || step.Action.Target == nil || step.Action.Target.Selector == nil {

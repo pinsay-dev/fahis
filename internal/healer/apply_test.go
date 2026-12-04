@@ -415,3 +415,67 @@ func TestHealApplyDirectorySwap(t *testing.T) {
 		t.Fatalf("moved source changed: %q", b)
 	}
 }
+
+// textSel is a {role: button, text} selector with the given profile ("" = omitted).
+func textSel(v string, m arabic.Profile) selector.Selector {
+	return selector.Selector{Atom: selector.Atom{Role: "button", Text: &selector.TextMatch{Value: v, Match: m}}}
+}
+
+// applyTextPatch applies old -> next to the submit step of the login fixture edited by edit.
+func applyTextPatch(t *testing.T, edit func(string) string, old, next selector.Selector) error {
+	t.Helper()
+	dir, src := writeSource(t, edit)
+	p := &Patch{SchemaVersion: 1, SourcePath: srcName, SourceSha256: sha256Hex(src), Proposals: []Proposal{{
+		StepID: "submit", OldSelector: old, NewSelector: next, Score: 0.5, Confidence: Low, Evidence: []string{"x"}}}}
+	_, err := Apply(p, ApplyOptions{Dir: dir})
+	return err
+}
+
+var oldID = selector.Selector{Atom: selector.Atom{Role: "button", AccessibilityID: "login-submit"}}
+
+func TestApplyDefaultProfileIsNotWeakening(t *testing.T) {
+	noEdit := func(s string) string { return s }
+	// id -> text at the test default (ar, nothing set) is allowed; an omitted match inherits it too.
+	for _, m := range []arabic.Profile{arabic.AR, ""} {
+		if err := applyTextPatch(t, noEdit, oldID, textSel("Sign in", m)); err != nil {
+			t.Fatalf("match %q: %v", m, err)
+		}
+	}
+	// id -> text with an explicit lossy profile other than the default is refused.
+	err := applyTextPatch(t, noEdit, oldID, textSel("Sign in", arabic.ARSearch))
+	if errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "weaken") {
+		t.Fatalf("ar-search under ar: %v", err)
+	}
+	// defaults.match: exact, a patch adding text ar is refused.
+	err = applyTextPatch(t, withDefaultsMatch("exact"), oldID, textSel("Sign in", arabic.AR))
+	if errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "weaken") {
+		t.Fatalf("ar under exact: %v", err)
+	}
+	// A step that chose exact is never loosened, even to the test's default.
+	chose := func(s string) string {
+		return strings.Replace(s, oldSubmit, "          role: button\n          text: {value: Sign in, match: exact}\n", 1)
+	}
+	err = applyTextPatch(t, chose, textSel("Sign in", arabic.Exact), textSel("Sign in", arabic.AR))
+	if errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "weaken") {
+		t.Fatalf("exact -> ar: %v", err)
+	}
+}
+
+func TestWeakensWithin(t *testing.T) {
+	within := func(m arabic.Profile) selector.Selector {
+		return selector.Selector{Atom: selector.Atom{Role: "button"}, Within: &selector.Atom{Text: &selector.TextMatch{Value: "x", Match: m}}}
+	}
+	base := selector.Selector{Atom: selector.Atom{Role: "button"}}
+	if weakens(base, within(arabic.AR), arabic.AR) {
+		t.Error("within at the default was refused")
+	}
+	if !weakens(base, within(arabic.ARSearch), arabic.AR) {
+		t.Error("within ar-search under ar was allowed")
+	}
+	if !weakens(base, within(arabic.AR), arabic.Exact) {
+		t.Error("within ar under exact was allowed")
+	}
+	if !weakens(within(arabic.Exact), within(arabic.AR), arabic.AR) {
+		t.Error("within exact -> ar was allowed")
+	}
+}

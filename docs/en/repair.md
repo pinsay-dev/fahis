@@ -107,7 +107,7 @@ fahis heal apply login.patch.json --choose submit=1
 - Exactly one proposal must be chosen for each step. A step with one proposal needs no choice. A step with several candidates needs `--choose STEP=N`, where `N` is the 1-based number of the candidate. The same applies with `--check`.
 - `--check` runs every verification and writes nothing.
 - Before writing, Fahis checks that the source file's SHA-256 equals `sourceSha256`, and that the current selector at each chosen step equals `oldSelector`. If either check fails, nothing is written.
-- Fahis refuses a patch that introduces a lossy Arabic matching profile (`ar-search` or `ar-legacy`) where the original step did not use it. A repair never loosens how Arabic text is matched.
+- Fahis refuses a patch that introduces a lossy Arabic matching profile the test did not already use. The test's own default profile (`ar`, unless the test's `defaults.match` or the project's `textMatch` sets another) is allowed for a new text constraint. A step that chose `exact` is never loosened, and any other lossy profile (`ar-search`, `ar-legacy`, or `ar` in a test whose default is not `ar`) is refused. A repair never loosens how Arabic text is matched.
 - Only the target selector of each chosen step is rewritten. Fahis checks that the rewritten test differs from the original only in those selectors.
 - The write goes to a temporary file in the same directory, is synced, and then replaces the source. On any error the source file is unchanged.
 - The rewritten file loses a trailing line comment on the replaced selector value. Other comments are kept.
