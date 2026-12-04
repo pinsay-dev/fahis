@@ -1049,6 +1049,11 @@ func (e *executor) newGuard() *fgGuard {
 // snapshot anyway.
 func (e *executor) observeGuarded(ctx context.Context, sel selector.Selector) (*snapshot.Snapshot, error) {
 	snap, err := e.sess.Observe(ctx)
+	return e.guardCheck(sel, snap, err)
+}
+
+// guardCheck feeds one observation's result to the guard (observeGuarded's rule).
+func (e *executor) guardCheck(sel selector.Selector, snap *snapshot.Snapshot, err error) (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -1242,8 +1247,15 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
 	var res driver.ActionResult
 	var err error
-	if od, ok := e.sess.(target.OptionDoer); ok && awaited != nil {
-		res, _, err = od.DoWith(dctx, s.Action, e.policy(), session.DoOptions{Fresh: awaited})
+	var after *snapshot.Snapshot
+	od, isOD := e.sess.(target.OptionDoer)
+	swipeSettles := s.Action.Op == action.OpSwipe && isOD
+	if isOD && (awaited != nil || swipeSettles) {
+		o := session.DoOptions{Fresh: awaited}
+		if swipeSettles {
+			o.After = driver.ObserveOptions{NoIdleWait: true}
+		}
+		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
 	} else {
 		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
@@ -1288,6 +1300,19 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	if res.Verification == driver.VerificationMismatch {
 		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.InputVerificationUnavailable), "the entered text did not verify"
 		return sr, false
+	}
+	if swipeSettles {
+		// The swipe happened (sr.Outcome stays the driver's): the next step starts on a screen that stopped moving.
+		var sel selector.Selector
+		if s.Action.Target != nil && s.Action.Target.Selector != nil {
+			sel = *s.Action.Target.Selector
+		}
+		snap, serr := e.settle(ctx, sel, after)
+		if serr != nil {
+			failStep(serr, sr.Outcome)
+			return sr, false
+		}
+		e.lastSnap = snap
 	}
 	sr.Status = StepPassed
 	return sr, false

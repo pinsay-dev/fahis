@@ -12,12 +12,17 @@ import (
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
+	"github.com/pinsay-dev/fahis/internal/target"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
 // swipeSettleTimeout bounds how long swipeUntil waits for the screen to stop moving after one swipe.
 const swipeSettleTimeout = 1500 * time.Millisecond
+
+// swipeSettlePoll is the gap between the observations settle compares.
+const swipeSettlePoll = 100 * time.Millisecond
 
 // swipeUntil runs a swipe step that has an until: it swipes the target's scroll container (or the viewport)
 // until the until-selector is visible, stopping early when a swipe moves nothing. The returned result carries
@@ -73,7 +78,14 @@ func (e *executor) swipeUntil(ctx context.Context, s testspec.Step) (StepResult,
 			swipe.Target = &action.Target{Ref: snap.Elements[i].Ref}
 		}
 		before := digest(snap)
-		res, after, err := e.sess.Do(ctx, swipe, e.policy())
+		var res driver.ActionResult
+		var after *snapshot.Snapshot
+		var err error
+		if od, ok := e.sess.(target.OptionDoer); ok {
+			res, after, err = od.DoWith(ctx, swipe, e.policy(), session.DoOptions{After: driver.ObserveOptions{NoIdleWait: true}})
+		} else {
+			res, after, err = e.sess.Do(ctx, swipe, e.policy())
+		}
 		sr.Outcome = swipeOutcome(ctx, res, err)
 		if err != nil {
 			return sr, err
@@ -171,24 +183,24 @@ func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 	return out
 }
 
-// settle observes every pollInterval, starting from first (the post-swipe observation, if any), until two
+// settle observes every swipeSettlePoll (without the platform's idle wait), starting from first (the post-swipe observation, if any), until two
 // consecutive digests are equal or swipeSettleTimeout has passed, and returns the last snapshot.
 func (e *executor) settle(ctx context.Context, sel selector.Selector, first *snapshot.Snapshot) (*snapshot.Snapshot, error) {
 	deadline := time.Now().Add(swipeSettleTimeout)
 	prev := first
 	var err error
 	if prev == nil {
-		if prev, err = e.observeGuarded(ctx, sel); err != nil {
+		if prev, err = e.observeNoIdle(ctx, sel); err != nil {
 			return nil, err
 		}
 	}
 	for time.Now().Before(deadline) {
 		select {
-		case <-time.After(min(e.pollInterval(), time.Until(deadline))):
+		case <-time.After(min(swipeSettlePoll, time.Until(deadline))):
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		cur, err := e.observeGuarded(ctx, sel)
+		cur, err := e.observeNoIdle(ctx, sel)
 		if err != nil {
 			return nil, err
 		}
@@ -199,6 +211,16 @@ func (e *executor) settle(ctx context.Context, sel selector.Selector, first *sna
 		}
 	}
 	return prev, nil
+}
+
+// observeNoIdle is observeGuarded without the platform's idle wait when the session can do that.
+func (e *executor) observeNoIdle(ctx context.Context, sel selector.Selector) (*snapshot.Snapshot, error) {
+	oo, ok := e.sess.(target.OptionObserver)
+	if !ok {
+		return e.observeGuarded(ctx, sel)
+	}
+	snap, err := oo.ObserveWith(ctx, driver.ObserveOptions{NoIdleWait: true})
+	return e.guardCheck(sel, snap, err)
 }
 
 // swipeOutcome classifies a dispatch the way runStep does: unknown unless the error and the driver result agree

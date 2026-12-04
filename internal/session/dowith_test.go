@@ -91,3 +91,17 @@ func TestDoWithOlderFreshObserves(t *testing.T) {
 		t.Fatal("an older capture must not be dispatched against")
 	}
 }
+
+func TestDoWithAfterNoIdle(t *testing.T) {
+	s, d, _ := countingSession(t)
+	if _, _, err := s.DoWith(context.Background(), tapGo(), allowExample,
+		DoOptions{After: driver.ObserveOptions{NoIdleWait: true}}); err != nil {
+		t.Fatalf("DoWith: %v", err)
+	}
+	d.mu.Lock()
+	got := append([]driver.ObserveOptions(nil), d.observeOpts...)
+	d.mu.Unlock()
+	if len(got) != 2 || got[0].NoIdleWait || !got[1].NoIdleWait {
+		t.Fatalf("observe options = %+v, want [zero, NoIdleWait] (pre-action usual, post-action no idle wait)", got)
+	}
+}

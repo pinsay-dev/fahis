@@ -28,7 +28,13 @@ type LatestObserver interface {
 	Latest() (*snapshot.Snapshot, bool)
 }
 
+// OptionObserver is a Stepper that observes with driver.ObserveOptions (session.Session).
+type OptionObserver interface {
+	ObserveWith(ctx context.Context, o driver.ObserveOptions) (*snapshot.Snapshot, error)
+}
+
 var (
+	_ OptionObserver = (*session.Session)(nil)
 	_ OptionDoer     = (*session.Session)(nil)
 	_ LatestObserver = (*session.Session)(nil)
 )
