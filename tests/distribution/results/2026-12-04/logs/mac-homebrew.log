@@ -1,0 +1,43 @@
+==> Downloading Homebrew API data
+✔︎ JSON API packages.arm64_golden_gate.jws.json
+==> Created pinsay-dev/fahis-local
+/opt/homebrew/Library/Taps/pinsay-dev/homebrew-fahis-local
+
+When a cask-only pull request passes CI, you can merge it directly.
+For formula changes, you can publish the built bottles once CI passes.
+To do so, run `brew pr-pull` locally or run the `brew pr-pull`
+workflow with the pull request number and, optionally, the pull
+request's expected head commit SHA.
+==> Trusted cask pinsay-dev/fahis-local/fahis
+Warning: The following taps are not trusted:
+  anomalyco/tap
+  atlassian/acli
+  stripe/stripe-cli
+
+Homebrew is currently ignoring formulae, casks and commands
+from these taps because tap trust is required.
+Prefer trusting only the specific formulae, casks or commands you need.
+Trust installed formulae from these taps with:
+  brew trust --formula anomalyco/tap/opencode
+  brew trust --formula stripe/stripe-cli/stripe
+Trust other specific casks and commands with:
+  brew trust --cask <user>/<tap>/<cask>
+  brew trust --command <user>/<tap>/<command>
+Whole-tap trust is broader and includes all current and future formulae,
+casks and commands from the listed taps. Trust whole taps with:
+  brew trust anomalyco/tap atlassian/acli stripe/stripe-cli
+Untap them with:
+  brew untap anomalyco/tap atlassian/acli stripe/stripe-cli
+For more information, see:
+  https://docs.brew.sh/Tap-Trust
+
+==> Fetching downloads for: pinsay-dev/fahis-local/fahis
+✔︎ Cask fahis (0.0.0-SNAPSHOT-bf2e4b2)
+==> Installing Cask fahis
+==> Linking Binary 'fahis' to '/opt/homebrew/bin/fahis'
+🍺  fahis was successfully installed!
+==> Uninstalling Cask fahis
+==> Unlinking Binary '/opt/homebrew/bin/fahis'
+==> Purging files for version 0.0.0-SNAPSHOT-bf2e4b2 of Cask fahis
+Untapping pinsay-dev/fahis-local...
+Untapped 1 cask (6 files, 8.6KB).

@@ -1,0 +1,89 @@
+schemaVersion: 1
+name: Arabic login
+status: validated
+tags: [smoke, arabic]
+platforms: [android, ios]
+
+app:
+  android: dev.pinsay.fahis.demo
+  ios: dev.pinsay.fahis.demo
+
+requires: [tree, fill, unicode_input]
+
+variables:
+  userName: "مستخدم تجريبي"
+
+secrets:
+  password: FAHIS_DEMO_PASSWORD
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: login-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: login-form
+      timeoutMs: 10000
+
+  - id: fill-name
+    fill:
+      target:
+        selector:
+          accessibilityId: user-name
+      text: "${userName}"
+      inputMode: auto
+      replace: true
+
+  - id: fill-password
+    fill:
+      target:
+        selector:
+          accessibilityId: password
+      secret: password
+      replace: true
+
+  - id: submit
+    tap:
+      target:
+        selector:
+          accessibilityId: login-submit
+
+  - id: home-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: home-title
+      stableForMs: 300
+
+  - id: verify-welcome
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: home-title
+        expected: "مرحبًا"
+        match: exact
+
+  - id: verify-rtl
+    assert:
+      predicate:
+        kind: layout_direction
+        selector:
+          accessibilityId: home-root
+        expected: rtl
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

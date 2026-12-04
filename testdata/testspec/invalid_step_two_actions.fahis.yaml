@@ -1,0 +1,12 @@
+schemaVersion: 1
+name: T
+status: validated
+platforms: [android]
+app:
+  android: com.example.app
+steps:
+  - id: a
+    tap:
+      target: {selector: {accessibilityId: x}}
+    assert:
+      predicate: {kind: exists, selector: {accessibilityId: x}}

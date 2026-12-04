@@ -1,0 +1,16 @@
+MATRIXCELL {"host":"windows","arch":"arm64","channel":"install.ps1","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+MATRIXCELL {"host":"windows","arch":"amd64","channel":"install.ps1","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+MATRIXCELL {"host":"windows","arch":"arm64","channel":"npm","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+Updating Scoop...
+Updating Buckets...
+Scoop was updated successfully!
+Downloading http://192.168.64.1:53187/v0.0.0-SNAPSHOT-bf2e4b2/fahis_0.0.0-SNAPSHOT-bf2e4b2_windows_arm64.zip (5.8 MB)...
+Checking hash of [36mfahis_0.0.0-SNAPSHOT-bf2e4b2_windows_arm64.zip[0m... OK.
+Extracting [36mfahis_0.0.0-SNAPSHOT-bf2e4b2_windows_arm64.zip[0m... Done.
+Linking ~\scoop\apps\fahis\current => ~\scoop\apps\fahis\0.0.0-SNAPSHOT-bf2e4b2
+'fahis' (0.0.0-SNAPSHOT-bf2e4b2) was installed successfully!
+MATRIXCELL {"host":"windows","arch":"arm64","channel":"scoop","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+Uninstalling 'fahis' (0.0.0-SNAPSHOT-bf2e4b2).
+Unlinking ~\scoop\apps\fahis\current
+'fahis' was uninstalled.
+MATRIXCELL {"host":"windows","arch":"arm64","channel":"winget","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"validate only","doctor":"ok"}

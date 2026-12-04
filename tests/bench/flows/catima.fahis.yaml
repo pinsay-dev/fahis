@@ -1,0 +1,117 @@
+schemaVersion: 1
+name: Bench Catima
+status: validated
+tags: [bench, arabic]
+platforms: [android]
+
+app:
+  android: me.hackerchick.catima
+
+requires: [tree, tap, fill, unicode_input]
+
+variables:
+  arabicText: "مُحَمَّد ٤٢ test"
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+# reset none: clear_data would revoke the CAMERA grant that fetch-apps.sh gives (the permission dialog is a
+# system app the foreground-app policy refuses) and would drop the per-app Arabic locale. The finally step stops
+# the app, and the first two steps force a cold start even when an earlier session left it on another screen.
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: cold-stop
+    terminate:
+      appId: "$app"
+  - id: cold-start
+    launch:
+      appId: "$app"
+  - id: list-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fabAdd
+  - id: add-card
+    tap:
+      target:
+        selector:
+          accessibilityId: fabAdd
+  - id: scanner-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fabOtherOptions
+  - id: other-options
+    tap:
+      target:
+        selector:
+          accessibilityId: fabOtherOptions
+  - id: without-barcode
+    tap:
+      target:
+        selector:
+          text:
+            value: "إضافة بدون باركود"
+  - id: card-id-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          role: input
+          within:
+            accessibilityId: custom
+  - id: fill-card-id
+    fill:
+      target:
+        selector:
+          role: input
+          within:
+            accessibilityId: custom
+      text: "1234567890"
+      inputMode: auto
+      replace: true
+  - id: confirm-card-id
+    tap:
+      target:
+        selector:
+          accessibilityId: button1
+  - id: form-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: storeNameEdit
+  - id: fill-arabic
+    fill:
+      target:
+        selector:
+          accessibilityId: storeNameEdit
+      text: "${arabicText}"
+      inputMode: auto
+      replace: true
+  - id: assert-arabic
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: storeNameEdit
+        expected: "${arabicText}"
+  - id: assert-save
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fabSave
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

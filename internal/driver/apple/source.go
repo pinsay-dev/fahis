@@ -1,0 +1,179 @@
+package apple
+
+import (
+	"bytes"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+// Source limits (same bounds as the Android parser).
+const (
+	MaxSourceBytes    = 8 << 20
+	MaxSourceElements = 50_000
+	MaxSourceDepth    = 256
+
+	maxCoord = 1 << 30
+	typeNS   = "XCUIElementType"
+)
+
+// SourceOptions controls ParseSource.
+type SourceOptions struct {
+	// Scale is screenshot pixels per WDA point: screenshot PNG width / window width in points. Must be in (0, 4].
+	Scale    float64
+	Platform driver.Platform
+}
+
+// ParseSource turns WDA XML (GET /session/{id}/source?format=xml) into a RawNode tree in screenshot pixels and
+// returns the number of elements.
+//
+// Identity: label -> AccessibilityLabel, value -> Text, placeholderValue -> Hint. WDA 16.16.0 has no identifier
+// attribute in its XML; its "name" is the accessibility identifier when one is set and the label otherwise, so
+// ResourceID is name when name != label and "" otherwise.
+func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes int, err error) {
+	if !(opts.Scale > 0 && opts.Scale <= 4) {
+		return nil, 0, errcode.New(errcode.InvalidInput, "scale must be in (0, 4]")
+	}
+	if len(data) > MaxSourceBytes {
+		return nil, 0, errcode.New(errcode.ResourceLimit, fmt.Sprintf("source exceeds %d bytes", MaxSourceBytes))
+	}
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	var stack []*driver.RawNode
+	for {
+		tok, terr := dec.Token()
+		if terr == io.EOF {
+			break
+		}
+		if terr != nil {
+			// The decoder's text can quote raw (possibly secret) UI content; report only the offset.
+			return nil, 0, errcode.New(errcode.InvalidInput, fmt.Sprintf("malformed WDA source XML near byte %d", dec.InputOffset()))
+		}
+		switch t := tok.(type) {
+		case xml.Directive:
+			return nil, 0, errcode.New(errcode.InvalidInput, "source contains a DTD or entity declaration")
+		case xml.ProcInst:
+			if t.Target != "xml" || root != nil {
+				return nil, 0, errcode.New(errcode.InvalidInput, "source contains a processing instruction")
+			}
+		case xml.CharData:
+			if len(stack) == 0 && len(bytes.TrimSpace(t)) > 0 {
+				return nil, 0, errcode.New(errcode.InvalidInput, "source has text outside the root element")
+			}
+		case xml.StartElement:
+			if len(stack) == 0 && root != nil {
+				return nil, 0, errcode.New(errcode.InvalidInput, "source has more than one root element")
+			}
+			if nodes++; nodes > MaxSourceElements {
+				return nil, 0, errcode.New(errcode.ResourceLimit, fmt.Sprintf("source exceeds %d elements", MaxSourceElements))
+			}
+			if len(stack)+1 > MaxSourceDepth {
+				return nil, 0, errcode.New(errcode.ResourceLimit, fmt.Sprintf("source exceeds depth %d", MaxSourceDepth))
+			}
+			if !strings.HasPrefix(t.Name.Local, typeNS) {
+				return nil, 0, errcode.New(errcode.DriverError, "source is not WDA XML: unexpected element name")
+			}
+			pos := 0
+			if len(stack) > 0 {
+				pos = len(stack[len(stack)-1].Children)
+			}
+			n, perr := buildNode(t, pos, opts.Scale)
+			if perr != nil {
+				return nil, 0, perr
+			}
+			if len(stack) > 0 {
+				p := stack[len(stack)-1]
+				p.Children = append(p.Children, n)
+			} else {
+				root = n
+			}
+			stack = append(stack, n)
+		case xml.EndElement:
+			stack = stack[:len(stack)-1]
+		}
+	}
+	if root == nil {
+		return nil, 0, errcode.New(errcode.InvalidInput, "source has no root element")
+	}
+	return root, nodes, nil
+}
+
+func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, error) {
+	attrs := make(map[string]string, len(el.Attr))
+	for _, a := range el.Attr {
+		attrs[a.Name.Local] = a.Value
+	}
+	n := &driver.RawNode{
+		Class:              el.Name.Local,
+		AccessibilityLabel: attrs["label"],
+		Text:               attrs["value"],
+		Hint:               attrs["placeholderValue"],
+		Enabled:            attrs["enabled"] == "true",
+		Index:              pos,
+	}
+	if name := attrs["name"]; name != attrs["label"] {
+		n.ResourceID = name
+	}
+	flag := func(key string) *bool {
+		v, ok := attrs[key]
+		if !ok {
+			return nil
+		}
+		b := v == "true"
+		return &b
+	}
+	n.Displayed, n.Focused, n.Selected = flag("visible"), flag("focused"), flag("selected")
+
+	if v, ok := attrs["index"]; ok {
+		i, err := strconv.Atoi(v)
+		if err != nil {
+			return nil, errcode.New(errcode.DriverError, `source attribute "index" is not an integer`)
+		}
+		n.Index = i
+	}
+	var f [4]float64
+	for i, key := range [4]string{"x", "y", "width", "height"} {
+		v, ok := attrs[key]
+		if !ok {
+			continue
+		}
+		x, err := strconv.ParseFloat(v, 64)
+		if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+			return nil, errcode.New(errcode.DriverError, fmt.Sprintf("source attribute %q is not a number", key))
+		}
+		f[i] = x
+	}
+	px := func(v float64) int { return int(math.Min(math.Max(math.Round(v*scale), 0), maxCoord)) }
+	left, top := px(f[0]), px(f[1])
+	n.Bounds = driver.Bounds{left, top, max(px(f[0]+f[2]), left), max(px(f[1]+f[3]), top)}
+
+	switch strings.TrimPrefix(n.Class, typeNS) {
+	case "SecureTextField":
+		n.Password, n.Editable = true, true
+	case "TextField", "SearchField", "TextView":
+		n.Editable = true
+	case "Button", "Cell", "Link", "Tab", "Key", "MenuItem":
+		n.Clickable = true
+	case "Switch", "Toggle", "CheckBox":
+		n.Checkable = true
+		if n.Class == typeNS+"Switch" {
+			n.Clickable = true
+		}
+		switch attrs["value"] {
+		case "1":
+			t := true
+			n.Checked = &t
+		case "0":
+			f := false
+			n.Checked = &f
+		}
+	case "ScrollView", "Table", "CollectionView":
+		n.Scrollable = true
+	}
+	return n, nil
+}

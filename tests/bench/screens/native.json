@@ -1,0 +1,28 @@
+[
+ {
+  "screen": "login",
+  "steps": []
+ },
+ {
+  "screen": "list-top",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "open_list"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "list-scrolled",
+  "steps": [
+   {
+    "op": "swipe",
+    "direction": "up"
+   }
+  ]
+ }
+]

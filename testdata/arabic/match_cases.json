@@ -1,0 +1,20 @@
+[
+  {"a": "أحمد", "b": "احمد", "profile": "ar-search", "equal": true},
+  {"a": "أحمد", "b": "احمد", "profile": "exact", "equal": false},
+  {"a": "إسلام", "b": "اسلام", "profile": "ar-search", "equal": true},
+  {"a": "آمن", "b": "امن", "profile": "ar-search", "equal": true},
+  {"a": "ٱلله", "b": "الله", "profile": "ar-search", "equal": true},
+  {"a": "مُحَمَّد", "b": "محمد", "profile": "ar-search", "equal": true},
+  {"a": "مـحـمـد", "b": "محمد", "profile": "ar-search", "equal": true},
+  {"a": "موسى", "b": "موسي", "profile": "ar-search", "equal": true},
+  {"a": "مدرسة", "b": "مدرسه", "profile": "ar-search", "equal": false},
+  {"a": "مدرسة", "b": "مدرسه", "profile": "ar-legacy", "equal": true},
+  {"a": "١٢٣", "b": "123", "profile": "ar-legacy", "equal": false},
+  {"a": "۱۲۳", "b": "١٢٣", "profile": "ar-search", "equal": false},
+  {"a": "ب\u200cت", "b": "بت", "profile": "ar-search", "equal": false},
+  {"a": "\u200fمرحبا", "b": "مرحبا", "profile": "ar-legacy", "equal": false},
+  {"a": "e\u0301", "b": "é", "profile": "exact", "equal": false},
+  {"a": "e\u0301", "b": "é", "profile": "nfc", "equal": true},
+  {"a": "Login", "b": "login", "profile": "ar-search", "equal": false},
+  {"a": "ﻻ", "b": "لا", "profile": "nfc", "equal": false}
+]

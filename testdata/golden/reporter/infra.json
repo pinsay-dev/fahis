@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T100000Z_abcd",
+  "fahisVersion": "0.2.0",
+  "startedAt": "2026-12-03T10:00:00Z",
+  "durationMs": 9000,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 1
+  },
+  "tests": [
+    {
+      "path": "tests/profile.fahis.yaml",
+      "name": "profile",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "infrastructure_error",
+      "exitCode": 3,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "infrastructure_error",
+          "errorCode": "DRIVER_ERROR",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "setup",
+              "op": "open",
+              "status": "failed",
+              "errorCode": "DRIVER_ERROR",
+              "message": "device went offline",
+              "durationMs": 0
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ]
+}

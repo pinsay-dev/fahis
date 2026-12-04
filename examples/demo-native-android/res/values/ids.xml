@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="title" />
+    <item type="id" name="lang_toggle" />
+    <item type="id" name="user" />
+    <item type="id" name="password" />
+    <item type="id" name="login" />
+    <item type="id" name="echo" />
+    <item type="id" name="error" />
+    <item type="id" name="mixed" />
+    <item type="id" name="delay_start" />
+    <item type="id" name="delayed" />
+    <item type="id" name="open_list" />
+    <item type="id" name="open_web" />
+    <item type="id" name="items" />
+    <item type="id" name="web" />
+    <item type="id" name="unsafe_input" />
+</resources>

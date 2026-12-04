@@ -1,0 +1,196 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "Demo",
+      "bounds": [
+        0,
+        0,
+        1206,
+        2622
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "back",
+      "accessibilityId": "back",
+      "bounds": [
+        0,
+        186,
+        168,
+        354
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Back",
+      "bounds": [
+        0,
+        186,
+        168,
+        354
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "Login",
+      "text": "Login",
+      "bounds": [
+        525,
+        228,
+        681,
+        312
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "resourceId": "user-name",
+      "accessibilityId": "user-name",
+      "bounds": [
+        48,
+        402,
+        1158,
+        570
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "User name",
+      "bounds": [
+        48,
+        402,
+        1158,
+        570
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "resourceId": "password",
+      "accessibilityId": "password",
+      "bounds": [
+        48,
+        606,
+        1158,
+        774
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "Password",
+      "bounds": [
+        48,
+        606,
+        1158,
+        774
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "login-submit",
+      "accessibilityId": "login-submit",
+      "bounds": [
+        48,
+        822,
+        1158,
+        966
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Sign in",
+      "bounds": [
+        48,
+        822,
+        1158,
+        966
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": []
+}

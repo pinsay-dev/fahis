@@ -1,0 +1,2 @@
+# synthetic: hand-written for the tests (not a vendor output)
+Version: 3.2.5

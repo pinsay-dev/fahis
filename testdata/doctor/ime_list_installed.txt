@@ -1,0 +1,2 @@
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+dev.pinsay.fahis.ime/.FahisInputMethodService

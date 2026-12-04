@@ -1,0 +1,317 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "Demo",
+      "bounds": [
+        0,
+        0,
+        1206,
+        2622
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "lang-toggle",
+      "accessibilityId": "lang-toggle",
+      "bounds": [
+        0,
+        198,
+        192,
+        342
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "EN",
+      "bounds": [
+        0,
+        198,
+        192,
+        342
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "فاحص",
+      "text": "فاحص",
+      "resourceId": "home-title",
+      "accessibilityId": "home-title",
+      "bounds": [
+        522,
+        228,
+        684,
+        312
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-login",
+      "accessibilityId": "nav-login",
+      "bounds": [
+        48,
+        402,
+        1158,
+        546
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "تسجيل الدخول",
+      "bounds": [
+        48,
+        402,
+        1158,
+        546
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-list",
+      "accessibilityId": "nav-list",
+      "bounds": [
+        48,
+        582,
+        1158,
+        726
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "القائمة الطويلة",
+      "bounds": [
+        48,
+        582,
+        1158,
+        726
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-delayed",
+      "accessibilityId": "nav-delayed",
+      "bounds": [
+        48,
+        762,
+        1158,
+        906
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "الاستجابة المؤجلة",
+      "bounds": [
+        48,
+        762,
+        1158,
+        906
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-unicode",
+      "accessibilityId": "nav-unicode",
+      "bounds": [
+        48,
+        942,
+        1158,
+        1086
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "النصوص والترميز",
+      "bounds": [
+        48,
+        942,
+        1158,
+        1086
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-cards",
+      "accessibilityId": "nav-cards",
+      "bounds": [
+        48,
+        1122,
+        1158,
+        1266
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "البطاقات",
+      "bounds": [
+        48,
+        1122,
+        1158,
+        1266
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "resourceId": "nav-settings",
+      "accessibilityId": "nav-settings",
+      "bounds": [
+        48,
+        1302,
+        1158,
+        1446
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "الإعدادات",
+      "bounds": [
+        48,
+        1302,
+        1158,
+        1446
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": [
+    "hidden_pruned:1"
+  ]
+}

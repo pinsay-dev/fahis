@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/devices.response.json",
+  "title": "Worker devices (the data of GET /v1/devices)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["devices"],
+  "properties": {
+    "devices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "platform", "state"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "platform": {"enum": ["android", "android-tv", "ios", "tvos"]},
+          "state": {"enum": ["available", "unavailable", "unknown"]}
+        }
+      }
+    }
+  }
+}

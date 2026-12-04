@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "sourcePath": "tests/login.fahis.yaml",
+  "sourceSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "proposals": [
+    {
+      "stepId": "submit",
+      "oldSelector": {"accessibilityId": "login-submit"},
+      "newSelector": {"accessibilityId": "submit-login"},
+      "score": 0.91,
+      "confidence": "high",
+      "evidence": ["compatible role button", "identifier similarity 0.85"]
+    }
+  ]
+}

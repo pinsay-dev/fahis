@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/create.request.json",
+  "title": "Worker session creation request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestId", "target", "headed", "deadline"],
+  "properties": {
+    "requestId": {"type": "string", "minLength": 1, "maxLength": 256},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "device", "app"],
+      "properties": {
+        "platform": {"enum": ["android", "android-tv", "ios", "tvos"]},
+        "device": {"type": "string", "minLength": 1},
+        "app": {"type": "string", "minLength": 1}
+      }
+    },
+    "headed": {"type": "boolean"},
+    "launch": {"type": "boolean"},
+    "deadline": {"type": "string", "format": "date-time"}
+  }
+}

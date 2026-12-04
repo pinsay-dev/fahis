@@ -1,0 +1,4 @@
+debconf: delaying package configuration, since apt-utils is not installed
+Installed fahis 0.0.0-SNAPSHOT-bf2e4b2 to /home/fahis/bin/fahis
+Note: /home/fahis/bin is not in your PATH. Add it with:
+  export PATH="/home/fahis/bin:$PATH"

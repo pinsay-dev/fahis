@@ -1,0 +1,153 @@
+// fahis-dom-script v1
+(function (args) {
+  'use strict';
+  var maxNodes = args.maxNodes;
+  var dpr = window.devicePixelRatio || 1;
+  var SKIP = { head: 1, script: 1, style: 1, noscript: 1, template: 1, meta: 1, link: 1 };
+  var TEXT_INPUT = { text: 1, search: 1, email: 1, url: 1, tel: 1, number: 1, password: 1 };
+  var CLICK_ROLES = { button: 1, link: 1, checkbox: 1, radio: 1, 'switch': 1, tab: 1, menuitem: 1, combobox: 1 };
+
+  function collapse(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  function inputType(el) {
+    return el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+  }
+
+  function implicitRole(el, tag) {
+    if (tag === 'input') {
+      var t = inputType(el);
+      if (t === 'checkbox') { return 'checkbox'; }
+      if (t === 'radio') { return 'radio'; }
+      if (t === 'button' || t === 'submit' || t === 'reset') { return 'button'; }
+      return 'textbox';
+    }
+    if (tag === 'textarea') { return 'textbox'; }
+    if (tag === 'button') { return 'button'; }
+    if (tag === 'a' && el.hasAttribute('href')) { return 'link'; }
+    if (tag === 'img' || tag === 'svg') { return 'img'; }
+    if (/^h[1-6]$/.test(tag)) { return 'heading'; }
+    if (tag === 'ul' || tag === 'ol') { return 'list'; }
+    if (tag === 'li') { return 'listitem'; }
+    if (tag === 'select') { return 'combobox'; }
+    if (tag === 'output') { return 'status'; }
+    return '';
+  }
+
+  function labelOf(el) {
+    var v = el.getAttribute('aria-label');
+    if (v) { return collapse(v); }
+    if (el.id) {
+      var labels = document.getElementsByTagName('label');
+      for (var i = 0; i < labels.length; i++) {
+        if (labels[i].htmlFor === el.id) { return collapse(labels[i].textContent); }
+      }
+    }
+    v = el.getAttribute('alt');
+    if (v) { return collapse(v); }
+    v = el.getAttribute('title');
+    return v ? collapse(v) : '';
+  }
+
+  function textOf(el, tag) {
+    if (tag === 'input' || tag === 'textarea') {
+      return inputType(el) === 'password' ? '' : String(el.value);
+    }
+    if (tag === 'select') {
+      var o = el.options && el.options[el.selectedIndex];
+      return o ? collapse(o.text) : '';
+    }
+    var parts = [];
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3) { parts.push(n.nodeValue); }
+    }
+    return collapse(parts.join(' '));
+  }
+
+  function safeStyle(el) {
+    try { return window.getComputedStyle(el); } catch (e) { return {}; }
+  }
+
+  function safeRect(el) {
+    try { return el.getBoundingClientRect(); } catch (e) { return { left: 0, top: 0, width: 0, height: 0 }; }
+  }
+
+  var nodes = [];
+  var truncated = false;
+  var root = document.documentElement;
+  var stack = root ? [{ el: root, parent: -1, handle: '' }] : [];
+  while (stack.length) {
+    var item = stack.pop();
+    if (nodes.length >= maxNodes) { truncated = true; break; }
+    var el = item.el;
+    var tag = el.tagName.toLowerCase();
+    var cs = safeStyle(el);
+    var r = safeRect(el);
+    var role = el.getAttribute('role') || implicitRole(el, tag);
+    var type = inputType(el);
+    var editable = (tag === 'input' && !!TEXT_INPUT[type]) || tag === 'textarea' || el.isContentEditable === true;
+    var focusable = el.tabIndex >= 0;
+    var checkable = (tag === 'input' && (type === 'checkbox' || type === 'radio')) || el.hasAttribute('aria-checked');
+    var checked = false;
+    if (tag === 'input' && (type === 'checkbox' || type === 'radio')) { checked = !!el.checked; }
+    else if (el.getAttribute('aria-checked') === 'true') { checked = true; }
+    var ox = cs.overflowX;
+    var oy = cs.overflowY;
+    var scrollable = ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) ||
+      ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1);
+    nodes.push({
+      parent: item.parent,
+      handle: item.handle,
+      role: role,
+      tag: tag,
+      id: el.id || '',
+      label: labelOf(el),
+      text: textOf(el, tag),
+      placeholder: tag === 'input' || tag === 'textarea' ? String(el.placeholder || '') : '',
+      x: Math.floor(r.left * dpr),
+      y: Math.floor(r.top * dpr),
+      w: Math.ceil(r.width * dpr),
+      h: Math.ceil(r.height * dpr),
+      displayed: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility === 'visible',
+      enabled: !el.disabled,
+      focusable: focusable,
+      focused: el === document.activeElement,
+      editable: editable,
+      password: type === 'password',
+      checkable: checkable,
+      checked: checked,
+      selected: el.getAttribute('aria-selected') === 'true' || (tag === 'option' && !!el.selected),
+      heading: role === 'heading',
+      clickable: !!CLICK_ROLES[role] || (focusable && !editable),
+      scrollable: scrollable,
+      dir: cs.direction || 'ltr',
+      cw: Math.round(el.clientWidth * dpr),
+      ch: Math.round(el.clientHeight * dpr),
+      sw: Math.round(el.scrollWidth * dpr),
+      sh: Math.round(el.scrollHeight * dpr)
+    });
+    var self = nodes.length - 1;
+    var kids = [];
+    var idx = 0;
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+      var ctag = c.tagName.toLowerCase();
+      if (!SKIP[ctag]) {
+        kids.push({ el: c, parent: self, handle: item.handle === '' ? String(idx) : item.handle + '/' + idx });
+      }
+      idx++;
+    }
+    for (var k = kids.length - 1; k >= 0; k--) { stack.push(kids[k]); }
+  }
+  return JSON.stringify({
+    v: 1,
+    url: document.URL,
+    lang: (root && root.lang) || '',
+    dir: (root && safeStyle(root).direction) || 'ltr',
+    dpr: dpr,
+    vw: window.innerWidth,
+    vh: window.innerHeight,
+    truncated: truncated,
+    nodes: nodes
+  });
+})

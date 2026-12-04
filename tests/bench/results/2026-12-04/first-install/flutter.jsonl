@@ -1,0 +1,14 @@
+{"kind":"env","env":{"Host":"Darwin arm64","GoVersion":"go version go1.27.4 darwin/arm64","FahisVersion":"fahis 0.0.0-dev (darwin/arm64, go1.27.4)","Device":"sdk_gphone64_arm64","AndroidRelease":"17","UIA2Version":"v10.6.6","Tokenizer":"","TokenizerVersion":"","Apps":{"flutter":"0.1.0 (1)"}}}
+{"kind":"action","action":{"App":"flutter","Step":"login/0:tap","Ms":1104,"OK":true,"ErrorCode":""}}
+{"kind":"screen","screen":{"App":"flutter","Screen":"login","Iteration":1,"RawFile":"raw-01796330695099444000.xml","RawBytes":11767,"DistilledBytes":6504,"GetScreenMs":202.721917,"Elements":10}}
+{"kind":"action","action":{"App":"flutter","Step":"list/0:tap","Ms":665,"OK":true,"ErrorCode":""}}
+{"kind":"action","action":{"App":"flutter","Step":"list/1:tap","Ms":2208,"OK":true,"ErrorCode":""}}
+{"kind":"screen","screen":{"App":"flutter","Screen":"list","Iteration":1,"RawFile":"raw-01796330698348705000.xml","RawBytes":29026,"DistilledBytes":13678,"GetScreenMs":163.676208,"Elements":21}}
+{"kind":"action","action":{"App":"flutter","Step":"cards/0:tap","Ms":1764,"OK":true,"ErrorCode":""}}
+{"kind":"action","action":{"App":"flutter","Step":"cards/1:tap","Ms":2523,"OK":true,"ErrorCode":""}}
+{"kind":"screen","screen":{"App":"flutter","Screen":"cards","Iteration":1,"RawFile":"raw-01796330702956675000.xml","RawBytes":11722,"DistilledBytes":7562,"GetScreenMs":170.739834,"Elements":11}}
+{"kind":"action","action":{"App":"flutter","Step":"unicode-echo/0:tap","Ms":1469,"OK":true,"ErrorCode":""}}
+{"kind":"action","action":{"App":"flutter","Step":"unicode-echo/1:tap","Ms":977,"OK":true,"ErrorCode":""}}
+{"kind":"action","action":{"App":"flutter","Step":"unicode-echo/2:fill","Ms":1380,"OK":true,"ErrorCode":""}}
+{"kind":"screen","screen":{"App":"flutter","Screen":"unicode-echo","Iteration":1,"RawFile":"raw-01796330707452621000.xml","RawBytes":10488,"DistilledBytes":6488,"GetScreenMs":92.72625,"Elements":9}}
+{"kind":"process","process":{"App":"flutter","ColdStartMs":7241.213,"FirstInstall":true,"RSSMedianMiB":25.609375,"RSSMaxMiB":28.1875}}

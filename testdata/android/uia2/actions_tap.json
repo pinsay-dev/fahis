@@ -1,0 +1,26 @@
+[
+  {
+    "actions": [
+      {
+        "duration": 0,
+        "origin": "viewport",
+        "type": "pointerMove",
+        "x": 120,
+        "y": 340
+      },
+      {
+        "button": 0,
+        "type": "pointerDown"
+      },
+      {
+        "button": 0,
+        "type": "pointerUp"
+      }
+    ],
+    "id": "finger1",
+    "parameters": {
+      "pointerType": "touch"
+    },
+    "type": "pointer"
+  }
+]

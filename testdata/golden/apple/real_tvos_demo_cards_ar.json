@@ -1,0 +1,263 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "DemoTVOS",
+      "bounds": [
+        0,
+        0,
+        3840,
+        2160
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "فاحص تلفاز",
+      "text": "فاحص تلفاز",
+      "resourceId": "home-title",
+      "accessibilityId": "home-title",
+      "bounds": [
+        2936,
+        340,
+        3520,
+        512
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "English",
+      "resourceId": "lang-toggle",
+      "accessibilityId": "lang-toggle",
+      "bounds": [
+        320,
+        356,
+        628,
+        496
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 1",
+      "resourceId": "card-1",
+      "accessibilityId": "card-1",
+      "bounds": [
+        2498,
+        584,
+        3528,
+        900
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": true,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 2",
+      "resourceId": "card-2",
+      "accessibilityId": "card-2",
+      "bounds": [
+        1412,
+        592,
+        2428,
+        892
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 3",
+      "resourceId": "card-3",
+      "accessibilityId": "card-3",
+      "bounds": [
+        320,
+        592,
+        1334,
+        892
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 4",
+      "resourceId": "card-4",
+      "accessibilityId": "card-4",
+      "bounds": [
+        2506,
+        972,
+        3520,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 5",
+      "resourceId": "card-5",
+      "accessibilityId": "card-5",
+      "bounds": [
+        1412,
+        972,
+        2428,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "بطاقة 6",
+      "resourceId": "card-6",
+      "accessibilityId": "card-6",
+      "bounds": [
+        320,
+        972,
+        1334,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "المختار: لا شيء",
+      "text": "المختار: لا شيء",
+      "resourceId": "selected-label",
+      "accessibilityId": "selected-label",
+      "bounds": [
+        1750,
+        1352,
+        2090,
+        1430
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "ابحث",
+      "text": "ابحث",
+      "resourceId": "search-field",
+      "accessibilityId": "search-field",
+      "bounds": [
+        312,
+        1508,
+        3528,
+        1664
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "رجوع: 0",
+      "text": "رجوع: 0",
+      "resourceId": "back-count",
+      "accessibilityId": "back-count",
+      "bounds": [
+        1826,
+        1742,
+        2014,
+        1820
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    }
+  ],
+  "warnings": []
+}

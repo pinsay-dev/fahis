@@ -1,0 +1,99 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "تطبيق تجريبي",
+      "bounds": [
+        0,
+        0,
+        1179,
+        2556
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "تسجيل الدخول",
+      "text": "تسجيل الدخول",
+      "bounds": [
+        288,
+        540,
+        891,
+        642
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "البريد الإلكتروني",
+      "bounds": [
+        72,
+        780,
+        1107,
+        924
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "كلمة المرور",
+      "bounds": [
+        72,
+        972,
+        1107,
+        1116
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": true,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "دخول",
+      "resourceId": "login_button",
+      "accessibilityId": "login_button",
+      "bounds": [
+        72,
+        1200,
+        1107,
+        1350
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": []
+}

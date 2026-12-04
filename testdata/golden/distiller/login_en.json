@@ -1,0 +1,100 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "heading",
+      "text": "Sign In",
+      "resourceId": "dev.pinsay.fahis.demo:id/title",
+      "accessibilityId": "title",
+      "bounds": [
+        80,
+        160,
+        1000,
+        260
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "layoutDirection": "ltr",
+      "directionSource": "platform",
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "Username",
+      "resourceId": "dev.pinsay.fahis.demo:id/username",
+      "accessibilityId": "username",
+      "bounds": [
+        80,
+        360,
+        1000,
+        480
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": true,
+      "layoutDirection": "ltr",
+      "directionSource": "platform",
+      "sensitive": false,
+      "actions": [
+        "tap",
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "Password",
+      "text": "secret",
+      "resourceId": "dev.pinsay.fahis.demo:id/password",
+      "accessibilityId": "password",
+      "bounds": [
+        80,
+        520,
+        1000,
+        640
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "layoutDirection": "ltr",
+      "directionSource": "platform",
+      "sensitive": true,
+      "actions": [
+        "tap",
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "text": "Sign In",
+      "resourceId": "dev.pinsay.fahis.demo:id/login",
+      "accessibilityId": "login",
+      "bounds": [
+        80,
+        720,
+        1000,
+        840
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "layoutDirection": "ltr",
+      "directionSource": "platform",
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": []
+}

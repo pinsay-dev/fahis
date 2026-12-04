@@ -1,0 +1,39 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/fahis
+/bin/
+/dist/
+
+# Test and coverage
+*.test
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+
+# Go workspace and vendor
+go.work
+go.work.sum
+/vendor/
+
+# Env and secrets
+.env
+.env.*
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+/dist/
+/.fahis/
+*.keystore
+*.jks
+/android/unicode-ime/build/
+/examples/demo-native-android/build/
+/sdk/typescript/node_modules/
+/sdk/typescript/dist/

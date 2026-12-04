@@ -1,0 +1,84 @@
+---
+topic: reports
+title: Reports
+---
+
+# Reports
+
+Every run writes its results in one or more report formats. The JSON report is the canonical record. JUnit XML and an offline HTML page are views of the same record. Phase 3 adds the HTML format and bilingual labels. It is implemented on the integration branch (not released).
+
+## Formats
+
+| Format | File in the run directory | Use |
+|---|---|---|
+| `json` | `run.json` | The canonical record. It holds the run, its tests, attempts, steps, scheduling and repair fields. Other formats are rendered from it. |
+| `junit` | `junit.xml` | For CI systems that read JUnit XML. |
+| `html` | `report.html` | A single offline page for people to read. |
+
+The run directory is `<output>/<runId>/`, where `<output>` defaults to `.fahis/runs`.
+
+## Writing reports from a run
+
+```
+fahis run tests/ --report json,junit,html
+```
+
+The default is `json,junit`. Add `html` to write the HTML page with the run. Reports are written once: an existing report file is refused and nothing is overwritten. Run records are immutable.
+
+## Rendering a report later
+
+```
+fahis report RUN_ID --format html --out report.html
+```
+
+- `--format` is `html`, `json` or `junit`. The default is `html`.
+- `--out` is required, and the output file is never overwritten.
+- `--output DIR` sets the runs directory.
+- `--open` is not available yet. It returns `UNAVAILABLE_FEATURE` (exit code `3`).
+
+An unknown format is refused with `INVALID_INPUT`.
+
+## Language and direction
+
+The HTML page is available in Arabic and English. The language comes from the global `--lang` flag, then from the configuration, then from the default `ar`. The Arabic page is right-to-left (`dir="rtl"`). The English page is left-to-right. Machine fields and error codes stay in English in every format.
+
+## Categories
+
+The HTML page groups each test under one or more of eight categories, in this order. A test appears under every category that applies to it.
+
+| Category | Set when |
+|---|---|
+| `assertion_failure` | An assertion failed, or a wait or assert step timed out. |
+| `selector_failure` | A selector did not find a single element (`ELEMENT_NOT_FOUND`, `AMBIGUOUS_SELECTOR`, `STALE_REFERENCE`), or an action timed out. |
+| `capability_omission` | A step failed because the platform does not support it (`UNSUPPORTED_CAPABILITY`). |
+| `infrastructure_failure` | The test ended with an infrastructure error. |
+| `optional_skip` | An optional step or a whole test was skipped. |
+| `flaky_pass` | The test passed only after a retry. |
+| `unapplied_repair` | A repair was proposed and it was not applied to the test. |
+| `baseline_candidate` | A `visual_match` step failed with `BASELINE_NOT_FOUND`, or an artifact of the test has kind `baseline_candidate` (written by `--record-baselines`, also for mismatching and passing steps). |
+
+See [Repair](repair.md) and [Visual Baselines](baselines.md) for the last two.
+
+## Offline and safe by design
+
+The HTML page works without a network connection and does not load anything from the outside:
+
+- It contains no scripts.
+- Its Content Security Policy is strict: `default-src 'none'`, and the page's own stylesheet is allowed by its hash only. Images are allowed only as `data:` URLs. Forms and base URLs are not allowed.
+- Text from the app, including text that looks like markup, is escaped. It is shown as text.
+
+## Images
+
+Screenshots are shown inline only when the run's privacy policy allows it, that is when `privacy.screenshots` is `masked` or `explicit`. Otherwise the page says `image not shown (privacy policy)`.
+
+An inline image must be a PNG, at most 10 MiB, whose bytes match the SHA-256 recorded for it. An image that fails these checks is shown as `image failed integrity checks and is not shown`. A rendered report that has no image data shows the image as `artifact listed only`.
+
+## Expired artifacts
+
+An artifact older than `privacy.retentionDays` (7 days by default) is expired. The page shows a pruned artifact as `artifact expired and was pruned (retention policy)`; an artifact whose file is missing or cannot be read is shown as unavailable, and the run record itself stays as it was. `fahis cache prune` is what deletes expired files. See [Privacy](privacy.md) for the retention rules.
+
+## See also
+
+- [CLI Reference](cli.md) for the `run` and `report` flags.
+- [CI](ci.md) for using JUnit and JSON in a pipeline.
+- [Scheduling and Resources](scheduling.md) for the `scheduling` object that each run record holds.

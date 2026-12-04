@@ -1,0 +1,59 @@
+{
+  "name": "telemetry-unavailable",
+  "goos": "darwin",
+  "host": [
+    null
+  ],
+  "cgroupFiles": {},
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "units": [
+    {
+      "unit": "a.fahis.yaml@t1",
+      "device": "emu-a",
+      "kind": "existing_device"
+    },
+    {
+      "unit": "b.fahis.yaml@t1",
+      "device": "emu-b",
+      "kind": "existing_device"
+    },
+    {
+      "unit": "n1.fahis.yaml@t1",
+      "device": "avd-n1",
+      "kind": "new_android_emulator"
+    }
+  ],
+  "releases": [
+    "a.fahis.yaml@t1"
+  ],
+  "want": {
+    "known": false,
+    "memAvailableMiB": 0,
+    "logicalCpus": 0,
+    "slots": 1,
+    "admissionOrder": [
+      "a.fahis.yaml@t1",
+      "b.fahis.yaml@t1"
+    ],
+    "refused": [
+      "n1.fahis.yaml@t1"
+    ],
+    "actions": [
+      "plan",
+      "admitted",
+      "refused",
+      "released",
+      "admitted",
+      "released"
+    ],
+    "sources": [
+      "unavailable"
+    ]
+  }
+}

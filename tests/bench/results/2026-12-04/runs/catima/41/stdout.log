@@ -1,0 +1,3 @@
+run <repo>/tests/bench/flows/catima.fahis.yaml on catima
+passed               <repo>/tests/bench/flows/catima.fahis.yaml [catima]
+1 tests: 1 passed, 0 failed, 0 flaky, 0 infrastructure_error, 0 skipped (<repo>/tests/bench/results/2026-12-04/runs/catima/41/run_20261203T225332Z_4b37f050/run.json)

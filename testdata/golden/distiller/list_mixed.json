@@ -1,0 +1,116 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "list",
+      "resourceId": "dev.pinsay.fahis.demo:id/orders_list",
+      "accessibilityId": "orders_list",
+      "bounds": [
+        0,
+        100,
+        1080,
+        2300
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": [
+        "swipe",
+        "navigate"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "text": "Order طلب 12",
+      "resourceId": "dev.pinsay.fahis.demo:id/order_item",
+      "accessibilityId": "order_item",
+      "bounds": [
+        40,
+        120,
+        1040,
+        280
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "text": "Order طلب 13",
+      "resourceId": "dev.pinsay.fahis.demo:id/order_item",
+      "accessibilityId": "order_item",
+      "bounds": [
+        40,
+        300,
+        1040,
+        460
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "text": "Order طلب 14",
+      "resourceId": "dev.pinsay.fahis.demo:id/order_item",
+      "accessibilityId": "order_item",
+      "bounds": [
+        40,
+        480,
+        1040,
+        640
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "text": "Order طلب 15",
+      "resourceId": "dev.pinsay.fahis.demo:id/order_item",
+      "accessibilityId": "order_item",
+      "bounds": [
+        40,
+        660,
+        1040,
+        820
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": [
+    "offscreen_pruned:1"
+  ]
+}

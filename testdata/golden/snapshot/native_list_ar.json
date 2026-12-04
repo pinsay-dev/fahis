@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo.nativeapp",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_234950ae",
+      "role": "container",
+      "resourceId": "android:id/decor_content_parent",
+      "accessibilityId": "decor_content_parent",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:2",
+      "key": "k_569360ef",
+      "role": "container",
+      "resourceId": "android:id/content",
+      "accessibilityId": "content",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_234950ae",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:3",
+      "key": "k_f54e250c",
+      "role": "list",
+      "resourceId": "dev.pinsay.fahis.demo.nativeapp:id/items",
+      "accessibilityId": "items",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_569360ef",
+      "actions": [
+        "swipe",
+        "navigate"
+      ]
+    },
+    {
+      "ref": "snap_0001:4",
+      "key": "k_2225043d",
+      "role": "list_item",
+      "text": "عنصر 1",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        210,
+        1080,
+        336
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:5",
+      "key": "k_b6c67168",
+      "role": "list_item",
+      "text": "عنصر 2",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        339,
+        1080,
+        465
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:6",
+      "key": "k_fadd098d",
+      "role": "list_item",
+      "text": "عنصر 3",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        468,
+        1080,
+        594
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:7",
+      "key": "k_e9e16dc5",
+      "role": "list_item",
+      "text": "عنصر 4",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        597,
+        1080,
+        723
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:8",
+      "key": "k_4e68f67e",
+      "role": "list_item",
+      "text": "عنصر 5",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        726,
+        1080,
+        852
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:9",
+      "key": "k_6f1d302c",
+      "role": "list_item",
+      "text": "عنصر 6",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        855,
+        1080,
+        981
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:10",
+      "key": "k_6441a60f",
+      "role": "list_item",
+      "text": "عنصر 7",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        984,
+        1080,
+        1110
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:11",
+      "key": "k_6fa3c142",
+      "role": "list_item",
+      "text": "عنصر 8",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1113,
+        1080,
+        1239
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:12",
+      "key": "k_50b87b3b",
+      "role": "list_item",
+      "text": "عنصر 9",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1242,
+        1080,
+        1368
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:13",
+      "key": "k_b400f251",
+      "role": "list_item",
+      "text": "عنصر 10",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1371,
+        1080,
+        1497
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:14",
+      "key": "k_171125d5",
+      "role": "list_item",
+      "text": "عنصر 11",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1500,
+        1080,
+        1626
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:15",
+      "key": "k_1f680492",
+      "role": "list_item",
+      "text": "عنصر 12",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1629,
+        1080,
+        1755
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:16",
+      "key": "k_63499b16",
+      "role": "list_item",
+      "text": "عنصر 13",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1758,
+        1080,
+        1884
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:17",
+      "key": "k_05eec3ce",
+      "role": "list_item",
+      "text": "عنصر 14",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        1887,
+        1080,
+        2013
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:18",
+      "key": "k_f33b7c91",
+      "role": "list_item",
+      "text": "عنصر 15",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        2016,
+        1080,
+        2142
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:19",
+      "key": "k_738949bf",
+      "role": "list_item",
+      "text": "عنصر 16",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        2145,
+        1080,
+        2271
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:20",
+      "key": "k_840bf30e",
+      "role": "list_item",
+      "text": "عنصر 17",
+      "resourceId": "android:id/text1",
+      "accessibilityId": "text1",
+      "bounds": [
+        0,
+        2274,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_f54e250c",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:21",
+      "key": "k_8667b0b8",
+      "role": "text",
+      "text": "Fahis Native Demo",
+      "bounds": [
+        42,
+        101,
+        487,
+        172
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_234950ae",
+      "actions": []
+    }
+  ]
+}

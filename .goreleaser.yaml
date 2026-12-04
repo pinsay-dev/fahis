@@ -1,0 +1,86 @@
+version: 2
+
+project_name: fahis
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: fahis
+    main: ./cmd/fahis
+    binary: fahis
+    env:
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=go1.27.4
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/pinsay-dev/fahis/internal/buildinfo.Version={{.Version}} -X github.com/pinsay-dev/fahis/internal/buildinfo.Commit={{.Commit}} -X github.com/pinsay-dev/fahis/internal/buildinfo.Date={{.Date}}
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - arm64
+      - amd64
+
+archives:
+  - id: fahis
+    name_template: "fahis_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - NOTICE
+      - THIRD_PARTY_NOTICES.md
+      - README.md
+      - README.en.md
+      - drivers.lock.jso[n]
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+release:
+  github:
+    owner: pinsay-dev
+    name: fahis
+  draft: true
+
+# macOS Developer ID signing + notarization: OFF unless the secrets exist (no Apple Developer account today)..
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        wait: true
+
+homebrew_casks:
+  - name: fahis
+    repository:
+      owner: pinsay-dev
+      name: homebrew-tap
+    homepage: https://github.com/pinsay-dev/fahis
+    description: "Fahis CLI"
+    license: Apache-2.0
+    skip_upload: auto
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fahis"]
+          end

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/policy.v1.schema.json",
+  "title": "Fahis worker policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "clients", "devices", "allowedApps", "operations"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "clients": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commonName"],
+        "properties": {
+          "commonName": {"type": "string", "minLength": 1, "maxLength": 64},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "devices": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "platform"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "platform": {"enum": ["android", "android-tv", "ios", "tvos"]}
+        }
+      }
+    },
+    "allowedApps": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "allowedSecretEnv": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}},
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"enum": ["get_screen", "get_screen_diff", "execute_batch", "press_dpad", "wait_for", "assert_state", "get_focused_element", "capture_screenshot"]}
+    },
+    "maxSessions": {"type": "integer", "minimum": 1, "maximum": 4},
+    "maxArtifactBytes": {"type": "integer", "minimum": 1, "maximum": 2147483648},
+    "maxDeadlineMs": {"type": "integer", "minimum": 1000, "maximum": 3600000},
+    "screenshots": {"enum": ["off", "masked", "explicit"]},
+    "video": {"const": false},
+    "sensitiveIds": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "sensitiveLabels": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}

@@ -1,0 +1,649 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"slices"
+	"strings"
+	"time"
+
+	gomcp "github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/compiler"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/mcp/schema"
+	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+	"github.com/pinsay-dev/fahis/internal/strictjson"
+	"github.com/pinsay-dev/fahis/internal/target"
+)
+
+const (
+	maxRequestBytes = 1 << 20
+	pageElements    = snapshot.MaxPageElements
+)
+
+type toolHandler = server.ToolHandlerFunc
+
+// handle adapts a typed tool body into an MCP tool handler: it validates the arguments against the generated
+// input schema, decodes them strictly into T, runs fn, and wraps the outcome in the SPEC §10.2 envelope.
+func handle[T any](s *Server, name string, fn func(ctx context.Context, owner string, in *T) (any, *toolFailure)) toolHandler {
+	return func(ctx context.Context, req gomcp.CallToolRequest) (*gomcp.CallToolResult, error) {
+		strict := func(raw []byte) error {
+			// Unknown members are left to the schema check below, which names their location; duplicates and
+			// case-confusable members are refused here, before it.
+			var in T
+			return strictjson.Decode(raw, &in, strictjson.Options{MaxBytes: maxRequestBytes, AllowUnknownFields: true})
+		}
+		res := s.call(ctx, name, req, strict, func(ctx context.Context, owner string, raw []byte) (any, *toolFailure) {
+			var in T
+			if err := strictjson.Decode(raw, &in, strictjson.Options{MaxBytes: maxRequestBytes}); err != nil {
+				return nil, &toolFailure{err: err}
+			}
+			return fn(ctx, owner, &in)
+		})
+		return res, nil
+	}
+}
+
+func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolRequest, strict func(raw []byte) error, run func(ctx context.Context, owner string, raw []byte) (any, *toolFailure)) *gomcp.CallToolResult {
+	owner, ok := clientFrom(ctx)
+	if !ok {
+		return failResult(toolFailure{err: failure(errcode.PolicyDenied, "request carries no client identity")})
+	}
+	var raw []byte
+	if args := req.GetRawArguments(); args == nil {
+		raw = []byte("{}")
+	} else {
+		b, err := json.Marshal(args)
+		if err != nil {
+			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments are not JSON")})
+		}
+		raw = b
+	}
+	if len(raw) > maxRequestBytes {
+		return failResult(toolFailure{err: failure(errcode.InvalidInput, "request exceeds 1 MiB")})
+	}
+	// Strict JSON (duplicate and case-confusable members) comes before schema validation and before dedup, so a
+	// refused request reserves and stores nothing.
+	if err := strict(raw); err != nil {
+		return failResult(toolFailure{err: err})
+	}
+	if err := validateInput(name, raw); err != nil {
+		return failResult(toolFailure{err: err})
+	}
+	exec := func() *gomcp.CallToolResult {
+		data, tf := run(ctx, owner, raw)
+		if tf != nil {
+			s.log.Printf("tool %s failed: %s", name, codeOf(tf.err))
+			return failResult(*tf)
+		}
+		return okResult(data)
+	}
+	if dedupTools[name] {
+		return s.dedupCall(owner, name, raw, exec)
+	}
+	return exec()
+}
+
+func codeOf(err error) string {
+	if e, ok := errcode.As(err); ok {
+		return string(e.Code)
+	}
+	return string(errcode.DriverError)
+}
+
+// validateInput checks raw against the tool's generated input schema. The message names only the instance
+// location, never a value.
+func validateInput(name string, raw []byte) error {
+	sch, err := schema.CompileInput(name)
+	if err != nil {
+		return failure(errcode.DriverError, "input schema unavailable")
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return failure(errcode.InvalidInput, "arguments are not valid JSON")
+	}
+	if err := sch.Validate(doc); err != nil {
+		var ve *jsonschema.ValidationError
+		if errors.As(err, &ve) {
+			leaf := ve
+			for len(leaf.Causes) > 0 {
+				leaf = leaf.Causes[0]
+			}
+			return failure(errcode.InvalidInput, "invalid input at /"+strings.Join(leaf.InstanceLocation, "/"))
+		}
+		return failure(errcode.InvalidInput, "invalid input")
+	}
+	return nil
+}
+
+func fail(err error) (any, *toolFailure) { return nil, &toolFailure{err: err} }
+
+func failAt(err error, snapshotID string) (any, *toolFailure) {
+	return nil, &toolFailure{err: err, snapshotID: snapshotID}
+}
+
+func (s *Server) handlers() map[string]toolHandler {
+	return map[string]toolHandler{
+		"start_session":       handle(s, "start_session", s.startSession),
+		"get_screen":          handle(s, "get_screen", s.getScreen),
+		"get_screen_diff":     handle(s, "get_screen_diff", s.getScreenDiff),
+		"execute_batch":       handle(s, "execute_batch", s.executeBatch),
+		"press_dpad":          handle(s, "press_dpad", s.pressDPad),
+		"wait_for":            handle(s, "wait_for", s.waitFor),
+		"assert_state":        handle(s, "assert_state", s.assertState),
+		"get_focused_element": handle(s, "get_focused_element", s.getFocusedElement),
+		"capture_screenshot":  handle(s, "capture_screenshot", s.captureScreenshot),
+		"save_test":           handle(s, "save_test", s.saveTest),
+		"end_session":         handle(s, "end_session", s.endSession),
+	}
+}
+
+func (s *Server) actionPolicy() action.Policy {
+	return action.Policy{AllowedApps: s.cfg.Config.AllowedApps, AllowedSecretEnv: s.cfg.Config.AllowedSecretEnv}
+}
+
+func firstPage(sess *session.Session, snap *snapshot.Snapshot) (*snapshot.Snapshot, error) {
+	return sess.Store.Page(snap.SnapshotID, "", pageElements)
+}
+
+// ---- start_session ----
+
+type startInput struct {
+	RequestID string `json:"requestId"`
+	Target    string `json:"target"`
+	Headed    bool   `json:"headed"`
+	Launch    *bool  `json:"launch"`
+}
+
+type startData struct {
+	SessionID    string              `json:"sessionId"`
+	Capabilities driver.Capabilities `json:"capabilities"`
+	Snapshot     *snapshot.Snapshot  `json:"snapshot"`
+}
+
+func (s *Server) startSession(ctx context.Context, owner string, in *startInput) (any, *toolFailure) {
+	if s.cfg.Target != "" && in.Target != s.cfg.Target {
+		return fail(failure(errcode.PolicyDenied, "target is fixed by the server's --target"))
+	}
+	launch := true
+	if in.Launch != nil {
+		launch = *in.Launch
+	}
+	if s.cfg.ReadOnly && launch {
+		return fail(failure(errcode.InvalidInput, "read-only mode requires launch:false"))
+	}
+	if err := s.reg.reserve(); err != nil {
+		return fail(err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			s.reg.release()
+		}
+	}()
+
+	id, err := newID("sess_")
+	if err != nil {
+		return fail(failure(errcode.DriverError, "session id could not be generated"))
+	}
+	opened, err := s.cfg.Opener.Open(ctx, target.Options{
+		Config:     s.cfg.Config,
+		TargetName: in.Target,
+		SessionID:  id,
+		Headed:     in.Headed,
+		Launch:     launch,
+		ReadOnly:   s.cfg.ReadOnly,
+		Home:       s.cfg.Home,
+		SDKRoot:    s.cfg.SDKRoot,
+		Lock:       s.cfg.Lock,
+	})
+	if err != nil {
+		return fail(err)
+	}
+	for _, w := range opened.Warnings {
+		s.log.Printf("session %s: %s", id, w)
+	}
+	snap, err := opened.Session.Observe(ctx)
+	var page *snapshot.Snapshot
+	if err == nil {
+		page, err = firstPage(opened.Session, snap)
+	}
+	if err != nil {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		_ = opened.Session.Close(closeCtx)
+		cancel()
+		return fail(err)
+	}
+	rec, err := s.startJournal(id, opened.Session, snap, opened.Capabilities, s.cfg.Config.AllowedSecretEnv)
+	if err != nil {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		_ = opened.Session.Close(closeCtx)
+		cancel()
+		return fail(err)
+	}
+	s.reg.commit(&entry{id: id, owner: owner, sess: opened.Session, artifacts: map[string]artifactRecord{}, rec: rec})
+	committed = true
+	return startData{SessionID: id, Capabilities: opened.Capabilities, Snapshot: page}, nil
+}
+
+// ---- get_screen, get_screen_diff ----
+
+type getScreenInput struct {
+	SessionID   string `json:"sessionId"`
+	Cursor      string `json:"cursor"`
+	MaxElements *int   `json:"maxElements"`
+}
+
+func (s *Server) getScreen(ctx context.Context, owner string, in *getScreenInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	max := pageElements
+	if in.MaxElements != nil {
+		max = *in.MaxElements
+	}
+	if in.Cursor != "" {
+		page, err := e.sess.Store.Page("", in.Cursor, max)
+		if err != nil {
+			return fail(err)
+		}
+		return page, nil
+	}
+	snap, err := e.sess.Observe(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	page, err := e.sess.Store.Page(snap.SnapshotID, "", max)
+	if err != nil {
+		return fail(err)
+	}
+	return page, nil
+}
+
+type getDiffInput struct {
+	SessionID      string `json:"sessionId"`
+	BaseSnapshotID string `json:"baseSnapshotId"`
+}
+
+func (s *Server) getScreenDiff(ctx context.Context, owner string, in *getDiffInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := e.sess.Observe(ctx); err != nil {
+		return fail(err)
+	}
+	d, err := e.sess.Store.Diff(in.BaseSnapshotID)
+	if err != nil {
+		return fail(err)
+	}
+	return d, nil
+}
+
+// ---- press_dpad ----
+
+type pressInput struct {
+	SessionID string `json:"sessionId"`
+	RequestID string `json:"requestId"`
+	Key       string `json:"key"`
+	Repeat    *int   `json:"repeat"`
+}
+
+func (s *Server) pressDPad(ctx context.Context, owner string, in *pressInput) (any, *toolFailure) {
+	if s.cfg.ReadOnly {
+		return fail(failure(errcode.PolicyDenied, "press_dpad is a mutation and is not allowed in read-only mode"))
+	}
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	a := action.Action{Op: action.OpPressDPad, Key: in.Key, Repeat: in.Repeat}
+	start := s.cfg.Now()
+	res, after, sub, err := e.sess.DoSubject(ctx, a, s.actionPolicy())
+	s.journalAction(e, a, s.cfg.Now().Sub(start), res, sub, after, err)
+	if err != nil {
+		return nil, &toolFailure{err: err, started: true}
+	}
+	switch res.Outcome {
+	case driver.OutcomeUnknown:
+		return fail(failure(errcode.UncertainOutcome, "the key press may or may not have been delivered"))
+	case driver.OutcomeFailed:
+		return fail(errcode.New(errcode.DriverError, "the key press failed").WithOutcome(errcode.Failed))
+	}
+	if after == nil {
+		if after, err = e.sess.Observe(ctx); err != nil {
+			// The key press was delivered; its result was not read (as in execute_batch).
+			if ec, ok := errcode.As(err); ok {
+				err = ec.WithOutcome(errcode.Unknown)
+			}
+			return nil, &toolFailure{err: err, started: true}
+		}
+	}
+	page, err := firstPage(e.sess, after)
+	if err != nil {
+		return fail(err)
+	}
+	return page, nil
+}
+
+// ---- wait_for, assert_state ----
+
+// checkData is the SPEC §10.1 Check.
+type checkData struct {
+	Passed   bool   `json:"passed"`
+	Kind     string `json:"kind"`
+	Message  string `json:"message"`
+	Observed any    `json:"observed,omitempty"`
+}
+
+func checkOf(c assertion.Check) checkData {
+	msg := string(c.Kind) + " satisfied"
+	if !c.Satisfied {
+		reason := c.Reason
+		if reason == "" {
+			reason = "mismatch"
+		}
+		msg = fmt.Sprintf("%s not satisfied: %s (%d matching)", c.Kind, reason, c.Count)
+	}
+	d := checkData{Passed: c.Satisfied, Kind: string(c.Kind), Message: msg}
+	if c.Observed != "" {
+		d.Observed = c.Observed
+	}
+	return d
+}
+
+type waitInput struct {
+	SessionID   string              `json:"sessionId"`
+	Predicate   assertion.Predicate `json:"predicate"`
+	TimeoutMs   *int                `json:"timeoutMs"`
+	PollMs      *int                `json:"pollMs"`
+	StableForMs *int                `json:"stableForMs"`
+}
+
+type waitData struct {
+	Check    checkData          `json:"check"`
+	Snapshot *snapshot.Snapshot `json:"snapshot"`
+}
+
+func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	wo := assertion.WaitOptions{Timeout: assertion.DefaultWaitTimeout}
+	if in.TimeoutMs != nil {
+		wo.Timeout = time.Duration(*in.TimeoutMs) * time.Millisecond
+	}
+	if in.PollMs != nil {
+		wo.Poll = time.Duration(*in.PollMs) * time.Millisecond
+	}
+	if in.StableForMs != nil {
+		wo.StableFor = time.Duration(*in.StableForMs) * time.Millisecond
+	}
+	start := s.cfg.Now()
+	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+	s.journalCheck(e, compiler.KindWait, waitAction(in.Predicate, in.TimeoutMs, in.PollMs, in.StableForMs), check, snap, s.cfg.Now().Sub(start), err)
+	if err != nil {
+		id := ""
+		if snap != nil {
+			id = snap.SnapshotID
+		}
+		return failAt(hintWaitErr(err, check, snap), id)
+	}
+	page, err := firstPage(e.sess, snap)
+	if err != nil {
+		return fail(err)
+	}
+	return waitData{Check: checkOf(check), Snapshot: page}, nil
+}
+
+type assertInput struct {
+	SessionID string              `json:"sessionId"`
+	Predicate assertion.Predicate `json:"predicate"`
+}
+
+func (s *Server) assertState(ctx context.Context, owner string, in *assertInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	snap, err := e.sess.Observe(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	start := s.cfg.Now()
+	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{})
+	pred, _ := in.Predicate.Normalize()
+	s.journalCheck(e, compiler.KindAssert, action.Action{Op: action.OpAssert, Predicate: &pred}, check, snap, s.cfg.Now().Sub(start), err)
+	if err != nil {
+		return failAt(err, snap.SnapshotID)
+	}
+	if !check.Satisfied {
+		return failAt(failure(errcode.AssertionFailed, "assertion failed: "+checkOf(check).Message+assertion.HintFor(check, snap)), snap.SnapshotID)
+	}
+	return checkOf(check), nil
+}
+
+// ---- get_focused_element ----
+
+type sessionInput struct {
+	SessionID string `json:"sessionId"`
+}
+
+func (s *Server) getFocusedElement(ctx context.Context, owner string, in *sessionInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	snap, err := e.sess.Observe(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	var focused []int
+	for i, el := range snap.Elements {
+		if el.Focused != nil && *el.Focused {
+			focused = append(focused, i)
+		}
+	}
+	switch len(focused) {
+	case 0:
+		return failAt(failure(errcode.ElementNotFound, "no element has focus"), snap.SnapshotID)
+	case 1:
+		return struct {
+			SnapshotID string `json:"snapshotId"`
+			Element    any    `json:"element"`
+		}{snap.SnapshotID, snap.Elements[focused[0]]}, nil
+	}
+	return failAt(failure(errcode.DriverError, "multiple focused elements"), snap.SnapshotID)
+}
+
+// ---- capture_screenshot ----
+
+func (s *Server) captureScreenshot(ctx context.Context, owner string, in *sessionInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	// The policy is configuration only; no tool argument reaches it.
+	var data []byte
+	switch s.cfg.Config.Privacy.Screenshots {
+	case "explicit":
+		img, err := e.sess.Screenshot(ctx)
+		if err != nil {
+			return fail(err)
+		}
+		data = img.PNG
+		if _, err := png.DecodeConfig(bytes.NewReader(data)); err != nil {
+			return fail(failure(errcode.DriverError, "the driver returned an image that is not a PNG"))
+		}
+	case "masked":
+		data, _, err = e.sess.MaskedScreenshot(ctx, maskPNG)
+		if err != nil {
+			return fail(err)
+		}
+	default:
+		return fail(failure(errcode.PolicyDenied, "screenshots are off by privacy.screenshots policy"))
+	}
+	art, err := s.storeArtifact(e, data)
+	if err != nil {
+		return fail(err)
+	}
+	return art, nil
+}
+
+var errMasking = failure(errcode.PolicyDenied, "masking could not be established")
+
+// sensitiveBounds lists the bounds of every sensitive element, sorted, for comparison.
+func sensitiveBounds(snap *snapshot.Snapshot) []driver.Bounds {
+	var out []driver.Bounds
+	for _, el := range snap.Elements {
+		if el.Sensitive {
+			out = append(out, el.Bounds)
+		}
+	}
+	slices.SortFunc(out, func(a, b driver.Bounds) int {
+		for i := range a {
+			if a[i] != b[i] {
+				return a[i] - b[i]
+			}
+		}
+		return 0
+	})
+	return out
+}
+
+// Screenshot dimension limits, checked before any pixel allocation.
+const (
+	maxShotSide   = 16384
+	maxShotPixels = 64 << 20
+)
+
+// maskPNG blacks out the sensitive regions of img. before and after are the observations from right before and
+// right after the screenshot; anything short of two that agree on the screen context fails closed.
+func maskPNG(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
+	if !before.SameScreenContext(after) {
+		return nil, errMasking
+	}
+	regions := sensitiveBounds(before)
+	if !slices.Equal(regions, sensitiveBounds(after)) || before.Viewport != after.Viewport {
+		return nil, errMasking
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(img))
+	if err != nil {
+		return nil, errMasking
+	}
+	if cfg.Width > maxShotSide || cfg.Height > maxShotSide || cfg.Width*cfg.Height > maxShotPixels {
+		return nil, failure(errcode.ResourceLimit, "screenshot dimensions exceed the limit")
+	}
+	src, err := png.Decode(bytes.NewReader(img))
+	if err != nil {
+		return nil, errMasking
+	}
+	vw, vh := after.Viewport.Width, after.Viewport.Height
+	if vw <= 0 || vh <= 0 {
+		return nil, errMasking
+	}
+	rgba := image.NewRGBA(src.Bounds())
+	draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
+	b := rgba.Bounds()
+	sx, sy := float64(b.Dx())/float64(vw), float64(b.Dy())/float64(vh)
+	for _, r := range regions {
+		x0 := b.Min.X + int(float64(r[0])*sx)
+		y0 := b.Min.Y + int(float64(r[1])*sy)
+		x1 := b.Min.X + ceilInt(float64(r[2])*sx)
+		y1 := b.Min.Y + ceilInt(float64(r[3])*sy)
+		rect := image.Rect(x0, y0, x1, y1).Intersect(b)
+		if rect.Empty() {
+			continue
+		}
+		draw.Draw(rgba, rect, image.NewUniform(color.Black), image.Point{}, draw.Src)
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, rgba); err != nil {
+		return nil, errMasking
+	}
+	return out.Bytes(), nil
+}
+
+func ceilInt(f float64) int {
+	i := int(f)
+	if float64(i) < f {
+		i++
+	}
+	return i
+}
+
+// ---- end_session ----
+
+type endData struct {
+	Closed   bool     `json:"closed"`
+	Warnings []string `json:"warnings"`
+}
+
+func (s *Server) endSession(ctx context.Context, owner string, in *sessionInput) (any, *toolFailure) {
+	e, already, err := s.reg.remove(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	if already {
+		return endData{Closed: true, Warnings: []string{"already closed"}}, nil
+	}
+	// Cleanup outlives a cancelled request but never the caller's own deadline (worker shutdown budgets).
+	closeBudget := 30 * time.Second
+	if d, ok := ctx.Deadline(); ok {
+		closeBudget = min(closeBudget, time.Until(d))
+	}
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeBudget)
+	defer cancel()
+	warnings := []string{}
+	s.endJournal(e)
+	if err := e.sess.Close(closeCtx); err != nil {
+		s.log.Printf("session %s: close: %v", e.id, err)
+		code := errcode.CodeOf(err)
+		if code == "" {
+			code = errcode.DriverError
+		}
+		warnings = append(warnings, "the driver reported an error while closing: "+string(code))
+	}
+	return endData{Closed: true, Warnings: warnings}, nil
+}
+
+// waitAction is the wait request as the journal records it.
+func waitAction(p assertion.Predicate, timeoutMs, pollMs, stableForMs *int) action.Action {
+	a := action.Action{Op: action.OpWait, Predicate: &p, TimeoutMs: timeoutMs, PollMs: pollMs, StableForMs: stableForMs}
+	if n, err := p.Normalize(); err == nil {
+		a.Predicate = &n
+	}
+	if a.TimeoutMs == nil {
+		d := int(assertion.DefaultWaitTimeout / time.Millisecond)
+		a.TimeoutMs = &d
+	}
+	return a
+}
+
+// hintWaitErr appends the name hint to a wait timeout whose last check was a text mismatch on a nameful element.
+func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot) error {
+	h := assertion.HintFor(check, snap)
+	e, ok := errcode.As(err)
+	if h == "" || !ok || e.Code != errcode.WaitTimeout {
+		return err
+	}
+	c := *e
+	c.Message += h
+	return &c
+}

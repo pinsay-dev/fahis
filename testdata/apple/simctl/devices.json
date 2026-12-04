@@ -1,0 +1,124 @@
+{
+  "devices": {
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+      {
+        "udid": "748FFB31-9667-405A-BDBE-BD9016DEB16C",
+        "name": "Other 1",
+        "state": "Booted",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
+      },
+      {
+        "udid": "1D7C74B8-DA8F-4956-9096-98DE481A058A",
+        "name": "Other 2",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"
+      },
+      {
+        "udid": "B5BA5142-8940-4A41-9100-FB90BD1C3102",
+        "name": "Other 3",
+        "state": "Booted",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+      },
+      {
+        "udid": "9790074C-BEEF-4CBD-B74F-758CAF7E4C92",
+        "name": "Other 4",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Air"
+      },
+      {
+        "udid": "3234BFE8-9175-4829-82E1-755CFDE68FE6",
+        "name": "Other 5",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
+      },
+      {
+        "udid": "61678B46-C747-41D3-9BD8-204387446D28",
+        "name": "Other 6",
+        "state": "Booted",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation"
+      },
+      {
+        "udid": "D124725B-4683-450D-8647-02290BA5AAE9",
+        "name": "Other 7",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A20-Pro"
+      },
+      {
+        "udid": "D7FFEAC7-178B-4009-9E96-CF14C03F619F",
+        "name": "Other 8",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"
+      },
+      {
+        "udid": "D54CDC85-FA4D-48B8-A768-04C4D6541248",
+        "name": "Other 9",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB"
+      },
+      {
+        "udid": "5841EADA-693C-494F-8596-2E0078E2FAFF",
+        "name": "Other 10",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4"
+      },
+      {
+        "udid": "D4A888A9-BC74-4C4B-87AA-240DF1E8DC8D",
+        "name": "Other 11",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4"
+      },
+      {
+        "udid": "41550383-8AF5-48B6-BCD8-D8D03B9B4D44",
+        "name": "Other 12",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPad-A16"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.tvOS-27-2": [
+      {
+        "udid": "11852768-728F-44FD-9460-909853D9C847",
+        "name": "Other 13",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-4th-generation-4K"
+      },
+      {
+        "udid": "18878B19-46F7-43C0-BDD0-2A3A2A1AAEA9",
+        "name": "Other 14",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-4th-generation-1080p"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4": [
+      {
+        "udid": "64D6102C-47E6-4D4B-B0DB-F175C0779063",
+        "name": "Other 15",
+        "state": "Shutdown",
+        "isAvailable": true,
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [
+      {
+        "udid": "00000000-0000-0000-0000-00000000AAAA",
+        "name": "Other 16",
+        "state": "Shutdown",
+        "isAvailable": false,
+        "availabilityError": "runtime profile not found"
+      }
+    ]
+  }
+}

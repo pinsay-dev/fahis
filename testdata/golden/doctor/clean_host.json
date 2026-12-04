@@ -1,0 +1,227 @@
+[
+  {
+    "id": "host.os",
+    "status": "pass",
+    "summary": "Host OS: linux/amd64",
+    "evidence": "linux/amd64",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "host.gatekeeper",
+    "status": "not_applicable",
+    "summary": "macOS Gatekeeper: not applicable on this OS.",
+    "evidence": "",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "host.memory",
+    "status": "pass",
+    "summary": "Host memory: 16384 MiB.",
+    "evidence": "16384 MiB",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "host.cpu",
+    "status": "pass",
+    "summary": "Host CPUs: 8 logical cores.",
+    "evidence": "8 logical CPUs",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "host.disk",
+    "status": "pass",
+    "summary": "Free disk space: 51200 MiB.",
+    "evidence": "51200 MiB free",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "home.permissions",
+    "status": "pass",
+    "summary": "Fahis home directory and config permissions are valid.",
+    "evidence": "not yet created; parent writable for 0700",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "build.lock",
+    "status": "pass",
+    "summary": "Driver lock is valid (5 components).",
+    "evidence": "schemaVersion=1 components=5",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.sdk",
+    "status": "fail",
+    "summary": "Android SDK was not found.",
+    "evidence": "no Android SDK directory found",
+    "fix": "install Android SDK command-line tools or run `fahis doctor --fix --yes` with the licence flags it prints",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.adb",
+    "status": "fail",
+    "summary": "adb is missing or could not be executed.",
+    "evidence": "adb binary not found",
+    "fix": "Install Android platform-tools (adb) or set --sdk-root to a valid Android SDK.",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.devices",
+    "status": "not_applicable",
+    "summary": "Android device check skipped because adb is unavailable.",
+    "evidence": "adb unavailable",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.emulator",
+    "status": "fail",
+    "summary": "Android emulator binary is missing or could not be executed.",
+    "evidence": "emulator binary not found",
+    "fix": "Install the Android Emulator package in your SDK or run `fahis doctor --fix --yes` with the licence flags it prints.",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.avd",
+    "status": "not_applicable",
+    "summary": "AVD check skipped because the Android emulator is unavailable.",
+    "evidence": "emulator unavailable",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.acceleration",
+    "status": "not_applicable",
+    "summary": "Acceleration check skipped because the Android emulator is unavailable.",
+    "evidence": "emulator unavailable",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.boot",
+    "status": "not_applicable",
+    "summary": "Device boot check skipped (no --device specified or adb unavailable).",
+    "evidence": "no --device specified",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.uia2",
+    "status": "not_applicable",
+    "summary": "UiAutomator2 check skipped (no --device specified or adb unavailable).",
+    "evidence": "no --device specified",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "android.ime",
+    "status": "not_applicable",
+    "summary": "IME check skipped (no --device specified or adb unavailable).",
+    "evidence": "no --device specified",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "apple.xcode_select",
+    "status": "not_applicable",
+    "summary": "apple.xcode_select: not applicable.",
+    "evidence": "ios/tvos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "apple.xcodebuild",
+    "status": "not_applicable",
+    "summary": "apple.xcodebuild: not applicable.",
+    "evidence": "ios/tvos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "apple.simctl_runtimes",
+    "status": "not_applicable",
+    "summary": "apple.simctl_runtimes: not applicable.",
+    "evidence": "ios/tvos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "apple.wda_source",
+    "status": "not_applicable",
+    "summary": "apple.wda_source: not applicable.",
+    "evidence": "ios/tvos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "apple.physical_signing",
+    "status": "not_applicable",
+    "summary": "apple.physical_signing: not applicable.",
+    "evidence": "ios/tvos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "tizen.tools",
+    "status": "not_applicable",
+    "summary": "tizen.tools: not applicable.",
+    "evidence": "tizen not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "webos.tools",
+    "status": "not_applicable",
+    "summary": "webos.tools: not applicable.",
+    "evidence": "webos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "webos.inspector_transport",
+    "status": "not_applicable",
+    "summary": "webos.inspector_transport: not applicable.",
+    "evidence": "webos not requested",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  },
+  {
+    "id": "worker.tls",
+    "status": "not_applicable",
+    "summary": "Remote worker checks arrive in Phase 4.",
+    "evidence": "Phase 4",
+    "fix": "",
+    "automatic": false,
+    "estimatedDownloadBytes": 0
+  }
+]

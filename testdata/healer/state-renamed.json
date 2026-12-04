@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "stepId": "submit",
+  "errorCode": "ELEMENT_NOT_FOUND",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo",
+  "context": "native",
+  "viewport": {"width": 1000, "height": 2000, "unit": "px", "rotation": 0, "insets": [0, 0, 0, 0]},
+  "capturedAt": "2026-12-03T10:00:00Z",
+  "elements": [
+    {"key": "k_screen", "role": "container", "accessibilityId": "screen", "visible": true, "enabled": true, "bounds": [0, 0, 1000, 2000], "parentIndex": -1},
+    {"key": "k_form", "role": "container", "accessibilityId": "form", "visible": true, "enabled": true, "bounds": [0, 200, 1000, 1800], "parentIndex": 0},
+    {"key": "k_user", "role": "input", "name": "user", "accessibilityId": "user", "visible": true, "enabled": true, "bounds": [100, 300, 900, 400], "parentIndex": 1},
+    {"key": "k_submit", "role": "button", "name": "Sign in", "accessibilityId": "submit-login", "visible": true, "enabled": true, "bounds": [100, 1500, 900, 1600], "parentIndex": 1},
+    {"key": "k_help", "role": "button", "name": "Help", "accessibilityId": "help", "visible": true, "enabled": true, "bounds": [100, 1850, 900, 1950], "parentIndex": 0}
+  ]
+}

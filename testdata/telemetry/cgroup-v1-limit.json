@@ -1,0 +1,67 @@
+{
+  "name": "cgroup-v1-limit",
+  "goos": "linux",
+  "host": [
+    {
+      "ok": true,
+      "memTotalBytes": 34359738368,
+      "memAvailableBytes": 32212254720,
+      "logicalCpus": 8
+    }
+  ],
+  "cgroupFiles": {
+    "sys/fs/cgroup/memory/memory.limit_in_bytes": "6442450944\n",
+    "sys/fs/cgroup/memory/memory.usage_in_bytes": "1073741824\n",
+    "sys/fs/cgroup/cpu/cpu.cfs_quota_us": "-1\n",
+    "sys/fs/cgroup/cpu/cpu.cfs_period_us": "100000\n"
+  },
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "units": [
+    {
+      "unit": "a.fahis.yaml@t1",
+      "device": "emu-a",
+      "kind": "existing_device"
+    },
+    {
+      "unit": "b.fahis.yaml@t1",
+      "device": "emu-b",
+      "kind": "existing_device"
+    }
+  ],
+  "releases": [
+    "a.fahis.yaml@t1",
+    "b.fahis.yaml@t1"
+  ],
+  "want": {
+    "known": true,
+    "memAvailableMiB": 5120,
+    "logicalCpus": 8,
+    "slots": 2,
+    "admissionOrder": [
+      "a.fahis.yaml@t1",
+      "b.fahis.yaml@t1"
+    ],
+    "refused": [],
+    "actions": [
+      "plan",
+      "admitted",
+      "admitted",
+      "released",
+      "released"
+    ],
+    "sources": [
+      "gopsutil:mem",
+      "gopsutil:cpu",
+      "cgroup1:sys/fs/cgroup/memory/memory.limit_in_bytes",
+      "cgroup1:sys/fs/cgroup/memory/memory.usage_in_bytes",
+      "cgroup1:sys/fs/cgroup/cpu/cpu.cfs_quota_us",
+      "cgroup1:sys/fs/cgroup/cpu/cpu.cfs_period_us"
+    ]
+  }
+}

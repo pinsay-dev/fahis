@@ -1,0 +1,2 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03
+Version: 3.2.6

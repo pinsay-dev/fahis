@@ -1,0 +1,43 @@
+schemaVersion: 1
+name: Login
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+secrets:
+  password: FAHIS_PASSWORD
+steps:
+  # keep me: a comment on the first step
+  - id: open
+    launch:
+      appId: $app
+  - id: user
+    fill:
+      target:
+        selector: {role: input, accessibilityId: user}
+      text: alice
+  - id: pass
+    fill:
+      target:
+        selector: {role: input, accessibilityId: password}
+      secret: password
+  - id: submit
+    tap:
+      target:
+        selector:
+          role: button
+          accessibilityId: login-submit # the old id
+  - id: pause
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: home}
+      timeoutMs: 500
+  - id: home-shown
+    assert:
+      predicate:
+        kind: exists
+        selector: {accessibilityId: home}
+  - id: bye
+    terminate:
+      appId: $app

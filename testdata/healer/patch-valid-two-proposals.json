@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "sourcePath": "login.fahis.yml",
+  "sourceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "proposals": [
+    {
+      "stepId": "submit",
+      "oldSelector": {"role": "button", "name": {"value": "Sign in", "match": "nfc"}, "within": {"accessibilityId": "form"}, "state": {"enabled": true}},
+      "newSelector": {"role": "button", "text": {"value": "Log in", "match": "nfc"}},
+      "score": 0.5,
+      "confidence": "low",
+      "evidence": []
+    },
+    {
+      "stepId": "submit",
+      "oldSelector": {"role": "button", "name": {"value": "Sign in", "match": "nfc"}, "within": {"accessibilityId": "form"}, "state": {"enabled": true}},
+      "newSelector": {"resourceId": "app:id/submit"},
+      "score": 0,
+      "confidence": "low",
+      "evidence": ["x"]
+    }
+  ]
+}

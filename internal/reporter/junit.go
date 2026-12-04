@@ -1,0 +1,213 @@
+package reporter
+
+import (
+	"encoding/xml"
+	"fmt"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/pinsay-dev/fahis/internal/runner"
+)
+
+type junitSuites struct {
+	XMLName  xml.Name     `xml:"testsuites"`
+	Name     string       `xml:"name,attr"`
+	Tests    int          `xml:"tests,attr"`
+	Failures int          `xml:"failures,attr"`
+	Errors   int          `xml:"errors,attr"`
+	Skipped  int          `xml:"skipped,attr"`
+	Time     string       `xml:"time,attr"`
+	Suites   []junitSuite `xml:"testsuite"`
+}
+
+type junitSuite struct {
+	Name     string      `xml:"name,attr"`
+	Tests    int         `xml:"tests,attr"`
+	Failures int         `xml:"failures,attr"`
+	Errors   int         `xml:"errors,attr"`
+	Skipped  int         `xml:"skipped,attr"`
+	Time     string      `xml:"time,attr"`
+	Cases    []junitCase `xml:"testcase"`
+}
+
+type junitCase struct {
+	ClassName  string        `xml:"classname,attr"`
+	Name       string        `xml:"name,attr"`
+	Time       string        `xml:"time,attr"`
+	Failure    *junitProblem `xml:"failure,omitempty"`
+	Error      *junitProblem `xml:"error,omitempty"`
+	Skipped    *junitSkipped `xml:"skipped,omitempty"`
+	Properties junitProps    `xml:"properties"`
+}
+
+type junitProblem struct {
+	Type    string `xml:"type,attr"`
+	Message string `xml:"message,attr"`
+	Text    string `xml:",chardata"`
+}
+
+type junitSkipped struct {
+	Message string `xml:"message,attr"`
+}
+
+type junitProps struct {
+	Items []junitProp `xml:"property"`
+}
+
+type junitProp struct {
+	Name  string `xml:"name,attr"`
+	Value string `xml:"value,attr"`
+}
+
+// RenderJUnit renders the record as JUnit XML. Flaky tests are failures (never a plain pass), infrastructure
+// failures are errors, and a skipped test stays skipped and carries its required-assertion count: a skip is
+// never coverage. Tests keep the run's order; suites follow the first appearance of each target.
+func RenderJUnit(rec *Record) ([]byte, error) {
+	all := junitSuites{Name: "fahis"}
+	index := map[string]int{}
+	for _, t := range rec.Tests {
+		key := t.Target
+		if key == "" {
+			key = "unassigned"
+		}
+		i, ok := index[key]
+		if !ok {
+			i = len(all.Suites)
+			index[key] = i
+			all.Suites = append(all.Suites, junitSuite{Name: key, Cases: []junitCase{}})
+		}
+		c := junitCaseOf(t)
+		s := &all.Suites[i]
+		s.Cases = append(s.Cases, c)
+		s.Tests++
+		switch {
+		case c.Failure != nil:
+			s.Failures++
+		case c.Error != nil:
+			s.Errors++
+		case c.Skipped != nil:
+			s.Skipped++
+		}
+	}
+	for i := range all.Suites {
+		s := &all.Suites[i]
+		all.Tests += s.Tests
+		all.Failures += s.Failures
+		all.Errors += s.Errors
+		all.Skipped += s.Skipped
+	}
+	all.Time = seconds(rec.DurationMs)
+	for i := range all.Suites {
+		all.Suites[i].Time = seconds(suiteMs(rec, all.Suites[i].Name))
+	}
+	out, err := xml.MarshalIndent(all, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte(xml.Header), append(out, '\n')...), nil
+}
+
+func suiteMs(rec *Record, name string) int64 {
+	var ms int64
+	for _, t := range rec.Tests {
+		key := t.Target
+		if key == "" {
+			key = "unassigned"
+		}
+		if key == name {
+			ms += testMs(t)
+		}
+	}
+	return ms
+}
+
+func testMs(t Test) int64 {
+	var ms int64
+	for _, a := range t.Attempts {
+		ms += a.DurationMs
+	}
+	return ms
+}
+
+func seconds(ms int64) string { return strconv.FormatFloat(float64(ms)/1000, 'f', 3, 64) }
+
+func className(p string) string {
+	p = path.Clean(strings.ReplaceAll(p, "\\", "/"))
+	for _, ext := range []string{".fahis.yaml", ".fahis.yml", ".yaml", ".yml"} {
+		if strings.HasSuffix(p, ext) {
+			p = strings.TrimSuffix(p, ext)
+			break
+		}
+	}
+	return strings.ReplaceAll(strings.Trim(p, "/"), "/", ".")
+}
+
+func junitCaseOf(t Test) junitCase {
+	ms := testMs(t)
+	c := junitCase{ClassName: className(t.Path), Name: t.Name, Time: seconds(ms)}
+	props := []junitProp{
+		{"fahis.result", string(t.Result)},
+		{"fahis.attempts", strconv.Itoa(len(t.Attempts))},
+		{"fahis.requiredAssertionsExecuted", strconv.Itoa(t.RequiredAssertionsExecuted)},
+	}
+	if t.CleanupError != "" {
+		props = append(props, junitProp{"fahis.cleanupError", t.CleanupError})
+	}
+	c.Properties = junitProps{Items: props}
+	code, msg := failingStep(t)
+	switch t.Result {
+	case runner.Failed:
+		if code == "" {
+			code = "FAILED"
+		}
+		c.Failure = &junitProblem{Type: code, Message: msg, Text: detail(t)}
+	case runner.Flaky:
+		c.Failure = &junitProblem{Type: "FLAKY", Message: fmt.Sprintf("passed only after %d attempts: %s", len(t.Attempts), msg), Text: detail(t)}
+	case runner.InfrastructureError:
+		if code == "" {
+			code = "INFRASTRUCTURE_ERROR"
+		}
+		c.Error = &junitProblem{Type: code, Message: msg, Text: detail(t)}
+	case runner.Skipped:
+		m := "optional step unsupported"
+		if len(t.Attempts) == 0 {
+			m = "test not run"
+		}
+		c.Skipped = &junitSkipped{Message: m}
+	}
+	return c
+}
+
+// failingStep returns the code and message of the first failed step of the first attempt that did not pass.
+func failingStep(t Test) (code, msg string) {
+	for _, a := range t.Attempts {
+		if a.Result == runner.Passed {
+			continue
+		}
+		for _, s := range a.Steps {
+			if s.Status == runner.StepFailed {
+				return s.ErrorCode, "step " + s.ID + ": " + s.Message
+			}
+		}
+		return a.ErrorCode, "attempt " + strconv.Itoa(a.Number) + " " + string(a.Result)
+	}
+	return "", ""
+}
+
+// detail lists every failed step of every attempt that did not pass.
+func detail(t Test) string {
+	var b strings.Builder
+	for _, a := range t.Attempts {
+		if a.Result == runner.Passed {
+			continue
+		}
+		fmt.Fprintf(&b, "attempt %d: %s %s\n", a.Number, a.Result, a.ErrorCode)
+		for _, s := range a.Steps {
+			if s.Status == runner.StepFailed {
+				fmt.Fprintf(&b, "  step %s (%s): %s %s outcome=%s\n", s.ID, s.Op, s.ErrorCode, s.Message, s.Outcome)
+			}
+		}
+	}
+	return b.String()
+}

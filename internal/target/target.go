@@ -1,0 +1,434 @@
+// Package target opens a ready session on a configured Android or Android TV target (SPEC §4.1, §6, §10.3).
+package target
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/buildinfo"
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/session"
+)
+
+// Opener opens sessions; the MCP server and the runner depend on this interface (tests use fakes).
+type Opener interface {
+	Open(ctx context.Context, o Options) (*Opened, error)
+}
+
+// Options describes one session to open.
+type Options struct {
+	Config     config.Config
+	TargetName string // key of Config.Targets; "" -> the only android/android-tv target, else INVALID_INPUT listing them
+	SessionID  string // caller-chosen, already unique
+	Headed     bool   // reserved: device start is not done here (see Open)
+	Launch     bool   // start the target app after connecting
+	ReadOnly   bool   // SPEC §10.6
+	Home       string // FAHIS_HOME (UIA2 cache, IME recovery dir)
+	SDKRoot    string // as cli.discoverAndroidSDKRoot found it
+	Lock       buildinfo.Lock
+	IMEAPK     string // path of the Unicode IME APK; "" -> Home/cache/ime/fahis-ime.apk; missing file -> no IME
+}
+
+// Opened is a ready session and what the caller needs to describe it.
+type Opened struct {
+	Session *session.Session // nil for worker targets
+	// Stepper is what the runner drives: never nil; equals Session for local targets.
+	Stepper      Stepper
+	Capabilities driver.Capabilities
+	Platform     driver.Platform
+	AppID        driver.AppID
+	Serial       string
+	Warnings     []string // e.g. "unicode IME not available: <why>"
+
+	// ClearData wipes the app's data (Android: `pm clear <app>`); nil when the target cannot.
+	ClearData func(ctx context.Context) error
+	// Launch starts the target app; the runner calls it after ClearData when it opened with Launch false.
+	Launch func(ctx context.Context) error
+	// Video records the screen for one attempt (privacy.video); nil when the target cannot record.
+	Video driver.VideoRecorder
+}
+
+// Android is the production Opener for android and android-tv targets.
+type Android struct {
+	NewADB func(sdkRoot string) (*android.ADB, error) // nil -> the same construction the CLI uses
+}
+
+var _ Opener = Android{}
+
+// DefaultIMEAPK is the Unicode IME APK path used when Options.IMEAPK is empty.
+func DefaultIMEAPK(home string) string {
+	return filepath.Join(home, "cache", "ime", "fahis-ime.apk")
+}
+
+// sessionPolicy is RedactPolicy plus the values of the allowed secret environment variables, so a configured secret
+// shown anywhere on screen is redacted before MCP output, journals and reports (SPEC §17.2).
+func sessionPolicy(c config.Config) redact.Policy {
+	p := RedactPolicy(c.Privacy)
+	for _, name := range c.AllowedSecretEnv {
+		if v := os.Getenv(name); v != "" {
+			p.SecretValues = append(p.SecretValues, v)
+		}
+	}
+	return p
+}
+
+// RedactPolicy maps config privacy to the session redaction policy (SensitiveIDs, SensitiveLabels; detectors off).
+func RedactPolicy(p config.Privacy) redact.Policy {
+	return redact.Policy{
+		SensitiveIDs:    slices.Clone(p.SensitiveIDs),
+		SensitiveLabels: slices.Clone(p.SensitiveLabels),
+	}
+}
+
+// LaunchApp starts appID's launcher activity (monkey, exactly as `fahis app launch` does).
+func LaunchApp(ctx context.Context, adb *android.ADB, serial, appID string) error {
+	_, err := adb.Shell(ctx, serial, "monkey", "-p", appID, "-c", "android.intent.category.LAUNCHER", "1")
+	return err
+}
+
+// Foreground wait after a launch; variables so tests shorten them.
+var (
+	foregroundTimeout = 15 * time.Second
+	foregroundPoll    = 250 * time.Millisecond
+)
+
+// waitForeground polls the focused window until it belongs to appID. adb errors while polling are retried until
+// the timeout.
+func waitForeground(ctx context.Context, adb *android.ADB, serial, appID string, timeout, poll time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	lastWindow := ""
+	for {
+		cur, win, err := android.CurrentFocus(ctx, adb, serial)
+		if err == nil {
+			lastWindow = win
+			if cur == appID {
+				return nil
+			}
+		}
+		if !time.Now().Add(poll).Before(deadline) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(poll):
+		}
+	}
+	if lastWindow == "" {
+		lastWindow = "none"
+	}
+	return errcode.New(errcode.DriverError, fmt.Sprintf("app %s did not reach the foreground within %s (focus: %s)", appID, timeout, lastWindow))
+}
+
+// launchAndWait starts appID and returns once it holds the foreground window.
+func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string) error {
+	if err := LaunchApp(ctx, adb, serial, appID); err != nil {
+		return err
+	}
+	return waitForeground(ctx, adb, serial, appID, foregroundTimeout, foregroundPoll)
+}
+
+func defaultNewADB(sdkRoot string) (*android.ADB, error) {
+	userHome, _ := os.UserHomeDir()
+	if sdkRoot != "" {
+		bin := "adb"
+		if runtime.GOOS == "windows" {
+			bin = "adb.exe"
+		}
+		p := filepath.Join(sdkRoot, "platform-tools", bin)
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
+			return android.NewADB(p, nil), nil
+		}
+	}
+	path, err := android.FindADB(os.Getenv, runtime.GOOS, userHome)
+	if err != nil {
+		return nil, err
+	}
+	return android.NewADB(path, nil), nil
+}
+
+// selectTarget resolves the target by SPEC §6 rules and applies the target policy checks.
+func selectTarget(cfg config.Config, name string) (string, config.Target, error) {
+	if name == "" {
+		var compatible []string
+		for _, k := range slices.Sorted(maps.Keys(cfg.Targets)) {
+			p := cfg.Targets[k].Platform
+			if p == string(driver.Android) || p == string(driver.AndroidTV) {
+				compatible = append(compatible, k)
+			}
+		}
+		switch len(compatible) {
+		case 0:
+			return "", config.Target{}, errcode.New(errcode.InvalidInput, "no android or android-tv target is configured")
+		case 1:
+			name = compatible[0]
+		default:
+			return "", config.Target{}, errcode.New(errcode.InvalidInput, "several targets are configured, name one: "+strings.Join(compatible, ", "))
+		}
+	}
+	t, ok := cfg.Targets[name]
+	if !ok {
+		return "", config.Target{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown target %q", name))
+	}
+	switch driver.Platform(t.Platform) {
+	case driver.Android, driver.AndroidTV:
+	case driver.IOS, driver.TVOS, driver.Tizen, driver.WebOS:
+		return "", config.Target{}, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("platform %s is not supported yet", t.Platform))
+	default:
+		return "", config.Target{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported target platform %q", t.Platform))
+	}
+	if !slices.Contains(cfg.AllowedApps, t.App) {
+		return "", config.Target{}, errcode.New(errcode.PolicyDenied, fmt.Sprintf("app %q is not in allowedApps", t.App))
+	}
+	return name, t, nil
+}
+
+// Open turns a configured target into a ready session.
+//
+// It never starts a device: not even when Target.Start is true. In Phase 2 starting a device stays
+// `fahis device start`'s job, so a device that is not connected is PREREQUISITE_MISSING (UNSUPPORTED_CAPABILITY
+// family exit code) and the caller is told how to start it.
+func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
+	name, t, err := selectTarget(o.Config, o.TargetName)
+	if err != nil {
+		return nil, err
+	}
+	if t.Worker != "" {
+		return nil, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("target %s runs on worker %s: use the routed opener", name, t.Worker))
+	}
+	if o.ReadOnly && o.Launch {
+		return nil, errcode.New(errcode.InvalidInput, "read-only sessions require launch:false")
+	}
+	if strings.TrimSpace(o.Home) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "FAHIS_HOME is required")
+	}
+	serial := t.Device
+	if strings.TrimSpace(serial) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "target has no device serial")
+	}
+
+	// The device lease comes first (SPEC §4.1): no adb call, IME change or UIA2 start happens on a device another
+	// session holds. Until session.Open takes it over, every error path releases it.
+	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(serial, o.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lease.Release()
+		}
+	}()
+
+	newADB := a.NewADB
+	if newADB == nil {
+		newADB = defaultNewADB
+	}
+	adb, err := newADB(o.SDKRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	if adb.Home == "" {
+		adb.Home = o.Home // persist forward ownership (ADB.Home) so a later session can reclaim it after a crash
+	}
+
+	if err := requireConnected(ctx, adb, serial); err != nil {
+		return nil, err
+	}
+
+	// Before the UIA2 and IME setup: remove what a killed Fahis process left on this device.
+	warnings := reclaimLeftovers(ctx, adb, serial, nil)
+
+	platform, warnings, err := resolvePlatform(ctx, adb, serial, driver.Platform(t.Platform), warnings)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheDir := filepath.Join(o.Home, "cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "create cache directory", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(cacheDir); err == nil {
+		cacheDir = resolved
+	}
+	srv := &android.UIA2Server{ADB: adb, Serial: serial, Lock: o.Lock, CacheDir: cacheDir}
+
+	var ime *android.IME
+	if o.ReadOnly {
+		installed, err := srv.Installed(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !installed {
+			return nil, errcode.New(errcode.PrerequisiteMissing, "read-only session needs the automation helper installed; run a normal session once")
+		}
+	} else {
+		if ime, warnings, err = readyIME(ctx, adb, serial, o, warnings); err != nil {
+			return nil, err
+		}
+		if err := srv.EnsureInstalled(ctx); err != nil {
+			restoreIME(ime)
+			return nil, err
+		}
+	}
+
+	uia2, stopUIA2, err := srv.Start(ctx)
+	if err != nil {
+		restoreIME(ime)
+		return nil, err
+	}
+
+	drv := android.New(android.Config{
+		ADB:      adb,
+		Serial:   serial,
+		Platform: platform,
+		UIA2:     uia2,
+		StopUIA2: stopUIA2,
+		IME:      ime,
+		AppID:    driver.AppID(t.App),
+	})
+	sess, err := session.Open(o.SessionID, lease, drv, sessionPolicy(o.Config), session.DefaultIdleTimeout)
+	if err != nil {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = drv.Close(closeCtx)
+		return nil, err
+	}
+	owned = true // the session releases the lease when it closes
+
+	fail := func(err error) (*Opened, error) {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = sess.Close(closeCtx)
+		return nil, err
+	}
+	if o.Launch {
+		if err := launchAndWait(ctx, adb, serial, t.App); err != nil {
+			return fail(err)
+		}
+	}
+	caps, err := drv.Capabilities(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	return &Opened{
+		Session:      sess,
+		Stepper:      sess,
+		Capabilities: caps,
+		Platform:     platform,
+		AppID:        driver.AppID(t.App),
+		Serial:       serial,
+		Warnings:     warnings,
+		ClearData: func(ctx context.Context) error {
+			out, err := adb.Shell(ctx, serial, "pm", "clear", t.App)
+			if err != nil {
+				return err
+			}
+			if !strings.Contains(string(out), "Success") {
+				return errcode.New(errcode.DriverError, "pm clear did not report success")
+			}
+			return nil
+		},
+		Launch: func(ctx context.Context) error { return launchAndWait(ctx, adb, serial, t.App) },
+		Video:  android.NewVideoRecorder(adb, serial),
+	}, nil
+}
+
+// resolvePlatform detects the device's platform (ro.build.characteristics) and checks it against the configured
+// one: android-tv on a non-TV device is PREREQUISITE_MISSING; android on a TV device opens as android-tv with a warning.
+func resolvePlatform(ctx context.Context, adb *android.ADB, serial string, configured driver.Platform, warnings []string) (driver.Platform, []string, error) {
+	detected, err := android.DetectPlatform(ctx, adb, serial)
+	if err != nil {
+		return "", warnings, err
+	}
+	switch {
+	case configured == driver.AndroidTV && detected != driver.AndroidTV:
+		return "", warnings, errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("target platform is android-tv but device %s is not an Android TV device", serial))
+	case configured == driver.Android && detected == driver.AndroidTV:
+		warnings = append(warnings, fmt.Sprintf("device %s is an Android TV device; opened as android-tv although the target says android", serial))
+	}
+	return detected, warnings, nil
+}
+
+// reclaimLeftovers removes what a Fahis process killed without cleaning up (SIGKILL, crash) left for serial: the
+// adb forwards whose recorded owner no longer runs, and the device's leftover screen recordings. The caller holds
+// serial's device lease, so no other Fahis session uses the device. Failures are warnings, never open failures.
+func reclaimLeftovers(ctx context.Context, adb *android.ADB, serial string, warnings []string) []string {
+	if _, err := adb.ReclaimDeadForwards(ctx, serial); err != nil {
+		warnings = append(warnings, "leftover adb forwards not reclaimed: "+err.Error())
+	}
+	if err := android.SweepVideoLeftovers(ctx, adb, serial); err != nil {
+		warnings = append(warnings, "leftover screen recordings not removed: "+err.Error())
+	}
+	return warnings
+}
+
+func requireConnected(ctx context.Context, adb *android.ADB, serial string) error {
+	devs, err := adb.Devices(ctx)
+	if err != nil {
+		return err
+	}
+	for _, d := range devs {
+		if string(d.ID) == serial && d.State == "device" {
+			return nil
+		}
+	}
+	return errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("device %s is not connected; start it with `fahis device start`", serial))
+}
+
+// readyIME recovers the IME a crashed session left changed on this device (the caller holds serial's lease;
+// records of other devices are never touched, they may belong to live sessions), then sets up the Unicode IME. Its warnings are
+// appended to warnings, so the platform's warnings stay (review B10).
+func readyIME(ctx context.Context, adb *android.ADB, serial string, o Options, warnings []string) (*android.IME, []string, error) {
+	recoveryDir := filepath.Join(o.Home, "ime-recovery")
+	if err := android.RecoverIMEFor(ctx, adb, recoveryDir, serial); err != nil {
+		return nil, warnings, err
+	}
+	ime, imeWarnings := setupIME(ctx, adb, serial, recoveryDir, o)
+	return ime, append(warnings, imeWarnings...), nil
+}
+
+// setupIME installs, activates and connects the Unicode IME. Any failure restores the previous IME and the
+// session goes on without it, with a warning; the IME never fails a session.
+func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string, o Options) (*android.IME, []string) {
+	apk := o.IMEAPK
+	if apk == "" {
+		apk = DefaultIMEAPK(o.Home)
+	}
+	if info, err := os.Stat(apk); err != nil || !info.Mode().IsRegular() {
+		return nil, []string{"unicode IME not available: APK not found at " + apk}
+	}
+	ime := android.NewIME(adb, serial, 0, recoveryDir)
+	var err error
+	if err = ime.Ensure(ctx, apk); err == nil {
+		if err = ime.Activate(ctx); err == nil {
+			err = ime.Connect(ctx)
+		}
+	}
+	if err != nil {
+		restoreIME(ime)
+		return nil, []string{"unicode IME not available: " + err.Error()}
+	}
+	return ime, nil
+}
+
+func restoreIME(ime *android.IME) {
+	if ime == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_ = ime.Restore(ctx)
+}

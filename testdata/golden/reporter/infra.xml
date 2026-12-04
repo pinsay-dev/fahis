@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="fahis" tests="1" failures="0" errors="1" skipped="0" time="9.000">
+  <testsuite name="pixel" tests="1" failures="0" errors="1" skipped="0" time="1.500">
+    <testcase classname="tests.profile" name="profile" time="1.500">
+      <error type="DRIVER_ERROR" message="step setup: device went offline">attempt 1: infrastructure_error DRIVER_ERROR&#xA;  step setup (open): DRIVER_ERROR device went offline outcome=&#xA;</error>
+      <properties>
+        <property name="fahis.result" value="infrastructure_error"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+  </testsuite>
+</testsuites>

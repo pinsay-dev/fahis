@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "pngSha256": "9151529996b41b73ea7b0cee0e75d9a6e2a4db33f5a2ed8387b60fd3283dcce9",
+  "platform": "android",
+  "os": "",
+  "viewport": {
+    "width": 400,
+    "height": 800,
+    "scale": 2,
+    "rotation": 0
+  },
+  "locale": "ar-EG",
+  "layoutDirection": "rtl",
+  "app": {
+    "id": "dev.pinsay.fahis.demo",
+    "build": ""
+  },
+  "screenshotPolicy": "masked"
+}

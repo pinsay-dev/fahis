@@ -1,0 +1,2 @@
+# synthetic: https://webostv.developer.lge.com/develop/tools/cli-dev-guide
+Application Debugging - http://localhost:9998

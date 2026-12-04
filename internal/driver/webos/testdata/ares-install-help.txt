@@ -1,0 +1,35 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03
+
+NAME
+	ares-install - Install or remove the app on the device
+
+SYNOPSIS
+	ares-install [OPTION...] <PACKAGE_FILE>
+	ares-install [OPTION...] -r, --remove <APP_ID>
+
+OPTIONS
+	-d, --device <DEVICE>           	 Specify DEVICE to use          
+	                                	 If not specified, set to default device
+	-D, --device-list               	 List the available DEVICEs     
+	-l, --list                      	 List the installed apps        
+	-F, --listfull                  	 List the detailed info of the installed apps
+	-h, --help                      	 Display this help              
+	-V, --version                   	 Display version info           
+	-v                              	 Display this verbose log       
+
+
+DESCRIPTION
+	This command installs or removes packages on the DEVICE.
+	                                
+	PACKAGE_FILE is a webOS package with .ipk extension.
+
+EXAMPLES
+	# Remove an app on the DEVICE   
+	ares-install -r com.examples.app -d DEVICE
+	                                
+	# List the applications installed on the DEVICE
+	ares-install -l -d DEVICE       
+	                                
+	# Install a package on the DEVICE
+	ares-install ~/projects/packages/com.examples.app_1.0_all.ipk -d DEVICE
+

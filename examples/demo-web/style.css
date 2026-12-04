@@ -1,0 +1,122 @@
+body {
+  margin: 0;
+  font-size: 24px;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+  background: #101418;
+  color: #f2f2f2;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 40px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+main {
+  padding: 0 40px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 8px 20px;
+  border: 2px solid #4a5563;
+  border-radius: 10px;
+  background: #1d2630;
+  cursor: pointer;
+}
+
+:focus {
+  outline: 6px solid #ffd166;
+  outline-offset: 2px;
+}
+
+#cards {
+  display: grid;
+  grid-template-columns: repeat(3, 300px);
+  grid-template-rows: repeat(2, 120px);
+  gap: 40px;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  width: 300px;
+  height: 120px;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 32px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+input[type="text"],
+input[type="password"],
+textarea {
+  width: 260px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 2px solid #4a5563;
+  border-radius: 10px;
+  background: #1d2630;
+}
+
+textarea {
+  resize: none;
+}
+
+#pin-input {
+  width: 200px;
+}
+
+#mixed {
+  margin: 0;
+}
+
+#overflow-box {
+  width: 300px;
+  height: auto;
+  overflow: hidden;
+  font-size: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#overflow-box.defect {
+  height: 40px;
+  white-space: nowrap;
+}
+
+.status {
+  display: flex;
+  gap: 32px;
+  font-size: 20px;
+}

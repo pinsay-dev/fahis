@@ -1,0 +1,39 @@
+---
+topic: troubleshooting
+title: استكشاف الأخطاء وإصلاحها
+---
+
+# استكشاف الأخطاء وإصلاحها
+
+ابدأ كل تشخيص بالأمر `fahis doctor --platform android` لفحص متطلبات المضيف وحالة `adb` وسلامة ملف القفل.
+
+## ظهور جهاز `adb` بحالة `unauthorized`
+
+1. افتح شاشة الجهاز أو المحاكي واقبل مطالبة تفويض تصحيح USB.
+2. إذا لم تظهر المطالبة، نفّذ `adb kill-server && adb start-server` ثم أعد الاتصال.
+3. تأكد من التفويض عبر `adb devices` ثم `fahis devices --platform android`.
+
+## فشل تسريع عتاد المحاكي
+
+لا يعطّل فاحِص تسريع العتاد بصمت أبداً.
+
+- **Linux:** تأكد من وجود `/dev/kvm` ومن انتماء المستخدم إلى مجموعة `kvm` (`ls -l /dev/kvm`)، وتفعيل المحاكاة الافتراضية (VT-x / AMD-V) في BIOS/UEFI.
+- **Windows:** فعّل Windows Hypervisor Platform (WHPX) أو Android Emulator Hypervisor Driver (AEHD) في ميزات Windows، وتأكد من تفعيل المحاكاة الافتراضية في BIOS/UEFI.
+- **macOS:** تأكد من استخدام صورة محاكٍ مطابقة لمعمارية المضيف (`arm64` على Apple Silicon، و`x86_64` على Intel).
+
+## فشل تثبيت خادم UIA2
+
+يثبّت فاحِص ملفات APK المقفلة لخادم `appium-uiautomator2-server` و`androidTest` على الجهاز المستهدف. إذا فشل التثبيت:
+
+- تحقق من المساحة التخزينية المتاحة على المحاكي أو الجهاز.
+- تأكد من عدم وجود حزمة UIA2 قديمة موقّعة بشهادة مختلفة؛ أزل تثبيت `io.appium.uiautomator2.server` و`io.appium.uiautomator2.server.test` ثم أعد المحاولة.
+- تحقق من مطابقة ملفات APK المخزّنة مؤقتاً في `$FAHIS_HOME/cache/uia2/` لملف `drivers.lock.json` (شغّل `fahis doctor --platform android`).
+
+## التشغيل من Windows أو Linux عبر خادم `adb` مشترك
+
+عند تشغيل فاحِص داخل حاوية Linux أو آلة Windows افتراضية مقابل محاكٍ يعمل على مضيف macOS:
+
+1. على المضيف، تأكد من تشغيل `adb` بالخيار `-a` (`adb -a nodaemon server`) وإلا فلن يستمع إلا على `127.0.0.1`.
+2. داخل الحاوية أو الآلة الافتراضية، تحقق من ضبط `ADB_SERVER_SOCKET` (`tcp:host.docker.internal:5037` في Docker، أو `tcp:<host-gateway-ip>:5037` في الآلة الافتراضية).
+3. تأكد من سماح جدار الحماية على المضيف بالاتصال على المنفذ TCP `5037` من الشبكة الافتراضية للحاوية أو الآلة.
+4. تحقق عبر `fahis devices --platform android`.

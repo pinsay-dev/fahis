@@ -1,0 +1,29 @@
+schemaVersion: 1
+name: failed_lookup
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: step-002
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: page-two
+fingerprints:
+  step-001:
+    accessibilityId: next
+    role: button
+    text: Next
+    match: exact
+    order: 1
+    bounds: [0.1, 0.8, 0.9, 0.9]

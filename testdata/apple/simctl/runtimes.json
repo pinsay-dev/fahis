@@ -1,0 +1,64 @@
+{
+  "runtimes": [
+    {
+      "isAvailable": true,
+      "version": "27.2",
+      "buildversion": "24B91016s",
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4",
+      "platform": "iOS",
+      "name": "iOS 27.2",
+      "supportedDeviceTypes": [
+        {
+          "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone Duo.simdevicetype",
+          "name": "iPhone Duo",
+          "productFamily": "iPhone",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"
+        }
+      ]
+    },
+    {
+      "isAvailable": true,
+      "version": "27.2",
+      "buildversion": "24B8117",
+      "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+      "platform": "iOS",
+      "name": "iOS 27.2",
+      "supportedDeviceTypes": [
+        {
+          "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 18 Pro.simdevicetype",
+          "name": "iPhone 18 Pro",
+          "productFamily": "iPhone",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
+        },
+        {
+          "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 18 Pro Max.simdevicetype",
+          "name": "iPhone 18 Pro Max",
+          "productFamily": "iPhone",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"
+        }
+      ]
+    },
+    {
+      "isAvailable": true,
+      "version": "27.2",
+      "buildversion": "24K150",
+      "identifier": "com.apple.CoreSimulator.SimRuntime.tvOS-27-2",
+      "platform": "tvOS",
+      "name": "tvOS 27.2",
+      "supportedDeviceTypes": [
+        {
+          "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/Apple TV 4K (4th generation).simdevicetype",
+          "name": "Apple TV 4K (4th generation)",
+          "productFamily": "Apple TV",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-4th-generation-4K"
+        },
+        {
+          "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/Apple TV 4K (4th generation) (at 1080p).simdevicetype",
+          "name": "Apple TV 4K (4th generation) (at 1080p)",
+          "productFamily": "Apple TV",
+          "identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-4th-generation-1080p"
+        }
+      ]
+    }
+  ]
+}

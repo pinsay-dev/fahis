@@ -1,0 +1,7 @@
+Packages:
+  Package [io.appium.uiautomator2.server.test] (def456):
+    userId=10191
+    versionCode=1 minSdk=21 targetSdk=34
+    versionName=null
+    apkSigningVersion=3
+    signatures=PackageSignatures{8ccea48 version:3, signatures:[d7f1f224], past signatures:[]}

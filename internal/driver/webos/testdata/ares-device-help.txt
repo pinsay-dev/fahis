@@ -1,0 +1,52 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03
+
+NAME
+	ares-device - Display the device information
+
+SYNOPSIS
+	ares-device                     
+	ares-device [OPTION...]         
+
+OPTIONS
+	-i, --system-info               	 Display the system information 
+	-r, --resource-monitor          	 Monitor resource usage         
+	    -l, --list                  	 Monitor resource usage of running apps and services
+	                                	 Use it with --resource-monitor 
+	    -id, --id-filter <ID>       	 Show resource usage of an app or service
+	                                	 Use it with --resource-monitor 
+	    -t, --time-interval         	 Set the monitoring interval (seconds)
+	                                	 Use it with --resource-monitor 
+	    -s, --save <CSV_FILE>       	 Save resource usage data to CSV_FILE
+	                                	 Use it with --resource-monitor 
+	-d, --device <DEVICE>           	 Specify DEVICE to use          
+	                                	 If not specified, set to default device
+	-D, --device-list               	 List the available DEVICEs     
+	-h, --help                      	 Display this help              
+	-V, --version                   	 Display version info           
+	-v                              	 Display this verbose log       
+
+
+DESCRIPTION
+	This command displays the device information or monitor resource usage.
+	                                
+	ID is an ID of the app or service whose resource usage will be displayed.
+	                                
+	CSV_FILE is a file name or path to save the resource usage data.
+	The file format can be only ".csv".
+
+EXAMPLES
+	# Display system information    
+	ares-device -i -d DEVICE        
+	                                
+	# Display resource usage        
+	ares-device -r -d DEVICE        
+	                                
+	# Display resource usage periodically and save them to a CSV file
+	ares-device -r -s resouce.csv -t 1 -d DEVICE
+	                                
+	# Display resource usage of running apps and services
+	ares-device -r -l -t 3 -d DEVICE
+	                                
+	# Display resource usage of specified running app
+	ares-device -r -id com.examples.app -t 5 -d DEVICE
+	                                

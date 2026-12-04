@@ -1,0 +1,160 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "Demo TV",
+      "bounds": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 1",
+      "resourceId": "card_1",
+      "accessibilityId": "card_1",
+      "bounds": [
+        60,
+        300,
+        340,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 2",
+      "resourceId": "card_2",
+      "accessibilityId": "card_2",
+      "bounds": [
+        360,
+        300,
+        640,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": true,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 3",
+      "resourceId": "card_3",
+      "accessibilityId": "card_3",
+      "bounds": [
+        660,
+        300,
+        940,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 4",
+      "resourceId": "card_4",
+      "accessibilityId": "card_4",
+      "bounds": [
+        960,
+        300,
+        1240,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 5",
+      "resourceId": "card_5",
+      "accessibilityId": "card_5",
+      "bounds": [
+        1260,
+        300,
+        1540,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "list_item",
+      "name": "Card 6",
+      "resourceId": "card_6",
+      "accessibilityId": "card_6",
+      "bounds": [
+        1560,
+        300,
+        1840,
+        720
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ],
+  "warnings": []
+}

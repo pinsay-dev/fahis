@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/heartbeat.response.json",
+  "title": "Worker heartbeat (the data of POST /v1/sessions/{id}/heartbeat)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["expiresInMs"],
+  "properties": {
+    "expiresInMs": {"type": "integer", "minimum": 1}
+  }
+}

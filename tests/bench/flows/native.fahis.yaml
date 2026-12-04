@@ -1,0 +1,68 @@
+schemaVersion: 1
+name: Bench native demo
+status: validated
+tags: [bench, arabic]
+platforms: [android]
+
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+
+requires: [tree, tap, fill, unicode_input]
+
+variables:
+  arabicText: "مُحَمَّد ٤٢ test"
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: clear_data
+  launch: true
+
+steps:
+  - id: login-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: user
+  - id: fill-arabic
+    fill:
+      target:
+        selector:
+          accessibilityId: user
+      text: "${arabicText}"
+      inputMode: auto
+      replace: true
+  - id: assert-arabic
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: echo
+        expected: "${arabicText}"
+  - id: open-list
+    tap:
+      target:
+        selector:
+          accessibilityId: open_list
+  - id: list-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: items
+  - id: assert-list
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: items
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

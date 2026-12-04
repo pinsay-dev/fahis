@@ -1,0 +1,21 @@
+{
+  "type":"object",
+  "additionalProperties":false,
+  "required":["ok","error"],
+  "properties":{
+    "ok":{"const":false},
+    "error":{
+      "type":"object","additionalProperties":false,
+      "required":["code","message","retryable","outcome"],
+      "properties":{
+        "code":{"type":"string"},
+        "message":{"type":"string"},
+        "retryable":{"type":"boolean"},
+        "outcome":{"enum":["not_started","failed","unknown"]},
+        "snapshotId":{"type":"string"},
+        "failedIndex":{"type":"integer","minimum":0},
+        "completedCount":{"type":"integer","minimum":0}
+      }
+    }
+  }
+}

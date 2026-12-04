@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fahis Unicode IME (SPEC 13.3). No INTERNET permission, no broadcast receivers, no activities. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.pinsay.fahis.ime">
+
+    <application
+        android:label="Fahis IME"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false">
+
+        <service
+            android:name=".FahisInputMethodService"
+            android:label="Fahis IME"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+
+        <!-- Exported so the adb shell can reach it; TokenProvider admits only Binder UIDs 2000 and 0. -->
+        <provider
+            android:name=".TokenProvider"
+            android:authorities="dev.pinsay.fahis.ime.session"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:multiprocess="false" />
+    </application>
+</manifest>

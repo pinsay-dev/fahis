@@ -1,0 +1,4 @@
+accel:
+1
+KVM is not installed on this machine (/dev/kvm is missing).
+accel

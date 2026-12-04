@@ -1,0 +1,74 @@
+---
+topic: privacy
+title: Privacy and Redaction
+---
+
+# Privacy and Redaction
+
+Fahis is designed so sensitive application data does not leak into logs, snapshots, journals, reports, or persisted artifacts. There is no default telemetry.
+
+## Redaction
+
+Redaction runs before any output is written to logs, MCP responses, journals, reports, fixtures, or persisted trees.
+
+Sensitive content is identified from:
+
+- Platform secure/password metadata.
+- Project-configured `privacy.sensitiveIds` and `privacy.sensitiveLabels`.
+- Explicit secret values and `allowedSecretEnv` references.
+- Optional conservative email and phone detectors.
+
+Redacted values are replaced with `[REDACTED]` without revealing original length or a hash. Sensitive status propagates through duplicate labels and known descendant exposures. If an element ID itself contains sensitive data, it is redacted and cannot be exported as a locator.
+
+Automatic detection is imperfect; configure `sensitiveIds` and `sensitiveLabels` explicitly in [Configuration](configuration.md).
+
+## Screenshots and Video (Defaults Off)
+
+Both screenshots and video are **off by default**.
+
+Screenshot policies (`privacy.screenshots`):
+
+| Policy | Behavior |
+|---|---|
+| `off` (default) | Rejects screenshot captures. |
+| `masked` | Captures with fresh sensitive-region evidence; fails closed if masking cannot be established. |
+| `explicit` | Project-authorized unmasked capture where permitted. |
+
+An MCP argument cannot elevate the configured screenshot policy. Masked capture is not a guarantee against unknown PII.
+
+Video (`privacy.video`) defaults to `false` and requires explicit opt-in (qualified optional video is planned for Phase 6). Video is never described as reliably redacted.
+
+## Artifact Retention
+
+`privacy.retentionDays` is an integer from 1 to 365, and its default is 7. It sets the age after which a managed artifact is expired. Reports show an expired artifact as expired ([Reports](reports.md)). Fahis deletes an expired file only when you run the prune command.
+
+### Listing and Pruning
+
+```
+fahis cache list [--older-than DURATION] [--json]
+fahis cache prune [--older-than DURATION] [--dry-run] [--json]
+```
+
+- `cache list` shows the managed files with their state: `kept`, `expired`, `active` or `protected`.
+- `cache prune` deletes the expired files. With `--dry-run` it reports what it would delete and deletes nothing.
+- `--older-than` sets the age. Its default is `privacy.retentionDays`. Durations use Go syntax, such as `168h`.
+- `--json` prints the result as JSON.
+
+### What Prune Deletes
+
+- Screenshots and videos of sessions that are no longer active: `sessions/<id>/art_*.png` and `art_*.mp4` under the artifacts directory.
+- Baseline candidates: the `candidates/**/*.png` files of a run. See [Visual Baselines](baselines.md).
+
+Before a file is removed, Fahis writes a tombstone beside it. The tombstone is named after the file with the suffix `.expired.json`. It records the path, the SHA-256 and the size of the removed file, the time it expired, and the reason `retention`.
+
+### What Prune Never Deletes
+
+- Run journals (`journal.jsonl`) and `run.json` files.
+- JUnit reports.
+- Sidecar `.json` files.
+- Approved baselines in the baselines directory.
+- The tool cache, which holds downloaded tools.
+
+### Active Sessions
+
+A session is active while it holds a lease, or while its journal has no `session_end` line and was modified in the last 24 hours. Files of an active session are never pruned, even when they are older than the retention age.

@@ -1,0 +1,134 @@
+npm notice
+npm notice 📦  @pinsay/fahis-darwin-arm64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 15.9MB bin/fahis
+npm notice 469B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-darwin-arm64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-darwin-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.2 MB
+npm notice unpacked size: 15.9 MB
+npm notice shasum: b21abb60a45001d64a4391a142c87742464f4e5f
+npm notice integrity: sha512-o9USCR2NPZig4[...]YpqejFslHH3xg==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis-darwin-x64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 17.1MB bin/fahis
+npm notice 463B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-darwin-x64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-darwin-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.7 MB
+npm notice unpacked size: 17.1 MB
+npm notice shasum: 98fb77e262f51a7528057116bb615f870f44ca93
+npm notice integrity: sha512-iKbwXpxcg3nYH[...]rWDh4XqmS9GYw==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis-linux-arm64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 15.4MB bin/fahis
+npm notice 466B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-linux-arm64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-linux-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 5.9 MB
+npm notice unpacked size: 15.4 MB
+npm notice shasum: 1b28003bc7088a72d96d030d53c8dea0dfe97b38
+npm notice integrity: sha512-RsAXgL2/XcKVN[...]2UJeMk63KcBqg==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis-linux-x64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 16.7MB bin/fahis
+npm notice 460B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-linux-x64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-linux-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.6 MB
+npm notice unpacked size: 16.7 MB
+npm notice shasum: e8abfb884442f1ccf8e8a0c4c3f1d181d8efad50
+npm notice integrity: sha512-IKyz4EtyTe4xG[...]dr0h8CUfwQoSw==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis-win32-x64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 17.1MB bin/fahis.exe
+npm notice 460B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-win32-x64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-win32-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.7 MB
+npm notice unpacked size: 17.1 MB
+npm notice shasum: 23cc0a69019070476aeb6c4ba43e63b094eec90b
+npm notice integrity: sha512-idOJk//nzzkyU[...]V7Bve95PvopoQ==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis-win32-arm64@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 66B README.md
+npm notice 15.5MB bin/fahis.exe
+npm notice 466B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis-win32-arm64
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-win32-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.0 MB
+npm notice unpacked size: 15.5 MB
+npm notice shasum: 7a8b5ffc9593b84f090de9643c48c0d25640f626
+npm notice integrity: sha512-NHyrXb8IZBltq[...]2GHXC1JCWUyLw==
+npm notice total files: 5
+npm notice
+npm notice
+npm notice 📦  @pinsay/fahis@0.0.0-SNAPSHOT-bf2e4b2
+npm notice Tarball Contents
+npm notice 11.3kB LICENSE
+npm notice 239B NOTICE
+npm notice 1.4kB README.md
+npm notice 2.3kB bin/fahis.js
+npm notice 939B package.json
+npm notice Tarball Details
+npm notice name: @pinsay/fahis
+npm notice version: 0.0.0-SNAPSHOT-bf2e4b2
+npm notice filename: pinsay-fahis-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm notice package size: 6.1 kB
+npm notice unpacked size: 16.3 kB
+npm notice shasum: 672c275d358fb39a1193f4234c1d546db317ab12
+npm notice integrity: sha512-K6j+yiYeDUY9f[...]S7o513jeYVSMQ==
+npm notice total files: 5
+npm notice
+<repo>/dist/npm/pinsay-fahis-darwin-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-darwin-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-linux-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-linux-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-win32-x64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-win32-arm64-0.0.0-SNAPSHOT-bf2e4b2.tgz
+<repo>/dist/npm/pinsay-fahis-0.0.0-SNAPSHOT-bf2e4b2.tgz
+npm-pack: ok

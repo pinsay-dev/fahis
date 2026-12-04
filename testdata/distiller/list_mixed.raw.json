@@ -1,0 +1,70 @@
+{
+  "Platform": "android",
+  "AppID": "dev.pinsay.fahis.demo",
+  "Context": "native",
+  "Locale": "ar-SA",
+  "LayoutDirection": "rtl",
+  "Viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [0, 72, 0, 96]
+  },
+  "Root": {
+    "Class": "android.widget.FrameLayout",
+    "Bounds": [0, 0, 1080, 2400],
+    "Enabled": true,
+    "Children": [
+      {
+        "Class": "androidx.recyclerview.widget.RecyclerView",
+        "ResourceID": "dev.pinsay.fahis.demo:id/orders_list",
+        "Bounds": [0, 100, 1080, 2300],
+        "Enabled": true,
+        "Scrollable": true,
+        "Children": [
+          {
+            "Class": "android.widget.TextView",
+            "ResourceID": "dev.pinsay.fahis.demo:id/order_item",
+            "Text": "Order طلب 12",
+            "Bounds": [40, 120, 1040, 280],
+            "Enabled": true,
+            "Clickable": true
+          },
+          {
+            "Class": "android.widget.TextView",
+            "ResourceID": "dev.pinsay.fahis.demo:id/order_item",
+            "Text": "Order طلب 13",
+            "Bounds": [40, 300, 1040, 460],
+            "Enabled": true,
+            "Clickable": true
+          },
+          {
+            "Class": "android.widget.TextView",
+            "ResourceID": "dev.pinsay.fahis.demo:id/order_item",
+            "Text": "Order طلب 14",
+            "Bounds": [40, 480, 1040, 640],
+            "Enabled": true,
+            "Clickable": true
+          },
+          {
+            "Class": "android.widget.TextView",
+            "ResourceID": "dev.pinsay.fahis.demo:id/order_item",
+            "Text": "Order طلب 15",
+            "Bounds": [40, 660, 1040, 820],
+            "Enabled": true,
+            "Clickable": true
+          },
+          {
+            "Class": "android.widget.TextView",
+            "ResourceID": "dev.pinsay.fahis.demo:id/order_item",
+            "Text": "Order طلب 16",
+            "Bounds": [40, 2450, 1040, 2610],
+            "Enabled": true,
+            "Clickable": true
+          }
+        ]
+      }
+    ]
+  }
+}

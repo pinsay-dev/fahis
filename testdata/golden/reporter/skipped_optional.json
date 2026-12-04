@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T100000Z_abcd",
+  "fahisVersion": "0.2.0",
+  "startedAt": "2026-12-03T10:00:00Z",
+  "durationMs": 9000,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 1,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "tests/gesture.fahis.yaml",
+      "name": "gesture",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "skipped",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 0,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "skipped",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "s1",
+              "op": "tap",
+              "status": "passed",
+              "durationMs": 120
+            },
+            {
+              "id": "s2",
+              "op": "swipe",
+              "status": "skipped",
+              "durationMs": 0
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ]
+}

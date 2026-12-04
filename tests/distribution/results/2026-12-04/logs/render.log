@@ -1,0 +1,6 @@
+<repo>/tests/distribution/results/2026-12-04/pkg/scoop/fahis.json
+<repo>/tests/distribution/results/2026-12-04/pkg/winget/manifests/p/PinSay/Fahis/0.0.0-SNAPSHOT-bf2e4b2/PinSay.Fahis.installer.yaml
+<repo>/tests/distribution/results/2026-12-04/pkg/winget/manifests/p/PinSay/Fahis/0.0.0-SNAPSHOT-bf2e4b2/PinSay.Fahis.locale.ar-SA.yaml
+<repo>/tests/distribution/results/2026-12-04/pkg/winget/manifests/p/PinSay/Fahis/0.0.0-SNAPSHOT-bf2e4b2/PinSay.Fahis.locale.en-US.yaml
+<repo>/tests/distribution/results/2026-12-04/pkg/winget/manifests/p/PinSay/Fahis/0.0.0-SNAPSHOT-bf2e4b2/PinSay.Fahis.yaml
+render-pkg-manifests: ok

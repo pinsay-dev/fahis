@@ -1,0 +1,235 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/compiler"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+)
+
+type batchInput struct {
+	SessionID          string                `json:"sessionId"`
+	RequestID          string                `json:"requestId"`
+	ExpectedSnapshotID string                `json:"expectedSnapshotId"`
+	Preconditions      []assertion.Predicate `json:"preconditions"`
+	Actions            []action.Action       `json:"actions"`
+}
+
+type batchRow struct {
+	Index      int        `json:"index"`
+	Op         string     `json:"op"`
+	DurationMs int64      `json:"durationMs"`
+	Check      *checkData `json:"check,omitempty"`
+}
+
+type batchData struct {
+	CompletedCount int                `json:"completedCount"`
+	Results        []batchRow         `json:"results"`
+	Snapshot       *snapshot.Snapshot `json:"snapshot"`
+}
+
+func mutating(op string) bool {
+	switch op {
+	case action.OpTap, action.OpLongPress, action.OpFill, action.OpSwipe, action.OpNavigate,
+		action.OpPressDPad, action.OpLaunch, action.OpTerminate:
+		return true
+	}
+	return false
+}
+
+// batchFail is a batch failure before any action ran (index >= 0 names the offender) or after completed ones.
+func batchFail(err error, snapshotID string, index, completed int, started bool) (any, *toolFailure) {
+	f := &toolFailure{err: err, snapshotID: snapshotID, started: started, completedCount: &completed}
+	if index >= 0 {
+		f.failedIndex = &index
+	}
+	return nil, f
+}
+
+// validateBatch checks the whole batch before any device call (SPEC §10.4).
+func (s *Server) validateBatch(in *batchInput) (index int, err error) {
+	policy := s.actionPolicy()
+	for i := range in.Preconditions {
+		p, err := in.Preconditions[i].Normalize()
+		if err != nil {
+			return i, err
+		}
+		in.Preconditions[i] = p
+	}
+	mutated := false
+	for i := range in.Actions {
+		a := &in.Actions[i]
+		if err := a.Normalize(); err != nil {
+			return i, err
+		}
+		if s.cfg.ReadOnly && mutating(a.Op) {
+			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d (%s) is a mutation and is not allowed in read-only mode", i, a.Op))
+		}
+		if a.Op == action.OpFill && a.SecretEnv != "" && !policy.AllowsSecretEnv(a.SecretEnv) {
+			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: secretEnv %q is not allowed by policy", i, a.SecretEnv))
+		}
+		if (a.Op == action.OpLaunch || a.Op == action.OpTerminate) && !policy.AllowsApp(a.AppID) {
+			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: appId %q is not allowed by policy", i, a.AppID))
+		}
+		if mutated && a.Target != nil && a.Target.Ref != "" {
+			return i, failure(errcode.InvalidInput, fmt.Sprintf("action %d uses a ref after a mutation; use a selector", i))
+		}
+		if mutating(a.Op) {
+			mutated = true
+		}
+	}
+	return -1, nil
+}
+
+func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput) (any, *toolFailure) {
+	e, err := s.reg.get(in.SessionID, owner)
+	if err != nil {
+		return fail(err)
+	}
+	if idx, err := s.validateBatch(in); err != nil {
+		return batchFail(err, "", idx, 0, false)
+	}
+	sess := e.sess
+	if in.ExpectedSnapshotID != "" {
+		cur, valid := sess.Store.CurrentValid()
+		switch {
+		case cur == nil || cur.SnapshotID != in.ExpectedSnapshotID:
+			return batchFail(failure(errcode.PreconditionFailed, "expectedSnapshotId is not the current snapshot"), snapID(cur), -1, 0, false)
+		case !valid:
+			return batchFail(failure(errcode.PreconditionFailed, "expectedSnapshotId was invalidated by a mutation"), cur.SnapshotID, -1, 0, false)
+		}
+	}
+	if len(in.Preconditions) > 0 {
+		snap, err := sess.Observe(ctx)
+		if err != nil {
+			return batchFail(err, "", -1, 0, false)
+		}
+		for i, p := range in.Preconditions {
+			check, err := assertion.Evaluate(p, snap, assertion.Options{})
+			if err != nil {
+				return batchFail(err, snap.SnapshotID, i, 0, false)
+			}
+			if !check.Satisfied {
+				return batchFail(failure(errcode.PreconditionFailed, fmt.Sprintf("precondition %d failed: %s", i, checkOf(check).Message)),
+					snap.SnapshotID, i, 0, false)
+			}
+		}
+	}
+
+	rows := make([]batchRow, 0, len(in.Actions))
+	mutated := false
+	for i, a := range in.Actions {
+		start := s.cfg.Now()
+		row := batchRow{Index: i, Op: a.Op}
+		var ferr error
+		var snapshotID string
+		started := false
+		switch a.Op {
+		case action.OpWait:
+			row.Check, snapshotID, ferr = s.batchWait(ctx, e, a)
+		case action.OpAssert:
+			row.Check, snapshotID, ferr = s.batchAssert(ctx, e, a)
+		default:
+			if mutating(a.Op) {
+				mutated = true
+			}
+			snapshotID, ferr = s.batchDo(ctx, e, a)
+			started = true
+		}
+		if ferr != nil {
+			if snapshotID == "" {
+				if cur, _ := sess.Store.Current(); cur != nil {
+					snapshotID = cur.SnapshotID
+				}
+			}
+			return batchFail(ferr, snapshotID, i, len(rows), started)
+		}
+		row.DurationMs = max(0, s.cfg.Now().Sub(start).Milliseconds())
+		rows = append(rows, row)
+	}
+
+	final, err := sess.Observe(ctx)
+	var page *snapshot.Snapshot
+	if err == nil {
+		page, err = firstPage(sess, final)
+	}
+	if err != nil {
+		if ec, ok := errcode.As(err); ok && mutated {
+			err = ec.WithOutcome(errcode.Unknown) // the actions ran; their final state was not read
+		}
+		return batchFail(err, "", -1, len(rows), mutated)
+	}
+	return batchData{CompletedCount: len(rows), Results: rows, Snapshot: page}, nil
+}
+
+func snapID(s *snapshot.Snapshot) string {
+	if s == nil {
+		return ""
+	}
+	return s.SnapshotID
+}
+
+func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*checkData, string, error) {
+	sess := e.sess
+	wo := assertion.WaitOptions{Timeout: assertion.DefaultWaitTimeout, Poll: assertion.DefaultPoll}
+	if a.TimeoutMs != nil {
+		wo.Timeout = time.Duration(*a.TimeoutMs) * time.Millisecond
+	}
+	if a.PollMs != nil {
+		wo.Poll = time.Duration(*a.PollMs) * time.Millisecond
+	}
+	if a.StableForMs != nil {
+		wo.StableFor = time.Duration(*a.StableForMs) * time.Millisecond
+	}
+	start := s.cfg.Now()
+	check, snap, err := assertion.Wait(ctx, sess.Observe, *a.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+	s.journalCheck(e, compiler.KindWait, a, check, snap, s.cfg.Now().Sub(start), err)
+	if err != nil {
+		return nil, snapID(snap), hintWaitErr(err, check, snap)
+	}
+	c := checkOf(check)
+	return &c, snapID(snap), nil
+}
+
+func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*checkData, string, error) {
+	snap, err := e.sess.Observe(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	start := s.cfg.Now()
+	check, err := assertion.Evaluate(*a.Predicate, snap, assertion.Options{})
+	s.journalCheck(e, compiler.KindAssert, a, check, snap, s.cfg.Now().Sub(start), err)
+	if err != nil {
+		return nil, snap.SnapshotID, err
+	}
+	c := checkOf(check)
+	if !check.Satisfied {
+		return nil, snap.SnapshotID, failure(errcode.AssertionFailed, "assertion failed: "+c.Message+assertion.HintFor(check, snap))
+	}
+	return &c, snap.SnapshotID, nil
+}
+
+// batchDo runs one device action. A driver error keeps the error's own outcome; a non-catalog error means
+// dispatch may have started.
+func (s *Server) batchDo(ctx context.Context, e *entry, a action.Action) (string, error) {
+	start := s.cfg.Now()
+	res, after, sub, err := e.sess.DoSubject(ctx, a, s.actionPolicy())
+	s.journalAction(e, a, s.cfg.Now().Sub(start), res, sub, after, err)
+	id := snapID(after)
+	if err != nil {
+		return id, err
+	}
+	switch res.Outcome {
+	case driver.OutcomeUnknown:
+		return id, failure(errcode.UncertainOutcome, fmt.Sprintf("the %s may or may not have been performed", a.Op))
+	case driver.OutcomeFailed:
+		return id, errcode.New(errcode.DriverError, fmt.Sprintf("the %s failed", a.Op)).WithOutcome(errcode.Failed)
+	}
+	return id, nil
+}

@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T205438Z_d3ee7e97",
+  "fahisVersion": "0.0.0-dev",
+  "startedAt": "2026-12-03T20:54:38.261826Z",
+  "durationMs": 7292,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "<repo>/tests/bench/flows/native.fahis.yaml",
+      "name": "Bench native demo",
+      "sha256": "77f03aa8d80dc1411ed4d68e615997375aa1da282202808a15b902175dd710ef",
+      "target": "native",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5580"
+      },
+      "app": {
+        "id": "dev.pinsay.fahis.demo.nativeapp"
+      },
+      "result": "passed",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "app_install",
+        "app_reset",
+        "dpad",
+        "fill",
+        "focus",
+        "logical_navigation",
+        "long_press",
+        "physical_swipe",
+        "screenshot",
+        "tap",
+        "tree",
+        "unicode_input",
+        "video"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "passed",
+          "startedAt": "2026-12-03T20:54:38.261947Z",
+          "durationMs": 7292,
+          "steps": [
+            {
+              "id": "login-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 413,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0001",
+                "count": 1,
+                "subject": "snap_0001:5"
+              }
+            },
+            {
+              "id": "fill-arabic",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1290
+            },
+            {
+              "id": "assert-arabic",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 92,
+              "check": {
+                "kind": "text",
+                "satisfied": true,
+                "snapshotId": "snap_0006",
+                "count": 1,
+                "subject": "snap_0006:8",
+                "observed": "مُحَمَّد ٤٢ test"
+              }
+            },
+            {
+              "id": "open-list",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 920
+            },
+            {
+              "id": "list-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 950,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0011",
+                "count": 1,
+                "subject": "snap_0011:3"
+              }
+            },
+            {
+              "id": "assert-list",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 89,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0012",
+                "count": 1,
+                "subject": "snap_0012:3"
+              }
+            },
+            {
+              "id": "stop-app",
+              "op": "terminate",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 552,
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ],
+  "scheduling": {
+    "workers": "auto",
+    "slots": 1,
+    "telemetry": {
+      "known": true,
+      "memTotalMiB": 49152,
+      "memAvailableMiB": 11917,
+      "logicalCpus": 18,
+      "sources": [
+        "gopsutil:mem",
+        "gopsutil:cpu"
+      ]
+    },
+    "decisions": [
+      {
+        "seq": 1,
+        "action": "plan",
+        "reason": "slots=1 (device capacity)",
+        "budgetMiB": 9869,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 2,
+        "unit": "<repo>/tests/bench/flows/native.fahis.yaml@native",
+        "action": "admitted",
+        "reason": "reserved",
+        "reserveMiB": 256,
+        "budgetMiB": 9869,
+        "activeMiB": 256,
+        "active": 1,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 3,
+        "unit": "<repo>/tests/bench/flows/native.fahis.yaml@native",
+        "action": "released",
+        "reason": "unit ended",
+        "reserveMiB": 256,
+        "budgetMiB": 9869,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      }
+    ]
+  }
+}

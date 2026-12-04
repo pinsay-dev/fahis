@@ -1,0 +1,1189 @@
+package android
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/png"
+	"maps"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf16"
+	"unicode/utf8"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+var _ driver.Driver = (*Driver)(nil)
+
+// Config configures an Android or Android TV driver.
+type Config struct {
+	ADB      *ADB
+	Serial   string
+	Platform driver.Platform // android or android-tv
+	UIA2     *UIA2           // started session (UIA2Server.Start)
+	StopUIA2 func(context.Context) error
+	IME      *IME // may be nil: unicode IME fallback then unsupported
+	AppID    driver.AppID
+}
+
+// Driver implements driver.Driver on top of adb, UIA2 and the Fahis Unicode IME.
+type Driver struct {
+	cfg  Config
+	caps driver.Capabilities
+}
+
+// New constructs a Driver with cached capabilities derived from cfg.
+func New(cfg Config) *Driver {
+	if cfg.Platform == "" {
+		cfg.Platform = driver.Android
+	}
+	unicodeCap := driver.Limited("set_text only; IME helper not installed")
+	if cfg.IME != nil {
+		unicodeCap = driver.Supported()
+	}
+	caps := driver.Capabilities{
+		driver.CapTree:              driver.Supported(),
+		driver.CapTap:               driver.Supported(),
+		driver.CapLongPress:         driver.Supported(),
+		driver.CapFill:              driver.Supported(),
+		driver.CapUnicodeInput:      unicodeCap,
+		driver.CapPhysicalSwipe:     driver.Supported(),
+		driver.CapLogicalNavigation: driver.Supported(),
+		driver.CapDPad:              driver.Supported(),
+		driver.CapFocus:             driver.Limited("focus from accessibility tree"),
+		driver.CapScreenshot:        driver.Supported(),
+		driver.CapVideo:             driver.Supported(),
+		driver.CapLayoutDirection:   driver.Unsupported("UIA2 source has no direction"),
+		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
+		driver.CapAppInstall:        driver.Supported(),
+		driver.CapAppReset:          driver.Supported(),
+	}
+	if cfg.Platform == driver.AndroidTV {
+		applyTVCapabilities(caps)
+	}
+	return &Driver{
+		cfg:  cfg,
+		caps: caps,
+	}
+}
+
+// Capabilities returns the driver's capability table.
+func (d *Driver) Capabilities(_ context.Context) (driver.Capabilities, error) {
+	out := make(driver.Capabilities, len(d.caps))
+	maps.Copy(out, d.caps)
+	return out, nil
+}
+
+// Observe captures the current UI hierarchy and device metadata.
+// Viewport insets are [0,0,0,0] (UIA2 source does not report system insets).
+func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
+	if d.cfg.UIA2 == nil {
+		return driver.RawObservation{}, errcode.New(errcode.DriverError, "UIA2 client is not configured")
+	}
+	if d.cfg.ADB == nil {
+		return driver.RawObservation{}, errcode.New(errcode.DriverError, "ADB client is not configured")
+	}
+
+	rc, err := d.cfg.UIA2.Source(ctx)
+	if err != nil {
+		return driver.RawObservation{}, err
+	}
+	rc = benchTee(rc)
+	root, meta, nodeCount, parseErr := ParseSource(rc, SourceLimits{})
+	_ = rc.Close()
+	if parseErr != nil {
+		return driver.RawObservation{}, parseErr
+	}
+
+	appID, window, err := d.currentFocus(ctx)
+	if err != nil {
+		return driver.RawObservation{}, err
+	}
+
+	locale, err := d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "persist.sys.locale")
+	if err != nil {
+		return driver.RawObservation{}, err
+	}
+	if locale == "" {
+		locale, err = d.cfg.ADB.GetProp(ctx, d.cfg.Serial, "ro.product.locale")
+		if err != nil {
+			return driver.RawObservation{}, err
+		}
+	}
+
+	return driver.RawObservation{
+		Platform: d.cfg.Platform,
+		AppID:    appID,
+		Context:  driver.ContextNative,
+		Window:   window,
+		Viewport: driver.Viewport{
+			Width:    meta.Width,
+			Height:   meta.Height,
+			Unit:     "px",
+			Rotation: meta.Rotation,
+			Insets:   [4]int{0, 0, 0, 0},
+		},
+		Locale:          locale,
+		LayoutDirection: "",
+		Root:            root,
+		NodeCount:       nodeCount,
+		CapturedAt:      time.Now().UTC(),
+	}, nil
+}
+
+func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err error) {
+	return CurrentFocus(ctx, d.cfg.ADB, d.cfg.Serial)
+}
+
+// CurrentFocus reads the focused window of serial: its package and "<pkg>/<activity>" (both empty when none).
+func CurrentFocus(ctx context.Context, adb *ADB, serial string) (appID, window string, err error) {
+	out, err := adb.Shell(ctx, serial, "dumpsys", "window", "windows")
+	if err != nil {
+		return "", "", err
+	}
+	if appID, window = parseCurrentFocus(string(out)); window != "" {
+		return appID, window, nil
+	}
+	// API 37 prints mCurrentFocus only in the displays section, not in "windows".
+	out, err = adb.Shell(ctx, serial, "dumpsys", "window", "displays")
+	if err != nil {
+		return "", "", err
+	}
+	appID, window = parseCurrentFocus(string(out))
+	return appID, window, nil
+}
+
+// parseCurrentFocus extracts package and window ("<pkg>/<activity>") from
+// "mCurrentFocus=Window{... u0 <pkg>/<activity>}" in dumpsys window output.
+func parseCurrentFocus(output string) (appID, window string) {
+	for _, rawLine := range strings.Split(output, "\n") {
+		line := strings.TrimSpace(rawLine)
+		idx := strings.Index(line, "mCurrentFocus=Window{")
+		if idx < 0 {
+			continue
+		}
+		rest := line[idx+len("mCurrentFocus=Window{"):]
+		end := strings.IndexByte(rest, '}')
+		if end < 0 {
+			continue
+		}
+		fields := strings.Fields(rest[:end])
+		if len(fields) == 0 {
+			continue
+		}
+		win := fields[len(fields)-1]
+		if pkg, _, ok := strings.Cut(win, "/"); ok {
+			return pkg, win
+		}
+		return win, win
+	}
+	return "", ""
+}
+
+// Execute dispatches a resolved action after checking for foreground window drift.
+func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	if a.Window != "" {
+		if d.cfg.ADB == nil {
+			return driver.ActionResult{}, errcode.New(errcode.DriverError, "ADB client is not configured")
+		}
+		_, curWin, err := d.currentFocus(ctx)
+		if err != nil {
+			return driver.ActionResult{}, err
+		}
+		if curWin != a.Window {
+			return driver.ActionResult{}, errcode.New(
+				errcode.StaleReference,
+				fmt.Sprintf("foreground window changed from %q to %q", a.Window, curWin),
+			)
+		}
+	}
+
+	switch a.Kind {
+	case driver.KindTap:
+		return d.execTap(ctx, a)
+	case driver.KindLongPress:
+		return d.execLongPress(ctx, a)
+	case driver.KindSwipe:
+		return d.execSwipe(ctx, a)
+	case driver.KindPressKey:
+		return d.execPressKey(ctx, a)
+	case driver.KindLaunch:
+		return d.execLaunch(ctx, a)
+	case driver.KindTerminate:
+		return d.execTerminate(ctx, a)
+	case driver.KindFill:
+		return d.execFill(ctx, a)
+	default:
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported action kind %q", a.Kind))
+	}
+}
+
+func (d *Driver) execTap(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	handle, _, ok, err := d.resolveHandle(ctx, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	dispatchedAt := time.Now().UTC()
+	var usedCoords bool
+	if ok {
+		err = d.cfg.UIA2.Click(ctx, handle)
+	} else {
+		usedCoords = true
+		err = d.cfg.UIA2.Actions(ctx, w3cTapAction(a.Point[0], a.Point[1]))
+	}
+	dur := time.Since(dispatchedAt)
+	if err != nil {
+		return driver.ActionResult{
+			Outcome:         firstWriteOutcome(err),
+			UsedCoordinates: usedCoords,
+			DispatchedAt:    dispatchedAt,
+			Duration:        dur,
+		}, err
+	}
+	return driver.ActionResult{
+		Outcome:         driver.OutcomeConfirmed,
+		UsedCoordinates: usedCoords,
+		DispatchedAt:    dispatchedAt,
+		Duration:        dur,
+	}, nil
+}
+
+func (d *Driver) execLongPress(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	handle, rect, ok, err := d.resolveHandle(ctx, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	var (
+		x, y       int
+		usedCoords bool
+	)
+	if ok {
+		if a.Handle != "" {
+			rect, err = d.cfg.UIA2.Rect(ctx, handle)
+			if err != nil {
+				return driver.ActionResult{}, err
+			}
+		}
+		x, y = rectToBounds(rect).Center()
+	} else {
+		x, y = a.Point[0], a.Point[1]
+		usedCoords = true
+	}
+	durMs := a.DurationMs
+	if durMs <= 0 {
+		durMs = 500
+	}
+	dispatchedAt := time.Now().UTC()
+	err = d.cfg.UIA2.Actions(ctx, w3cLongPressAction(x, y, durMs))
+	dur := time.Since(dispatchedAt)
+	if err != nil {
+		return driver.ActionResult{
+			Outcome:         firstWriteOutcome(err),
+			UsedCoordinates: usedCoords,
+			DispatchedAt:    dispatchedAt,
+			Duration:        dur,
+		}, err
+	}
+	return driver.ActionResult{
+		Outcome:         driver.OutcomeConfirmed,
+		UsedCoordinates: usedCoords,
+		DispatchedAt:    dispatchedAt,
+		Duration:        dur,
+	}, nil
+}
+
+func (d *Driver) execSwipe(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	durMs := a.DurationMs
+	if durMs <= 0 {
+		durMs = 300
+	}
+	dispatchedAt := time.Now().UTC()
+	err := d.cfg.UIA2.Actions(ctx, w3cSwipeAction(a.From, a.To, durMs))
+	dur := time.Since(dispatchedAt)
+	if err != nil {
+		return driver.ActionResult{
+			Outcome:      firstWriteOutcome(err),
+			DispatchedAt: dispatchedAt,
+			Duration:     dur,
+		}, err
+	}
+	return driver.ActionResult{
+		Outcome:      driver.OutcomeConfirmed,
+		DispatchedAt: dispatchedAt,
+		Duration:     dur,
+	}, nil
+}
+
+var dpadKeyCodes = map[string]int{
+	"UP":     19, // KEYCODE_DPAD_UP
+	"DOWN":   20, // KEYCODE_DPAD_DOWN
+	"LEFT":   21, // KEYCODE_DPAD_LEFT
+	"RIGHT":  22, // KEYCODE_DPAD_RIGHT
+	"SELECT": 23, // KEYCODE_DPAD_CENTER
+	"BACK":   4,  // KEYCODE_BACK
+	"HOME":   3,  // KEYCODE_HOME
+}
+
+func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	code, ok := dpadKeyCodes[a.Key]
+	if !ok {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown key %q", a.Key))
+	}
+	repeat := a.Repeat
+	if repeat <= 0 {
+		repeat = 1
+	}
+	dispatchedAt := time.Now().UTC()
+	for i := range repeat {
+		if err := d.cfg.UIA2.PressKeyCode(ctx, code); err != nil {
+			outcome := actionOutcomeFromErr(err)
+			if i == 0 {
+				// No key press of this Execute has gone through yet.
+				outcome = firstWriteOutcome(err)
+			}
+			return driver.ActionResult{
+				Outcome:      outcome,
+				DispatchedAt: dispatchedAt,
+				Duration:     time.Since(dispatchedAt),
+			}, err
+		}
+	}
+	return driver.ActionResult{
+		Outcome:      driver.OutcomeConfirmed,
+		DispatchedAt: dispatchedAt,
+		Duration:     time.Since(dispatchedAt),
+	}, nil
+}
+
+func (d *Driver) execLaunch(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	pkg := string(a.TargetApp)
+	if pkg == "" {
+		pkg = string(d.cfg.AppID)
+	}
+	if pkg == "" {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "target app package is required for launch")
+	}
+	dispatchedAt := time.Now().UTC()
+	_, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+	dur := time.Since(dispatchedAt)
+	if err != nil {
+		err = classifyADBDispatchErr(ctx, err)
+		return driver.ActionResult{
+			Outcome:      firstWriteOutcome(err),
+			DispatchedAt: dispatchedAt,
+			Duration:     dur,
+		}, err
+	}
+	return driver.ActionResult{
+		Outcome:      driver.OutcomeConfirmed,
+		DispatchedAt: dispatchedAt,
+		Duration:     dur,
+	}, nil
+}
+
+func (d *Driver) execTerminate(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	pkg := string(a.TargetApp)
+	if pkg == "" {
+		pkg = string(d.cfg.AppID)
+	}
+	if pkg == "" {
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "target app package is required for terminate")
+	}
+	dispatchedAt := time.Now().UTC()
+	_, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "am", "force-stop", pkg)
+	dur := time.Since(dispatchedAt)
+	if err != nil {
+		err = classifyADBDispatchErr(ctx, err)
+		return driver.ActionResult{
+			Outcome:      firstWriteOutcome(err),
+			DispatchedAt: dispatchedAt,
+			Duration:     dur,
+		}, err
+	}
+	return driver.ActionResult{
+		Outcome:      driver.OutcomeConfirmed,
+		DispatchedAt: dispatchedAt,
+		Duration:     dur,
+	}, nil
+}
+
+func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	mode := a.InputMode
+	if mode == "" {
+		mode = "auto"
+	}
+	switch mode {
+	case "auto", "set_text", "ime":
+	default:
+		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown input mode %q", mode))
+	}
+	if mode == "ime" && d.cfg.IME == nil {
+		return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability, "IME helper not installed")
+	}
+
+	handle, _, ok, err := d.resolveHandle(ctx, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	if !ok {
+		return driver.ActionResult{}, errcode.New(errcode.ElementNotFound, "no unique element matching locator and bounds for fill")
+	}
+	handle, inner, err := d.editableTarget(ctx, handle, a)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	// T23b D1: the node a fill writes to must be an editable field, proven before any click, set_text, clear or
+	// IME commit.
+	if err := d.requireEditable(ctx, handle); err != nil {
+		return driver.ActionResult{}, err
+	}
+
+	protected := a.Secret
+	if !protected {
+		pw, err := d.cfg.UIA2.Attribute(ctx, handle, "password")
+		if err != nil {
+			return driver.ActionResult{}, err
+		}
+		if pw == "true" {
+			protected = true
+		}
+	}
+
+	// T23b D3: an append is verified against the field's content before the edit. Protected fields are never
+	// read (SPEC 13.2).
+	var pre string
+	if !a.Replace && !protected {
+		if pre, err = d.readPre(ctx, handle); err != nil {
+			return driver.ActionResult{}, err
+		}
+	}
+
+	// UIA2's set_text replaces the field's content even with replace:false (live on API 37, T23b), so an append
+	// through set_text writes pre + text as a replacement. A protected field is never read, so its append can
+	// only go through the IME, which inserts at the cursor.
+	if !a.Replace && protected && mode != "ime" {
+		if mode == "auto" && d.cfg.IME != nil {
+			mode = "ime"
+		} else {
+			return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability,
+				"set_text cannot append to a protected field (set_text replaces the content and a protected field is never read); use inputMode ime").WithOutcome(errcode.NotStarted)
+		}
+	}
+
+	if mode == "ime" {
+		return d.execFillIME(ctx, handle, a, protected, pre)
+	}
+
+	// Flutter accepts setText only on the focused text field (its semantics node offers the action only with
+	// focus) and ignores it otherwise, while UIA2 still reads the requested text back. The fill target found
+	// below a Flutter identifier wrapper is therefore tapped first when it is not focused. Other fields are not
+	// tapped (a tap on a WebView input moves focus away from its accessibility node).
+	if inner {
+		focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+		if err != nil {
+			return driver.ActionResult{}, err
+		}
+		if focused != "true" {
+			if err := d.cfg.UIA2.Click(ctx, handle); err != nil {
+				return driver.ActionResult{}, err
+			}
+		}
+	}
+
+	setText := a.Text
+	if !a.Replace {
+		setText = pre + a.Text
+	}
+	dispatchedAt := time.Now().UTC()
+	if err := d.cfg.UIA2.SetText(ctx, handle, setText, true); err != nil {
+		return fillResult(firstWriteOutcome(err), "", "set_text", false, dispatchedAt), err
+	}
+
+	if protected {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationUnavailable, "set_text", false, dispatchedAt), nil
+	}
+
+	want := setText
+	got, readErr := d.readBack(ctx, handle, func(s string) bool { return s == want })
+	if readErr == nil && got == want {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", false, dispatchedAt), nil
+	}
+
+	if mode == "set_text" || d.cfg.IME == nil {
+		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text did not match after set_text")
+	}
+
+	if !a.Replace {
+		return d.appendFallbackIME(ctx, handle, a, pre, got, readErr, dispatchedAt)
+	}
+	// Only an observed mismatch enters the replace fallback: when the field could not be read back, set_text may
+	// have taken effect, so nothing more is written and the outcome stays unknown (T103, REVIEW-p2-mcp-fix3-gpt 1).
+	if readErr != nil {
+		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text could not be verified after set_text; no IME fallback, nothing cleared")
+	}
+
+	// auto fallback to IME for a replace: clear and verify empty first; never append on top.
+	if err := d.cfg.UIA2.Clear(ctx, handle); err != nil {
+		return fillResult(actionOutcomeFromErr(err), "", "set_text", false, dispatchedAt), err
+	}
+	cleared, clearReadErr := d.readBack(ctx, handle, func(s string) bool { return s == "" })
+	if clearReadErr != nil || cleared != "" {
+		return verifyFailed(clearReadErr, "set_text", false, dispatchedAt, "field could not be verified empty before IME fallback")
+	}
+
+	usedCoords, err := d.focusEditor(ctx, handle)
+	if err == nil {
+		usedCoords, err = d.commitIME(ctx, handle, a.Text, false, usedCoords, nil)
+	}
+	if err != nil {
+		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, dispatchedAt), err
+	}
+
+	got2, readErr2 := d.readBack(ctx, handle, func(s string) bool { return s == a.Text })
+	if readErr2 == nil && got2 == a.Text {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "ime", usedCoords, dispatchedAt), nil
+	}
+	return verifyFailed(readErr2, "ime", usedCoords, dispatchedAt, "entered text did not match after IME fallback")
+}
+
+// appendFallbackIME is the auto fallback of an append (replace:false) whose set_text did not verify (T23b D4). It
+// never clears: the IME inserts only when set_text changed nothing (the field still reads exactly pre) and, with
+// input focus proven on the target, the cursor is collapsed at the end of pre. Every other case is a mismatch
+// with no clear and no IME commit, so the field keeps whatever it holds.
+func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.ResolvedAction, pre, got string, readErr error, dispatchedAt time.Time) (driver.ActionResult, error) {
+	refuse := func(why string) (driver.ActionResult, error) {
+		return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, "set_text", false, dispatchedAt),
+			errcode.New(errcode.InputVerificationUnavailable, why).WithOutcome(errcode.Failed)
+	}
+	if readErr != nil {
+		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text did not match after set_text; no IME fallback, nothing cleared")
+	}
+	if got != pre {
+		return refuse("entered text did not match after set_text, and the field no longer holds only its earlier content; no IME fallback, nothing cleared")
+	}
+	usedCoords, err := d.focusEditor(ctx, handle)
+	if err != nil {
+		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, dispatchedAt), err
+	}
+	n := len(utf16.Encode([]rune(pre)))
+	if s, e, ok := d.selection(ctx, handle); !ok || s != n || e != n {
+		return refuse("entered text did not match after set_text, and the cursor is not proven at the end of the field; no IME fallback, nothing cleared")
+	}
+	cursorAtEnd := func() error {
+		if s, e, ok := d.selection(ctx, handle); !ok || s != n || e != n {
+			return errcode.New(errcode.InputVerificationUnavailable, "the cursor left the end of the field after the focus tap; no IME fallback, nothing cleared").WithOutcome(errcode.Failed)
+		}
+		return nil
+	}
+	usedCoords, err = d.commitIME(ctx, handle, a.Text, false, usedCoords, cursorAtEnd)
+	if err != nil {
+		if errcode.CodeOf(err) == errcode.InputVerificationUnavailable {
+			return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, "ime", usedCoords, dispatchedAt), err
+		}
+		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, dispatchedAt), err
+	}
+	want := pre + a.Text
+	got2, readErr2 := d.readBack(ctx, handle, func(s string) bool { return s == want })
+	if readErr2 == nil && got2 == want {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "ime", usedCoords, dispatchedAt), nil
+	}
+	return verifyFailed(readErr2, "ime", usedCoords, dispatchedAt, "entered text did not match after IME fallback")
+}
+
+func (d *Driver) execFillIME(ctx context.Context, handle string, a driver.ResolvedAction, protected bool, pre string) (driver.ActionResult, error) {
+	dispatchedAt := time.Now().UTC()
+	usedCoords, err := d.focusEditor(ctx, handle)
+	if err != nil {
+		return fillResult(firstWriteOutcome(err), "", "ime", usedCoords, dispatchedAt), err
+	}
+	var match func(string) bool
+	if !protected {
+		match = d.expectedIME(ctx, handle, a, pre)
+	}
+	rederive := func() error {
+		if !protected && !a.Replace {
+			// commitText inserts at the cursor the tap left, so the expected splice is read again.
+			match = d.expectedIME(ctx, handle, a, pre)
+		}
+		return nil
+	}
+	usedCoords, err = d.commitIME(ctx, handle, a.Text, a.Replace, usedCoords, rederive)
+	if err != nil {
+		// No text write precedes this commit and commitIME errors only when nothing was committed or the send was
+		// uncertain, so an error proving nothing was sent leaves the action not_started (T103,
+		// REVIEW-p2-mcp-fix3-gpt 2).
+		return fillResult(firstWriteOutcome(err), "", "ime", usedCoords, dispatchedAt), err
+	}
+	if protected {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationUnavailable, "ime", usedCoords, dispatchedAt), nil
+	}
+	got, readErr := d.readBack(ctx, handle, match)
+	if readErr == nil && match(got) {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "ime", usedCoords, dispatchedAt), nil
+	}
+	return verifyFailed(readErr, "ime", usedCoords, dispatchedAt, "entered text did not match after IME commit")
+}
+
+// verifyFailed is the result of a fill whose read-back did not show the wanted text: an observed mismatch is a
+// known failure; a field that could not be read after a write leaves the outcome unknown (SPEC §12.3).
+func verifyFailed(readErr error, mode string, usedCoords bool, at time.Time, msg string) (driver.ActionResult, error) {
+	if readErr != nil {
+		return fillResult(driver.OutcomeUnknown, driver.VerificationUnavailable, mode, usedCoords, at),
+			errcode.Wrap(errcode.InputVerificationUnavailable, msg+" (the field could not be read back)", readErr).WithOutcome(errcode.Unknown)
+	}
+	return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, mode, usedCoords, at),
+		errcode.New(errcode.InputVerificationUnavailable, msg).WithOutcome(errcode.Failed)
+}
+
+// expectedIME returns the read-back test of an IME fill (T23b D3). A replace must read exactly the text. An append
+// (commitText inserts at the selection) must read pre with the selection replaced by the text when the field
+// reports a selection valid for pre (read after focus is proven, before the commit), and otherwise pre with the
+// text inserted once at some position.
+func (d *Driver) expectedIME(ctx context.Context, handle string, a driver.ResolvedAction, pre string) func(string) bool {
+	if a.Replace {
+		return func(s string) bool { return s == a.Text }
+	}
+	if s, e, ok := d.selection(ctx, handle); ok {
+		if want, ok := spliceUTF16(pre, s, e, a.Text); ok {
+			return func(got string) bool { return got == want }
+		}
+	}
+	return func(got string) bool { return insertedOnce(pre, a.Text, got) }
+}
+
+func fillResult(outcome, verification, mode string, usedCoords bool, dispatchedAt time.Time) driver.ActionResult {
+	return driver.ActionResult{
+		Outcome:         outcome,
+		Verification:    verification,
+		InputMode:       mode,
+		UsedCoordinates: usedCoords,
+		DispatchedAt:    dispatchedAt,
+		Duration:        time.Since(dispatchedAt),
+	}
+}
+
+// requireEditable refuses a fill whose target node is not an editable field: its UIA2 class must end in EditText
+// or AutoCompleteTextView (what UIA2 reports for native, Flutter and WebView inputs). An unreadable class is the
+// same refusal (T23b D1).
+func (d *Driver) requireEditable(ctx context.Context, handle string) error {
+	cls, err := d.cfg.UIA2.Attribute(ctx, handle, "class")
+	if err != nil {
+		return errcode.Wrap(errcode.PreconditionFailed, "fill target class could not be read; nothing was changed", err).WithOutcome(errcode.NotStarted)
+	}
+	if !strings.HasSuffix(cls, "EditText") && !strings.HasSuffix(cls, "AutoCompleteTextView") {
+		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("fill target is not an editable field (class %q); nothing was changed", cls)).WithOutcome(errcode.NotStarted)
+	}
+	return nil
+}
+
+// readPre reads a non-protected field's content before an append. A field showing its hint is empty. The
+// showing-hint attribute decides when the server reports it; the UIA2 server on API 37 lists it but refuses to
+// read it (live, T23b), and Android then reports an empty field's hint as its text, so a field whose text equals
+// its non-empty hint attribute counts as showing the hint. An unreadable field refuses the fill before anything
+// is changed.
+func (d *Driver) readPre(ctx context.Context, handle string) (string, error) {
+	unavailable := func(err error) error {
+		return errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read before the append; nothing was changed", err).WithOutcome(errcode.NotStarted)
+	}
+	showing, showErr := d.cfg.UIA2.Attribute(ctx, handle, "showing-hint")
+	if showErr == nil && showing == "true" {
+		return "", nil
+	}
+	text, err := d.cfg.UIA2.Text(ctx, handle)
+	if err != nil {
+		return "", unavailable(err)
+	}
+	if showErr != nil && text != "" {
+		hint, err := d.cfg.UIA2.Attribute(ctx, handle, "hint")
+		if err != nil {
+			return "", unavailable(err)
+		}
+		if hint == text {
+			return "", nil
+		}
+	}
+	return text, nil
+}
+
+// selection reads the field's selection-start and selection-end (UTF-16 indices). ok is false when either is
+// unreadable or not a number.
+func (d *Driver) selection(ctx context.Context, handle string) (start, end int, ok bool) {
+	read := func(name string) (int, bool) {
+		v, err := d.cfg.UIA2.Attribute(ctx, handle, name)
+		if err != nil {
+			return 0, false
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		return n, err == nil
+	}
+	start, ok1 := read("selection-start")
+	end, ok2 := read("selection-end")
+	return start, end, ok1 && ok2
+}
+
+// spliceUTF16 returns pre with its UTF-16 range [start,end) replaced by text. ok is false when the range is not
+// valid for pre (out of bounds, reversed, or splitting a surrogate pair).
+func spliceUTF16(pre string, start, end int, text string) (string, bool) {
+	u := utf16.Encode([]rune(pre))
+	if start < 0 || end < start || end > len(u) {
+		return "", false
+	}
+	for _, i := range []int{start, end} {
+		if i > 0 && i < len(u) && u[i] >= 0xDC00 && u[i] <= 0xDFFF {
+			return "", false
+		}
+	}
+	return string(utf16.Decode(u[:start])) + text + string(utf16.Decode(u[end:])), true
+}
+
+// insertedOnce reports whether got is pre with text inserted once at some character boundary (pre kept whole).
+func insertedOnce(pre, text, got string) bool {
+	if len(got) != len(pre)+len(text) {
+		return false
+	}
+	for i := 0; i <= len(pre); i++ {
+		if i < len(pre) && !utf8.RuneStart(pre[i]) {
+			continue
+		}
+		if got[:i] == pre[:i] && got[i:i+len(text)] == text && got[i+len(text):] == pre[i:] {
+			return true
+		}
+	}
+	return false
+}
+
+// Bounds of the fill read-back and IME focus waits. Variables so unit tests can shorten them.
+var (
+	// fillReadBackWait bounds how long a fill re-reads the field until it shows the expected text. A WebView's
+	// accessibility node reports a set_text, clear or IME edit some 100-200 ms after the edit is applied
+	// (measured on emulator-5580, T28c), so a single immediate read misses edits that did apply.
+	fillReadBackWait = 2 * time.Second
+	// imeFocusWait bounds each wait for the fill target to report input focus, and commitIME's retries while the
+	// IME still has no editor.
+	imeFocusWait = 2 * time.Second
+	// fillPollInterval is the pause between reads in both waits.
+	fillPollInterval = 100 * time.Millisecond
+)
+
+// readBack reads the field's text until match accepts it or fillReadBackWait has passed, and returns the last
+// read. It only reads: it never edits the field, so it is safe to repeat.
+func (d *Driver) readBack(ctx context.Context, handle string, match func(string) bool) (string, error) {
+	deadline := time.Now().Add(fillReadBackWait)
+	var last string
+	var lastErr error
+	haveRead := false
+	for {
+		got, err := d.cfg.UIA2.Text(ctx, handle)
+		if err == nil {
+			if match(got) {
+				return got, nil
+			}
+			last, lastErr, haveRead = got, nil, true
+		} else if !haveRead || ctx.Err() == nil {
+			// A read cut short by the caller's context keeps the last good read; any other error replaces it.
+			last, lastErr, haveRead = got, err, false
+		}
+		if !time.Now().Before(deadline) || ctx.Err() != nil {
+			return last, lastErr
+		}
+		if serr := imeSleep(ctx, fillPollInterval); serr != nil {
+			return last, lastErr
+		}
+	}
+}
+
+// focusEditor proves, before any IME commit, that the fill target holds input focus (T23b D2): the IME commits
+// to whatever editor is focused in the focused window, and Execute has already proven the target's window is
+// that window. A focused target is left alone. Otherwise the target is clicked and its focused attribute polled
+// (bounded by imeFocusWait); an accessibility click on a WebView's virtual node does not give the page input
+// focus, so while it is still not focused the centre of its current rect is tapped once and focus polled again.
+// When focus cannot be proven it returns PRECONDITION_FAILED and nothing is committed. usedCoords reports the tap.
+func (d *Driver) focusEditor(ctx context.Context, handle string) (usedCoords bool, err error) {
+	focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+	if err != nil {
+		return false, err
+	}
+	if focused == "true" {
+		return false, nil
+	}
+	if err := d.cfg.UIA2.Click(ctx, handle); err != nil {
+		return false, err
+	}
+	if ok, err := d.waitFocused(ctx, handle); err != nil || ok {
+		return false, err
+	}
+	tapped, err := d.tapCentre(ctx, handle)
+	if err != nil {
+		return tapped, err
+	}
+	if tapped {
+		if ok, err := d.waitFocused(ctx, handle); err != nil || ok {
+			return true, err
+		}
+	}
+	return tapped, errNotProvenEditor()
+}
+
+func errNotProvenEditor() error {
+	return errcode.New(errcode.PreconditionFailed, "the IME editor could not be proven to be the fill target; nothing was committed").WithOutcome(errcode.Failed)
+}
+
+// waitFocused polls the target's focused attribute until it reads "true" or imeFocusWait has passed.
+func (d *Driver) waitFocused(ctx context.Context, handle string) (bool, error) {
+	deadline := time.Now().Add(imeFocusWait)
+	for {
+		focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+		if err != nil {
+			return false, err
+		}
+		if focused == "true" {
+			return true, nil
+		}
+		if !time.Now().Before(deadline) {
+			return false, nil
+		}
+		if err := imeSleep(ctx, fillPollInterval); err != nil {
+			return false, err
+		}
+	}
+}
+
+// tapCentre taps the centre of the target's current rect. tapped is false when the rect is empty (no tap).
+func (d *Driver) tapCentre(ctx context.Context, handle string) (tapped bool, err error) {
+	rect, err := d.cfg.UIA2.Rect(ctx, handle)
+	if err != nil {
+		return false, err
+	}
+	if rect.Width <= 0 || rect.Height <= 0 {
+		return false, nil
+	}
+	if err := d.cfg.UIA2.Actions(ctx, w3cTapAction(rect.X+rect.Width/2, rect.Y+rect.Height/2)); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
+// commitIME commits text through the IME to the target, which focusEditor has proven focused. Before every
+// attempt it re-reads the target's focused attribute and stops with PRECONDITION_FAILED (nothing more committed)
+// when the target lost focus. Only the IME's "no editor" answer (nothing was committed) is retried, with a fresh
+// request ID each time, until imeFocusWait has passed; when focus was proven without a tap, the first "no editor"
+// also taps the centre of the target once (the accessibility node of a WebView input can report focus while the
+// page has no input connection) and waits for focus again. Every other IME answer, including an uncertain
+// outcome, is returned as is and never re-sent. usedCoords reports whether a tap was made in focusEditor or here.
+// afterTap (may be nil) runs after that tap, before the next commit; its error stops the fill with nothing committed.
+func (d *Driver) commitIME(ctx context.Context, handle, text string, replace, usedCoords bool, afterTap func() error) (bool, error) {
+	deadline := time.Now().Add(imeFocusWait)
+	for {
+		focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+		if err != nil {
+			return usedCoords, err
+		}
+		if focused != "true" {
+			// Nothing is sent to the IME on this path, so the refusal itself is not_started; a caller that already
+			// wrote text maps it to failed (actionOutcomeFromErr), explicit IME keeps it not_started (T104).
+			return usedCoords, errcode.New(errcode.PreconditionFailed, "the fill target lost input focus before the IME commit; nothing more was committed").WithOutcome(errcode.NotStarted)
+		}
+		err = d.commitOnce(ctx, text, replace)
+		if errcode.CodeOf(err) != errcode.PreconditionFailed {
+			return usedCoords, err
+		}
+		if !usedCoords {
+			tapped, terr := d.tapCentre(ctx, handle)
+			if terr != nil {
+				return tapped, terr
+			}
+			if tapped {
+				usedCoords = true
+				ok, werr := d.waitFocused(ctx, handle)
+				if werr != nil {
+					return true, werr
+				}
+				if !ok {
+					return true, errNotProvenEditor()
+				}
+				if afterTap != nil {
+					// The tap may have moved the cursor: the caller re-checks or re-derives what it relied on.
+					if aerr := afterTap(); aerr != nil {
+						return true, aerr
+					}
+				}
+				continue
+			}
+		}
+		if !time.Now().Before(deadline) {
+			return usedCoords, err
+		}
+		if serr := imeSleep(ctx, fillPollInterval); serr != nil {
+			return usedCoords, err
+		}
+	}
+}
+func (d *Driver) commitOnce(ctx context.Context, text string, replace bool) error {
+	reqID, err := newRequestID()
+	if err != nil {
+		return err
+	}
+	_, err = d.cfg.IME.Commit(ctx, reqID, text, replace)
+	return err
+}
+
+// editableTarget returns the node a fill must write to. Flutter exposes `Semantics(identifier: ..., textField:
+// true, container: true)` as a non-clickable EditText that carries the resource-id and wraps the real, clickable
+// EditText of the TextField (same bounds, no resource-id). Text set on the wrapper never reaches the TextField.
+// When the resolved node is not clickable and the locator has a resource-id, the one clickable EditText below it
+// with the action's bounds is used instead (inner=true); in every other case the resolved handle is returned
+// unchanged.
+func (d *Driver) editableTarget(ctx context.Context, handle string, a driver.ResolvedAction) (string, bool, error) {
+	if a.Locator.ResourceID == "" {
+		return handle, false, nil
+	}
+	clickable, err := d.cfg.UIA2.Attribute(ctx, handle, "clickable")
+	if err != nil {
+		return "", false, err
+	}
+	if clickable == "true" {
+		return handle, false, nil
+	}
+	sel, ok := uiSelector(a.Locator)
+	if !ok {
+		return handle, false, nil
+	}
+	sel += `.childSelector(new UiSelector().className("android.widget.EditText").clickable(true))`
+	ids, err := d.cfg.UIA2.FindElements(ctx, "-android uiautomator", sel)
+	if err != nil {
+		return "", false, err
+	}
+	if len(ids) != 1 || ids[0] == handle {
+		return handle, false, nil
+	}
+	rect, err := d.cfg.UIA2.Rect(ctx, ids[0])
+	if err != nil {
+		return "", false, err
+	}
+	if rectToBounds(rect) != a.Bounds {
+		return handle, false, nil
+	}
+	return ids[0], true, nil
+}
+
+// maxHandleCandidates bounds how many locator matches resolveHandle compares by Rect.
+const maxHandleCandidates = 16
+
+// resolveHandle returns a.Handle if non-empty, or looks up the single native handle that matches a.Locator
+// and whose Rect equals a.Bounds. Several locator matches are allowed (e.g. a Flutter screen with several
+// EditText nodes and no resource-id); exactly one of them must have a.Bounds. Returns ok=false (with nil
+// error) when no unique matching handle is found or when more than maxHandleCandidates nodes match.
+func (d *Driver) resolveHandle(ctx context.Context, a driver.ResolvedAction) (string, Rect, bool, error) {
+	if a.Handle != "" {
+		return a.Handle, Rect{}, true, nil
+	}
+	sel, ok := uiSelector(a.Locator)
+	if !ok {
+		return "", Rect{}, false, nil
+	}
+	ids, err := d.cfg.UIA2.FindElements(ctx, "-android uiautomator", sel)
+	if err != nil {
+		return "", Rect{}, false, err
+	}
+	if len(ids) == 0 || len(ids) > maxHandleCandidates {
+		return "", Rect{}, false, nil
+	}
+	found := ""
+	var foundRect Rect
+	for _, id := range ids {
+		rect, err := d.cfg.UIA2.Rect(ctx, id)
+		if err != nil {
+			return "", Rect{}, false, err
+		}
+		if rectToBounds(rect) != a.Bounds {
+			continue
+		}
+		if found != "" {
+			return "", Rect{}, false, nil
+		}
+		found, foundRect = id, rect
+	}
+	if found == "" {
+		return "", Rect{}, false, nil
+	}
+	return found, foundRect, true, nil
+}
+
+func rectToBounds(r Rect) driver.Bounds {
+	return driver.Bounds{r.X, r.Y, r.X + r.Width, r.Y + r.Height}
+}
+
+var javaStringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+// uiSelector builds an Android UiSelector expression from the non-empty ResourceID and Class of l, in that
+// order; resolveHandle then picks the one match whose Rect equals the action's bounds.
+// l.AccessibilityID is not used: on Android the distiller derives it from the resource-id (the entry name
+// after ":id/"), so it is already covered by ResourceID and never equals content-desc.
+// l.Text is not used: UIA2 re-locates a cached element by its selector, so a fill that changes the text
+// would turn its own handle stale, and the text may be user content that must not reach the server's logs.
+// Returns ("", false) when ResourceID and Class are both empty.
+func uiSelector(l driver.Locator) (string, bool) {
+	var b strings.Builder
+	b.WriteString("new UiSelector()")
+	any := false
+	if l.ResourceID != "" {
+		b.WriteString(`.resourceId("`)
+		b.WriteString(javaStringEscaper.Replace(l.ResourceID))
+		b.WriteString(`")`)
+		any = true
+	}
+	if l.Class != "" {
+		b.WriteString(`.className("`)
+		b.WriteString(javaStringEscaper.Replace(l.Class))
+		b.WriteString(`")`)
+		any = true
+	}
+	if !any {
+		return "", false
+	}
+	return b.String(), true
+}
+
+func newRequestID() (string, error) {
+	var raw [8]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", errcode.Wrap(errcode.DriverError, "generate IME request ID", err)
+	}
+	return "fahis-" + hex.EncodeToString(raw[:]), nil
+}
+
+func w3cTouchPointer(steps []map[string]any) []map[string]any {
+	return []map[string]any{
+		{
+			"type": "pointer",
+			"id":   "finger1",
+			"parameters": map[string]any{
+				"pointerType": "touch",
+			},
+			"actions": steps,
+		},
+	}
+}
+
+func w3cTapAction(x, y int) []map[string]any {
+	return w3cTouchPointer([]map[string]any{
+		{"type": "pointerMove", "duration": 0, "origin": "viewport", "x": x, "y": y},
+		{"type": "pointerDown", "button": 0},
+		{"type": "pause", "duration": 50},
+		{"type": "pointerUp", "button": 0},
+	})
+}
+
+func w3cLongPressAction(x, y, durationMs int) []map[string]any {
+	return w3cTouchPointer([]map[string]any{
+		{"type": "pointerMove", "duration": 0, "origin": "viewport", "x": x, "y": y},
+		{"type": "pointerDown", "button": 0},
+		{"type": "pause", "duration": durationMs},
+		{"type": "pointerUp", "button": 0},
+	})
+}
+
+func w3cSwipeAction(from, to [2]int, durationMs int) []map[string]any {
+	return w3cTouchPointer([]map[string]any{
+		{"type": "pointerMove", "duration": 0, "origin": "viewport", "x": from[0], "y": from[1]},
+		{"type": "pointerDown", "button": 0},
+		{"type": "pointerMove", "duration": durationMs, "origin": "viewport", "x": to[0], "y": to[1]},
+		{"type": "pointerUp", "button": 0},
+	})
+}
+
+// classifyADBDispatchErr maps an error from an adb mutation. Once the adb process may have started (cancellation,
+// deadline, transport failure, killed process) the device may have applied the command, so the outcome is unknown.
+// Only a provable never-started error (ErrNotStarted, or arguments rejected before any exec) stays not_started.
+func classifyADBDispatchErr(_ context.Context, err error) error {
+	if errors.Is(err, ErrNotStarted) || errcode.CodeOf(err) == errcode.InvalidInput {
+		return err
+	}
+	return errcode.Wrap(errcode.UncertainOutcome, "adb mutating command may have run before it failed", err).WithOutcome(errcode.Unknown)
+}
+
+// firstWriteOutcome is the result outcome of an Execute that failed at or before its first mutation: an error
+// proving nothing was sent (outcome not_started) gives no outcome, so the action stays not_started; otherwise
+// actionOutcomeFromErr.
+func firstWriteOutcome(err error) string {
+	if e, ok := errcode.As(err); ok && e.Outcome == errcode.NotStarted && e.Code != errcode.UncertainOutcome {
+		return ""
+	}
+	return actionOutcomeFromErr(err)
+}
+
+func actionOutcomeFromErr(err error) string {
+	if e, ok := errcode.As(err); ok {
+		if e.Outcome == errcode.Unknown || e.Code == errcode.UncertainOutcome {
+			return driver.OutcomeUnknown
+		}
+	}
+	return driver.OutcomeFailed
+}
+
+// Screenshot captures a PNG via "adb exec-out screencap -p", falling back to UIA2 Screenshot on failure.
+func (d *Driver) Screenshot(ctx context.Context) (driver.Image, error) {
+	var adbErr error
+	if d.cfg.ADB != nil {
+		pngBytes, err := d.cfg.ADB.ExecOut(ctx, d.cfg.Serial, "screencap", "-p")
+		if err == nil {
+			cfg, _, decErr := image.DecodeConfig(bytes.NewReader(pngBytes))
+			if decErr == nil {
+				return driver.Image{PNG: pngBytes, Width: cfg.Width, Height: cfg.Height}, nil
+			}
+			adbErr = errcode.Wrap(errcode.DriverError, "decode screencap PNG", decErr)
+		} else {
+			adbErr = err
+		}
+	}
+
+	if d.cfg.UIA2 == nil {
+		if adbErr != nil {
+			return driver.Image{}, adbErr
+		}
+		return driver.Image{}, errcode.New(errcode.DriverError, "neither ADB nor UIA2 is configured for screenshots")
+	}
+
+	pngBytes, err := d.cfg.UIA2.Screenshot(ctx)
+	if err != nil {
+		return driver.Image{}, err
+	}
+	cfg, _, decErr := image.DecodeConfig(bytes.NewReader(pngBytes))
+	if decErr != nil {
+		return driver.Image{}, errcode.Wrap(errcode.DriverError, "decode UIA2 screenshot PNG", decErr)
+	}
+	return driver.Image{PNG: pngBytes, Width: cfg.Width, Height: cfg.Height}, nil
+}
+
+// Close tears down UIA2, closes and restores the IME, and removes all owned adb forwards.
+// All steps are attempted and their errors are joined.
+func (d *Driver) Close(ctx context.Context) error {
+	var errs []error
+	if d.cfg.StopUIA2 != nil {
+		if err := d.cfg.StopUIA2(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	} else if d.cfg.UIA2 != nil && d.cfg.UIA2.SessionID != "" {
+		if err := d.cfg.UIA2.DeleteSession(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if d.cfg.IME != nil {
+		if err := d.cfg.IME.Restore(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if d.cfg.ADB != nil {
+		if err := d.cfg.ADB.RemoveOwnedForwards(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}

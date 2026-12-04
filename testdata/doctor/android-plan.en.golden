@@ -1,0 +1,17 @@
+Android SDK install plan
+Install location: {{HOME}}/android-sdk
+Package platform-tools revision 37.0.3 (licence android-sdk-license)
+  source: {{BASE}}platform-tools_r37.0.3-linux.zip
+  size: {{N}} bytes, sha1 {{SHA1}}, sha256 {{SHA256}}
+Package emulator revision 37.3.10 (licence android-sdk-license)
+  source: {{BASE}}emulator-linux_x64-1.zip
+  size: {{N}} bytes, sha1 {{SHA1}}, sha256 {{SHA256}}
+Package system-images;android-35;google_apis;x86_64 revision 9.0.0 (licence android-sdk-arm-dbt-license)
+  source: {{BASE}}sys-img/google_apis/x86_64-35_r09.zip
+  size: {{N}} bytes, sha1 {{SHA1}}, sha256 {{SHA256}}
+Disk estimate: {{DISK}} bytes (archives plus two unpacked copies)
+Licences:
+  licence android-sdk-arm-dbt-license sha256 54137f5164b58d41f54ea34b479d038d0cf80f6e3890681a24e9cbe6579c6ef1
+  licence android-sdk-license sha256 97e1eb6665771060dbb161a29d144a7f748d02707228298259ca841af1c8117c
+AVD fahis-api-35: API 35, tag google_apis, device fahis-phone, RAM 2048 MB, data partition 6144 MB, screen 1080x2400 at 420 dpi, location {{HOME}}/android-sdk/avd/fahis-api-35.avd
+Device-side helper changes: none

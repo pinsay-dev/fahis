@@ -1,0 +1,293 @@
+//go:build !windows
+
+package webtv
+
+import (
+	"context"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/distiller"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/selector"
+)
+
+type liveEnv struct {
+	t   *testing.T
+	ctx context.Context
+	d   *Driver
+}
+
+func startLive(t *testing.T, query string) *liveEnv {
+	t.Helper()
+	chrome := os.Getenv("FAHIS_CHROME")
+	if chrome == "" {
+		t.Skip("FAHIS_CHROME not set")
+	}
+	abs, err := filepath.Abs("../../../examples/demo-web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := url.URL{Scheme: "file", Path: abs, RawQuery: query}
+	dir, err := os.MkdirTemp("", "fahis-webtv-live-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(chrome, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+dir,
+		"--window-size=1280,720", "--force-device-scale-factor=1", "--no-first-run", "--no-default-browser-check",
+		"--disable-gpu", page.String())
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// Chrome's helper processes keep writing to the profile for a moment: kill the group, then retry the removal.
+	t.Cleanup(func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = cmd.Wait()
+		for i := 0; i < 50; i++ {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
+	var port string
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		b, err := os.ReadFile(filepath.Join(dir, "DevToolsActivePort"))
+		if err == nil {
+			if lines := strings.Split(string(b), "\n"); len(lines) > 0 && lines[0] != "" {
+				port = strings.TrimSpace(lines[0])
+				break
+			}
+		}
+	}
+	if port == "" {
+		t.Fatal("DevToolsActivePort not found")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	t.Cleanup(cancel)
+	var wsURL string
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		wsURL, err = PageWebSocketURL(ctx, "http://127.0.0.1:"+port, "file://")
+		if err == nil {
+			break
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Dial(ctx, wsURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := New(ctx, c, Options{Platform: driver.Tizen, AppID: "demo-web", Back: TizenBack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close(ctx) })
+	e := &liveEnv{t: t, ctx: ctx, d: d}
+	e.waitLoaded(c)
+	return e
+}
+
+// waitLoaded waits for document.readyState "complete", then for the app's load-time focus on card-1.
+func (e *liveEnv) waitLoaded(c *Client) {
+	e.t.Helper()
+	state := "no answer"
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var res struct {
+			Result struct {
+				Value string `json:"value"`
+			} `json:"result"`
+		}
+		err := c.Call(e.ctx, "Runtime.evaluate", map[string]any{"expression": "document.readyState", "returnByValue": true}, &res)
+		if err == nil {
+			state = res.Result.Value
+			if state == "complete" {
+				break
+			}
+		} else {
+			state = "error: " + err.Error()
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatalf("page not loaded: readyState %s", state)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	last := "not observed"
+	deadline = time.Now().Add(15 * time.Second)
+	for {
+		obs, err := e.d.Observe(e.ctx, driver.ObserveOptions{})
+		if err == nil {
+			res, derr := distiller.Distill(&obs, distiller.Options{SensitiveIDs: nil})
+			if derr == nil {
+				last = "card-1 not found"
+				if i, rerr := selector.Resolve(selector.Selector{Atom: selector.Atom{ResourceID: "card-1"}}, res.Elements); rerr == nil {
+					last = "card-1 not focused"
+					if focused(res.Elements[i]) {
+						return
+					}
+				}
+			} else {
+				last = "distill: " + derr.Error()
+			}
+		} else {
+			last = "observe: " + err.Error()
+		}
+		if time.Now().After(deadline) {
+			e.t.Fatalf("page not ready: %s", last)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// observe returns the raw observation and the distilled elements.
+func (e *liveEnv) observe() (driver.RawObservation, []distiller.Element) {
+	e.t.Helper()
+	obs, err := e.d.Observe(e.ctx, driver.ObserveOptions{})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	res, err := distiller.Distill(&obs, distiller.Options{SensitiveIDs: nil})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return obs, res.Elements
+}
+
+func (e *liveEnv) find(els []distiller.Element, id string) distiller.Element {
+	e.t.Helper()
+	i, err := selector.Resolve(selector.Selector{Atom: selector.Atom{ResourceID: id}}, els)
+	if err != nil {
+		e.t.Fatalf("%s: %v", id, err)
+	}
+	return els[i]
+}
+
+func (e *liveEnv) press(key string) {
+	e.t.Helper()
+	if _, err := e.d.Execute(e.ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key}); err != nil {
+		e.t.Fatalf("press %s: %v", key, err)
+	}
+}
+
+func focused(el distiller.Element) bool { return el.Focused != nil && *el.Focused }
+
+func TestLiveRTL(t *testing.T) {
+	e := startLive(t, "")
+	obs, els := e.observe()
+	if obs.LayoutDirection != "rtl" || obs.Locale != "ar" {
+		t.Fatalf("dir %q locale %q", obs.LayoutDirection, obs.Locale)
+	}
+	c1, c2 := e.find(els, "card-1"), e.find(els, "card-2")
+	if !focused(c1) {
+		t.Fatal("card-1 not focused")
+	}
+	if c1.Bounds[0] < c2.Bounds[2] {
+		t.Fatalf("card-1 %v not right of card-2 %v", c1.Bounds, c2.Bounds)
+	}
+
+	e.press("LEFT")
+	_, els = e.observe()
+	if !focused(e.find(els, "card-2")) {
+		t.Fatal("LEFT did not focus card-2")
+	}
+	e.press("SELECT")
+	_, els = e.observe()
+	if got := e.find(els, "selected").Text; got != "card-2" {
+		t.Fatalf("selected %q", got)
+	}
+	e.press("BACK")
+	_, els = e.observe()
+	if got := e.find(els, "back-status").Text; got != "back:10009:1" {
+		t.Fatalf("back-status %q", got)
+	}
+
+	const text = "مرحبا Fahis ١٢٣"
+	name := e.find(els, "name-input")
+	res, err := e.d.Execute(e.ctx, driver.ResolvedAction{Kind: driver.KindFill, Handle: name.Handle, Text: text, Replace: true, InputMode: "auto"})
+	if err != nil || res.Verification != driver.VerificationVerified {
+		t.Fatalf("fill: %v %+v", err, res)
+	}
+	obs, els = e.observe()
+	if got := e.find(els, "echo").Text; got != text {
+		t.Fatalf("echo %q", got)
+	}
+	if !e.find(els, "pin-input").Sensitive {
+		t.Fatal("pin-input not sensitive")
+	}
+	// Verbatim input text: no trim, no collapse of tabs, NBSP or newlines.
+	verbatim := map[string]string{"name-input": "  a\tb\u00a0c  ", "notes": "سطر ١\n  line 2\t"}
+	for id, want := range verbatim {
+		h := e.find(els, id).Handle
+		res, err := e.d.Execute(e.ctx, driver.ResolvedAction{Kind: driver.KindFill, Handle: h, Text: want, Replace: true, InputMode: "auto"})
+		if err != nil || res.Verification != driver.VerificationVerified {
+			t.Fatalf("fill %s: %v %+v", id, err, res)
+		}
+		_, els = e.observe()
+		if got := e.find(els, id).Text; got != want {
+			t.Fatalf("%s text %q, want %q", id, got, want)
+		}
+	}
+	// Horizontal keys keep the caret in a textarea: fill focuses notes, LEFT must leave focus there.
+	notes := e.find(els, "notes")
+	if _, err := e.d.Execute(e.ctx, driver.ResolvedAction{Kind: driver.KindFill, Handle: notes.Handle, Text: "x", Replace: true, InputMode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	e.press("LEFT")
+	_, els = e.observe()
+	if !focused(e.find(els, "notes")) {
+		t.Fatal("LEFT moved focus out of notes")
+	}
+	img, err := e.d.Screenshot(e.ctx)
+	if err != nil || img.Width != 1280 || img.Width != obs.Viewport.Width || img.Height != obs.Viewport.Height {
+		t.Fatalf("screenshot %v %dx%d, viewport %dx%d", err, img.Width, img.Height, obs.Viewport.Width, obs.Viewport.Height)
+	}
+}
+
+func TestLiveLTROverflow(t *testing.T) {
+	e := startLive(t, "lang=en&defects=overflow")
+	obs, _ := e.observe()
+	if obs.LayoutDirection != "ltr" {
+		t.Fatalf("dir %q", obs.LayoutDirection)
+	}
+	e.press("RIGHT")
+	obs, els := e.observe()
+	if !focused(e.find(els, "card-2")) {
+		t.Fatal("RIGHT did not focus card-2")
+	}
+	var handle string
+	var walk func(n *driver.RawNode)
+	walk = func(n *driver.RawNode) {
+		if n == nil {
+			return
+		}
+		if n.ResourceID == "overflow-box" {
+			handle = n.Handle
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(obs.Root)
+	if handle == "" {
+		t.Fatal("overflow-box not in raw observation")
+	}
+	o, ok := e.d.Overflow(handle)
+	if !ok || o.ScrollWidth <= o.ClientWidth {
+		t.Fatalf("overflow %+v ok=%v", o, ok)
+	}
+	_, err := e.d.Execute(e.ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: "HOME"})
+	if errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("HOME: %v", err)
+	}
+}

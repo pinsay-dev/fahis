@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_2331e6fa",
+      "role": "container",
+      "resourceId": "android:id/content",
+      "accessibilityId": "content",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:2",
+      "key": "k_b4c536de",
+      "role": "container",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2331e6fa",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:3",
+      "key": "k_c6a93aef",
+      "role": "container",
+      "name": "النصوص والترميز",
+      "bounds": [
+        533,
+        96,
+        891,
+        177
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:4",
+      "key": "k_34e7006d",
+      "role": "button",
+      "name": "Back",
+      "bounds": [
+        943,
+        74,
+        1070,
+        200
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:5",
+      "key": "k_3954d78e",
+      "role": "input",
+      "resourceId": "unicode-input",
+      "accessibilityId": "unicode-input",
+      "bounds": [
+        42,
+        252,
+        1038,
+        399
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:6",
+      "key": "k_aca1fe44",
+      "role": "input",
+      "name": "أدخل نصًا",
+      "bounds": [
+        42,
+        252,
+        1038,
+        399
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_3954d78e",
+      "actions": [
+        "tap",
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:7",
+      "key": "k_3ea4fe29",
+      "role": "container",
+      "name": "رقم الطلب: ORD-2026-42",
+      "resourceId": "mixed-text",
+      "accessibilityId": "mixed-text",
+      "bounds": [
+        42,
+        538,
+        1038,
+        596
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:8",
+      "key": "k_1f3c2b6a",
+      "role": "container",
+      "name": "‏مرحبا",
+      "resourceId": "bidi-text",
+      "accessibilityId": "bidi-text",
+      "bounds": [
+        42,
+        627,
+        1038,
+        685
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "hasBidiControls": true,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    }
+  ]
+}

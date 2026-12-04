@@ -1,0 +1,2 @@
+# synthetic: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html
+... successfully launched pid = 12345 with debug 1 port: 34567

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T100000Z_abcd",
+  "fahisVersion": "0.2.0",
+  "startedAt": "2026-12-03T10:00:00Z",
+  "durationMs": 9000,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "tests/checkout.fahis.yaml",
+      "name": "checkout",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "failed",
+      "exitCode": 1,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "failed",
+          "errorCode": "ASSERTION_FAILED",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "s1",
+              "op": "tap",
+              "status": "passed",
+              "durationMs": 120
+            },
+            {
+              "id": "a1",
+              "op": "assert",
+              "status": "failed",
+              "errorCode": "ASSERTION_FAILED",
+              "message": "title is not visible",
+              "durationMs": 300
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ]
+}

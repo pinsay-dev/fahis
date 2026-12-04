@@ -1,0 +1,299 @@
+{
+  "schemaVersion": 1,
+  "unicodeVersion": "17.0.0",
+  "components": [
+    {
+      "name": "appium-webdriveragent",
+      "version": "16.16.0",
+      "artifact": "appium-webdriveragent-16.16.0.tgz",
+      "source": "https://github.com/appium/appium-ios",
+      "url": "https://registry.npmjs.org/appium-webdriveragent/-/appium-webdriveragent-16.16.0.tgz",
+      "sha256": "20d874be0e2893c2dc1c5652575d755018c9edb7e074ee49b58c23f34d7f493b",
+      "size": 599592,
+      "license": "Apache-2.0 (package.json); LICENSE file: BSD License, Copyright Facebook, Inc.",
+      "policy": "download_by_user",
+      "hostCompat": [
+        "darwin"
+      ],
+      "deviceCompat": {
+        "minApi": 0
+      },
+      "adapterRevision": 1,
+      "qualification": {
+        "status": "qualified",
+        "evidence": "Xcode 27.2 (27B52) with iOS 27.2 (24B8117) and tvOS 27.2 (24K150) simulators: T56/T57/T61 live tests 2026-12-03"
+      }
+    },
+    {
+      "name": "tizen-studio-cli",
+      "version": "6.1",
+      "source": "https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html",
+      "license": "Samsung Tizen SDK license (proprietary); never bundled or downloaded by Fahis",
+      "policy": "host_installed_only",
+      "hostCompat": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "deviceCompat": {
+        "minApi": 0
+      },
+      "adapterRevision": 1,
+      "qualification": {
+        "status": "unqualified",
+        "evidence": "fake-CLI tests only; TV Extension build not recorded; no Tizen TV 7.0 hardware (D49)"
+      },
+      "hostProbe": {
+        "executables": [
+          "sdb",
+          "tizen"
+        ],
+        "args": [
+          "version"
+        ],
+        "accepted": ""
+      }
+    },
+    {
+      "name": "webos-tools-cli",
+      "version": "3.2.6",
+      "source": "https://www.npmjs.com/package/@webos-tools/cli/v/3.2.6",
+      "license": "Apache-2.0",
+      "policy": "host_installed_only",
+      "hostCompat": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "deviceCompat": {
+        "minApi": 0
+      },
+      "adapterRevision": 1,
+      "qualification": {
+        "status": "unqualified",
+        "evidence": "real 3.2.6 --version outputs recorded; fake-CLI tests only; no webOS TV 6.0 hardware (D49)"
+      },
+      "hostProbe": {
+        "executables": [
+          "ares-install",
+          "ares-launch",
+          "ares-inspect",
+          "ares-setup-device",
+          "ares-device"
+        ],
+        "args": [
+          "--version"
+        ],
+        "accepted": "3.2.6"
+      }
+    },
+    {
+      "name": "appium-uiautomator2-server",
+      "version": "v10.6.6",
+      "artifact": "appium-uiautomator2-server-v10.6.6.apk",
+      "source": "https://github.com/appium/appium-uiautomator2-server/releases/tag/v10.6.6",
+      "url": "https://github.com/appium/appium-uiautomator2-server/releases/download/v10.6.6/appium-uiautomator2-server-v10.6.6.apk",
+      "sha256": "8ff760a2a86b487f53090fbdcd5b0360e67d02bb811887d527a9557b0d59c80d",
+      "size": 17968807,
+      "signingCertSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "license": "Apache-2.0",
+      "policy": "redistributable",
+      "hostCompat": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "deviceCompat": {
+        "minApi": 21
+      },
+      "adapterRevision": 1,
+      "qualification": {
+        "status": "unqualified",
+        "evidence": ""
+      }
+    },
+    {
+      "name": "appium-uiautomator2-server-test",
+      "version": "v10.6.6",
+      "artifact": "appium-uiautomator2-server-debug-androidTest.apk",
+      "source": "https://github.com/appium/appium-uiautomator2-server/releases/tag/v10.6.6",
+      "url": "https://github.com/appium/appium-uiautomator2-server/releases/download/v10.6.6/appium-uiautomator2-server-debug-androidTest.apk",
+      "sha256": "e6f729287d72351388fd66597c35b69988b9091a7011954bf92a55d416cb1e1c",
+      "size": 197183,
+      "signingCertSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "license": "Apache-2.0",
+      "policy": "redistributable",
+      "hostCompat": [
+        "darwin",
+        "linux",
+        "windows"
+      ],
+      "deviceCompat": {
+        "minApi": 21
+      },
+      "adapterRevision": 1,
+      "qualification": {
+        "status": "unqualified",
+        "evidence": ""
+      }
+    }
+  ],
+  "androidSdk": {
+    "repositoryUrl": "https://dl.google.com/android/repository/repository2-3.xml",
+    "systemImageRepositoryUrl": "https://dl.google.com/android/repository/sys-img/google_apis/sys-img2-3.xml",
+    "tvSystemImageRepositoryUrl": "https://dl.google.com/android/repository/sys-img/android-tv/sys-img2-3.xml",
+    "namespaces": {
+      "repository": "http://schemas.android.com/sdk/android/repo/repository2/03",
+      "sysImg": "http://schemas.android.com/sdk/android/repo/sys-img2/03"
+    },
+    "packages": [
+      {
+        "path": "platform-tools",
+        "revision": "37.0.3",
+        "license": "android-sdk-license",
+        "archives": [
+          {
+            "hostOs": "linux",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-linux.zip",
+            "size": 9571024,
+            "sha1": "e1579b288a7ae4e9bc28dedec6a154d78b3c04ed",
+            "sha256": "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1"
+          },
+          {
+            "hostOs": "macosx",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip",
+            "size": 16597626,
+            "sha1": "d48920e2650321710b4d15d3acd9e277d59cd55b",
+            "sha256": "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6",
+            "unpackedSize": 40235542
+          },
+          {
+            "hostOs": "windows",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+            "size": 8188601,
+            "sha1": "7fea85bc18d0480bc81d3603952d666f49496e5a",
+            "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d"
+          }
+        ]
+      },
+      {
+        "path": "emulator",
+        "revision": "37.3.10",
+        "license": "android-sdk-license",
+        "archives": [
+          {
+            "hostOs": "linux",
+            "hostArch": "x64",
+            "url": "https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip",
+            "size": 350068887,
+            "sha1": "5f7314368fc6c05c937f6991bb4106214dc389e7",
+            "sha256": "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26"
+          },
+          {
+            "hostOs": "macosx",
+            "hostArch": "x64",
+            "url": "https://dl.google.com/android/repository/emulator-darwin_x64-16970787.zip",
+            "size": 487638528,
+            "sha1": "8845fc2dd60325425e3013dd0ed2c50e0beb68c0",
+            "sha256": "fd9bcc7b35946e86f85d6b989db71d05830e0b97692c89a29da426225cc97395"
+          },
+          {
+            "hostOs": "macosx",
+            "hostArch": "aarch64",
+            "url": "https://dl.google.com/android/repository/emulator-darwin_aarch64-16970787.zip",
+            "size": 420629851,
+            "sha1": "3ec739595d44092e835f006d806dd380bc8d6dd7",
+            "sha256": "9824ef77c4319fe123e6446d9a8b88e49c51eea458ef85986f7fc309499ee3ac",
+            "unpackedSize": 1324524957
+          },
+          {
+            "hostOs": "windows",
+            "hostArch": "x64",
+            "url": "https://dl.google.com/android/repository/emulator-windows_x64-16970787.zip",
+            "size": 456613348,
+            "sha1": "7599293267e61ce67423f87848ff8219da09258b",
+            "sha256": "d069eab462ea1da4a18e21b0887c4f95ea240ffba26a1760db056a6f1b0c0338"
+          }
+        ]
+      },
+      {
+        "path": "system-images;android-35;google_apis;arm64-v8a",
+        "revision": "9.0.0",
+        "license": "android-sdk-arm-dbt-license",
+        "archives": [
+          {
+            "hostOs": "",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/sys-img/google_apis/arm64-v8a-35_r09.zip",
+            "size": 1778933980,
+            "sha1": "16f5bceca236b2737008977c4aaf826e46a8de7d",
+            "sha256": "d2e7c6076e5df54d3677605a324daf9edf813b2808c216bdb1687f6b2b6aed99",
+            "unpackedSize": 4058018995
+          }
+        ]
+      },
+      {
+        "path": "system-images;android-35;google_apis;x86_64",
+        "revision": "9.0.0",
+        "license": "android-sdk-license",
+        "archives": [
+          {
+            "hostOs": "",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/sys-img/google_apis/x86_64-35_r09.zip",
+            "size": 1738815903,
+            "sha1": "0103e6dab21290c4b9d16550a3ce99476f884eef",
+            "sha256": "c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e"
+          }
+        ]
+      },
+      {
+        "path": "system-images;android-34;android-tv;arm64-v8a",
+        "revision": "3.0.0",
+        "license": "android-sdk-license",
+        "archives": [
+          {
+            "hostOs": "",
+            "hostArch": "",
+            "url": "https://dl.google.com/android/repository/sys-img/android-tv/arm64-v8a-34_r03.zip",
+            "size": 815200224,
+            "sha1": "a31d0d8326f2c82787f95dd387614274082a96a0",
+            "sha256": "596a041ac4f0959dc4ca5286666a7837ebd98139d695c3e1cd739b02bf38cefe",
+            "unpackedSize": 8728047111
+          }
+        ]
+      }
+    ],
+    "licenses": {
+      "android-sdk-license": "1f8729233617b193fd619213792ae16a41b95d2bbbf525dfe66998252ba68b16",
+      "android-sdk-arm-dbt-license": "0682da42e0ca119ce29503c265587f8ae17277094f9262b54c1d2bb99557c6f5"
+    },
+    "avd": {
+      "name": "fahis-api-35",
+      "apiLevel": 35,
+      "tag": "google_apis",
+      "device": "fahis-phone",
+      "ramMb": 2048,
+      "dataPartitionMb": 6144,
+      "lcdWidth": 1080,
+      "lcdHeight": 2400,
+      "lcdDensity": 420,
+      "writerVersion": 1
+    },
+    "tvAvd": {
+      "name": "fahis-tv-34",
+      "apiLevel": 34,
+      "tag": "android-tv",
+      "device": "fahis-tv",
+      "ramMb": 2048,
+      "dataPartitionMb": 4096,
+      "lcdWidth": 1920,
+      "lcdHeight": 1080,
+      "lcdDensity": 320,
+      "writerVersion": 1
+    }
+  }
+}

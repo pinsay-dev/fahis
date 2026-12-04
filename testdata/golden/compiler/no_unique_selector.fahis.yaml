@@ -1,0 +1,30 @@
+schemaVersion: 1
+name: no_unique_selector
+status: draft
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    tap:
+      target:
+        selector:
+          role: list_item
+          text:
+            value: Item
+  - id: step-002
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: detail
+fingerprints:
+  step-001:
+    role: list_item
+    text: Item
+    match: exact
+    order: 3
+    bounds: [0, 0.3, 1, 0.4]

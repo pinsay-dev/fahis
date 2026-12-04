@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T224356Z_059eef13",
+  "fahisVersion": "0.0.0-dev",
+  "startedAt": "2026-12-03T22:43:56.702551Z",
+  "durationMs": 20560,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "<repo>/tests/bench/flows/catima.fahis.yaml",
+      "name": "Bench Catima",
+      "sha256": "bd89595d106e9fb6b3173fb98b2b98608e90ba487c6070613287984bcb1e412c",
+      "target": "catima",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5580"
+      },
+      "app": {
+        "id": "me.hackerchick.catima"
+      },
+      "result": "passed",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "app_install",
+        "app_reset",
+        "dpad",
+        "fill",
+        "focus",
+        "logical_navigation",
+        "long_press",
+        "physical_swipe",
+        "screenshot",
+        "tap",
+        "tree",
+        "unicode_input",
+        "video"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "passed",
+          "startedAt": "2026-12-03T22:43:56.702653Z",
+          "durationMs": 20559,
+          "steps": [
+            {
+              "id": "cold-stop",
+              "op": "terminate",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1791
+            },
+            {
+              "id": "cold-start",
+              "op": "launch",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1084
+            },
+            {
+              "id": "list-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 1130,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0006",
+                "count": 1,
+                "subject": "snap_0006:10"
+              }
+            },
+            {
+              "id": "add-card",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 764
+            },
+            {
+              "id": "scanner-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 1414,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0011",
+                "count": 1,
+                "subject": "snap_0011:7"
+              }
+            },
+            {
+              "id": "other-options",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 997
+            },
+            {
+              "id": "without-barcode",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 3726
+            },
+            {
+              "id": "card-id-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 97,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0020",
+                "count": 1,
+                "subject": "snap_0020:8"
+              }
+            },
+            {
+              "id": "fill-card-id",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1302
+            },
+            {
+              "id": "confirm-card-id",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1277
+            },
+            {
+              "id": "form-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 729,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0029",
+                "count": 1,
+                "subject": "snap_0029:16"
+              }
+            },
+            {
+              "id": "fill-arabic",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1307
+            },
+            {
+              "id": "assert-arabic",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 91,
+              "check": {
+                "kind": "text",
+                "satisfied": true,
+                "snapshotId": "snap_0034",
+                "count": 1,
+                "subject": "snap_0034:16",
+                "observed": "مُحَمَّد ٤٢ test"
+              }
+            },
+            {
+              "id": "assert-save",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 93,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0035",
+                "count": 1,
+                "subject": "snap_0035:28"
+              }
+            },
+            {
+              "id": "stop-app",
+              "op": "terminate",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1386,
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ],
+  "scheduling": {
+    "workers": "auto",
+    "slots": 1,
+    "telemetry": {
+      "known": true,
+      "memTotalMiB": 49152,
+      "memAvailableMiB": 11155,
+      "logicalCpus": 18,
+      "sources": [
+        "gopsutil:mem",
+        "gopsutil:cpu"
+      ]
+    },
+    "decisions": [
+      {
+        "seq": 1,
+        "action": "plan",
+        "reason": "slots=1 (device capacity)",
+        "budgetMiB": 9107,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 2,
+        "unit": "<repo>/tests/bench/flows/catima.fahis.yaml@catima",
+        "action": "admitted",
+        "reason": "reserved",
+        "reserveMiB": 256,
+        "budgetMiB": 9107,
+        "activeMiB": 256,
+        "active": 1,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 3,
+        "unit": "<repo>/tests/bench/flows/catima.fahis.yaml@catima",
+        "action": "released",
+        "reason": "unit ended",
+        "reserveMiB": 256,
+        "budgetMiB": 9107,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      }
+    ]
+  }
+}

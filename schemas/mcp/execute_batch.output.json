@@ -1,0 +1,1360 @@
+{
+  "$defs": {
+    "Action": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "tap"
+            },
+            "target": {
+              "$ref": "#/$defs/Target"
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "durationMs": {
+              "maximum": 5000,
+              "minimum": 100,
+              "type": "integer"
+            },
+            "op": {
+              "const": "long_press"
+            },
+            "target": {
+              "$ref": "#/$defs/Target"
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "secretEnv"
+              ]
+            }
+          ],
+          "properties": {
+            "inputMode": {
+              "enum": [
+                "auto",
+                "set_text",
+                "ime"
+              ]
+            },
+            "op": {
+              "const": "fill"
+            },
+            "replace": {
+              "type": "boolean"
+            },
+            "secretEnv": {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "type": "string"
+            },
+            "target": {
+              "$ref": "#/$defs/Target"
+            },
+            "text": {
+              "maxLength": 65536,
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "enum": [
+                "left",
+                "right",
+                "up",
+                "down"
+              ]
+            },
+            "distance": {
+              "maximum": 0.9,
+              "minimum": 0.1,
+              "type": "number"
+            },
+            "durationMs": {
+              "maximum": 5000,
+              "minimum": 50,
+              "type": "integer"
+            },
+            "op": {
+              "const": "swipe"
+            },
+            "target": {
+              "$ref": "#/$defs/Target"
+            }
+          },
+          "required": [
+            "op",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "enum": [
+                "next",
+                "back"
+              ]
+            },
+            "forwardSwipe": {
+              "enum": [
+                "left",
+                "right"
+              ]
+            },
+            "op": {
+              "const": "navigate"
+            },
+            "target": {
+              "$ref": "#/$defs/Target"
+            }
+          },
+          "required": [
+            "op",
+            "direction",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "enum": [
+                "UP",
+                "DOWN",
+                "LEFT",
+                "RIGHT",
+                "SELECT",
+                "BACK",
+                "HOME"
+              ]
+            },
+            "op": {
+              "const": "press_dpad"
+            },
+            "repeat": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "op": {
+              "const": "launch"
+            }
+          },
+          "required": [
+            "op",
+            "appId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "appId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "op": {
+              "const": "terminate"
+            }
+          },
+          "required": [
+            "op",
+            "appId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "wait"
+            },
+            "pollMs": {
+              "maximum": 5000,
+              "minimum": 50,
+              "type": "integer"
+            },
+            "predicate": {
+              "$ref": "#/$defs/Predicate"
+            },
+            "stableForMs": {
+              "maximum": 30000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "timeoutMs": {
+              "maximum": 120000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "predicate"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "assert"
+            },
+            "predicate": {
+              "$ref": "#/$defs/Predicate"
+            }
+          },
+          "required": [
+            "op",
+            "predicate"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "artifactId": {
+          "$ref": "#/$defs/Id"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifactId",
+        "mimeType",
+        "sha256",
+        "size"
+      ],
+      "type": "object"
+    },
+    "Bounds": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "Capabilities": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "supported",
+              "limited",
+              "unsupported"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "observed": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "passed",
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Diff": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "reset": {
+              "const": true
+            },
+            "snapshot": {
+              "$ref": "#/$defs/Snapshot"
+            }
+          },
+          "required": [
+            "reset",
+            "snapshot"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "added": {
+              "items": {
+                "$ref": "#/$defs/Element"
+              },
+              "type": "array"
+            },
+            "baseSnapshotId": {
+              "$ref": "#/$defs/Id"
+            },
+            "complete": {
+              "const": true
+            },
+            "metadata": {
+              "$ref": "#/$defs/Metadata"
+            },
+            "order": {
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "removed": {
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "reset": {
+              "const": false
+            },
+            "snapshotId": {
+              "$ref": "#/$defs/Id"
+            },
+            "unchangedRefs": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Id"
+              },
+              "type": "object"
+            },
+            "updated": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "element": {
+                    "$ref": "#/$defs/Element"
+                  },
+                  "key": {
+                    "$ref": "#/$defs/Id"
+                  }
+                },
+                "required": [
+                  "key",
+                  "element"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "baseSnapshotId",
+            "snapshotId",
+            "reset",
+            "metadata",
+            "added",
+            "updated",
+            "removed",
+            "unchangedRefs",
+            "order",
+            "complete"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Element": {
+      "additionalProperties": false,
+      "properties": {
+        "accessibilityId": {
+          "type": "string"
+        },
+        "actions": {
+          "items": {
+            "enum": [
+              "tap",
+              "long_press",
+              "fill",
+              "swipe",
+              "navigate"
+            ]
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "bounds": {
+          "$ref": "#/$defs/Bounds"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "directionSource": {
+          "enum": [
+            "platform",
+            "dom",
+            "explicit",
+            "unknown"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "focusable": {
+          "type": "boolean"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "hasBidiControls": {
+          "type": "boolean"
+        },
+        "key": {
+          "$ref": "#/$defs/Id"
+        },
+        "layoutDirection": {
+          "enum": [
+            "ltr",
+            "rtl",
+            "unknown"
+          ]
+        },
+        "mixedScript": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentKey": {
+          "$ref": "#/$defs/Id"
+        },
+        "ref": {
+          "$ref": "#/$defs/Id"
+        },
+        "resourceId": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "button",
+            "input",
+            "text",
+            "heading",
+            "link",
+            "checkbox",
+            "radio",
+            "switch",
+            "image",
+            "list",
+            "list_item",
+            "scroll_container",
+            "container",
+            "unknown"
+          ]
+        },
+        "selected": {
+          "type": "boolean"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "key",
+        "role",
+        "bounds",
+        "enabled",
+        "visible",
+        "sensitive",
+        "actions"
+      ],
+      "type": "object"
+    },
+    "Id": {
+      "maxLength": 256,
+      "minLength": 1,
+      "type": "string"
+    },
+    "Match": {
+      "enum": [
+        "exact",
+        "nfc",
+        "ar-search",
+        "ar-legacy"
+      ]
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "capturedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "context": {
+          "enum": [
+            "native",
+            "web"
+          ]
+        },
+        "layoutDirection": {
+          "enum": [
+            "ltr",
+            "rtl",
+            "unknown"
+          ]
+        },
+        "locale": {
+          "type": "string"
+        },
+        "platform": {
+          "$ref": "#/$defs/Platform"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "sequence": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "sessionId",
+        "sequence",
+        "capturedAt",
+        "platform",
+        "appId",
+        "context",
+        "viewport",
+        "locale",
+        "layoutDirection",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "Platform": {
+      "enum": [
+        "android",
+        "android-tv",
+        "ios",
+        "tvos",
+        "tizen",
+        "webos"
+      ]
+    },
+    "Predicate": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "exists"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "absent"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "visible"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "enabled"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "focused"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "no_bidi_controls"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "count"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expected": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "text"
+            },
+            "match": {
+              "$ref": "#/$defs/Match"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expected": {
+              "enum": [
+                "ltr",
+                "rtl"
+              ]
+            },
+            "kind": {
+              "const": "layout_direction"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "within_bounds"
+            },
+            "other": {
+              "$ref": "#/$defs/Selector"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            },
+            "tolerancePx": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "other"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "relation"
+            },
+            "other": {
+              "$ref": "#/$defs/Selector"
+            },
+            "relation": {
+              "enum": [
+                "left_of",
+                "right_of",
+                "above",
+                "below"
+              ]
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            },
+            "tolerancePx": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "other",
+            "relation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "enum": [
+                "ltr",
+                "rtl"
+              ]
+            },
+            "kind": {
+              "const": "relation"
+            },
+            "other": {
+              "$ref": "#/$defs/Selector"
+            },
+            "relation": {
+              "const": "aligned_start"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            },
+            "tolerancePx": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "other",
+            "relation",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "no_overflow"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            },
+            "tolerancePx": {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "baseline": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "kind": {
+              "const": "visual_match"
+            },
+            "maxDiffRatio": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "selector",
+            "baseline"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Selector": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "resourceId"
+          ]
+        },
+        {
+          "required": [
+            "accessibilityId"
+          ]
+        },
+        {
+          "required": [
+            "role"
+          ]
+        },
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "name"
+          ]
+        }
+      ],
+      "properties": {
+        "accessibilityId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "$ref": "#/$defs/TextMatch"
+        },
+        "resourceId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "state": {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "checked": {
+              "type": "boolean"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "focused": {
+              "type": "boolean"
+            },
+            "selected": {
+              "type": "boolean"
+            },
+            "visible": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "text": {
+          "$ref": "#/$defs/TextMatch"
+        },
+        "within": {
+          "$ref": "#/$defs/SelectorAtom"
+        }
+      },
+      "type": "object"
+    },
+    "SelectorAtom": {
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "accessibilityId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "$ref": "#/$defs/TextMatch"
+        },
+        "resourceId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/TextMatch"
+        }
+      },
+      "type": "object"
+    },
+    "Snapshot": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SnapshotMetadata"
+        },
+        {
+          "properties": {
+            "complete": {
+              "type": "boolean"
+            },
+            "elements": {
+              "items": {
+                "$ref": "#/$defs/Element"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "snapshotId": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "snapshotId",
+            "complete",
+            "nextCursor",
+            "elements"
+          ],
+          "type": "object"
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "SnapshotMetadata": {
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "capturedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "context": {
+          "enum": [
+            "native",
+            "web"
+          ]
+        },
+        "layoutDirection": {
+          "enum": [
+            "ltr",
+            "rtl",
+            "unknown"
+          ]
+        },
+        "locale": {
+          "type": "string"
+        },
+        "platform": {
+          "$ref": "#/$defs/Platform"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "sequence": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Viewport"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "sessionId",
+        "sequence",
+        "capturedAt",
+        "platform",
+        "appId",
+        "context",
+        "viewport",
+        "locale",
+        "layoutDirection",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "Target": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "ref"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "selector"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/Match"
+        },
+        "value": {
+          "maxLength": 65536,
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "Viewport": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "insets": {
+          "items": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "unit": {
+          "const": "px"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "unit",
+        "rotation",
+        "insets"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://fahis.pinsay.dev/schemas/mcp/execute_batch.output.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": false,
+          "properties": {
+            "completedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "results": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "check": {
+                    "$ref": "#/$defs/Check"
+                  },
+                  "durationMs": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "index": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "op": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "op",
+                  "durationMs"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "snapshot": {
+              "$ref": "#/$defs/Snapshot"
+            }
+          },
+          "required": [
+            "completedCount",
+            "results",
+            "snapshot"
+          ],
+          "type": "object"
+        },
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok",
+        "data"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "completedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "failedIndex": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            },
+            "outcome": {
+              "enum": [
+                "not_started",
+                "failed",
+                "unknown"
+              ]
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "snapshotId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "retryable",
+            "outcome"
+          ],
+          "type": "object"
+        },
+        "ok": {
+          "const": false
+        }
+      },
+      "required": [
+        "ok",
+        "error"
+      ],
+      "type": "object"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+schemaVersion: 1
+name: Bench Flutter demo
+status: validated
+tags: [bench, arabic]
+platforms: [android]
+
+app:
+  android: dev.pinsay.fahis.demo
+
+requires: [tree, tap, fill, unicode_input]
+
+variables:
+  arabicText: "مُحَمَّد ٤٢ test"
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: clear_data
+  launch: true
+
+steps:
+  - id: home-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: home-root
+  - id: open-unicode
+    tap:
+      target:
+        selector:
+          role: button
+          name:
+            value: "النصوص والترميز"
+  - id: unicode-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: unicode-input
+  - id: fill-arabic
+    fill:
+      target:
+        selector:
+          accessibilityId: unicode-input
+      text: "${arabicText}"
+      inputMode: auto
+      replace: true
+  - id: assert-arabic
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: unicode-echo
+          name:
+            value: "${arabicText}"
+  - id: back-home
+    tap:
+      target:
+        selector:
+          role: button
+          name:
+            value: "Back"
+  - id: home-again
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: home-root
+  - id: assert-home
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: home-root
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

@@ -1,0 +1,107 @@
+---
+topic: configuration
+title: Configuration
+---
+
+# Configuration
+
+The default project configuration file is `fahis.config.json`. Configuration loading is strict: unknown fields, duplicate or case-confusable keys, and invalid combinations fail with exit code `2`.
+
+## Precedence
+
+Settings are resolved in the following order (highest to lowest):
+
+1. Explicit CLI flags.
+2. Supported `FAHIS_*` environment variables (`FAHIS_HOME`, `FAHIS_CONFIG`, `FAHIS_LANG`, `FAHIS_LOG_LEVEL`, `FAHIS_NO_COLOR`).
+3. Project configuration (`fahis.config.json`).
+4. User configuration (`$FAHIS_HOME/config.json`, where `FAHIS_HOME` defaults to `~/.fahis`).
+5. Built-in defaults.
+
+## Discovery
+
+Fahis searches from the current working directory upward to the repository root or filesystem root for `fahis.config.json`. Passing `--config PATH` (or setting `FAHIS_CONFIG`) disables discovery. Relative paths inside a configuration file resolve against that file's directory.
+
+## Example `fahis.config.json`
+
+```json
+{
+  "schemaVersion": 1,
+  "language": "ar",
+  "targets": {
+    "android-dev": {
+      "platform": "android",
+      "device": "emulator-5554",
+      "app": "dev.pinsay.fahis.demo"
+    },
+    "iphone-ci": {
+      "platform": "ios",
+      "worker": "mac-ci",
+      "device": "SIMULATOR-UUID",
+      "app": "dev.pinsay.fahis.demo"
+    }
+  },
+  "workers": {
+    "mac-ci": {
+      "url": "https://mac-ci.example:7443",
+      "caFile": ".fahis/certs/ca.pem",
+      "certFile": ".fahis/certs/client.pem",
+      "keyFile": ".fahis/certs/client-key.pem"
+    }
+  },
+  "timeouts": {
+    "actionMs": 10000,
+    "waitMs": 10000,
+    "testMs": 120000
+  },
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "privacy": {
+    "sensitiveIds": ["password", "national_id"],
+    "sensitiveLabels": [],
+    "screenshots": "off",
+    "video": false,
+    "retentionDays": 7
+  },
+  "artifactsDir": ".fahis/artifacts",
+  "baselinesDir": ".fahis/baselines",
+  "allowedApps": ["dev.pinsay.fahis.demo"],
+  "allowedSecretEnv": ["FAHIS_DEMO_PASSWORD"]
+}
+```
+
+Note: `ios` targets are planned for Phase 4. Worker entries are described under [Workers](#workers).
+
+## Workers
+
+A `workers` entry describes one remote worker. A target refers to it with its `worker` field. See [Remote Workers](workers.md).
+
+| Key | Rule |
+|---|---|
+| `workers.NAME.url` | `https://` address of the worker's `fahis worker serve` listener. |
+| `workers.NAME.caFile` | PEM certificate authority that signs the worker's server certificate. When omitted, system roots are used. |
+| `workers.NAME.certFile` | PEM client certificate. The controller always presents it. |
+| `workers.NAME.keyFile` | PEM private key of `certFile`. The controller always presents it. Keep it at mode 600. |
+
+A target with a `worker` field runs on that worker. Its `device` must be a device in the worker's policy, and its `app` must be in the worker's `allowedApps`. The controller also checks its own `allowedApps` and `allowedSecretEnv` ([Remote Workers](workers.md#3-policy-file)).
+
+## Resources and Retention
+
+| Key | Default | Rule |
+|---|---|---|
+| `resources.workers` | `auto` | `auto`, or an integer from 1 to 64. The `--workers` flag overrides it. |
+| `resources.reserveHostMiB` | `2048` | Integer, 0 or more. Memory kept free for the host. |
+| `resources.existingSessionMiB` | `256` | Integer, 0 or more. Memory reserved for one unit on an existing device. |
+| `resources.androidEmulatorMiB` | `2560` | Integer, 0 or more. Not used by `fahis run` in this release. |
+| `resources.appleSimulatorMiB` | `2048` | Integer, 0 or more. Not used by `fahis run` in this release. |
+| `privacy.retentionDays` | `7` | Integer from 1 to 365. The age after which artifacts expire ([Privacy](privacy.md)). |
+
+How slots are computed is described in [Scheduling and Resources](scheduling.md).
+
+## Secrets
+
+Plaintext secrets never belong in `fahis.config.json`. Secret values are read from environment variables explicitly listed in `allowedSecretEnv`. See [Privacy and Redaction](privacy.md) for redaction details.

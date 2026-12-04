@@ -1,0 +1,31 @@
+[
+ {
+  "screen": "page-loaded",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "open_web"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "after-fill",
+  "steps": [
+   {
+    "op": "fill",
+    "target": {
+     "selector": {
+      "accessibilityId": "web_input"
+     }
+    },
+    "text": "مُحَمَّد ٤٢ test",
+    "inputMode": "auto",
+    "replace": true
+   }
+  ]
+ }
+]

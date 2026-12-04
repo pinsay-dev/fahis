@@ -1,0 +1,67 @@
+---
+topic: apple-setup
+title: Apple Setup (iOS and tvOS)
+---
+
+# Apple Setup (iOS and tvOS)
+
+> **Status (Phase 4, in progress):** The iOS and tvOS driver is built and tested against a real simulator, but the `fahis` commands for these platforms are not yet wired into the public CLI. This page describes what is qualified today and what is not.
+
+Fahis drives iOS and tvOS through **Xcode simulators** on macOS only, using `xcrun simctl` and the locked **WebDriverAgent (WDA)**. No Node.js Appium server is required.
+
+## What is qualified (D49)
+
+| Item | Status |
+|---|---|
+| Xcode 27.2 (build 27B52) with the iOS 27.2 simulator | **Qualified**: a live run passed (simulator boot, WDA build and start, Arabic input `مرحبا بالعالم 123` reported `verified`) |
+| tvOS 27.2 on the Apple TV 4K (4th generation) simulator | **Qualified on the simulator**: a live WDA run passed focus, SELECT and BACK (see below) |
+| Other Xcode, iOS or tvOS versions | Unqualified; they may work, Fahis does not promise it |
+| Physical iPhone and Apple TV | **Unqualified on hardware**: they need signing, `iproxy` and an on-device test run |
+
+tvOS run result: `RIGHT`, `SELECT` and `BACK` pressed through the driver on `examples/demo-tvos`. The app is right-to-left in Arabic, so `RIGHT` keeps the focus on `card-1` and `LEFT` moves it to `card-2`; after `SELECT`, `selected-label` read "Selected: Card 2" (Arabic: "المختار: بطاقة 2"), and after `BACK`, `back-count` went from 0 to 1. tvOS has no touch: tap is unsupported there, and control is by focus and keys only.
+
+## `fahis-` simulators only
+
+- Fahis creates and drives only `fahis-*` simulators. Creating, booting, shutting down, deleting, installing an app on, launching an app on, terminating an app on, starting WDA on and leasing a simulator all require the `fahis-` prefix, and are refused with `POLICY_DENIED` before anything runs otherwise.
+- Other simulators are listed by discovery and are never changed. Using an existing non-Fahis simulator is not supported in this version.
+- The names used in the tests are `fahis-ios-27-2` and `fahis-tvos-27`.
+- Fahis never uses bulk commands such as `simctl ... all`.
+
+## Headless by default
+
+Fahis boots the simulator without opening the Simulator app (`simctl boot` only), so no window appears. A headed start (`--headed`) opens the Simulator app, or open it yourself to watch.
+
+## WebDriverAgent
+
+- Locked version: `appium-webdriveragent` **16.16.0**, downloaded from the official npm tarball `https://registry.npmjs.org/appium-webdriveragent/-/appium-webdriveragent-16.16.0.tgz`.
+- SHA-256 of the tarball (Fahis verifies it before any use and rejects a different hash or size):
+
+```text
+20d874be0e2893c2dc1c5652575d755018c9edb7e074ee49b58c23f34d7f493b
+```
+
+- WDA is built with `xcodebuild build-for-testing` without code signing, for the simulator only, and runs on a local port in the range 8100 to 8199. It is started with `USE_IP=127.0.0.1`, so it listens on the loopback address only; Fahis checks with `lsof` that the single listener is `127.0.0.1:<port>` and belongs to the simulator it started on, and stops the whole process group otherwise.
+- The verified source and the build output live in Fahis's cache and never modify your project.
+
+## Apple agreements
+
+Fahis accepts no Apple agreement on your behalf: not the Xcode license and not the developer program agreements. If Xcode asks you to accept the license, do it yourself (`sudo xcodebuild -license`) before running Fahis. Simulator work needs no paid developer account.
+
+## Doctor checks
+
+These five checks run only with `--platform ios` or `--platform tvos`. They are read-only: nothing is booted or installed. Without those platforms all five report `not_applicable`.
+
+- `apple.xcode_select`: runs `xcode-select -p`; fails when no Xcode is selected.
+- `apple.xcodebuild`: runs `xcodebuild -version`; passes on Xcode 27.2 (27B52), warns on another unqualified version, fails when it cannot run.
+- `apple.simctl_runtimes`: reads `simctl list -j runtimes`; passes with a qualified runtime, warns when only unqualified runtimes are installed, fails when no iOS or tvOS runtime exists.
+- `apple.wda_source`: compares the `appium-webdriveragent` entry in the drivers lock (version, SHA-256, size) with what this build was made for; fails on a mismatch.
+- `apple.physical_signing`: always warns on macOS, because physical devices are unqualified.
+
+On a host other than macOS all five report `not_applicable`.
+
+## Requirements
+
+- macOS with Xcode 27.2 and the iOS Simulator and tvOS Simulator platforms you need (`xcodebuild -downloadPlatform tvOS` downloads from Apple; Fahis does not download them).
+- Enough disk space to build WDA (hundreds of megabytes).
+
+See also: [Support Matrix](support-matrix.md) and [Troubleshooting](troubleshooting.md).

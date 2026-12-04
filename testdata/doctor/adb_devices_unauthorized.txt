@@ -1,0 +1,2 @@
+List of devices attached
+R5CR123456A            unauthorized usb:1-1 transport_id:2

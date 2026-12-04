@@ -1,0 +1,55 @@
+# فاحِص (Fahis)
+
+[English](README.en.md)
+
+فاحِص (Fahis) إطار مفتوح المصدر لأتمتة اختبارات تطبيقات الجوال والتلفاز الذكي، عربي أولاً ومبني بلغة Go في ملف ثنائي واحد، مع دعم دقيق للنصوص العربية وإدخال Unicode والاتجاه من اليمين إلى اليسار (RTL). يستكشف وكيل الذكاء الاصطناعي التطبيق عبر MCP، وتُعاد الاختبارات التي يصدّرها بحتمية من YAML دون استدعاء أي نموذج لغوي.
+
+الحالة: قيد التطوير: المراحل 1 و2 و3 منفّذة على فرع الدمج؛ ولم يُنشر أي إصدار بعد.
+
+## ما يعمل الآن
+
+- أساس محاكي Android عبر `adb` وملفات APK المقفلة لخادم `appium-uiautomator2-server`، ومحرّك إدخال Unicode آمن (`dev.pinsay.fahis.ime`) لا يستخدم `adb shell input text`.
+- استخلاص شجرة الواجهة، والتنقيح التلقائي للبيانات الحساسة، والمحدّدات الصارمة، وملفات المطابقة العربية (`exact` و`nfc` و`ar-search` و`ar-legacy`).
+- `fahis doctor` (للقراءة فقط) و`fahis doctor --fix` (مثبّت Android SDK مُدار مع قبول صريح للتراخيص)، و`fahis devices`، و`fahis device start/stop`، و`fahis app install/launch/stop`، و`fahis completion`.
+- Android TV على المحاكي: تنقّل DPAD والتركيز، مع تثبيت `fahis doctor --fix --image --avd` لصورة التلفاز ([Android TV](docs/ar/android-tv.md)).
+- `fahis mcp`: خادم MCP عبر stdio أو HTTP موثّق، مع الدفعات ومنع تكرار الطلبات ووضع القراءة فقط ([خادم MCP](docs/ar/mcp.md)).
+- اختبارات YAML: `fahis init` و`fahis save` و`fahis validate` و`fahis run`، مع الانتظار والتحقق وإعادة المحاولة وتقارير JSON وJUnit ([اختبارات YAML](docs/ar/yaml-tests.md)، [الانتظار والتحقق](docs/ar/waits-assertions.md)، [التكامل المستمر](docs/ar/ci.md)).
+- أدوات توقيع بيان الإصدار والتحقق منه (`internal/trust` و`release/signmanifest`) ومثبّت POSIX الموثّق (`scripts/install.sh`).
+- المرحلة 3 منفّذة على فرع الدمج ولم تُصدر بعد: [مجدول الموارد](docs/ar/scheduling.md)، و[إصلاح المحدّدات](docs/ar/repair.md) القابل للمراجعة (`fahis heal`)، و[الخطوط الأساسية البصرية](docs/ar/baselines.md)، و[حزمة TypeScript SDK](docs/ar/typescript.md)، و[تقارير HTML دون اتصال](docs/ar/reports.md) (`fahis report --format html`)، والاحتفاظ بالملفات ([الخصوصية](docs/ar/privacy.md)).
+- التوثيق الثنائي اللغة (العربية والإنجليزية).
+
+## خارطة الطريق (المراحل اللاحقة)
+
+- **المرحلة 2 (المتبقي):** قنوات npm/Scoop/Winget/PowerShell.
+- **المرحلة 4:** أنظمة iOS وtvOS (`simctl` وWDA وعمال macOS البعيدون).
+- **المرحلة 5:** تطبيقات الويب على تلفازات Samsung Tizen وLG webOS.
+
+راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لحالة التأهيل حسب المرحلة.
+
+## التثبيت
+
+لم يُنشر أي إصدار بعد. تصبح قنوات Homebrew ومثبّت POSIX وإصدارات GitHub Releases متاحة مع أول إصدار؛ وإلى ذلك الحين ابنِ من المصدر بـ `go build -o fahis ./cmd/fahis`. راجع [دليل التثبيت](docs/ar/installation.md) لإجراءات التثبيت والتحقق الدقيقة عند الإصدار.
+
+## البداية السريعة
+
+```sh
+fahis doctor --platform android
+fahis device start fahis-api-35 --platform android
+fahis app install ./app-debug.apk --target android-dev --replace
+fahis init --platform android
+fahis mcp --target android-dev            # يتصل وكيل الذكاء الاصطناعي هنا
+fahis save SESSION_ID --out tests/login.fahis.yaml
+fahis validate tests/
+fahis run tests/ --target android-dev
+```
+
+راجع [البداية السريعة](docs/ar/quick-start.md) للخطوات بالترتيب.
+
+## التوثيق
+
+- [فهرس التوثيق (العربية)](docs/ar/index.md)
+- [Documentation Index (English)](docs/en/index.md)
+
+## الرخصة
+
+مرخّص بموجب رخصة [Apache-2.0](LICENSE).

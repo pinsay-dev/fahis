@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/upload.response.json",
+  "title": "Worker upload (the data of PUT /v1/artifacts/{sha256})",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sha256", "size", "appId", "platform"],
+  "properties": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "size": {"type": "integer", "minimum": 0},
+    "appId": {"type": "string", "minLength": 1},
+    "platform": {"const": "android"}
+  }
+}

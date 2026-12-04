@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "language": "ar",
+  "targets": {
+    "android-dev": {
+      "platform": "android",
+      "device": "emulator-5554",
+      "app": "dev.pinsay.fahis.demo"
+    },
+    "iphone-ci": {
+      "platform": "ios",
+      "worker": "mac-ci",
+      "device": "SIMULATOR-UUID",
+      "app": "dev.pinsay.fahis.demo"
+    }
+  },
+  "workers": {
+    "mac-ci": {
+      "url": "https://mac-ci.example:7443",
+      "caFile": ".fahis/certs/ca.pem",
+      "certFile": ".fahis/certs/client.pem",
+      "keyFile": ".fahis/certs/client-key.pem"
+    }
+  },
+  "timeouts": {
+    "actionMs": 10000,
+    "waitMs": 10000,
+    "testMs": 120000
+  },
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "privacy": {
+    "sensitiveIds": ["password", "national_id"],
+    "sensitiveLabels": [],
+    "screenshots": "off",
+    "video": false,
+    "retentionDays": 7
+  },
+  "artifactsDir": ".fahis/artifacts",
+  "baselinesDir": ".fahis/baselines",
+  "allowedApps": ["dev.pinsay.fahis.demo"],
+  "allowedSecretEnv": ["FAHIS_DEMO_PASSWORD"]
+}

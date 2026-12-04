@@ -1,0 +1,35 @@
+name: "طلب ميزة / Feature Request"
+description: "اقترح ميزة جديدة أو تحسيناً في فاحص / Propose a new feature or improvement for Fahis"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "المشكلة أو الحاجة / Problem or Motivation"
+      description: "اشرح المشكلة التي تحاول حلها أو الحاجة التي تدفع هذا المقترح / Describe the problem you are trying to solve or the motivation behind this proposal"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "الحل المقترح / Proposed Solution"
+      description: "صف السلوك أو الواجهة المقترحة بوضوح / Describe the proposed behavior or interface clearly"
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "البدائل المدروسة / Alternatives Considered"
+      description: "اذكر أي بدائل فكرت بها ولماذا تفضل المقترح أعلاه / List any alternatives you considered and why you prefer the proposal above"
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "سياق إضافي / Additional Context"
+      description: "أي تفاصيل إضافية عن المنصات المستهدفة أو التوافق أو الأثر على البروتوكول / Any additional context about target platforms, compatibility, or protocol impact"
+    validations:
+      required: false

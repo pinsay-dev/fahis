@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fahis TV demo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<h1 id="title">فاحص — عرض التلفاز</h1>
+<button id="lang-toggle" type="button" data-nav>English</button>
+</header>
+<main>
+<ul id="cards">
+<li><button class="card" id="card-1" type="button" data-nav>بطاقة 1</button></li>
+<li><button class="card" id="card-2" type="button" data-nav>بطاقة 2</button></li>
+<li><button class="card" id="card-3" type="button" data-nav>بطاقة 3</button></li>
+<li><button class="card" id="card-4" type="button" data-nav>بطاقة 4</button></li>
+<li><button class="card" id="card-5" type="button" data-nav>بطاقة 5</button></li>
+<li><button class="card" id="card-6" type="button" data-nav>بطاقة 6</button></li>
+</ul>
+<div class="panel">
+<div class="field">
+<label id="name-label" for="name-input">الاسم</label>
+<input id="name-input" type="text" data-nav placeholder="اكتب اسمك">
+<output id="echo"></output>
+</div>
+<textarea id="notes" data-nav aria-label="ملاحظات"></textarea>
+<input id="pin-input" type="password" aria-label="PIN" data-nav>
+<p id="mixed">المجموع: 123 SAR</p>
+<button id="overflow-toggle" type="button" data-nav>خلل الفيض</button>
+<div id="overflow-box"><span id="overflow-text">هذه جملة تجريبية طويلة عمدا لكي يظهر خلل الفيض بوضوح تماما على شاشة التلفاز عند تفعيل المفتاح الخاص بالمراجعة والاختبار.</span></div>
+</div>
+<div class="status">
+<output id="selected"></output>
+<output id="last-key"></output>
+<output id="back-status"></output>
+</div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

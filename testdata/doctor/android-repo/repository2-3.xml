@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written fixture in the real repository2/03 schema. {{...}} markers are filled in by the tests. -->
+<sdk:sdk-repository xmlns:sdk="http://schemas.android.com/sdk/android/repo/repository2/03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <license id="android-sdk-license" type="text">{{LICENSE_SDK}}</license>
+  <license id="android-sdk-preview-license" type="text">Preview terms.</license>
+  <channel id="channel-0">Stable</channel>
+  <channel id="channel-1">Beta</channel>
+  <remotePackage path="platform-tools">
+    <type-details xsi:type="generic:genericDetailsType" xmlns:generic="http://schemas.android.com/repository/android/generic/02"/>
+    <revision>
+      <major>37</major>
+      <minor>0</minor>
+      <micro>3</micro>
+    </revision>
+    <display-name>Android SDK Platform-Tools</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives>
+      <archive>
+        <complete>
+          <size>{{PT_SIZE}}</size>
+          <checksum type="sha1">{{PT_SHA1}}</checksum>
+          <url>platform-tools_r37.0.3-linux.zip</url>
+        </complete>
+        <host-os>linux</host-os>
+      </archive>
+    </archives>
+  </remotePackage>
+  <remotePackage path="platform-tools">
+    <revision>
+      <major>38</major>
+      <minor>0</minor>
+      <micro>0</micro>
+    </revision>
+    <display-name>Android SDK Platform-Tools (Preview)</display-name>
+    <uses-license ref="android-sdk-preview-license"/>
+    <channelRef ref="channel-1"/>
+    <archives>
+      <archive>
+        <complete>
+          <size>1</size>
+          <checksum type="sha1">0000000000000000000000000000000000000000</checksum>
+          <url>platform-tools_r38.0.0-linux.zip</url>
+        </complete>
+        <host-os>linux</host-os>
+      </archive>
+    </archives>
+  </remotePackage>
+  <remotePackage path="emulator">
+    <revision>
+      <major>37</major>
+      <minor>3</minor>
+      <micro>10</micro>
+    </revision>
+    <display-name>Android Emulator</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives>
+      <archive>
+        <complete>
+          <size>{{EM_SIZE}}</size>
+          <checksum type="sha1">{{EM_SHA1}}</checksum>
+          <url>emulator-linux_x64-1.zip</url>
+        </complete>
+        <host-os>linux</host-os>
+        <host-arch>x64</host-arch>
+      </archive>
+    </archives>
+  </remotePackage>
+</sdk:sdk-repository>

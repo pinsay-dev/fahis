@@ -1,0 +1,97 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+const cliHeader = "schemaVersion: 1\nname: t\nplatforms: [android]\napp:\n  android: com.example.app\n"
+const cliTap = "steps:\n  - id: t\n    tap:\n      target: {selector: {accessibilityId: x}}\n"
+const cliAssert = cliTap + "  - id: a\n    assert:\n      predicate: {kind: exists, selector: {accessibilityId: x}}\n"
+
+func writeCLIFile(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestValidateReportsEveryFile(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	writeCLIFile(t, dir, "a.fahis.yaml", cliHeader+"status: validated\n"+cliAssert)
+	writeCLIFile(t, dir, "b.fahis.yaml", cliHeader+"status: draft\n"+cliTap)
+	writeCLIFile(t, dir, "c.fahis.yaml", "schemaVersion: 1\nnope: true\n")
+
+	var stdout, stderr bytes.Buffer
+	code := Execute(context.Background(), []string{"validate", dir, "--json", "--lang", "en"}, &stdout, &stderr)
+	if code != errcode.ExitInvalidInput {
+		t.Fatalf("exit = %d, want 2; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	var out struct {
+		Files []struct {
+			Path, Status string
+			Valid        bool
+			Issues       []struct{ StepID, Message string }
+		}
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	if len(out.Files) != 3 {
+		t.Fatalf("every file must be reported: %+v", out.Files)
+	}
+	want := []struct {
+		status string
+		valid  bool
+	}{{"validated", true}, {"draft", false}, {"invalid", false}}
+	for i, w := range want {
+		if out.Files[i].Status != w.status || out.Files[i].Valid != w.valid {
+			t.Fatalf("file %d (%s): status=%s valid=%v", i, out.Files[i].Path, out.Files[i].Status, out.Files[i].Valid)
+		}
+	}
+
+	// Non-strict accepts the draft; the invalid file still fails.
+	stdout.Reset()
+	code = Execute(context.Background(), []string{"validate", "--strict=false", filepath.Join(dir, "a.fahis.yaml"), filepath.Join(dir, "b.fahis.yaml")}, &stdout, &stderr)
+	if code != 0 || !strings.Contains(stdout.String(), "draft") {
+		t.Fatalf("exit=%d out=%s", code, stdout.String())
+	}
+}
+
+func TestRunRefusesDraftWithExit2(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	p := writeCLIFile(t, dir, "d.fahis.yaml", cliHeader+"status: draft\n"+cliTap)
+	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
+		"targets": {"dev": {"platform": "android", "device": "emulator-5580", "app": "com.example.app"}}}`)
+	var stdout, stderr bytes.Buffer
+	code := Execute(context.Background(), []string{"run", p, "--config", cfg, "--output", filepath.Join(dir, "runs")}, &stdout, &stderr)
+	if code != errcode.ExitInvalidInput || !strings.Contains(stderr.String(), "d.fahis.yaml") {
+		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "runs")); !os.IsNotExist(err) {
+		t.Fatal("nothing may be written for a refused run")
+	}
+}
+
+func TestRunUnavailableFlags(t *testing.T) {
+	isolateEnv(t)
+	for _, args := range [][]string{
+		{"run", "x.fahis.yaml", "--headed"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Execute(context.Background(), append(args, "--lang", "en"), &stdout, &stderr); code != errcode.ExitPrerequisite {
+			t.Fatalf("%v: exit=%d stderr=%s", args, code, stderr.String())
+		}
+	}
+}

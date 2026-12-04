@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: PinSay.Fahis
+PackageVersion: {{VERSION}}
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: fahis.exe
+    PortableCommandAlias: fahis
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/pinsay-dev/fahis/releases/download/v{{VERSION}}/fahis_{{VERSION}}_windows_amd64.zip
+    InstallerSha256: {{SHA256_WINDOWS_AMD64_UPPER}}
+  - Architecture: arm64
+    InstallerUrl: https://github.com/pinsay-dev/fahis/releases/download/v{{VERSION}}/fahis_{{VERSION}}_windows_arm64.zip
+    InstallerSha256: {{SHA256_WINDOWS_ARM64_UPPER}}
+ManifestType: installer
+ManifestVersion: 1.6.0

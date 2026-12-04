@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "language": "ar",
+  "targets": {
+    "native": {"platform": "android", "device": "emulator-5580", "app": "dev.pinsay.fahis.demo.nativeapp"},
+    "flutter": {"platform": "android", "device": "emulator-5580", "app": "dev.pinsay.fahis.demo"},
+    "webview": {"platform": "android", "device": "emulator-5580", "app": "dev.pinsay.fahis.demo.nativeapp"},
+    "markor": {"platform": "android", "device": "emulator-5580", "app": "net.gsantner.markor"},
+    "catima": {"platform": "android", "device": "emulator-5580", "app": "me.hackerchick.catima"}
+  },
+  "allowedApps": [
+    "dev.pinsay.fahis.demo.nativeapp",
+    "dev.pinsay.fahis.demo",
+    "net.gsantner.markor",
+    "me.hackerchick.catima"
+  ],
+  "allowedSecretEnv": ["FAHIS_DEMO_PASSWORD"]
+}

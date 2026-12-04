@@ -1,0 +1,6 @@
+{"seq":1,"at":"2026-12-03T10:00:00Z","kind":"session_start","outcome":"confirmed","durationMs":0,"platform":"android","appId":"dev.pinsay.fahis.demo","capabilities":["tree","tap","fill"]}
+{"seq":2,"at":"2026-12-03T10:00:01Z","kind":"wait","op":"wait","action":{"op":"wait","predicate":{"kind":"visible","selector":{"accessibilityId":"spinner"}},"timeoutMs":2000},"outcome":"confirmed","durationMs":400}
+{"seq":3,"at":"2026-12-03T10:00:02Z","kind":"wait","op":"wait","action":{"op":"wait","predicate":{"kind":"visible","selector":{"accessibilityId":"spinner"}},"timeoutMs":9000},"outcome":"confirmed","durationMs":900}
+{"seq":4,"at":"2026-12-03T10:00:03Z","kind":"wait","op":"wait","action":{"op":"wait","predicate":{"kind":"visible","selector":{"accessibilityId":"spinner"}},"timeoutMs":5000},"outcome":"confirmed","durationMs":500}
+{"seq":5,"at":"2026-12-03T10:00:04Z","kind":"wait","op":"wait","action":{"op":"wait","predicate":{"kind":"visible","selector":{"accessibilityId":"content"}},"timeoutMs":3000},"outcome":"confirmed","durationMs":500}
+{"seq":6,"at":"2026-12-03T10:00:05Z","kind":"assert","op":"assert","action":{"op":"assert","predicate":{"kind":"exists","selector":{"accessibilityId":"content"}}},"outcome":"confirmed","durationMs":20}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "sourcePath": "tests/login.fahis.yaml",
+  "proposals": [
+    {
+      "stepId": "submit",
+      "oldSelector": {"accessibilityId": "login-submit"},
+      "newSelector": {"accessibilityId": "submit-login"},
+      "score": 0.91,
+      "confidence": "high",
+      "evidence": ["compatible role button", "identifier similarity 0.85"]
+    }
+  ]
+}

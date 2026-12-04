@@ -1,0 +1,4 @@
+avd.ini.encoding=UTF-8
+path={{SDK}}/avd/fahis-tv-34.avd
+path.rel=avd/fahis-tv-34.avd
+target=android-34

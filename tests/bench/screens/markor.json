@@ -1,0 +1,103 @@
+[
+ {
+  "screen": "file-list",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "next"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "next"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "next"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "next"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "done"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "button1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "new-file-dialog",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "fab_add_new_item"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "editor-arabic",
+  "steps": [
+   {
+    "op": "fill",
+    "target": {
+     "selector": {
+      "accessibilityId": "new_file_dialog__name"
+     }
+    },
+    "text": "bench-note",
+    "inputMode": "auto",
+    "replace": true
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "button1"
+     }
+    }
+   },
+   {
+    "op": "fill",
+    "target": {
+     "selector": {
+      "accessibilityId": "document__fragment__edit__highlighting_editor"
+     }
+    },
+    "text": "مُحَمَّد ٤٢ test",
+    "inputMode": "auto",
+    "replace": true
+   }
+  ]
+ }
+]

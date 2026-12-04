@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written fixture in the real sys-img2/03 schema for the android-tv manifest. {{...}} markers are filled in by the tests. -->
+<sys-img:sdk-sys-img xmlns:sys-img="http://schemas.android.com/sdk/android/repo/sys-img2/03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <license id="android-sdk-license" type="text">{{LICENSE_SDK}}</license>
+  <channel id="channel-0">Stable</channel>
+  <remotePackage path="system-images;android-34;android-tv;x86_64">
+    <type-details xsi:type="sys-img:sysImgDetailsType">
+      <api-level>34</api-level>
+      <tag>
+        <id>android-tv</id>
+        <display>Android TV</display>
+      </tag>
+      <abi>x86_64</abi>
+    </type-details>
+    <revision>
+      <major>3</major>
+    </revision>
+    <display-name>Android TV Intel x86_64 Atom System Image</display-name>
+    <uses-license ref="android-sdk-license"/>
+    <channelRef ref="channel-0"/>
+    <archives>
+      <archive>
+        <complete>
+          <size>{{TV_SIZE}}</size>
+          <checksum type="sha1">{{TV_SHA1}}</checksum>
+          <url>x86_64-34_r03.zip</url>
+        </complete>
+      </archive>
+    </archives>
+  </remotePackage>
+</sys-img:sdk-sys-img>

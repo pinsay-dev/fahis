@@ -1,0 +1,6 @@
+# synthetic: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html
+* Server is not running. Start it now on port 26099 *
+* Server has started successfully *
+List of devices attached 
+0000d85900006200	device	UN55TV
+emulator-26101	device	t-1031-1

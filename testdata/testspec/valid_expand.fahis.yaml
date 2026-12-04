@@ -1,0 +1,47 @@
+schemaVersion: 1
+name: Expansion
+status: validated
+platforms: [android, ios]
+app:
+  android: dev.example.android
+  ios: dev.example.ios
+variables:
+  a: "${b}"
+  b: x
+  user: "مستخدم تجريبي"
+secrets:
+  pw: PW_ENV
+defaults:
+  match: ar-search
+steps:
+  - id: s1
+    fill:
+      target:
+        selector:
+          text:
+            value: "${user}"
+      text: "${a}"
+  - id: s2
+    fill:
+      target:
+        selector:
+          accessibilityId: pw
+      secret: pw
+  - id: s3
+    platforms: [ios]
+    fill:
+      target:
+        selector:
+          accessibilityId: u
+      text: "cost $${a}"
+  - id: s4
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: t
+        expected: "${user}"
+finally:
+  - id: stop
+    terminate:
+      appId: "$app"

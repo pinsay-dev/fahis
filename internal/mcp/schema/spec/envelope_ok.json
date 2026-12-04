@@ -1,0 +1,9 @@
+{
+  "type":"object",
+  "additionalProperties":false,
+  "required":["ok","data"],
+  "properties":{
+    "ok":{"const":true},
+    "data":{}
+  }
+}

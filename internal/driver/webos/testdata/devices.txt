@@ -1,0 +1,7 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03 (ares-setup-device --list, scratch HOME, devices added with -a)
+name           deviceinfo                 connection  profile  passphrase
+-------------  -------------------------  ----------  -------  ----------
+tv2            developer@10.0.0.9:22      ssh         tv                 
+tv1 (default)  prisoner@192.168.0.5:9922  ssh         tv                 
+emulator       developer@127.0.0.1:6622   ssh         tv                 
+

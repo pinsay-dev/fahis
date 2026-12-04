@@ -1,0 +1,73 @@
+schemaVersion: 1
+name: login_flow
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+secrets:
+  fahis_demo_password: FAHIS_DEMO_PASSWORD
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    fill:
+      target:
+        selector:
+          accessibilityId: user-name
+      text: "demo@example.com"
+      replace: true
+      inputMode: auto
+  - id: step-002
+    fill:
+      target:
+        selector:
+          accessibilityId: password
+      secret: fahis_demo_password
+      replace: true
+      inputMode: auto
+  - id: step-003
+    tap:
+      target:
+        selector:
+          resourceId: "app:id/submit"
+  - id: step-004
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: home-title
+      timeoutMs: 8000
+      stableForMs: 300
+  - id: step-005
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: home-title
+        expected: Welcome
+        match: exact
+fingerprints:
+  step-001:
+    accessibilityId: user-name
+    role: input
+    match: exact
+    ancestors: [login-form]
+    order: 2
+    bounds: [0.1, 0.2, 0.9, 0.25]
+  step-002:
+    accessibilityId: password
+    role: input
+    match: exact
+    ancestors: [login-form]
+    order: 3
+    bounds: [0.1, 0.3, 0.9, 0.35]
+    redacted: true
+  step-003:
+    resourceId: "app:id/submit"
+    role: button
+    text: "Sign in"
+    match: exact
+    ancestors: [login-form]
+    order: 4
+    bounds: [0.1, 0.4, 0.9, 0.47]

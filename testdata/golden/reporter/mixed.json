@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T100000Z_abcd",
+  "fahisVersion": "0.2.0",
+  "startedAt": "2026-12-03T10:00:00Z",
+  "durationMs": 9000,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 5,
+    "passed": 1,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "infrastructureError": 1
+  },
+  "tests": [
+    {
+      "path": "tests/login.fahis.yaml",
+      "name": "login",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "passed",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "passed",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "s1",
+              "op": "tap",
+              "status": "passed",
+              "durationMs": 120
+            },
+            {
+              "id": "a1",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 120
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    },
+    {
+      "path": "tests/checkout.fahis.yaml",
+      "name": "checkout",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "failed",
+      "exitCode": 1,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "failed",
+          "errorCode": "ASSERTION_FAILED",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "s1",
+              "op": "tap",
+              "status": "passed",
+              "durationMs": 120
+            },
+            {
+              "id": "a1",
+              "op": "assert",
+              "status": "failed",
+              "errorCode": "ASSERTION_FAILED",
+              "message": "title is not visible",
+              "durationMs": 300
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    },
+    {
+      "path": "tests/search.fahis.yaml",
+      "name": "search",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "flaky",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "failed",
+          "errorCode": "STALE_REFERENCE",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "a1",
+              "op": "assert",
+              "status": "failed",
+              "errorCode": "STALE_REFERENCE",
+              "message": "the element changed",
+              "durationMs": 300
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "result": "passed",
+          "startedAt": "2026-12-03T10:00:02Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "a1",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 120
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    },
+    {
+      "path": "tests/profile.fahis.yaml",
+      "name": "profile",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "infrastructure_error",
+      "exitCode": 3,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "infrastructure_error",
+          "errorCode": "DRIVER_ERROR",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "setup",
+              "op": "open",
+              "status": "failed",
+              "errorCode": "DRIVER_ERROR",
+              "message": "device went offline",
+              "durationMs": 0
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    },
+    {
+      "path": "tests/gesture.fahis.yaml",
+      "name": "gesture",
+      "sha256": "abababababababababababababababababababababababababababababababab",
+      "target": "pixel",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5554",
+        "os": "Android 16",
+        "model": "Pixel 8"
+      },
+      "app": {
+        "id": "com.example.app"
+      },
+      "result": "skipped",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 0,
+      "capabilities": [
+        "assert",
+        "fill",
+        "tap"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "skipped",
+          "startedAt": "2026-12-03T10:00:01Z",
+          "durationMs": 1500,
+          "steps": [
+            {
+              "id": "s1",
+              "op": "tap",
+              "status": "passed",
+              "durationMs": 120
+            },
+            {
+              "id": "s2",
+              "op": "swipe",
+              "status": "skipped",
+              "durationMs": 0
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ]
+}

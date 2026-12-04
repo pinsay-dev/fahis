@@ -1,0 +1,2 @@
+# synthetic: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html
+List of devices attached 

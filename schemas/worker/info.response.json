@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/info.response.json",
+  "title": "Worker info (the data of GET /v1/info)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "version", "commit", "os", "arch", "platforms", "operations", "maxSessions", "heartbeatMs", "leaseMs", "maxDeadlineMs", "maxArtifactBytes", "screenshots", "time"],
+  "properties": {
+    "protocol": {"const": 1},
+    "version": {"type": "string"},
+    "commit": {"type": "string"},
+    "os": {"type": "string", "minLength": 1},
+    "arch": {"type": "string", "minLength": 1},
+    "platforms": {"type": "array", "items": {"enum": ["android", "android-tv", "ios", "tvos"]}},
+    "operations": {"type": "array", "items": {"type": "string"}},
+    "maxSessions": {"type": "integer", "minimum": 1, "maximum": 4},
+    "heartbeatMs": {"type": "integer", "minimum": 1},
+    "leaseMs": {"type": "integer", "minimum": 1},
+    "maxDeadlineMs": {"type": "integer", "minimum": 1000},
+    "maxArtifactBytes": {"type": "integer", "minimum": 1},
+    "screenshots": {"enum": ["off", "masked", "explicit"]},
+    "time": {"type": "string", "format": "date-time"}
+  }
+}

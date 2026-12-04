@@ -1,0 +1,28 @@
+schemaVersion: 1
+name: no_assertion
+status: draft
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: step-002
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: page-two
+fingerprints:
+  step-001:
+    accessibilityId: next
+    role: button
+    match: exact
+    order: 1
+    bounds: [0.1, 0.8, 0.9, 0.9]

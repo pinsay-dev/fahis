@@ -1,0 +1,7 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  Window #0 Window{1a2b3c4 u0 StatusBar}:
+    mDisplayId=0 rootTaskId=1 mSession=Session{1111 1000:1000}
+  Window #1 Window{4f1c2a3 u0 dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.MainActivity}:
+    mDisplayId=0 rootTaskId=12 mHasSurface=true isReadyForDisplay()=true
+  mCurrentFocus=Window{4f1c2a3 u0 dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.MainActivity}
+  mFocusedApp=ActivityRecord{9a8b7c6 u0 dev.pinsay.fahis.demo.nativeapp/.MainActivity t12}

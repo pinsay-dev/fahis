@@ -1,0 +1,15 @@
+schemaVersion: 1
+name: T
+status: validated
+platforms: [android]
+app:
+  android: com.example.app
+colour: red
+steps:
+  - id: a
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: x
+

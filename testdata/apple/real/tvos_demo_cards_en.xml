@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="DemoTVOS" label="DemoTVOS" enabled="true" visible="true" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="" processId="74719" bundleId="dev.pinsay.fahis.demotvos">
+  <XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="">
+    <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="">
+      <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="">
+        <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="">
+          <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="false" accessible="false" focused="false" x="0" y="0" width="1920" height="1080" index="0" traits="">
+            <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Fahis TV" name="home-title" label="Fahis TV" enabled="true" visible="true" accessible="true" focused="false" x="160" y="170" width="248" height="86" index="0" traits="StaticText"/>
+            <XCUIElementTypeButton type="XCUIElementTypeButton" name="lang-toggle" label="العربية" enabled="true" visible="true" accessible="true" focused="true" x="1620" y="174" width="144" height="78" index="1" traits="Button"/>
+            <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" focused="false" x="160" y="296" width="1600" height="340" index="2" traits="">
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-1" label="Card 1" enabled="true" visible="true" accessible="true" focused="false" x="160" y="296" width="507" height="150" index="0" traits="Button"/>
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-2" label="Card 2" enabled="true" visible="true" accessible="true" focused="false" x="706" y="296" width="508" height="150" index="1" traits="Button"/>
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-3" label="Card 3" enabled="true" visible="true" accessible="true" focused="false" x="1253" y="296" width="507" height="150" index="2" traits="Button"/>
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-4" label="Card 4" enabled="true" visible="true" accessible="true" focused="false" x="160" y="486" width="507" height="150" index="3" traits="Button"/>
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-5" label="Card 5" enabled="true" visible="true" accessible="true" focused="false" x="706" y="486" width="508" height="150" index="4" traits="Button"/>
+              <XCUIElementTypeButton type="XCUIElementTypeButton" name="card-6" label="Card 6" enabled="true" visible="true" accessible="true" focused="false" x="1253" y="486" width="507" height="150" index="5" traits="Button"/>
+            </XCUIElementTypeOther>
+            <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Selected: Card 2" name="selected-label" label="Selected: Card 2" enabled="true" visible="true" accessible="true" focused="false" x="854" y="676" width="213" height="39" index="3" traits="StaticText"/>
+            <XCUIElementTypeTextField type="XCUIElementTypeTextField" value="Search" name="search-field" label="" enabled="true" visible="true" accessible="true" focused="false" x="156" y="754" width="1608" height="78" index="4" placeholderValue="Search" traits=""/>
+            <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Back: 1" name="back-count" label="Back: 1" enabled="true" visible="true" accessible="true" focused="false" x="914" y="871" width="92" height="39" index="5" traits="StaticText"/>
+          </XCUIElementTypeOther>
+        </XCUIElementTypeOther>
+      </XCUIElementTypeOther>
+    </XCUIElementTypeOther>
+  </XCUIElementTypeWindow>
+</XCUIElementTypeApplication>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Demo App" label="Demo App" enabled="true" visible="true" x="0" y="0" width="393" height="852" index="0">
+  <XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" x="0" y="0" width="393" height="852" index="0">
+    <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" x="0" y="0" width="393" height="852" index="0">
+      <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Sign in" name="Sign in" label="Sign in" enabled="true" visible="true" x="96" y="180" width="201" height="34" index="0"/>
+      <XCUIElementTypeTextField type="XCUIElementTypeTextField" name="Email" label="Email" placeholderValue="Email" enabled="true" visible="true" x="24" y="260" width="345" height="48" index="1"/>
+      <XCUIElementTypeSecureTextField type="XCUIElementTypeSecureTextField" name="Password" label="Password" placeholderValue="Password" enabled="true" visible="true" x="24" y="324" width="345" height="48" index="2"/>
+      <XCUIElementTypeButton type="XCUIElementTypeButton" name="login_button" label="Log in" enabled="true" visible="true" x="24" y="400" width="345" height="50" index="3"/>
+    </XCUIElementTypeOther>
+  </XCUIElementTypeWindow>
+</XCUIElementTypeApplication>

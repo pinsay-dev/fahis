@@ -1,0 +1,30 @@
+schemaVersion: 1
+name: repeated_waits
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: spinner
+      timeoutMs: 9000
+  - id: step-002
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: content
+      timeoutMs: 3000
+  - id: step-003
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: content

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+<meta charset="utf-8">
+{{.CSPMeta}}
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{t "title"}} {{.Run.RunID}}</title>
+<style>{{.CSS}}</style>
+</head>
+<body>
+<header>
+<h1>{{t "title"}}</h1>
+<dl>
+<dt>{{t "run_id"}}</dt><dd><bdi>{{.Run.RunID}}</bdi></dd>
+<dt>{{t "version"}}</dt><dd><bdi>{{.Run.FahisVersion}}</bdi></dd>
+<dt>{{t "started"}}</dt><dd>{{.Started}}</dd>
+<dt>{{t "duration"}}</dt><dd>{{.Run.DurationMs}} {{t "ms"}}</dd>
+<dt>{{t "exit_code"}}</dt><dd>{{.Run.ExitCode}}</dd>
+<dt>{{t "privacy"}}</dt><dd>{{t "screenshots"}}: <bdi>{{.Run.Privacy.Screenshots}}</bdi>; {{t "video"}}: {{.Video}}{{if .Run.Privacy.Video}} <span class="note">{{t "video.note"}}</span>{{end}}</dd>
+<dt>{{t "summary"}}</dt><dd>{{t "total"}} {{.Run.Summary.Total}} | {{t "result.passed"}} {{.Run.Summary.Passed}} | {{t "result.failed"}} {{.Run.Summary.Failed}} | {{t "result.flaky"}} {{.Run.Summary.Flaky}} | {{t "result.skipped"}} {{.Run.Summary.Skipped}} | {{t "result.infrastructure_error"}} {{.Run.Summary.InfrastructureError}}</dd>
+</dl>
+</header>
+<main>
+{{range .Tests}}
+<section class="test">
+<h2><bdi>{{.T.Name}}</bdi> <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span></h2>
+<dl>
+<dt>{{t "path"}}</dt><dd><bdi>{{.T.Path}}</bdi></dd>
+<dt>{{t "target"}}</dt><dd><bdi>{{.T.Target}}</bdi></dd>
+<dt>{{t "platform"}}</dt><dd><bdi>{{.T.Platform}}</bdi></dd>
+<dt>{{t "device"}}</dt><dd>{{if .T.Device}}<bdi>{{.T.Device.Model}}</bdi> <bdi>{{.T.Device.OS}}</bdi> <bdi>{{.T.Device.Serial}}</bdi>{{end}}</dd>
+<dt>{{t "app"}}</dt><dd><bdi>{{.T.App.ID}}</bdi></dd>
+<dt>{{t "exit_code"}}</dt><dd>{{.T.ExitCode}}</dd>
+<dt>{{t "required_assertions"}}</dt><dd>{{.T.RequiredAssertionsExecuted}}</dd>
+<dt>{{t "categories"}}</dt><dd>{{range .Cats}}<span class="badge cat">{{.}}</span>{{else}}-{{end}}</dd>
+{{if .T.CleanupError}}<dt>{{t "cleanup_error"}}</dt><dd><bdi>{{.T.CleanupError}}</bdi></dd>{{end}}
+<dt>{{t "repair"}}</dt><dd><bdi>{{.T.Repair.Status}}</bdi></dd>
+</dl>
+{{range .Attempts}}
+<h3>{{t "attempt"}} {{.A.Number}} <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span>{{if .A.ErrorCode}} <bdi>{{.A.ErrorCode}}</bdi>{{end}} <small>{{.A.DurationMs}} {{t "ms"}}</small></h3>
+<table>
+<thead><tr><th>{{t "step_id"}}</th><th>{{t "op"}}</th><th>{{t "status"}}</th><th>{{t "error_code"}}</th><th>{{t "message"}}</th><th>{{t "outcome"}}</th><th>{{t "duration"}}</th><th>{{t "check"}}</th></tr></thead>
+<tbody>
+{{range .Steps}}<tr><td><bdi>{{.ID}}</bdi></td><td><bdi>{{.Op}}</bdi></td><td>{{.StatusLabel}}</td><td><bdi>{{.ErrorCode}}</bdi></td><td><bdi>{{.Message}}</bdi></td><td><bdi>{{.Outcome}}</bdi></td><td>{{.DurationMs}} {{t "ms"}}</td><td>{{with .Check}}<bdi>{{.Reason}}</bdi> <bdi>{{.Observed}}</bdi>{{end}}</td></tr>
+{{end}}</tbody>
+</table>
+{{end}}
+{{if .Artifacts}}
+<h3>{{t "artifacts"}}</h3>
+<ul>
+{{range .Artifacts}}<li><bdi>{{.A.ArtifactID}}</bdi> <bdi>{{.A.MimeType}}</bdi>{{if eq .A.Kind "video"}} <bdi>{{.A.Path}}</bdi>{{end}} {{.A.Size}} <bdi>{{.A.SHA256}}</bdi>{{if .Note}} <span class="note">{{.Note}}</span>{{end}}{{if .Src}}<br><img alt="{{.A.ArtifactID}}" src="{{.Src}}">{{end}}</li>
+{{end}}</ul>
+{{end}}
+</section>
+{{end}}
+</main>
+</body>
+</html>

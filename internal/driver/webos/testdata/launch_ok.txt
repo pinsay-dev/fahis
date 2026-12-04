@@ -1,0 +1,2 @@
+# synthetic: https://webostv.developer.lge.com/develop/tools/cli-dev-guide
+Launched application dev.pinsay.fahis.demoweb on the device tv1

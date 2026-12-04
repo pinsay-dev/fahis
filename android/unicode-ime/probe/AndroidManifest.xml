@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live-test helper only, never shipped: an ordinary app UID that tries the Fahis IME's token provider and
+     socket, so the live test can show both refuse a non-shell caller. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.pinsay.fahis.imeprobe">
+
+    <queries>
+        <provider android:authorities="dev.pinsay.fahis.ime.session" />
+    </queries>
+
+    <application android:label="Fahis IME probe" android:allowBackup="false">
+        <activity android:name=".ProbeActivity" android:exported="true" />
+    </application>
+</manifest>

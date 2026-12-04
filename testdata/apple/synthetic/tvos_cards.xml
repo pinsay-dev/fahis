@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Demo TV" label="Demo TV" enabled="true" visible="true" x="0" y="0" width="1920" height="1080" index="0">
+  <XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" x="0" y="0" width="1920" height="1080" index="0">
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_1" label="Card 1" enabled="true" visible="true" focused="false" selected="false" x="60" y="300" width="280" height="420" index="0"/>
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_2" label="Card 2" enabled="true" visible="true" focused="true" selected="false" x="360" y="300" width="280" height="420" index="1"/>
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_3" label="Card 3" enabled="true" visible="true" focused="false" selected="false" x="660" y="300" width="280" height="420" index="2"/>
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_4" label="Card 4" enabled="true" visible="true" focused="false" selected="false" x="960" y="300" width="280" height="420" index="3"/>
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_5" label="Card 5" enabled="true" visible="true" focused="false" selected="false" x="1260" y="300" width="280" height="420" index="4"/>
+    <XCUIElementTypeCell type="XCUIElementTypeCell" name="card_6" label="Card 6" enabled="true" visible="true" focused="false" selected="false" x="1560" y="300" width="280" height="420" index="5"/>
+  </XCUIElementTypeWindow>
+</XCUIElementTypeApplication>

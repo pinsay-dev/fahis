@@ -1,0 +1,9 @@
+schemaVersion: 1
+name: T
+status: validated
+platforms: [android]
+app:
+  android: com.example.app
+steps:
+  - id: a
+    description: nothing

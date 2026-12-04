@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pinsay-dev/fahis/schemas/worker/command.request.json",
+  "title": "Worker command request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestId", "deadline", "command"],
+  "properties": {
+    "requestId": {"type": "string", "minLength": 1, "maxLength": 256},
+    "deadline": {"type": "string", "format": "date-time"},
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "args"],
+      "properties": {
+        "tool": {"enum": ["get_screen", "get_screen_diff", "execute_batch", "press_dpad", "wait_for", "assert_state", "get_focused_element", "capture_screenshot"]},
+        "args": {"type": "object", "not": {"anyOf": [{"required": ["sessionId"]}, {"required": ["requestId"]}]}}
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+schemaVersion: 1
+name: arabic_rtl
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    tap:
+      target:
+        selector:
+          role: button
+          text:
+            value: "تسجيل الدخول"
+            match: ar-search
+  - id: step-002
+    assert:
+      predicate:
+        kind: layout_direction
+        selector:
+          accessibilityId: home-root
+        expected: rtl
+  - id: step-003
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: home-title
+        expected: "مرحبًا"
+        match: exact
+fingerprints:
+  step-001:
+    role: button
+    text: "تسجيل الدخول"
+    match: ar-search
+    ancestors: [login-form]
+    order: 4
+    bounds: [0.1, 0.4, 0.9, 0.47]

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="fahis" tests="5" failures="2" errors="1" skipped="1" time="9.000">
+  <testsuite name="pixel" tests="5" failures="2" errors="1" skipped="1" time="9.000">
+    <testcase classname="tests.login" name="login" time="1.500">
+      <properties>
+        <property name="fahis.result" value="passed"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+    <testcase classname="tests.checkout" name="checkout" time="1.500">
+      <failure type="ASSERTION_FAILED" message="step a1: title is not visible">attempt 1: failed ASSERTION_FAILED&#xA;  step a1 (assert): ASSERTION_FAILED title is not visible outcome=&#xA;</failure>
+      <properties>
+        <property name="fahis.result" value="failed"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+    <testcase classname="tests.search" name="search" time="3.000">
+      <failure type="FLAKY" message="passed only after 2 attempts: step a1: the element changed">attempt 1: failed STALE_REFERENCE&#xA;  step a1 (assert): STALE_REFERENCE the element changed outcome=&#xA;</failure>
+      <properties>
+        <property name="fahis.result" value="flaky"></property>
+        <property name="fahis.attempts" value="2"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+    <testcase classname="tests.profile" name="profile" time="1.500">
+      <error type="DRIVER_ERROR" message="step setup: device went offline">attempt 1: infrastructure_error DRIVER_ERROR&#xA;  step setup (open): DRIVER_ERROR device went offline outcome=&#xA;</error>
+      <properties>
+        <property name="fahis.result" value="infrastructure_error"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+    <testcase classname="tests.gesture" name="gesture" time="1.500">
+      <skipped message="optional step unsupported"></skipped>
+      <properties>
+        <property name="fahis.result" value="skipped"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="0"></property>
+      </properties>
+    </testcase>
+  </testsuite>
+</testsuites>

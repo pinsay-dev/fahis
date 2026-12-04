@@ -1,0 +1,1139 @@
+// Package runner replays validated YAML tests deterministically (SPEC §3 pass rule, §11.3-11.4, §12.3): steps run
+// in order with explicit synchronization only, there is no LLM call, no hidden fallback and no automatic
+// coordinate recovery, and a mutation whose outcome is uncertain is never repeated.
+package runner
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/artifact"
+	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/buildinfo"
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/healer"
+	"github.com/pinsay-dev/fahis/internal/orchestrator"
+	"github.com/pinsay-dev/fahis/internal/safefs"
+	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+	"github.com/pinsay-dev/fahis/internal/target"
+	"github.com/pinsay-dev/fahis/internal/testspec"
+)
+
+// Options configures a run.
+type Options struct {
+	Config        config.Config
+	Opener        target.Opener
+	Targets       []string      // --target (repeatable); empty -> the one compatible target, else INVALID_INPUT
+	Timeout       time.Duration // per-attempt deadline, default 2m
+	Retries       int           // default 0, max 5
+	AllowOptional bool
+	FailFast      bool
+	Tags          []string // OR; empty = all
+	Workers       string   // --workers or resources.workers; "" = auto
+	// Scheduler builds the scheduler for the units of a run; nil -> orchestrator.New with SystemTelemetry and Config.Resources.
+	Scheduler     func(ctx context.Context, units []orchestrator.Request) (*orchestrator.Scheduler, error)
+	Healing       string // "propose" (default when "") or "off": record the failure state of a locator failure
+	Home, SDKRoot string
+	Lock          buildinfo.Lock
+	Now           func() time.Time
+	Log           io.Writer // stderr
+
+	RecordBaselines bool   // --record-baselines: write a candidate for every visual_match crop
+	RunsDir         string // run dir = filepath.Join(RunsDir, runID)
+}
+
+const (
+	// DefaultTimeout is the per-test deadline when Options.Timeout is zero.
+	DefaultTimeout = 2 * time.Minute
+	// MaxRetries bounds Options.Retries.
+	MaxRetries = 5
+)
+
+// Variables so tests can shorten them.
+var (
+	// cleanupBudget is the separate budget of the finally steps and the session close (SPEC §12.3).
+	cleanupBudget = 15 * time.Second
+	// closeBudget is the session close's own budget when the finally steps used up cleanupBudget.
+	closeBudget = 10 * time.Second
+)
+
+// opCapability maps an action to the capability the Android driver reports for it (driver.go Capabilities):
+// tap, long_press, fill, physical_swipe (swipe), logical_navigation (navigate), dpad (press_dpad); waits and
+// assertions read the tree. launch and terminate need no capability. Predicate kind layout_direction also needs
+// the layout_direction capability.
+var opCapability = map[string]driver.CapabilityName{
+	action.OpTap:       driver.CapTap,
+	action.OpLongPress: driver.CapLongPress,
+	action.OpFill:      driver.CapFill,
+	action.OpSwipe:     driver.CapPhysicalSwipe,
+	action.OpNavigate:  driver.CapLogicalNavigation,
+	action.OpPressDPad: driver.CapDPad,
+	action.OpWait:      driver.CapTree,
+	action.OpAssert:    driver.CapTree,
+}
+
+// capabilitiesOf returns the capabilities a step needs.
+func capabilitiesOf(s testspec.Step) []driver.CapabilityName {
+	var out []driver.CapabilityName
+	if c, ok := opCapability[s.Action.Op]; ok {
+		out = append(out, c)
+	}
+	if p := s.Action.Predicate; p != nil && p.Kind == assertion.KindLayoutDirection {
+		out = append(out, driver.CapLayoutDirection)
+	}
+	if p := s.Action.Predicate; p != nil && p.Kind == assertion.KindVisualMatch {
+		out = append(out, driver.CapScreenshot)
+	}
+	return out
+}
+
+// ExpandPaths expands files and directories (recursively *.fahis.yaml and *.fahis.yml) into a deduplicated list
+// sorted by forward-slash path. A file argument is kept whatever its name: Run and validate reject what is not a test.
+func ExpandPaths(paths []string) ([]string, error) {
+	seen := map[string]bool{}
+	var out []string
+	add := func(p string) {
+		p = filepath.Clean(p)
+		k := filepath.ToSlash(p)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, p)
+		}
+	}
+	for _, p := range paths {
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: no such file or directory", p), err)
+		}
+		if !info.IsDir() {
+			add(p)
+			continue
+		}
+		err = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() && isTestFile(path) {
+				add(path)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read directory", p), err)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return strings.Compare(filepath.ToSlash(a), filepath.ToSlash(b)) })
+	return out, nil
+}
+
+func isTestFile(path string) bool {
+	return strings.HasSuffix(path, ".fahis.yaml") || strings.HasSuffix(path, ".fahis.yml")
+}
+
+type loadedTest struct {
+	path string
+	sha  string
+	test *testspec.Test
+}
+
+// withDefaults fills the zero values of o and rejects what is out of range.
+func (o Options) withDefaults() (Options, error) {
+	if o.Timeout == 0 {
+		o.Timeout = DefaultTimeout
+	}
+	if o.Timeout < 0 {
+		return o, errcode.New(errcode.InvalidInput, "timeout must be positive")
+	}
+	if o.Retries < 0 || o.Retries > MaxRetries {
+		return o, errcode.New(errcode.InvalidInput, fmt.Sprintf("retries must be between 0 and %d", MaxRetries))
+	}
+	switch o.Healing {
+	case "":
+		o.Healing = "propose"
+	case "propose", "off":
+	default:
+		return o, errcode.New(errcode.InvalidInput, fmt.Sprintf("healing must be off or propose (got %q)", o.Healing))
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Log == nil {
+		o.Log = io.Discard
+	}
+	if o.Opener == nil {
+		return o, errcode.New(errcode.InvalidInput, "no target opener")
+	}
+	return o, nil
+}
+
+// Run parses and validates every file before any device is touched, then replays the tests one after another.
+// A file that is not a validated test makes Run return INVALID_INPUT (exit 2) with nothing executed.
+func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
+	o, err := o.withDefaults()
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, errcode.New(errcode.InvalidInput, "no test files")
+	}
+
+	tests, err := loadAll(files)
+	if err != nil {
+		return nil, err
+	}
+	tests = filterTags(tests, o.Tags)
+
+	runID, err := newRunID(o.Now())
+	if err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "cannot create a run id", err)
+	}
+	res := &RunResult{RunID: runID, Started: o.Now().UTC(), FahisVersion: buildinfo.Version, Tests: []TestResult{},
+		Privacy: Privacy{Screenshots: o.Config.Privacy.Screenshots, Video: o.Config.Privacy.Video}}
+	for _, name := range o.Config.AllowedSecretEnv {
+		if v := os.Getenv(name); v != "" {
+			res.SecretValues = append(res.SecretValues, v)
+		}
+	}
+
+	var targets []string
+	if len(tests) > 0 {
+		if targets, err = selectTargets(o); err != nil {
+			return nil, err
+		}
+	}
+
+	workers, err := orchestrator.ParseWorkers(o.Workers)
+	if err != nil {
+		return nil, err
+	}
+	var units []unit
+	for _, lt := range tests {
+		for _, name := range targets {
+			plat := driver.Platform(o.Config.Targets[name].Platform)
+			if !slices.Contains(lt.test.Platforms, plat) {
+				continue
+			}
+			units = append(units, unit{lt: lt, target: name, plat: plat, req: o.requestFor(lt, name)})
+		}
+		if !hasCompatible(lt.test, o.Config, targets) {
+			units = append(units, unit{lt: lt, none: true, targets: targets})
+		}
+	}
+	var reqs []orchestrator.Request
+	for _, u := range units {
+		if !u.none {
+			reqs = append(reqs, u.req)
+		}
+	}
+	var sched *orchestrator.Scheduler
+	if len(reqs) > 0 {
+		if o.Scheduler != nil {
+			sched, err = o.Scheduler(ctx, reqs)
+		} else {
+			sched, err = orchestrator.New(ctx, orchestrator.Options{
+				Resources: o.Config.Resources, Workers: workers, Source: orchestrator.SystemTelemetry{},
+			}, reqs)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	r := &runCtx{o: o, runID: runID}
+	res.Tests = append(res.Tests, r.runUnits(ctx, units, sched)...)
+	if sched != nil {
+		sum := sched.Summary()
+		res.Scheduling = &sum
+	}
+	for i := range res.Tests {
+		if res.Tests[i].Repair != nil {
+			res.Tests[i].Repair.StateFile = fmt.Sprintf("healing/%d.json", i)
+		}
+	}
+
+	codes := make([]int, 0, len(res.Tests)+1)
+	for _, t := range res.Tests {
+		codes = append(codes, t.ExitCode)
+	}
+	if ctx.Err() != nil {
+		codes = append(codes, errcode.ExitCancelled)
+	}
+	res.ExitCode = errcode.Aggregate(codes)
+	res.DurationMs = o.Now().Sub(res.Started).Milliseconds()
+	return res, nil
+}
+
+func hasCompatible(t *testspec.Test, cfg config.Config, targets []string) bool {
+	for _, n := range targets {
+		if slices.Contains(t.Platforms, driver.Platform(cfg.Targets[n].Platform)) {
+			return true
+		}
+	}
+	return false
+}
+
+// noTarget is the result of a test that no selected target can run: a failure, never a skip (skips are not coverage).
+func noTarget(lt loadedTest, targets []string) TestResult {
+	msg := "no compatible target"
+	if len(targets) > 0 {
+		msg += ": selected " + strings.Join(targets, ", ")
+	}
+	return TestResult{
+		Path: filepath.ToSlash(lt.path), Name: lt.test.Name, SHA256: lt.sha, Result: Failed,
+		Attempts: []Attempt{{Number: 1, Result: Failed, ErrorCode: string(errcode.UnsupportedCapability), Steps: []StepResult{
+			{ID: "preflight", Op: "preflight", Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability), Message: msg},
+		}}},
+		ExitCode: errcode.ExitPrerequisite,
+	}
+}
+
+func loadAll(files []string) ([]loadedTest, error) {
+	var bad []string
+	var out []loadedTest
+	for _, f := range files {
+		if strings.HasSuffix(f, ".ts") {
+			return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: run does not execute TypeScript; export YAML", f))
+		}
+		t, err := testspec.ParseFile(f)
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s (%s)", f, errMsg(err)))
+			continue
+		}
+		if t.Status != testspec.StatusValidated || len(t.Validate(true)) > 0 {
+			bad = append(bad, fmt.Sprintf("%s (not validated)", f))
+			continue
+		}
+		data, err := readBounded(f)
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s (%s)", f, errMsg(err)))
+			continue
+		}
+		sum := sha256.Sum256(data)
+		out = append(out, loadedTest{path: f, sha: hex.EncodeToString(sum[:]), test: t})
+	}
+	if len(bad) > 0 {
+		return nil, errcode.New(errcode.InvalidInput, "run needs validated test files; fix with `fahis validate`: "+strings.Join(bad, "; "))
+	}
+	return out, nil
+}
+
+func readBounded(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, "cannot open test file", err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, testspec.MaxBytes+1))
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, "cannot read test file", err)
+	}
+	return data, nil
+}
+
+func errMsg(err error) string {
+	if e, ok := errcode.As(err); ok {
+		return e.Message
+	}
+	return err.Error()
+}
+
+func filterTags(in []loadedTest, tags []string) []loadedTest {
+	if len(tags) == 0 {
+		return in
+	}
+	var out []loadedTest
+	for _, lt := range in {
+		for _, tag := range tags {
+			if slices.Contains(lt.test.Tags, tag) {
+				out = append(out, lt)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func newRunID(now time.Time) (string, error) {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return "run_" + now.UTC().Format("20060102T150405Z") + "_" + hex.EncodeToString(b[:]), nil
+}
+
+// selectTargets resolves --target names, or the one compatible configured target.
+func selectTargets(o Options) ([]string, error) {
+	if len(o.Targets) > 0 {
+		var out []string
+		for _, n := range o.Targets {
+			if _, ok := o.Config.Targets[n]; !ok {
+				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown target %q", n))
+			}
+			if !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+		return out, nil
+	}
+	var compatible []string
+	for _, k := range slices.Sorted(maps.Keys(o.Config.Targets)) {
+		p := driver.Platform(o.Config.Targets[k].Platform)
+		if p == driver.Android || p == driver.AndroidTV {
+			compatible = append(compatible, k)
+		}
+	}
+	switch len(compatible) {
+	case 1:
+		return compatible, nil
+	case 0:
+		return nil, errcode.New(errcode.InvalidInput, "no android or android-tv target is configured")
+	default:
+		return nil, errcode.New(errcode.InvalidInput, "several targets are configured, pass --target: "+strings.Join(compatible, ", "))
+	}
+}
+
+type runCtx struct {
+	o       Options
+	runID   string
+	n       atomic.Int64 // attempts started, for session ids
+	stopped atomic.Bool  // --fail-fast: a unit did not pass, admit no more
+	logMu   sync.Mutex   // serializes writes to o.Log across concurrent units
+}
+
+func (r *runCtx) logf(format string, args ...any) {
+	r.logMu.Lock()
+	defer r.logMu.Unlock()
+	fmt.Fprintf(r.o.Log, format, args...)
+}
+
+// unit is one (test, target) pair, or a test no selected target can run (none).
+type unit struct {
+	lt      loadedTest
+	target  string
+	plat    driver.Platform
+	req     orchestrator.Request
+	none    bool
+	targets []string // selected targets, for the no-compatible-target message
+}
+
+// requestFor is the scheduler request of a test on a target. The Phase 3 runner only uses existing devices.
+func (o Options) requestFor(lt loadedTest, name string) orchestrator.Request {
+	t := o.Config.Targets[name]
+	dev := t.Device
+	if t.Worker != "" {
+		dev = t.Worker + "/" + t.Device
+	}
+	return orchestrator.Request{Unit: filepath.ToSlash(lt.path) + "@" + name, Device: dev, Kind: orchestrator.KindExistingDevice}
+}
+
+// runUnits runs the units through the scheduler and returns their results in unit order. Units on different
+// devices run concurrently up to the scheduler's slots; an active unit is never cancelled (fail-fast and memory
+// pressure only stop new admissions). A test without a compatible target is resolved when it reaches the front.
+func (r *runCtx) runUnits(ctx context.Context, units []unit, sched *orchestrator.Scheduler) []TestResult {
+	results := make([]TestResult, len(units))
+	pending := make([]int, len(units))
+	for i := range pending {
+		pending[i] = i
+	}
+	var wg sync.WaitGroup
+	skipRest := func() {
+		for _, i := range pending {
+			u := units[i]
+			if u.none {
+				nt := noTarget(u.lt, nil)
+				results[i] = TestResult{Path: nt.Path, Name: nt.Name, SHA256: nt.SHA256, Result: Skipped, Attempts: []Attempt{}}
+			} else {
+				results[i] = r.admit(ctx, u.lt, u.target, u.plat)
+			}
+		}
+		pending = nil
+	}
+	for len(pending) > 0 {
+		stopped := r.stopped.Load() || ctx.Err() != nil
+		if stopped {
+			skipRest()
+			break
+		}
+		if u := units[pending[0]]; u.none {
+			results[pending[0]] = noTarget(u.lt, u.targets)
+			if r.o.FailFast {
+				r.stopped.Store(true)
+			}
+			pending = pending[1:]
+			continue
+		}
+		var reqs []orchestrator.Request
+		var at []int // position in pending of each request
+		for pi, i := range pending {
+			if !units[i].none {
+				reqs = append(reqs, units[i].req)
+				at = append(at, pi)
+			}
+		}
+		idx, err := sched.Next(ctx, reqs)
+		if err != nil {
+			if ctx.Err() != nil {
+				continue // the next round skips what is left
+			}
+			i := pending[at[idx]]
+			results[i] = r.refused(units[i], err)
+			pending = slices.Delete(pending, at[idx], at[idx]+1)
+			continue
+		}
+		pi := at[idx]
+		i := pending[pi]
+		pending = slices.Delete(pending, pi, pi+1)
+		if r.stopped.Load() || ctx.Err() != nil { // stopped while waiting: give the reservation back
+			sched.Release(units[i].req)
+			results[i] = r.admit(ctx, units[i].lt, units[i].target, units[i].plat)
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer sched.Release(units[i].req)
+			results[i] = r.admit(ctx, units[i].lt, units[i].target, units[i].plat)
+		}()
+	}
+	wg.Wait()
+	return results
+}
+
+// refused is the result of a unit the scheduler refused (new virtual devices without capacity).
+func (r *runCtx) refused(u unit, cause error) TestResult {
+	code := errcode.PrerequisiteMissing
+	msg := errMsg(cause)
+	return TestResult{
+		Path: filepath.ToSlash(u.lt.path), Name: u.lt.test.Name, SHA256: u.lt.sha, Target: u.target, Platform: u.plat,
+		AppID: u.lt.test.App[u.plat], Result: InfrastructureError,
+		Attempts: []Attempt{{Number: 1, Result: InfrastructureError, ErrorCode: string(code), Steps: []StepResult{
+			{ID: "preflight", Op: "preflight", Status: StepFailed, ErrorCode: string(code), Message: msg},
+		}}},
+		ExitCode: errcode.ExitPrerequisite,
+	}
+}
+
+// admit runs one test on one target unless an earlier failure stopped admission (--fail-fast).
+func (r *runCtx) admit(ctx context.Context, lt loadedTest, targetName string, plat driver.Platform) TestResult {
+	base := TestResult{
+		Path: filepath.ToSlash(lt.path), Name: lt.test.Name, SHA256: lt.sha, Target: targetName, Platform: plat,
+		AppID: lt.test.App[plat], Attempts: []Attempt{},
+	}
+	if r.stopped.Load() || ctx.Err() != nil {
+		base.Result = Skipped
+		return base
+	}
+	tr := r.runTest(ctx, base, lt.test)
+	if r.o.FailFast && tr.Result != Passed {
+		r.stopped.Store(true)
+	}
+	return tr
+}
+
+func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) TestResult {
+	r.logf("run %s on %s\n", tr.Path, tr.Target)
+	var final *attemptOut
+	for n := 1; n <= 1+r.o.Retries; n++ {
+		out := r.attempt(ctx, t, tr.Target, tr.Platform, n)
+		tr.Attempts = append(tr.Attempts, out.Attempt)
+		tr.Artifacts = append(tr.Artifacts, out.artifacts...)
+		final = out
+		if out.Result == Passed || out.cancelled || out.unknown {
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if tr.Attempts[len(tr.Attempts)-1].Result == Failed && final.heal != nil && !final.cancelled {
+		tr.HealState = final.heal
+		tr.Repair = &RepairRef{Status: "available", StepID: final.heal.StepID}
+	}
+	tr.RequiredAssertionsExecuted = final.required
+	tr.CleanupError = final.cleanupErr
+	tr.Capabilities = final.caps
+	if final.serial != "" {
+		tr.Device = &Device{Serial: final.serial}
+	}
+	if final.appID != "" {
+		tr.AppID = final.appID
+	}
+	switch {
+	case tr.Attempts[0].Result == Passed:
+		tr.Result = Passed
+	case final.Result == Passed:
+		tr.Result = Flaky
+	default:
+		tr.Result = final.Result
+	}
+	tr.ExitCode = exitCodeOf(tr.Result, final.ErrorCode, final.cancelled)
+	return tr
+}
+
+// exitCodeOf maps a test result to its exit code (SPEC §7.3): a code of another class (input, prerequisite,
+// security) wins over the result's own class.
+func exitCodeOf(res Result, code string, cancelled bool) int {
+	if cancelled {
+		return errcode.ExitCancelled
+	}
+	switch res {
+	case Passed, Skipped:
+		return errcode.ExitOK
+	}
+	if res != Flaky && code != "" {
+		switch x := errcode.ExitCode(errcode.Code(code)); x {
+		case errcode.ExitInvalidInput, errcode.ExitPrerequisite, errcode.ExitSecurity:
+			return x
+		}
+	}
+	if res == InfrastructureError {
+		return errcode.ExitInfrastructure
+	}
+	return errcode.ExitTestFailure
+}
+
+// attemptOut is an Attempt plus what the test result needs.
+type attemptOut struct {
+	Attempt
+	required   int
+	cleanupErr string
+	caps       []string
+	appID      string
+	serial     string
+	unknown    bool // a mutation had an uncertain outcome: never retry
+	cancelled  bool
+	artifacts  []Artifact
+	heal       *healer.State // failure state of a locator failure (Healing != off)
+}
+
+// stepFail describes the first failing step of an attempt.
+type stepFail struct {
+	code    string
+	outcome string
+	msg     string
+}
+
+// failedCodes are the codes of a step that did not pass because of the test or its app, not the infrastructure.
+var failedCodes = map[errcode.Code]bool{
+	errcode.StaleReference:               true,
+	errcode.ElementNotFound:              true,
+	errcode.AmbiguousSelector:            true,
+	errcode.InputVerificationUnavailable: true,
+	errcode.PolicyDenied:                 true,
+	errcode.InvalidInput:                 true,
+	errcode.UnsupportedCapability:        true,
+	errcode.UnavailableFeature:           true,
+	errcode.PreconditionFailed:           true,
+	errcode.BaselineNotFound:             true,
+	errcode.AssertionFailed:              true,
+	errcode.WaitTimeout:                  true,
+	errcode.ActionTimeout:                true, // only before dispatch: after it the outcome is unknown
+}
+
+func classify(code string, outcome string) Result {
+	if outcome == string(errcode.Unknown) {
+		return InfrastructureError
+	}
+	if failedCodes[errcode.Code(code)] {
+		return Failed
+	}
+	return InfrastructureError
+}
+
+func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, n int) *attemptOut {
+	started := r.o.Now().UTC()
+	out := &attemptOut{Attempt: Attempt{Number: n, Started: started, Steps: []StepResult{}}}
+	finish := func(res Result, code string) *attemptOut {
+		out.Result, out.ErrorCode = res, code
+		out.DurationMs = r.o.Now().Sub(started).Milliseconds()
+		return out
+	}
+	failWith := func(f stepFail) *attemptOut {
+		if parent.Err() != nil {
+			out.cancelled = true
+			return finish(InfrastructureError, codeCancelled)
+		}
+		if f.outcome == string(errcode.Unknown) {
+			out.unknown = true
+		}
+		return finish(classify(f.code, f.outcome), f.code)
+	}
+	infra := func(code string) *attemptOut {
+		if parent.Err() != nil {
+			out.cancelled = true
+			return finish(InfrastructureError, codeCancelled)
+		}
+		return finish(InfrastructureError, code)
+	}
+	pre := func(code errcode.Code, msg string) *attemptOut {
+		out.Steps = append(out.Steps, StepResult{ID: "preflight", Op: "preflight", Status: StepFailed, ErrorCode: string(code), Message: msg})
+		return finish(Failed, string(code))
+	}
+
+	steps, finally, err := t.Expand(plat)
+	if err != nil {
+		return pre(errcode.CodeOf(err), errMsg(err))
+	}
+	for _, s := range steps {
+		// A worker target resolves the value in the worker's environment (P4-6): the controller need not hold it.
+		if s.Action.Op == action.OpFill && s.Action.SecretEnv != "" && r.o.Config.Targets[targetName].Worker == "" &&
+			os.Getenv(s.Action.SecretEnv) == "" {
+			return pre(errcode.InvalidInput, fmt.Sprintf("step %s: environment variable %s is not set", s.ID, s.Action.SecretEnv))
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(parent, r.o.Timeout)
+	defer cancel()
+
+	n64 := r.n.Add(1)
+	opts := target.Options{
+		Config: r.o.Config, TargetName: targetName,
+		SessionID: fmt.Sprintf("sess_%s_%d", strings.TrimPrefix(r.runID, "run_"), n64),
+		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData,
+		Home:      r.o.Home, SDKRoot: r.o.SDKRoot, Lock: r.o.Lock,
+	}
+	op, err := r.o.Opener.Open(ctx, opts)
+	if err != nil {
+		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "open", Status: StepFailed, ErrorCode: string(errcode.CodeOf(err)), Message: errMsg(err)})
+		return infra(string(errcode.CodeOf(err)))
+	}
+	out.caps = capabilityNames(op.Capabilities)
+	out.appID = string(op.AppID)
+	out.serial = op.Serial
+
+	stepper := op.Stepper
+	if stepper == nil && op.Session != nil {
+		stepper = op.Session
+	}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64)}
+	var rec driver.VideoRecording
+	if r.o.Config.Privacy.Video {
+		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
+		if op.Video == nil {
+			out.Steps = append(out.Steps, StepResult{ID: "video", Op: "video", Status: StepSkipped,
+				ErrorCode: string(errcode.UnsupportedCapability), Message: "video is unsupported on this target; the attempt was not recorded"})
+		} else if rec, err = op.Video.Start(ctx, fmt.Sprintf("%s-%d-%d", strings.TrimPrefix(r.runID, "run_"), int(n64), n)); err != nil {
+			rec = nil
+			out.Steps = append(out.Steps, StepResult{ID: "video", Op: "video", Status: StepSkipped,
+				ErrorCode: string(errcode.CodeOf(err)), Message: "video not recorded: " + errMsg(err)})
+		}
+	}
+	res := r.execute(ctx, parent, e, op, t, steps, out, failWith, finish, infra)
+	out.artifacts = e.artifacts
+	out.heal = e.heal
+
+	// Cleanup runs whatever happened, on its own budget (the per-test deadline may be gone), and never replaces
+	// an earlier failure.
+	cctx, ccancel := context.WithTimeout(context.Background(), cleanupBudget)
+	defer ccancel()
+	var cleanupErrs []string
+	for _, s := range finally {
+		sr, _ := e.runStep(cctx, parent, s, true)
+		out.Steps = append(out.Steps, sr)
+		if sr.Status == StepFailed {
+			cleanupErrs = append(cleanupErrs, fmt.Sprintf("%s: %s %s", sr.ID, sr.ErrorCode, sr.Message))
+		}
+	}
+	if rec != nil {
+		if a, err := r.stopVideo(cctx, rec, int(n64)); err != nil {
+			out.Steps = append(out.Steps, StepResult{ID: "video", Op: "video", Status: StepSkipped,
+				ErrorCode: string(errcode.CodeOf(err)), Message: "video not saved: " + errMsg(err)})
+		} else {
+			out.artifacts = append(out.artifacts, a)
+		}
+	}
+	// Teardown restores the device (IME, UIA2) even when the finally steps used up the cleanup budget.
+	closeCtx := cctx
+	if cctx.Err() != nil {
+		var closeCancel context.CancelFunc
+		closeCtx, closeCancel = context.WithTimeout(context.Background(), closeBudget)
+		defer closeCancel()
+	}
+	if err := stepper.Close(closeCtx); err != nil {
+		cleanupErrs = append(cleanupErrs, "close session: "+errMsg(err))
+	}
+	if len(cleanupErrs) > 0 {
+		out.cleanupErr = strings.Join(cleanupErrs, "; ")
+		if res.Result == Passed {
+			return finish(InfrastructureError, string(errcode.DriverError))
+		}
+	}
+	return finish(res.Result, res.ErrorCode)
+}
+
+// stopVideo stops one attempt's recording and stores it in the run directory, described as an artifact. The
+// recorder writes into a private scratch directory; the bytes are then copied in through a handle on the runs
+// directory, so a symlinked or swapped <runId> or videos directory cannot redirect the file (security finding 4).
+func (r *runCtx) stopVideo(ctx context.Context, rec driver.VideoRecording, attemptID int) (Artifact, error) {
+	rel := fmt.Sprintf("videos/video-%d.mp4", attemptID)
+	tmp, err := os.MkdirTemp("", "fahis-video-")
+	if err != nil {
+		// The recording must still be stopped (and the device copy removed): fall back to a private scratch
+		// directory in the runs directory; the bytes are still published through the handle below.
+		if merr := os.MkdirAll(r.o.RunsDir, 0o700); merr == nil {
+			tmp, err = os.MkdirTemp(r.o.RunsDir, ".video-")
+		}
+		if err != nil {
+			return Artifact{}, errcode.Wrap(errcode.DriverError, "video directory could not be created", err)
+		}
+	}
+	defer os.RemoveAll(tmp)
+	src := filepath.Join(tmp, "v.mp4")
+	if err := rec.Stop(ctx, src); err != nil {
+		return Artifact{}, err
+	}
+	root, err := safefs.Open(r.o.RunsDir)
+	if err != nil {
+		return Artifact{}, errcode.Wrap(errcode.DriverError, "video directory could not be created", err)
+	}
+	defer root.Close()
+	if err := root.MkdirAll(path.Join(r.runID, "videos"), 0o700); err != nil {
+		return Artifact{}, errcode.Wrap(errcode.DriverError, "video directory could not be created", err)
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return Artifact{}, errcode.Wrap(errcode.DriverError, "video file could not be read", err)
+	}
+	defer in.Close()
+	dstRel := path.Join(r.runID, rel)
+	out, err := root.CreateExcl(dstRel, 0o600)
+	if err != nil {
+		return Artifact{}, errcode.Wrap(errcode.DriverError, "video file could not be stored", err)
+	}
+	h := sha256.New()
+	size, cerr := io.Copy(io.MultiWriter(out, h), in)
+	if err := out.Close(); cerr == nil {
+		cerr = err
+	}
+	if cerr != nil {
+		_ = root.Remove(dstRel)
+		return Artifact{}, errcode.Wrap(errcode.DriverError, "video file could not be stored", cerr)
+	}
+	id, err := artifact.NewID()
+	if err != nil {
+		return Artifact{}, err
+	}
+	return Artifact{ArtifactID: id, MimeType: "video/mp4", SHA256: hex.EncodeToString(h.Sum(nil)), Size: size, Kind: "video", Path: rel}, nil
+}
+
+// execute runs requires, preflight, setup and the steps; it returns the attempt's provisional result.
+func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Opened, t *testspec.Test, steps []testspec.Step,
+	out *attemptOut, failWith func(stepFail) *attemptOut, finish func(Result, string) *attemptOut, infra func(string) *attemptOut) Attempt {
+	fail := func(sr StepResult, f stepFail) Attempt {
+		out.Steps = append(out.Steps, sr)
+		return failWith(f).Attempt
+	}
+	for _, name := range t.Requires {
+		if op.Capabilities.Get(name).Status == driver.StatusUnsupported {
+			msg := fmt.Sprintf("required capability %s is unsupported: %s", name, op.Capabilities.Get(name).Reason)
+			return fail(StepResult{ID: "requires", Op: "requires", Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability), Message: msg},
+				stepFail{code: string(errcode.UnsupportedCapability), outcome: string(errcode.NotStarted)})
+		}
+	}
+	// Preflight: a step whose capability is unsupported fails the test, unless it is optional and --allow-optional
+	// lets it skip.
+	for _, s := range steps {
+		for _, c := range capabilitiesOf(s) {
+			cp := op.Capabilities.Get(c)
+			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
+				continue
+			}
+			msg := fmt.Sprintf("step %s needs capability %s: %s", s.ID, c, cp.Reason)
+			return fail(StepResult{ID: s.ID, Op: s.Action.Op, Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability), Message: msg},
+				stepFail{code: string(errcode.UnsupportedCapability), outcome: string(errcode.NotStarted)})
+		}
+	}
+	// Setup, before every attempt.
+	setupFail := func(err error) Attempt {
+		code := string(errcode.CodeOf(err))
+		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "setup", Status: StepFailed, ErrorCode: code, Message: errMsg(err)})
+		return infra(code).Attempt
+	}
+	if t.Setup.Reset == testspec.ResetClearData {
+		if op.ClearData == nil {
+			return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.reset clear_data is not supported on this target"))
+		}
+		if err := op.ClearData(ctx); err != nil {
+			return setupFail(err)
+		}
+		if t.Setup.Launch {
+			if op.Launch == nil {
+				return setupFail(errcode.New(errcode.UnsupportedCapability, "this target cannot launch the app"))
+			}
+			if err := op.Launch(ctx); err != nil {
+				return setupFail(err)
+			}
+		}
+	}
+
+	var first *stepFail
+	for _, s := range steps {
+		if first != nil {
+			out.Steps = append(out.Steps, StepResult{ID: s.ID, Op: s.Action.Op, Status: StepNotRun})
+			continue
+		}
+		sr, counted := e.runStep(ctx, parent, s, false)
+		out.Steps = append(out.Steps, sr)
+		if counted {
+			out.required++
+		}
+		if sr.Status == StepFailed {
+			first = &stepFail{code: sr.ErrorCode, outcome: sr.Outcome, msg: sr.Message}
+		}
+	}
+	if first != nil {
+		return failWith(*first).Attempt
+	}
+	if out.required < 1 {
+		out.Steps = append(out.Steps, StepResult{ID: "pass-rule", Op: "pass_rule", Status: StepFailed,
+			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
+		return finish(Failed, string(errcode.AssertionFailed)).Attempt
+	}
+	return finish(Passed, "").Attempt
+}
+
+func capabilityNames(c driver.Capabilities) []string {
+	var out []string
+	for _, n := range driver.AllCapabilities() {
+		if c.Get(n).Status != driver.StatusUnsupported {
+			out = append(out, string(n))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// executor runs steps on one session.
+type executor struct {
+	r    *runCtx
+	sess target.Stepper
+	caps driver.Capabilities
+	t    *testspec.Test
+
+	attempt   int // run-wide attempt sequence (r.n after this attempt's Add)
+	artifacts []Artifact
+	// lastSnap is the last snapshot a successful Observe in actionable returned; heal is the failure state of the
+	// first locator failure of the attempt (never set in cleanup, never when healing is off).
+	lastSnap *snapshot.Snapshot
+	heal     *healer.State
+}
+
+func (e *executor) policy() action.Policy {
+	return action.Policy{AllowedApps: e.r.o.Config.AllowedApps, AllowedSecretEnv: e.r.o.Config.AllowedSecretEnv}
+}
+
+func (e *executor) pollInterval() time.Duration {
+	if ms := e.t.Defaults.PollMs; ms > 0 {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return assertion.DefaultPoll
+}
+
+// runStep runs one step. counted reports an executed required assertion (never for cleanup or optional steps).
+func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup bool) (sr StepResult, counted bool) {
+	start := time.Now()
+	sr = StepResult{ID: s.ID, Op: s.Action.Op, Cleanup: cleanup}
+	defer func() { sr.DurationMs = time.Since(start).Milliseconds() }()
+
+	failStep := func(err error, outcome string) {
+		sr.Status, sr.Outcome = StepFailed, outcome
+		sr.Message = errMsg(err)
+		switch {
+		case parent.Err() != nil:
+			sr.ErrorCode = codeCancelled
+		case ctx.Err() != nil:
+			sr.ErrorCode, sr.Message = string(errcode.ActionTimeout), "deadline exceeded"
+		default:
+			sr.ErrorCode = string(errcode.CodeOf(err))
+		}
+	}
+	skipUnsupported := func(err error) bool {
+		if s.Optional && e.r.o.AllowOptional && errcode.CodeOf(err) == errcode.UnsupportedCapability {
+			sr.Status, sr.Message = StepSkipped, errMsg(err)
+			return true
+		}
+		return false
+	}
+	// Optional steps whose capability the session reports unsupported are skipped (preflight already refused the
+	// run without --allow-optional).
+	if s.Optional && e.r.o.AllowOptional {
+		for _, c := range capabilitiesOf(s) {
+			if e.caps.Get(c).Status == driver.StatusUnsupported {
+				sr.Status, sr.Message = StepSkipped, fmt.Sprintf("capability %s is unsupported: %s", c, e.caps.Get(c).Reason)
+				return sr, false
+			}
+		}
+	}
+
+	switch s.Action.Op {
+	case action.OpWait:
+		wo := assertion.WaitOptions{}
+		if s.Action.TimeoutMs != nil {
+			wo.Timeout = time.Duration(*s.Action.TimeoutMs) * time.Millisecond
+		}
+		if s.Action.PollMs != nil {
+			wo.Poll = time.Duration(*s.Action.PollMs) * time.Millisecond
+		}
+		if s.Action.StableForMs != nil {
+			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
+		}
+		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+		if check.Kind != "" {
+			c := check
+			sr.Check = &c
+		}
+		if err != nil {
+			if skipUnsupported(err) {
+				return sr, false
+			}
+			failStep(err, "")
+			if sr.ErrorCode == string(errcode.WaitTimeout) {
+				sr.Message += assertion.HintFor(check, wsnap)
+			}
+			return sr, false
+		}
+		sr.Status = StepPassed
+		return sr, false
+
+	case action.OpAssert:
+		if s.Action.Predicate.Kind == assertion.KindVisualMatch {
+			return e.visualAssert(ctx, parent, s, cleanup)
+		}
+		snap, err := e.sess.Observe(ctx)
+		var check assertion.Check
+		if err == nil {
+			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{})
+		}
+		if err != nil {
+			if skipUnsupported(err) {
+				return sr, false
+			}
+			failStep(err, "")
+			return sr, false
+		}
+		sr.Check = &check
+		// Evaluated: counts as executed whether or not it was satisfied (a failure is reported separately).
+		counted = !s.Optional && !cleanup
+		if !check.Satisfied {
+			sr.Status, sr.ErrorCode = StepFailed, string(errcode.AssertionFailed)
+			sr.Message = "assertion not satisfied: " + check.Reason + assertion.HintFor(check, snap)
+			return sr, counted
+		}
+		sr.Status = StepPassed
+		return sr, counted
+	}
+
+	// Mutating actions: wait until the target is one stable element, then dispatch exactly once.
+	if s.Action.Target != nil && s.Action.Target.Selector != nil {
+		if err := e.actionable(ctx, *s.Action.Target.Selector); err != nil {
+			if skipUnsupported(err) {
+				return sr, false
+			}
+			failStep(err, string(errcode.NotStarted))
+			if (sr.ErrorCode == string(errcode.ElementNotFound) || sr.ErrorCode == string(errcode.AmbiguousSelector)) &&
+				!cleanup && e.r.o.Healing != "off" && e.lastSnap != nil && e.heal == nil {
+				e.heal = healer.StateFrom(e.lastSnap, s.ID, sr.ErrorCode)
+			}
+			return sr, false
+		}
+	}
+	res, _, err := e.sess.Do(ctx, s.Action, e.policy())
+	sr.Outcome = res.Outcome
+	if err != nil {
+		if skipUnsupported(err) {
+			return sr, false
+		}
+		// The action may have been dispatched: its outcome is unknown (never retried) unless the error and the
+		// driver's result agree it did not start (no result) or failed knownly (a failed result or none), as a
+		// fill read-back mismatch does; those keep normal failure and retry handling (SPEC §10.4, §12.3).
+		outcome := string(errcode.Unknown)
+		if ee, ok := errcode.As(err); ok {
+			switch {
+			case ee.Code == errcode.UncertainOutcome || ee.Code == errcode.ActionTimeout:
+			case ee.Outcome == errcode.NotStarted && (res.Outcome == "" || res.Outcome == string(errcode.NotStarted)):
+				outcome = string(errcode.NotStarted)
+			case ee.Outcome == errcode.Failed && (res.Outcome == "" || res.Outcome == driver.OutcomeFailed):
+				outcome = string(errcode.Failed)
+			}
+		}
+		if ctx.Err() != nil {
+			// The context ended while the action may have been in flight: never assume it did not happen.
+			outcome = string(errcode.Unknown)
+		}
+		failStep(err, outcome)
+		return sr, false
+	}
+	switch res.Outcome {
+	case driver.OutcomeUnknown:
+		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.UncertainOutcome), "the action's outcome is unknown"
+		return sr, false
+	case driver.OutcomeFailed:
+		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.DriverError), "the action failed"
+		return sr, false
+	}
+	if res.Verification == driver.VerificationMismatch {
+		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.InputVerificationUnavailable), "the entered text did not verify"
+		return sr, false
+	}
+	sr.Status = StepPassed
+	return sr, false
+}
+
+// actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive
+// observations (Flutter moves elements about 0.5 s after navigation), bounded by defaults.actionTimeoutMs.
+func (e *executor) actionable(ctx context.Context, sel selector.Selector) error {
+	timeout := time.Duration(e.t.Defaults.ActionTimeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
+	}
+	poll := e.pollInterval()
+	deadline := time.Now().Add(timeout)
+	var prev *driver.Bounds
+	var last error
+	for {
+		snap, err := e.sess.Observe(ctx)
+		if err != nil {
+			return err
+		}
+		e.lastSnap = snap
+		idx, rerr := selector.Resolve(sel, snap.Elements)
+		if rerr == nil {
+			b := snap.Elements[idx].Bounds
+			if prev != nil && *prev == b {
+				return nil
+			}
+			prev, last = &b, nil
+		} else {
+			prev, last = nil, rerr
+		}
+		if !time.Now().Before(deadline) {
+			if last != nil {
+				return last
+			}
+			return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the target kept moving for %s", timeout))
+		}
+		select {
+		case <-time.After(min(poll, time.Until(deadline))):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}

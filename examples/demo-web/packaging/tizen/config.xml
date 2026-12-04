@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://github.com/pinsay-dev/fahis/demo-web" version="0.1.0" viewmodes="maximized">
+<tizen:application id="FahisDemo0.demoweb" package="FahisDemo0" required_version="7.0"/>
+<content src="index.html"/>
+<name>Fahis demo</name>
+<tizen:profile name="tv-samsung"/>
+<tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

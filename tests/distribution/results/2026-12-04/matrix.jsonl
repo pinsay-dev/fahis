@@ -1,0 +1,16 @@
+{"host": "macos", "arch": "arm64", "channel": "install.sh", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "macos", "arch": "arm64", "channel": "npm", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "macos", "arch": "arm64", "channel": "homebrew", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "debian:12", "arch": "amd64", "channel": "install.sh", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "alpine:3.20", "arch": "amd64", "channel": "install.sh", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "node:22-bookworm", "arch": "amd64", "channel": "npm", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "node:22-alpine", "arch": "amd64", "channel": "npm", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "debian:12", "arch": "arm64", "channel": "install.sh", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "alpine:3.20", "arch": "arm64", "channel": "install.sh", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "node:22-bookworm", "arch": "arm64", "channel": "npm", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host": "node:22-alpine", "arch": "arm64", "channel": "npm", "result": "pass", "version": "0.0.0-SNAPSHOT-bf2e4b2", "reason": "", "doctor": "ok"}
+{"host":"windows","arch":"arm64","channel":"install.ps1","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+{"host":"windows","arch":"amd64","channel":"install.ps1","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+{"host":"windows","arch":"arm64","channel":"npm","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+{"host":"windows","arch":"arm64","channel":"scoop","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"","doctor":"ok"}
+{"host":"windows","arch":"arm64","channel":"winget","result":"pass","version":"0.0.0-SNAPSHOT-bf2e4b2","reason":"validate only","doctor":"ok"}

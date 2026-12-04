@@ -1,0 +1,69 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03
+
+NAME
+	ares-launch - Launch or close the app
+
+SYNOPSIS
+	ares-launch [OPTION...] <APP_ID>
+	ares-launch -H, --hosted <APP_DIR> [-I, --host-ip <HOST_IP>]
+	ares-launch -s, --simulator <WEBOS_TV_VERSION> <APP_DIR> [-sp, --simulator-path <SIMULATOR_PATH>] [OPTION...]
+
+OPTIONS
+	-r, --running                   	 List the running apps          
+	-c, --close <APP_ID>            	 Close a running app            
+	-p, --params <PARAMS>           	 Launch/Close an app with the specified parameters
+	-d, --device <DEVICE>           	 Specify DEVICE to use          
+	                                	 If not specified, set to default device
+	-D, --device-list               	 List the available DEVICEs     
+	-h, --help                      	 Display this help              
+	-V, --version                   	 Display version info           
+	-v                              	 Display this verbose log       
+	-H, --hosted <APP_DIR>          	 Runs only an app without installation
+
+
+DESCRIPTION
+	This command launches or closes apps on the DEVICE.
+	                                
+	APP_ID is an app id described in appinfo.json.
+	                                
+	PARAMS can be acquired from 'window.PalmSystem.launchParams' of the web app.
+	                                
+	APP_DIR is the app's working directory.
+	If 'hosted' option is used with the directory path
+	an app with id 'com.sdk.ares.hostedapp' is launched on the DEVICE
+	and it opens the files in the directory.
+	To close this app, use com.sdk.ares.hostedapp as APP_ID.
+	                                
+	If 'hosted' option does not work with network connection error,
+	specify the host's IP address with 'host-ip' option.
+	                                
+
+EXAMPLES
+	# Launch an app on the DEVICE   
+	ares-launch com.examples.app -d DEVICE
+	                                
+	# Close an app on the DEVICE    
+	ares-launch -c com.examples.app -d DEVICE
+	                                
+	# Launch an app with parameters 
+	ares-launch com.examples.app -p "{'data1':'foo', 'data2':'bar'}" -d DEVICE
+	 Or                             
+	ares-launch com.examples.app -p "data1=foo" -p "data2=bar" -d DEVICE
+	                                
+	# Run an app without installation
+	ares-launch -H APP_DIR -d DEVICE
+	                                
+	# Run an app without installation using HOST_IP
+	ares-launch -H APP_DIR -I 192.168.0.10 -d DEVICE
+	                                
+	# Run an app on the webOS TV 22 simulator
+	ares-launch -s 22 APP_DIR       
+	                                
+	# Run an app on the webOS TV 22 simulator located on SIMULATOR_PATH
+	ares-launch -s 22 -sp /home/webOS_TV_22_Simulator_1.3.0 APP_DIR
+	                                
+	# Run an app on the simulator with parameters
+	ares-launch -s 22 APP_DIR -p "{'data1':'foo', 'data2':'bar'}"
+	 Or                             
+	ares-launch -s 22 APP_DIR -p "data1=foo" -p "data2=bar"
+

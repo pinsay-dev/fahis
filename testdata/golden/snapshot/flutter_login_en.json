@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_2331e6fa",
+      "role": "container",
+      "resourceId": "android:id/content",
+      "accessibilityId": "content",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:2",
+      "key": "k_b4c536de",
+      "role": "container",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2331e6fa",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:3",
+      "key": "k_92bf400e",
+      "role": "button",
+      "name": "Back",
+      "bounds": [
+        11,
+        74,
+        137,
+        200
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:4",
+      "key": "k_6c50ddb1",
+      "role": "container",
+      "name": "Login",
+      "bounds": [
+        189,
+        100,
+        331,
+        173
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:5",
+      "key": "k_5c2feab4",
+      "role": "container",
+      "resourceId": "login-form",
+      "accessibilityId": "login-form",
+      "bounds": [
+        0,
+        210,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:6",
+      "key": "k_0315d8d2",
+      "role": "input",
+      "resourceId": "user-name",
+      "accessibilityId": "user-name",
+      "bounds": [
+        42,
+        252,
+        1038,
+        399
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_5c2feab4",
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:7",
+      "key": "k_95f68f50",
+      "role": "input",
+      "name": "User name",
+      "bounds": [
+        42,
+        252,
+        1038,
+        399
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_0315d8d2",
+      "actions": [
+        "tap",
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:8",
+      "key": "k_7f7b3324",
+      "role": "input",
+      "resourceId": "password",
+      "accessibilityId": "password",
+      "bounds": [
+        42,
+        431,
+        1038,
+        578
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": true,
+      "parentKey": "k_5c2feab4",
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:9",
+      "key": "k_c633d0b1",
+      "role": "input",
+      "name": "Password",
+      "bounds": [
+        42,
+        431,
+        1038,
+        578
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": true,
+      "parentKey": "k_7f7b3324",
+      "actions": [
+        "tap",
+        "fill"
+      ]
+    },
+    {
+      "ref": "snap_0001:10",
+      "key": "k_f2d6864a",
+      "role": "button",
+      "name": "Sign in",
+      "bounds": [
+        42,
+        620,
+        1038,
+        746
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_5c2feab4",
+      "actions": [
+        "tap"
+      ]
+    }
+  ]
+}

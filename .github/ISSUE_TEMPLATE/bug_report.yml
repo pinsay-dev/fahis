@@ -1,0 +1,77 @@
+name: "الإبلاغ عن خطأ / Bug Report"
+description: "الإبلاغ عن خلل أو سلوك غير متوقع في فاحص / Report a bug or unexpected behavior in Fahis"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: version
+    attributes:
+      label: "إصدار فاحص / Fahis version"
+      description: "الصق مخرجات الأمر fahis version --dependencies / Paste the output of `fahis version --dependencies`"
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: "نظام التشغيل / Operating System"
+      description: "مثال: macOS 15.2، Ubuntu 24.04، Windows 11 / Example: macOS 15.2, Ubuntu 24.04, Windows 11"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "المنصة المستهدفة / Target Platform"
+      description: "اختر المنصة التي ظهر فيها الخطأ / Select the target platform where the bug occurred"
+      options:
+        - android
+        - android-tv
+        - ios
+        - tvos
+        - tizen
+        - webos
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "خطوات إعادة الإنتاج / Steps to Reproduce"
+      description: "اذكر الخطوات الدقيقة لإعادة إنتاج المشكلة / List the exact steps to reproduce the issue"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "السلوك المتوقع / Expected Behavior"
+      description: "ما الذي كان يفترض أن يحدث / What should have happened"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: "السلوك الفعلي / Actual Behavior"
+      description: "ما الذي حدث فعلياً / What actually happened"
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "مخرجات التشخيص / Doctor Output (`fahis doctor --json`)"
+      description: "الصق مخرجات الأمر fahis doctor --json بعد إزالة أي بيانات حساسة / Paste the output of `fahis doctor --json` after removing sensitive data"
+      render: json
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: "تأكيد الخصوصية / Privacy Confirmation"
+      description: "تأكد من تنظيف جميع المخرجات قبل الإرسال / Confirm all outputs are sanitized before submitting"
+      options:
+        - label: "I removed secrets and personal data / أزلت الأسرار والبيانات الشخصية"
+          required: true

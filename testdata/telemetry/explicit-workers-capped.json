@@ -1,0 +1,59 @@
+{
+  "name": "explicit-workers-capped",
+  "goos": "darwin",
+  "host": [
+    {
+      "ok": true,
+      "memTotalBytes": 34359738368,
+      "memAvailableBytes": 17179869184,
+      "logicalCpus": 8
+    }
+  ],
+  "cgroupFiles": {},
+  "resources": {
+    "workers": "8",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "units": [
+    {
+      "unit": "a.fahis.yaml@t1",
+      "device": "emu-a",
+      "kind": "existing_device"
+    },
+    {
+      "unit": "b.fahis.yaml@t1",
+      "device": "emu-b",
+      "kind": "existing_device"
+    }
+  ],
+  "releases": [
+    "a.fahis.yaml@t1",
+    "b.fahis.yaml@t1"
+  ],
+  "want": {
+    "known": true,
+    "memAvailableMiB": 16384,
+    "logicalCpus": 8,
+    "slots": 2,
+    "admissionOrder": [
+      "a.fahis.yaml@t1",
+      "b.fahis.yaml@t1"
+    ],
+    "refused": [],
+    "actions": [
+      "plan",
+      "capped",
+      "admitted",
+      "admitted",
+      "released",
+      "released"
+    ],
+    "sources": [
+      "gopsutil:mem",
+      "gopsutil:cpu"
+    ]
+  }
+}

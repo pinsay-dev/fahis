@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="fahis" tests="1" failures="1" errors="0" skipped="0" time="9.000">
+  <testsuite name="pixel" tests="1" failures="1" errors="0" skipped="0" time="3.000">
+    <testcase classname="tests.search" name="search" time="3.000">
+      <failure type="FLAKY" message="passed only after 2 attempts: step a1: the element changed">attempt 1: failed STALE_REFERENCE&#xA;  step a1 (assert): STALE_REFERENCE the element changed outcome=&#xA;</failure>
+      <properties>
+        <property name="fahis.result" value="flaky"></property>
+        <property name="fahis.attempts" value="2"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+  </testsuite>
+</testsuites>

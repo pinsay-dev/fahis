@@ -1,0 +1,13 @@
+{"kind": "env", "env": {"Tokenizer": "o200k_base", "TokenizerVersion": "0.9.0"}}
+{"kind": "tokens", "tokens": {"File": "raw/flutter/raw-flutter-login-1.xml", "Tokens": 1000}}
+{"kind": "tokens", "tokens": {"File": "distilled/flutter/1.json", "Tokens": 250}}
+{"kind": "tokens", "tokens": {"File": "raw/flutter/raw-flutter-login-2.xml", "Tokens": 1050}}
+{"kind": "tokens", "tokens": {"File": "distilled/flutter/2.json", "Tokens": 262}}
+{"kind": "tokens", "tokens": {"File": "raw/flutter/raw-flutter-list-1.xml", "Tokens": 2250}}
+{"kind": "tokens", "tokens": {"File": "distilled/flutter/3.json", "Tokens": 1125}}
+{"kind": "tokens", "tokens": {"File": "raw/flutter/raw-flutter-list-2.xml", "Tokens": 2275}}
+{"kind": "tokens", "tokens": {"File": "distilled/flutter/4.json", "Tokens": 1137}}
+{"kind": "tokens", "tokens": {"File": "raw/native/raw-native-login-1.xml", "Tokens": 750}}
+{"kind": "tokens", "tokens": {"File": "distilled/native/1.json", "Tokens": 150}}
+{"kind": "tokens", "tokens": {"File": "raw/native/raw-native-login-2.xml", "Tokens": 775}}
+{"kind": "tokens", "tokens": {"File": "distilled/native/2.json", "Tokens": 155}}

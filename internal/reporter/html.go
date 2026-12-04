@@ -1,0 +1,307 @@
+package reporter
+
+import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/base64"
+	"fmt"
+	"html/template"
+	"os"
+	"strings"
+
+	"github.com/pinsay-dev/fahis/internal/artifact"
+	"github.com/pinsay-dev/fahis/internal/i18n"
+	"github.com/pinsay-dev/fahis/internal/runner"
+)
+
+// HTMLFile is the report file name inside a run directory.
+const HTMLFile = "report.html"
+
+const maxInlineImage = 10 << 20
+
+var (
+	//go:embed templates/report.html.tmpl
+	htmlTemplateSrc string
+	//go:embed templates/report.css
+	reportCSS string
+
+	// cspPolicy allows only the embedded stylesheet (by hash) and data: images (SPEC §17.4).
+	cspPolicy = func() string {
+		sum := sha256.Sum256([]byte(reportCSS))
+		return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) +
+			"'; img-src data:; base-uri 'none'; form-action 'none'"
+	}()
+
+	pngSignature = []byte("\x89PNG\r\n\x1a\n")
+)
+
+// RenderOptions are the options of every format; only html reads them.
+type RenderOptions struct {
+	Lang i18n.Lang // ar (default when empty) or en: the HTML UI language and direction
+	// LoadArtifact returns an artifact's bytes for inline images; nil means "no images" (artifacts are listed only).
+	// See RunDirLoader for the loader that reads from a run directory.
+	LoadArtifact func(a runner.Artifact) ([]byte, error)
+}
+
+// Category is a §18 report category.
+type Category string
+
+const (
+	CatAssertionFailure   Category = "assertion_failure"
+	CatSelectorFailure    Category = "selector_failure"
+	CatCapabilityOmission Category = "capability_omission"
+	CatInfrastructure     Category = "infrastructure_failure"
+	CatOptionalSkip       Category = "optional_skip"
+	CatFlakyPass          Category = "flaky_pass"
+	CatUnappliedRepair    Category = "unapplied_repair"
+	CatBaselineCandidate  Category = "baseline_candidate"
+)
+
+var categoryOrder = []Category{CatAssertionFailure, CatSelectorFailure, CatCapabilityOmission, CatInfrastructure,
+	CatOptionalSkip, CatFlakyPass, CatUnappliedRepair, CatBaselineCandidate}
+
+// Categorize returns the categories of one test, deduplicated, in the order of the constants above.
+func Categorize(t Test) []Category {
+	has := map[Category]bool{}
+	for _, a := range t.Attempts {
+		for _, s := range a.Steps {
+			waitOrAssert := s.Op == "wait" || s.Op == "assert"
+			switch s.ErrorCode {
+			case "ASSERTION_FAILED":
+				has[CatAssertionFailure] = true
+			case "WAIT_TIMEOUT":
+				if waitOrAssert {
+					has[CatAssertionFailure] = true
+				} else {
+					has[CatSelectorFailure] = true
+				}
+			case "ACTION_TIMEOUT":
+				if !waitOrAssert {
+					has[CatSelectorFailure] = true
+				}
+			case "ELEMENT_NOT_FOUND", "AMBIGUOUS_SELECTOR", "STALE_REFERENCE":
+				has[CatSelectorFailure] = true
+			case "UNSUPPORTED_CAPABILITY":
+				if s.Status == runner.StepFailed {
+					has[CatCapabilityOmission] = true
+				}
+			case "BASELINE_NOT_FOUND":
+				has[CatBaselineCandidate] = true
+			}
+			if s.Status == runner.StepSkipped {
+				has[CatOptionalSkip] = true
+			}
+		}
+	}
+	for _, a := range t.Artifacts {
+		if a.Kind == "baseline_candidate" {
+			has[CatBaselineCandidate] = true
+		}
+	}
+	switch t.Result {
+	case runner.InfrastructureError:
+		has[CatInfrastructure] = true
+	case runner.Skipped:
+		has[CatOptionalSkip] = true
+	case runner.Flaky:
+		has[CatFlakyPass] = true
+	}
+	if t.Repair.Status != "" && t.Repair.Status != "none" {
+		has[CatUnappliedRepair] = true
+	}
+	var out []Category
+	for _, c := range categoryOrder {
+		if has[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+var htmlText = map[i18n.Lang]map[string]string{
+	i18n.AR: {
+		"title": "تقرير فحص", "run_id": "معرّف التشغيل", "version": "إصدار فحص", "started": "البدء", "duration": "المدة",
+		"ms": "مللي ثانية", "exit_code": "رمز الخروج", "privacy": "الخصوصية", "screenshots": "لقطات الشاشة", "video": "الفيديو", "video.note": "الفيديو غير منقّح.",
+		"yes": "نعم", "no": "لا", "summary": "الملخص", "total": "الإجمالي",
+		"result.passed": "نجح", "result.failed": "فشل", "result.flaky": "متقلب (نجح عند الإعادة)",
+		"result.skipped": "تم التخطي", "result.infrastructure_error": "خطأ في البنية",
+		"path": "المسار", "target": "الهدف", "platform": "المنصة", "device": "الجهاز", "app": "التطبيق",
+		"required_assertions": "التحققات المطلوبة المنفذة", "categories": "التصنيفات", "cleanup_error": "خطأ التنظيف",
+		"repair": "الإصلاح", "attempt": "المحاولة", "step_id": "الخطوة", "op": "العملية", "status": "الحالة",
+		"error_code": "رمز الخطأ", "message": "الرسالة", "outcome": "النتيجة", "check": "التحقق",
+		"status.passed": "نجحت", "status.failed": "فشلت", "status.skipped": "تم تخطيها", "status.not_run": "لم تُنفذ",
+		"cat.assertion_failure": "فشل تحقق", "cat.selector_failure": "فشل محدد", "cat.capability_omission": "قدرة غير مدعومة",
+		"cat.infrastructure_failure": "فشل في البنية", "cat.optional_skip": "تخطٍّ اختياري", "cat.flaky_pass": "نجاح متقلب",
+		"cat.unapplied_repair": "إصلاح غير مطبّق", "cat.baseline_candidate": "مرشح للمرجع",
+		"artifacts": "الملفات المرفقة", "note.privacy": "الصورة غير معروضة (سياسة الخصوصية)",
+		"note.unavailable": "الملف غير متاح أو منتهي الصلاحية",
+		"note.expired":     "انتهت صلاحية الملف وحُذف (سياسة الاحتفاظ)", "note.not_embedded": "الملف مدرج فقط",
+		"note.invalid": "الصورة لم تجتز فحوص السلامة ولم تُعرض",
+	},
+	i18n.EN: {
+		"title": "Fahis report", "run_id": "Run ID", "version": "Fahis version", "started": "Started", "duration": "Duration",
+		"ms": "ms", "exit_code": "Exit code", "privacy": "Privacy", "screenshots": "Screenshots", "video": "Video", "video.note": "Video is not redacted.",
+		"yes": "yes", "no": "no", "summary": "Summary", "total": "Total",
+		"result.passed": "passed", "result.failed": "failed", "result.flaky": "flaky (passed on retry)",
+		"result.skipped": "skipped", "result.infrastructure_error": "infrastructure error",
+		"path": "Path", "target": "Target", "platform": "Platform", "device": "Device", "app": "App",
+		"required_assertions": "Required assertions executed", "categories": "Categories", "cleanup_error": "Cleanup error",
+		"repair": "Repair", "attempt": "Attempt", "step_id": "Step", "op": "Operation", "status": "Status",
+		"error_code": "Error code", "message": "Message", "outcome": "Outcome", "check": "Check",
+		"status.passed": "passed", "status.failed": "failed", "status.skipped": "skipped", "status.not_run": "not run",
+		"cat.assertion_failure": "assertion failure", "cat.selector_failure": "selector failure", "cat.capability_omission": "capability omission",
+		"cat.infrastructure_failure": "infrastructure failure", "cat.optional_skip": "optional skip", "cat.flaky_pass": "flaky pass",
+		"cat.unapplied_repair": "unapplied repair", "cat.baseline_candidate": "baseline candidate",
+		"artifacts": "Artifacts", "note.privacy": "image not shown (privacy policy)",
+		"note.unavailable": "artifact unavailable or expired",
+		"note.expired":     "artifact expired and was pruned (retention policy)", "note.not_embedded": "artifact listed only",
+		"note.invalid": "image failed integrity checks and is not shown",
+	},
+}
+
+type stepView struct {
+	Step
+	StatusLabel string
+}
+
+type attemptView struct {
+	A           Attempt
+	ResultClass string
+	ResultLabel string
+	Steps       []stepView
+}
+
+type artifactView struct {
+	A    runner.Artifact
+	Note string
+	Src  template.URL
+}
+
+type testView struct {
+	T           Test
+	ResultClass string
+	ResultLabel string
+	Cats        []string
+	Attempts    []attemptView
+	Artifacts   []artifactView
+}
+
+type pageView struct {
+	Lang, Dir      string
+	CSPMeta        template.HTML // constant, built from the embedded CSS hash; never app text
+	CSS            template.CSS
+	Run            *Record
+	Started, Video string
+	Tests          []testView
+}
+
+// RenderHTML renders the bilingual offline HTML report: one self-contained file, no scripts, no external URL.
+func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
+	lang := o.Lang
+	if lang == "" {
+		lang = i18n.AR
+	}
+	tbl, ok := htmlText[lang]
+	if !ok {
+		lang, tbl = i18n.AR, htmlText[i18n.AR]
+	}
+	tr := func(k string) string { return tbl[k] }
+	resultClass := func(r runner.Result) string { return strings.ReplaceAll(string(r), "-", "_") }
+	resultLabel := func(r runner.Result) string {
+		if l := tbl["result."+string(r)]; l != "" {
+			return l
+		}
+		return string(r)
+	}
+	pv := pageView{Lang: string(lang), Dir: "rtl", CSPMeta: template.HTML(`<meta http-equiv="Content-Security-Policy" content="` + cspPolicy + `">`), CSS: template.CSS(reportCSS), Run: rec,
+		Started: rec.StartedAt.UTC().Format("2006-01-02T15:04:05Z07:00"), Video: tr("no")}
+	if lang == i18n.EN {
+		pv.Dir = "ltr"
+	}
+	if rec.Privacy.Video {
+		pv.Video = tr("yes")
+	}
+	showImages := rec.Privacy.Screenshots == "masked" || rec.Privacy.Screenshots == "explicit"
+	for _, t := range rec.Tests {
+		tv := testView{T: t, ResultClass: resultClass(t.Result), ResultLabel: resultLabel(t.Result)}
+		for _, c := range Categorize(t) {
+			tv.Cats = append(tv.Cats, tr("cat."+string(c)))
+		}
+		for _, a := range t.Attempts {
+			av := attemptView{A: a, ResultClass: resultClass(a.Result), ResultLabel: resultLabel(a.Result)}
+			for _, s := range a.Steps {
+				l := tr("status." + s.Status)
+				if l == "" {
+					l = s.Status
+				}
+				av.Steps = append(av.Steps, stepView{Step: s, StatusLabel: l})
+			}
+			tv.Attempts = append(tv.Attempts, av)
+		}
+		for _, a := range t.Artifacts {
+			note, src := artifactImage(a, showImages, o, tr)
+			tv.Artifacts = append(tv.Artifacts, artifactView{A: a, Note: note, Src: src})
+		}
+		pv.Tests = append(pv.Tests, tv)
+	}
+	tpl, err := template.New("report").Funcs(template.FuncMap{"t": tr}).Parse(htmlTemplateSrc)
+	if err != nil {
+		return nil, fmt.Errorf("report template: %w", err)
+	}
+	var buf bytes.Buffer
+	if err := tpl.Execute(&buf, pv); err != nil {
+		return nil, fmt.Errorf("render html report: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// artifactImage decides whether an artifact is embedded as a data URI; it returns the note to show otherwise.
+func artifactImage(a runner.Artifact, show bool, o RenderOptions, tr func(string) string) (string, template.URL) {
+	if a.Expired {
+		return tr("note.expired"), ""
+	}
+	if !strings.HasPrefix(a.MimeType, "image/") {
+		return "", ""
+	}
+	if !show {
+		return tr("note.privacy"), ""
+	}
+	if o.LoadArtifact == nil {
+		return tr("note.not_embedded"), ""
+	}
+	if a.MimeType != "image/png" || a.Size > maxInlineImage {
+		return tr("note.invalid"), ""
+	}
+	b, err := o.LoadArtifact(a)
+	if err != nil {
+		return tr("note.unavailable"), ""
+	}
+	sum := sha256.Sum256(b)
+	if len(b) > maxInlineImage || !bytes.HasPrefix(b, pngSignature) || fmt.Sprintf("%x", sum) != a.SHA256 {
+		return tr("note.invalid"), ""
+	}
+	return "", template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(b))
+}
+
+// RunDirLoader returns a LoadArtifact that reads an artifact file confined to the run directory: no expired or
+// path-less artifacts, no symlinks, regular files of at most maxInlineImage bytes.
+func RunDirLoader(runDir string) func(runner.Artifact) ([]byte, error) {
+	return func(a runner.Artifact) ([]byte, error) {
+		if a.Path == "" || a.Expired {
+			return nil, fmt.Errorf("artifact %s has no readable file", a.ArtifactID)
+		}
+		p, err := artifact.Confine(runDir, a.Path)
+		if err != nil {
+			return nil, err
+		}
+		st, err := os.Lstat(p)
+		if err != nil {
+			return nil, err
+		}
+		if !st.Mode().IsRegular() || st.Size() > maxInlineImage {
+			return nil, fmt.Errorf("artifact %s is not a regular file within the size limit", a.ArtifactID)
+		}
+		return os.ReadFile(p)
+	}
+}

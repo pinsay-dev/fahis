@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "paths": {"@pinsay/fahis-sdk": ["./src/index.ts"]},
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/**/*.ts", "../../internal/compiler/testdata/export/*.fahis.ts"]
+}

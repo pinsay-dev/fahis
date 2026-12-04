@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T220821Z_12efa84b",
+  "fahisVersion": "0.0.0-dev",
+  "startedAt": "2026-12-03T22:08:21.603242Z",
+  "durationMs": 28890,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "<repo>/tests/bench/flows/markor.fahis.yaml",
+      "name": "Bench Markor",
+      "sha256": "e4a57f9e45c01d962874af9a89da330e081e9ab96dc194b8561af988ff5638e3",
+      "target": "markor",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5580"
+      },
+      "app": {
+        "id": "net.gsantner.markor"
+      },
+      "result": "passed",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "app_install",
+        "app_reset",
+        "dpad",
+        "fill",
+        "focus",
+        "logical_navigation",
+        "long_press",
+        "physical_swipe",
+        "screenshot",
+        "tap",
+        "tree",
+        "unicode_input",
+        "video"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "passed",
+          "startedAt": "2026-12-03T22:08:21.603518Z",
+          "durationMs": 28890,
+          "steps": [
+            {
+              "id": "intro-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 417,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0001",
+                "count": 1,
+                "subject": "snap_0001:9"
+              }
+            },
+            {
+              "id": "intro-1",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 931
+            },
+            {
+              "id": "intro-2",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 2084
+            },
+            {
+              "id": "intro-3",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1497
+            },
+            {
+              "id": "intro-4",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1617
+            },
+            {
+              "id": "intro-done",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 919
+            },
+            {
+              "id": "changelog-ok",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 3041
+            },
+            {
+              "id": "files-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 266,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0026",
+                "count": 1,
+                "subject": "snap_0026:24"
+              }
+            },
+            {
+              "id": "new-note",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1059
+            },
+            {
+              "id": "dialog-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 568,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0031",
+                "count": 1,
+                "subject": "snap_0031:8"
+              }
+            },
+            {
+              "id": "fill-title",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1498
+            },
+            {
+              "id": "create-note",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1229
+            },
+            {
+              "id": "editor-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 754,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0040",
+                "count": 1,
+                "subject": "snap_0040:14"
+              }
+            },
+            {
+              "id": "fill-arabic",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1449
+            },
+            {
+              "id": "assert-arabic",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 103,
+              "check": {
+                "kind": "text",
+                "satisfied": true,
+                "snapshotId": "snap_0045",
+                "count": 1,
+                "subject": "snap_0045:14",
+                "observed": "مُحَمَّد ٤٢ test"
+              }
+            },
+            {
+              "id": "back-files",
+              "op": "press_dpad",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1384
+            },
+            {
+              "id": "files-again",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 105,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0048",
+                "count": 1,
+                "subject": "snap_0048:24"
+              }
+            },
+            {
+              "id": "assert-files",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 101,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0049",
+                "count": 1,
+                "subject": "snap_0049:24"
+              }
+            },
+            {
+              "id": "stop-app",
+              "op": "terminate",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 5666,
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ],
+  "scheduling": {
+    "workers": "auto",
+    "slots": 1,
+    "telemetry": {
+      "known": true,
+      "memTotalMiB": 49152,
+      "memAvailableMiB": 10523,
+      "logicalCpus": 18,
+      "sources": [
+        "gopsutil:mem",
+        "gopsutil:cpu"
+      ]
+    },
+    "decisions": [
+      {
+        "seq": 1,
+        "action": "plan",
+        "reason": "slots=1 (device capacity)",
+        "budgetMiB": 8475,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 2,
+        "unit": "<repo>/tests/bench/flows/markor.fahis.yaml@markor",
+        "action": "admitted",
+        "reason": "reserved",
+        "reserveMiB": 256,
+        "budgetMiB": 8475,
+        "activeMiB": 256,
+        "active": 1,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 3,
+        "unit": "<repo>/tests/bench/flows/markor.fahis.yaml@markor",
+        "action": "released",
+        "reason": "unit ended",
+        "reserveMiB": 256,
+        "budgetMiB": 8475,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      }
+    ]
+  }
+}

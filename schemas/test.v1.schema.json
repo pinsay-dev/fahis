@@ -1,0 +1,1151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fahis.pinsay.dev/schemas/test.v1.schema.json",
+  "title": "Fahis test file, schema version 1 (SPEC section 11.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "name",
+    "status",
+    "platforms",
+    "app",
+    "steps"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "validated"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/platform"
+      }
+    },
+    "app": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/platform"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "variables": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name",
+        "not": {
+          "const": "app"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/name"
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actionTimeoutMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        },
+        "waitTimeoutMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        },
+        "pollMs": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 5000
+        },
+        "match": {
+          "$ref": "#/$defs/profile"
+        }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reset": {
+          "enum": [
+            "none",
+            "clear_data"
+          ]
+        },
+        "launch": {
+          "type": "boolean"
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "finally": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/$defs/cleanupStep"
+      }
+    },
+    "fingerprints": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/fingerprint"
+      }
+    }
+  },
+  "$defs": {
+    "platform": {
+      "enum": [
+        "android",
+        "android-tv",
+        "ios",
+        "tvos",
+        "tizen",
+        "webos"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "profile": {
+      "enum": [
+        "exact",
+        "nfc",
+        "ar-search",
+        "ar-legacy"
+      ]
+    },
+    "textMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/profile"
+        }
+      }
+    },
+    "atom": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accessibilityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "$ref": "#/$defs/textMatch"
+        },
+        "name": {
+          "$ref": "#/$defs/textMatch"
+        }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accessibilityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "$ref": "#/$defs/textMatch"
+        },
+        "name": {
+          "$ref": "#/$defs/textMatch"
+        },
+        "within": {
+          "$ref": "#/$defs/atom"
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "focused": {
+              "type": "boolean"
+            },
+            "checked": {
+              "type": "boolean"
+            },
+            "selected": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "resourceId"
+          ]
+        },
+        {
+          "required": [
+            "accessibilityId"
+          ]
+        },
+        {
+          "required": [
+            "role"
+          ]
+        },
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "name"
+          ]
+        }
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selector"
+      ],
+      "properties": {
+        "selector": {
+          "$ref": "#/$defs/selector"
+        }
+      }
+    },
+    "predicate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "exists"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "absent"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "visible"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "enabled"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "focused"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "no_bidi_controls"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "properties": {
+            "kind": {
+              "const": "count"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "expected": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "expected": {
+              "type": "string"
+            },
+            "match": {
+              "$ref": "#/$defs/profile"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "expected"
+          ],
+          "properties": {
+            "kind": {
+              "const": "layout_direction"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "expected": {
+              "enum": [
+                "ltr",
+                "rtl"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "other"
+          ],
+          "properties": {
+            "kind": {
+              "const": "within_bounds"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "other": {
+              "$ref": "#/$defs/selector"
+            },
+            "tolerancePx": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "other",
+            "relation"
+          ],
+          "properties": {
+            "kind": {
+              "const": "relation"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "other": {
+              "$ref": "#/$defs/selector"
+            },
+            "relation": {
+              "enum": [
+                "left_of",
+                "right_of",
+                "above",
+                "below"
+              ]
+            },
+            "tolerancePx": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "other",
+            "relation",
+            "direction"
+          ],
+          "properties": {
+            "kind": {
+              "const": "relation"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "other": {
+              "$ref": "#/$defs/selector"
+            },
+            "relation": {
+              "const": "aligned_start"
+            },
+            "direction": {
+              "enum": [
+                "ltr",
+                "rtl"
+              ]
+            },
+            "tolerancePx": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "properties": {
+            "kind": {
+              "const": "no_overflow"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "tolerancePx": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "selector",
+            "baseline"
+          ],
+          "properties": {
+            "kind": {
+              "const": "visual_match"
+            },
+            "selector": {
+              "$ref": "#/$defs/selector"
+            },
+            "baseline": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxDiffRatio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      ]
+    },
+    "step": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stepTap"
+        },
+        {
+          "$ref": "#/$defs/stepLongPress"
+        },
+        {
+          "$ref": "#/$defs/stepFill"
+        },
+        {
+          "$ref": "#/$defs/stepSwipe"
+        },
+        {
+          "$ref": "#/$defs/stepNavigate"
+        },
+        {
+          "$ref": "#/$defs/stepPressDPad"
+        },
+        {
+          "$ref": "#/$defs/stepLaunch"
+        },
+        {
+          "$ref": "#/$defs/stepTerminate"
+        },
+        {
+          "$ref": "#/$defs/stepWait"
+        },
+        {
+          "$ref": "#/$defs/stepAssert"
+        }
+      ]
+    },
+    "cleanupStep": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stepPressDPad"
+        },
+        {
+          "$ref": "#/$defs/stepTerminate"
+        }
+      ]
+    },
+    "stepTap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tap"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "tap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "$ref": "#/$defs/target"
+            }
+          }
+        }
+      }
+    },
+    "stepLongPress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "long_press"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "long_press": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 5000
+            }
+          }
+        }
+      }
+    },
+    "stepFill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "fill"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "fill": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "secret"
+              ]
+            }
+          ],
+          "properties": {
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "text": {
+              "type": "string"
+            },
+            "secret": {
+              "$ref": "#/$defs/name"
+            },
+            "replace": {
+              "type": "boolean"
+            },
+            "inputMode": {
+              "enum": [
+                "auto",
+                "set_text",
+                "ime"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "stepSwipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "swipe"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "swipe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "direction"
+          ],
+          "properties": {
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "direction": {
+              "enum": [
+                "left",
+                "right",
+                "up",
+                "down"
+              ]
+            },
+            "distance": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 0.9
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 5000
+            }
+          }
+        }
+      }
+    },
+    "stepNavigate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "navigate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "navigate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target",
+            "direction"
+          ],
+          "properties": {
+            "target": {
+              "$ref": "#/$defs/target"
+            },
+            "direction": {
+              "enum": [
+                "next",
+                "back"
+              ]
+            },
+            "forwardSwipe": {
+              "enum": [
+                "left",
+                "right"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "stepPressDPad": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "press_dpad"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "press_dpad": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "enum": [
+                "UP",
+                "DOWN",
+                "LEFT",
+                "RIGHT",
+                "SELECT",
+                "BACK",
+                "HOME"
+              ]
+            },
+            "repeat": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          }
+        }
+      }
+    },
+    "stepLaunch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "launch"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "launch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appId"
+          ],
+          "properties": {
+            "appId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "stepTerminate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "terminate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "terminate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appId"
+          ],
+          "properties": {
+            "appId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "stepWait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "wait"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "wait": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "predicate"
+          ],
+          "properties": {
+            "predicate": {
+              "$ref": "#/$defs/predicate"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120000
+            },
+            "pollMs": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 5000
+            },
+            "stableForMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000
+            }
+          }
+        }
+      }
+    },
+    "stepAssert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assert"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "assert": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "predicate"
+          ],
+          "properties": {
+            "predicate": {
+              "$ref": "#/$defs/predicate"
+            }
+          }
+        }
+      }
+    },
+    "fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order",
+        "bounds"
+      ],
+      "properties": {
+        "resourceId": {
+          "type": "string"
+        },
+        "accessibilityId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/profile"
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bounds": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "build": {
+          "type": "string"
+        },
+        "redacted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "stepId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+    },
+    "stepPlatforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/platform"
+      }
+    }
+  }
+}

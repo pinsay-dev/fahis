@@ -1,0 +1,64 @@
+[
+ {
+  "screen": "empty-list",
+  "steps": []
+ },
+ {
+  "screen": "other-options",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "fabAdd"
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "fabOtherOptions"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "add-card-form",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "text": {
+       "value": "إضافة بدون باركود"
+      }
+     }
+    }
+   },
+   {
+    "op": "fill",
+    "target": {
+     "selector": {
+      "role": "input",
+      "within": {
+       "accessibilityId": "custom"
+      }
+     }
+    },
+    "text": "1234567890",
+    "inputMode": "auto",
+    "replace": true
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "accessibilityId": "button1"
+     }
+    }
+   }
+  ]
+ }
+]

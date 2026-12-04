@@ -1,0 +1,110 @@
+[
+ {
+  "screen": "login",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "تسجيل الدخول"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "list",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "Back"
+      }
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "القائمة الطويلة"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "cards",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "Back"
+      }
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "البطاقات"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "screen": "unicode-echo",
+  "steps": [
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "Back"
+      }
+     }
+    }
+   },
+   {
+    "op": "tap",
+    "target": {
+     "selector": {
+      "role": "button",
+      "name": {
+       "value": "النصوص والترميز"
+      }
+     }
+    }
+   },
+   {
+    "op": "fill",
+    "target": {
+     "selector": {
+      "accessibilityId": "unicode-input"
+     }
+    },
+    "text": "مُحَمَّد ٤٢ test",
+    "inputMode": "auto",
+    "replace": true
+   }
+  ]
+ }
+]

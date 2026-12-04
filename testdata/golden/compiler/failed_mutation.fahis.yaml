@@ -1,0 +1,29 @@
+schemaVersion: 1
+name: failed_mutation
+status: draft
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    tap:
+      target:
+        selector:
+          accessibilityId: submit
+  - id: step-002
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: done
+fingerprints:
+  step-001:
+    accessibilityId: submit
+    role: button
+    text: Submit
+    match: exact
+    order: 1
+    bounds: [0.1, 0.8, 0.9, 0.9]

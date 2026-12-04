@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy index="0" class="hierarchy" rotation="0" width="1080" height="2400">
+  <android.widget.FrameLayout index="0" package="dev.pinsay.fahis.demo.nativeapp" class="android.widget.FrameLayout" text="" enabled="true" bounds="[0,0][1080,2400]" displayed="true">
+    <android.widget.LinearLayout index="0" package="dev.pinsay.fahis.demo.nativeapp" class="android.widget.LinearLayout" text="" enabled="true" bounds="[48,200][1032,800]" displayed="true">
+      <android.widget.TextView index="0" package="dev.pinsay.fahis.demo.nativeapp" class="android.widget.TextView" text="رقم الطلب: ORD-123" enabled="true" bounds="[96,240][984,340]" displayed="true" />
+      <android.widget.TextView index="1" package="dev.pinsay.fahis.demo.nativeapp" class="android.widget.TextView" text="&#x200F;مرحبا" enabled="true" bounds="[96,380][984,480]" displayed="true" />
+    </android.widget.LinearLayout>
+  </android.widget.FrameLayout>
+</hierarchy>

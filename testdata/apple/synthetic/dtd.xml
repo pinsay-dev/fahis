@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!DOCTYPE XCUIElementTypeApplication [
+  <!ENTITY name "expanded">
+]>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="&name;" label="&name;" enabled="true" visible="true" x="0" y="0" width="393" height="852" index="0"/>

@@ -1,0 +1,16 @@
+schemaVersion: 1
+name: T
+status: validated
+platforms: [android, ios]
+app:
+  android: com.example.app
+  ios: com.example.app
+setup:
+  reset: clear_data
+steps:
+  - id: a
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: x

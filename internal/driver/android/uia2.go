@@ -1,0 +1,608 @@
+package android
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptrace"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/strictjson"
+)
+
+const (
+	uia2MaxResponseBytes int64 = 16 << 20 // 16 MiB
+	uia2MaxSourceBytes   int64 = 8 << 20  // 8 MiB
+	w3cElementKey              = "element-6066-11e4-a52e-4f735466cecf"
+	legacyElementKey           = "ELEMENT"
+)
+
+// UIA2 is a typed HTTP client for the native appium-uiautomator2-server (v10.6.6).
+//
+// Every call goes through one package-built http.Client that never follows redirects (any 3xx is DRIVER_ERROR)
+// and only to BaseURL on http://127.0.0.1:<port>. Transport may be injected (tests); both rules still apply.
+// Responses are decoded strictly (SPEC §17.1): duplicate or case-confusable members are rejected and the
+// {"value": ...} envelope is required. A mutation reports not_started only when the request provably never left
+// (failure before any request byte was written); any failure after that is UNCERTAIN_OUTCOME / unknown.
+type UIA2 struct {
+	BaseURL   string            // http://127.0.0.1:<forwarded port>/wd/hub
+	Transport http.RoundTripper // nil -> a dedicated transport without proxies; timeouts come from the context
+	SessionID string
+
+	once sync.Once
+	hc   *http.Client
+}
+
+// Rect is an element bounding rectangle returned by UIA2.
+type Rect struct{ X, Y, Width, Height int }
+
+type uia2Envelope struct {
+	SessionID *string         `json:"sessionId"`
+	Value     json.RawMessage `json:"value"`
+}
+
+type uia2ErrorValue struct {
+	Error      string          `json:"error"`
+	Message    string          `json:"message"`
+	Stacktrace string          `json:"stacktrace"`
+	Data       json.RawMessage `json:"data"`
+}
+
+// sendState records whether any byte of a request may have reached the server.
+type sendState struct{ sent atomic.Bool }
+
+type sendStateKey struct{}
+
+// markingTransport wraps an injected transport. Its internals are opaque, so entering RoundTrip counts as sent.
+type markingTransport struct{ rt http.RoundTripper }
+
+func (m markingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if st, ok := r.Context().Value(sendStateKey{}).(*sendState); ok {
+		st.sent.Store(true)
+	}
+	return m.rt.RoundTrip(r)
+}
+
+func (c *UIA2) client() *http.Client {
+	c.once.Do(func() {
+		var rt http.RoundTripper
+		if c.Transport != nil {
+			rt = markingTransport{rt: c.Transport}
+		} else {
+			rt = &http.Transport{
+				Proxy:               nil, // loopback only; never route through a proxy
+				DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+				MaxIdleConnsPerHost: 2,
+				IdleConnTimeout:     30 * time.Second,
+			}
+		}
+		c.hc = &http.Client{
+			Transport: rt,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+	})
+	return c.hc
+}
+
+// checkUIA2BaseURL accepts only http://127.0.0.1:<port>[/path] with no user info, query or fragment.
+func checkUIA2BaseURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "invalid UIA2 base URL", err)
+	}
+	if u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("UIA2 base URL %q must be http://127.0.0.1:<port>/...", raw))
+	}
+	if u.Hostname() != "127.0.0.1" {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("UIA2 endpoint host %q is not 127.0.0.1", u.Hostname()))
+	}
+	port, err := strconv.Atoi(u.Port())
+	if err != nil || port <= 0 || port > 65535 || u.Host != "127.0.0.1:"+strconv.Itoa(port) {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("UIA2 endpoint %q must be 127.0.0.1:<port>", u.Host))
+	}
+	return nil
+}
+
+func (c *UIA2) requireSession() (string, error) {
+	if c.SessionID == "" {
+		return "", errcode.New(errcode.SessionNotFound, "UIA2 session id is empty")
+	}
+	return url.PathEscape(c.SessionID), nil
+}
+
+func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutating bool, maxBytes int64) (uia2Envelope, error) {
+	if err := checkUIA2BaseURL(c.BaseURL); err != nil {
+		return uia2Envelope{}, err
+	}
+	var bodyReader io.Reader
+	if reqBody != nil {
+		raw, err := json.Marshal(reqBody)
+		if err != nil {
+			return uia2Envelope{}, errcode.Wrap(errcode.InvalidInput, "marshal UIA2 request body", err)
+		}
+		bodyReader = bytes.NewReader(raw)
+	}
+
+	st := &sendState{}
+	ctx = context.WithValue(ctx, sendStateKey{}, st)
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteHeaderField: func(string, []string) { st.sent.Store(true) },
+		WroteHeaders:     func() { st.sent.Store(true) },
+	})
+	fullURL := strings.TrimRight(c.BaseURL, "/") + path
+	req, err := http.NewRequestWithContext(ctx, method, fullURL, bodyReader)
+	if err != nil {
+		return uia2Envelope{}, errcode.Wrap(errcode.DriverError, "build UIA2 request", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	if reqBody != nil {
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	}
+	if req.URL.Host != mustHost(c.BaseURL) {
+		return uia2Envelope{}, errcode.New(errcode.InvalidInput, "UIA2 request left the configured endpoint")
+	}
+
+	// afterSend classifies a failure once the request may have reached the server.
+	afterSend := func(code errcode.Code, msg string, cause error) error {
+		if mutating {
+			return errcode.Wrap(errcode.UncertainOutcome, "UIA2 mutating request: "+msg, cause).WithOutcome(errcode.Unknown)
+		}
+		if cause == nil {
+			return errcode.New(code, msg)
+		}
+		return errcode.Wrap(code, msg, cause)
+	}
+
+	resp, err := c.client().Do(req)
+	if err != nil {
+		return uia2Envelope{}, classifyTransportError(ctx, err, mutating, st.sent.Load())
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		e := errcode.New(errcode.DriverError, fmt.Sprintf("UIA2 HTTP %d redirect refused", resp.StatusCode))
+		if mutating {
+			return uia2Envelope{}, e.WithOutcome(errcode.Unknown)
+		}
+		return uia2Envelope{}, e
+	}
+
+	rawResp, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		if !mutating {
+			return uia2Envelope{}, classifyTransportError(ctx, err, false, true)
+		}
+		return uia2Envelope{}, afterSend(errcode.DriverError, "read response body", err)
+	}
+	if int64(len(rawResp)) > maxBytes {
+		return uia2Envelope{}, afterSend(errcode.DriverError, fmt.Sprintf("UIA2 response exceeds %d bytes", maxBytes), nil)
+	}
+
+	env, jsonErr := decodeUIA2Envelope(rawResp, maxBytes)
+	if jsonErr == nil {
+		if ev, isErr, err := uia2ErrorFromValue(env.Value, maxBytes); err != nil {
+			jsonErr = err
+		} else if isErr {
+			werr := mapUIA2Error(ev.Error, ev.Message)
+			if mutating {
+				// The server received the mutation and answered it with a refusal: a known failure (T101 R1).
+				return uia2Envelope{}, werr.WithOutcome(errcode.Failed)
+			}
+			return uia2Envelope{}, werr
+		}
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		msg := fmt.Sprintf("UIA2 HTTP %d", resp.StatusCode)
+		if len(rawResp) > 0 && jsonErr != nil {
+			msg = fmt.Sprintf("%s: non-JSON response", msg)
+		}
+		return uia2Envelope{}, afterSend(errcode.DriverError, msg, nil)
+	}
+	if jsonErr != nil {
+		return uia2Envelope{}, afterSend(errcode.DriverError, "invalid JSON in UIA2 response", jsonErr)
+	}
+	return env, nil
+}
+
+func mustHost(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return u.Host
+}
+
+// decodeUIA2Envelope strictly decodes {"sessionId"?, "value"} and requires the value member.
+func decodeUIA2Envelope(raw []byte, maxBytes int64) (uia2Envelope, error) {
+	var env uia2Envelope
+	if err := strictjson.Decode(raw, &env, strictjson.Options{MaxBytes: maxBytes}); err != nil {
+		return uia2Envelope{}, err
+	}
+	if len(env.Value) == 0 {
+		return uia2Envelope{}, errors.New(`UIA2 response has no "value" member`)
+	}
+	return env, nil
+}
+
+// uia2ErrorFromValue reports whether value is a W3C error object. Members that differ from "error" only by case
+// make the response invalid, so a case variant can never hide or forge an error.
+func uia2ErrorFromValue(value json.RawMessage, maxBytes int64) (uia2ErrorValue, bool, error) {
+	trimmed := bytes.TrimSpace(value)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return uia2ErrorValue{}, false, nil
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &members); err != nil {
+		return uia2ErrorValue{}, false, err
+	}
+	hasError := false
+	for k := range members {
+		if k == "error" {
+			hasError = true
+		} else if strings.EqualFold(k, "error") {
+			return uia2ErrorValue{}, false, fmt.Errorf("member %q differs from \"error\" only by case", k)
+		}
+	}
+	if !hasError {
+		return uia2ErrorValue{}, false, nil
+	}
+	var ev uia2ErrorValue
+	if err := strictjson.Decode(trimmed, &ev, strictjson.Options{MaxBytes: maxBytes}); err != nil {
+		return uia2ErrorValue{}, false, err
+	}
+	if ev.Error == "" {
+		return uia2ErrorValue{}, false, errors.New("UIA2 error object has an empty error")
+	}
+	return ev, true, nil
+}
+
+// decodeValue strictly decodes an envelope value into v.
+func decodeValue(value json.RawMessage, v any, what string) error {
+	if err := strictjson.Decode(value, v, strictjson.Options{MaxBytes: uia2MaxResponseBytes}); err != nil {
+		return errcode.Wrap(errcode.DriverError, "decode "+what+" response", err)
+	}
+	return nil
+}
+
+// classifyTransportError maps a Do error. For mutations, not_started only when nothing was written.
+func classifyTransportError(ctx context.Context, err error, mutating, sent bool) error {
+	timeout := isTimeoutError(ctx, err)
+	if mutating && sent {
+		return errcode.Wrap(errcode.UncertainOutcome, "UIA2 mutating request failed after it was sent", err).WithOutcome(errcode.Unknown)
+	}
+	if timeout {
+		return errcode.Wrap(errcode.ActionTimeout, "UIA2 request timed out", err).WithOutcome(errcode.NotStarted)
+	}
+	return errcode.Wrap(errcode.DriverError, "UIA2 transport error", err)
+}
+
+func isTimeoutError(ctx context.Context, err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+func mapUIA2Error(wdErr, msg string) *errcode.Error {
+	if msg == "" {
+		msg = wdErr
+	}
+	switch wdErr {
+	case "no such element":
+		return errcode.New(errcode.ElementNotFound, msg)
+	case "stale element reference":
+		return errcode.New(errcode.StaleReference, msg)
+	case "invalid argument":
+		return errcode.New(errcode.InvalidInput, msg)
+	default:
+		return errcode.New(errcode.DriverError, fmt.Sprintf("%s: %s", wdErr, msg))
+	}
+}
+
+// Status checks UIA2 server readiness (GET /status).
+func (c *UIA2) Status(ctx context.Context) error {
+	_, err := c.do(ctx, http.MethodGet, "/status", nil, false, uia2MaxResponseBytes)
+	return err
+}
+
+// CreateSession opens a UIA2 session (POST /session) and stores SessionID.
+func (c *UIA2) CreateSession(ctx context.Context, caps map[string]any) error {
+	if caps == nil {
+		caps = map[string]any{}
+	}
+	body := map[string]any{
+		"capabilities": map[string]any{
+			"firstMatch":  []map[string]any{caps},
+			"alwaysMatch": map[string]any{},
+		},
+	}
+	env, err := c.do(ctx, http.MethodPost, "/session", body, false, uia2MaxResponseBytes)
+	if err != nil {
+		return err
+	}
+	var val struct {
+		SessionID    string          `json:"sessionId"`
+		Capabilities json.RawMessage `json:"capabilities"`
+	}
+	if err := decodeValue(env.Value, &val, "create session"); err != nil {
+		return err
+	}
+	sid := val.SessionID
+	if sid == "" && env.SessionID != nil {
+		sid = *env.SessionID
+	}
+	if sid == "" {
+		return errcode.New(errcode.DriverError, "create session response missing sessionId")
+	}
+	c.SessionID = sid
+	return nil
+}
+
+// DeleteSession closes the active UIA2 session (DELETE /session/{sid}).
+func (c *UIA2) DeleteSession(ctx context.Context) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	_, err = c.do(ctx, http.MethodDelete, "/session/"+sid, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return err
+	}
+	c.SessionID = ""
+	return nil
+}
+
+// Source fetches the XML view hierarchy (GET /session/{sid}/source).
+// Response body is bounded to 8 MiB + 1 and checked.
+func (c *UIA2) Source(ctx context.Context) (io.ReadCloser, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return nil, err
+	}
+	env, err := c.do(ctx, http.MethodGet, "/session/"+sid+"/source", nil, false, uia2MaxSourceBytes)
+	if err != nil {
+		return nil, err
+	}
+	var xmlStr string
+	if err := strictjson.Decode(env.Value, &xmlStr, strictjson.Options{MaxBytes: uia2MaxSourceBytes}); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "decode source response", err)
+	}
+	return io.NopCloser(strings.NewReader(xmlStr)), nil
+}
+
+// FindElements locates matching elements (POST /session/{sid}/elements).
+func (c *UIA2) FindElements(ctx context.Context, using, value string) ([]string, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return nil, err
+	}
+	body := map[string]any{
+		"strategy": using,
+		"selector": value,
+		"context":  "",
+	}
+	env, err := c.do(ctx, http.MethodPost, "/session/"+sid+"/elements", body, false, uia2MaxResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	var items []map[string]string
+	if err := decodeValue(env.Value, &items, "find elements"); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		id := item[w3cElementKey]
+		if id == "" {
+			id = item[legacyElementKey]
+		}
+		if id == "" {
+			return nil, errcode.New(errcode.DriverError, "element entry missing id")
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// Click taps an element (POST /session/{sid}/element/{id}/click).
+func (c *UIA2) Click(ctx context.Context, id string) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/click", sid, url.PathEscape(id))
+	_, err = c.do(ctx, http.MethodPost, path, map[string]any{}, true, uia2MaxResponseBytes)
+	return err
+}
+
+// Clear clears an element's text (POST /session/{sid}/element/{id}/clear).
+func (c *UIA2) Clear(ctx context.Context, id string) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/clear", sid, url.PathEscape(id))
+	_, err = c.do(ctx, http.MethodPost, path, map[string]any{}, true, uia2MaxResponseBytes)
+	return err
+}
+
+// SetText enters text into an element (POST /session/{sid}/element/{id}/value).
+func (c *UIA2) SetText(ctx context.Context, id, text string, replace bool) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/value", sid, url.PathEscape(id))
+	body := map[string]any{
+		"text":    text,
+		"replace": replace,
+	}
+	_, err = c.do(ctx, http.MethodPost, path, body, true, uia2MaxResponseBytes)
+	return err
+}
+
+// Text reads an element's text (GET /session/{sid}/element/{id}/text).
+func (c *UIA2) Text(ctx context.Context, id string) (string, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return "", err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/text", sid, url.PathEscape(id))
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return "", err
+	}
+	var text string
+	if err := decodeValue(env.Value, &text, "element text"); err != nil {
+		return "", err
+	}
+	return text, nil
+}
+
+// Rect reads an element's bounding rectangle (GET /session/{sid}/element/{id}/rect).
+func (c *UIA2) Rect(ctx context.Context, id string) (Rect, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return Rect{}, err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/rect", sid, url.PathEscape(id))
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return Rect{}, err
+	}
+	var r struct {
+		X      int `json:"x"`
+		Y      int `json:"y"`
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	}
+	if err := decodeValue(env.Value, &r, "element rect"); err != nil {
+		return Rect{}, err
+	}
+	return Rect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height}, nil
+}
+
+// Attribute reads a named element attribute (GET /session/{sid}/element/{id}/attribute/{name}).
+func (c *UIA2) Attribute(ctx context.Context, id, name string) (string, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return "", err
+	}
+	path := fmt.Sprintf("/session/%s/element/%s/attribute/%s", sid, url.PathEscape(id), url.PathEscape(name))
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return "", err
+	}
+	var val *string
+	if err := decodeValue(env.Value, &val, "element attribute"); err != nil {
+		return "", err
+	}
+	if val == nil {
+		return "", nil
+	}
+	return *val, nil
+}
+
+// Actions executes W3C actions (POST /session/{sid}/actions).
+func (c *UIA2) Actions(ctx context.Context, actions []map[string]any) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/actions", sid)
+	body := map[string]any{
+		"actions": actions,
+	}
+	_, err = c.do(ctx, http.MethodPost, path, body, true, uia2MaxResponseBytes)
+	return err
+}
+
+// PressKeyCode sends an Android keycode (POST /session/{sid}/appium/device/press_keycode).
+func (c *UIA2) PressKeyCode(ctx context.Context, code int) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	path := fmt.Sprintf("/session/%s/appium/device/press_keycode", sid)
+	body := map[string]any{
+		"keycode": code,
+	}
+	_, err = c.do(ctx, http.MethodPost, path, body, true, uia2MaxResponseBytes)
+	return err
+}
+
+// Screenshot captures a PNG screenshot (GET /session/{sid}/screenshot).
+func (c *UIA2) Screenshot(ctx context.Context) ([]byte, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return nil, err
+	}
+	path := fmt.Sprintf("/session/%s/screenshot", sid)
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	var b64 string
+	if err := decodeValue(env.Value, &b64, "screenshot"); err != nil {
+		return nil, err
+	}
+	pngBytes, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "decode screenshot base64", err)
+	}
+	return pngBytes, nil
+}
+
+// DeviceInfo reads device metadata (GET /session/{sid}/appium/device/info).
+func (c *UIA2) DeviceInfo(ctx context.Context) (map[string]any, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return nil, err
+	}
+	path := fmt.Sprintf("/session/%s/appium/device/info", sid)
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	var info map[string]any
+	if err := decodeValue(env.Value, &info, "device info"); err != nil {
+		return nil, err
+	}
+	return info, nil
+}
+
+// WindowSize reads the current window dimensions (GET /session/{sid}/window/current/size).
+func (c *UIA2) WindowSize(ctx context.Context) (width, height int, err error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return 0, 0, err
+	}
+	path := fmt.Sprintf("/session/%s/window/current/size", sid)
+	env, err := c.do(ctx, http.MethodGet, path, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return 0, 0, err
+	}
+	var sz struct {
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	}
+	if err := decodeValue(env.Value, &sz, "window size"); err != nil {
+		return 0, 0, err
+	}
+	return sz.Width, sz.Height, nil
+}

@@ -1,0 +1,58 @@
+{
+  "name": "new-emulator-fits",
+  "goos": "darwin",
+  "host": [
+    {
+      "ok": true,
+      "memTotalBytes": 8589934592,
+      "memAvailableBytes": 6442450944,
+      "logicalCpus": 8
+    }
+  ],
+  "cgroupFiles": {},
+  "resources": {
+    "workers": "2",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "units": [
+    {
+      "unit": "n1.fahis.yaml@t1",
+      "device": "avd-n1",
+      "kind": "new_android_emulator"
+    },
+    {
+      "unit": "n2.fahis.yaml@t1",
+      "device": "avd-n2",
+      "kind": "new_android_emulator"
+    }
+  ],
+  "releases": [
+    "n1.fahis.yaml@t1"
+  ],
+  "want": {
+    "known": true,
+    "memAvailableMiB": 6144,
+    "logicalCpus": 8,
+    "slots": 2,
+    "admissionOrder": [
+      "n1.fahis.yaml@t1",
+      "n2.fahis.yaml@t1"
+    ],
+    "refused": [],
+    "actions": [
+      "plan",
+      "admitted",
+      "paused",
+      "released",
+      "admitted",
+      "released"
+    ],
+    "sources": [
+      "gopsutil:mem",
+      "gopsutil:cpu"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+Packages:
+  Package [io.appium.uiautomator2.server] (abc123):
+    userId=10190
+    versionCode=90 minSdk=21 targetSdk=34
+    versionName=9.0.0

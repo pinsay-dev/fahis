@@ -1,0 +1,3 @@
+run <repo>/tests/bench/flows/flutter.fahis.yaml on flutter
+passed               <repo>/tests/bench/flows/flutter.fahis.yaml [flutter]
+1 tests: 1 passed, 0 failed, 0 flaky, 0 infrastructure_error, 0 skipped (<repo>/tests/bench/results/2026-12-04/runs/flutter/99/run_20261203T213218Z_e835ad4d/run.json)

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo.nativeapp",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_b6ac1cee",
+      "role": "text",
+      "text": "رقم الطلب: ORD-123",
+      "bounds": [
+        96,
+        240,
+        984,
+        340
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "mixedScript": true,
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:2",
+      "key": "k_cd927d80",
+      "role": "text",
+      "text": "‏مرحبا",
+      "bounds": [
+        96,
+        380,
+        984,
+        480
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "sensitive": false,
+      "hasBidiControls": true,
+      "actions": []
+    }
+  ]
+}

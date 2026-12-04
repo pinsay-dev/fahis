@@ -1,0 +1,133 @@
+schemaVersion: 1
+name: Bench Markor
+status: validated
+tags: [bench, arabic]
+platforms: [android]
+
+app:
+  android: net.gsantner.markor
+
+requires: [tree, tap, fill, unicode_input]
+
+variables:
+  arabicText: "مُحَمَّد ٤٢ test"
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: clear_data
+  launch: true
+
+steps:
+  # First start after clear_data: five intro pages, then a changelog dialog.
+  - id: intro-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: next
+  - id: intro-1
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: intro-2
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: intro-3
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: intro-4
+    tap:
+      target:
+        selector:
+          accessibilityId: next
+  - id: intro-done
+    tap:
+      target:
+        selector:
+          accessibilityId: done
+  - id: changelog-ok
+    tap:
+      target:
+        selector:
+          accessibilityId: button1
+  - id: files-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fab_add_new_item
+  - id: new-note
+    tap:
+      target:
+        selector:
+          accessibilityId: fab_add_new_item
+  - id: dialog-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: new_file_dialog__name
+  - id: fill-title
+    fill:
+      target:
+        selector:
+          accessibilityId: new_file_dialog__name
+      text: bench-note
+      inputMode: auto
+      replace: true
+  - id: create-note
+    tap:
+      target:
+        selector:
+          accessibilityId: button1
+  - id: editor-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: document__fragment__edit__highlighting_editor
+  - id: fill-arabic
+    fill:
+      target:
+        selector:
+          accessibilityId: document__fragment__edit__highlighting_editor
+      text: "${arabicText}"
+      inputMode: auto
+      replace: true
+  - id: assert-arabic
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: document__fragment__edit__highlighting_editor
+        expected: "${arabicText}"
+  - id: back-files
+    press_dpad:
+      key: BACK
+  - id: files-again
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fab_add_new_item
+  - id: assert-files
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: fab_add_new_item
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

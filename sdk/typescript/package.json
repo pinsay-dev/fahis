@@ -1,0 +1,20 @@
+{
+  "name": "@pinsay/fahis-sdk",
+  "version": "0.0.0",
+  "description": "TypeScript SDK for Fahis (فاحص): drives the fahis MCP server over stdio",
+  "license": "Apache-2.0",
+  "repository": {"type": "git", "url": "git+https://github.com/pinsay-dev/fahis.git", "directory": "sdk/typescript"},
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {".": {"types": "./dist/src/index.d.ts", "default": "./dist/src/index.js"}},
+  "files": ["dist/src", "README.md", "LICENSE"],
+  "engines": {"node": ">=20"},
+  "publishConfig": {"access": "public"},
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck:export": "tsc -p tsconfig.export.json",
+    "test": "npm run build && node --test dist/test/ && npm run typecheck:export"
+  },
+  "devDependencies": {"typescript": "7.0.2"}
+}

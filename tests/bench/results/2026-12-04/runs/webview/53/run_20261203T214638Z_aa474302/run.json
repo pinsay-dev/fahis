@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "runId": "run_20261203T214638Z_aa474302",
+  "fahisVersion": "0.0.0-dev",
+  "startedAt": "2026-12-03T21:46:38.686848Z",
+  "durationMs": 15440,
+  "exitCode": 0,
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  },
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "infrastructureError": 0
+  },
+  "tests": [
+    {
+      "path": "<repo>/tests/bench/flows/webview.fahis.yaml",
+      "name": "Bench WebView surface",
+      "sha256": "d1492e25fbca29129460b8b8535be8da62a713e9acc277b3040b81cf5ab26ceb",
+      "target": "webview",
+      "platform": "android",
+      "device": {
+        "serial": "emulator-5580"
+      },
+      "app": {
+        "id": "dev.pinsay.fahis.demo.nativeapp"
+      },
+      "result": "passed",
+      "exitCode": 0,
+      "requiredAssertionsExecuted": 2,
+      "capabilities": [
+        "app_install",
+        "app_reset",
+        "dpad",
+        "fill",
+        "focus",
+        "logical_navigation",
+        "long_press",
+        "physical_swipe",
+        "screenshot",
+        "tap",
+        "tree",
+        "unicode_input",
+        "video"
+      ],
+      "attempts": [
+        {
+          "number": 1,
+          "result": "passed",
+          "startedAt": "2026-12-03T21:46:38.686954Z",
+          "durationMs": 15440,
+          "steps": [
+            {
+              "id": "main-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 852,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0001",
+                "count": 1,
+                "subject": "snap_0001:11"
+              }
+            },
+            {
+              "id": "open-web",
+              "op": "tap",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 804
+            },
+            {
+              "id": "web-visible",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 1943,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0007",
+                "count": 1,
+                "subject": "snap_0007:3"
+              }
+            },
+            {
+              "id": "fill-arabic",
+              "op": "fill",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 1299
+            },
+            {
+              "id": "assert-arabic",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 93,
+              "check": {
+                "kind": "text",
+                "satisfied": true,
+                "snapshotId": "snap_0012",
+                "count": 1,
+                "subject": "snap_0012:4",
+                "observed": "مُحَمَّد ٤٢ test"
+              }
+            },
+            {
+              "id": "back-main",
+              "op": "press_dpad",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 404
+            },
+            {
+              "id": "main-again",
+              "op": "wait",
+              "status": "passed",
+              "durationMs": 977,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0015",
+                "count": 1,
+                "subject": "snap_0015:11"
+              }
+            },
+            {
+              "id": "assert-main",
+              "op": "assert",
+              "status": "passed",
+              "durationMs": 98,
+              "check": {
+                "kind": "visible",
+                "satisfied": true,
+                "snapshotId": "snap_0016",
+                "count": 1,
+                "subject": "snap_0016:11"
+              }
+            },
+            {
+              "id": "stop-app",
+              "op": "terminate",
+              "status": "passed",
+              "outcome": "confirmed",
+              "durationMs": 5633,
+              "cleanup": true
+            }
+          ]
+        }
+      ],
+      "repair": {
+        "status": "none"
+      },
+      "artifacts": []
+    }
+  ],
+  "scheduling": {
+    "workers": "auto",
+    "slots": 1,
+    "telemetry": {
+      "known": true,
+      "memTotalMiB": 49152,
+      "memAvailableMiB": 10663,
+      "logicalCpus": 18,
+      "sources": [
+        "gopsutil:mem",
+        "gopsutil:cpu"
+      ]
+    },
+    "decisions": [
+      {
+        "seq": 1,
+        "action": "plan",
+        "reason": "slots=1 (device capacity)",
+        "budgetMiB": 8615,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 2,
+        "unit": "<repo>/tests/bench/flows/webview.fahis.yaml@webview",
+        "action": "admitted",
+        "reason": "reserved",
+        "reserveMiB": 256,
+        "budgetMiB": 8615,
+        "activeMiB": 256,
+        "active": 1,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      },
+      {
+        "seq": 3,
+        "unit": "<repo>/tests/bench/flows/webview.fahis.yaml@webview",
+        "action": "released",
+        "reason": "unit ended",
+        "reserveMiB": 256,
+        "budgetMiB": 8615,
+        "activeMiB": 0,
+        "active": 0,
+        "slots": 1,
+        "sources": [
+          "gopsutil:mem",
+          "gopsutil:cpu"
+        ]
+      }
+    ]
+  }
+}

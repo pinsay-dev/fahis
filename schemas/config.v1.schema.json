@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fahis.pinsay.dev/schemas/config.v1.schema.json",
+  "title": "Fahis configuration file, schema version 1 (SPEC section 6)",
+  "description": "A fahis.config.json layer. Layers are merged over the defaults, so every top-level field is optional here. Cross-field rules (target.app in allowedApps, target.worker naming a worker) are checked by internal/config, not by this schema. Worker URLs must be https (checked by the url pattern).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "language": {
+      "enum": [
+        "ar",
+        "en"
+      ]
+    },
+    "targets": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/target"
+      }
+    },
+    "workers": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/worker"
+      }
+    },
+    "timeouts": {
+      "$ref": "#/$defs/timeouts"
+    },
+    "resources": {
+      "$ref": "#/$defs/resources"
+    },
+    "privacy": {
+      "$ref": "#/$defs/privacy"
+    },
+    "artifactsDir": {
+      "type": "string"
+    },
+    "baselinesDir": {
+      "type": "string"
+    },
+    "allowedApps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "allowedSecretEnv": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      }
+    }
+  },
+  "$defs": {
+    "nonBlank": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "device",
+        "app"
+      ],
+      "properties": {
+        "platform": {
+          "enum": [
+            "android",
+            "android-tv",
+            "ios",
+            "tvos",
+            "tizen",
+            "webos"
+          ]
+        },
+        "device": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "app": {
+          "$ref": "#/$defs/nonBlank"
+        },
+        "worker": {
+          "type": "string"
+        },
+        "start": {
+          "type": "boolean"
+        },
+        "apple": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "teamId": {
+              "type": "string"
+            },
+            "signingIdentity": {
+              "type": "string"
+            },
+            "wdaBundleId": {
+              "type": "string"
+            }
+          }
+        },
+        "vendorDevice": {
+          "type": "string"
+        }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^/?#\\s]+"
+        },
+        "caFile": {
+          "type": "string"
+        },
+        "certFile": {
+          "type": "string"
+        },
+        "keyFile": {
+          "type": "string"
+        }
+      }
+    },
+    "timeouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actionMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waitMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "testMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workers": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[1-9]|[1-5][0-9]|6[0-4])$"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          ]
+        },
+        "reserveHostMiB": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "androidEmulatorMiB": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "appleSimulatorMiB": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existingSessionMiB": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sensitiveIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitiveLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "screenshots": {
+          "enum": [
+            "off",
+            "masked",
+            "explicit"
+          ]
+        },
+        "video": {
+          "type": "boolean"
+        },
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365
+        }
+      }
+    }
+  }
+}

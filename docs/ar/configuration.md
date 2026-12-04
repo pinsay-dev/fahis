@@ -1,0 +1,107 @@
+---
+topic: configuration
+title: التكوين
+---
+
+# التكوين
+
+ملف التكوين الافتراضي للمشروع هو `fahis.config.json`. تحميل التكوين صارم: تفشل الحقول غير المعروفة والمفاتيح المكررة أو المتشابهة في حالة الأحرف والتركيبات غير الصالحة برمز الخروج `2`.
+
+## الأولوية
+
+تُحسم الإعدادات بالترتيب التالي (من الأعلى إلى الأدنى):
+
+1. خيارات سطر الأوامر الصريحة.
+2. متغيرات البيئة المدعومة `FAHIS_*` (`FAHIS_HOME` و`FAHIS_CONFIG` و`FAHIS_LANG` و`FAHIS_LOG_LEVEL` و`FAHIS_NO_COLOR`).
+3. تكوين المشروع (`fahis.config.json`).
+4. تكوين المستخدم (`$FAHIS_HOME/config.json`، حيث الافتراضي لـ `FAHIS_HOME` هو `~/.fahis`).
+5. القيم الافتراضية المضمنة.
+
+## الاكتشاف
+
+يبحث فاحِص صعوداً من مجلد العمل الحالي حتى جذر المستودع أو جذر نظام الملفات عن `fahis.config.json`. تمرير `--config PATH` (أو ضبط `FAHIS_CONFIG`) يعطّل الاكتشاف التلقائي. وتُحلّ المسارات النسبية داخل ملف التكوين نسبةً إلى مجلد ذلك الملف.
+
+## مثال `fahis.config.json`
+
+```json
+{
+  "schemaVersion": 1,
+  "language": "ar",
+  "targets": {
+    "android-dev": {
+      "platform": "android",
+      "device": "emulator-5554",
+      "app": "dev.pinsay.fahis.demo"
+    },
+    "iphone-ci": {
+      "platform": "ios",
+      "worker": "mac-ci",
+      "device": "SIMULATOR-UUID",
+      "app": "dev.pinsay.fahis.demo"
+    }
+  },
+  "workers": {
+    "mac-ci": {
+      "url": "https://mac-ci.example:7443",
+      "caFile": ".fahis/certs/ca.pem",
+      "certFile": ".fahis/certs/client.pem",
+      "keyFile": ".fahis/certs/client-key.pem"
+    }
+  },
+  "timeouts": {
+    "actionMs": 10000,
+    "waitMs": 10000,
+    "testMs": 120000
+  },
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "privacy": {
+    "sensitiveIds": ["password", "national_id"],
+    "sensitiveLabels": [],
+    "screenshots": "off",
+    "video": false,
+    "retentionDays": 7
+  },
+  "artifactsDir": ".fahis/artifacts",
+  "baselinesDir": ".fahis/baselines",
+  "allowedApps": ["dev.pinsay.fahis.demo"],
+  "allowedSecretEnv": ["FAHIS_DEMO_PASSWORD"]
+}
+```
+
+ملاحظة: أهداف `ios` مخطط لها في المرحلة 4. وتُشرح إدخالات `workers` في القسم [العمّال](#العمّال).
+
+## العمّال
+
+يصف إدخال `workers` عاملاً بعيداً واحداً. ويشير إليه هدف عبر حقله `worker`. انظر [العمّال عن بُعد](workers.md).
+
+| المفتاح | القاعدة |
+|---|---|
+| `workers.NAME.url` | عنوان `https://` لمستمع `fahis worker serve` على العامل. |
+| `workers.NAME.caFile` | شهادة سلطة الشهادات بصيغة PEM التي توقّع شهادة خادم العامل. عند الحذف تُستخدم جذور النظام. |
+| `workers.NAME.certFile` | شهادة العميل بصيغة PEM. يقدّمها المتحكّم دائماً. |
+| `workers.NAME.keyFile` | المفتاح الخاص لـ `certFile` بصيغة PEM. يقدّمه المتحكّم دائماً. احتفظ به بصلاحية 600. |
+
+يعمل الهدف الذي يحمل الحقل `worker` على ذلك العامل. ويجب أن يكون `device` فيه جهازاً في سياسة العامل، وأن يكون `app` ضمن `allowedApps` لدى العامل. ويتحقق المتحكّم أيضاً من `allowedApps` و`allowedSecretEnv` الخاصة به ([العمّال عن بُعد](workers.md#3-ملف-السياسة)).
+
+## الموارد والاحتفاظ
+
+| المفتاح | الافتراضي | القاعدة |
+|---|---|---|
+| `resources.workers` | `auto` | `auto`، أو عدد صحيح من 1 إلى 64. ويتجاوزه العلَم `--workers`. |
+| `resources.reserveHostMiB` | `2048` | عدد صحيح، 0 أو أكثر. الذاكرة المحفوظة للمضيف. |
+| `resources.existingSessionMiB` | `256` | عدد صحيح، 0 أو أكثر. الذاكرة المحجوزة لوحدة واحدة على جهاز موجود. |
+| `resources.androidEmulatorMiB` | `2560` | عدد صحيح، 0 أو أكثر. لا يستخدمه `fahis run` في هذا الإصدار. |
+| `resources.appleSimulatorMiB` | `2048` | عدد صحيح، 0 أو أكثر. لا يستخدمه `fahis run` في هذا الإصدار. |
+| `privacy.retentionDays` | `7` | عدد صحيح من 1 إلى 365. العمر الذي تنتهي بعده صلاحية الملفات ([الخصوصية](privacy.md)). |
+
+تُشرح طريقة حساب الفتحات في [الجدولة والموارد](scheduling.md).
+
+## الأسرار
+
+لا توضع الأسرار كنص صريح في `fahis.config.json` أبداً. تُقرأ قيم الأسرار من متغيرات البيئة المدرجة صراحةً في `allowedSecretEnv`. راجع [الخصوصية والتنقيح](privacy.md) لتفاصيل التنقيح.

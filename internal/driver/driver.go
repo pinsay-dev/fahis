@@ -1,0 +1,108 @@
+// Package driver defines the platform driver contracts (SPEC §4.2) and capability types (SPEC §4.3).
+// Drivers return typed platform observations and operation results. They do not parse tests, normalize
+// Arabic, score repairs, compare images or render reports.
+package driver
+
+import (
+	"context"
+	"time"
+)
+
+// Driver automates one context on one device. A session serializes calls.
+type Driver interface {
+	Capabilities(context.Context) (Capabilities, error)
+	Observe(context.Context, ObserveOptions) (RawObservation, error)
+	Execute(context.Context, ResolvedAction) (ActionResult, error)
+	Screenshot(context.Context) (Image, error)
+	Close(context.Context) error
+}
+
+// DeviceManager discovers, leases, starts and stops devices.
+type DeviceManager interface {
+	Discover(context.Context) ([]Device, error)
+	Acquire(context.Context, Target) (Lease, error)
+	Start(context.Context, StartOptions) (Device, error)
+	Stop(context.Context, DeviceID) error
+}
+
+// AppManager manages an application on a device.
+type AppManager interface {
+	Install(context.Context, AppArtifact) error
+	Launch(context.Context, AppID) error
+	Terminate(context.Context, AppID) error
+	Reset(context.Context, AppID) error
+}
+
+// Platform is a target platform (schema enum).
+type Platform string
+
+// Platforms.
+const (
+	Android   Platform = "android"
+	AndroidTV Platform = "android-tv"
+	IOS       Platform = "ios"
+	TVOS      Platform = "tvos"
+	Tizen     Platform = "tizen"
+	WebOS     Platform = "webos"
+)
+
+// Valid reports whether p is a schema platform.
+func (p Platform) Valid() bool {
+	switch p {
+	case Android, AndroidTV, IOS, TVOS, Tizen, WebOS:
+		return true
+	}
+	return false
+}
+
+// DeviceID identifies a device (adb serial, simulator UDID, vendor device name).
+type DeviceID string
+
+// Device is a discovered device.
+type Device struct {
+	ID        DeviceID `json:"id"`
+	Platform  Platform `json:"platform"`
+	State     string   `json:"state"`               // platform state, e.g. "device", "unauthorized", "offline", "Booted"
+	Name      string   `json:"name,omitempty"`      // AVD or simulator name when known
+	Model     string   `json:"model,omitempty"`     // adb "model:"
+	Product   string   `json:"product,omitempty"`   // adb "product:"
+	Transport string   `json:"transport,omitempty"` // adb "transport_id:" or "usb:"
+	Virtual   bool     `json:"virtual"`
+	Worker    string   `json:"worker,omitempty"` // remote worker name, empty for local
+}
+
+// Target selects a device and an application for a session.
+type Target struct {
+	Name     string   // configuration target name
+	Platform Platform // required
+	Device   string   // exact device ID or virtual-device name
+	App      AppID
+	Start    bool // start the named virtual device if absent
+}
+
+// Lease is exclusive ownership of one device automation context.
+type Lease struct {
+	SessionID string
+	Device    Device
+	ExpiresAt time.Time
+}
+
+// StartOptions starts a virtual device.
+type StartOptions struct {
+	Name     string
+	Platform Platform
+	Headed   bool
+	Timeout  time.Duration
+}
+
+// AppID is an application identifier (Android package, Apple bundle ID, TV app ID).
+type AppID string
+
+// AppArtifact is an installable application whose identity was inspected before transfer.
+type AppArtifact struct {
+	Path string
+	ID   AppID
+}
+
+// ObserveOptions controls one observation. Reserved for later fields; the zero value observes the current context.
+type ObserveOptions struct{}

@@ -1,0 +1,94 @@
+package driver
+
+import "time"
+
+// ActionKind is a resolved, driver-level operation.
+type ActionKind string
+
+// Action kinds. Waits and assertions never reach a driver.
+const (
+	KindTap       ActionKind = "tap"
+	KindLongPress ActionKind = "long_press"
+	KindFill      ActionKind = "fill"
+	KindSwipe     ActionKind = "swipe"
+	KindPressKey  ActionKind = "press_key"
+	KindLaunch    ActionKind = "launch"
+	KindTerminate ActionKind = "terminate"
+)
+
+// ResolvedAction is an action whose subject was resolved against a fresh observation (SPEC §4.2, §8.3).
+type ResolvedAction struct {
+	Kind ActionKind
+
+	// Freshness evidence: the observation the subject was resolved in.
+	SnapshotID string
+	CapturedAt time.Time
+	AppID      string // expected foreground app
+	Context    string
+	Window     string
+
+	// Subject. Handle is preferred; Point is the coordinate fallback from fresh Bounds and is recorded.
+	Handle string
+	Bounds Bounds
+	Point  [2]int
+	// Locator is the subject's native identity evidence from the same observation. A driver may use it to
+	// look up a native handle when Handle is empty, and must accept a hit only when its bounds equal Bounds.
+	Locator Locator
+
+	// fill
+	Text      string `json:"-"` // never logged; may be a secret value
+	Secret    bool
+	Replace   bool
+	InputMode string // "auto", "set_text", "ime"
+
+	// long_press, swipe
+	DurationMs int
+	From, To   [2]int // swipe start and end in screenshot pixels
+
+	// press_key
+	Key    string // UP, DOWN, LEFT, RIGHT, SELECT, BACK, HOME
+	Repeat int
+
+	// launch, terminate
+	TargetApp AppID
+}
+
+// Locator is native identity evidence for a resolved subject, copied from the element's identity
+// (distiller.Identity). Empty fields are not used for lookup. Text is empty when the subject is sensitive.
+type Locator struct {
+	Class           string
+	ResourceID      string
+	AccessibilityID string
+	Text            string `json:"-"` // may be user content; never logged
+}
+
+// Outcome of a dispatched action.
+const (
+	OutcomeConfirmed = "confirmed"
+	OutcomeFailed    = "failed"
+	OutcomeUnknown   = "unknown"
+)
+
+// Verification of entered text.
+const (
+	VerificationVerified    = "verified"
+	VerificationUnavailable = "unavailable"
+	VerificationMismatch    = "mismatch"
+)
+
+// ActionResult reports what the driver did.
+type ActionResult struct {
+	Outcome         string // OutcomeConfirmed, OutcomeFailed, OutcomeUnknown
+	Verification    string // fill only
+	InputMode       string // fill only: the mode actually used
+	UsedCoordinates bool   // true when Point was used instead of Handle
+	DispatchedAt    time.Time
+	Duration        time.Duration
+}
+
+// Image is a PNG screenshot in screenshot pixels.
+type Image struct {
+	PNG    []byte
+	Width  int
+	Height int
+}

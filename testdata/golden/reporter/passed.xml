@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="fahis" tests="1" failures="0" errors="0" skipped="0" time="9.000">
+  <testsuite name="pixel" tests="1" failures="0" errors="0" skipped="0" time="1.500">
+    <testcase classname="tests.login" name="login" time="1.500">
+      <properties>
+        <property name="fahis.result" value="passed"></property>
+        <property name="fahis.attempts" value="1"></property>
+        <property name="fahis.requiredAssertionsExecuted" value="2"></property>
+      </properties>
+    </testcase>
+  </testsuite>
+</testsuites>

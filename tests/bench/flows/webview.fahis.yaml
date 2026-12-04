@@ -1,0 +1,77 @@
+schemaVersion: 1
+name: Bench WebView surface
+status: validated
+tags: [bench, arabic]
+platforms: [android]
+
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+
+requires: [tree, tap, fill, unicode_input]
+
+variables:
+  arabicText: "مُحَمَّد ٤٢ test"
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: clear_data
+  launch: true
+
+steps:
+  - id: main-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: open_web
+  - id: open-web
+    tap:
+      target:
+        selector:
+          accessibilityId: open_web
+  - id: web-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: web_input
+  - id: fill-arabic
+    fill:
+      target:
+        selector:
+          accessibilityId: web_input
+      text: "${arabicText}"
+      inputMode: auto
+      replace: true
+  - id: assert-arabic
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: web_echo
+        expected: "${arabicText}"
+  - id: back-main
+    press_dpad:
+      key: BACK
+  - id: main-again
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: open_web
+  - id: assert-main
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: open_web
+
+finally:
+  - id: stop-app
+    terminate:
+      appId: "$app"

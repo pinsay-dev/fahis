@@ -1,0 +1,32 @@
+# recorded: @webos-tools/cli 3.2.6 --ignore-scripts, 2026-12-03
+
+NAME
+	ares-inspect - Provide URL to use Remote Web Inspector or Node Inspector
+
+SYNOPSIS
+	ares-inspect [OPTION...] [-a, --app] <APP_ID>
+	ares-inspect [OPTION...] -s, --service <SERVICE_ID>
+
+OPTIONS
+	-o, --open                      	 Open url with a web browser    
+	-d, --device <DEVICE>           	 Specify DEVICE to use          
+	                                	 If not specified, set to default device
+	-D, --device-list               	 List the available DEVICEs     
+	-h, --help                      	 Display this help              
+	-V, --version                   	 Display version info           
+	-v                              	 Display this verbose log       
+
+
+DESCRIPTION
+	This command launches Web Inspector for APP_ID or Node's Inspector for SERVICE_ID.
+	                                
+	APP_ID is an app id described in appinfo.json.
+	SERVICE_ID is a service id described in services.json.
+
+EXAMPLES
+	# Display URL to use Web Inspector for debugging a web app
+	ares-inspect com.yourdomain.app -d DEVICE
+	                                
+	# Display URL or guide text to use Node's Inspector for debugging a JS service
+	ares-inspect -s com.yourdomain.app.service -d DEVICE
+

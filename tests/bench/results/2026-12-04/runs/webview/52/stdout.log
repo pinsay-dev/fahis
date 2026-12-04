@@ -1,0 +1,3 @@
+run <repo>/tests/bench/flows/webview.fahis.yaml on webview
+passed               <repo>/tests/bench/flows/webview.fahis.yaml [webview]
+1 tests: 1 passed, 0 failed, 0 flaky, 0 infrastructure_error, 0 skipped (<repo>/tests/bench/results/2026-12-04/runs/webview/52/run_20261203T214623Z_66b7bf69/run.json)

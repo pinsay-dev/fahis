@@ -1,0 +1,3 @@
+INFO    | Storing crashdata in: /tmp/android-user/emu-crash.db
+fahis-api-35
+Pixel_8_API_35

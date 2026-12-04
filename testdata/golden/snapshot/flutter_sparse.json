@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo.flutterapp",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_25e3d13e",
+      "role": "button",
+      "name": "Login",
+      "resourceId": "login-submit",
+      "accessibilityId": "login-submit",
+      "bounds": [
+        120,
+        1000,
+        960,
+        1140
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    }
+  ]
+}

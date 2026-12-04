@@ -1,0 +1,4 @@
+{"schemaVersion":1,"fetchedAt":"2026-12-03","source":"https://f-droid.org/repo/","apps":[
+  {"name":"markor","package":"net.gsantner.markor","versionName":"2026.10.0","versionCode":164,"file":"net.gsantner.markor_164.apk","sha256":"c29412e02d03e4f0511746a1bcef48c6b73fc1f70c1024fbf04903b0b3f4c485","license":"Apache-2.0","source":"https://github.com/gsantner/markor","author":"Gregor Santner"},
+  {"name":"catima","package":"me.hackerchick.catima","versionName":"2.46.1","versionCode":1010,"file":"me.hackerchick.catima_1010.apk","sha256":"51fc905c91fcd9ffa17ded84925355e9f2e79cf077f95890cb5055d5539ab3f5","license":"GPL-3.0-or-later","source":"https://github.com/CatimaLoyalty/Android","author":"Sylvia van Os"}
+]}

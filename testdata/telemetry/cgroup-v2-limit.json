@@ -1,0 +1,58 @@
+{
+  "name": "cgroup-v2-limit",
+  "goos": "linux",
+  "host": [
+    {
+      "ok": true,
+      "memTotalBytes": 34359738368,
+      "memAvailableBytes": 32212254720,
+      "logicalCpus": 8
+    }
+  ],
+  "cgroupFiles": {
+    "proc/self/cgroup": "0::/\n",
+    "sys/fs/cgroup/cgroup.controllers": "cpu memory\n",
+    "sys/fs/cgroup/memory.max": "3221225472\n",
+    "sys/fs/cgroup/memory.current": "1073741824\n",
+    "sys/fs/cgroup/cpu.max": "max 100000\n"
+  },
+  "resources": {
+    "workers": "auto",
+    "reserveHostMiB": 2048,
+    "androidEmulatorMiB": 2560,
+    "appleSimulatorMiB": 2048,
+    "existingSessionMiB": 256
+  },
+  "units": [
+    {
+      "unit": "a.fahis.yaml@t1",
+      "device": "emulator-5580",
+      "kind": "existing_device"
+    }
+  ],
+  "releases": [
+    "a.fahis.yaml@t1"
+  ],
+  "want": {
+    "known": true,
+    "memAvailableMiB": 2048,
+    "logicalCpus": 8,
+    "slots": 1,
+    "admissionOrder": [
+      "a.fahis.yaml@t1"
+    ],
+    "refused": [],
+    "actions": [
+      "plan",
+      "admitted",
+      "released"
+    ],
+    "sources": [
+      "gopsutil:mem",
+      "gopsutil:cpu",
+      "cgroup2:sys/fs/cgroup/memory.max",
+      "cgroup2:sys/fs/cgroup/memory.current",
+      "cgroup2:sys/fs/cgroup/cpu.max"
+    ]
+  }
+}

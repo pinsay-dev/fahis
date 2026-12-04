@@ -1,0 +1,263 @@
+{
+  "elements": [
+    {
+      "ref": "",
+      "key": "",
+      "role": "container",
+      "name": "DemoTVOS",
+      "bounds": [
+        0,
+        0,
+        3840,
+        2160
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "Fahis TV",
+      "text": "Fahis TV",
+      "resourceId": "home-title",
+      "accessibilityId": "home-title",
+      "bounds": [
+        320,
+        340,
+        816,
+        512
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "العربية",
+      "resourceId": "lang-toggle",
+      "accessibilityId": "lang-toggle",
+      "bounds": [
+        3240,
+        348,
+        3528,
+        504
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": true,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 1",
+      "resourceId": "card-1",
+      "accessibilityId": "card-1",
+      "bounds": [
+        320,
+        592,
+        1334,
+        892
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 2",
+      "resourceId": "card-2",
+      "accessibilityId": "card-2",
+      "bounds": [
+        1412,
+        592,
+        2428,
+        892
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 3",
+      "resourceId": "card-3",
+      "accessibilityId": "card-3",
+      "bounds": [
+        2506,
+        592,
+        3520,
+        892
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 4",
+      "resourceId": "card-4",
+      "accessibilityId": "card-4",
+      "bounds": [
+        320,
+        972,
+        1334,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 5",
+      "resourceId": "card-5",
+      "accessibilityId": "card-5",
+      "bounds": [
+        1412,
+        972,
+        2428,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "button",
+      "name": "Card 6",
+      "resourceId": "card-6",
+      "accessibilityId": "card-6",
+      "bounds": [
+        2506,
+        972,
+        3520,
+        1272
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "Selected: Card 2",
+      "text": "Selected: Card 2",
+      "resourceId": "selected-label",
+      "accessibilityId": "selected-label",
+      "bounds": [
+        1708,
+        1352,
+        2134,
+        1430
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "input",
+      "name": "Search",
+      "text": "Search",
+      "resourceId": "search-field",
+      "accessibilityId": "search-field",
+      "bounds": [
+        312,
+        1508,
+        3528,
+        1664
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": [
+        "fill"
+      ]
+    },
+    {
+      "ref": "",
+      "key": "",
+      "role": "text",
+      "name": "Back: 1",
+      "text": "Back: 1",
+      "resourceId": "back-count",
+      "accessibilityId": "back-count",
+      "bounds": [
+        1828,
+        1742,
+        2012,
+        1820
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "sensitive": false,
+      "actions": []
+    }
+  ],
+  "warnings": []
+}

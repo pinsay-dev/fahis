@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fahis WebView Fixture</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 16px;
+      margin: 0;
+    }
+    input, button {
+      font-size: 16px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    p {
+      font-size: 16px;
+      min-height: 24px;
+    }
+  </style>
+</head>
+<body>
+  <input id="web_input" type="text" aria-label="حقل الويب" placeholder="حقل الويب">
+  <p id="web_echo" aria-live="polite"></p>
+  <button id="web_button" type="button">إرسال</button>
+  <script>
+    (function () {
+      var input = document.getElementById("web_input");
+      var echo = document.getElementById("web_echo");
+      input.addEventListener("input", function () {
+        echo.textContent = input.value;
+      });
+    })();
+  </script>
+</body>
+</html>

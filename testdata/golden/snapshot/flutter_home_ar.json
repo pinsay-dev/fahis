@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "sess_golden",
+  "sequence": 1,
+  "capturedAt": "2026-12-03T00:00:00Z",
+  "platform": "android",
+  "appId": "dev.pinsay.fahis.demo",
+  "context": "native",
+  "viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "locale": "",
+  "layoutDirection": "unknown",
+  "warnings": [],
+  "snapshotId": "snap_0001",
+  "complete": true,
+  "nextCursor": null,
+  "elements": [
+    {
+      "ref": "snap_0001:1",
+      "key": "k_2331e6fa",
+      "role": "container",
+      "resourceId": "android:id/content",
+      "accessibilityId": "content",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:2",
+      "key": "k_b4c536de",
+      "role": "container",
+      "bounds": [
+        0,
+        0,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2331e6fa",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:3",
+      "key": "k_4778407a",
+      "role": "button",
+      "name": "EN",
+      "bounds": [
+        0,
+        74,
+        168,
+        200
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:4",
+      "key": "k_8d2eeff3",
+      "role": "container",
+      "name": "فاحص",
+      "resourceId": "home-title",
+      "accessibilityId": "home-title",
+      "bounds": [
+        899,
+        100,
+        1038,
+        173
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:5",
+      "key": "k_2793cfa1",
+      "role": "container",
+      "resourceId": "home-root",
+      "accessibilityId": "home-root",
+      "bounds": [
+        0,
+        210,
+        1080,
+        2400
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:6",
+      "key": "k_a0ff2771",
+      "role": "button",
+      "name": "تسجيل الدخول",
+      "bounds": [
+        42,
+        252,
+        1038,
+        378
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:7",
+      "key": "k_5c4bd7b9",
+      "role": "button",
+      "name": "القائمة الطويلة",
+      "bounds": [
+        42,
+        410,
+        1038,
+        536
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:8",
+      "key": "k_89b94246",
+      "role": "button",
+      "name": "الاستجابة المؤجلة",
+      "bounds": [
+        42,
+        567,
+        1038,
+        693
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:9",
+      "key": "k_76bbc2b1",
+      "role": "button",
+      "name": "النصوص والترميز",
+      "bounds": [
+        42,
+        725,
+        1038,
+        851
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:10",
+      "key": "k_ca42b5d8",
+      "role": "button",
+      "name": "البطاقات",
+      "bounds": [
+        42,
+        882,
+        1038,
+        1008
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    },
+    {
+      "ref": "snap_0001:11",
+      "key": "k_d1e390a2",
+      "role": "button",
+      "name": "الإعدادات",
+      "bounds": [
+        42,
+        1040,
+        1038,
+        1166
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": true,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_2793cfa1",
+      "actions": [
+        "tap"
+      ]
+    }
+  ]
+}

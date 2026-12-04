@@ -1,0 +1,3 @@
+{"seq":1,"at":"2026-12-03T10:00:00Z","kind":"session_start","outcome":"confirmed","durationMs":0,"platform":"android","appId":"dev.pinsay.fahis.demo","capabilities":["tree","tap","fill"]}
+{"seq":2,"at":"2026-12-03T10:00:01Z","kind":"action","op":"tap","action":{"op":"tap","target":{"selector":{"accessibilityId":"submit"}}},"subject":{"accessibilityId":"submit","role":"button","text":"Submit","name":"Submit","match":"exact","order":1,"bounds":[0.1,0.8,0.9,0.9],"uniqueBy":"accessibilityId"},"outcome":"uncertain","errorCode":"UNCERTAIN_OUTCOME","durationMs":400}
+{"seq":3,"at":"2026-12-03T10:00:02Z","kind":"assert","op":"assert","action":{"op":"assert","predicate":{"kind":"exists","selector":{"accessibilityId":"done"}}},"outcome":"confirmed","durationMs":20}

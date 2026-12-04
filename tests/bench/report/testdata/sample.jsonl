@@ -1,0 +1,12 @@
+{"kind": "env", "env": {"Host": "Darwin arm64", "GoVersion": "go version go1.27.4 darwin/arm64", "FahisVersion": "fahis 0.0.0-test", "Device": "sdk_gphone64_arm64", "AndroidRelease": "16", "UIA2Version": "10.6.6", "Apps": {"flutter": "1.0.0 (1)", "native": "1.0.0 (1)"}}}
+{"kind": "screen", "screen": {"App": "flutter", "Screen": "login", "Iteration": 1, "RawFile": "raw-flutter-login-1.xml", "RawBytes": 4000, "DistilledBytes": 800, "GetScreenMs": 50.0, "Elements": 12}}
+{"kind": "screen", "screen": {"App": "flutter", "Screen": "login", "Iteration": 2, "RawFile": "raw-flutter-login-2.xml", "RawBytes": 4200, "DistilledBytes": 840, "GetScreenMs": 60.0, "Elements": 12}}
+{"kind": "screen", "screen": {"App": "flutter", "Screen": "list", "Iteration": 1, "RawFile": "raw-flutter-list-1.xml", "RawBytes": 9000, "DistilledBytes": 1800, "GetScreenMs": 55.0, "Elements": 12}}
+{"kind": "screen", "screen": {"App": "flutter", "Screen": "list", "Iteration": 2, "RawFile": "raw-flutter-list-2.xml", "RawBytes": 9100, "DistilledBytes": 1820, "GetScreenMs": 65.0, "Elements": 12}}
+{"kind": "screen", "screen": {"App": "native", "Screen": "login", "Iteration": 1, "RawFile": "raw-native-login-1.xml", "RawBytes": 3000, "DistilledBytes": 600, "GetScreenMs": 50.0, "Elements": 12}}
+{"kind": "screen", "screen": {"App": "native", "Screen": "login", "Iteration": 2, "RawFile": "raw-native-login-2.xml", "RawBytes": 3100, "DistilledBytes": 620, "GetScreenMs": 60.0, "Elements": 12}}
+{"kind": "action", "action": {"App": "flutter", "Step": "list/0:tap", "Ms": 120, "OK": true, "ErrorCode": ""}}
+{"kind": "action", "action": {"App": "flutter", "Step": "list/1:wait", "Ms": 300, "OK": true, "ErrorCode": ""}}
+{"kind": "action", "action": {"App": "native", "Step": "login/0:tap", "Ms": 90, "OK": false, "ErrorCode": "ELEMENT_NOT_FOUND"}}
+{"kind": "process", "process": {"App": "flutter", "ColdStartMs": 2500, "FirstInstall": false, "RSSMedianMiB": 48.25, "RSSMaxMiB": 61.5}}
+{"kind": "process", "process": {"App": "native", "ColdStartMs": 9000, "FirstInstall": true, "RSSMedianMiB": 47, "RSSMaxMiB": 50}}

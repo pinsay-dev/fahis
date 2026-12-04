@@ -1,0 +1,73 @@
+{
+  "Platform": "android",
+  "AppID": "dev.pinsay.fahis.demo",
+  "Context": "native",
+  "Locale": "ar-SA",
+  "LayoutDirection": "rtl",
+  "Viewport": {
+    "width": 1080,
+    "height": 2400,
+    "unit": "px",
+    "rotation": 0,
+    "insets": [0, 72, 0, 96]
+  },
+  "Root": {
+    "Class": "android.widget.FrameLayout",
+    "Bounds": [0, 0, 1080, 2400],
+    "Enabled": true,
+    "Children": [
+      {
+        "Class": "android.widget.TextView",
+        "ResourceID": "dev.pinsay.fahis.demo:id/title",
+        "Text": "تسجيل الدخول",
+        "Bounds": [80, 160, 1000, 260],
+        "Enabled": true,
+        "Heading": true,
+        "LayoutDirection": "rtl"
+      },
+      {
+        "Class": "android.widget.LinearLayout",
+        "Bounds": [40, 300, 1040, 1200],
+        "Enabled": true,
+        "Children": [
+          {
+            "Class": "android.widget.EditText",
+            "ResourceID": "dev.pinsay.fahis.demo:id/username",
+            "Hint": "اسم المستخدم",
+            "Bounds": [80, 360, 1000, 480],
+            "Enabled": true,
+            "Focusable": true,
+            "Focused": true,
+            "Clickable": true,
+            "Editable": true,
+            "LayoutDirection": "rtl"
+          },
+          {
+            "Class": "android.widget.EditText",
+            "ResourceID": "dev.pinsay.fahis.demo:id/password",
+            "Hint": "كلمة المرور",
+            "Text": "secret",
+            "Bounds": [80, 520, 1000, 640],
+            "Enabled": true,
+            "Focusable": true,
+            "Focused": false,
+            "Clickable": true,
+            "Editable": true,
+            "Password": true,
+            "LayoutDirection": "rtl"
+          },
+          {
+            "Class": "android.widget.Button",
+            "ResourceID": "dev.pinsay.fahis.demo:id/login",
+            "Text": "دخول",
+            "Bounds": [80, 720, 1000, 840],
+            "Enabled": true,
+            "Focusable": true,
+            "Clickable": true,
+            "LayoutDirection": "rtl"
+          }
+        ]
+      }
+    ]
+  }
+}

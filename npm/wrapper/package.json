@@ -1,0 +1,20 @@
+{
+  "name": "@pinsay/fahis",
+  "version": "0.0.0",
+  "description": "Fahis (فاحص): Arabic-first, agent-native mobile and TV UI testing CLI",
+  "license": "Apache-2.0",
+  "repository": {"type": "git", "url": "git+https://github.com/pinsay-dev/fahis.git"},
+  "homepage": "https://github.com/pinsay-dev/fahis",
+  "bin": {"fahis": "bin/fahis.js"},
+  "files": ["bin/fahis.js", "LICENSE", "NOTICE", "README.md"],
+  "engines": {"node": ">=18"},
+  "publishConfig": {"access": "public"},
+  "optionalDependencies": {
+    "@pinsay/fahis-darwin-arm64": "0.0.0",
+    "@pinsay/fahis-darwin-x64": "0.0.0",
+    "@pinsay/fahis-linux-arm64": "0.0.0",
+    "@pinsay/fahis-linux-x64": "0.0.0",
+    "@pinsay/fahis-win32-arm64": "0.0.0",
+    "@pinsay/fahis-win32-x64": "0.0.0"
+  }
+}
