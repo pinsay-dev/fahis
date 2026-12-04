@@ -95,3 +95,25 @@ func TestRunUnavailableFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestRunVarFlag(t *testing.T) {
+	var v varFlag = map[string]string{}
+	for _, s := range []string{"a=1", "b=2", "a=3=4"} {
+		if err := v.Set(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(v) != 2 || v["a"] != "3=4" || v["b"] != "2" {
+		t.Fatalf("vars = %v", v)
+	}
+	for _, bad := range []string{"bad", "1x=2", "a-b=2", "=x"} {
+		if err := (&v).Set(bad); err == nil {
+			t.Errorf("%q must be rejected", bad)
+		}
+	}
+	isolateEnv(t)
+	var stdout, stderr bytes.Buffer
+	if code := Execute(context.Background(), []string{"run", "--var", "bad", "x.fahis.yaml"}, &stdout, &stderr); code != errcode.ExitInvalidInput {
+		t.Fatalf("exit = %d, want 2; %s %s", code, stdout.String(), stderr.String())
+	}
+}

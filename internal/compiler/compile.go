@@ -3,6 +3,7 @@ package compiler
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -53,6 +54,11 @@ type body struct {
 	TimeoutMs    *int              `json:"timeoutMs,omitempty"`
 	PollMs       *int              `json:"pollMs,omitempty"`
 	StableForMs  *int              `json:"stableForMs,omitempty"`
+	URL          string            `json:"url,omitempty"`
+	Chars        *int              `json:"chars,omitempty"`
+	Files        []string          `json:"files,omitempty"`
+	Permissions  map[string]string `json:"permissions,omitempty"`
+	ClearState   *bool             `json:"clearState,omitempty"`
 }
 
 type step struct {
@@ -210,6 +216,16 @@ func (c *compiler) build(e *Entry) (step, error) {
 		Replace: a.Replace, InputMode: a.InputMode, DurationMs: a.DurationMs, Distance: a.Distance,
 		Direction: a.Direction, ForwardSwipe: a.ForwardSwipe, Key: a.Key, Repeat: a.Repeat, AppID: a.AppID,
 		TimeoutMs: a.TimeoutMs, PollMs: a.PollMs, StableForMs: a.StableForMs,
+		URL: escapeVars(a.URL), Chars: a.Chars, Permissions: a.Permissions, ClearState: a.ClearState,
+	}
+	if a.Op == action.OpAddMedia {
+		// The files are host paths of the MCP session: keep only base names and ask for a copy next to the test.
+		names := make([]string, 0, len(a.Files))
+		for _, f := range a.Files {
+			names = append(names, escapeVars(filepath.Base(filepath.ToSlash(f))))
+		}
+		b.Files = names
+		c.forceDraft("add_media at seq %d: copy %s next to the test file", e.Seq, strings.Join(names, ", "))
 	}
 	if a.Predicate != nil {
 		p := escapePredicate(*a.Predicate)
@@ -294,7 +310,7 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("journal entry %d targets a ref but records no evidence", e.Seq))
 	}
 	profile := arabic.Profile("")
-	if ev.Match != "" && ev.Match != string(arabic.Exact) {
+	if ev.Match != "" && ev.Match != string(arabic.Default) {
 		profile = arabic.Profile(ev.Match)
 	}
 	var s selector.Selector

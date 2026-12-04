@@ -4,25 +4,30 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
-	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/safefs"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
 
 var stepIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 
-// ParseFile reads and parses a .fahis.yaml or .fahis.yml file, reading at most MaxBytes+1 bytes.
-func ParseFile(path string) (*Test, error) {
+// ParseFile reads and parses a .fahis.yaml or .fahis.yml file, reading at most MaxBytes+1 bytes. root is the
+// folder run_flow files must stay inside (the project's folder when the caller knows it); "" means the test
+// file's own folder.
+func ParseFile(path, root string) (*Test, error) {
 	if !strings.HasSuffix(path, ".fahis.yaml") && !strings.HasSuffix(path, ".fahis.yml") {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: test files must end in .fahis.yaml or .fahis.yml", filepath.Base(path)))
 	}
@@ -49,26 +54,38 @@ func ParseFile(path string) (*Test, error) {
 	if err != nil {
 		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read test file", path), err)
 	}
-	return Parse(data, path)
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot resolve the test file's folder", path), err)
+	}
+	rootDir := dir
+	if root != "" {
+		if rootDir, err = filepath.Abs(root); err != nil {
+			return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot resolve the project folder", root), err)
+		}
+	}
+	return parse(data, path, dir, rootDir)
 }
 
 // Parse strictly parses and statically validates one test file (SPEC §11.1-11.3). name is used in messages only.
 // A validated test that fails Validate is rejected; a draft with findings parses and Validate reports them.
-func Parse(data []byte, name string) (*Test, error) {
+// A test parsed from bytes has no folder, so it cannot use run_flow files.
+func Parse(data []byte, name string) (*Test, error) { return parse(data, name, "", "") }
+
+// parse is Parse for a test whose file lives in dir ("" when it has none: add_media files are then checked when
+// the test is expanded, which fails without a Dir) and whose flow files must stay inside rootDir.
+func parse(data []byte, name, dir, rootDir string) (*Test, error) {
 	js, root, err := yamlToJSON(data, name)
 	if err != nil {
 		return nil, err
 	}
 	var f fileV1
 	if err := strictjson.Decode(js, &f, strictjson.Options{MaxBytes: 4 << 20}); err != nil {
-		msg := errMessage(err)
-		var ee *errcode.Error
-		if errors.As(err, &ee) && ee.Cause != nil {
-			msg += ": " + ee.Cause.Error()
-		}
-		return nil, errcode.New(errcode.InvalidInput, name+": "+msg)
+		return nil, decodeError(name, err)
 	}
-	b := &builder{name: name, root: root}
+	ld := &loader{rootDir: rootDir, files: map[string]bool{}}
+	defer ld.close()
+	b := &builder{name: name, root: root, dir: dir, ld: ld}
 	if err := b.checkPresence(); err != nil {
 		return nil, err
 	}
@@ -88,19 +105,43 @@ func Parse(data []byte, name string) (*Test, error) {
 	return t, nil
 }
 
+func decodeError(name string, err error) error {
+	msg := errMessage(err)
+	var ee *errcode.Error
+	if errors.As(err, &ee) && ee.Cause != nil {
+		msg += ": " + ee.Cause.Error()
+	}
+	return errcode.New(errcode.InvalidInput, name+": "+msg)
+}
+
+// loader is the state shared by a test file and the flow files it calls.
+type loader struct {
+	rootDir string
+	fsroot  *safefs.Root
+	files   map[string]bool // distinct flow files, by path relative to rootDir
+	chain   []string        // the flow files being loaded, outermost first
+	count   int             // steps created so far, every list of every call site
+}
+
+func (l *loader) close() {
+	if l.fsroot != nil {
+		l.fsroot.Close()
+	}
+}
+
 type builder struct {
 	name string
 	root *yaml.Node
+	dir  string // the folder of this file; "" for a test parsed from bytes
+	ld   *loader
+	t    *Test
+	decl map[driver.Platform]bool
 }
 
-// stepNode finds the YAML node of steps[i] or finally[i], or nil.
-func (b *builder) stepNode(section string, i int) *yaml.Node {
-	for j := 0; j+1 < len(b.root.Content); j += 2 {
-		if b.root.Content[j].Value == section {
-			if seq := b.root.Content[j+1]; seq.Kind == yaml.SequenceNode && i < len(seq.Content) {
-				return seq.Content[i]
-			}
-		}
+// seqNode returns the i-th item of the sequence node seq, or nil.
+func seqNode(seq *yaml.Node, i int) *yaml.Node {
+	if seq != nil && seq.Kind == yaml.SequenceNode && i < len(seq.Content) {
+		return seq.Content[i]
 	}
 	return nil
 }
@@ -110,7 +151,11 @@ func (b *builder) fail(format string, args ...any) error {
 }
 
 func (b *builder) build(f *fileV1) (*Test, error) {
-	t := &Test{}
+	t := &Test{Dir: b.dir}
+	if b.dir != "" {
+		t.Root = b.ld.rootDir
+	}
+	b.t = t
 	if len(f.Steps)+len(f.Finally) > MaxSteps {
 		return nil, b.fail("more than %d steps in total", MaxSteps)
 	}
@@ -141,6 +186,7 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		return nil, b.fail("platforms is required and must not be empty")
 	}
 	declared := map[driver.Platform]bool{}
+	b.decl = declared
 	for _, s := range f.Platforms {
 		p := driver.Platform(s)
 		if !p.Valid() {
@@ -196,6 +242,25 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		}
 	}
 	t.Secrets = f.Secrets
+	seenCap := map[string]bool{}
+	for _, c := range f.Captures {
+		switch {
+		case !namePattern.MatchString(c):
+			return nil, b.fail("invalid capture name %q", c)
+		case seenCap[c]:
+			return nil, b.fail("duplicate capture name %q", c)
+		case c == "app":
+			return nil, b.fail("capture name \"app\" is reserved")
+		}
+		if _, ok := f.Variables[c]; ok {
+			return nil, b.fail("capture %q is also a variable", c)
+		}
+		if _, ok := f.Secrets[c]; ok {
+			return nil, b.fail("capture %q is also a secret", c)
+		}
+		seenCap[c] = true
+	}
+	t.Captures = f.Captures
 
 	if err := b.defaults(f, t); err != nil {
 		return nil, err
@@ -220,28 +285,25 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		return nil, b.fail("steps is required and must not be empty")
 	}
 	ids := map[string]bool{}
-	for i := range f.Steps {
-		s, err := b.step("steps", i, &f.Steps[i], t, declared, ids, false)
-		if err != nil {
-			return nil, err
-		}
-		t.Steps = append(t.Steps, s)
+	var err error
+	if t.Steps, err = b.steps(mapValue(b.root, "steps"), f.Steps, &listCtx{ids: ids}); err != nil {
+		return nil, err
 	}
-	for i := range f.Finally {
-		s, err := b.step("finally", i, &f.Finally[i], t, declared, ids, true)
-		if err != nil {
-			return nil, err
-		}
-		t.Finally = append(t.Finally, s)
+	if t.Finally, err = b.steps(mapValue(b.root, "finally"), f.Finally, &listCtx{ids: ids, cleanup: true}); err != nil {
+		return nil, err
 	}
 
-	stepIDs := map[string]bool{}
+	topLevel := map[string]Step{}
 	for _, s := range t.Steps {
-		stepIDs[s.ID] = true
+		topLevel[s.ID] = s
 	}
 	for id, fp := range f.Fingerprints {
-		if !stepIDs[id] {
+		st, ok := topLevel[id]
+		if !ok {
 			return nil, b.fail("fingerprints key %q is not a step id", id)
+		}
+		if st.Block != nil {
+			return nil, b.fail("fingerprints key %q names a %s block: fingerprints may only name top-level non-block steps", id, st.Block.Kind)
 		}
 		if err := checkFingerprint(fp); err != nil {
 			return nil, b.fail("fingerprint %q: %v", id, err)
@@ -252,16 +314,14 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 	// Every step must expand and normalize with the real values on every platform it runs on, so no expansion
 	// error can appear after a successful parse.
 	for _, p := range t.Platforms {
+		c := t.newCtx(p, b.dir == "")
 		for _, sec := range []struct {
 			name string
 			list []Step
 		}{{"steps", t.Steps}, {"finally", t.Finally}} {
 			for i, s := range sec.list {
-				if !s.appliesTo(p) {
-					continue
-				}
-				if _, err := t.expandStep(s, p); err != nil {
-					return nil, yamlError(b.name, b.stepNode(sec.name, i), "%s", errMessage(err))
+				if _, err := c.list([]Step{s}, nil); err != nil {
+					return nil, yamlError(b.name, seqNode(mapValue(b.root, sec.name), i), "%s", errMessage(err))
 				}
 			}
 		}
@@ -272,7 +332,6 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 func (b *builder) defaults(f *fileV1, t *Test) error {
 	t.Defaults = Defaults{
 		ActionTimeoutMs: DefaultActionTimeoutMs, WaitTimeoutMs: DefaultWaitTimeoutMs, PollMs: DefaultPollMs,
-		Match: arabic.Exact,
 	}
 	d := f.Defaults
 	if d == nil {
@@ -327,18 +386,43 @@ func checkFingerprint(fp Fingerprint) error {
 	return nil
 }
 
+// listCtx is the state of one step list: its sibling ids, whether it is cleanup, and how many blocks enclose it.
+type listCtx struct {
+	ids     map[string]bool
+	cleanup bool
+	depth   int
+}
+
+// steps converts a list of decoded steps; seq is its YAML sequence node (for positions).
+func (b *builder) steps(seq *yaml.Node, list []stepV1, lc *listCtx) ([]Step, error) {
+	var out []Step
+	for i := range list {
+		s, err := b.step(seqNode(seq, i), &list[i], lc)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+var flowSuffixes = []string{".fahis-flow.yaml", ".fahis-flow.yml"}
+
 // step converts one decoded step into a Step, enforcing the §11.1 and §11.3 step rules.
-func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[driver.Platform]bool, ids map[string]bool, cleanup bool) (Step, error) {
-	n := b.stepNode(section, i)
+func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
+	t := b.t
 	fail := func(format string, args ...any) error { return yamlError(b.name, n, format, args...) }
 
 	if !stepIDPattern.MatchString(s.ID) {
 		return Step{}, fail("step id %q is required and must match %s", s.ID, stepIDPattern)
 	}
-	if ids[s.ID] {
+	if lc.ids[s.ID] {
 		return Step{}, fail("duplicate step id %q", s.ID)
 	}
-	ids[s.ID] = true
+	lc.ids[s.ID] = true
+	if b.ld.count++; b.ld.count > MaxSteps {
+		return Step{}, fail("more than %d steps in total", MaxSteps)
+	}
 	out := Step{ID: s.ID, Description: s.Description, Optional: s.Optional}
 
 	if s.Platforms != nil {
@@ -349,7 +433,7 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 		seen := map[driver.Platform]bool{}
 		for _, ps := range s.Platforms {
 			p := driver.Platform(ps)
-			if !declared[p] {
+			if !b.decl[p] {
 				return Step{}, fail("step %q: platform %q is not declared by the test", s.ID, ps)
 			}
 			if seen[p] {
@@ -369,11 +453,70 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 			count++
 		}
 	}
+	kind := op
+	for _, k := range []struct {
+		name string
+		set  bool
+	}{{"run_flow", s.RunFlow != nil}, {"repeat", s.Repeat != nil}, {"copy_text", s.CopyText != nil}} {
+		if k.set {
+			kind = k.name
+			count++
+		}
+	}
 	if count != 1 {
 		return Step{}, fail("step %q must have exactly one action field (found %d)", s.ID, count)
 	}
-	if cleanup && op != action.OpTerminate && op != action.OpPressDPad {
-		return Step{}, fail("finally step %q: only terminate and press_dpad are allowed (got %s)", s.ID, op)
+	if lc.cleanup && kind != action.OpTerminate && kind != action.OpPressDPad {
+		return Step{}, fail("finally step %q: only terminate and press_dpad are allowed (got %s)", s.ID, kind)
+	}
+
+	if s.SkipIfAbsent {
+		ok := false
+		switch kind {
+		case action.OpTap, action.OpLongPress, action.OpFill, action.OpEraseText, action.OpWait, "copy_text":
+			ok = true
+		case action.OpSwipe:
+			ok = body.Target != nil
+		}
+		if !ok {
+			return Step{}, fail("step %q: skipIfAbsent is not allowed on %s (only tap, long_press, fill, erase_text, copy_text, wait, and swipe with a target)", s.ID, kind)
+		}
+		out.SkipIfAbsent = true
+	}
+	if s.AbsentTimeoutMs != nil {
+		switch {
+		case !s.SkipIfAbsent:
+			return Step{}, fail("step %q: absentTimeoutMs needs skipIfAbsent", s.ID)
+		case kind == action.OpWait:
+			return Step{}, fail("step %q: absentTimeoutMs is not allowed on wait (use its timeoutMs)", s.ID)
+		case *s.AbsentTimeoutMs < 0 || *s.AbsentTimeoutMs > action.MaxWaitTimeoutMs:
+			return Step{}, fail("step %q: absentTimeoutMs %d is outside 0..%d", s.ID, *s.AbsentTimeoutMs, action.MaxWaitTimeoutMs)
+		}
+		out.AbsentTimeoutMs = *s.AbsentTimeoutMs
+	}
+
+	switch kind {
+	case "run_flow":
+		blk, err := b.runFlow(n, s, lc)
+		if err != nil {
+			return Step{}, err
+		}
+		out.Block = blk
+		return out, nil
+	case "repeat":
+		blk, err := b.repeat(n, s, lc)
+		if err != nil {
+			return Step{}, err
+		}
+		out.Block = blk
+		return out, nil
+	case "copy_text":
+		ct, err := b.copyText(n, s)
+		if err != nil {
+			return Step{}, err
+		}
+		out.CopyText = ct
+		return out, nil
 	}
 
 	bn := b.bodyNode(n, op)
@@ -385,6 +528,7 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 		DurationMs: body.DurationMs, Distance: body.Distance, Direction: body.Direction,
 		ForwardSwipe: body.ForwardSwipe, Key: body.Key, Repeat: body.Repeat, AppID: body.AppID,
 		Predicate: body.Predicate, TimeoutMs: body.TimeoutMs, PollMs: body.PollMs, StableForMs: body.StableForMs,
+		URL: body.URL, Chars: body.Chars, Files: body.Files, Permissions: body.Permissions, ClearState: body.ClearState,
 	}
 	secretPresent := false
 	if bn != nil {
@@ -416,28 +560,265 @@ func (b *builder) step(section string, i int, s *stepV1, t *Test, declared map[d
 	if strings.Contains(a.AppID, appRef) && a.AppID != appRef {
 		return Step{}, fail("step %q: $app is only allowed as the whole appId", s.ID)
 	}
-	inheritMatch(&a, t.Defaults.Match)
+	if t.Defaults.Match != "" {
+		inheritMatch(&a, t.Defaults.Match)
+	}
 	out.Action = a
 	return out, nil
 }
 
-// inheritMatch applies defaults.match to every selector text/name and text predicate that omits its match.
-// a is freshly decoded and private.
-func inheritMatch(a *action.Action, m arabic.Profile) {
-	for _, sel := range selectorsOf(a) {
-		for _, at := range atomsOf(sel) {
-			if at.Text != nil && at.Text.Match == "" {
-				at.Text.Match = m
+// copyText converts a copy_text body.
+func (b *builder) copyText(n *yaml.Node, s *stepV1) (*CopyText, error) {
+	fail := func(format string, args ...any) error { return yamlError(b.name, n, format, args...) }
+	c := s.CopyText
+	cn := mapValue(n, "copy_text")
+	if tn := mapValue(cn, "target"); tn != nil && mapValue(tn, "ref") != nil {
+		return nil, yamlError(b.name, tn, "targets in test files use selectors only (ref is not allowed)")
+	}
+	if c.Target == nil || c.Target.Selector == nil {
+		return nil, fail("step %q: copy_text requires a target with a selector", s.ID)
+	}
+	if c.From != "text" && c.From != "name" {
+		return nil, fail("step %q: copy_text.from must be text or name (got %q)", s.ID, c.From)
+	}
+	if !slices.Contains(b.t.Captures, c.Into) {
+		return nil, fail("step %q: copy_text.into %q is not declared in captures", s.ID, c.Into)
+	}
+	ct := &CopyText{Target: *c.Target, From: c.From, Into: c.Into}
+	if b.t.Defaults.Match != "" {
+		a := action.Action{Target: &ct.Target}
+		a.InheritMatch(b.t.Defaults.Match)
+	}
+	return ct, nil
+}
+
+// repeat converts a repeat body.
+func (b *builder) repeat(n *yaml.Node, s *stepV1, lc *listCtx) (*Block, error) {
+	fail := func(format string, args ...any) error { return yamlError(b.name, n, format, args...) }
+	r := s.Repeat
+	if lc.depth+1 > MaxBlockDepth {
+		return nil, fail("step %q: blocks (run_flow and repeat) nest deeper than %d", s.ID, MaxBlockDepth)
+	}
+	if r.Times == nil || *r.Times < 1 || *r.Times > MaxRepeatTimes {
+		return nil, fail("step %q: repeat.times is required and must be 1..%d", s.ID, MaxRepeatTimes)
+	}
+	if len(r.Steps) == 0 {
+		return nil, fail("step %q: repeat.steps is required and must not be empty", s.ID)
+	}
+	blk := &Block{Kind: BlockRepeat, Times: *r.Times, While: r.While}
+	if r.While != nil && b.t.Defaults.Match != "" {
+		a := action.Action{Predicate: r.While}
+		a.InheritMatch(b.t.Defaults.Match)
+	}
+	kids, err := b.steps(mapValue(mapValue(n, "repeat"), "steps"), r.Steps, &listCtx{ids: map[string]bool{}, depth: lc.depth + 1})
+	if err != nil {
+		return nil, err
+	}
+	blk.Steps = kids
+	return blk, nil
+}
+
+// runFlow converts a run_flow body, loading its flow file when it has one.
+func (b *builder) runFlow(n *yaml.Node, s *stepV1, lc *listCtx) (*Block, error) {
+	fail := func(format string, args ...any) error { return yamlError(b.name, n, format, args...) }
+	rf := s.RunFlow
+	rn := mapValue(n, "run_flow")
+	if lc.depth+1 > MaxBlockDepth {
+		return nil, fail("step %q: blocks (run_flow and repeat) nest deeper than %d", s.ID, MaxBlockDepth)
+	}
+	hasFile, hasSteps := mapValue(rn, "file") != nil, mapValue(rn, "steps") != nil
+	if hasFile == hasSteps {
+		return nil, fail("step %q: run_flow needs exactly one of file or steps", s.ID)
+	}
+	if hasSteps && rf.Params != nil {
+		return nil, fail("step %q: run_flow.params is only allowed with file", s.ID)
+	}
+	blk := &Block{Kind: BlockRunFlow}
+	if w := rf.When; w != nil {
+		members := 0
+		cond := &Condition{}
+		if w.Visible != nil {
+			members++
+			cond.Visible = w.Visible
+		}
+		if w.Absent != nil {
+			members++
+			cond.Absent = w.Absent
+		}
+		if w.Platform != nil {
+			members++
+			if len(w.Platform) == 0 {
+				return nil, fail("step %q: when.platform must not be empty", s.ID)
 			}
-			if at.Name != nil && at.Name.Match == "" {
-				at.Name.Match = m
+			cond.platforms = []driver.Platform{}
+			for _, ps := range w.Platform {
+				p := driver.Platform(ps)
+				if !b.decl[p] {
+					return nil, fail("step %q: when.platform %q is not declared by the test", s.ID, ps)
+				}
+				if slices.Contains(cond.platforms, p) {
+					return nil, fail("step %q: duplicate when.platform %q", s.ID, ps)
+				}
+				cond.platforms = append(cond.platforms, p)
 			}
 		}
+		if members != 1 {
+			return nil, fail("step %q: when needs exactly one of visible, absent, platform (found %d)", s.ID, members)
+		}
+		if b.t.Defaults.Match != "" {
+			for _, sel := range []*selector.Selector{cond.Visible, cond.Absent} {
+				if sel != nil {
+					a := action.Action{Target: &action.Target{Selector: sel}}
+					a.InheritMatch(b.t.Defaults.Match)
+				}
+			}
+		}
+		blk.When = cond
 	}
-	if a.Predicate != nil && a.Predicate.Kind == assertion.KindText && a.Predicate.Match == "" {
-		a.Predicate.Match = m
+	if hasSteps {
+		if len(rf.Steps) == 0 {
+			return nil, fail("step %q: run_flow.steps must not be empty", s.ID)
+		}
+		kids, err := b.steps(mapValue(rn, "steps"), rf.Steps, &listCtx{ids: map[string]bool{}, depth: lc.depth + 1})
+		if err != nil {
+			return nil, err
+		}
+		blk.Steps = kids
+		return blk, nil
 	}
+	if err := b.loadFlow(n, s, blk, lc); err != nil {
+		return nil, err
+	}
+	return blk, nil
 }
+
+// loadFlow reads the flow file of a run_flow step through safefs and converts its steps into blk.
+func (b *builder) loadFlow(n *yaml.Node, s *stepV1, blk *Block, lc *listCtx) error {
+	fail := func(format string, args ...any) error { return yamlError(b.name, n, format, args...) }
+	ld := b.ld
+	rf := s.RunFlow
+	if rf.File == "" {
+		return fail("step %q: run_flow.file must not be empty", s.ID)
+	}
+	if b.dir == "" || ld.rootDir == "" {
+		return fail("step %q: run_flow.file needs a test file path", s.ID)
+	}
+	if filepath.IsAbs(rf.File) || strings.HasPrefix(rf.File, "/") || strings.HasPrefix(rf.File, "\\") || filepath.VolumeName(rf.File) != "" {
+		return fail("step %q: run_flow.file must be relative to the calling file", s.ID)
+	}
+	if !slices.ContainsFunc(flowSuffixes, func(x string) bool { return strings.HasSuffix(rf.File, x) }) {
+		return fail("step %q: run_flow.file must end in .fahis-flow.yaml or .fahis-flow.yml", s.ID)
+	}
+	full := filepath.Join(b.dir, filepath.FromSlash(rf.File))
+	rel, err := filepath.Rel(ld.rootDir, full)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fail("step %q: flow file %q is outside the project folder %s", s.ID, rf.File, ld.rootDir)
+	}
+	relSlash := filepath.ToSlash(rel)
+	if i := slices.Index(ld.chain, relSlash); i >= 0 {
+		return fail("step %q: run_flow cycle: %s", s.ID, strings.Join(append(slices.Clone(ld.chain[i:]), relSlash), " -> "))
+	}
+	if !ld.files[relSlash] {
+		if len(ld.files) >= MaxFlowFiles {
+			return fail("step %q: more than %d flow files", s.ID, MaxFlowFiles)
+		}
+		ld.files[relSlash] = true
+	}
+	data, err := ld.readFlow(rel)
+	if err != nil {
+		return fail("step %q: flow file %s: %s", s.ID, relSlash, errMessage(err))
+	}
+	js, froot, err := yamlToJSON(data, relSlash)
+	if err != nil {
+		return err
+	}
+	var ff flowFileV1
+	if err := strictjson.Decode(js, &ff, strictjson.Options{MaxBytes: 4 << 20}); err != nil {
+		return decodeError(relSlash, err)
+	}
+	fb := &builder{name: relSlash, root: froot, dir: filepath.Dir(full), ld: ld, t: b.t, decl: b.decl}
+	if err := fb.checkPresence(); err != nil {
+		return err
+	}
+	if ff.SchemaVersion == nil || *ff.SchemaVersion != 1 {
+		return fb.fail("schemaVersion is required and must be 1")
+	}
+	if ff.Kind != "flow" {
+		return fb.fail("kind is required and must be \"flow\"")
+	}
+	if ff.Name == nil || strings.TrimSpace(*ff.Name) == "" {
+		return fb.fail("name is required and must not be empty")
+	}
+	if len(ff.Steps) == 0 {
+		return fb.fail("steps is required and must not be empty")
+	}
+	for name := range ff.Params {
+		switch {
+		case !namePattern.MatchString(name):
+			return fb.fail("invalid param name %q", name)
+		case name == "app":
+			return fb.fail("param name \"app\" is reserved")
+		case slices.Contains(b.t.Captures, name):
+			return fail("step %q: flow param %q has the name of a capture", s.ID, name)
+		}
+		if _, ok := b.t.Variables[name]; ok {
+			return fail("step %q: flow param %q has the name of a variable", s.ID, name)
+		}
+	}
+	for name := range rf.Params {
+		if _, ok := ff.Params[name]; !ok {
+			return fail("step %q: flow %s has no param %q", s.ID, relSlash, name)
+		}
+	}
+	blk.params = map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(ff.Params)) {
+		if v, ok := rf.Params[name]; ok {
+			blk.params[name] = v
+		} else if d := ff.Params[name].Default; d != nil {
+			blk.params[name] = *d
+		} else {
+			return fail("step %q: flow %s needs param %q", s.ID, relSlash, name)
+		}
+	}
+	blk.FlowFile, blk.FlowName = relSlash, *ff.Name
+	ld.chain = append(ld.chain, relSlash)
+	defer func() { ld.chain = ld.chain[:len(ld.chain)-1] }()
+	kids, err := fb.steps(mapValue(froot, "steps"), ff.Steps, &listCtx{ids: map[string]bool{}, depth: lc.depth + 1})
+	if err != nil {
+		return err
+	}
+	blk.Steps = kids
+	return nil
+}
+
+// readFlow reads a flow file (rel to the root) through safefs: a symlink or ".." can never leave the root.
+func (l *loader) readFlow(rel string) ([]byte, error) {
+	if l.fsroot == nil {
+		r, err := safefs.OpenExisting(l.rootDir)
+		if err != nil {
+			return nil, errcode.Wrap(errcode.InvalidInput, "cannot open the project folder", err)
+		}
+		l.fsroot = r
+	}
+	f, err := l.fsroot.OpenFile(filepath.ToSlash(rel), os.O_RDONLY|openNonBlock, 0)
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, "cannot open (it must exist and stay inside the project folder)", err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errcode.New(errcode.InvalidInput, "is not a regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, MaxBytes+1))
+	if err != nil {
+		return nil, errcode.Wrap(errcode.InvalidInput, "cannot read", err)
+	}
+	return data, nil
+}
+
+// inheritMatch applies a profile to every omitted match of a (action.Action.InheritMatch). a is freshly decoded
+// and private.
+func inheritMatch(a *action.Action, m arabic.Profile) { a.InheritMatch(m) }
 
 // mapValue returns the value node of key in the mapping n, or nil when n is not a mapping or lacks the key.
 func mapValue(n *yaml.Node, key string) *yaml.Node {

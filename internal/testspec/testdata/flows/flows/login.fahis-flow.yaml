@@ -1,0 +1,11 @@
+schemaVersion: 1
+kind: flow
+name: Login
+params:
+  user: {}
+  pass: {default: "secret1"}
+steps:
+  - id: type-user
+    fill: {target: {selector: {resourceId: user-field}}, text: "${user}/${pass}"}
+  - id: submit
+    tap: {target: {selector: {resourceId: submit}}}

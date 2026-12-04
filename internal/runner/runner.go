@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/artifact"
 	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
@@ -45,8 +47,9 @@ type Options struct {
 	Retries       int           // default 0, max 5
 	AllowOptional bool
 	FailFast      bool
-	Tags          []string // OR; empty = all
-	Workers       string   // --workers or resources.workers; "" = auto
+	Tags          []string          // OR; empty = all
+	Vars          map[string]string // --var: overrides a declared variable of every test that declares it
+	Workers       string            // --workers or resources.workers; "" = auto
 	// Scheduler builds the scheduler for the units of a run; nil -> orchestrator.New with SystemTelemetry and Config.Resources.
 	Scheduler     func(ctx context.Context, units []orchestrator.Request) (*orchestrator.Scheduler, error)
 	Healing       string // "propose" (default when "") or "off": record the failure state of a locator failure
@@ -87,6 +90,12 @@ var opCapability = map[string]driver.CapabilityName{
 	action.OpPressDPad: driver.CapDPad,
 	action.OpWait:      driver.CapTree,
 	action.OpAssert:    driver.CapTree,
+
+	action.OpOpenLink:   driver.CapDeepLink,
+	action.OpPressKey:   driver.CapKeyPress,
+	action.OpEraseText:  driver.CapFill,
+	action.OpClearState: driver.CapAppReset,
+	action.OpAddMedia:   driver.CapMediaPush,
 }
 
 // capabilitiesOf returns the capabilities a step needs.
@@ -94,6 +103,14 @@ func capabilitiesOf(s testspec.Step) []driver.CapabilityName {
 	var out []driver.CapabilityName
 	if c, ok := opCapability[s.Action.Op]; ok {
 		out = append(out, c)
+	}
+	if s.Action.Op == action.OpLaunch {
+		if len(s.Action.Permissions) > 0 {
+			out = append(out, driver.CapPermissions)
+		}
+		if s.Action.ClearState != nil && *s.Action.ClearState {
+			out = append(out, driver.CapAppReset)
+		}
 	}
 	if p := s.Action.Predicate; p != nil && p.Kind == assertion.KindLayoutDirection {
 		out = append(out, driver.CapLayoutDirection)
@@ -143,7 +160,11 @@ func ExpandPaths(paths []string) ([]string, error) {
 	return out, nil
 }
 
+// isTestFile reports whether path is a test: *.fahis.yaml or *.fahis.yml, never a *.fahis-flow.yaml/.yml flow file.
 func isTestFile(path string) bool {
+	if strings.HasSuffix(path, ".fahis-flow.yaml") || strings.HasSuffix(path, ".fahis-flow.yml") {
+		return false
+	}
 	return strings.HasSuffix(path, ".fahis.yaml") || strings.HasSuffix(path, ".fahis.yml")
 }
 
@@ -194,7 +215,7 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		return nil, errcode.New(errcode.InvalidInput, "no test files")
 	}
 
-	tests, err := loadAll(files)
+	tests, err := loadAll(files, o.Config.MatchProfile(), o.Vars)
 	if err != nil {
 		return nil, err
 	}
@@ -304,17 +325,23 @@ func noTarget(lt loadedTest, targets []string) TestResult {
 	}
 }
 
-func loadAll(files []string) ([]loadedTest, error) {
+func loadAll(files []string, match arabic.Profile, vars map[string]string) ([]loadedTest, error) {
 	var bad []string
 	var out []loadedTest
 	for _, f := range files {
 		if strings.HasSuffix(f, ".ts") {
 			return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: run does not execute TypeScript; export YAML", f))
 		}
-		t, err := testspec.ParseFile(f)
+		t, err := testspec.ParseFile(f, "")
 		if err != nil {
 			bad = append(bad, fmt.Sprintf("%s (%s)", f, errMsg(err)))
 			continue
+		}
+		t.ApplyProjectMatch(match)
+		for _, st := range t.Steps {
+			if st.Block != nil || st.CopyText != nil || st.SkipIfAbsent {
+				return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: step %q: control flow needs T307", f, st.ID))
+			}
 		}
 		if t.Status != testspec.StatusValidated || len(t.Validate(true)) > 0 {
 			bad = append(bad, fmt.Sprintf("%s (not validated)", f))
@@ -331,7 +358,30 @@ func loadAll(files []string) ([]loadedTest, error) {
 	if len(bad) > 0 {
 		return nil, errcode.New(errcode.InvalidInput, "run needs validated test files; fix with `fahis validate`: "+strings.Join(bad, "; "))
 	}
+	if err := applyVars(out, vars); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// applyVars replaces, in every test that declares it, the value of each --var variable. A name that no loaded
+// test declares as a variable (a secret name does not count) fails the run before any device work.
+func applyVars(tests []loadedTest, vars map[string]string) error {
+	for _, name := range slices.Sorted(maps.Keys(vars)) {
+		used := false
+		for _, lt := range tests {
+			if _, ok := lt.test.Variables[name]; !ok {
+				continue
+			}
+			used = true
+			lt.test.Variables = maps.Clone(lt.test.Variables)
+			lt.test.Variables[name] = vars[name]
+		}
+		if !used {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("--var %s: no selected test declares it", name))
+		}
+	}
+	return nil
 }
 
 func readBounded(path string) ([]byte, error) {
@@ -984,7 +1034,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
-		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+		check, wsnap, err := assertion.Wait(ctx, e.sess.Observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
 		if check.Kind != "" {
 			c := check
 			sr.Check = &c
@@ -996,6 +1046,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			failStep(err, "")
 			if sr.ErrorCode == string(errcode.WaitTimeout) {
 				sr.Message += assertion.HintFor(check, wsnap)
+				if check.Detail != "" {
+					sr.Message += "\n" + check.Detail
+				}
 			}
 			return sr, false
 		}
@@ -1009,7 +1062,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		snap, err := e.sess.Observe(ctx)
 		var check assertion.Check
 		if err == nil {
-			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{})
+			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 		}
 		if err != nil {
 			if skipUnsupported(err) {
@@ -1024,6 +1077,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if !check.Satisfied {
 			sr.Status, sr.ErrorCode = StepFailed, string(errcode.AssertionFailed)
 			sr.Message = "assertion not satisfied: " + check.Reason + assertion.HintFor(check, snap)
+			if check.Detail != "" {
+				sr.Message += "\n" + check.Detail
+			}
 			return sr, counted
 		}
 		sr.Status = StepPassed
@@ -1046,6 +1102,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	res, _, err := e.sess.Do(ctx, s.Action, e.policy())
 	sr.Outcome = res.Outcome
+	sr.Warnings = res.Warnings
 	if err != nil {
 		if skipUnsupported(err) {
 			return sr, false

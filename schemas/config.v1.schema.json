@@ -54,6 +54,9 @@
         "type": "string",
         "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
       }
+    },
+    "textMatch": {
+      "enum": ["ar", "exact", "nfc", "ar-search", "ar-legacy"]
     }
   },
   "$defs": {

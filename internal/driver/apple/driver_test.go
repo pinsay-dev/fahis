@@ -175,11 +175,13 @@ func TestCapabilityTables(t *testing.T) {
 		driver.IOS: {driver.CapTree: S, driver.CapTap: S, driver.CapLongPress: S, driver.CapFill: S, driver.CapUnicodeInput: S,
 			driver.CapPhysicalSwipe: S, driver.CapScreenshot: S, driver.CapFocus: L, driver.CapAppInstall: S,
 			driver.CapAppReset: U, driver.CapDPad: U, driver.CapLogicalNavigation: U, driver.CapLayoutDirection: U,
-			driver.CapDOM: U, driver.CapVideo: S},
+			driver.CapDOM: U, driver.CapVideo: S,
+			driver.CapDeepLink: U, driver.CapKeyPress: S, driver.CapMediaPush: U, driver.CapPermissions: U},
 		driver.TVOS: {driver.CapTree: S, driver.CapDPad: S, driver.CapLogicalNavigation: S, driver.CapFocus: S,
 			driver.CapScreenshot: S, driver.CapFill: S, driver.CapUnicodeInput: L, driver.CapTap: U, driver.CapLongPress: U,
 			driver.CapPhysicalSwipe: U, driver.CapAppInstall: S, driver.CapAppReset: U, driver.CapLayoutDirection: U,
-			driver.CapDOM: U, driver.CapVideo: S},
+			driver.CapDOM: U, driver.CapVideo: S,
+			driver.CapDeepLink: U, driver.CapKeyPress: U, driver.CapMediaPush: U, driver.CapPermissions: U},
 	}
 	for p, rows := range want {
 		d, _, _ := newTestDriver(t, p, nil)
@@ -594,11 +596,11 @@ func TestPressKeys(t *testing.T) {
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: "HOME"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.last().Body; got != `{"name":"home"}` {
-		t.Fatalf("ios HOME body = %s", got)
+	if r := f.last(); r.Path != "/session/"+fakeSession+"/wda/homescreen" || r.Method != "POST" {
+		t.Fatalf("ios HOME request = %+v", r)
 	}
 	n := len(f.requests())
-	for _, key := range []string{"UP", "SELECT", "BACK", "ENTER", ""} {
+	for _, key := range []string{"UP", "SELECT", "BACK", "SEARCH", ""} {
 		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: key}); errcode.CodeOf(err) != errcode.UnsupportedCapability {
 			t.Errorf("ios %q: %v", key, err)
 		}

@@ -65,7 +65,7 @@ func TestFixtures(t *testing.T) {
 	for _, fx := range fixtures {
 		t.Run(fx.name, func(t *testing.T) {
 			path := filepath.Join(fixtureDir, fx.name+".fahis.yaml")
-			got, err := ParseFile(path)
+			got, err := ParseFile(path, "")
 			if fx.wantErr == "" {
 				if err != nil {
 					t.Fatalf("want ok, got %v", err)
@@ -257,31 +257,31 @@ func TestDepthLimit(t *testing.T) {
 
 func TestParseFileRules(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := ParseFile(filepath.Join(dir, "a.yaml")); err == nil || !strings.Contains(err.Error(), ".fahis.yaml") {
+	if _, err := ParseFile(filepath.Join(dir, "a.yaml"), ""); err == nil || !strings.Contains(err.Error(), ".fahis.yaml") {
 		t.Fatalf("extension: %v", err)
 	}
 	p := filepath.Join(dir, "a.fahis.yml")
 	if err := os.WriteFile(p, fixture(t, "valid_minimal"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(p); err != nil {
+	if _, err := ParseFile(p, ""); err != nil {
 		t.Fatal(err)
 	}
 	big := filepath.Join(dir, "big.fahis.yaml")
 	if err := os.WriteFile(big, []byte(strings.Repeat("#", MaxBytes+10)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(big); err == nil || !strings.Contains(err.Error(), "exceeds") {
+	if _, err := ParseFile(big, ""); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("oversize: %v", err)
 	}
-	if _, err := ParseFile(dir + "/dir.fahis.yaml"); err == nil {
+	if _, err := ParseFile(dir+"/dir.fahis.yaml", ""); err == nil {
 		t.Fatal("missing file")
 	}
 	bad := filepath.Join(dir, "bad.fahis.yaml")
 	if err := os.WriteFile(bad, []byte("name: \xff\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFile(bad); err == nil || !strings.Contains(err.Error(), "UTF-8") {
+	if _, err := ParseFile(bad, ""); err == nil || !strings.Contains(err.Error(), "UTF-8") {
 		t.Fatalf("utf8: %v", err)
 	}
 }
@@ -455,5 +455,65 @@ func TestMappingKeysMustBeStrings(t *testing.T) {
 	// not to hit the key-type rule.
 	if _, err := Parse([]byte(head+"variables: {\"1\": x}\n"+step), "t"); err != nil && strings.Contains(err.Error(), "mapping keys") {
 		t.Errorf("quoted key rejected as non-string: %v", err)
+	}
+}
+
+const projectMatchSrc = "schemaVersion: 1\nname: T\nstatus: draft\nplatforms: [android]\napp: {android: a.b}\nvariables: {item: x}\n%s" +
+	"steps:\n  - id: a\n    tap: {target: {selector: {text: {value: x}, within: {name: {contains: y}}}}}\n" +
+	"  - id: b\n    assert: {predicate: {kind: text, selector: {accessibilityId: x}, expected: y}}\n" +
+	"  - id: c\n    assert: {predicate: {kind: digits, expected: latin, selector: {accessibilityId: x}, except: [{value: z}]}}\n" +
+	"finally:\n  - id: f\n    terminate: {appId: \"$app\"}\n"
+
+func TestApplyProjectMatch(t *testing.T) {
+	for _, p := range []arabic.Profile{arabic.AR, arabic.Exact} {
+		tt, err := Parse([]byte(strings.Replace(projectMatchSrc, "%s", "", 1)), "t")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tt.Defaults.Match != "" || tt.Steps[0].Action.Target.Selector.Text.Match != "" {
+			t.Fatalf("Parse must leave match omitted: %q", tt.Defaults.Match)
+		}
+		tt.ApplyProjectMatch(p)
+		sel := tt.Steps[0].Action.Target.Selector
+		if tt.Defaults.Match != p || sel.Text.Match != p || sel.Within.Name.Match != p ||
+			tt.Steps[1].Action.Predicate.Match != p || tt.Steps[2].Action.Predicate.Except[0].Match != p {
+			t.Errorf("%s: profile not applied everywhere: %+v", p, tt.Steps)
+		}
+	}
+	tt, err := Parse([]byte(strings.Replace(projectMatchSrc, "%s", "defaults: {match: nfc}\n", 1)), "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt.ApplyProjectMatch(arabic.Exact)
+	if tt.Defaults.Match != arabic.NFC || tt.Steps[0].Action.Target.Selector.Text.Match != arabic.NFC {
+		t.Errorf("file default must win: %q", tt.Defaults.Match)
+	}
+}
+
+func TestExpandVariablesInIDsAndPatterns(t *testing.T) {
+	const head = "schemaVersion: 1\nname: T\nstatus: draft\nplatforms: [android]\napp: {android: a.b}\nvariables: {item: milk}\nsteps:\n"
+	tt, err := Parse([]byte(head+
+		"  - id: a\n    tap: {target: {selector: {resourceId: \"tile-${item}\", accessibilityId: \"acc-${item}\"}}}\n"+
+		"  - id: b\n    tap: {target: {selector: {resourceIdRegex: \"like-${item}|tile-${item}\", text: {contains: \"${item}!\"}}}}\n"+
+		"  - id: c\n    assert: {predicate: {kind: text, selector: {text: {regex: \"${item}.*\"}}, expected: y}}\n"), "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, _, err := tt.Expand(driver.Android)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, c := steps[0].Action.Target.Selector, steps[1].Action.Target.Selector, steps[2].Action.Predicate.Selector
+	if a.ResourceID != "tile-milk" || a.AccessibilityID != "acc-milk" || b.ResourceIDRegex != "like-milk|tile-milk" ||
+		b.Text.Contains != "milk!" || c.Text.Regex != "milk.*" {
+		t.Fatalf("not expanded: %+v %+v %+v", a, b, c)
+	}
+	if tt.Steps[0].Action.Target.Selector.ResourceID != "tile-${item}" || tt.Steps[1].Action.Target.Selector.Text.Contains != "${item}!" {
+		t.Fatal("Expand modified the IR")
+	}
+	// An undeclared variable in an id fails at Parse (which expands to check) and names the step.
+	_, err = Parse([]byte(head+"  - id: bad-step\n    tap: {target: {selector: {resourceId: \"tile-${x}\"}}}\n"), "t")
+	if err == nil || !strings.Contains(err.Error(), "bad-step") || !strings.Contains(err.Error(), "${x}") {
+		t.Fatalf("want an error naming the step and variable, got %v", err)
 	}
 }

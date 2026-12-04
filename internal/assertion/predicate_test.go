@@ -243,7 +243,7 @@ func TestNormalizeDefaultsAndPurity(t *testing.T) {
 		}
 		switch p.Kind {
 		case KindText:
-			if got.Match != "exact" || p.Match != "" {
+			if got.Match != "ar" || p.Match != "" {
 				t.Fatalf("match default: got %q input %q", got.Match, p.Match)
 			}
 		default:

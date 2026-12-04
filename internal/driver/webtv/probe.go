@@ -66,6 +66,10 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 		driver.CapVideo:             driver.Unsupported("not available on TV web"),
 		driver.CapAppInstall:        driver.Unsupported("app lifecycle belongs to the vendor CLI"),
 		driver.CapAppReset:          driver.Unsupported("app lifecycle belongs to the vendor CLI"),
+		driver.CapDeepLink:          driver.Unsupported("not available on TV web"),
+		driver.CapKeyPress:          driver.Unsupported("not available on TV web"),
+		driver.CapMediaPush:         driver.Unsupported("not available on TV web"),
+		driver.CapPermissions:       driver.Unsupported("not available on TV web"),
 	}
 	if runtime {
 		caps[driver.CapUnicodeInput] = driver.Limited("DOM value editing; no native keyboard-event fidelity")

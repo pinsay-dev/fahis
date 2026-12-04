@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
@@ -27,6 +29,12 @@ const (
 	OpTerminate = "terminate"
 	OpWait      = "wait"
 	OpAssert    = "assert"
+
+	OpOpenLink   = "open_link"
+	OpPressKey   = "press_key"
+	OpEraseText  = "erase_text"
+	OpClearState = "clear_state"
+	OpAddMedia   = "add_media"
 )
 
 // Default parameter values and bounds from SPEC §9.2 and §10.1.
@@ -48,6 +56,22 @@ const (
 
 	MaxFillBytes = 65536
 	MaxIDLength  = 256
+
+	MaxURLBytes   = 2048
+	MinEraseChars = 1
+	MaxEraseChars = 1000
+	MaxMediaFiles = 10
+	MaxMediaBytes = 50 << 20
+)
+
+// pressKeys is the key set of press_key; blockedLinkSchemes are refused by open_link; mediaExtensions are the
+// add_media file types (lower case); permissionNames and permissionValues are the launch permissions.
+var (
+	pressKeys          = []string{"enter", "back", "home", "backspace", "tab", "search"}
+	blockedLinkSchemes = []string{"file", "content", "javascript", "intent", "data"}
+	mediaExtensions    = []string{".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".mov"}
+	permissionNames    = []string{"location", "camera", "microphone", "photos", "notifications", "contacts", "calendar"}
+	permissionValues   = []string{"allow", "deny"}
 )
 
 // Input modes for fill (SPEC §9.2).
@@ -159,6 +183,12 @@ type Action struct {
 	PollMs       *int       `json:"pollMs,omitempty"`
 	StableForMs  *int       `json:"stableForMs,omitempty"`
 
+	URL         string            `json:"url,omitempty"`
+	Chars       *int              `json:"chars,omitempty"`
+	Files       []string          `json:"files,omitempty"`
+	Permissions map[string]string `json:"permissions,omitempty"`
+	ClearState  *bool             `json:"clearState,omitempty"`
+
 	present fieldMask // members supplied in JSON; never serialized
 }
 
@@ -168,7 +198,8 @@ var actionMembers = map[string]fieldMask{
 	"inputMode": fieldInputMode, "durationMs": fieldDurationMs, "distance": fieldDistance,
 	"direction": fieldDirection, "forwardSwipe": fieldForwardSwipe, "key": fieldKey, "repeat": fieldRepeat,
 	"appId": fieldAppID, "predicate": fieldPredicate, "timeoutMs": fieldTimeoutMs, "pollMs": fieldPollMs,
-	"stableForMs": fieldStableForMs,
+	"stableForMs": fieldStableForMs, "url": fieldURL, "chars": fieldChars, "files": fieldFiles,
+	"permissions": fieldPermissions, "clearState": fieldClearState,
 }
 
 // UnmarshalJSON decodes an action strictly: null members and unknown members are INVALID_INPUT, and the set of
@@ -371,11 +402,77 @@ func (a *Action) Normalize() error {
 		return nil
 
 	case OpLaunch, OpTerminate:
-		if err := a.rejectFields(fieldAppID); err != nil {
+		allowed := fieldAppID
+		if a.Op == OpLaunch {
+			allowed |= fieldClearState | fieldPermissions
+		}
+		if err := a.rejectFields(allowed); err != nil {
 			return err
 		}
 		if strings.TrimSpace(a.AppID) == "" {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s requires appId", a.Op))
+		}
+		if a.Op == OpLaunch {
+			return a.checkPermissions()
+		}
+		return nil
+
+	case OpOpenLink:
+		if err := a.rejectFields(fieldURL | fieldAppID); err != nil {
+			return err
+		}
+		if strings.TrimSpace(a.AppID) == "" {
+			return errcode.New(errcode.InvalidInput, "open_link requires appId")
+		}
+		return checkLinkURL(a.URL)
+
+	case OpPressKey:
+		if err := a.rejectFields(fieldKey | fieldRepeat); err != nil {
+			return err
+		}
+		if !slices.Contains(pressKeys, a.Key) {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("press_key key must be one of %s (got %q)", strings.Join(pressKeys, ", "), a.Key))
+		}
+		if a.Repeat == nil {
+			r := DefaultRepeat
+			a.Repeat = &r
+		} else if *a.Repeat < MinRepeat || *a.Repeat > MaxRepeat {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("press_key repeat must be between %d and %d", MinRepeat, MaxRepeat))
+		}
+		return nil
+
+	case OpEraseText:
+		if err := a.rejectFields(fieldTarget | fieldChars); err != nil {
+			return err
+		}
+		if err := a.Target.Validate(); err != nil {
+			return err
+		}
+		if a.Chars != nil && (*a.Chars < MinEraseChars || *a.Chars > MaxEraseChars) {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("erase_text chars must be between %d and %d", MinEraseChars, MaxEraseChars))
+		}
+		return nil
+
+	case OpClearState:
+		if err := a.rejectFields(fieldAppID); err != nil {
+			return err
+		}
+		if strings.TrimSpace(a.AppID) == "" {
+			return errcode.New(errcode.InvalidInput, "clear_state requires appId")
+		}
+		return nil
+
+	case OpAddMedia:
+		if err := a.rejectFields(fieldFiles); err != nil {
+			return err
+		}
+		if len(a.Files) < 1 || len(a.Files) > MaxMediaFiles {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("add_media files must have 1 to %d entries", MaxMediaFiles))
+		}
+		for _, f := range a.Files {
+			if strings.TrimSpace(f) == "" {
+				return errcode.New(errcode.InvalidInput, "add_media files must not contain an empty path")
+			}
 		}
 		return nil
 
@@ -403,6 +500,11 @@ const (
 	fieldTimeoutMs
 	fieldPollMs
 	fieldStableForMs
+	fieldURL
+	fieldChars
+	fieldFiles
+	fieldPermissions
+	fieldClearState
 )
 
 func (a *Action) rejectFields(allowed fieldMask) error {
@@ -427,6 +529,11 @@ func (a *Action) rejectFields(allowed fieldMask) error {
 		{fieldTimeoutMs, "timeoutMs", a.TimeoutMs != nil || a.present&actionMembers["timeoutMs"] != 0},
 		{fieldPollMs, "pollMs", a.PollMs != nil || a.present&actionMembers["pollMs"] != 0},
 		{fieldStableForMs, "stableForMs", a.StableForMs != nil || a.present&actionMembers["stableForMs"] != 0},
+		{fieldURL, "url", a.URL != "" || a.present&actionMembers["url"] != 0},
+		{fieldChars, "chars", a.Chars != nil || a.present&actionMembers["chars"] != 0},
+		{fieldFiles, "files", a.Files != nil || a.present&actionMembers["files"] != 0},
+		{fieldPermissions, "permissions", a.Permissions != nil || a.present&actionMembers["permissions"] != 0},
+		{fieldClearState, "clearState", a.ClearState != nil || a.present&actionMembers["clearState"] != 0},
 	}
 	for _, c := range checks {
 		if c.set && allowed&c.mask == 0 {
@@ -471,4 +578,53 @@ func (a *Action) checkWaitTiming() error {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("wait stableForMs %d exceeds timeoutMs %d", *a.StableForMs, timeout))
 	}
 	return nil
+}
+
+// checkLinkURL validates an open_link URL: at most MaxURLBytes, a scheme that is not blocked, no ASCII
+// whitespace or control characters.
+func checkLinkURL(raw string) error {
+	if raw == "" {
+		return errcode.New(errcode.InvalidInput, "open_link requires url")
+	}
+	if len(raw) > MaxURLBytes {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("open_link url exceeds %d bytes", MaxURLBytes))
+	}
+	for i := 0; i < len(raw); i++ {
+		if c := raw[i]; c <= ' ' || c == 0x7f {
+			return errcode.New(errcode.InvalidInput, "open_link url must not contain whitespace or control characters")
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return errcode.New(errcode.InvalidInput, "open_link url must be a valid URL with a scheme")
+	}
+	if slices.Contains(blockedLinkSchemes, strings.ToLower(u.Scheme)) {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("open_link scheme %q is not allowed", u.Scheme))
+	}
+	return nil
+}
+
+// checkPermissions validates launch's permissions: 1 to len(permissionNames) entries, names and values from the sets.
+func (a *Action) checkPermissions() error {
+	if a.Permissions == nil && a.present&fieldPermissions == 0 {
+		return nil
+	}
+	if len(a.Permissions) < 1 || len(a.Permissions) > len(permissionNames) {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permissions must have 1 to %d entries", len(permissionNames)))
+	}
+	for name, v := range a.Permissions {
+		if !slices.Contains(permissionNames, name) {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permission %q must be one of %s", name, strings.Join(permissionNames, ", ")))
+		}
+		if !slices.Contains(permissionValues, v) {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permission %s must be allow or deny (got %q)", name, v))
+		}
+	}
+	return nil
+}
+
+// HasMediaExtension reports whether name ends in an add_media extension (case-insensitive).
+func HasMediaExtension(name string) bool {
+	dot := strings.LastIndexByte(name, '.')
+	return dot >= 0 && slices.Contains(mediaExtensions, strings.ToLower(name[dot:]))
 }

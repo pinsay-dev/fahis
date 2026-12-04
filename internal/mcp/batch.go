@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
@@ -37,10 +38,24 @@ type batchData struct {
 func mutating(op string) bool {
 	switch op {
 	case action.OpTap, action.OpLongPress, action.OpFill, action.OpSwipe, action.OpNavigate,
-		action.OpPressDPad, action.OpLaunch, action.OpTerminate:
+		action.OpPressDPad, action.OpLaunch, action.OpTerminate, action.OpOpenLink, action.OpPressKey,
+		action.OpEraseText, action.OpClearState, action.OpAddMedia:
 		return true
 	}
 	return false
+}
+
+// mediaPaths confines add_media files to the project directory (where fahis.config.json is; the working directory
+// when there is none) and returns their absolute paths.
+func (s *Server) mediaPaths(files []string) ([]string, error) {
+	root := s.cfg.ProjectRoot
+	if root == "" {
+		var err error
+		if root, err = os.Getwd(); err != nil {
+			return nil, failure(errcode.DriverError, "the project root is unknown")
+		}
+	}
+	return action.ConfineMedia(root, files)
 }
 
 // batchFail is a batch failure before any action ran (index >= 0 names the offender) or after completed ones.
@@ -56,6 +71,7 @@ func batchFail(err error, snapshotID string, index, completed int, started bool)
 func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 	policy := s.actionPolicy()
 	for i := range in.Preconditions {
+		s.inheritMatch(&in.Preconditions[i])
 		p, err := in.Preconditions[i].Normalize()
 		if err != nil {
 			return i, err
@@ -65,6 +81,7 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 	mutated := false
 	for i := range in.Actions {
 		a := &in.Actions[i]
+		a.InheritMatch(s.cfg.Config.MatchProfile())
 		if err := a.Normalize(); err != nil {
 			return i, err
 		}
@@ -74,8 +91,13 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 		if a.Op == action.OpFill && a.SecretEnv != "" && !policy.AllowsSecretEnv(a.SecretEnv) {
 			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: secretEnv %q is not allowed by policy", i, a.SecretEnv))
 		}
-		if (a.Op == action.OpLaunch || a.Op == action.OpTerminate) && !policy.AllowsApp(a.AppID) {
+		if (a.Op == action.OpLaunch || a.Op == action.OpTerminate || a.Op == action.OpOpenLink || a.Op == action.OpClearState) && !policy.AllowsApp(a.AppID) {
 			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: appId %q is not allowed by policy", i, a.AppID))
+		}
+		if a.Op == action.OpAddMedia {
+			if _, err := s.mediaPaths(a.Files); err != nil {
+				return i, err
+			}
 		}
 		if mutated && a.Target != nil && a.Target.Ref != "" {
 			return i, failure(errcode.InvalidInput, fmt.Sprintf("action %d uses a ref after a mutation; use a selector", i))
@@ -111,7 +133,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 			return batchFail(err, "", -1, 0, false)
 		}
 		for i, p := range in.Preconditions {
-			check, err := assertion.Evaluate(p, snap, assertion.Options{})
+			check, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 			if err != nil {
 				return batchFail(err, snap.SnapshotID, i, 0, false)
 			}
@@ -188,7 +210,7 @@ func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*che
 		wo.StableFor = time.Duration(*a.StableForMs) * time.Millisecond
 	}
 	start := s.cfg.Now()
-	check, snap, err := assertion.Wait(ctx, sess.Observe, *a.Predicate, wo, assertion.Options{}, assertion.SystemClock)
+	check, snap, err := assertion.Wait(ctx, sess.Observe, *a.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	s.journalCheck(e, compiler.KindWait, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		return nil, snapID(snap), hintWaitErr(err, check, snap)
@@ -203,7 +225,7 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 		return nil, "", err
 	}
 	start := s.cfg.Now()
-	check, err := assertion.Evaluate(*a.Predicate, snap, assertion.Options{})
+	check, err := assertion.Evaluate(*a.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 	s.journalCheck(e, compiler.KindAssert, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		return nil, snap.SnapshotID, err
@@ -219,7 +241,15 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 // dispatch may have started.
 func (s *Server) batchDo(ctx context.Context, e *entry, a action.Action) (string, error) {
 	start := s.cfg.Now()
-	res, after, sub, err := e.sess.DoSubject(ctx, a, s.actionPolicy())
+	run := a // the journal keeps the files as given (relative); the driver gets absolute paths
+	if a.Op == action.OpAddMedia {
+		files, err := s.mediaPaths(a.Files)
+		if err != nil {
+			return "", err
+		}
+		run.Files = files
+	}
+	res, after, sub, err := e.sess.DoSubject(ctx, run, s.actionPolicy())
 	s.journalAction(e, a, s.cfg.Now().Sub(start), res, sub, after, err)
 	id := snapID(after)
 	if err != nil {

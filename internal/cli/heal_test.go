@@ -117,7 +117,7 @@ func TestHealProposeApplyFlow(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "patched login.fahis.yaml (steps: submit); applied repairs require a new run: fahis run login.fahis.yaml") {
 		t.Fatalf("apply exit=%d %s %s", code, out, se)
 	}
-	tt, err := testspec.ParseFile("login.fahis.yaml")
+	tt, err := testspec.ParseFile("login.fahis.yaml", "")
 	if err != nil {
 		t.Fatal(err)
 	}

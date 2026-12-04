@@ -45,6 +45,7 @@ type StepResult struct {
 	DurationMs int64            `json:"durationMs"`
 	Check      *assertion.Check `json:"check,omitempty"`
 	Cleanup    bool             `json:"cleanup,omitempty"`
+	Warnings   []string         `json:"warnings,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.

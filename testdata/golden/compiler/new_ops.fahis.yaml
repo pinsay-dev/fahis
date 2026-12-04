@@ -1,0 +1,45 @@
+schemaVersion: 1
+name: new_ops
+status: draft
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: step-001
+    launch:
+      appId: dev.pinsay.fahis.demo
+      permissions:
+        camera: allow
+        location: deny
+      clearState: true
+  - id: step-002
+    open_link:
+      appId: dev.pinsay.fahis.demo
+      url: "exp+demo://login?token=$${raw}&x=1"
+  - id: step-003
+    press_key:
+      key: backspace
+      repeat: 3
+  - id: step-004
+    erase_text:
+      target:
+        selector:
+          accessibilityId: user-name
+      chars: 5
+  - id: step-005
+    clear_state:
+      appId: dev.pinsay.fahis.demo
+  - id: step-006
+    add_media:
+      files: [a.png, b.mp4]
+fingerprints:
+  step-004:
+    accessibilityId: user-name
+    role: input
+    match: exact
+    ancestors: [login-form]
+    order: 2
+    bounds: [0.1, 0.2, 0.9, 0.25]

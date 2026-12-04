@@ -366,7 +366,7 @@ func TestArabicSearchMatch(t *testing.T) {
 
 	// Exact does not match
 	_, err := Resolve(Selector{
-		Atom: Atom{Text: &TextMatch{Value: "احمد"}},
+		Atom: Atom{Text: &TextMatch{Value: "احمد", Match: arabic.Exact}},
 	}, els)
 	if code := errcode.CodeOf(err); code != errcode.ElementNotFound {
 		t.Fatalf("exact Resolve code = %q, want %q", code, errcode.ElementNotFound)
@@ -496,5 +496,53 @@ func TestTruncatedElementMatchedByFullTextAndFullName(t *testing.T) {
 	}
 	if idx != 0 {
 		t.Fatalf("Resolve by FullName = %d, want 0", idx)
+	}
+}
+
+func TestResourceIDRegex(t *testing.T) {
+	els := []distiller.Element{
+		{ResourceID: "sign-in-apple", ParentIndex: -1},
+		{ResourceID: "weather-pill", ParentIndex: -1},
+		{ResourceID: "other", ParentIndex: -1},
+	}
+	sel := Selector{Atom: Atom{ResourceIDRegex: "sign-in-apple|weather-pill"}}
+	if got := Find(sel, els); !slices.Equal(got, []int{0, 1}) {
+		t.Fatalf("Find = %v", got)
+	}
+	if _, err := Resolve(sel, els); errcode.CodeOf(err) != errcode.AmbiguousSelector {
+		t.Fatalf("both present: %v", err)
+	}
+	if idx, err := Resolve(sel, els[1:]); err != nil || idx != 0 {
+		t.Fatalf("one present: %d %v", idx, err)
+	}
+	both := Selector{Atom: Atom{ResourceID: "a", ResourceIDRegex: "a"}}
+	if err := both.Validate(); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("resourceId + resourceIdRegex: %v", err)
+	}
+	bad := Selector{Atom: Atom{AccessibilityIDRegex: "("}}
+	if err := bad.Validate(); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("bad regex: %v", err)
+	}
+}
+
+func TestNearest(t *testing.T) {
+	els := []distiller.Element{
+		{Text: "تسجيل الدخول", ParentIndex: -1},
+		{Text: "الخطوة ١ من ٣", ParentIndex: -1},
+		{Text: "الخطوة ١ من ٣", Sensitive: true, ParentIndex: -1},
+	}
+	got := Nearest(Selector{Atom: Atom{Text: Equals("الخطوة 2 من 3", "")}}, els, 3)
+	if len(got) != 1 || got[0].Index != 1 || got[0].Field != "text" || got[0].Observed != "الخطوة ١ من ٣" || got[0].Explain == "" {
+		t.Fatalf("Nearest = %+v", got)
+	}
+	empty := []distiller.Element{{Text: "", ParentIndex: -1}, {Text: "\u0640 ", ParentIndex: -1}, {Text: "ok", ParentIndex: -1}}
+	if got := Nearest(Selector{Atom: Atom{Text: Equals("OK", "")}}, empty, 3); len(got) != 1 || got[0].Index != 2 {
+		t.Fatalf("Nearest empty = %+v", got)
+	}
+	if got := Nearest(Selector{Atom: Atom{Text: Equals("\u0640 ", "")}}, empty, 3); got != nil {
+		t.Fatalf("expected shorter than 2 runes returns nil: %+v", got)
+	}
+	if Nearest(Selector{Atom: Atom{Text: RegexText("x", "")}}, els, 3) != nil || Nearest(Selector{Atom: Atom{Role: "button"}}, els, 3) != nil {
+		t.Fatal("regex and text-less selectors return nil")
 	}
 }

@@ -17,7 +17,7 @@ func TestParseFileFIFODoesNotBlock(t *testing.T) {
 		t.Skip(err)
 	}
 	done := make(chan error, 1)
-	go func() { _, err := ParseFile(p); done <- err }()
+	go func() { _, err := ParseFile(p, ""); done <- err }()
 	select {
 	case err := <-done:
 		if errcode.CodeOf(err) != errcode.InvalidInput {

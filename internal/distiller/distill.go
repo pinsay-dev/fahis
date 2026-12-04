@@ -364,6 +364,7 @@ func buildElement(n *driver.RawNode, role Role, parentIdx, siblingIdx int, ances
 		Actions:         actions,
 		ParentIndex:     parentIdx,
 		Handle:          n.Handle,
+		Package:         n.Package,
 		Identity: Identity{
 			Class:           n.Class,
 			ResourceID:      n.ResourceID,

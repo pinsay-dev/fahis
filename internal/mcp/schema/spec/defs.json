@@ -2,12 +2,14 @@
   "$defs": {
     "Id": {"type":"string","minLength":1,"maxLength":256},
     "Platform": {"enum":["android","android-tv","ios","tvos","tizen","webos"]},
-    "Match": {"enum":["exact","nfc","ar-search","ar-legacy"]},
+    "Match": {"enum":["ar","exact","nfc","ar-search","ar-legacy"]},
     "TextMatch": {
       "type":"object","additionalProperties":false,
-      "required":["value"],
+      "oneOf":[{"required":["value"]},{"required":["contains"]},{"required":["regex"]}],
       "properties":{
         "value":{"type":"string","maxLength":65536},
+        "contains":{"type":"string","minLength":1},
+        "regex":{"type":"string","minLength":1,"maxLength":1024},
         "match":{"$ref":"#/$defs/Match"}
       }
     },
@@ -15,7 +17,9 @@
       "type":"object","additionalProperties":false,"minProperties":1,
       "properties":{
         "resourceId":{"type":"string","minLength":1},
+        "resourceIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "accessibilityId":{"type":"string","minLength":1},
+        "accessibilityIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
         "name":{"$ref":"#/$defs/TextMatch"}
@@ -24,12 +28,15 @@
     "Selector": {
       "type":"object","additionalProperties":false,
       "anyOf":[
-        {"required":["resourceId"]},{"required":["accessibilityId"]},
+        {"required":["resourceId"]},{"required":["resourceIdRegex"]},
+        {"required":["accessibilityId"]},{"required":["accessibilityIdRegex"]},
         {"required":["role"]},{"required":["text"]},{"required":["name"]}
       ],
       "properties":{
         "resourceId":{"type":"string","minLength":1},
+        "resourceIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "accessibilityId":{"type":"string","minLength":1},
+        "accessibilityIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
         "name":{"$ref":"#/$defs/TextMatch"},
@@ -58,24 +65,28 @@
     },
     "Predicate": {
       "type":"object","additionalProperties":false,
-      "required":["kind","selector"],
+      "required":["kind"],
       "properties":{
-        "kind":{"enum":["exists","absent","count","visible","enabled","focused","text","layout_direction","within_bounds","relation","no_overflow","no_bidi_controls","visual_match"]},
+        "kind":{"enum":["exists","absent","count","visible","enabled","focused","text","layout_direction","within_bounds","relation","no_overflow","no_bidi_controls","visual_match","digits"]},
         "selector":{"$ref":"#/$defs/Selector"},
         "expected":{"type":["string","integer"],"minimum":0},
+        "contains":{"type":"string","minLength":1},
+        "regex":{"type":"string","minLength":1,"maxLength":1024},
+        "negate":{"type":"boolean"},
         "match":{"$ref":"#/$defs/Match"},
         "other":{"$ref":"#/$defs/Selector"},
         "relation":{"enum":["left_of","right_of","above","below","aligned_start"]},
         "direction":{"enum":["ltr","rtl"]},
         "tolerancePx":{"type":"number","minimum":0,"maximum":100},
         "baseline":{"type":"string","minLength":1,"maxLength":256},
-        "maxDiffRatio":{"type":"number","minimum":0,"maximum":1}
+        "maxDiffRatio":{"type":"number","minimum":0,"maximum":1},
+        "except":{"type":"array","maxItems":20,"items":{"$ref":"#/$defs/TextMatch"}}
       }
     },
     "Action": {
       "type":"object","additionalProperties":false,"required":["op"],
       "properties":{
-        "op":{"enum":["tap","long_press","fill","swipe","navigate","press_dpad","launch","terminate","wait","assert"]},
+        "op":{"enum":["tap","long_press","fill","swipe","navigate","press_dpad","launch","terminate","wait","assert","open_link","press_key","erase_text","clear_state","add_media"]},
         "target":{"$ref":"#/$defs/Target"},
         "text":{"type":"string","maxLength":65536},
         "secretEnv":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},
@@ -85,13 +96,26 @@
         "distance":{"type":"number","minimum":0.1,"maximum":0.9},
         "direction":{"enum":["left","right","up","down","next","back"]},
         "forwardSwipe":{"enum":["left","right"]},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","enter","back","home","backspace","tab","search"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20},
         "appId":{"type":"string","minLength":1},
         "predicate":{"$ref":"#/$defs/Predicate"},
         "timeoutMs":{"type":"integer","minimum":0,"maximum":120000},
         "pollMs":{"type":"integer","minimum":50,"maximum":5000},
-        "stableForMs":{"type":"integer","minimum":0,"maximum":30000}
+        "stableForMs":{"type":"integer","minimum":0,"maximum":30000},
+        "url":{"type":"string","minLength":1,"maxLength":2048},
+        "chars":{"type":"integer","minimum":1,"maximum":1000},
+        "files":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"string","minLength":1}},
+        "permissions":{
+          "type":"object","additionalProperties":false,"minProperties":1,
+          "properties":{
+            "location":{"enum":["allow","deny"]},"camera":{"enum":["allow","deny"]},
+            "microphone":{"enum":["allow","deny"]},"photos":{"enum":["allow","deny"]},
+            "notifications":{"enum":["allow","deny"]},"contacts":{"enum":["allow","deny"]},
+            "calendar":{"enum":["allow","deny"]}
+          }
+        },
+        "clearState":{"type":"boolean"}
       }
     },
     "Bounds": {
@@ -232,7 +256,9 @@
         "passed":{"type":"boolean"},
         "kind":{"type":"string"},
         "message":{"type":"string"},
-        "observed":{"type":["string","number","boolean","null"]}
+        "observed":{"type":["string","number","boolean","null"]},
+        "match":{"type":"string"},
+        "detail":{"type":"string"}
       }
     },
     "Artifact": {
