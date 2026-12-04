@@ -585,7 +585,11 @@ func (r *runCtx) admit(ctx context.Context, lt loadedTest, targetName string, pl
 func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) TestResult {
 	r.logf("run %s on %s\n", tr.Path, tr.Target)
 	var final *attemptOut
-	for n := 1; n <= 1+r.o.Retries; n++ {
+	attempts := 1 + r.o.Retries
+	if t.Expect != nil {
+		attempts = 1 // an expected failure is never retried
+	}
+	for n := 1; n <= attempts; n++ {
 		out := r.attempt(ctx, t, tr.Target, tr.Platform, n)
 		tr.Attempts = append(tr.Attempts, out.Attempt)
 		tr.Artifacts = append(tr.Artifacts, out.artifacts...)
@@ -618,7 +622,20 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	default:
 		tr.Result = final.Result
 	}
-	tr.ExitCode = exitCodeOf(tr.Result, final.ErrorCode, final.cancelled)
+	code := final.ErrorCode
+	if t.Expect != nil {
+		last := &tr.Attempts[len(tr.Attempts)-1]
+		res, c, rec, extra := applyExpect(t.Expect, *last)
+		if extra != nil {
+			last.Steps = append(last.Steps, *extra)
+		}
+		last.Result, last.ErrorCode = res, c
+		tr.Result, code, tr.Expectation = res, c, &rec
+		if rec.Matched {
+			tr.HealState, tr.Repair = nil, nil // a failure the test expected needs no repair
+		}
+	}
+	tr.ExitCode = exitCodeOf(tr.Result, code, final.cancelled)
 	return tr
 }
 

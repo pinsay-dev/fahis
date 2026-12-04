@@ -80,6 +80,7 @@ type TestResult struct {
 	Device                     *Device         `json:"device,omitempty"`
 	Artifacts                  []Artifact      `json:"artifacts,omitempty"`
 	ExitCode                   int             `json:"exitCode"`
+	Expectation                *Expectation    `json:"expectation,omitempty"`
 	Repair                     *RepairRef      `json:"repair,omitempty"`
 	HealState                  *healer.State   `json:"-"` // written by the CLI to Repair.StateFile
 }

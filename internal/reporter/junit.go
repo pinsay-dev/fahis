@@ -154,6 +154,12 @@ func junitCaseOf(t Test) junitCase {
 	if t.CleanupError != "" {
 		props = append(props, junitProp{"fahis.cleanupError", t.CleanupError})
 	}
+	if x := t.Expectation; x != nil && x.Matched {
+		props = append(props,
+			junitProp{"fahis.expected.step", x.Step}, junitProp{"fahis.expected.errorCode", x.ErrorCode},
+			junitProp{"fahis.actual.step", x.ActualStep}, junitProp{"fahis.actual.errorCode", x.ActualCode},
+			junitProp{"fahis.actual.message", x.ActualMessage})
+	}
 	c.Properties = junitProps{Items: props}
 	code, msg := failingStep(t)
 	switch t.Result {

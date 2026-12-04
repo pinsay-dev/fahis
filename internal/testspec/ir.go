@@ -115,6 +115,23 @@ type Fingerprint struct {
 	Redacted        bool       `json:"redacted,omitempty"`
 }
 
+// Expectation declares a negative test (PLAN § F.1). Result is always "failed".
+type Expectation struct {
+	Result          string // "failed"
+	Step            string // "" = any step
+	ErrorCode       string // "" = any allowed code
+	MessageContains string // "" = any message
+}
+
+// ExpectableCodes are the error codes an `expect` block may name: the failures a test or its app causes.
+var ExpectableCodes = []string{
+	"ELEMENT_NOT_FOUND", "AMBIGUOUS_SELECTOR", "ASSERTION_FAILED", "WAIT_TIMEOUT",
+	"PRECONDITION_FAILED", "ACTION_TIMEOUT", "STALE_REFERENCE",
+}
+
+// MaxExpectMessageBytes bounds expect.messageContains.
+const MaxExpectMessageBytes = 1024
+
 // Test is the canonical form of a .fahis.yaml file.
 type Test struct {
 	SchemaVersion int
@@ -131,7 +148,8 @@ type Test struct {
 	Steps         []Step
 	Finally       []Step // only terminate and press_dpad
 	Fingerprints  map[string]Fingerprint
-	Captures      []string // declared runtime capture names
+	Captures      []string     // declared runtime capture names
+	Expect        *Expectation // a negative test (nil = a normal test)
 
 	// Dir is the folder of the test file (absolute), set by the loaders that read a test from a path; add_media
 	// files are relative to it. Empty for a test parsed from bytes.
@@ -165,6 +183,12 @@ type fileV1 struct {
 	Finally       []stepV1               `json:"finally"`
 	Fingerprints  map[string]Fingerprint `json:"fingerprints"`
 	Captures      []string               `json:"captures"`
+	Expect        *struct {
+		Result          string `json:"result"`
+		Step            string `json:"step"`
+		ErrorCode       string `json:"errorCode"`
+		MessageContains string `json:"messageContains"`
+	} `json:"expect"`
 }
 
 type defaultsV1 struct {

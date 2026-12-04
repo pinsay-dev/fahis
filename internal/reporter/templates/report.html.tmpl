@@ -24,7 +24,8 @@
 <main>
 {{range .Tests}}
 <section class="test">
-<h2><bdi>{{.T.Name}}</bdi> <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span></h2>
+<h2><bdi>{{.T.Name}}</bdi> <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span>{{if and .T.Expectation .T.Expectation.Matched}} <span class="badge badge-expected">{{t "expected_failure"}}</span>{{end}}</h2>{{if and .T.Expectation .T.Expectation.Matched}}
+<p class="note">{{t "failed_as_expected"}} <bdi>{{.T.Expectation.ActualStep}}</bdi>: <bdi>{{.T.Expectation.ActualCode}}</bdi> <bdi>{{.T.Expectation.ActualMessage}}</bdi></p>{{end}}
 <dl>
 <dt>{{t "path"}}</dt><dd><bdi>{{.T.Path}}</bdi></dd>
 <dt>{{t "target"}}</dt><dd><bdi>{{.T.Target}}</bdi></dd>

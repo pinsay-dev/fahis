@@ -158,7 +158,11 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 		if t.Target != "" {
 			target = " [" + t.Target + "]"
 		}
-		_, _ = fmt.Fprintf(a.stdout, "%-20s %s%s\n", t.Result, t.Path, target)
+		label := string(t.Result)
+		if x := t.Expectation; t.Result == runner.Passed && x != nil && x.Matched {
+			label += fmt.Sprintf(" (expected failure at %s: %s)", x.ActualStep, x.ActualCode)
+		}
+		_, _ = fmt.Fprintf(a.stdout, "%-20s %s%s\n", label, t.Path, target)
 		if t.Result == runner.Passed || t.Result == runner.Skipped || len(t.Attempts) == 0 {
 			continue
 		}
