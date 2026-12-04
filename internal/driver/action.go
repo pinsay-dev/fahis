@@ -63,8 +63,10 @@ type ResolvedAction struct {
 	// erase_text: characters to delete, 0 clears the whole field
 	Chars int
 
-	// add_media: absolute host paths
-	Files []string `json:"-"`
+	// add_media: Files are slash-separated names relative to MediaRoot (the absolute folder); the driver stages
+	// their bytes with action.StageMedia at upload time.
+	MediaRoot string   `json:"-"`
+	Files     []string `json:"-"`
 
 	// launch: permission name -> "allow" | "deny"; ClearState resets the app's data first
 	Permissions map[string]string

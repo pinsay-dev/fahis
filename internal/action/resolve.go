@@ -203,12 +203,16 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		return ra, nil
 
 	case OpAddMedia:
+		if !filepath.IsAbs(a.MediaRoot) {
+			return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be confined to a folder before dispatch")
+		}
 		for _, f := range a.Files {
-			if !filepath.IsAbs(f) {
-				return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be resolved to absolute paths before dispatch")
+			if filepath.IsAbs(f) {
+				return driver.ResolvedAction{}, errcode.New(errcode.InvalidInput, "add_media files must be relative names inside the folder")
 			}
 		}
 		ra.Kind = driver.KindAddMedia
+		ra.MediaRoot = a.MediaRoot
 		ra.Files = slices.Clone(a.Files)
 		return ra, nil
 

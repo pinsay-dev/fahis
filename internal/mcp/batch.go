@@ -46,13 +46,13 @@ func mutating(op string) bool {
 }
 
 // mediaPaths confines add_media files to the project directory (where fahis.config.json is; the working directory
-// when there is none) and returns their absolute paths.
-func (s *Server) mediaPaths(files []string) ([]string, error) {
+// when there is none) and returns that folder and the relative names.
+func (s *Server) mediaPaths(files []string) (string, []string, error) {
 	root := s.cfg.ProjectRoot
 	if root == "" {
 		var err error
 		if root, err = os.Getwd(); err != nil {
-			return nil, failure(errcode.DriverError, "the project root is unknown")
+			return "", nil, failure(errcode.DriverError, "the project root is unknown")
 		}
 	}
 	return action.ConfineMedia(root, files)
@@ -98,7 +98,7 @@ func (s *Server) validateBatch(in *batchInput) (index int, err error) {
 			return i, failure(errcode.PolicyDenied, fmt.Sprintf("action %d: appId %q is not allowed by policy", i, a.AppID))
 		}
 		if a.Op == action.OpAddMedia {
-			if _, err := s.mediaPaths(a.Files); err != nil {
+			if _, _, err := s.mediaPaths(a.Files); err != nil {
 				return i, err
 			}
 		}
@@ -244,13 +244,13 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 // dispatch may have started.
 func (s *Server) batchDo(ctx context.Context, e *entry, a action.Action) (string, error) {
 	start := s.cfg.Now()
-	run := a // the journal keeps the files as given (relative); the driver gets absolute paths
+	run := a // the journal keeps the files as given; the driver gets the confined folder and relative names
 	if a.Op == action.OpAddMedia {
-		files, err := s.mediaPaths(a.Files)
+		mediaRoot, files, err := s.mediaPaths(a.Files)
 		if err != nil {
 			return "", err
 		}
-		run.Files = files
+		run.MediaRoot, run.Files = mediaRoot, files
 	}
 	res, after, sub, err := e.sess.DoSubject(ctx, run, s.actionPolicy())
 	s.journalAction(e, a, s.cfg.Now().Sub(start), res, sub, after, err)

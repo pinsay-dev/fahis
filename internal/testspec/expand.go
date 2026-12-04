@@ -129,11 +129,11 @@ func (c *expCtx) step(s Step, params map[string]string) (Step, error) {
 		if err := a.Normalize(); err != nil {
 			return c.fail(s, err)
 		}
-		files, err := action.ConfineMedia(t.Dir, a.Files)
+		mediaRoot, files, err := action.ConfineMedia(t.Dir, a.Files)
 		if err != nil {
 			return c.fail(s, err)
 		}
-		a.Files = files
+		a.MediaRoot, a.Files = mediaRoot, files
 	}
 	if s.Secret != "" {
 		env, ok := t.Secrets[s.Secret]

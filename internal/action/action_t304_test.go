@@ -195,13 +195,16 @@ func TestResolveNewOps(t *testing.T) {
 		}
 	})
 	t.Run("add_media", func(t *testing.T) {
-		abs := filepath.Join(t.TempDir(), "a.png")
-		ra, err := res(Action{Op: OpAddMedia, Files: []string{abs}}, appPolicy)
-		if err != nil || ra.Kind != driver.KindAddMedia || len(ra.Files) != 1 || ra.Files[0] != abs {
+		root := t.TempDir()
+		ra, err := res(Action{Op: OpAddMedia, MediaRoot: root, Files: []string{"a.png"}}, appPolicy)
+		if err != nil || ra.Kind != driver.KindAddMedia || ra.MediaRoot != root || len(ra.Files) != 1 || ra.Files[0] != "a.png" {
 			t.Fatalf("%+v %v", ra, err)
 		}
 		if _, err := res(Action{Op: OpAddMedia, Files: []string{"a.png"}}, appPolicy); errcode.CodeOf(err) != errcode.InvalidInput {
-			t.Fatalf("relative path: %v", err)
+			t.Fatalf("no folder: %v", err)
+		}
+		if _, err := res(Action{Op: OpAddMedia, MediaRoot: root, Files: []string{filepath.Join(root, "a.png")}}, appPolicy); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Fatalf("absolute name: %v", err)
 		}
 	})
 	t.Run("policy", func(t *testing.T) {
@@ -250,16 +253,16 @@ func TestConfineMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := ConfineMedia(dir, []string{"a.png", "media/b.MP4"})
-	if err != nil || len(got) != 2 || got[0] != filepath.Join(dir, "a.png") || !filepath.IsAbs(got[1]) {
-		t.Fatalf("%v %v", got, err)
+	root, got, err := ConfineMedia(dir, []string{"a.png", "media/b.MP4"})
+	if err != nil || root != dir || len(got) != 2 || got[0] != "a.png" || got[1] != "media/b.MP4" {
+		t.Fatalf("%v %v %v", root, got, err)
 	}
 	for _, bad := range []string{"../x.jpg", filepath.Join(outside, "x.jpg"), "link/x.jpg", "missing.png", "a.exe", "d.png", "media/../../x.jpg"} {
-		if _, err := ConfineMedia(dir, []string{bad}); errcode.CodeOf(err) != errcode.InvalidInput {
+		if _, _, err := ConfineMedia(dir, []string{bad}); errcode.CodeOf(err) != errcode.InvalidInput {
 			t.Errorf("%q: %v, want INVALID_INPUT", bad, err)
 		}
 	}
-	if _, err := ConfineMedia("", []string{"a.png"}); errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "add_media needs a test file path") {
+	if _, _, err := ConfineMedia("", []string{"a.png"}); errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "add_media needs a test file path") {
 		t.Errorf("empty dir: %v", err)
 	}
 }
@@ -274,7 +277,7 @@ func TestConfineMediaSizeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	if _, err := ConfineMedia(dir, []string{"big.mp4"}); errcode.CodeOf(err) != errcode.InvalidInput {
+	if _, _, err := ConfineMedia(dir, []string{"big.mp4"}); errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Fatalf("got %v, want INVALID_INPUT", err)
 	}
 }

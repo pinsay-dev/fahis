@@ -197,6 +197,7 @@ type Action struct {
 	URL         string            `json:"url,omitempty"`
 	Chars       *int              `json:"chars,omitempty"`
 	Files       []string          `json:"files,omitempty"`
+	MediaRoot   string            `json:"-"` // add_media: absolute folder Files are relative to; set by ConfineMedia callers
 	Permissions map[string]string `json:"permissions,omitempty"`
 	ClearState  *bool             `json:"clearState,omitempty"`
 
