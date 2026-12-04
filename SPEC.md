@@ -854,7 +854,7 @@ All mutation app IDs must be allowed by policy.
 New actions and capabilities:
 
 - `open_link` needs `deep_link`; `press_key` needs `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
-- `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`. Android: `pm grant` / `pm revoke` of the mapped runtime permissions (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy` (notifications unsupported).
+- `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow`, `deny` or `unset` (back to never asked, so the app can ask again). Android: `pm grant` / `pm revoke` of the mapped runtime permissions, and for `unset` `pm revoke` then `pm clear-permission-flags <pkg> <perm> user-set user-fixed` (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy grant|revoke|reset` (notifications unsupported).
 - `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
 - `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
 - `erase_text` with `chars` taps the field, moves to the end, and deletes that many characters; without `chars` it clears the element.
@@ -1030,10 +1030,10 @@ The generated JSON files are committed and checked against this contract. Runtim
         "permissions":{
           "type":"object","additionalProperties":false,"minProperties":1,
           "properties":{
-            "location":{"enum":["allow","deny"]},"camera":{"enum":["allow","deny"]},
-            "microphone":{"enum":["allow","deny"]},"photos":{"enum":["allow","deny"]},
-            "notifications":{"enum":["allow","deny"]},"contacts":{"enum":["allow","deny"]},
-            "calendar":{"enum":["allow","deny"]}
+            "location":{"enum":["allow","deny","unset"]},"camera":{"enum":["allow","deny","unset"]},
+            "microphone":{"enum":["allow","deny","unset"]},"photos":{"enum":["allow","deny","unset"]},
+            "notifications":{"enum":["allow","deny","unset"]},"contacts":{"enum":["allow","deny","unset"]},
+            "calendar":{"enum":["allow","deny","unset"]}
           }
         },
         "clearState":{"type":"boolean"}

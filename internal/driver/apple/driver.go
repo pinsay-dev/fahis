@@ -719,7 +719,7 @@ var privacyServices = map[string]string{"location": "location", "camera": "camer
 	"photos": "photos", "contacts": "contacts", "calendar": "calendar"}
 
 // applyPermissions validates every permission first, so a refused one changes nothing, then runs simctl privacy
-// grant|revoke in sorted permission order.
+// grant|revoke|reset in sorted permission order.
 func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms map[string]string) error {
 	if err := d.require(driver.CapPermissions); err != nil {
 		return err
@@ -732,8 +732,8 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 		if _, ok := privacyServices[n]; !ok {
 			return errcode.New(errcode.InvalidInput, "permission name is not valid")
 		}
-		if v := perms[n]; v != "allow" && v != "deny" {
-			return errcode.New(errcode.InvalidInput, "permission value must be allow or deny")
+		if v := perms[n]; v != "allow" && v != "deny" && v != "unset" {
+			return errcode.New(errcode.InvalidInput, "permission value must be allow, deny or unset")
 		}
 	}
 	if err := checkBundleID(bundleID); err != nil {
@@ -742,8 +742,11 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 	dispatched := false
 	for _, n := range names {
 		action := "grant"
-		if perms[n] == "deny" {
+		switch perms[n] {
+		case "deny":
 			action = "revoke"
+		case "unset":
+			action = "reset"
 		}
 		err := d.opts.Apps.Sim.Privacy(ctx, d.opts.Apps.UDID, action, privacyServices[n], bundleID)
 		if err != nil {

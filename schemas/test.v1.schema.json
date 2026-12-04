@@ -1324,43 +1324,50 @@
                 "location": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "camera": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "microphone": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "photos": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "notifications": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "contacts": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "calendar": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 }
               }

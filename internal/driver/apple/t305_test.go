@@ -147,6 +147,43 @@ func TestLaunchPermissionsSortedGrantRevoke(t *testing.T) {
 	}
 }
 
+func TestLaunchPermissionsUnsetResets(t *testing.T) {
+	apps, r := newApps("x.y")
+	d, _, _ := newTestDriver(t, driver.IOS, apps)
+	_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindLaunch, Permissions: map[string]string{
+		"camera": "unset", "photos": "allow", "location": "deny"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := "dev.pinsay.fahis.demo"
+	want := []string{
+		"simctl privacy " + testUDID + " reset camera " + b,
+		"simctl privacy " + testUDID + " revoke location " + b,
+		"simctl privacy " + testUDID + " grant photos " + b,
+		"simctl launch " + testUDID + " " + b,
+	}
+	c := r.got()
+	if len(c) != len(want) {
+		t.Fatalf("calls = %+v", c)
+	}
+	for i, w := range want {
+		if joined(c[i]) != w {
+			t.Errorf("call %d = %q, want %q", i, joined(c[i]), w)
+		}
+	}
+}
+
+func TestPrivacyRefusesOtherActions(t *testing.T) {
+	apps, r := newApps("x.y")
+	err := apps.Sim.Privacy(t.Context(), testUDID, "delete", "camera", "dev.pinsay.fahis.demo")
+	if errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("delete: %v", err)
+	}
+	if c := r.got(); len(c) != 0 {
+		t.Fatalf("simctl ran: %+v", c)
+	}
+}
+
 func TestLaunchUnsupportedOptionsRunNothing(t *testing.T) {
 	apps, r := newApps("x.y")
 	d, _, _ := newTestDriver(t, driver.IOS, apps)

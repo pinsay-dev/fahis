@@ -68,7 +68,7 @@ type ResolvedAction struct {
 	MediaRoot string   `json:"-"`
 	Files     []string `json:"-"`
 
-	// launch: permission name -> "allow" | "deny"; ClearState resets the app's data first
+	// launch: permission name -> "allow" | "deny" | "unset"; ClearState resets the app's data first
 	Permissions map[string]string
 	ClearState  bool
 }

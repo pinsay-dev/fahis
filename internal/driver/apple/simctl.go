@@ -351,8 +351,11 @@ func (s Simctl) OpenURL(ctx context.Context, udid, url string) error {
 	return nil
 }
 
-// Privacy grants or revokes service for bundleID (simctl privacy); action is "grant" or "revoke".
+// Privacy grants, revokes or resets service for bundleID (simctl privacy); action is "grant", "revoke" or "reset".
 func (s Simctl) Privacy(ctx context.Context, udid, action, service, bundleID string) error {
+	if action != "grant" && action != "revoke" && action != "reset" {
+		return errcode.New(errcode.InvalidInput, "simctl privacy action must be grant, revoke or reset")
+	}
 	if err := checkBundleID(bundleID); err != nil {
 		return err
 	}
