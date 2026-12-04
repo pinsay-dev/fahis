@@ -133,3 +133,31 @@ func TestNoExpectLeavesResultUntouched(t *testing.T) {
 	}
 	// Step-level byte equality with the pre-change runner is TestNoBlockResultsMatchGolden (golden_t307_test.go).
 }
+
+const failInFlow = "  - id: login\n    run_flow:\n      steps:\n        - id: fill-user\n          assert:\n" +
+	"            predicate: {kind: text, selector: {accessibilityId: title}, expected: Nope, match: exact}\n" + assertTitle
+
+func TestExpectInsideRunFlow(t *testing.T) {
+	for _, step := range []string{"login/fill-user", "login"} {
+		tr := expectRun(t, okOptions(), "expect: {result: failed, step: "+step+"}\n", failInFlow)
+		if tr.Result != Passed || tr.Expectation == nil || !tr.Expectation.Matched || tr.Expectation.ActualStep != "login/fill-user" {
+			t.Fatalf("step %s: result=%s %+v", step, tr.Result, tr.Expectation)
+		}
+	}
+	tr := expectRun(t, okOptions(), "expect: {result: failed, step: check}\n", failInFlow)
+	if tr.Result != Failed {
+		t.Fatalf("a step off the chain matched: %s", tr.Result)
+	}
+}
+
+func TestExpectInsideRepeatPass(t *testing.T) {
+	x := &testspec.Expectation{Result: "failed", Step: "loop[2]/x"}
+	a := Attempt{Result: Failed, Steps: []StepResult{
+		{ID: "loop", Op: "repeat", Status: StepFailed, ErrorCode: "ASSERTION_FAILED", Message: "m"},
+		{ID: "loop[2]/x", Op: "assert", Status: StepFailed, ErrorCode: "ASSERTION_FAILED", Message: "m"},
+	}}
+	res, _, rec, extra := applyExpect(x, a)
+	if res != Passed || !rec.Matched || rec.ActualStep != "loop[2]/x" || extra != nil {
+		t.Fatalf("res=%s %+v", res, rec)
+	}
+}

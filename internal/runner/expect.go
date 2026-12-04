@@ -46,12 +46,20 @@ func cutRunes(s string, n int) string {
 // error code, the Expectation record, and an extra step to append (nil when none).
 func applyExpect(x *testspec.Expectation, a Attempt) (Result, string, Expectation, *StepResult) {
 	rec := Expectation{Result: x.Result, Step: x.Step, ErrorCode: x.ErrorCode, MessageContains: x.MessageContains}
+	// The actual failure is the leaf of the first failing chain: a block's result is recorded before its
+	// children's, so descend while a later failed step lies inside the current one (id/child or id[n]/child).
 	var actual *StepResult
+	var chain []string
 	for i := range a.Steps {
-		if a.Steps[i].Status == StepFailed && !a.Steps[i].Cleanup {
-			actual = &a.Steps[i]
-			break
+		st := &a.Steps[i]
+		if st.Status != StepFailed || st.Cleanup {
+			continue
 		}
+		if actual != nil && !strings.HasPrefix(st.ID, actual.ID+"/") && !strings.HasPrefix(st.ID, actual.ID+"[") {
+			continue
+		}
+		actual = st
+		chain = append(chain, st.ID)
 	}
 	if actual != nil {
 		rec.ActualStep, rec.ActualCode, rec.ActualMessage = actual.ID, actual.ErrorCode, actual.Message
@@ -69,7 +77,7 @@ func applyExpect(x *testspec.Expectation, a Attempt) (Result, string, Expectatio
 		}
 		norm := func(s string) string { return arabic.Normalize(arabic.Default, s) }
 		if !neverExpected[actual.ID] && slices.Contains(testspec.ExpectableCodes, actual.ErrorCode) &&
-			(x.Step == "" || actual.ID == x.Step) &&
+			(x.Step == "" || slices.Contains(chain, x.Step)) &&
 			(x.ErrorCode == "" || actual.ErrorCode == x.ErrorCode) &&
 			(x.MessageContains == "" || strings.Contains(norm(actual.Message), norm(x.MessageContains))) {
 			rec.Matched = true
