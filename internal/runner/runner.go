@@ -1018,8 +1018,9 @@ type executor struct {
 	artifacts []Artifact
 	// lastSnap is the last snapshot a successful Observe in actionable returned; heal is the failure state of the
 	// first locator failure of the attempt (never set in cleanup, never when healing is off).
-	lastSnap *snapshot.Snapshot
-	heal     *healer.State
+	lastSnap  *snapshot.Snapshot
+	heal      *healer.State
+	settledID string // SnapshotID of the last capture settle proved still (two equal consecutive digests); "" when none
 
 	appID string   // the attempt's app (Opened.AppID)
 	guard *fgGuard // foreground guard of the step being run
@@ -1343,6 +1344,10 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 				cx, cy := b.Center()
 				if coverOp == "" || action.CoveredBy(snap, idx, [2]int{cx, cy}) < 0 {
 					prev = &b
+					if e.settledID != "" && snap.SnapshotID == e.settledID {
+						e.lastSnap = snap
+						return nil // settle already saw this capture twice with every element's bounds equal
+					}
 					if wait := poll - time.Since(snap.CapturedAt); wait > 0 {
 						select {
 						case <-time.After(min(wait, time.Until(deadline))):

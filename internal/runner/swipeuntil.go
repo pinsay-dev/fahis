@@ -186,6 +186,7 @@ func digest(snap *snapshot.Snapshot) [sha256.Size]byte {
 // settle observes every swipeSettlePoll (without the platform's idle wait), starting from first (the post-swipe observation, if any), until two
 // consecutive digests are equal or swipeSettleTimeout has passed, and returns the last snapshot.
 func (e *executor) settle(ctx context.Context, sel selector.Selector, first *snapshot.Snapshot) (*snapshot.Snapshot, error) {
+	e.settledID = ""
 	deadline := time.Now().Add(swipeSettleTimeout)
 	prev := first
 	var err error
@@ -207,6 +208,7 @@ func (e *executor) settle(ctx context.Context, sel selector.Selector, first *sna
 		same := digest(cur) == digest(prev)
 		prev = cur
 		if same {
+			e.settledID = cur.SnapshotID
 			break
 		}
 	}
