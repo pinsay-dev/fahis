@@ -184,6 +184,41 @@
               "minLength": 1,
               "type": "string"
             },
+            "arguments": {
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "maxLength": 4096,
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "secretEnv": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "secretEnv"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxProperties": 32,
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$"
+              },
+              "type": "object"
+            },
             "clearState": {
               "type": "boolean"
             },

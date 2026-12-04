@@ -46,6 +46,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `runFlow: {when: {true: "${js}"}, …}` | no equivalent | No expressions. Use `visible`, `absent` or `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
 | `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. |
+| `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | Strings, integers and booleans; a secret is `{secret: name}`. Android: intent extras on the launcher activity; iOS simulators: launch arguments. The app is stopped first, as in Maestro. Fahis cannot name another activity. Not in `setup`: use `setup.launch: false` and a first `launch` step. |
 | `clearState` | `clear_state: {}` (or `appId`) | Android only. `setup.reset: clear_data` does the same before a test. |
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | Opens in `appId` (default `$app`). `file`, `content`, `javascript`, `intent` and `data` schemes are refused. |
@@ -191,7 +192,7 @@ The port of the four journeys marked each Maestro line `same`, `narrowed`, `not 
 - [x] **narrowed**, `when visible` / `when notVisible` branches of `runFlow` that were ported as the branch the run takes: `run_flow` with `when: {visible: …}` or `{absent: …}`, so the branch is chosen at run time.
 - [x] **narrowed**, `${ITEM_…}` and `${CITY_KEY}` in an ID (`tile-${ITEM}`, `like-${ITEM}`, `city-${CITY_KEY}`) ported as a visible name or a literal ID: `${name}` now works in `resourceId`, `accessibilityId`, the ID regexes, `contains` and `regex`.
 - [x] **narrowed**, scrolls that were not needed, branches that never ran, regex answers that dropped the text: covered by `swipe … until`, `run_flow when` and `text.regex`; a branch that never runs in a given build is simply skipped, with its reason in the results.
-- [x] **harness**, `clearState`, `stopApp`, `openLink`, `pressKey Home` / `Enter`, `launchApp` with `clearState` and permissions: `clear_state`, `terminate`, `open_link`, `press_key`, `launch` with `clearState` and `permissions`. (`addMedia`: `add_media`.)
+- [x] **harness**, `clearState`, `stopApp`, `openLink`, `pressKey Home` / `Enter`, `launchApp` with `clearState`, permissions and `arguments`: `clear_state`, `terminate`, `open_link`, `press_key`, `launch` with `clearState`, `permissions` and `arguments`. (`addMedia`: `add_media`.)
 - [x] **retry dropped**, `repeat while notVisible` around tab and tile taps (and the watch that "shows at once"): `repeat` with `while: {kind: absent, …}`.
 - [x] **fixed scroll**, `scrollUntilVisible` ported as three or four fixed swipes, because the plain swipes overshot or fell short: `swipe` with `until`, which stops when the element is visible or the list ends.
 - [x] **dropped**, `takeScreenshot`: no step; failure screenshots, `visual_match`, MCP `capture_screenshot` (see the table).

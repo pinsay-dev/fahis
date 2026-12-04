@@ -46,6 +46,7 @@ title: الانتقال من Maestro
 | `runFlow: {when: {true: "${js}"}, …}` | لا مقابل | لا تعابير. استخدم `visible` أو `absent` أو `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
 | `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | أذونات مسمّاة فقط (`location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`)؛ ولا يوجد `all`. و`clearState` لـ Android فقط. |
+| `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | نصوص وأعداد صحيحة وقيم منطقية؛ والسر هو `{secret: name}`. في Android: إضافات Intent على نشاط الإطلاق؛ وفي محاكيات iOS: وسائط تشغيل. يُوقَف التطبيق أولاً كما في Maestro. ولا يستطيع فاحِص تسمية نشاط آخر. وليست متاحة في `setup`: استخدم `setup.launch: false` وخطوة `launch` أولى. |
 | `clearState` | `clear_state: {}` (أو `appId`) | Android فقط. و`setup.reset: clear_data` يفعل الأمر نفسه قبل الاختبار. |
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | يفتح في `appId` (الافتراضي `$app`). والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. |
@@ -191,7 +192,7 @@ steps:
 - [x] **narrowed**، فروع `when visible` / `when notVisible` في `runFlow` التي نُقلت على أنها الفرع الذي يسلكه التشغيل: `run_flow` مع `when: {visible: …}` أو `{absent: …}`، فيُختار الفرع وقت التشغيل.
 - [x] **narrowed**، `${ITEM_…}` و`${CITY_KEY}` في معرّف (`tile-${ITEM}` و`like-${ITEM}` و`city-${CITY_KEY}`) نُقلت اسماً ظاهراً أو معرّفاً حرفياً: `${name}` يعمل الآن في `resourceId` و`accessibilityId` وتعابير المعرّفات النمطية و`contains` و`regex`.
 - [x] **narrowed**، تمريرات لم تكن لازمة وفروع لم تعمل وأجوبة نمطية أسقطت النص: تغطيها `swipe … until` و`run_flow when` و`text.regex`؛ والفرع الذي لا يعمل في بناء معين يُتخطّى ببساطة مع سببه في النتائج.
-- [x] **harness**، `clearState` و`stopApp` و`openLink` و`pressKey Home` / `Enter` و`launchApp` مع `clearState` والأذونات: `clear_state` و`terminate` و`open_link` و`press_key` و`launch` مع `clearState` و`permissions`. (`addMedia`: `add_media`.)
+- [x] **harness**، `clearState` و`stopApp` و`openLink` و`pressKey Home` / `Enter` و`launchApp` مع `clearState` والأذونات و`arguments`: `clear_state` و`terminate` و`open_link` و`press_key` و`launch` مع `clearState` و`permissions` و`arguments`. (`addMedia`: `add_media`.)
 - [x] **retry dropped**، `repeat while notVisible` حول نقرات التبويبات والبلاط (والساعة التي «تظهر فوراً»): `repeat` مع `while: {kind: absent, …}`.
 - [x] **fixed scroll**، `scrollUntilVisible` نُقل ثلاث سحبات ثابتة أو أربعاً لأن السحبات العادية تجاوزت أو قصّرت: `swipe` مع `until`، يتوقف حين يظهر العنصر أو تنتهي القائمة.
 - [x] **dropped**، `takeScreenshot`: لا خطوة؛ لقطات الفشل و`visual_match` و`capture_screenshot` في MCP (انظر الجدول).
