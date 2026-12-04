@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -306,9 +308,28 @@ func TestExecLaunchPermissions(t *testing.T) {
 
 func TestExecAddMedia(t *testing.T) {
 	d, r := newT304Driver(nil)
-	files := []string{"/work/a.png", "/work/it's.mp4"}
-	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindAddMedia, Files: files}); err != nil {
+	root := t.TempDir()
+	files := []string{"a.png", "it's.mp4"}
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(root, f), []byte("bytes-"+f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindAddMedia, MediaRoot: root, Files: files}); err != nil {
 		t.Fatal(err)
+	}
+	got := shellArgs(r.allCalls())
+	// adb gets a staged copy, never the original; the staged folder is gone once the action returns.
+	for _, c := range got {
+		if len(c) == 3 && c[0] == "push" {
+			if strings.HasPrefix(c[1], root) {
+				t.Errorf("push source %q is inside the original folder", c[1])
+			}
+			if _, err := os.Stat(c[1]); err == nil {
+				t.Errorf("staged file %q was not cleaned up", c[1])
+			}
+			c[1] = "/work/" + filepath.Base(c[1])
+		}
 	}
 	want := [][]string{
 		{"shell", "mkdir -p /sdcard/Pictures/Fahis"},
@@ -317,7 +338,7 @@ func TestExecAddMedia(t *testing.T) {
 		{"push", "/work/it's.mp4", "/sdcard/Pictures/Fahis/it's.mp4"},
 		{"shell", `am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Pictures/Fahis/it'\''s.mp4'`},
 	}
-	if got := shellArgs(r.allCalls()); !reflect.DeepEqual(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("calls =\n%q\nwant\n%q", got, want)
 	}
 }

@@ -102,7 +102,7 @@ func TestNewOpsParseAndExpand(t *testing.T) {
 		t.Errorf("erase_text without chars = %+v", a)
 	}
 	abs, _ := filepath.Abs(dir)
-	if a := by["media"]; len(a.Files) != 2 || a.Files[0] != filepath.Join(abs, "a.png") || a.Files[1] != filepath.Join(abs, "media", "b.mp4") {
+	if a := by["media"]; a.MediaRoot != abs || len(a.Files) != 2 || a.Files[0] != "a.png" || a.Files[1] != "media/b.mp4" {
 		t.Errorf("add_media = %+v", a)
 	}
 	if a := by["relaunch"]; !*a.ClearState || a.Permissions["location"] != "allow" || a.Permissions["notifications"] != "deny" {

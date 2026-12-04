@@ -46,8 +46,8 @@ func TestVariablesInURLAppIDFiles(t *testing.T) {
 	if a := steps[1].Action.AppID; a != "com.other.app" {
 		t.Errorf("appId = %q", a)
 	}
-	if f := steps[2].Action.Files; len(f) != 1 || !filepath.IsAbs(f[0]) || filepath.Base(f[0]) != "a.png" {
-		t.Errorf("files = %v", f)
+	if a := steps[2].Action; !filepath.IsAbs(a.MediaRoot) || len(a.Files) != 1 || filepath.IsAbs(a.Files[0]) || filepath.Base(a.Files[0]) != "a.png" {
+		t.Errorf("media root %q files = %v", a.MediaRoot, a.Files)
 	}
 }
 

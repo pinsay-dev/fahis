@@ -7,13 +7,13 @@ import (
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
 	"math"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -660,12 +660,12 @@ func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
 	if len(a.Files) == 0 || len(a.Files) > 10 {
 		return errcode.New(errcode.InvalidInput, "add_media needs 1 to 10 files")
 	}
-	for _, f := range a.Files {
-		if !filepath.IsAbs(f) || strings.ContainsRune(f, 0) {
-			return errcode.New(errcode.InvalidInput, "add_media files must be absolute paths")
-		}
+	staged, cleanup, err := action.StageMedia(ctx, a.MediaRoot, a.Files)
+	defer cleanup()
+	if err != nil {
+		return err
 	}
-	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, a.Files))
+	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, staged))
 }
 
 // eraseText clears the target field (Chars 0) or taps it and sends Chars backspaces in one keys request.

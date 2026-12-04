@@ -1,6 +1,8 @@
 package apple
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -184,16 +186,28 @@ func TestClearStateUnsupported(t *testing.T) {
 func TestAddMediaOneCall(t *testing.T) {
 	apps, r := newApps("x.y")
 	d, _, _ := newTestDriver(t, driver.IOS, apps)
-	files := []string{"/tmp/a b.png", "/tmp/c.mov"}
-	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindAddMedia, Files: files}); err != nil {
+	root := t.TempDir()
+	files := []string{"a b.png", "c.mov"}
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(root, f), []byte("bytes-"+f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindAddMedia, MediaRoot: root, Files: files}); err != nil {
 		t.Fatal(err)
 	}
 	c := r.got()
-	if len(c) != 1 || strings.Join(c[0].Args, "\x00") != strings.Join([]string{"simctl", "addmedia", testUDID, files[0], files[1]}, "\x00") {
+	if len(c) != 1 || len(c[0].Args) != 5 || strings.Join(c[0].Args[:3], "\x00") != strings.Join([]string{"simctl", "addmedia", testUDID}, "\x00") {
 		t.Fatalf("calls = %+v", c)
 	}
-	for _, bad := range [][]string{nil, {"rel.png"}} {
-		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindAddMedia, Files: bad}); errcode.CodeOf(err) != errcode.InvalidInput {
+	for i, f := range files {
+		got := c[0].Args[3+i]
+		if strings.HasPrefix(got, root) || filepath.Base(got) != f {
+			t.Errorf("simctl got %q, want a staged copy of %q", got, f)
+		}
+	}
+	for _, bad := range [][]string{nil, {"missing.png"}} {
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindAddMedia, MediaRoot: root, Files: bad}); errcode.CodeOf(err) != errcode.InvalidInput {
 			t.Errorf("files %v: %v", bad, err)
 		}
 	}
@@ -204,7 +218,7 @@ func TestPhysicalDeviceRefusesSimctlOps(t *testing.T) {
 	n := len(f.requests())
 	for _, a := range []driver.ResolvedAction{
 		{Kind: driver.KindOpenLink, URL: "https://example.com"},
-		{Kind: driver.KindAddMedia, Files: []string{"/tmp/a.png"}},
+		{Kind: driver.KindAddMedia, MediaRoot: "/tmp", Files: []string{"a.png"}},
 		{Kind: driver.KindClearState},
 		{Kind: driver.KindLaunch, ClearState: true},
 		{Kind: driver.KindLaunch, Permissions: map[string]string{"camera": "allow"}},
