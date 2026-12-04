@@ -6,6 +6,7 @@
 
 ### Fixed
 - On iOS, a session no longer fails to start when another WebDriverAgent (another tool, or another Fahis run) takes the same local port while Fahis starts its own (since 0.1.1). Fahis now claims WDA ports across its processes, sends nothing to a port until it has proven the listener belongs to the target simulator, and moves on to the next free port (up to 5 tries); otherwise it fails with `RESOURCE_LIMIT` and names the ports.
+- On iOS, `open_link` with a link scheme of the app under test no longer stops at the system prompt "Open in <app>?" on a new simulator (since 0.1.0): Fahis pre-approves that scheme for that app on the simulator first. Another app's scheme is never approved.
 
 ## 0.1.3 (2026-12-04)
 

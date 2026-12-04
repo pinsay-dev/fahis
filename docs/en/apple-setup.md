@@ -69,6 +69,10 @@ What differs from Android:
 - One WebDriverAgent per simulator is reused for the whole `fahis run` or MCP server process, and it is stopped when that process exits.
 - A WebDriverAgent left behind by a killed process is stopped by the next session on that simulator.
 
+## Deep links on a new simulator
+
+A new simulator asks "Open in <app>?" for a custom-scheme link opened with `simctl openurl`. Before `open_link`, Fahis pre-approves the scheme on the simulator when the app under test declares it in its `Info.plist` (`CFBundleURLTypes`), and only for that app. A scheme of another app is not approved: the prompt shows, and the observation names SpringBoard (refused by `allowedApps`). `http` and `https` are never approved. If the approval fails, the step passes with a warning.
+
 ## Apple agreements
 
 Fahis accepts no Apple agreement on your behalf: not the Xcode license and not the developer program agreements. If Xcode asks you to accept the license, do it yourself (`sudo xcodebuild -license`) before running Fahis. Simulator work needs no paid developer account.

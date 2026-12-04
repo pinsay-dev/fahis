@@ -29,6 +29,10 @@ Fahis installs the locked `appium-uiautomator2-server` and `androidTest` APKs in
 - Verify no conflicting older UIA2 package is installed with a different signing certificate; uninstall `io.appium.uiautomator2.server` and `io.appium.uiautomator2.server.test` and retry.
 - Confirm the cached APKs in `$FAHIS_HOME/cache/uia2/` match `drivers.lock.json` (run `fahis doctor --platform android`).
 
+## iOS edit menu does not open
+
+Use `long_press` on the field. A second `tap` opens the edit menu only when it lands on the caret, and Fahis taps the element's centre.
+
 ## Windows or Linux via Shared `adb` Server
 
 When running Fahis in a Linux container or Windows VM against an emulator on a macOS host:

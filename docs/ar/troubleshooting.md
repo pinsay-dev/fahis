@@ -29,6 +29,10 @@ title: استكشاف الأخطاء وإصلاحها
 - تأكد من عدم وجود حزمة UIA2 قديمة موقّعة بشهادة مختلفة؛ أزل تثبيت `io.appium.uiautomator2.server` و`io.appium.uiautomator2.server.test` ثم أعد المحاولة.
 - تحقق من مطابقة ملفات APK المخزّنة مؤقتاً في `$FAHIS_HOME/cache/uia2/` لملف `drivers.lock.json` (شغّل `fahis doctor --platform android`).
 
+## قائمة التحرير على iOS لا تُفتح
+
+استخدم `long_press` على الحقل. النقرة الثانية `tap` لا تفتح قائمة التحرير إلا إذا وقعت على المؤشر، وفاحِص ينقر مركز العنصر.
+
 ## التشغيل من Windows أو Linux عبر خادم `adb` مشترك
 
 عند تشغيل فاحِص داخل حاوية Linux أو آلة Windows افتراضية مقابل محاكٍ يعمل على مضيف macOS:

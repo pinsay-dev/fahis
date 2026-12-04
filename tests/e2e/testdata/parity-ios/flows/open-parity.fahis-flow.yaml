@@ -8,14 +8,6 @@ steps:
     open_link:
       url: "fahisdemo://parity?${query}"
 
-  - id: confirm-open-dialog
-    tap:
-      target:
-        selector:
-          name: {value: "Open"}
-    skipIfAbsent: true
-    absentTimeoutMs: 3000
-
   - id: parity-ready
     wait:
       predicate:
