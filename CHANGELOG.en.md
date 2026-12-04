@@ -12,6 +12,7 @@
 ### Fixed
 - A one-shot `assert` right after a plain swipe no longer reads a list in the middle of its fling when the list stops within 1.5 s (a list still moving after that is read as it is).
 - An action is no longer sent after two reads closer together than `pollMs` (possible when `actionTimeoutMs` is shorter than `pollMs`) or after a read that ended past `actionTimeoutMs`; it fails with `ACTION_TIMEOUT` instead.
+- On iOS, a session no longer fails to start when another WebDriverAgent (another tool, or another Fahis run) takes the same local port while Fahis starts its own (since 0.1.1). Fahis now claims WDA ports across its processes, sends nothing to a port until it has proven the listener belongs to the target simulator, and moves on to the next free port (up to 5 tries); otherwise it fails with `RESOURCE_LIMIT` and names the ports.
 
 ## 0.1.3 (2026-12-04)
 

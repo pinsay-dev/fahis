@@ -239,14 +239,15 @@ func (p *wdaPool) acquire(ctx context.Context, home, udid string, start wdaStart
 		}
 	}
 
-	// started writes the record as soon as the process exists; the record is not written again afterwards.
 	var (
 		recorded bool
 		nrec     wdaRecord
 		recErr   error
 	)
+	// started writes the record as soon as each process exists. When the opener retries on another port it runs
+	// again for the new group (the previous one was stopped), so the record always names the latest group.
 	started := func(pgid, port int, leaderStart string) {
-		if recorded || recErr != nil {
+		if recErr != nil || (recorded && nrec.PGID == pgid) {
 			return
 		}
 		nrec = wdaRecord{OwnerPID: os.Getpid(), PGID: pgid, Port: port, UDID: udid,
