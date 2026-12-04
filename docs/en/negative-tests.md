@@ -185,7 +185,7 @@ A failed test does not stop `fahis run`. Each test gets its own attempt and its 
 
 ## A Covered Target
 
-A tap or long press never passes on an element that something else covers. If another clickable element (a loading overlay, a snackbar, a dialog) is drawn over the target's tap point, Fahis keeps observing until `defaults.actionTimeoutMs`, so a cover that goes away is waited out; if it stays, the step fails `PRECONDITION_FAILED` ("target stayed covered by …") and nothing is dispatched. Maestro would tap the cover and pass. This check is Android only for now.
+A tap or long press never passes on an element that something else covers. If another clickable element (a loading overlay, a snackbar, a dialog) is drawn over the target's tap point, Fahis keeps observing until `defaults.actionTimeoutMs`, so a cover that goes away is waited out; if it stays, the step fails `PRECONDITION_FAILED` ("target stayed covered by …") and nothing is dispatched. Maestro would tap the cover and pass. A cover is any visible element that takes touches (clickable or long-clickable). This check is Android only for now: within the observed window it uses the view drawing order the device reports (Z included), not the accessibility order, and when the device does not report it, there is no refusal.
 
 ## Compared with Maestro
 

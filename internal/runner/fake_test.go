@@ -80,7 +80,7 @@ func (f *fakeDriver) Observe(context.Context, driver.ObserveOptions) (driver.Raw
 		}
 		kids = append(kids, &driver.RawNode{
 			Class: cls, Package: testApp, ResourceID: nd.id, Text: nd.text, AccessibilityLabel: nd.label, Bounds: nd.bounds,
-			Index: i, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
+			Index: i, DrawingOrder: i + 1, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
 		})
 	}
 	root := &driver.RawNode{Class: "android.widget.FrameLayout", Package: testApp, Enabled: true, Displayed: bptr(true),
