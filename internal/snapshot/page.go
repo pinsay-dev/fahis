@@ -245,6 +245,7 @@ func jsonSafeElement(e *distiller.Element) {
 // jsonSafeMetadata applies jsonSafe to every serialized string of m.
 func jsonSafeMetadata(m *Metadata) {
 	m.AppID, m.Locale, m.LayoutDirection = jsonSafe(m.AppID), jsonSafe(m.Locale), jsonSafe(m.LayoutDirection)
+	m.AppCrash = jsonSafe(m.AppCrash)
 	m.Viewport.Unit = jsonSafe(m.Viewport.Unit)
 	for i := range m.Warnings {
 		m.Warnings[i] = jsonSafe(m.Warnings[i])

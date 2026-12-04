@@ -657,6 +657,8 @@ Bounds are `[left, top, right, bottom]` in screenshot pixels, with exclusive rig
 
 Snapshot dimensions refer to the screenshot coordinate space. Driver actions convert back to platform coordinates.
 
+`appCrash` (optional string, at most 512 bytes) is set by Android when the app under test's process ended or was replaced since the driver last saw it; it holds the process ids and the exception class only, never the exception message. It is not part of the snapshot id.
+
 Unknown direction is `unknown`. Unsupported optional metadata is omitted. Unknown booleans are omitted except mandatory fields established by adapter policy.
 
 Roles use:
@@ -1108,7 +1110,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Snapshot": {
@@ -1141,7 +1144,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Diff": {
@@ -1609,7 +1613,7 @@ Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as te
 
 `actionTimeoutMs`, `waitTimeoutMs`, `pollMs`, `match`, `foregroundGuardMs`.
 
-`foregroundGuardMs` is 0 (off) or 1000–60000, default 3000: when the front application of an observation is known and is neither the application under test nor in `allowedApps`, a step that stays in that state for that long fails with `PRECONDITION_FAILED` ("the app under test is not in front for N s …"). A satisfied predicate wins. It applies in every observe loop of the runner (waits, actionability checks, swipe until).
+`foregroundGuardMs` is 0 (off) or 1000–60000, default 3000: when the front application of an observation is known and is neither the application under test nor in `allowedApps`, a step that stays in that state for that long fails with `PRECONDITION_FAILED` ("the app under test is not in front for N s …"). A satisfied predicate wins. It applies in every observe loop of the runner (waits, actionability checks, swipe until). On Android it also fails the step at once, even when the selector or predicate matches, when the process of the application under test ended or was replaced (a crash Android recovered into an earlier screen); the message names the exception class only, and `0` turns this off too.
 
 `expect` declares that the test MUST fail. `errorCode` is one of `ELEMENT_NOT_FOUND`, `AMBIGUOUS_SELECTOR`, `ASSERTION_FAILED`, `WAIT_TIMEOUT`, `PRECONDITION_FAILED`, `ACTION_TIMEOUT`, `STALE_REFERENCE`; `messageContains` is at most 1024 bytes and compared under `ar`; `step` names a step ID (`parent/child` inside blocks). Semantics in section 12.3. `expect` is not available over MCP.
 

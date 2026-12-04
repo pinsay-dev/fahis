@@ -780,6 +780,10 @@
     "Metadata": {
       "additionalProperties": false,
       "properties": {
+        "appCrash": {
+          "maxLength": 512,
+          "type": "string"
+        },
         "appId": {
           "type": "string"
         },
@@ -1418,6 +1422,10 @@
     },
     "SnapshotMetadata": {
       "properties": {
+        "appCrash": {
+          "maxLength": 512,
+          "type": "string"
+        },
         "appId": {
           "type": "string"
         },

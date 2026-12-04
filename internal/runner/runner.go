@@ -1064,6 +1064,9 @@ func (e *executor) guardCheck(sel selector.Selector, snap *snapshot.Snapshot, er
 		return nil, err
 	}
 	if gerr := e.guard.see(snap); gerr != nil {
+		if isCrash(gerr) {
+			return nil, gerr
+		}
 		if _, rerr := selector.Resolve(sel, snap.Elements); rerr != nil {
 			return nil, gerr
 		}
@@ -1145,6 +1148,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			snap, err := e.sess.Observe(ctx)
 			if err == nil {
 				if gerr := e.guard.see(snap); gerr != nil {
+					if isCrash(gerr) {
+						return nil, gerr
+					}
 					// A satisfied predicate wins over the guard.
 					if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
 						return nil, gerr
@@ -1180,6 +1186,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		snap, err := e.sess.Observe(ctx)
 		var check assertion.Check
+		if err == nil {
+			err = e.guard.crashed(snap)
+		}
 		if err == nil {
 			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 		}

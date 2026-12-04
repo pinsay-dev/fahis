@@ -186,7 +186,8 @@
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Snapshot": {
@@ -219,7 +220,8 @@
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Diff": {

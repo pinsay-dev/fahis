@@ -224,6 +224,9 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 		if err != nil {
 			return false, err
 		}
+		if cerr := e.guard.crashed(snap); cerr != nil {
+			return false, cerr
+		}
 		if len(selector.Find(sel, snap.Elements)) > 0 {
 			return false, nil
 		}
@@ -246,6 +249,9 @@ func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (asserti
 	snap, err := e.sess.Observe(ctx)
 	if err != nil {
 		return assertion.Check{}, err
+	}
+	if cerr := e.guard.crashed(snap); cerr != nil {
+		return assertion.Check{}, cerr
 	}
 	return assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 }
