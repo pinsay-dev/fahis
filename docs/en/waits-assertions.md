@@ -75,7 +75,7 @@ The set of fields is closed for every kind. A field that does not belong to the 
 | `other_not_found`, `other_ambiguous` | The same for the `other` selector. |
 | `mismatch` | One element was found and the condition does not hold. |
 
-A wait keeps polling through these reasons until the timeout. An assertion fails at once.
+A wait keeps polling through these reasons until the timeout. It also polls through a failed observation (`DRIVER_ERROR`, for example while the app's UI thread is too busy to report its screen); if the last poll at the timeout still fails, the wait ends with that error. An assertion fails at once.
 
 A check reports `kind`, `satisfied`, `snapshotId`, `count`, `otherCount`, `subject` and `other` (element refs), `reason` and `observed`. In MCP a successful result's `check` has `passed`, `kind`, `message` and, when there is one, `observed`; a failure carries the error code and a message without app text, and no `check`. `observed` is the text or direction that was seen; for a sensitive element it is always `[REDACTED]`, and a `text` check on a sensitive element compares the redacted text.
 
