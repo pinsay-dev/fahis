@@ -13,6 +13,10 @@ Start every investigation with `fahis doctor --platform android` to inspect host
 2. If the prompt does not appear, run `adb kill-server && adb start-server` and reconnect.
 3. Confirm authorization with `adb devices` and `fahis devices --platform android`.
 
+## `device … is no longer connected`
+
+`device emulator-5554 is no longer connected (the emulator may have closed or crashed)` means the emulator or phone a session was using went away. Start it again (`fahis device start AVD --platform android`; for a phone, reconnect it), then start a new session or run again. An MCP session on that device is ended by Fahis; open a new one. A target with `avd` finds the restarted emulator even when its serial changed; a target with `device` must name the new serial.
+
 ## Emulator Hardware Acceleration Fails
 
 Fahis never silently disables hardware acceleration.

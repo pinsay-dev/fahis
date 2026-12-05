@@ -85,13 +85,28 @@ fahis mcp --transport http --token-file .fahis/mcp.token
 
 Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP في `agy` عام (وليس لكل مشروع)، فشغّله من مجلد مشروعك وأعطه المسار الكامل إلى `fahis`.
 
-يكتب `fahis init` ملفات تعليمات الوكيل (`CLAUDE.md` و`.cursor/rules/fahis.mdc` و`.github/copilot-instructions.md`) و`fahis.config.json`؛ ولا يكتب تكوين عميل MCP.
+## ما يكتبه `fahis init`
+
+يربط `fahis init` الخادم لك. فلكل وكيل يكتب له (`--agents`، الافتراضي `claude,cursor,copilot`) يضيف إدخالاً باسم `fahis` يشغّل `fahis mcp` إذا كان `fahis` مثبّتاً في `PATH`، و`npx -y @pinsay/fahis mcp` خلاف ذلك (مثلاً عندما يكون فاحِص اعتمادية في المشروع)، إلى ملف MCP الخاص بذلك الوكيل، ويُبقي أي خادم آخر في الملف:
+
+| الوكيل | ملف MCP | المفتاح |
+|---|---|---|
+| Claude Code | `.mcp.json` | `mcpServers` |
+| Cursor | `.cursor/mcp.json` | `mcpServers` |
+| Copilot (VS Code) | `.vscode/mcp.json` | `servers` (مع `"type": "stdio"`) |
+
+يبقى إدخال `fahis` الموجود ما لم تمرّر `--force`. والملف غير الصالح JSON يُترك كما هو ويطبع `fahis init` الأمر الذي تضيفه بنفسك. ويكتب أيضاً `fahis.config.json` وملفات التعليمات (`CLAUDE.md` و`.cursor/rules/fahis.mdc` و`.github/copilot-instructions.md`) التي توجّه الوكيل إلى `fahis docs`، والمهارات الثلاث لـ Claude Code تحت `.claude/skills/`. ويطلب وكيلك منك مرة واحدة الموافقة على خادم MCP للمشروع: وافق على `fahis`. ويطبع `fahis init` الوكلاء الذين ربطهم.
+
+## قراءة التوثيق (`get_docs`)
+
+تعيد الأداة `get_docs` التوثيق المضمَّن في فاحِص المثبَّت، وهو صفحات `fahis docs` نفسها. وبلا `topic` تعرض المواضيع (صيغة الاختبار `yaml-tests` و`mcp` و`arabic-profiles` و`waits-assertions` والمهارات `fahis-planner` و`fahis-generator` و`fahis-healer` وغيرها)، ومع `topic` تعيد تلك الصفحة في `text`. و`lang` هي `en` (الافتراضية) أو `ar`. والوكيل الذي سيكتب اختباراً يقرأ `yaml-tests` أولاً.
 
 ## الأدوات
 
 | الأداة | وظيفتها | تعدّل التطبيق |
 |---|---|---|
-| `start_session` | تفتح جلسة على هدف مهيّأ؛ وتعيد `sessionId` والقدرات وأول صفحة من الشاشة. | تشغّل التطبيق ما لم يكن `launch:false` |
+| `start_session` | تفتح جلسة على هدف مهيّأ؛ وتعيد `sessionId` والقدرات وأول صفحة من الشاشة. ومع `locale` (وسم BCP-47 مثل `ar`) تضبط لغة التطبيق أولاً ثم تشغّله (Android 13+ وiOS؛ و`INVALID_INPUT` مع `--read-only`). | تشغّل التطبيق ما لم يكن `launch:false` |
+| `get_docs` | تعيد صفحة توثيق أو مهارة وكيل، أو قائمة المواضيع. | لا |
 | `get_screen` | تراقب الشاشة، أو تقرأ صفحة أخرى من آخر مراقبة بواسطة `cursor`. | لا |
 | `get_screen_diff` | تراقب من جديد وتعيد الفرق الدقيق عن `baseSnapshotId`. | لا |
 | `execute_batch` | تنفّذ إجراءات بالترتيب؛ وتتوقف عند أول فشل؛ بلا تراجع. | نعم |
@@ -151,6 +166,8 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 ## الجلسات
 
+- تعيد `start_session` قراءة `fahis.config.json` في كل مرة، فيسري الهدف الذي أضفته بـ `fahis target add` أو تعديل `allowedApps` على الجلسة التالية دون إعادة تشغيل الخادم. والملف الذي تتعذر قراءته `INVALID_INPUT`.
+- حين يختفي الجهاز (أُغلق المحاكي أو انهار) يفشل استدعاء الأداة الذي اكتشف ذلك برسالة تسمّيه: `device emulator-5554 is no longer connected (the emulator may have closed or crashed); start it again with `fahis device start <avd>`, then start a new session`. وينهي فاحِص تلك الجلسة بنفسه (تضيف الرسالة `Fahis ended session <id>.`) ويحرّر الجهاز، فشغّل المحاكي وافتح جلسة جديدة؛ ولا تعد الاستدعاء.
 - يُفتح على الأكثر 4 جلسات في الوقت نفسه لكل خادم (`RESOURCE_LIMIT`).
 - تنتهي الجلسة المحلية بعد 15 دقيقة من الخمول.
 - الجلسة ملك للعميل الذي فتحها. استدعاء عميل آخر يحصل على `SESSION_NOT_FOUND`، وهي الإجابة نفسها لجلسة غير معروفة.

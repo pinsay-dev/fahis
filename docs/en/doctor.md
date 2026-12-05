@@ -28,7 +28,11 @@ Automatic installation via `fahis doctor --fix` (the Go Android SDK installer, w
 - UIA2 server APK version and signature.
 - Fahis Unicode IME availability and recovery state.
 - Port and ownership conflicts.
-- Later-phase checks (Xcode, `iproxy`, Tizen/webOS CLIs, remote worker TLS/policy) report `not_applicable` until their phases are delivered.
+- Checks for features that are not in use here (Xcode, `iproxy`, Tizen/webOS CLIs, remote worker TLS/policy) report `not_applicable`; with no remote worker configured the worker check says there is nothing to check.
+
+## Hosts With No Android Emulator
+
+The Android emulator does not run on every computer; for example Windows on ARM has no emulator build. There `fahis doctor` does not point to `--fix` (which would fail): its Android emulator check says `The Android emulator does not run on this computer (windows/arm64). Connect an Android phone with USB debugging on, or test on a Mac or a Windows or Linux x64 PC.`, and `fahis doctor --fix` refuses with the same message before it downloads anything. Use a phone: turn on USB debugging, connect it, accept the prompt on the phone, check `fahis devices --platform android`, and add the app with `fahis target add NAME --apk FILE --device SERIAL`.
 
 ## Result Fields and Statuses
 

@@ -41,6 +41,7 @@ func (c Config) MatchProfile() arabic.Profile {
 type Target struct {
 	Platform     string `json:"platform"`
 	Device       string `json:"device"`
+	AVD          string `json:"avd,omitempty"`
 	App          string `json:"app"`
 	Worker       string `json:"worker,omitempty"`
 	Start        bool   `json:"start,omitempty"`

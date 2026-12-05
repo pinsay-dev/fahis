@@ -140,7 +140,7 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `variables` | no | Name to string value. |
 | `secrets` | no | Secret name to environment variable name. |
 | `defaults` | no | `actionTimeoutMs`, `waitTimeoutMs` (each 0 to 120000, default 10000), `pollMs` (50 to 5000, default 200), `match` (default: the project's `textMatch`, which defaults to `ar`), `foregroundGuardMs` (0 or 1000 to 60000, default 3000; see [Negative Tests](negative-tests.md#the-foreground-guard)). |
-| `setup` | no | `reset` (`none` default, or `clear_data`) and `launch` (default `true`). |
+| `setup` | no | `reset` (`none` default, or `clear_data`), `launch` (default `true`) and `locale` (see [App language](#app-language-setuplocale)). |
 | `steps` | yes | Non-empty list of steps. |
 | `finally` | no | Cleanup steps. |
 | `fingerprints` | no | Evidence the exporter records per step; keys must be step IDs. |
@@ -274,6 +274,68 @@ steps:
         selector:
           accessibilityId: feed-title
 ```
+
+## App Language (`setup.locale`)
+
+`setup.locale` sets the app's language (a BCP-47 tag such as `ar`, `ar-SA` or `en`) before the app launches. Fahis applies it after `setup.reset: clear_data` and before `launch`, so a cleared app still starts in that language. It works on `android` (Android 13 / API 33 or newer, by the per-app language setting) and on `ios` simulators; on an older Android it fails with `UNSUPPORTED_CAPABILITY` and a message naming the API level, and `validate` refuses it for any other platform.
+
+On Android the language stays set for the app after the test (use `locale: en` to go back); on iOS it applies to that launch only. With MCP `start_session` and `launch: false`, the locale applies to the next launch.
+
+The same check in English and in Arabic, one file each:
+
+```yaml fahis
+schemaVersion: 1
+name: Settings title in English
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+setup:
+  reset: clear_data
+  locale: en
+steps:
+  - id: open-settings
+    tap:
+      target:
+        selector:
+          text:
+            value: "Settings"
+  - id: settings-title
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: toolbar-title
+        expected: "Settings"
+```
+
+```yaml fahis
+schemaVersion: 1
+name: Settings title in Arabic
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+setup:
+  reset: clear_data
+  locale: ar
+steps:
+  - id: open-settings
+    tap:
+      target:
+        selector:
+          text:
+            value: "الإعدادات"
+  - id: settings-title
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: toolbar-title
+        expected: "الإعدادات"
+```
+
+Over MCP the same language comes from `start_session` with `locale` ([MCP Server](mcp.md)).
 
 ## Control Flow
 
@@ -531,7 +593,7 @@ steps:
 fahis validate --strict=false tests/
 ```
 
-`fahis validate` prints `ok`, `draft` or `invalid` per file with each finding (`--json` gives `{"files": [...]}` with `path`, `status`, `valid` and `issues`).
+A draft with no finding becomes validated with `fahis validate --promote tests/`, which changes only its `status: draft` line (and prints `promoted: <file>`); review its assertions first. `fahis validate` prints `ok`, `draft` or `invalid` per file with each finding (`--json` gives `{"files": [...]}` with `path`, `status`, `valid` and `issues`).
 
 ## What an Export Produces
 
@@ -598,7 +660,7 @@ A test with an `expect` block must fail, at the step and with the error code it 
 
 ## Reports
 
-`fahis run` always writes `run.json`, the canonical run record, and adds `junit.xml` unless you pass `--report json`. The folder `DIR/<runId>/` is created with mode `0700` and files with `0600`; a run record is immutable and an existing file is never overwritten. Secret values are removed from every text.
+`fahis run` always writes `run.json`, the canonical run record, and by default also `junit.xml` and `report.html` (`--report json,junit,html,md` chooses the formats; `md` adds a short `report.md`). The folder `DIR/<runId>/` is created with mode `0700` and files with `0600`; a run record is immutable and an existing file is never overwritten. Secret values are removed from every text.
 
 `run.json` holds `schemaVersion`, `runId`, `fahisVersion`, `startedAt`, `durationMs`, `exitCode`, `privacy`, a `summary` (`total`, `passed`, `failed`, `flaky`, `skipped`, `infrastructureError`) and the `tests`, each with its target, device, app, result, exit code, `requiredAssertionsExecuted`, capabilities, attempts with every step (`status`, `errorCode`, `outcome`, `check`), and artifacts.
 
@@ -610,4 +672,4 @@ To render a finished run again:
 fahis report RUN_ID --format junit --out report.xml
 ```
 
-`--format` is `html` (default), `json` or `junit`; `--out` is required and never overwritten. `--open` is not available yet (`UNAVAILABLE_FEATURE`). See [Reports](reports.md).
+`--format` is `html` (default), `md`, `json` or `junit`; `--out` is required and never overwritten. `--open` is not available yet (`UNAVAILABLE_FEATURE`). See [Reports](reports.md).

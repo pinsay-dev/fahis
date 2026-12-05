@@ -85,13 +85,28 @@ A client that reads a `servers` object with a transport type (for example VS Cod
 
 Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. The `agy` MCP configuration is global (not per project), so run it from your project folder and give the full path to `fahis`.
 
-`fahis init` writes the agent instruction files (`CLAUDE.md`, `.cursor/rules/fahis.mdc`, `.github/copilot-instructions.md`) and `fahis.config.json`; it does not write the MCP client configuration.
+## What `fahis init` Writes
+
+`fahis init` connects the server for you. For each agent it writes for (`--agents`, default `claude,cursor,copilot`) it adds a `fahis` entry that runs `fahis mcp` when `fahis` is installed on your PATH, and `npx -y @pinsay/fahis mcp` otherwise (for example when Fahis is a project dependency), to that agent's MCP file, keeping any other server in the file:
+
+| Agent | MCP file | Key |
+|---|---|---|
+| Claude Code | `.mcp.json` | `mcpServers` |
+| Cursor | `.cursor/mcp.json` | `mcpServers` |
+| Copilot (VS Code) | `.vscode/mcp.json` | `servers` (with `"type": "stdio"`) |
+
+An existing `fahis` entry is kept unless you pass `--force`. A file that is not valid JSON is left alone and `fahis init` prints the command to add yourself. It also writes `fahis.config.json`, the instruction files (`CLAUDE.md`, `.cursor/rules/fahis.mdc`, `.github/copilot-instructions.md`), which point the agent at `fahis docs`, and the three skills for Claude Code under `.claude/skills/`. Your agent asks you once to approve a project MCP server: approve `fahis`. `fahis init` prints which agents it connected.
+
+## Reading the Docs (`get_docs`)
+
+The tool `get_docs` returns the documentation built into the installed Fahis, the same pages as `fahis docs`. Without `topic` it lists the topics (the YAML test format `yaml-tests`, `mcp`, `arabic-profiles`, `waits-assertions`, the skills `fahis-planner`, `fahis-generator`, `fahis-healer`, and the rest); with `topic` it returns that page as `text`. `lang` is `en` (default) or `ar`. An agent that has to write a test reads `yaml-tests` first.
 
 ## Tools
 
 | Tool | What it does | Mutates the app |
 |---|---|---|
-| `start_session` | Opens a session on a configured target; returns `sessionId`, capabilities and the first page of the screen. | Launches the app unless `launch:false` |
+| `start_session` | Opens a session on a configured target; returns `sessionId`, capabilities and the first page of the screen. With `locale` (a BCP-47 tag such as `ar`) it sets the app's language first, then launches the app (Android 13+ and iOS; `INVALID_INPUT` with `--read-only`). | Launches the app unless `launch:false` |
+| `get_docs` | Returns a documentation page or an agent skill, or the list of topics. | No |
 | `get_screen` | Observes the screen, or reads another page of the last observation with a `cursor`. | No |
 | `get_screen_diff` | Observes again and returns the exact diff from `baseSnapshotId`. | No |
 | `execute_batch` | Runs actions in order; stops at the first failure; no rollback. | Yes |
@@ -151,6 +166,8 @@ A failure envelope carries `code`, `message`, `retryable` and `outcome` (plus `s
 
 ## Sessions
 
+- `start_session` re-reads `fahis.config.json` every time, so a target you added with `fahis target add`, or an edited `allowedApps`, applies to the next session without restarting the server. A file that cannot be read is `INVALID_INPUT`.
+- When a device goes away (the emulator closed or crashed), the tool call that finds out fails with a message that names it: `device emulator-5554 is no longer connected (the emulator may have closed or crashed); start it again with `fahis device start <avd>`, then start a new session`. Fahis ends that session itself (the message adds `Fahis ended session <id>.`) and frees the device, so start the emulator and open a new session; do not retry the call.
 - At most 4 sessions are open at once per server (`RESOURCE_LIMIT`).
 - A local session expires after 15 minutes idle.
 - A session belongs to the client that opened it. Another client's call gets `SESSION_NOT_FOUND`, the same answer as for an unknown session.

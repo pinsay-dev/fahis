@@ -15,6 +15,9 @@ type Apps struct {
 	Sim  Simctl
 	Run  Runner // runs plutil; ExecRunner when nil
 	UDID string
+	// Locale, when set (BCP-47), is added to every launch as -AppleLanguages and -AppleLocale, before any other
+	// launch arguments.
+	Locale string
 }
 
 var _ driver.AppManager = (*Apps)(nil)
@@ -60,12 +63,20 @@ func (a *Apps) Install(ctx context.Context, art driver.AppArtifact) error {
 
 // Launch launches the app.
 func (a *Apps) Launch(ctx context.Context, id driver.AppID) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id))
+	return a.Sim.Launch(ctx, a.UDID, string(id), a.localeArgs()...)
+}
+
+// localeArgs is the launch arguments that set the app's language: "-AppleLanguages (ar-SA) -AppleLocale ar_SA".
+func (a *Apps) localeArgs() []string {
+	if a.Locale == "" {
+		return nil
+	}
+	return []string{"-AppleLanguages", "(" + a.Locale + ")", "-AppleLocale", strings.ReplaceAll(a.Locale, "-", "_")}
 }
 
 // LaunchWithArguments launches the app with process arguments; a running copy is terminated first.
 func (a *Apps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id), args...)
+	return a.Sim.Launch(ctx, a.UDID, string(id), append(a.localeArgs(), args...)...)
 }
 
 // Terminate terminates the app; one that is not running is fine.

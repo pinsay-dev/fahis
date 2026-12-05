@@ -27,8 +27,8 @@ func (a *app) newReportCmd() *cobra.Command {
 		Short: "Render a report from a completed run",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if format != "json" && format != "junit" && format != "html" {
-				return errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit or html)", format))
+			if format != "json" && format != "junit" && format != "html" && format != "md" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit, html or md)", format))
 			}
 			if open {
 				return a.unavailable("report --open", 3)
@@ -86,7 +86,7 @@ func (a *app) newReportCmd() *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&format, "format", "html", "Report format: html, json or junit")
+	fl.StringVar(&format, "format", "html", "Report format: html, md, json or junit")
 	fl.StringVar(&out, "out", "", "Output report file path (never overwritten)")
 	fl.BoolVar(&open, "open", false, "Open the rendered report (html; not available yet)")
 	fl.StringVar(&output, "output", ".fahis/runs", "Runs output directory")

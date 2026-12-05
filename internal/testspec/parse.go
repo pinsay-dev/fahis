@@ -286,6 +286,7 @@ func (b *builder) build(f *fileV1) (*Test, error) {
 		if f.Setup.Launch != nil {
 			t.Setup.Launch = *f.Setup.Launch
 		}
+		t.Setup.Locale = f.Setup.Locale
 	}
 
 	if len(f.Steps) == 0 {

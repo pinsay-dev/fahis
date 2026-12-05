@@ -27,19 +27,21 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 
 | Command | Status | Key Flags |
 |---|---|---|
-| `fahis init [DIR]` | Available | `--platform`, `--agents`, `--force` |
+| `fahis init [DIR]` | Available; writes the config, agent instructions, skills and the MCP entry ([MCP Server](mcp.md#what-fahis-init-writes)) | `--platform`, `--agents`, `--force` |
+| `fahis docs [TOPIC]` | Available; prints the documentation and the agent skills ([below](#fahis-docs)) | `--lang` (global) |
+| `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--platform`, `--force` |
 | `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
 | `fahis devices` | Available | `--platform`, `--all`, `--worker NAME` ([Remote Workers](workers.md)) |
 | `fahis device start NAME` | Available | `--platform` (required), `--headed`, `--timeout` (`--worker`: Not in this version) |
-| `fahis device stop ID` | Available | `--force` (stop an emulator Fahis did not start) (`--worker`: Not in this version) |
+| `fahis device stop ID` | Available | `--platform`, `--force` (stop an emulator Fahis did not start) (`--worker`: Not in this version) |
 | `fahis app install PATH` | Available | `--target` (required), `--replace` |
 | `fahis app launch APP_ID` | Available | `--target` (required) |
 | `fahis app stop APP_ID` | Available | `--target` (required) |
 | `fahis mcp` | Available ([MCP Server](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | Available ([YAML Tests](yaml-tests.md)); `--format typescript` writes a `.fahis.ts` file ([TypeScript SDK](typescript.md)) | `--out` (required), `--name`, `--format yaml` or `typescript`, `--overwrite` |
-| `fahis validate PATH...` | Available | `--strict=true` |
-| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`, `--var` (below), `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
-| `fahis report RUN_ID` | Available for `json`, `junit` and `html` ([Reports](reports.md)); `--open` later | `--format` (default `html`), `--out` (required), `--output` |
+| `fahis validate PATH...` | Available ([below](#fahis-validate---promote)) | `--strict=true`, `--promote` |
+| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`, `md`; default `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`, `--var` (below), `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
+| `fahis report RUN_ID` | Available for `json`, `junit`, `html` and `md` ([Reports](reports.md)); `--open` later | `--format` (`html` default, `md`, `json` or `junit`), `--out` (required), `--output` |
 | `fahis heal propose RUN_ID` | Available ([Repair](repair.md)) | `--out` (required), `--test`, `--output` |
 | `fahis heal apply PATCH` | Available ([Repair](repair.md)) | `--check`, `--choose STEP=N` |
 | `fahis worker serve` | Available ([Remote Workers](workers.md)) | `--listen`, `--tls-cert` (required), `--tls-key` (required), `--client-ca` (required), `--policy` (required), `--max-sessions` |
@@ -50,6 +52,38 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis completion SHELL` | Available | `bash`, `zsh`, `fish`, `powershell` |
 
 `fahis validate` and `fahis run` search directory arguments recursively for `*.fahis.yaml` and `*.fahis.yml`. Flow files (`*.fahis-flow.yaml`, called with `run_flow`) are never collected as tests ([YAML Tests](yaml-tests.md#flows-run_flow)).
+
+### `fahis docs`
+
+`fahis docs` lists the topics: the three agent skills (`fahis-planner`, `fahis-generator`, `fahis-healer`) and every documentation page. `fahis docs TOPIC` prints one of them, for example `fahis docs yaml-tests`, `fahis docs mcp` or `fahis docs quick-start`. The text is built into the binary, so it matches the installed version and needs no network. The language is `--lang ar` (default) or `--lang en`. An agent reads the same pages through the MCP tool `get_docs` ([MCP Server](mcp.md#reading-the-docs-get_docs)).
+
+### `fahis target add`
+
+`fahis target add NAME` adds the app under test to `fahis.config.json` as a target and lists its package in `allowedApps`; it changes nothing else in the file.
+
+```sh
+fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
+fahis target add android-dev --app com.example.shop --device emulator-5554 --force
+```
+
+| Flag | Meaning |
+|---|---|
+| `--apk FILE` | An APK file; its package becomes the app ID (Android platforms). |
+| `--app ID` | The app ID, instead of `--apk`. |
+| `--avd NAME` | An AVD name. Fahis finds the running emulator of that AVD each time a session starts, so a restarted emulator with a new serial (`emulator-5556`) still works. If the emulator is not running: `PREREQUISITE_MISSING`, "start it with `fahis device start NAME`". Android platforms only. |
+| `--device SERIAL` | A fixed device serial (or simulator name), instead of `--avd`. |
+| `--platform` | `android` (default), `android-tv`, `ios` or `tvos`. |
+| `--force` | Replace an existing target of the same name. |
+
+Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`). On success it prints `added target NAME (platform app)` and the next command, `fahis app install NAME`.
+
+### `fahis validate --promote`
+
+`fahis validate` fails a draft test under `--strict` (the default), and `fahis run` refuses it. `fahis validate --promote PATH...` changes the `status: draft` line to `status: validated` in each draft file that has no finding (no error and no warning) and prints `promoted: <file>`; it changes nothing else in the file, and a file with findings or with no top-level `status: draft` line is left as it is. Review the assertions before you promote; see [YAML Tests](yaml-tests.md#draft-and-validated).
+
+### `fahis run --report` and `fahis report`
+
+`fahis run` writes `json` and `junit` and `html` by default and prints `report: <path>` for the HTML page, `.fahis/runs/<runId>/report.html`. `--report json,junit,html,md` also writes `report.md`, a short summary, and prints `summary: <path>`. `fahis report RUN_ID --format md --out summary.md` renders it later ([Reports](reports.md)).
 
 ### `fahis run --var`
 
@@ -62,6 +96,8 @@ fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخ
 - The name must match `[A-Za-z_][A-Za-z0-9_]*`. A variable's value applies to every selected test that declares it.
 - A name that no selected test declares as a variable (a secret name does not count) fails the run with `INVALID_INPUT` before any device is touched: `--var city: no selected test declares it`.
 - A value replaces only the declared one; it goes through the same single-pass `${name}` expansion, so it may appear in fill text, selector values, `resourceId`, `accessibilityId`, the ID regexes, `contains`, `regex`, `url`, `appId` and `files` ([YAML Tests](yaml-tests.md#variables-and-secrets)). `--var` cannot set a secret, a capture or a flow parameter.
+
+`fahis device stop` takes `--platform` like `fahis device start` does, to name the platform of the device ID.
 
 On macOS, `--platform ios` also covers iOS simulators: `fahis devices` lists the available simulators (including ones Fahis does not own, which it never changes), `fahis device start NAME` creates and boots a simulator whose name starts with `fahis-`, `fahis app install PATH` takes a `.app` directory for an `ios` target, and `fahis app launch` and `fahis app stop` act on the target's booted simulator. See [Apple Setup](apple-setup.md).
 

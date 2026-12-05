@@ -78,6 +78,19 @@ Fahis searches from the current working directory upward to the repository root 
 
 Note: `ios` targets run locally on macOS against `fahis-*` simulators (see [Apple Setup](apple-setup.md)); `tvos` targets and Apple targets on workers are not wired yet. Worker entries are described under [Workers](#workers).
 
+## Targets
+
+Each entry of `targets` names one device and app. `fahis target add` writes it ([CLI Reference](cli.md#fahis-target-add)).
+
+| Key | Rule |
+|---|---|
+| `targets.NAME.platform` | `android`, `android-tv`, `ios`, `tvos`, `tizen` or `webos`. |
+| `targets.NAME.app` | The app ID. It must also be in `allowedApps`. |
+| `targets.NAME.device` | A fixed device serial (or simulator name). |
+| `targets.NAME.avd` | An AVD name (letters, digits, `.`, `_`, `-`) instead of `device`. At the start of each session and run Fahis looks for the running emulator of that AVD and uses its current serial, so the target keeps working when the emulator restarts under a new serial. No running emulator for it: `PREREQUISITE_MISSING`, with the `fahis device start NAME` command to fix it. |
+
+Set `device` or `avd`, not both. Point one emulator at one target only: a target with `avd` and another with that emulator's `device` serial are run at the same time and one fails on the lease. The MCP server re-reads `fahis.config.json` at every `start_session`, so a change to a target or to `allowedApps` applies to the next session without restarting the server.
+
 ## Workers
 
 A `workers` entry describes one remote worker. A target refers to it with its `worker` field. See [Remote Workers](workers.md).

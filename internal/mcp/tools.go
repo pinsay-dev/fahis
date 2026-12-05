@@ -18,6 +18,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/compiler"
+	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/mcp/schema"
@@ -85,6 +86,7 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	exec := func() *gomcp.CallToolResult {
 		data, tf := run(ctx, owner, raw)
 		if tf != nil {
+			s.endGoneSession(ctx, owner, raw, tf)
 			s.log.Printf("tool %s failed: %s", name, codeOf(tf.err))
 			return failResult(*tf)
 		}
@@ -147,11 +149,12 @@ func (s *Server) handlers() map[string]toolHandler {
 		"capture_screenshot":  handle(s, "capture_screenshot", s.captureScreenshot),
 		"save_test":           handle(s, "save_test", s.saveTest),
 		"end_session":         handle(s, "end_session", s.endSession),
+		"get_docs":            handle(s, "get_docs", s.getDocs),
 	}
 }
 
 func (s *Server) actionPolicy() action.Policy {
-	return action.Policy{AllowedApps: s.cfg.Config.AllowedApps, AllowedSecretEnv: s.cfg.Config.AllowedSecretEnv}
+	return action.Policy{AllowedApps: s.config().AllowedApps, AllowedSecretEnv: s.config().AllowedSecretEnv}
 }
 
 func firstPage(sess *session.Session, snap *snapshot.Snapshot) (*snapshot.Snapshot, error) {
@@ -165,6 +168,7 @@ type startInput struct {
 	Target    string `json:"target"`
 	Headed    bool   `json:"headed"`
 	Launch    *bool  `json:"launch"`
+	Locale    string `json:"locale"`
 }
 
 type startData struct {
@@ -177,12 +181,18 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	if s.cfg.Target != "" && in.Target != s.cfg.Target {
 		return fail(failure(errcode.PolicyDenied, "target is fixed by the server's --target"))
 	}
+	if err := s.reloadConfig(); err != nil {
+		return fail(err)
+	}
 	launch := true
 	if in.Launch != nil {
 		launch = *in.Launch
 	}
 	if s.cfg.ReadOnly && launch {
 		return fail(failure(errcode.InvalidInput, "read-only mode requires launch:false"))
+	}
+	if s.cfg.ReadOnly && in.Locale != "" {
+		return fail(failure(errcode.InvalidInput, "read-only mode does not allow locale"))
 	}
 	if err := s.reg.reserve(); err != nil {
 		return fail(err)
@@ -198,22 +208,32 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	if err != nil {
 		return fail(failure(errcode.DriverError, "session id could not be generated"))
 	}
+	cfg := s.config()
 	opened, err := s.cfg.Opener.Open(ctx, target.Options{
-		Config:     s.cfg.Config,
+		Config:     cfg,
 		TargetName: in.Target,
 		SessionID:  id,
 		Headed:     in.Headed,
-		Launch:     launch,
+		Launch:     launch && in.Locale == "", // with a locale the app starts after it is set
 		ReadOnly:   s.cfg.ReadOnly,
 		Home:       s.cfg.Home,
 		SDKRoot:    s.cfg.SDKRoot,
 		Lock:       s.cfg.Lock,
 	})
 	if err != nil {
-		return fail(err)
+		return fail(s.busyNextStep(err, owner))
 	}
 	for _, w := range opened.Warnings {
 		s.log.Printf("session %s: %s", id, w)
+	}
+	if in.Locale != "" {
+		err := applyLocale(ctx, opened, in.Locale, launch)
+		if err != nil {
+			closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			_ = opened.Session.Close(closeCtx)
+			cancel()
+			return fail(err)
+		}
 	}
 	snap, err := opened.Session.Observe(ctx)
 	var page *snapshot.Snapshot
@@ -226,7 +246,7 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 		cancel()
 		return fail(err)
 	}
-	rec, err := s.startJournal(id, opened.Session, snap, opened.Capabilities, s.cfg.Config.AllowedSecretEnv)
+	rec, err := s.startJournal(id, opened.Session, snap, opened.Capabilities, cfg.AllowedSecretEnv)
 	if err != nil {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		_ = opened.Session.Close(closeCtx)
@@ -236,6 +256,23 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	s.reg.commit(&entry{id: id, owner: owner, sess: opened.Session, artifacts: map[string]artifactRecord{}, rec: rec})
 	committed = true
 	return startData{SessionID: id, Capabilities: opened.Capabilities, Snapshot: page}, nil
+}
+
+// applyLocale sets the app language on a session opened without launching, then launches the app when asked.
+func applyLocale(ctx context.Context, o *target.Opened, locale string, launch bool) error {
+	if o.SetLocale == nil {
+		return errcode.New(errcode.UnsupportedCapability, "locale is not supported on this target")
+	}
+	if err := o.SetLocale(ctx, locale); err != nil {
+		return err
+	}
+	if !launch {
+		return nil
+	}
+	if o.Launch == nil {
+		return errcode.New(errcode.UnsupportedCapability, "this target cannot launch the app")
+	}
+	return o.Launch(ctx)
 }
 
 // ---- get_screen, get_screen_diff ----
@@ -388,7 +425,7 @@ func detailLines(c assertion.Check, secrets []string) string {
 // inheritMatch gives every omitted match profile of a tool call's predicate the project's textMatch.
 func (s *Server) inheritMatch(p *assertion.Predicate) {
 	a := action.Action{Predicate: p}
-	a.InheritMatch(s.cfg.Config.MatchProfile())
+	a.InheritMatch(s.config().MatchProfile())
 }
 
 type waitInput struct {
@@ -507,7 +544,7 @@ func (s *Server) captureScreenshot(ctx context.Context, owner string, in *sessio
 	}
 	// The policy is configuration only; no tool argument reaches it.
 	var data []byte
-	switch s.cfg.Config.Privacy.Screenshots {
+	switch s.config().Privacy.Screenshots {
 	case "explicit":
 		img, err := e.sess.Screenshot(ctx)
 		if err != nil {
@@ -547,6 +584,11 @@ func (s *Server) endSession(ctx context.Context, owner string, in *sessionInput)
 	if already {
 		return endData{Closed: true, Warnings: []string{"already closed"}}, nil
 	}
+	return endData{Closed: true, Warnings: s.closeEntry(ctx, e)}, nil
+}
+
+// closeEntry releases a removed session's journal, driver and lease and returns the close warnings.
+func (s *Server) closeEntry(ctx context.Context, e *entry) []string {
 	// Cleanup outlives a cancelled request but never the caller's own deadline (worker shutdown budgets).
 	closeBudget := 30 * time.Second
 	if d, ok := ctx.Deadline(); ok {
@@ -564,7 +606,31 @@ func (s *Server) endSession(ctx context.Context, owner string, in *sessionInput)
 		}
 		warnings = append(warnings, "the driver reported an error while closing: "+string(code))
 	}
-	return endData{Closed: true, Warnings: warnings}, nil
+	return warnings
+}
+
+// endGoneSession ends the session a failed tool call named when the failure says its device is gone, and
+// tells the caller so in the failure's message.
+func (s *Server) endGoneSession(ctx context.Context, owner string, raw []byte, tf *toolFailure) {
+	if !errors.Is(tf.err, driver.ErrDeviceGone) {
+		return
+	}
+	var in struct {
+		SessionID string `json:"sessionId"`
+	}
+	if json.Unmarshal(raw, &in) != nil || in.SessionID == "" {
+		return
+	}
+	e, already, err := s.reg.remove(in.SessionID, owner)
+	if err != nil || already {
+		return
+	}
+	s.closeEntry(ctx, e)
+	if ee, ok := errcode.As(tf.err); ok {
+		c := *ee
+		c.Message += fmt.Sprintf(" Fahis ended session %s.", in.SessionID)
+		tf.err = &c
+	}
 }
 
 // waitAction is the wait request as the journal records it.
@@ -590,5 +656,50 @@ func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot, secr
 	}
 	c := *e
 	c.Message += h
+	return &c
+}
+
+// ---- get_docs ----
+
+type docsInput struct {
+	Topic string `json:"topic"`
+	Lang  string `json:"lang"`
+}
+
+func (s *Server) getDocs(_ context.Context, _ string, in *docsInput) (any, *toolFailure) {
+	lang := in.Lang
+	if lang == "" {
+		lang = "en"
+	}
+	if s.cfg.Docs == nil {
+		return fail(failure(errcode.UnavailableFeature, "docs are not available in this build"))
+	}
+	if in.Topic == "" {
+		topics, err := docs.List(s.cfg.Docs, lang)
+		if err != nil {
+			return fail(err)
+		}
+		return map[string]any{"topics": topics}, nil
+	}
+	text, err := docs.Get(s.cfg.Docs, in.Topic, lang)
+	if err != nil {
+		return fail(err)
+	}
+	return map[string]any{"topic": in.Topic, "lang": lang, "text": docs.Body(text)}, nil
+}
+
+// busyNextStep adds the next step to a SESSION_BUSY error when this server holds sessions of the caller: the lease
+// may be one of them. The code and outcome stay.
+func (s *Server) busyNextStep(err error, owner string) error {
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.SessionBusy {
+		return err
+	}
+	ids := s.reg.ids(owner)
+	if len(ids) == 0 {
+		return err
+	}
+	c := *e
+	c.Message += "; if it is a session of this server, call end_session with one of: " + strings.Join(ids, ", ")
 	return &c
 }

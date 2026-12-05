@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -286,8 +288,8 @@ func TestInitAgentsFilter(t *testing.T) {
 		t.Fatalf("exit %d %s", code, stderr)
 	}
 	got := snapshot(t, dir)
-	if len(got) != 2 {
-		t.Fatalf("files = %v, want config + mdc only", got)
+	if len(got) != 3 {
+		t.Fatalf("files = %v, want config + mdc + cursor mcp only", got)
 	}
 	if _, ok := got[filepath.FromSlash(".cursor/rules/fahis.mdc")]; !ok {
 		t.Errorf("mdc missing")
@@ -339,7 +341,7 @@ func TestInitJSONOutput(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
 		t.Fatalf("json: %v: %s", err, stdout)
 	}
-	if len(out.Files) != 2 || out.Files[0].Path != "fahis.config.json" || out.Files[1].Action != "created" {
+	if len(out.Files) != 6 || out.Files[0].Path != "fahis.config.json" || out.Files[1].Action != "created" {
 		t.Errorf("files = %+v", out.Files)
 	}
 }
@@ -430,5 +432,188 @@ func TestInitDirIsSymlink(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(real, "fahis.config.json")); err != nil {
 		t.Errorf("config not written in the real directory: %v", err)
+	}
+}
+
+func runInitDeps(t *testing.T, found bool, goos string, args ...string) (int, string, string) {
+	t.Helper()
+	isolateEnv(t)
+	d := defaultDeps()
+	d.goos = goos
+	d.lookPath = func(string) (string, error) {
+		if found {
+			return "/bin/fahis", nil
+		}
+		return "", errors.New("not found")
+	}
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), append([]string{"init"}, args...), &stdout, &stderr, d)
+	return code, stdout.String(), stderr.String()
+}
+
+const mcpStd = "{\n  \"mcpServers\": {\n    \"fahis\": {\n      \"args\": [\n        %s\n      ],\n      \"command\": \"%s\"\n    }\n  }\n}\n"
+
+func TestInitMCPAndSkills(t *testing.T) {
+	cases := []struct {
+		name, goos string
+		found      bool
+		cmd, args  string
+	}{
+		{"found", "linux", true, "fahis", "\"mcp\""},
+		{"npx", "linux", false, "npx", "\"-y\",\n        \"@pinsay/fahis\",\n        \"mcp\""},
+		{"windows", "windows", false, "cmd", "\"/c\",\n        \"npx\",\n        \"-y\",\n        \"@pinsay/fahis\",\n        \"mcp\""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			code, stdout, stderr := runInitDeps(t, c.found, c.goos, dir, "--lang", "en", "--agents", "claude,cursor,copilot")
+			if code != 0 {
+				t.Fatalf("exit %d %s", code, stderr)
+			}
+			want := fmt.Sprintf(mcpStd, c.args, c.cmd)
+			for _, f := range []string{".mcp.json", ".cursor/mcp.json"} {
+				if got := readFile(t, filepath.Join(dir, f)); got != want {
+					t.Errorf("%s = %q, want %q", f, got, want)
+				}
+			}
+			wantCop := fmt.Sprintf("{\n  \"servers\": {\n    \"fahis\": {\n      \"args\": [\n        %s\n      ],\n      \"command\": \"%s\",\n      \"type\": \"stdio\"\n    }\n  }\n}\n", c.args, c.cmd)
+			if got := readFile(t, filepath.Join(dir, ".vscode/mcp.json")); got != wantCop {
+				t.Errorf("copilot = %q, want %q", got, wantCop)
+			}
+			for _, n := range initSkills {
+				rel := ".claude/skills/" + n + "/SKILL.md"
+				if !strings.Contains(stdout, "created "+rel) {
+					t.Errorf("stdout lacks %s", rel)
+				}
+				if got := readFile(t, filepath.Join(dir, filepath.FromSlash(rel))); got != readFile(t, filepath.Join("..", "..", "skills", "en", n+".md")) {
+					t.Errorf("%s differs from skills/en/%s.md", rel, n)
+				}
+			}
+			if !strings.Contains(stdout, "Connected the fahis MCP server for: claude (.mcp.json), cursor (.cursor/mcp.json), copilot (.vscode/mcp.json).") {
+				t.Errorf("stdout lacks approve line: %s", stdout)
+			}
+		})
+	}
+}
+
+func TestInitMCPMerge(t *testing.T) {
+	dir := t.TempDir()
+	mcp := filepath.Join(dir, ".mcp.json")
+	writeTestFile(t, mcp, `{"other":1,"mcpServers":{"x":{"command":"x"},"fahis":{"command":"mine"}}}`)
+	if code, _, e := runInitDeps(t, true, "linux", dir, "--lang", "en", "--agents", "claude"); code != 0 {
+		t.Fatal(e)
+	}
+	var raw map[string]any
+	b := readFile(t, mcp)
+	if err := json.Unmarshal([]byte(b), &raw); err != nil || raw["other"] != float64(1) {
+		t.Fatalf("other key lost: %s", b)
+	}
+	if !strings.Contains(b, `"mine"`) || !strings.Contains(b, `"x"`) {
+		t.Errorf("existing fahis entry or other server lost without --force: %s", b)
+	}
+	if code, _, e := runInitDeps(t, true, "linux", dir, "--lang", "en", "--agents", "claude", "--force"); code != 0 {
+		t.Fatal(e)
+	}
+	b = readFile(t, mcp)
+	if strings.Contains(b, `"mine"`) || !strings.Contains(b, `"x"`) || !strings.Contains(b, `"mcp"`) || !strings.Contains(b, `"other"`) {
+		t.Errorf("--force result wrong: %s", b)
+	}
+}
+
+func TestInitMCPMergeAddsFahis(t *testing.T) {
+	dir := t.TempDir()
+	mcp := filepath.Join(dir, ".vscode", "mcp.json")
+	writeTestFile(t, mcp, `{"servers":{"x":{"command":"x"}}}`)
+	code, stdout, e := runInitDeps(t, true, "linux", dir, "--lang", "en", "--agents", "copilot")
+	if code != 0 || !strings.Contains(stdout, "updated .vscode/mcp.json") {
+		t.Fatalf("exit %d %s %s", code, stdout, e)
+	}
+	b := readFile(t, mcp)
+	if !strings.Contains(b, `"x"`) || !strings.Contains(b, `"stdio"`) {
+		t.Errorf("merge wrong: %s", b)
+	}
+}
+
+func TestInitMCPInvalidJSONUntouched(t *testing.T) {
+	for _, body := range []string{"{not json", "[1]", "null", `{"mcpServers":[]}`} {
+		dir := t.TempDir()
+		mcp := filepath.Join(dir, ".mcp.json")
+		writeTestFile(t, mcp, body)
+		code, stdout, stderr := runInitDeps(t, false, "linux", dir, "--lang", "en", "--agents", "claude")
+		if code != 0 {
+			t.Fatalf("%q: exit %d", body, code)
+		}
+		if readFile(t, mcp) != body {
+			t.Errorf("%q: file modified", body)
+		}
+		if !strings.Contains(stderr, "warning: .mcp.json is not valid JSON; add the fahis MCP server yourself: command npx -y @pinsay/fahis mcp") {
+			t.Errorf("%q: stderr = %s", body, stderr)
+		}
+		if strings.Contains(stdout, "Connected") {
+			t.Errorf("%q: approve line printed", body)
+		}
+	}
+}
+
+func TestInitRulesPointToFahisDocs(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		dir := t.TempDir()
+		runInitCmd(t, dir, "--lang", lang)
+		for _, f := range []string{"CLAUDE.md", ".github/copilot-instructions.md", ".cursor/rules/fahis.mdc"} {
+			s := readFile(t, filepath.Join(dir, filepath.FromSlash(f)))
+			if !strings.Contains(s, "fahis docs yaml-tests") || strings.Contains(s, "github.com/pinsay-dev/fahis") {
+				t.Errorf("%s/%s: rules text wrong", lang, f)
+			}
+		}
+		if !strings.Contains(readFile(t, filepath.Join(dir, "CLAUDE.md")), ".claude/skills/fahis-*") {
+			t.Errorf("%s: CLAUDE.md lacks skills sentence", lang)
+		}
+	}
+}
+
+func TestMCPCommandLookPath(t *testing.T) {
+	npx := []string{"-y", "@pinsay/fahis", "mcp"}
+	cases := []struct {
+		name, goos, path string
+		err              bool
+		cmd              string
+		args             []string
+	}{
+		{"node_modules", "linux", "/p/node_modules/.bin/fahis", false, "npx", npx},
+		{"npx cache", "linux", "/home/u/.npm/_npx/ab/node_modules/.bin/fahis", false, "npx", npx},
+		{"global", "linux", "/usr/local/bin/fahis", false, "fahis", []string{"mcp"}},
+		{"missing", "linux", "", true, "npx", npx},
+		{"windows", "windows", "", true, "cmd", append([]string{"/c", "npx"}, npx...)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := defaultDeps()
+			d.goos = c.goos
+			d.lookPath = func(string) (string, error) {
+				if c.err {
+					return "", errors.New("nope")
+				}
+				return c.path, nil
+			}
+			a := &app{deps: d}
+			cmd, args := a.mcpCommand()
+			if cmd != c.cmd || strings.Join(args, " ") != strings.Join(c.args, " ") {
+				t.Errorf("got %s %v, want %s %v", cmd, args, c.cmd, c.args)
+			}
+		})
+	}
+}
+
+func TestInitMCPKeepsOtherEntriesText(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".mcp.json"), []byte(`{"mcpServers":{"x":{"command":"a","env":{"A":"<b>&"}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := runInitDeps(t, true, "linux", dir, "--lang", "en", "--agents", "claude")
+	if code != 0 {
+		t.Fatalf("exit %d %s", code, stderr)
+	}
+	if got := readFile(t, filepath.Join(dir, ".mcp.json")); !strings.Contains(got, `"A": "<b>&"`) {
+		t.Errorf("escaped other entry: %s", got)
 	}
 }
