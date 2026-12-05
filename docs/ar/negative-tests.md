@@ -166,6 +166,8 @@ failed               tests/closet.fahis.yaml [android-dev]
 the app under test is not in front for 3.0 s (in front: com.android.launcher3); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
 ```
 
+وعلى أندرويد يُفشل الحارس الخطوة فوراً أيضاً إذا انتهت عملية التطبيق أو استُبدلت (انهيار أعاده أندرويد إلى شاشة سابقة فيبقى التطبيق في الواجهة): تذكر الرسالة اسم صنف الاستثناء (دون رسالته)، والقيمة `0` تعطّل هذا أيضاً.
+
 | القيمة | المعنى |
 |---|---|
 | محذوفة | 3000 مللي ثانية |

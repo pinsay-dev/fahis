@@ -180,6 +180,13 @@ func TestSkipIfAbsent(t *testing.T) {
 			t.Fatalf("%s step %+v", tr.Result, s)
 		}
 	})
+	t.Run("wait exists timing out with no match skips", func(t *testing.T) {
+		body := "  - id: w\n    wait:\n      predicate: {kind: exists, selector: {accessibilityId: missing}}\n      timeoutMs: 100\n    skipIfAbsent: true\n" + assertExists("check", "title")
+		tr := runOne(t, testOptions(newOpener(staticScene(titleNode))), writeTest(t, dir, "d2.fahis.yaml", "", body))
+		if s := stepByID(lastAttempt(tr), "w"); tr.Result != Passed || s.Status != StepSkipped || s.Reason != "absent" || s.ErrorCode != "" {
+			t.Fatalf("%s step %+v", tr.Result, s)
+		}
+	})
 	t.Run("wait timing out for another reason fails", func(t *testing.T) {
 		// The element is there but not the text: the wait's last check is not "not_found".
 		body := "  - id: w\n    wait:\n      predicate: {kind: text, selector: {accessibilityId: title}, expected: Nope, match: exact}\n      timeoutMs: 100\n    skipIfAbsent: true\n" + assertExists("check", "title")

@@ -258,8 +258,10 @@ func (rs *remoteSession) Observe(ctx context.Context) (*snapshot.Snapshot, error
 // Do runs one action as a one-action execute_batch. A secretEnv name must be in the controller's list as well as
 // the worker's (P4-5); its value is read on the worker only (P4-6).
 func (rs *remoteSession) Do(ctx context.Context, a action.Action, p action.Policy) (driver.ActionResult, *snapshot.Snapshot, error) {
-	if a.SecretEnv != "" && !p.AllowsSecretEnv(a.SecretEnv) {
-		return driver.ActionResult{}, nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("secretEnv %q is not allowed by policy", a.SecretEnv))
+	for _, env := range a.SecretEnvs() {
+		if !p.AllowsSecretEnv(env) {
+			return driver.ActionResult{}, nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("secretEnv %q is not allowed by policy", env))
+		}
 	}
 	if (a.Op == action.OpLaunch || a.Op == action.OpTerminate || a.Op == action.OpOpenLink || a.Op == action.OpClearState) && !p.AllowsApp(a.AppID) {
 		return driver.ActionResult{}, nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("appId %q is not allowed by policy", a.AppID))

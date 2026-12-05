@@ -115,7 +115,18 @@
             "calendar":{"enum":["allow","deny"]}
           }
         },
-        "clearState":{"type":"boolean"}
+        "clearState":{"type":"boolean"},
+        "arguments":{
+          "type":"object","minProperties":1,"maxProperties":32,
+          "propertyNames":{"pattern":"^[A-Za-z_][A-Za-z0-9_.]{0,127}$"},
+          "additionalProperties":{"oneOf":[
+            {"type":"string","maxLength":4096,"pattern":"^[^\\x00-\\x1F\\x7F]*$"},
+            {"type":"integer"},
+            {"type":"boolean"},
+            {"type":"object","additionalProperties":false,"required":["secretEnv"],
+             "properties":{"secretEnv":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]*$"}}}
+          ]}
+        }
       }
     },
     "Bounds": {
@@ -175,7 +186,8 @@
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Snapshot": {
@@ -208,7 +220,8 @@
         "viewport":{"$ref":"#/$defs/Viewport"},
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
-        "warnings":{"type":"array","items":{"type":"string"}}
+        "warnings":{"type":"array","items":{"type":"string"}},
+        "appCrash":{"type":"string","maxLength":512}
       }
     },
     "Diff": {

@@ -22,9 +22,9 @@
       "check": {
        "kind": "text",
        "satisfied": false,
-       "snapshotId": "snap_0005",
+       "snapshotId": "snap_0004",
        "count": 1,
-       "subject": "snap_0005:1",
+       "subject": "snap_0004:1",
        "reason": "mismatch",
        "observed": "Welcome",
        "match": "exact",
@@ -101,7 +101,7 @@
       "check": {
        "kind": "exists",
        "satisfied": true,
-       "snapshotId": "snap_0006",
+       "snapshotId": "snap_0004",
        "count": 1
       }
      },
@@ -110,14 +110,14 @@
       "op": "assert",
       "status": "failed",
       "errorCode": "ASSERTION_FAILED",
-      "message": "assertion not satisfied: mismatch",
+      "message": "assertion not satisfied: not_found",
       "durationMs": 0,
       "check": {
        "kind": "exists",
        "satisfied": false,
-       "snapshotId": "snap_0007",
+       "snapshotId": "snap_0005",
        "count": 0,
-       "reason": "mismatch"
+       "reason": "not_found"
       },
       "expected": "exists accessibilityId=\"nothing\"",
       "actual": "no element matches"

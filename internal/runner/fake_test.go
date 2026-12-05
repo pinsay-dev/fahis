@@ -35,6 +35,7 @@ type fakeDriver struct {
 	scene       func(n int) []node
 	caps        driver.Capabilities
 	observes    int
+	observeOpts []driver.ObserveOptions // the options of each Observe call, in order
 	executed    []driver.ResolvedAction
 	executeHook func(n int, ra driver.ResolvedAction) (driver.ActionResult, error)
 	// executeCtx, when set, replaces executeHook and sees the call's context.
@@ -60,9 +61,10 @@ func defaultCaps() driver.Capabilities {
 
 func (f *fakeDriver) Capabilities(context.Context) (driver.Capabilities, error) { return f.caps, nil }
 
-func (f *fakeDriver) Observe(context.Context, driver.ObserveOptions) (driver.RawObservation, error) {
+func (f *fakeDriver) Observe(_ context.Context, opts driver.ObserveOptions) (driver.RawObservation, error) {
 	f.mu.Lock()
 	f.observes++
+	f.observeOpts = append(f.observeOpts, opts)
 	n := f.observes
 	failErr := f.observeErrAfter
 	if len(f.executed) == 0 {

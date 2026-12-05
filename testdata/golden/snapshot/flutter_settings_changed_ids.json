@@ -199,7 +199,28 @@
     },
     {
       "ref": "snap_0001:9",
-      "key": "k_476e6ab6",
+      "key": "k_6b896fc0",
+      "role": "button",
+      "resourceId": "reset-data",
+      "accessibilityId": "reset-data",
+      "bounds": [
+        42,
+        588,
+        1038,
+        714
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_b4c536de",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:10",
+      "key": "k_6f19985c",
       "role": "button",
       "name": "إعادة تعيين البيانات",
       "bounds": [
@@ -214,7 +235,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_b4c536de",
+      "parentKey": "k_6b896fc0",
       "actions": [
         "tap"
       ]

@@ -2,9 +2,27 @@
 
 [العربية](CHANGELOG.md)
 
-## 0.1.4 (unreleased)
+## Unreleased
 
 ### Fixed
+- Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
+- On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
+- A node with a resource ID that holds only one element (for example an app bar whose toolbar shows only a title, or a Flutter `Semantics(identifier)` wrapper) is no longer dropped from the screen tree, on every platform, so `resourceId`, `accessibilityId` and `within` selectors find it (since 0.1.0). Snapshots now list such nodes, so element refs and keys below them differ from earlier versions; a ref below repeated identical rows (each with the same ID) is now refused with `STALE_REFERENCE` (`ambiguous ancestor`), as it already was for rows with several elements: use a selector there.
+- An `exists` assertion whose selector matches no element now fails with reason `not_found` instead of `mismatch` (with a `text` or `name` selector it names the nearest elements); a `wait` on `exists` with `skipIfAbsent: true` is now skipped when its selector, `state` included, matches nothing at the timeout, as documented (since 0.1.0).
+
+## 0.1.4 (2026-12-05)
+
+### Added
+- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
+
+### Changed
+- **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).
+- **Fewer reads before every action:** the stability check counts the previous step's read as its first observation (still two reads at least `pollMs` apart) and the action is sent against the read that passed the check instead of a third one.
+- **Faster session start on Android:** the installed helper APKs are checked with `sha256sum` on the device instead of being copied to the computer, and the Unicode keyboard is set up while the helper starts. Opening a session (app launch included) and closing it went from 3.6–6.2 s to 1.9–2.6 s on the native demo.
+
+### Fixed
+- A one-shot `assert` right after a plain swipe no longer reads a list in the middle of its fling when the list stops within 1.5 s (a list still moving after that is read as it is).
+- An action is no longer sent after two reads closer together than `pollMs` (possible when `actionTimeoutMs` is shorter than `pollMs`) or after a read that ended past `actionTimeoutMs`; it fails with `ACTION_TIMEOUT` instead.
 - On iOS, a session no longer fails to start when another WebDriverAgent (another tool, or another Fahis run) takes the same local port while Fahis starts its own (since 0.1.1). Fahis now claims WDA ports across its processes, sends nothing to a port until it has proven the listener belongs to the target simulator, and moves on to the next free port (up to 5 tries); otherwise it fails with `RESOURCE_LIMIT` and names the ports.
 - On iOS, `open_link` with a link scheme of the app under test no longer stops at the system prompt "Open in <app>?" on a new simulator (since 0.1.0): Fahis pre-approves that scheme for that app on the simulator first. Another app's scheme is never approved.
 

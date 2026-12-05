@@ -51,8 +51,8 @@ setup:
   launch: true
 
 steps:
-  # A cold launch opens Home. The nav and submit buttons reach the UIA2 tree by role and name only
-  # (the Flutter Semantics wrapper that carries the identifier is dropped), so they are selected that way.
+  # A cold launch opens Home. The nav and submit buttons are selected by role and name, which works on
+  # every platform (on Android the identifier sits on the Flutter Semantics wrapper around the button).
   - id: open-login
     tap:
       target:
@@ -151,9 +151,9 @@ finally:
 
 ## المتغيرات والأسرار
 
-- يُستبدل `${name}` في تمريرة واحدة في نص `fill` وقيم `text` و`name` في المحدّد (`value` و`contains` و`regex`) و`resourceId` و`accessibilityId` و`resourceIdRegex` و`accessibilityIdRegex` وسلاسل `expected` و`contains` و`regex` في الشرط و`url` و`appId` في `open_link` و`files` في `add_media`. ويستبدل `fahis run --var name=value` متغيراً معلناً ([مرجع سطر الأوامر](cli.md#fahis-run---var)). لا يُعاد فحص النص المستبدَل أبداً، و`$${` تعطي `${` حرفياً، والاسم غير المعلن أو المشوّه خطأ. تطابق أسماء المتغيرات والأسرار النمط `[A-Za-z_][A-Za-z0-9_]*`؛ والاسم `app` محجوز. ولا يجوز أن تتجاوز القيمة بعد التوسيع 65536 بايتاً.
+- يُستبدل `${name}` في تمريرة واحدة في نص `fill` وقيم `text` و`name` في المحدّد (`value` و`contains` و`regex`) و`resourceId` و`accessibilityId` و`resourceIdRegex` و`accessibilityIdRegex` وسلاسل `expected` و`contains` و`regex` في الشرط و`url` و`appId` في `open_link` و`files` في `add_media` وقيم `arguments` النصية في `launch`. ويستبدل `fahis run --var name=value` متغيراً معلناً ([مرجع سطر الأوامر](cli.md#fahis-run---var)). لا يُعاد فحص النص المستبدَل أبداً، و`$${` تعطي `${` حرفياً، والاسم غير المعلن أو المشوّه خطأ. تطابق أسماء المتغيرات والأسرار النمط `[A-Za-z_][A-Za-z0-9_]*`؛ والاسم `app` محجوز. ولا يجوز أن تتجاوز القيمة بعد التوسيع 65536 بايتاً. ويعطي `${}` داخل وسيط نصاً؛ فاكتب الأعداد الصحيحة والقيم المنطقية حرفياً.
 - يمثّل `$app` معرّف تطبيق المنصة. ولا يصح إلا كامل قيمة `appId` في `launch` و`terminate` و`open_link` و`clear_state`؛ ويستخدمه `open_link` و`clear_state` عند حذف `appId`.
-- السر ليس قيمة في الملف أبداً. أعلن `secrets: { password: FAHIS_DEMO_PASSWORD }` واستخدم `secret: password` في `fill`. يجب أن يكون المتغير مضبوطاً عند تشغيل الاختبار (وإلا تفشل تلك المحاولة قبل أن تبدأ بالرمز `INVALID_INPUT`) ويجب أن يكون اسمه ضمن `allowedSecretEnv` في `fahis.config.json` (وإلا `POLICY_DENIED`). وتُزال قيم الأسرار من سجل التشغيل.
+- السر ليس قيمة في الملف أبداً. أعلن `secrets: { password: FAHIS_DEMO_PASSWORD }` واستخدم `secret: password` في `fill`. يجب أن يكون المتغير مضبوطاً عند تشغيل الاختبار (وإلا تفشل تلك المحاولة قبل أن تبدأ بالرمز `INVALID_INPUT`) ويجب أن يكون اسمه ضمن `allowedSecretEnv` في `fahis.config.json` (وإلا `POLICY_DENIED`). وتُزال قيم الأسرار من سجل التشغيل. ويمكن أن يكون السر وسيط تشغيل أيضاً: `arguments: { token: { secret: apiToken } }`.
 
 ## الخطوات
 
@@ -167,7 +167,7 @@ finally:
 | `swipe` | `direction` (`left` أو `right` أو `up` أو `down`)، و`target` اختيارياً، و`distance` (من 0.1 إلى 0.9، الافتراضي 0.6)، و`durationMs` (من 50 إلى 5000، الافتراضي 300) |
 | `navigate` | `target` و`direction` (`next` أو `back`)، و`forwardSwipe` اختيارياً (`left` أو `right`) |
 | `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
-| `launch` | `appId` (إحدى قيم `allowedApps`، أو `$app`)، و`clearState` (منطقي)، و`permissions` (خريطة) |
+| `launch` | `appId` (إحدى قيم `allowedApps`، أو `$app`)، و`clearState` (منطقي)، و`permissions` (خريطة)، و`arguments` (خريطة، انظر [وسائط التشغيل](#وسائط-التشغيل)) |
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
 | `press_key` | `key` (`enter` و`back` و`home` و`backspace` و`tab` و`search`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
@@ -213,6 +213,7 @@ selector:
 | `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke` | `simctl privacy`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
+| `launch` مع `arguments` | يمرّر من 1 إلى 32 قيمة إلى التطبيق: نصوصاً أو أعداداً صحيحة أو قيماً منطقية أو أسراراً. ويبدأ التطبيق دائماً من جديد. | إضافات Intent على نشاط الإطلاق: `am start -W -S` مع `--es` / `--ei` (أو `--el` لما يتجاوز 32 بتاً) / `--ez` | `simctl launch --terminate-running-process` والوسائط `-key value` |
 | `add_media` | ينسخ من 1 إلى 10 ملفات (`jpg` و`jpeg` و`png` و`gif` و`webp` و`mp4` و`mov`؛ كل منها 50 MiB كحد أقصى) إلى معرض الجهاز. المسارات نسبية لمجلد ملف الاختبار ولا تخرج منه؛ ويجب أن يوجد كل ملف عند التحقق من الملف. | `adb push` إلى `/sdcard/Pictures/Fahis/` ثم فحص الوسائط | `xcrun simctl addmedia` |
 
 الخطوة التي لا يدعم الهدف قدرتها تُفشل المحاولة قبل تنفيذ أي خطوة، كسائر الخطوات، إلا إن كانت `optional` ومُرِّر `--allow-optional`. وكل إجراء معدِّل يلتزم بسياسة `allowedApps`. و`terminate` هو `stopApp` في Maestro.
@@ -224,6 +225,55 @@ selector:
 ```
 
 العمليات نفسها موجودة في [MCP](mcp.md#الإجراءات-الجديدة) بالحقول نفسها (ومسارات `add_media` هناك نسبية لمجلد المشروع).
+
+### وسائط التشغيل
+
+تبدأ `launchApp: arguments` في Maestro التطبيق بخريطة قيم يستطيع قراءتها عند الإقلاع. وتقبل الخطوة `launch` في فاحِص الخريطة نفسها:
+
+- تطابق المفاتيح النمط `[A-Za-z_][A-Za-z0-9_.]*` وطولها 128 بايتاً كحد أقصى، فيصح `com.example.EXTRA_ID`. والعدد من 1 إلى 32 مدخلاً.
+- القيمة نص (4096 بايتاً كحد أقصى، بلا محارف تحكم) أو عدد صحيح (64 بتاً، بلا كسر) أو قيمة منطقية أو `{secret: name}`.
+- يُستبدل `${}` في القيم النصية.
+- يُوقَف التطبيق أولاً إن كان يعمل (و`launchApp` في Maestro توقفه أيضاً)، فتصل القيم دائماً إلى بدء جديد.
+- يمرّرها Android إضافاتِ Intent. اقرأها بـ `getIntent().getStringExtra(key)` و`getIntExtra` (أو `getLongExtra` للقيم التي تتجاوز 32 بتاً) و`getBooleanExtra`.
+- وتمرّرها محاكيات iOS وسائطَ تشغيل. اقرأها بـ `UserDefaults.standard.string(forKey:)` و`integer(forKey:)` و`bool(forKey:)`، أو من `ProcessInfo.processInfo.arguments` (`-key` ثم `value`).
+
+يفتح فاحِص دائماً نشاط الإطلاق في التطبيق: ولا يُدعم تسمية نشاط آخر في Android، لأن `allowedApps` تسمح بتطبيقات لا بأنشطة، ولا مقابل لذلك في iOS.
+
+لا تقبل `setup` الحقل `arguments`: اكتب `setup: { launch: false }` وابدأ بخطوة `launch`.
+
+لا تظهر القيم أبداً في `run.json` ولا في السجلات ولا في رسائل الخطأ؛ ويُقرأ السر عند تنفيذ الخطوة ويُزال من سجل التشغيل. وعلى الجهاز والمضيف تكون القيم وسائط أوامر (`adb shell` و`xcrun simctl`) ما دام التشغيل جارياً.
+
+```yaml fahis
+schemaVersion: 1
+name: Open a feed by id
+status: validated
+platforms: [android, ios]
+app:
+  android: com.example.podcasts
+  ios: com.example.podcasts
+variables:
+  feedId: "42"
+secrets:
+  apiToken: PODCASTS_API_TOKEN
+setup:
+  launch: false
+steps:
+  - id: open-feed
+    launch:
+      appId: "$app"
+      arguments:
+        com.example.EXTRA_FEED_ID: "${feedId}"
+        page: 2
+        offline: true
+        token:
+          secret: apiToken
+  - id: feed-title
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: feed-title
+```
 
 ## تدفق التحكم
 
@@ -303,9 +353,9 @@ steps:
   absentTimeoutMs: 1500
 ```
 
-مع `skipIfAbsent: true` تنتهي الخطوة التي لا يطابق محدّدها شيئاً طوال `absentTimeoutMs` (من 0 إلى 120000، الافتراضي 3000) بالحالة `skipped` (السبب `absent`) ويستمر الاختبار. وكل ما عدا ذلك يفشل كالمعتاد: محدّد ملتبس، أو هدف معطّل، أو انتهاء مهلة والعنصر موجود. ويستخدم `wait` مهلته `timeoutMs` ([الانتظار والتحقق](waits-assertions.md#تخطّي-انتظار-لا-يجد-شيئاً)). وهو غير مسموح في `assert` ولا في الإجراءات الأخرى.
+مع `skipIfAbsent: true` تنتهي الخطوة التي لا يطابق محدّدها شيئاً طوال `absentTimeoutMs` (من 0 إلى 120000، الافتراضي 3000) بالحالة `skipped` (السبب `absent`) ويستمر الاختبار. وكل ما عدا ذلك يفشل كالمعتاد: محدّد ملتبس، أو هدف معطّل، أو انتهاء مهلة والعنصر موجود. والحقل `state` في المحدّد جزء من المطابقة: المحدّد الذي فيه `state: {enabled: false}` ولا يجد إلا عناصر مفعّلة لا يطابق شيئاً، فتُتخطّى الخطوة. ويستخدم `wait` مهلته `timeoutMs` ([الانتظار والتحقق](waits-assertions.md#تخطّي-انتظار-لا-يجد-شيئاً)). وهو غير مسموح في `assert` ولا في الإجراءات الأخرى.
 
-`optional` لم يتغيّر: يتخطى الخطوة فقط حين يفتقد الهدف القدرة ويُمرَّر `--allow-optional`، ولا يتجاهل فشلاً وقت التشغيل أبداً. أما `skipIfAbsent` فيتحمل غياب العنصر وحده.
+`optional` لم يتغيّر: يتخطى الخطوة فقط حين يفتقد الهدف القدرة ويُمرَّر `--allow-optional`، ولا يتجاهل فشلاً وقت التشغيل أبداً. أما `skipIfAbsent` فيتحمل وحده محدّداً (مع `state` فيه) لا يطابق أي عنصر.
 
 ### `copy_text` والالتقاط
 

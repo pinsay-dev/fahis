@@ -3,10 +3,14 @@
 package testspec
 
 import (
+	"bytes"
+
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
 
 // Status is a test's lifecycle state.
@@ -303,8 +307,30 @@ type bodyV1 struct {
 	Files        []string           `json:"files"`
 	Permissions  map[string]string  `json:"permissions"`
 	ClearState   *bool              `json:"clearState"`
+	Arguments    map[string]argV1   `json:"arguments"`
 	Until        *action.SwipeUntil `json:"until"`
 	MaxSwipes    *int               `json:"maxSwipes"`
+}
+
+// argV1 is one launch argument in a test file: a string, an integer, a boolean, or {secret: <declared name>}.
+type argV1 struct {
+	Value  action.LaunchArg
+	Secret string
+}
+
+func (v *argV1) UnmarshalJSON(b []byte) error {
+	t := bytes.TrimSpace(b)
+	if len(t) > 0 && t[0] == '{' {
+		var o struct {
+			Secret string `json:"secret"`
+		}
+		if err := strictjson.Decode(t, &o, strictjson.Options{}); err != nil || o.Secret == "" {
+			return errcode.New(errcode.InvalidInput, "launch argument object must be {secret: <name declared in secrets>}")
+		}
+		*v = argV1{Secret: o.Secret}
+		return nil
+	}
+	return v.Value.UnmarshalJSON(b)
 }
 
 // actions lists the step's action bodies, set or not, in a fixed order.

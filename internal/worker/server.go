@@ -510,7 +510,8 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	if tool == "execute_batch" {
 		var batch struct {
 			Actions []struct {
-				SecretEnv string `json:"secretEnv"`
+				SecretEnv string                     `json:"secretEnv"`
+				Arguments map[string]json.RawMessage `json:"arguments"`
 			} `json:"actions"`
 		}
 		if json.Unmarshal(req.Command.Args, &batch) == nil {
@@ -518,6 +519,15 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 				if a.SecretEnv != "" && !s.cfg.Policy.AllowsSecretEnv(a.SecretEnv) {
 					s.fail(w, http.StatusForbidden, errcode.PolicyDenied, "a secretEnv name is not allowed by the worker policy")
 					return
+				}
+				for _, raw := range a.Arguments {
+					var o struct {
+						SecretEnv string `json:"secretEnv"`
+					}
+					if json.Unmarshal(raw, &o) == nil && o.SecretEnv != "" && !s.cfg.Policy.AllowsSecretEnv(o.SecretEnv) {
+						s.fail(w, http.StatusForbidden, errcode.PolicyDenied, "a secretEnv name is not allowed by the worker policy")
+						return
+					}
 				}
 			}
 		}

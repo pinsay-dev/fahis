@@ -63,6 +63,11 @@ func (a *Apps) Launch(ctx context.Context, id driver.AppID) error {
 	return a.Sim.Launch(ctx, a.UDID, string(id))
 }
 
+// LaunchWithArguments launches the app with process arguments; a running copy is terminated first.
+func (a *Apps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
+	return a.Sim.Launch(ctx, a.UDID, string(id), args...)
+}
+
 // Terminate terminates the app; one that is not running is fine.
 func (a *Apps) Terminate(ctx context.Context, id driver.AppID) error {
 	return a.Sim.Terminate(ctx, a.UDID, string(id))

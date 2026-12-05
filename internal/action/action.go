@@ -194,12 +194,13 @@ type Action struct {
 	PollMs       *int       `json:"pollMs,omitempty"`
 	StableForMs  *int       `json:"stableForMs,omitempty"`
 
-	URL         string            `json:"url,omitempty"`
-	Chars       *int              `json:"chars,omitempty"`
-	Files       []string          `json:"files,omitempty"`
-	MediaRoot   string            `json:"-"` // add_media: absolute folder Files are relative to; set by ConfineMedia callers
-	Permissions map[string]string `json:"permissions,omitempty"`
-	ClearState  *bool             `json:"clearState,omitempty"`
+	URL         string               `json:"url,omitempty"`
+	Chars       *int                 `json:"chars,omitempty"`
+	Files       []string             `json:"files,omitempty"`
+	MediaRoot   string               `json:"-"` // add_media: absolute folder Files are relative to; set by ConfineMedia callers
+	Permissions map[string]string    `json:"permissions,omitempty"`
+	ClearState  *bool                `json:"clearState,omitempty"`
+	Arguments   map[string]LaunchArg `json:"arguments,omitempty"`
 
 	Until     *SwipeUntil `json:"until,omitempty"`
 	MaxSwipes *int        `json:"maxSwipes,omitempty"`
@@ -215,6 +216,7 @@ var actionMembers = map[string]fieldMask{
 	"appId": fieldAppID, "predicate": fieldPredicate, "timeoutMs": fieldTimeoutMs, "pollMs": fieldPollMs,
 	"stableForMs": fieldStableForMs, "url": fieldURL, "chars": fieldChars, "files": fieldFiles,
 	"permissions": fieldPermissions, "clearState": fieldClearState, "until": fieldUntil, "maxSwipes": fieldMaxSwipes,
+	"arguments": fieldArguments,
 }
 
 // UnmarshalJSON decodes an action strictly: null members and unknown members are INVALID_INPUT, and the set of
@@ -422,7 +424,7 @@ func (a *Action) Normalize() error {
 	case OpLaunch, OpTerminate:
 		allowed := fieldAppID
 		if a.Op == OpLaunch {
-			allowed |= fieldClearState | fieldPermissions
+			allowed |= fieldClearState | fieldPermissions | fieldArguments
 		}
 		if err := a.rejectFields(allowed); err != nil {
 			return err
@@ -431,7 +433,10 @@ func (a *Action) Normalize() error {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s requires appId", a.Op))
 		}
 		if a.Op == OpLaunch {
-			return a.checkPermissions()
+			if err := a.checkPermissions(); err != nil {
+				return err
+			}
+			return a.checkArguments()
 		}
 		return nil
 
@@ -525,6 +530,7 @@ const (
 	fieldClearState
 	fieldUntil
 	fieldMaxSwipes
+	fieldArguments
 )
 
 func (a *Action) rejectFields(allowed fieldMask) error {
@@ -556,6 +562,7 @@ func (a *Action) rejectFields(allowed fieldMask) error {
 		{fieldClearState, "clearState", a.ClearState != nil || a.present&actionMembers["clearState"] != 0},
 		{fieldUntil, "until", a.Until != nil || a.present&actionMembers["until"] != 0},
 		{fieldMaxSwipes, "maxSwipes", a.MaxSwipes != nil || a.present&actionMembers["maxSwipes"] != 0},
+		{fieldArguments, "arguments", a.Arguments != nil || a.present&actionMembers["arguments"] != 0},
 	}
 	for _, c := range checks {
 		if c.set && allowed&c.mask == 0 {

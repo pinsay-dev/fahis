@@ -410,6 +410,24 @@ func TestMissingSecretEnvFailsBeforeOpen(t *testing.T) {
 	}
 }
 
+func TestMissingLaunchArgumentSecretEnvFailsBeforeOpen(t *testing.T) {
+	t.Setenv("FAHIS_TEST_PASSWORD", "")
+	steps := `  - id: l
+    launch: {appId: $app, arguments: {tok: {secret: pw}}}
+` + assertTitle
+	op := newOpener(staticScene(titleNode))
+	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "secrets:\n  pw: FAHIS_TEST_PASSWORD\n", steps))
+	if tr.Result != Failed || tr.ExitCode != 2 || lastAttempt(tr).ErrorCode != string(errcode.InvalidInput) {
+		t.Fatalf("result=%s exit=%d code=%s", tr.Result, tr.ExitCode, lastAttempt(tr).ErrorCode)
+	}
+	if msg := lastAttempt(tr).Steps[0].Message; !strings.Contains(msg, "FAHIS_TEST_PASSWORD") {
+		t.Fatalf("message = %q", msg)
+	}
+	if op.openCount() != 0 {
+		t.Fatal("must fail before any device work")
+	}
+}
+
 func TestClearDataSetupOrder(t *testing.T) {
 	op := newOpener(staticScene(titleNode))
 	op.clearData = true
