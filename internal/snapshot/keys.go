@@ -168,9 +168,11 @@ func anonymous(e *distiller.Element) bool {
 }
 
 // localIdentities returns each element's local identity: role, class, IDs and text. An anonymous element with
-// children (a list row or card labelled by a child) also takes its subtree's identities and text, so rows that
-// differ only in their children are told apart; rows with identical subtrees still share it and stay one
-// duplicate group. Built bottom-up (children follow their parents), so it is linear in the tree size.
+// children that shares its own identity with a sibling (list rows, cards labelled by a child) also takes its
+// subtree's identities and text, so rows that differ only in their children are told apart; rows with identical
+// subtrees still share it and stay one duplicate group. A unique anonymous wrapper keeps its own identity, so a
+// change inside it does not move the keys below it. Built bottom-up (children follow their parents), so it is
+// linear in the tree size.
 func localIdentities(els []distiller.Element) []string {
 	own := make([]string, len(els))
 	children := make([][]int, len(els))
@@ -191,9 +193,17 @@ func localIdentities(els []distiller.Element) []string {
 		}
 		sub[i] = digest(fields...)
 	}
+	type sib struct {
+		parent int
+		own    string
+	}
+	shared := make(map[sib]int, len(els))
+	for i := range els {
+		shared[sib{els[i].ParentIndex, own[i]}]++
+	}
 	local := make([]string, len(els))
 	for i := range els {
-		if anonymous(&els[i]) && len(children[i]) > 0 {
+		if anonymous(&els[i]) && len(children[i]) > 0 && shared[sib{els[i].ParentIndex, own[i]}] > 1 {
 			local[i] = digest("anon", sub[i])
 		} else {
 			local[i] = own[i]

@@ -65,6 +65,28 @@ func TestAnonymousAncestorToldApartByContent(t *testing.T) {
 	}
 }
 
+// A unique anonymous wrapper keeps its own identity (T511): a text change inside it must not move the keys of
+// its other descendants.
+func TestUnrelatedChangeBehindAnonymousWrapperKeepsKeys(t *testing.T) {
+	build := func(pct string, nextTop int) []node {
+		return []node{
+			{parent: -1, role: distiller.RoleContainer, class: "FrameLayout", rid: "android:id/content", bounds: driver.Bounds{0, 0, 1080, 2400}},
+			{parent: 0, role: distiller.RoleContainer, class: "Wrapper", bounds: driver.Bounds{0, 0, 1080, 2400}},
+			{parent: 1, role: distiller.RoleText, class: "TextView", text: pct, bounds: driver.Bounds{0, 100, 500, 200}},
+			{parent: 1, role: distiller.RoleButton, class: "Button", text: "Next", bounds: driver.Bounds{0, nextTop, 500, nextTop + 100}},
+		}
+	}
+	s := NewStore("sess_01")
+	old := mustCapture(t, s, obs("app", "Main"), screen(build("40%", 500)))
+	fresh := mustCapture(t, s, obs("app", "Main"), screen(build("41%", 300)))
+	if old.Elements[3].Key != fresh.Elements[3].Key {
+		t.Fatalf("Next changed key: %s -> %s", old.Elements[3].Key, fresh.Elements[3].Key)
+	}
+	if old.isOccurrenceOnly(3) || fresh.isOccurrenceOnly(3) {
+		t.Fatal("Next marked occurrenceOnly")
+	}
+}
+
 // Finding 2: two indistinguishable ID-less cards swap and the unique button now belongs to the other card.
 // The button keeps its unique-ID key, but its ancestor is identified only by occurrence: stale.
 func TestAmbiguousAncestorIsStale(t *testing.T) {

@@ -47,7 +47,7 @@
     },
     {
       "ref": "snap_0001:2",
-      "key": "k_a1962417",
+      "key": "k_b4c536de",
       "role": "container",
       "bounds": [
         0,
@@ -66,7 +66,7 @@
     },
     {
       "ref": "snap_0001:3",
-      "key": "k_6fd30ef4",
+      "key": "k_8af5fcbe",
       "role": "container",
       "name": "البطاقات",
       "bounds": [
@@ -81,12 +81,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": []
     },
     {
       "ref": "snap_0001:4",
-      "key": "k_5f97d29f",
+      "key": "k_34e7006d",
       "role": "button",
       "name": "Back",
       "bounds": [
@@ -101,14 +101,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:5",
-      "key": "k_6dae7a70",
+      "key": "k_d26f8497",
       "role": "container",
       "name": "لا يوجد تحديد",
       "resourceId": "card-selected",
@@ -125,12 +125,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": []
     },
     {
       "ref": "snap_0001:6",
-      "key": "k_86696de0",
+      "key": "k_7edc6e77",
       "role": "button",
       "name": "بطاقة 2",
       "resourceId": "card-2",
@@ -147,14 +147,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:7",
-      "key": "k_8c9fe6ae",
+      "key": "k_6a884306",
       "role": "button",
       "name": "بطاقة 1",
       "resourceId": "card-1",
@@ -171,14 +171,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:8",
-      "key": "k_dd174aac",
+      "key": "k_bebd29c2",
       "role": "button",
       "name": "بطاقة 4",
       "resourceId": "card-4",
@@ -195,14 +195,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:9",
-      "key": "k_4731cbd4",
+      "key": "k_c777fa18",
       "role": "button",
       "name": "بطاقة 3",
       "resourceId": "card-3",
@@ -219,14 +219,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:10",
-      "key": "k_102dde57",
+      "key": "k_d36dcacf",
       "role": "button",
       "name": "بطاقة 6",
       "resourceId": "card-6",
@@ -243,14 +243,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:11",
-      "key": "k_d92e03a1",
+      "key": "k_bceea51f",
       "role": "button",
       "name": "بطاقة 5",
       "resourceId": "card-5",
@@ -267,7 +267,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_a1962417",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]

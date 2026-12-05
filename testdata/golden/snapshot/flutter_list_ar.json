@@ -47,7 +47,7 @@
     },
     {
       "ref": "snap_0001:2",
-      "key": "k_dbeea654",
+      "key": "k_b4c536de",
       "role": "container",
       "bounds": [
         0,
@@ -66,7 +66,7 @@
     },
     {
       "ref": "snap_0001:3",
-      "key": "k_41a9124b",
+      "key": "k_f0258ea8",
       "role": "container",
       "name": "القائمة الطويلة",
       "bounds": [
@@ -81,12 +81,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_dbeea654",
+      "parentKey": "k_b4c536de",
       "actions": []
     },
     {
       "ref": "snap_0001:4",
-      "key": "k_b4a787ef",
+      "key": "k_34e7006d",
       "role": "button",
       "name": "Back",
       "bounds": [
@@ -101,14 +101,14 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_dbeea654",
+      "parentKey": "k_b4c536de",
       "actions": [
         "tap"
       ]
     },
     {
       "ref": "snap_0001:5",
-      "key": "k_b9732101",
+      "key": "k_3f55ebf4",
       "role": "container",
       "resourceId": "long-list",
       "accessibilityId": "long-list",
@@ -124,12 +124,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_dbeea654",
+      "parentKey": "k_b4c536de",
       "actions": []
     },
     {
       "ref": "snap_0001:6",
-      "key": "k_771a3ae4",
+      "key": "k_4ce14fc2",
       "role": "scroll_container",
       "bounds": [
         0,
@@ -143,7 +143,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_b9732101",
+      "parentKey": "k_3f55ebf4",
       "actions": [
         "swipe",
         "navigate"
@@ -151,7 +151,7 @@
     },
     {
       "ref": "snap_0001:7",
-      "key": "k_c2229fb3",
+      "key": "k_4dfa5e50",
       "role": "container",
       "name": "عنصر 1",
       "resourceId": "item-1",
@@ -168,12 +168,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:8",
-      "key": "k_beb0fe6d",
+      "key": "k_3af095b4",
       "role": "container",
       "name": "عنصر 2",
       "resourceId": "item-2",
@@ -190,12 +190,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:9",
-      "key": "k_311d583c",
+      "key": "k_d1dbce28",
       "role": "container",
       "name": "عنصر 3",
       "resourceId": "item-3",
@@ -212,12 +212,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:10",
-      "key": "k_8ff708bd",
+      "key": "k_dea50258",
       "role": "container",
       "name": "عنصر 4",
       "resourceId": "item-4",
@@ -234,12 +234,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:11",
-      "key": "k_57303413",
+      "key": "k_c50197b1",
       "role": "container",
       "name": "عنصر 5",
       "resourceId": "item-5",
@@ -256,12 +256,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:12",
-      "key": "k_806b3daa",
+      "key": "k_ae074bff",
       "role": "container",
       "name": "عنصر 6",
       "resourceId": "item-6",
@@ -278,12 +278,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:13",
-      "key": "k_7830cc02",
+      "key": "k_247c8c3d",
       "role": "container",
       "name": "عنصر 7",
       "resourceId": "item-7",
@@ -300,12 +300,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:14",
-      "key": "k_7d09bdb6",
+      "key": "k_4e02abfe",
       "role": "container",
       "name": "عنصر 8",
       "resourceId": "item-8",
@@ -322,12 +322,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:15",
-      "key": "k_43405183",
+      "key": "k_02b4f543",
       "role": "container",
       "name": "عنصر 9",
       "resourceId": "item-9",
@@ -344,12 +344,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:16",
-      "key": "k_b852ed8f",
+      "key": "k_7bdb2fe5",
       "role": "container",
       "name": "عنصر 10",
       "resourceId": "item-10",
@@ -366,12 +366,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:17",
-      "key": "k_c210681c",
+      "key": "k_a80a756c",
       "role": "container",
       "name": "عنصر 11",
       "resourceId": "item-11",
@@ -388,12 +388,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:18",
-      "key": "k_3b37c7b0",
+      "key": "k_4ef2df08",
       "role": "container",
       "name": "عنصر 12",
       "resourceId": "item-12",
@@ -410,12 +410,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:19",
-      "key": "k_e13281dc",
+      "key": "k_c58aae5d",
       "role": "container",
       "name": "عنصر 13",
       "resourceId": "item-13",
@@ -432,12 +432,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:20",
-      "key": "k_d3372c8b",
+      "key": "k_15af3c5e",
       "role": "container",
       "name": "عنصر 14",
       "resourceId": "item-14",
@@ -454,12 +454,12 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     },
     {
       "ref": "snap_0001:21",
-      "key": "k_696262e5",
+      "key": "k_32bc974f",
       "role": "container",
       "name": "عنصر 15",
       "resourceId": "item-15",
@@ -476,7 +476,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_771a3ae4",
+      "parentKey": "k_4ce14fc2",
       "actions": []
     }
   ]
