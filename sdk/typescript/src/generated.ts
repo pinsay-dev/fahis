@@ -71,7 +71,10 @@ export type SaveTestData = { path: string; status: "draft" | "validated"; warnin
 export type EndSessionInput = { sessionId: Id };
 export type EndSessionData = { closed: true; warnings: string[] };
 
-export type ToolName = "start_session" | "get_screen" | "get_screen_diff" | "execute_batch" | "press_dpad" | "wait_for" | "assert_state" | "get_focused_element" | "capture_screenshot" | "save_test" | "end_session";
+export type GetDocsInput = { lang?: "en" | "ar"; topic?: string };
+export type GetDocsData = { lang?: "en" | "ar"; text?: string; topic?: string; topics?: { kind: "doc" | "skill"; name: string; title: string }[] };
+
+export type ToolName = "start_session" | "get_screen" | "get_screen_diff" | "execute_batch" | "press_dpad" | "wait_for" | "assert_state" | "get_focused_element" | "capture_screenshot" | "save_test" | "end_session" | "get_docs";
 
 export type ToolMap = {
   start_session: { input: StartSessionInput; data: StartSessionData };
@@ -85,6 +88,7 @@ export type ToolMap = {
   capture_screenshot: { input: CaptureScreenshotInput; data: CaptureScreenshotData };
   save_test: { input: SaveTestInput; data: SaveTestData };
   end_session: { input: EndSessionInput; data: EndSessionData };
+  get_docs: { input: GetDocsInput; data: GetDocsData };
 };
 
 export type TestDefinition = { app: { [key: string]: string }; captures?: TestName[]; defaults?: { actionTimeoutMs?: number; foregroundGuardMs?: 0 | number; match?: TestProfile; pollMs?: number; waitTimeoutMs?: number }; expect?: { errorCode?: "ELEMENT_NOT_FOUND" | "AMBIGUOUS_SELECTOR" | "ASSERTION_FAILED" | "WAIT_TIMEOUT" | "PRECONDITION_FAILED" | "ACTION_TIMEOUT" | "STALE_REFERENCE"; messageContains?: string; result: "failed"; step?: string }; finally?: TestCleanupStep[]; fingerprints?: { [key: string]: TestFingerprint }; name: string; platforms: TestPlatform[]; requires?: string[]; schemaVersion: 1; secrets?: { [key: string]: TestName }; setup?: { launch?: boolean; reset?: "none" | "clear_data" }; status: "draft" | "validated"; steps: TestStep[]; tags?: string[]; variables?: { [key: string]: string } };

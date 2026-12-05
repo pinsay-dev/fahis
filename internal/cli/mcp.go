@@ -59,6 +59,7 @@ func (a *app) newMCPCmd() *cobra.Command {
 				Home:        a.loaded.Home,
 				SDKRoot:     sdkRoot,
 				Lock:        lock,
+				Docs:        fahis.Docs,
 				ReadOnly:    readOnly,
 				ProjectRoot: projectRootOf(a),
 				Logger:      cmd.ErrOrStderr(),

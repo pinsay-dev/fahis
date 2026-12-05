@@ -18,6 +18,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/compiler"
+	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/mcp/schema"
@@ -147,6 +148,7 @@ func (s *Server) handlers() map[string]toolHandler {
 		"capture_screenshot":  handle(s, "capture_screenshot", s.captureScreenshot),
 		"save_test":           handle(s, "save_test", s.saveTest),
 		"end_session":         handle(s, "end_session", s.endSession),
+		"get_docs":            handle(s, "get_docs", s.getDocs),
 	}
 }
 
@@ -591,4 +593,33 @@ func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot, secr
 	c := *e
 	c.Message += h
 	return &c
+}
+
+// ---- get_docs ----
+
+type docsInput struct {
+	Topic string `json:"topic"`
+	Lang  string `json:"lang"`
+}
+
+func (s *Server) getDocs(_ context.Context, _ string, in *docsInput) (any, *toolFailure) {
+	lang := in.Lang
+	if lang == "" {
+		lang = "en"
+	}
+	if s.cfg.Docs == nil {
+		return fail(failure(errcode.UnavailableFeature, "docs are not available in this build"))
+	}
+	if in.Topic == "" {
+		topics, err := docs.List(s.cfg.Docs, lang)
+		if err != nil {
+			return fail(err)
+		}
+		return map[string]any{"topics": topics}, nil
+	}
+	text, err := docs.Get(s.cfg.Docs, in.Topic, lang)
+	if err != nil {
+		return fail(err)
+	}
+	return map[string]any{"topic": in.Topic, "lang": lang, "text": docs.Body(text)}, nil
 }

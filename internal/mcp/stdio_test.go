@@ -157,7 +157,7 @@ func TestStdioSmokeThroughFahisCommand(t *testing.T) {
 	if !ok {
 		t.Fatalf("tools/list result has no tools array: %v", list)
 	}
-	if len(tools) != 11 {
+	if len(tools) != 12 {
 		t.Errorf("%d tools listed", len(tools))
 	}
 }

@@ -1481,11 +1481,36 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
         "warnings":{"type":"array","items":{"type":"string"}}
       }
     }
+  },
+  {
+    "name":"get_docs",
+    "input":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topic":{"type":"string","minLength":1},
+        "lang":{"enum":["en","ar"],"default":"en"}
+      }
+    },
+    "output":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topics":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["name","kind","title"],
+          "properties":{"name":{"type":"string"},"kind":{"enum":["doc","skill"]},"title":{"type":"string"}}
+        }},
+        "topic":{"type":"string"},
+        "lang":{"enum":["en","ar"]},
+        "text":{"type":"string"}
+      }
+    }
   }
 ]
 ```
 
 `get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
+
+`get_docs` returns Fahis's own docs and agent skills (no session needed): without `topic` the list of topics, with `topic` its markdown without front matter.
 
 ### 10.4 Batch and request semantics
 

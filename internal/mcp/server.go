@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"log"
 	"time"
 
@@ -42,7 +43,8 @@ type Config struct {
 	Home     string // FAHIS_HOME
 	SDKRoot  string
 	Lock     buildinfo.Lock
-	ReadOnly bool // --read-only: no mutations, no exports, launch:false only
+	Docs     fs.FS // embedded docs and skills served by get_docs
+	ReadOnly bool  // --read-only: no mutations, no exports, launch:false only
 	Now      func() time.Time
 	Logger   io.Writer // stderr; never stdout
 
@@ -213,4 +215,5 @@ var toolDescriptions = map[string]string{
 	"capture_screenshot":  "Capture a screenshot as an artifact under the configured privacy policy.",
 	"save_test":           "Export the session journal as a YAML test (draft unless it passes static validation).",
 	"end_session":         "Close a session.",
+	"get_docs":            "Read Fahis docs and agent skills: the YAML test format (yaml-tests), MCP use (mcp), Arabic profiles (arabic-profiles), and the planner, generator and healer skills. Call with no topic to list them.",
 }

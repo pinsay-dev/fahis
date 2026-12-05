@@ -184,6 +184,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		a.newDevicesCmd(),
 		a.newDeviceCmd(),
 		a.newAppCmd(),
+		a.newDocsCmd(),
 	)
 
 	// Later-phase commands (explicit UNAVAILABLE_FEATURE stubs).

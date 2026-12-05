@@ -199,5 +199,28 @@
         "warnings":{"type":"array","items":{"type":"string"}}
       }
     }
+  },
+  {
+    "name":"get_docs",
+    "input":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topic":{"type":"string","minLength":1},
+        "lang":{"enum":["en","ar"],"default":"en"}
+      }
+    },
+    "output":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topics":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["name","kind","title"],
+          "properties":{"name":{"type":"string"},"kind":{"enum":["doc","skill"]},"title":{"type":"string"}}
+        }},
+        "topic":{"type":"string"},
+        "lang":{"enum":["en","ar"]},
+        "text":{"type":"string"}
+      }
+    }
   }
 ]
