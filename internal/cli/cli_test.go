@@ -339,7 +339,7 @@ func TestDoctorFixAndroidTVReachesThePlan(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	args := []string{"doctor", "--fix", "--offline", "--platform", "android-tv", "--avd", "fahis-tv-34", "--image", image}
+	args := []string{"--lang", "en", "doctor", "--fix", "--offline", "--platform", "android-tv", "--avd", "fahis-tv-34", "--image", image}
 	Execute(context.Background(), args, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if strings.Contains(out, "nothing automatic") {
