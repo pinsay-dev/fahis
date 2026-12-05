@@ -180,7 +180,7 @@ func TestWaitTimeoutReturnsLast(t *testing.T) {
 	last := waitSnap("b")
 	c, s, err := Wait(context.Background(), script(&n, last), existsA,
 		WaitOptions{Timeout: 250 * time.Millisecond, Poll: 100 * time.Millisecond}, Options{}, &fakeClock{})
-	if codeOf(err) != errcode.WaitTimeout || c.Reason != reasonMismatch || s != last {
+	if codeOf(err) != errcode.WaitTimeout || c.Reason != reasonNotFound || s != last {
 		t.Fatalf("c=%+v err=%v", c, err)
 	}
 	// samples at 0, 100, 200 and the last one at exactly the deadline (250)
@@ -221,7 +221,7 @@ func TestWaitContextCancelled(t *testing.T) {
 		return waitSnap("b"), nil
 	}
 	c, s, err := Wait(ctx, obs, existsA, WaitOptions{Timeout: 10 * time.Second}, Options{}, &fakeClock{})
-	if err != context.Canceled || n != 2 || s == nil || c.Reason != reasonMismatch {
+	if err != context.Canceled || n != 2 || s == nil || c.Reason != reasonNotFound {
 		t.Fatalf("c=%+v err=%v n=%d", c, err, n)
 	}
 }

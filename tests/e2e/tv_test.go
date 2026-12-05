@@ -200,7 +200,7 @@ func TestTVFocusContracts(t *testing.T) {
 	}
 
 	// Home -> English (LTR) -> cards. Touch is emulator-only on TV but works there.
-	// The demo's nav buttons reach the tree by name only (their identifier sits on a wrapper node).
+	// The demo's nav buttons are found by name (their identifier sits on a wrapper node around the button).
 	for _, name := range []string{"EN", "Cards"} {
 		sel := map[string]any{"role": "button", "name": map[string]any{"value": name}}
 		c.mustOK("wait_for", map[string]any{"sessionId": id, "predicate": map[string]any{"kind": "exists", "selector": sel}, "timeoutMs": 15000})

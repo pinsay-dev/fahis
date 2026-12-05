@@ -221,7 +221,28 @@
     },
     {
       "ref": "snap_0001:10",
-      "key": "k_779fac34",
+      "key": "k_019aaba0",
+      "role": "button",
+      "resourceId": "login-submit",
+      "accessibilityId": "login-submit",
+      "bounds": [
+        42,
+        620,
+        1038,
+        746
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_5c2feab4",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:11",
+      "key": "k_5c908bd1",
       "role": "button",
       "name": "دخول",
       "bounds": [
@@ -236,7 +257,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_5c2feab4",
+      "parentKey": "k_019aaba0",
       "actions": [
         "tap"
       ]

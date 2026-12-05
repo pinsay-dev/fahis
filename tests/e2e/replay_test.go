@@ -221,8 +221,8 @@ func TestReplayExportedFlutterLogin(t *testing.T) {
 	started := agent.call("start_session", map[string]any{"requestId": agent.reqID("start"), "target": "demo", "launch": true})
 	sid := started["sessionId"].(string)
 
-	// The demo's nav and submit buttons carry no identifier in the UIA2 tree (the Semantics wrapper is dropped);
-	// they are found by role and Arabic name. The form fields have identifiers.
+	// The demo's nav and submit buttons are found by role and Arabic name (on Android their identifier sits on the
+	// Semantics wrapper around the button). The form fields have identifiers.
 	agent.actOn(sid, "nav-login button", byRoleName("button", "تسجيل الدخول"), map[string]any{"op": "tap"})
 	agent.screenRef(sid, "login-form", 15*time.Second)
 	agent.actOn(sid, "user-name", byID("user-name"), map[string]any{"op": "fill", "replace": true, "text": "مستخدم تجريبي"})
