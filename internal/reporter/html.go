@@ -140,6 +140,7 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"note.unavailable": "الملف غير متاح أو منتهي الصلاحية",
 		"note.expired":     "انتهت صلاحية الملف وحُذف (سياسة الاحتفاظ)", "note.not_embedded": "الملف مدرج فقط",
 		"note.invalid": "الصورة لم تجتز فحوص السلامة ولم تُعرض",
+		"md.title":     "تشغيل فحص", "md.test": "الاختبار", "md.result": "النتيجة", "md.step": "الخطوة",
 	},
 	i18n.EN: {
 		"title": "Fahis report", "run_id": "Run ID", "version": "Fahis version", "started": "Started", "duration": "Duration",
@@ -161,7 +162,26 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"note.unavailable": "artifact unavailable or expired",
 		"note.expired":     "artifact expired and was pruned (retention policy)", "note.not_embedded": "artifact listed only",
 		"note.invalid": "image failed integrity checks and is not shown",
+		"md.title":     "Fahis run", "md.test": "Test", "md.result": "Result", "md.step": "Step",
 	},
+}
+
+// valueText translates the raw machine values the reports show (results, outcomes, repair status, privacy
+// policy). Unknown values stay raw; English is always raw.
+var valueText = map[i18n.Lang]map[string]string{
+	i18n.AR: {
+		"passed": "نجح", "failed": "فشل", "flaky": "متذبذب", "skipped": "متخطّى", "infrastructure_error": "خطأ في البيئة",
+		"confirmed": "مؤكَّد", "uncertain": "غير مؤكَّد", "none": "لا يوجد", "repaired": "أُصلح", "proposed": "مقترَح",
+		"off": "متوقفة", "on": "مفعّلة", "failures": "عند الفشل فقط", "all": "كلها",
+	},
+}
+
+// Value returns the display form of a raw report value in lang.
+func Value(lang i18n.Lang, raw string) string {
+	if v, ok := valueText[lang][raw]; ok {
+		return v
+	}
+	return raw
 }
 
 type stepView struct {
@@ -256,7 +276,7 @@ func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
 		}
 		pv.Tests = append(pv.Tests, tv)
 	}
-	tpl, err := template.New("report").Funcs(template.FuncMap{"t": tr}).Parse(htmlTemplateSrc)
+	tpl, err := template.New("report").Funcs(template.FuncMap{"t": tr, "v": func(raw string) string { return Value(lang, raw) }}).Parse(htmlTemplateSrc)
 	if err != nil {
 		return nil, fmt.Errorf("report template: %w", err)
 	}

@@ -17,7 +17,7 @@
 <dt>{{t "started"}}</dt><dd>{{.Started}}</dd>
 <dt>{{t "duration"}}</dt><dd>{{.Run.DurationMs}} {{t "ms"}}</dd>
 <dt>{{t "exit_code"}}</dt><dd>{{.Run.ExitCode}}</dd>
-<dt>{{t "privacy"}}</dt><dd>{{t "screenshots"}}: <bdi>{{.Run.Privacy.Screenshots}}</bdi>; {{t "video"}}: {{.Video}}{{if .Run.Privacy.Video}} <span class="note">{{t "video.note"}}</span>{{end}}</dd>
+<dt>{{t "privacy"}}</dt><dd>{{t "screenshots"}}: <bdi>{{v .Run.Privacy.Screenshots}}</bdi>; {{t "video"}}: {{.Video}}{{if .Run.Privacy.Video}} <span class="note">{{t "video.note"}}</span>{{end}}</dd>
 <dt>{{t "summary"}}</dt><dd>{{t "total"}} {{.Run.Summary.Total}} | {{t "result.passed"}} {{.Run.Summary.Passed}} | {{t "result.failed"}} {{.Run.Summary.Failed}} | {{t "result.flaky"}} {{.Run.Summary.Flaky}} | {{t "result.skipped"}} {{.Run.Summary.Skipped}} | {{t "result.infrastructure_error"}} {{.Run.Summary.InfrastructureError}}</dd>
 </dl>
 </header>
@@ -36,14 +36,14 @@
 <dt>{{t "required_assertions"}}</dt><dd>{{.T.RequiredAssertionsExecuted}}</dd>
 <dt>{{t "categories"}}</dt><dd>{{range .Cats}}<span class="badge cat">{{.}}</span>{{else}}-{{end}}</dd>
 {{if .T.CleanupError}}<dt>{{t "cleanup_error"}}</dt><dd><bdi>{{.T.CleanupError}}</bdi></dd>{{end}}
-<dt>{{t "repair"}}</dt><dd><bdi>{{.T.Repair.Status}}</bdi></dd>
+<dt>{{t "repair"}}</dt><dd><bdi>{{v .T.Repair.Status}}</bdi></dd>
 </dl>
 {{range .Attempts}}
 <h3>{{t "attempt"}} {{.A.Number}} <span class="badge {{.ResultClass}}">{{.ResultLabel}}</span>{{if .A.ErrorCode}} <bdi>{{.A.ErrorCode}}</bdi>{{end}} <small>{{.A.DurationMs}} {{t "ms"}}</small></h3>
 <table>
 <thead><tr><th>{{t "step_id"}}</th><th>{{t "op"}}</th><th>{{t "status"}}</th><th>{{t "error_code"}}</th><th>{{t "message"}}</th><th>{{t "outcome"}}</th><th>{{t "duration"}}</th><th>{{t "check"}}</th></tr></thead>
 <tbody>
-{{range .Steps}}<tr><td><bdi>{{.ID}}</bdi></td><td><bdi>{{.Op}}</bdi></td><td>{{.StatusLabel}}</td><td><bdi>{{.ErrorCode}}</bdi></td><td><bdi>{{.Message}}</bdi>{{if or .Expected .Actual .Detail .Warnings .ShotSrc .ShotNote}}<div class="ev">{{if .Expected}}<div>{{t "ev.expected"}}: <bdi>{{.Expected}}</bdi></div>{{end}}{{if .Actual}}<div>{{t "ev.actual"}}: <bdi>{{.Actual}}</bdi></div>{{end}}{{if .Detail}}<div class="detail"><bdi>{{.Detail}}</bdi></div>{{end}}{{range .Warnings}}<div class="warn">{{t "ev.warning"}}: <bdi>{{.}}</bdi></div>{{end}}{{if .ShotSrc}}<div><img class="shot" alt="{{t "ev.screenshot"}}" src="{{.ShotSrc}}"></div>{{end}}{{if .ShotNote}}<div class="note">{{.ShotNote}}</div>{{end}}</div>{{end}}</td><td><bdi>{{.Outcome}}</bdi></td><td>{{.DurationMs}} {{t "ms"}}</td><td>{{with .Check}}<bdi>{{.Reason}}</bdi> <bdi>{{.Observed}}</bdi>{{end}}</td></tr>
+{{range .Steps}}<tr><td><bdi>{{.ID}}</bdi></td><td><bdi>{{.Op}}</bdi></td><td>{{.StatusLabel}}</td><td><bdi>{{.ErrorCode}}</bdi></td><td><bdi>{{.Message}}</bdi>{{if or .Expected .Actual .Detail .Warnings .ShotSrc .ShotNote}}<div class="ev">{{if .Expected}}<div>{{t "ev.expected"}}: <bdi>{{.Expected}}</bdi></div>{{end}}{{if .Actual}}<div>{{t "ev.actual"}}: <bdi>{{.Actual}}</bdi></div>{{end}}{{if .Detail}}<div class="detail"><bdi>{{.Detail}}</bdi></div>{{end}}{{range .Warnings}}<div class="warn">{{t "ev.warning"}}: <bdi>{{.}}</bdi></div>{{end}}{{if .ShotSrc}}<div><img class="shot" alt="{{t "ev.screenshot"}}" src="{{.ShotSrc}}"></div>{{end}}{{if .ShotNote}}<div class="note">{{.ShotNote}}</div>{{end}}</div>{{end}}</td><td><bdi>{{v .Outcome}}</bdi></td><td>{{.DurationMs}} {{t "ms"}}</td><td>{{with .Check}}<bdi>{{.Reason}}</bdi> <bdi>{{.Observed}}</bdi>{{end}}</td></tr>
 {{end}}</tbody>
 </table>
 {{end}}

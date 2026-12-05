@@ -30,6 +30,8 @@ var ar = map[string]string{
 	"target.added":                    "أُضيف الهدف %s (%s %s)",
 	"target.next_install":             "التالي: fahis app install %s",
 	"cli.done":                        "تم التنفيذ بنجاح.",
+	"run.report.path":                 "التقرير: %s",
+	"run.report.summary":              "الملخص: %s",
 	"docs.list.footer":                "اقرأ أحدها بالأمر: fahis docs <topic>",
 	"init.mcp.invalid":                "تنبيه: الملف %s ليس JSON صالحًا؛ أضف خادم fahis بنفسك: الأمر %s %s",
 	"init.mcp.approve":                "ربطنا خادم fahis (MCP) مع: %s. وافق عليه عندما يطلب منك الوكيل ذلك.",

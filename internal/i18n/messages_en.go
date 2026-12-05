@@ -30,6 +30,8 @@ var en = map[string]string{
 	"target.added":                    "added target %s (%s %s)",
 	"target.next_install":             "next: fahis app install %s",
 	"cli.done":                        "Done.",
+	"run.report.path":                 "report: %s",
+	"run.report.summary":              "summary: %s",
 	"docs.list.footer":                "Read one with: fahis docs <topic>",
 	"init.mcp.invalid":                "warning: %s is not valid JSON; add the fahis MCP server yourself: command %s %s",
 	"init.mcp.approve":                "Connected the fahis MCP server for: %s. Approve it when your agent asks.",
