@@ -51,8 +51,8 @@ setup:
   launch: true
 
 steps:
-  # A cold launch opens Home. The nav and submit buttons reach the UIA2 tree by role and name only
-  # (the Flutter Semantics wrapper that carries the identifier is dropped), so they are selected that way.
+  # A cold launch opens Home. The nav and submit buttons are selected by role and name, which works on
+  # every platform (on Android the identifier sits on the Flutter Semantics wrapper around the button).
   - id: open-login
     tap:
       target:
@@ -353,9 +353,9 @@ and a test calls it:
   absentTimeoutMs: 1500
 ```
 
-With `skipIfAbsent: true` a step whose selector matches nothing for `absentTimeoutMs` (0 to 120000, default 3000) ends as `skipped` (reason `absent`) and the test goes on. Anything else still fails normally: an ambiguous selector, a disabled target, a timeout while the element is present. A `wait` uses its own `timeoutMs` ([Waits and Assertions](waits-assertions.md#skipping-a-wait-that-finds-nothing)). It is not allowed on `assert` or on other actions.
+With `skipIfAbsent: true` a step whose selector matches nothing for `absentTimeoutMs` (0 to 120000, default 3000) ends as `skipped` (reason `absent`) and the test goes on. Anything else still fails normally: an ambiguous selector, a disabled target, a timeout while the element is present. A `state` in the selector is part of the match: a selector with `state: {enabled: false}` that finds only enabled elements matches nothing, so the step is skipped. A `wait` uses its own `timeoutMs` ([Waits and Assertions](waits-assertions.md#skipping-a-wait-that-finds-nothing)). It is not allowed on `assert` or on other actions.
 
-`optional` is unchanged: it skips a step only when the target lacks the capability and `--allow-optional` is given, and never ignores a runtime failure. `skipIfAbsent` tolerates only the absence of an element.
+`optional` is unchanged: it skips a step only when the target lacks the capability and `--allow-optional` is given, and never ignores a runtime failure. `skipIfAbsent` tolerates only a selector (its `state` included) that matches no element.
 
 ### `copy_text` and Captures
 

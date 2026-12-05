@@ -396,7 +396,7 @@ func TestEvaluateTextModesAndDetail(t *testing.T) {
 }
 
 // TestEvaluateExistsNoMatchIsNotFound: an exists whose selector matches nothing, also with state visible:false, is
-// not_found with a nearest detail (oss benchmark F7), never mismatch.
+// not_found (oss benchmark F7), never mismatch.
 func TestEvaluateExistsNoMatchIsNotFound(t *testing.T) {
 	s := snap(driver.Android, baseEls()...)
 	hidden := sel("login")
@@ -413,5 +413,11 @@ func TestEvaluateExistsNoMatchIsNotFound(t *testing.T) {
 		if c.Satisfied || c.Reason != "not_found" || c.Count != 0 {
 			t.Fatalf("%s: check = %+v, want unsatisfied not_found with count 0", name, c)
 		}
+	}
+	// With a text selector the failure names the nearest elements.
+	tsel := selector.Selector{Atom: selector.Atom{Text: &selector.TextMatch{Value: "Logi"}}}
+	c, err := Evaluate(Predicate{Kind: KindExists, Selector: tsel}, s, Options{})
+	if err != nil || c.Reason != "not_found" || !strings.Contains(c.Detail, "nearest:") {
+		t.Fatalf("text selector: check = %+v, err %v; want not_found with a nearest: line", c, err)
 	}
 }

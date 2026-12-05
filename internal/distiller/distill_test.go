@@ -762,3 +762,48 @@ func TestDistillKeepsSingleChildIDContainers(t *testing.T) {
 		t.Fatalf("ancestor path = %v", res.Elements[2].Identity.AncestorPath)
 	}
 }
+
+// TestDistillKeepsSingleChildIDContainersAllPlatforms: the one-kept-element rule has no platform condition. An
+// iOS identifier wrapper (WDA "Other") and a TV web element with a DOM id, each holding one kept element, stay in
+// the tree as the element's parent (review fix1 finding 3).
+func TestDistillKeepsSingleChildIDContainersAllPlatforms(t *testing.T) {
+	yes := true
+	cases := []struct {
+		name     string
+		platform driver.Platform
+		ctx      string // driver.ContextWeb or ""
+		wrapper  string // wrapper class
+		leaf     string // leaf class
+	}{
+		{"ios", driver.IOS, "", "Other", "StaticText"},
+		{"tizen web", driver.Tizen, driver.ContextWeb, "web:div", "web:span"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			obs := &driver.RawObservation{
+				Platform: tc.platform, Context: tc.ctx,
+				Viewport: driver.Viewport{Width: 1280, Height: 2400, Unit: "px"},
+				Root: &driver.RawNode{Class: tc.wrapper, Enabled: true, Displayed: &yes, Bounds: driver.Bounds{0, 0, 1280, 2400},
+					Children: []*driver.RawNode{{
+						Class: tc.wrapper, ResourceID: "field_wrap", Enabled: true, Displayed: &yes,
+						Bounds: driver.Bounds{0, 100, 1280, 300},
+						Children: []*driver.RawNode{{
+							Class: tc.leaf, Text: "Welcome", Enabled: true, Displayed: &yes,
+							Bounds: driver.Bounds{20, 120, 600, 200},
+						}},
+					}}},
+			}
+			res, err := Distill(obs, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, e := range res.Elements {
+				got = append(got, fmt.Sprintf("%s|%s|%d", e.ResourceID, e.Text, e.ParentIndex))
+			}
+			if want := []string{"field_wrap||-1", "|Welcome|0"}; !slices.Equal(got, want) {
+				t.Fatalf("elements = %v, want %v", got, want)
+			}
+		})
+	}
+}
