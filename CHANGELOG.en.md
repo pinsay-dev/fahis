@@ -4,20 +4,19 @@
 
 ## Unreleased
 
+### Added
+- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
+- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`) ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
+- `launch` permissions take `unset`: back to "not asked" on iOS simulators (`simctl privacy reset`) and Android (revoke and clear the user flags).
+
 ### Fixed
 - Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
 - On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
 - A node with a resource ID that holds only one element (for example an app bar whose toolbar shows only a title, or a Flutter `Semantics(identifier)` wrapper) is no longer dropped from the screen tree, on every platform, so `resourceId`, `accessibilityId` and `within` selectors find it (since 0.1.0). Snapshots now list such nodes, so element refs and keys below them differ from earlier versions; a ref below repeated identical rows (each with the same ID) is now refused with `STALE_REFERENCE` (`ambiguous ancestor`), as it already was for rows with several elements: use a selector there.
 - An `exists` assertion whose selector matches no element now fails with reason `not_found` instead of `mismatch` (with a `text` or `name` selector it names the nearest elements); a `wait` on `exists` with `skipIfAbsent: true` is now skipped when its selector, `state` included, matches nothing at the timeout, as documented (since 0.1.0).
+- iOS: React Native and Expo screens deeper than 50 levels lost their lower elements (a photo picker showed only a toolbar): Fahis now sets WebDriverAgent's snapshot depth to 62.
 
 ## 0.1.4 (2026-12-05)
-
-### Added
-- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
-
-### Added
-- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`) ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
-- `launch` permissions take `unset`: back to "not asked" on iOS simulators (`simctl privacy reset`) and Android (revoke and clear the user flags).
 
 ### Changed
 - **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).
@@ -28,7 +27,6 @@
 - A one-shot `assert` right after a plain swipe no longer reads a list in the middle of its fling when the list stops within 1.5 s (a list still moving after that is read as it is).
 - An action is no longer sent after two reads closer together than `pollMs` (possible when `actionTimeoutMs` is shorter than `pollMs`) or after a read that ended past `actionTimeoutMs`; it fails with `ACTION_TIMEOUT` instead.
 - On iOS, a session no longer fails to start when another WebDriverAgent (another tool, or another Fahis run) takes the same local port while Fahis starts its own (since 0.1.1). Fahis now claims WDA ports across its processes, sends nothing to a port until it has proven the listener belongs to the target simulator, and moves on to the next free port (up to 5 tries); otherwise it fails with `RESOURCE_LIMIT` and names the ports.
-- iOS: React Native and Expo screens deeper than 50 levels lost their lower elements (a photo picker showed only a toolbar): Fahis now sets WebDriverAgent's snapshot depth to 62.
 
 ## 0.1.3 (2026-12-04)
 
