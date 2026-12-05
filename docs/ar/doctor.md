@@ -28,7 +28,11 @@ title: أداة التشخيص Doctor
 - إصدار وتوقيع ملفات APK لخادم UIA2.
 - توفر محرّك فاحِص لإدخال Unicode وحالة الاسترداد.
 - تعارضات المنافذ وملكية العمليات.
-- فحوصات المراحل اللاحقة (Xcode و`iproxy` وأدوات Tizen/webOS وTLS/سياسات العامل البعيد) تعيد الحالة `not_applicable` حتى تسليم مراحلها.
+- الفحوصات لميزات غير مستعملة هنا (Xcode و`iproxy` وأدوات Tizen/webOS وTLS/سياسات العامل البعيد) تعيد الحالة `not_applicable`؛ وعند عدم تهيئة عامل بعيد يقول فحص العامل إنه لا شيء يُفحص.
+
+## مضيفات بلا محاكي Android
+
+لا يعمل محاكي Android على كل حاسوب؛ فمثلاً لا يوجد بناء للمحاكي على Windows على معالج ARM. هناك لا يوجّهك `fahis doctor` إلى `--fix` (الذي سيفشل): يقول فحص محاكي Android فيه `The Android emulator does not run on this computer (windows/arm64). Connect an Android phone with USB debugging on, or test on a Mac or a Windows or Linux x64 PC.`، ويرفض `fahis doctor --fix` بالرسالة نفسها قبل أن ينزّل شيئاً. استخدم هاتفاً: فعّل تصحيح USB ووصّله واقبل المطالبة على الهاتف وتحقق بـ `fahis devices --platform android` وأضف التطبيق بـ `fahis target add NAME --apk FILE --device SERIAL`.
 
 ## حقول النتائج والحالات
 

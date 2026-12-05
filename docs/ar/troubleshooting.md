@@ -13,6 +13,10 @@ title: استكشاف الأخطاء وإصلاحها
 2. إذا لم تظهر المطالبة، نفّذ `adb kill-server && adb start-server` ثم أعد الاتصال.
 3. تأكد من التفويض عبر `adb devices` ثم `fahis devices --platform android`.
 
+## `device … is no longer connected`
+
+تعني `device emulator-5554 is no longer connected (the emulator may have closed or crashed)` أن المحاكي أو الهاتف الذي كانت الجلسة تستخدمه اختفى. شغّله من جديد (`fahis device start AVD --platform android`؛ وللهاتف أعد توصيله)، ثم ابدأ جلسة جديدة أو شغّل من جديد. وجلسة MCP على ذلك الجهاز ينهيها فاحِص؛ فافتح جديدة. والهدف ذو `avd` يجد المحاكي المُعاد تشغيله حتى لو تغيّر رقمه التسلسلي؛ أما الهدف ذو `device` فيجب أن يسمّي الرقم الجديد.
+
 ## فشل تسريع عتاد المحاكي
 
 لا يعطّل فاحِص تسريع العتاد بصمت أبداً.

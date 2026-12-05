@@ -5,7 +5,7 @@ title: Reports
 
 # Reports
 
-Every run writes its results in one or more report formats. The JSON report is the canonical record. JUnit XML and an offline HTML page are views of the same record. Phase 3 adds the HTML format and bilingual labels. It ships in Fahis 0.1.0.
+Every run writes its results in one or more report formats. The JSON report is the canonical record. JUnit XML and an offline HTML page are views of the same record. 
 
 ## Formats
 
@@ -14,16 +14,18 @@ Every run writes its results in one or more report formats. The JSON report is t
 | `json` | `run.json` | The canonical record. It holds the run, its tests, attempts, steps, scheduling and repair fields. Other formats are rendered from it. |
 | `junit` | `junit.xml` | For CI systems that read JUnit XML. |
 | `html` | `report.html` | A single offline page for people to read. |
+| `md` | `report.md` | A short Markdown summary: the counts, a table of tests, and each failure with its step and screenshot link. Paste it into a message or an issue. |
 
 The run directory is `<output>/<runId>/`, where `<output>` defaults to `.fahis/runs`.
 
 ## Writing reports from a run
 
 ```
-fahis run tests/ --report json,junit,html
+fahis run tests/
+fahis run tests/ --report json,junit,html,md
 ```
 
-The default is `json,junit`. Add `html` to write the HTML page with the run. Reports are written once: an existing report file is refused and nothing is overwritten. Run records are immutable.
+The default is `json,junit,html`: the HTML page is written with every run, and the command prints its path (`report: .fahis/runs/<runId>/report.html`). Add `md` to write `report.md` too; the command then prints `summary: <path>`. Send the tester `report.html`: it is one file with the failure screenshots inside. Reports are written once: an existing report file is refused and nothing is overwritten. Run records are immutable.
 
 ## Rendering a report later
 
@@ -31,7 +33,7 @@ The default is `json,junit`. Add `html` to write the HTML page with the run. Rep
 fahis report RUN_ID --format html --out report.html
 ```
 
-- `--format` is `html`, `json` or `junit`. The default is `html`.
+- `--format` is `html`, `md`, `json` or `junit`. The default is `html`.
 - `--out` is required, and the output file is never overwritten.
 - `--output DIR` sets the runs directory.
 - `--open` is not available yet. It returns `UNAVAILABLE_FEATURE` (exit code `3`).
@@ -40,7 +42,7 @@ An unknown format is refused with `INVALID_INPUT`.
 
 ## Language and direction
 
-The HTML page is available in Arabic and English. The language comes from the global `--lang` flag, then from the configuration, then from the default `ar`. The Arabic page is right-to-left (`dir="rtl"`). The English page is left-to-right. Machine fields and error codes stay in English in every format.
+The HTML page and the Markdown summary are available in Arabic and English. The language comes from the global `--lang` flag, then from the configuration, then from the default `ar`. The Arabic page is right-to-left (`dir="rtl"`). The English page is left-to-right. In the Arabic page the values shown to people (a test's result, an outcome, a repair status, the privacy setting, `none`, `confirmed`, `off` and the like) are in Arabic too. Machine fields, identifiers and error codes stay in English in every format.
 
 ## Categories
 
