@@ -52,6 +52,7 @@ type InstallOptions struct {
 	AVD          string // --avd: a locked AVD name; empty means the default AVD
 	Client       *http.Client
 	GOOS, GOARCH string
+	Lang         i18n.Lang // language of the no-emulator error; empty means English
 	Lock         buildinfo.Lock
 	Now          func() time.Time
 
@@ -200,6 +201,37 @@ func resolveURL(base *url.URL, ref string) string {
 	return base.ResolveReference(u).String()
 }
 
+// hostArchives returns the archives of p that apply to the host.
+func hostArchives(p buildinfo.SDKPackage, osName, arch string) []buildinfo.SDKArchive {
+	var found []buildinfo.SDKArchive
+	for _, a := range p.Archives {
+		if (a.HostOS == "" || a.HostOS == osName) && (a.HostArch == "" || a.HostArch == arch) {
+			found = append(found, a)
+		}
+	}
+	return found
+}
+
+// EmulatorAvailable reports whether the locked emulator package has exactly one qualified archive for the host
+// (the matching selectLocked uses).
+func EmulatorAvailable(lock buildinfo.Lock, goos, goarch string) bool {
+	if lock.AndroidSDK == nil {
+		return false
+	}
+	osName, arch, err := hostVocab(goos, goarch)
+	if err != nil {
+		return false
+	}
+	for _, p := range lock.AndroidSDK.Packages {
+		if p.Path != "emulator" {
+			continue
+		}
+		found := hostArchives(p, osName, arch)
+		return len(found) == 1 && found[0].Qualified()
+	}
+	return false
+}
+
 // selectLocked returns the locked package and the one archive for this host.
 func selectLocked(sdk *buildinfo.AndroidSDK, path, osName, arch string) (buildinfo.SDKPackage, buildinfo.SDKArchive, error) {
 	for _, p := range sdk.Packages {
@@ -209,12 +241,7 @@ func selectLocked(sdk *buildinfo.AndroidSDK, path, osName, arch string) (buildin
 		if !pkgPathRE.MatchString(p.Path) {
 			return p, buildinfo.SDKArchive{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("locked package path %q is not valid", p.Path))
 		}
-		var found []buildinfo.SDKArchive
-		for _, a := range p.Archives {
-			if (a.HostOS == "" || a.HostOS == osName) && (a.HostArch == "" || a.HostArch == arch) {
-				found = append(found, a)
-			}
-		}
+		found := hostArchives(p, osName, arch)
 		if len(found) != 1 {
 			return p, buildinfo.SDKArchive{}, prereq("archive not qualified for %s/%s: %s has %d locked archives for this host", osName, arch, path, len(found))
 		}
@@ -349,6 +376,13 @@ func BuildPlan(ctx context.Context, o InstallOptions) (*Plan, error) {
 	osName, arch, err := hostVocab(o.goos(), o.goarch())
 	if err != nil {
 		return nil, err
+	}
+	if !EmulatorAvailable(o.Lock, o.goos(), o.goarch()) {
+		lang := o.Lang
+		if lang == "" {
+			lang = i18n.EN
+		}
+		return nil, prereq("%s", i18n.T(lang, "doctor.fix.noemulator", o.goos(), o.goarch()))
 	}
 	abi := "x86_64"
 	if arch == "aarch64" {
@@ -504,6 +538,7 @@ func checkAgainstManifest(repo *Repository, base *url.URL, lp buildinfo.SDKPacka
 // Print writes the install plan (SPEC §16.2).
 func (p *Plan) Print(w io.Writer, lang i18n.Lang) {
 	pf := func(id string, a ...any) { _, _ = fmt.Fprintln(w, i18n.T(lang, id, a...)) }
+	home := filepath.Dir(p.Location)
 	pf("doctor.fix.plan.title")
 	pf("doctor.fix.plan.location", p.Location)
 	for _, k := range p.Packages {
@@ -518,11 +553,44 @@ func (p *Plan) Print(w io.Writer, lang i18n.Lang) {
 		if l.Changed {
 			pf("doctor.fix.plan.license.changed", l.ID, l.LockSHA256)
 		}
+		if path, ok := writeLicenseText(home, l); ok {
+			pf("doctor.fix.plan.license.text", path)
+		} else {
+			pf("doctor.fix.plan.license.notext")
+		}
 	}
 	a := p.AVD
 	pf("doctor.fix.plan.avd", a.Name, a.APILevel, a.Tag, a.Device, a.RAMMb, a.DataPartitionMb, a.LCDWidth, a.LCDHeight, a.LCDDensity,
 		filepath.Join(p.Location, "avd", a.Name+".avd"))
 	pf("doctor.fix.plan.helpers")
+}
+
+var licenseIDRE = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// writeLicenseText writes the licence's manifest text to <home>/licenses/<id>.txt and returns the path. It
+// reports false when there is no text, the id is not a safe file name, or the file cannot be written.
+func writeLicenseText(home string, l PlannedLicense) (string, bool) {
+	if l.Text == "" || l.ID == "." || l.ID == ".." || !licenseIDRE.MatchString(l.ID) || home == "" {
+		return "", false
+	}
+	dir := filepath.Join(home, "licenses")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", false
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", false
+	}
+	defer root.Close()
+	name := l.ID + ".txt"
+	if err := writeFileAtomic(root, name, []byte(l.Text), 0o600); err != nil {
+		return "", false
+	}
+	abs, err := filepath.Abs(filepath.Join(dir, name))
+	if err != nil {
+		return "", false
+	}
+	return abs, true
 }
 
 // LicenseRecord is one acceptance in Home/android-sdk/licenses.json.

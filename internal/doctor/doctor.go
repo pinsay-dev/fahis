@@ -583,6 +583,16 @@ func checkBuildLock(_ context.Context, env Env) Result {
 	}
 }
 
+// androidFix is the fix text of an Android check: where the locked emulator has no qualified archive for this
+// host, installing cannot help, so every such hint says to use a phone or another computer. A lock without an
+// Android SDK entry says nothing about the host, so the normal hint stays.
+func (env Env) androidFix(id string) string {
+	if env.Lock.AndroidSDK != nil && !EmulatorAvailable(env.Lock, env.GOOS, env.goarch) {
+		return i18n.T(env.Lang, "doctor.android.noemulator.fix", env.GOOS, env.goarch)
+	}
+	return i18n.T(env.Lang, id)
+}
+
 func checkAndroidSDK(_ context.Context, env Env) Result {
 	const id = "android.sdk"
 	if !env.wantAndroid() {
@@ -604,7 +614,7 @@ func checkAndroidSDK(_ context.Context, env Env) Result {
 			Status:   Fail,
 			Summary:  i18n.T(env.Lang, "doctor.android.sdk.summary.fail"),
 			Evidence: ev,
-			Fix:      i18n.T(env.Lang, "doctor.android.sdk.fix"),
+			Fix:      env.androidFix("doctor.android.sdk.fix"),
 		}
 	}
 	return Result{
@@ -784,7 +794,7 @@ func checkAndroidEmulator(ctx context.Context, env Env) Result {
 			Status:   Fail,
 			Summary:  i18n.T(env.Lang, "doctor.android.emulator.summary.fail"),
 			Evidence: "emulator binary not found",
-			Fix:      i18n.T(env.Lang, "doctor.android.emulator.fix"),
+			Fix:      env.androidFix("doctor.android.emulator.fix"),
 		}
 	}
 	stdout, stderr, err := env.Run.Run(ctx, emuPath, []string{"-version"}, nil)
@@ -798,7 +808,7 @@ func checkAndroidEmulator(ctx context.Context, env Env) Result {
 			Status:   Fail,
 			Summary:  i18n.T(env.Lang, "doctor.android.emulator.summary.fail"),
 			Evidence: ev,
-			Fix:      i18n.T(env.Lang, "doctor.android.emulator.fix"),
+			Fix:      env.androidFix("doctor.android.emulator.fix"),
 		}
 	}
 	ver, line := parseEmulatorVersion(string(stdout))
@@ -808,7 +818,7 @@ func checkAndroidEmulator(ctx context.Context, env Env) Result {
 			Status:   Fail,
 			Summary:  i18n.T(env.Lang, "doctor.android.emulator.summary.fail"),
 			Evidence: "unrecognized emulator -version output: " + strings.TrimSpace(string(stdout)),
-			Fix:      i18n.T(env.Lang, "doctor.android.emulator.fix"),
+			Fix:      env.androidFix("doctor.android.emulator.fix"),
 		}
 	}
 	return Result{
@@ -866,7 +876,7 @@ func checkAndroidAVD(ctx context.Context, env Env) Result {
 			Status:   Fail,
 			Summary:  i18n.T(env.Lang, "doctor.android.avd.summary.fail"),
 			Evidence: ev,
-			Fix:      i18n.T(env.Lang, "doctor.android.avd.fix"),
+			Fix:      env.androidFix("doctor.android.avd.fix"),
 		}
 	}
 	avds := unionNames(parseAVDList(string(stdout)), managed)
@@ -876,7 +886,7 @@ func checkAndroidAVD(ctx context.Context, env Env) Result {
 			Status:   Warn,
 			Summary:  i18n.T(env.Lang, "doctor.android.avd.summary.warn"),
 			Evidence: "0 AVDs found",
-			Fix:      i18n.T(env.Lang, "doctor.android.avd.fix"),
+			Fix:      env.androidFix("doctor.android.avd.fix"),
 		}
 	}
 	return Result{

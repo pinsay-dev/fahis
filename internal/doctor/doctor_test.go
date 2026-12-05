@@ -404,6 +404,31 @@ func TestBuildLockCheck(t *testing.T) {
 	}
 }
 
+func TestAndroidFixHintsWithoutEmulator(t *testing.T) {
+	want := i18n.T(i18n.EN, "doctor.android.noemulator.fix", "windows", "arm64")
+	r := newFakeRunner()
+	env := baseHealthyEnv(t, r)
+	env.SDKRoot, env.GOOS, env.goarch = "", "windows", "arm64"
+	env = normalizeEnv(env)
+	if env.Lock.AndroidSDK == nil || EmulatorAvailable(env.Lock, "windows", "arm64") {
+		t.Fatal("the repo lock is expected to have no windows/arm64 emulator archive")
+	}
+	if res := checkAndroidSDK(context.Background(), env); res.Status != Fail || res.Fix != want {
+		t.Errorf("android.sdk = %+v, want fail with fix %q", res, want)
+	}
+	if got := env.androidFix("doctor.android.avd.fix"); got != want {
+		t.Errorf("avd fix = %q, want %q", got, want)
+	}
+	if got := env.androidFix("doctor.android.emulator.fix"); got != want {
+		t.Errorf("emulator fix = %q, want %q", got, want)
+	}
+	// A qualified host keeps today's hint.
+	env.GOOS, env.goarch = "linux", "amd64"
+	if got := env.androidFix("doctor.android.emulator.fix"); got != i18n.T(i18n.EN, "doctor.android.emulator.fix") {
+		t.Errorf("linux/amd64 emulator fix = %q", got)
+	}
+}
+
 func TestAndroidChecksVariants(t *testing.T) {
 	t.Run("sdk_missing_exact_fix", func(t *testing.T) {
 		r := newFakeRunner()
