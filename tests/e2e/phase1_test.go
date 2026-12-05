@@ -740,32 +740,46 @@ func TestPhase1(t *testing.T) {
 
 		waitForElement(t, ctx, h.sess, delayStart, 15*time.Second)
 
-		// The tap is itself a Fahis action: it invalidates every earlier ref and starts the app's own 2 s timer.
-		if _, _, err := h.sess.Do(ctx, action.Action{
-			Op:     action.OpTap,
-			Target: &action.Target{Selector: &delayStart},
-		}, h.policy); err != nil {
-			t.Fatalf("tap delay_start: %v", err)
-		}
-
-		// Fresh capture taken after the mutation; its refs are valid until the screen changes by itself.
-		snap, err := h.sess.Observe(ctx)
-		if err != nil {
-			t.Fatalf("observe after delay_start: %v", err)
-		}
 		// The demo starts in Arabic; either language's words count.
 		isWaiting := func(s string) bool { return s == "Waiting" || s == "انتظار" }
 		isReady := func(s string) bool { return s == "Ready" || s == "جاهز" }
 
-		// The label always has text while the app's timer runs (the demo shows "Waiting"), so it is always in the
-		// capture and its own text changes: no assumption about how the platform lays out an empty TextView.
-		delayedIdx, derr := selector.Resolve(delayed, snap.Elements)
-		_, lerr := selector.Resolve(langToggle, snap.Elements)
-		if derr != nil || lerr != nil {
-			t.Fatalf("resolve delayed/lang_toggle: %v / %v", derr, lerr)
-		}
-		if e := snap.Elements[delayedIdx]; !isWaiting(e.Text) && !isWaiting(e.Name) {
-			t.Fatalf("delayed label after delay_start: text %q, name %q, want Waiting or انتظار", e.Text, e.Name)
+		// The tap is itself a Fahis action: it invalidates every earlier ref and (re)starts the app's own 2 s timer.
+		// The capture after it must land inside that timer. On a loaded host the tap's own post-action observation
+		// and this capture can take longer, so when the label already reads Ready, tap again (the demo restarts its
+		// timer) and capture again, at most 3 times.
+		var snap *snapshot.Snapshot
+		var delayedIdx int
+		var err error
+		for try := 1; ; try++ {
+			if _, _, err := h.sess.Do(ctx, action.Action{
+				Op:     action.OpTap,
+				Target: &action.Target{Selector: &delayStart},
+			}, h.policy); err != nil {
+				t.Fatalf("tap delay_start: %v", err)
+			}
+			// Fresh capture taken after the mutation; its refs are valid until the screen changes by itself.
+			snap, err = h.sess.Observe(ctx)
+			if err != nil {
+				t.Fatalf("observe after delay_start: %v", err)
+			}
+			// The label always has text while the app's timer runs (the demo shows "Waiting"), so it is always in
+			// the capture and its own text changes: no assumption about how the platform lays out an empty TextView.
+			var derr, lerr error
+			delayedIdx, derr = selector.Resolve(delayed, snap.Elements)
+			_, lerr = selector.Resolve(langToggle, snap.Elements)
+			if derr != nil || lerr != nil {
+				t.Fatalf("resolve delayed/lang_toggle: %v / %v", derr, lerr)
+			}
+			e := snap.Elements[delayedIdx]
+			if isWaiting(e.Text) || isWaiting(e.Name) {
+				break
+			}
+			if try < 3 && (isReady(e.Text) || isReady(e.Name)) {
+				t.Logf("capture after delay_start (try %d) already reads Ready: slow host, tapping again", try)
+				continue
+			}
+			t.Fatalf("delayed label after delay_start (try %d): text %q, name %q, want Waiting or انتظار", try, e.Text, e.Name)
 		}
 		moved := snap.Elements[delayedIdx].Ref
 		t.Logf("capture 2: delayed ref=%s", moved)
