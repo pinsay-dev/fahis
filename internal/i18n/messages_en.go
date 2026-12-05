@@ -27,6 +27,8 @@ var en = map[string]string{
 	"cli.json_rejected_for_stdio_mcp": "The --json flag cannot be used with the stdio MCP server.",
 	"cli.ambiguous_target":            "Multiple targets specified; choose a single target.",
 	"cli.no_target":                   "No target specified; provide a target to run against.",
+	"target.added":                    "added target %s (%s %s)",
+	"target.next_install":             "next: fahis app install %s",
 	"cli.done":                        "Done.",
 	"docs.list.footer":                "Read one with: fahis docs <topic>",
 	"init.mcp.invalid":                "warning: %s is not valid JSON; add the fahis MCP server yourself: command %s %s",

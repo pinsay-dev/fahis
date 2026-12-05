@@ -256,8 +256,8 @@ func (a *app) initConfigBytes(platforms []string) ([]byte, string, error) {
 	if err := cfg.Validate(); err != nil {
 		cfg.Targets = map[string]config.Target{}
 		hint = a.initMsg(
-			"أضف هدفا إلى fahis.config.json: targets.<name> مع platform وdevice وapp، وأضف app إلى allowedApps.",
-			"Add a target to fahis.config.json: targets.<name> with platform, device and app, and add the app to allowedApps.")
+			"أضف تطبيقك: fahis target add <name> --apk <file> --avd <avd-name>",
+			"Add your app: fahis target add <name> --apk <file> --avd <avd-name>")
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, "", err

@@ -63,8 +63,12 @@ func (a *app) newAppInstallCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.withDeviceLease(target.Device, func() error {
-				return adb.Install(cmd.Context(), target.Device, apkPath, replace, false)
+			serial, err := fahistarget.AndroidSerial(cmd.Context(), adb, target)
+			if err != nil {
+				return err
+			}
+			if err := a.withDeviceLease(serial, func() error {
+				return adb.Install(cmd.Context(), serial, apkPath, replace, false)
 			}); err != nil {
 				return err
 			}
@@ -73,7 +77,7 @@ func (a *app) newAppInstallCmd() *cobra.Command {
 				return writeJSON(a.stdout, map[string]any{
 					"ok":          true,
 					"target":      resolvedName,
-					"device":      target.Device,
+					"device":      serial,
 					"package":     info.Package,
 					"versionName": info.VersionName,
 					"versionCode": info.VersionCode,
@@ -115,8 +119,12 @@ func (a *app) newAppLaunchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.withDeviceLease(target.Device, func() error {
-				return fahistarget.LaunchApp(cmd.Context(), adb, target.Device, appID)
+			serial, err := fahistarget.AndroidSerial(cmd.Context(), adb, target)
+			if err != nil {
+				return err
+			}
+			if err := a.withDeviceLease(serial, func() error {
+				return fahistarget.LaunchApp(cmd.Context(), adb, serial, appID)
 			}); err != nil {
 				return err
 			}
@@ -125,7 +133,7 @@ func (a *app) newAppLaunchCmd() *cobra.Command {
 				return writeJSON(a.stdout, map[string]any{
 					"ok":     true,
 					"target": resolvedName,
-					"device": target.Device,
+					"device": serial,
 					"appId":  appID,
 				})
 			}
@@ -163,8 +171,12 @@ func (a *app) newAppStopCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.withDeviceLease(target.Device, func() error {
-				_, err := adb.Shell(cmd.Context(), target.Device, "am", "force-stop", appID)
+			serial, err := fahistarget.AndroidSerial(cmd.Context(), adb, target)
+			if err != nil {
+				return err
+			}
+			if err := a.withDeviceLease(serial, func() error {
+				_, err := adb.Shell(cmd.Context(), serial, "am", "force-stop", appID)
 				return err
 			}); err != nil {
 				return err
@@ -174,7 +186,7 @@ func (a *app) newAppStopCmd() *cobra.Command {
 				return writeJSON(a.stdout, map[string]any{
 					"ok":     true,
 					"target": resolvedName,
-					"device": target.Device,
+					"device": serial,
 					"appId":  appID,
 				})
 			}

@@ -27,6 +27,8 @@ var ar = map[string]string{
 	"cli.json_rejected_for_stdio_mcp": "لا يمكن استخدام الخيار --json مع خادم MCP عبر stdio.",
 	"cli.ambiguous_target":            "تم تحديد أكثر من هدف؛ يرجى اختيار هدف واحد فقط.",
 	"cli.no_target":                   "لم يتم تحديد هدف؛ يرجى تحديد هدف للتنفيذ.",
+	"target.added":                    "أُضيف الهدف %s (%s %s)",
+	"target.next_install":             "التالي: fahis app install %s",
 	"cli.done":                        "تم التنفيذ بنجاح.",
 	"docs.list.footer":                "اقرأ أحدها بالأمر: fahis docs <topic>",
 	"init.mcp.invalid":                "تنبيه: الملف %s ليس JSON صالحًا؛ أضف خادم fahis بنفسك: الأمر %s %s",

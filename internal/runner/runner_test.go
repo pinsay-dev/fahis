@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/orchestrator"
@@ -1111,5 +1112,14 @@ func TestLocaleUnsupportedIsInfrastructure(t *testing.T) {
 	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  locale: ar\n", assertTitle))
 	if tr.Result != InfrastructureError || lastAttempt(tr).ErrorCode != string(errcode.UnsupportedCapability) {
 		t.Fatalf("result=%s code=%s", tr.Result, lastAttempt(tr).ErrorCode)
+	}
+}
+
+func TestRequestForAVDTargetUsesAVDKey(t *testing.T) {
+	o := testOptions(nil)
+	o.Config.Targets = map[string]config.Target{"dev": {Platform: "android", AVD: "Pixel_8", App: testApp}}
+	req := o.requestFor(loadedTest{path: "a.fahis.yaml"}, "dev")
+	if req.Device != "avd:Pixel_8" {
+		t.Fatalf("Device = %q, want avd:Pixel_8", req.Device)
 	}
 }

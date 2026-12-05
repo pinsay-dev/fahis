@@ -475,6 +475,9 @@ type unit struct {
 func (o Options) requestFor(lt loadedTest, name string) orchestrator.Request {
 	t := o.Config.Targets[name]
 	dev := t.Device
+	if t.AVD != "" {
+		dev = "avd:" + t.AVD // the serial is resolved in target open; the scheduler only needs a busy-key
+	}
 	if t.Worker != "" {
 		dev = t.Worker + "/" + t.Device
 	}

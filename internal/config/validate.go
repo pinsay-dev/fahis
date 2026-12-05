@@ -58,7 +58,22 @@ func (c Config) Validate() error {
 		if !validPlatforms[t.Platform] {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.platform: unsupported platform %q", name, t.Platform))
 		}
-		if strings.TrimSpace(t.Device) == "" {
+		androidPlatform := t.Platform == "android" || t.Platform == "android-tv"
+		if t.AVD != "" && !androidPlatform {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.avd is for android targets", name))
+		}
+		if androidPlatform {
+			hasDevice := strings.TrimSpace(t.Device) != ""
+			if hasDevice && t.AVD != "" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: set device or avd, not both", name))
+			}
+			if !hasDevice && t.AVD == "" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: set device or avd", name))
+			}
+			if t.AVD != "" && t.Worker != "" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.avd: not supported with a worker", name))
+			}
+		} else if strings.TrimSpace(t.Device) == "" {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.device: must be non-empty", name))
 		}
 		if strings.TrimSpace(t.App) == "" {

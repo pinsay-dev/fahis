@@ -1,0 +1,161 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/spf13/cobra"
+
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/i18n"
+)
+
+func (a *app) newTargetCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "target",
+		Short: "Manage the targets in fahis.config.json",
+	}
+	cmd.AddCommand(a.newTargetAddCmd())
+	return cmd
+}
+
+func (a *app) newTargetAddCmd() *cobra.Command {
+	var (
+		platform, apk, appID, device, avd string
+		force                             bool
+	)
+	cmd := &cobra.Command{
+		Use:   "add NAME",
+		Short: "Add the app under test as a target in fahis.config.json",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runTargetAdd(args[0], platform, apk, appID, device, avd, force)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&platform, "platform", "android", "Target platform: android, android-tv, ios or tvos")
+	f.StringVar(&apk, "apk", "", "APK file; its package becomes the app id (android platforms)")
+	f.StringVar(&appID, "app", "", "Application id (instead of --apk)")
+	f.StringVar(&device, "device", "", "Device serial (or simulator name)")
+	f.StringVar(&avd, "avd", "", "AVD name, resolved to the running emulator at session start (android platforms)")
+	f.BoolVar(&force, "force", false, "Replace an existing target of this name")
+	return cmd
+}
+
+func (a *app) runTargetAdd(name, platform, apk, appID, device, avd string, force bool) error {
+	if (apk == "") == (appID == "") {
+		return errcode.New(errcode.InvalidInput, "set exactly one of --apk <file> or --app <id>")
+	}
+	isAndroid := platform == "android" || platform == "android-tv"
+	if apk != "" && !isAndroid {
+		return errcode.New(errcode.InvalidInput, "--apk is only for android and android-tv targets; use --app <id>")
+	}
+	if device == "" && avd == "" {
+		return errcode.New(errcode.InvalidInput, "set --device <serial> or --avd <name>")
+	}
+	if device != "" && avd != "" {
+		return errcode.New(errcode.InvalidInput, "set --device or --avd, not both")
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "resolve working directory", err)
+	}
+	path := filepath.Join(cwd, "fahis.config.json")
+	st, err := os.Stat(path)
+	if err != nil || st.IsDir() {
+		return errcode.New(errcode.InvalidInput, "no fahis.config.json here; run `fahis init` first")
+	}
+
+	if apk != "" {
+		info, err := android.ReadAPKInfo(apk)
+		if err != nil {
+			return err
+		}
+		appID = info.Package
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "read fahis.config.json", err)
+	}
+	doc := map[string]any{}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&doc); err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "parse fahis.config.json", err)
+	}
+
+	targets, _ := doc["targets"].(map[string]any)
+	if targets == nil {
+		targets = map[string]any{}
+	}
+	if _, exists := targets[name]; exists && !force {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("target %q exists; use --force to replace it", name))
+	}
+	entry := map[string]any{"platform": platform, "app": appID}
+	if device != "" {
+		entry["device"] = device
+	} else {
+		entry["avd"] = avd
+	}
+	targets[name] = entry
+	doc["targets"] = targets
+
+	var apps []any
+	if cur, ok := doc["allowedApps"].([]any); ok {
+		apps = cur
+	}
+	if !slices.ContainsFunc(apps, func(v any) bool { s, _ := v.(string); return s == appID }) {
+		apps = append(apps, appID)
+	}
+	doc["allowedApps"] = apps
+
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "encode fahis.config.json", err)
+	}
+
+	if err := a.writeValidatedConfig(path, st.Mode().Perm(), out.Bytes()); err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "target.added", name, platform, appID))
+	if apk != "" {
+		_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "target.next_install", apk))
+	}
+	return nil
+}
+
+// writeValidatedConfig writes data to a temp file beside path, loads it with the normal config loader and only then
+// renames it over path, so a config that would not validate never replaces the file.
+func (a *app) writeValidatedConfig(path string, mode os.FileMode, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".fahis.config.json.*")
+	if err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "write fahis.config.json", err)
+	}
+	tmpPath := tmp.Name()
+	defer func() { _ = os.Remove(tmpPath) }()
+	_, werr := tmp.Write(data)
+	cerr := tmp.Close()
+	if err := errors.Join(werr, cerr, os.Chmod(tmpPath, mode)); err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "write fahis.config.json", err)
+	}
+	if _, err := config.Load(config.Options{ExplicitPath: tmpPath, Env: a.deps.getenv}); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "write fahis.config.json", err)
+	}
+	return nil
+}

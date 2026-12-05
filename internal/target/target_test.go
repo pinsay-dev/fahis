@@ -32,6 +32,8 @@ type fakeRunner struct {
 	tvFeat  bool   // pm list features declares android.hardware.type.television
 	calls   []string
 
+	avds map[string]string // serial -> AVD name, answered to "-s serial emu avd name"
+
 	forwards string // "adb forward --list" output; forward --remove and the video sweep succeed when set
 }
 
@@ -49,6 +51,11 @@ func (f *fakeRunner) Run(_ context.Context, _ string, args []string, _ io.Reader
 			return []byte(f.forwards), nil, nil
 		case strings.Contains(joined, " forward --remove "), strings.HasSuffix(joined, " shell sh -c "+android.QuoteRemote(android.VideoSweepCommand)):
 			return nil, nil, nil
+		}
+	}
+	if len(args) == 5 && args[0] == "-s" && args[2] == "emu" && args[3] == "avd" && args[4] == "name" {
+		if name, ok := f.avds[args[1]]; ok {
+			return []byte(name + "\nOK\n"), nil, nil
 		}
 	}
 	if strings.HasSuffix(strings.Join(args, " "), "pm list features") && f.tvFeat {

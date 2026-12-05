@@ -205,12 +205,27 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 	if strings.TrimSpace(o.Home) == "" {
 		return nil, errcode.New(errcode.InvalidInput, "FAHIS_HOME is required")
 	}
-	serial := t.Device
+	newADB := a.NewADB
+	if newADB == nil {
+		newADB = defaultNewADB
+	}
+	adb, err := newADB(o.SDKRoot)
+	if err != nil {
+		return nil, err
+	}
+	if adb.Home == "" {
+		adb.Home = o.Home // persist forward ownership (ADB.Home) so a later session can reclaim it after a crash
+	}
+
+	serial, err := AndroidSerial(ctx, adb, t)
+	if err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(serial) == "" {
 		return nil, errcode.New(errcode.InvalidInput, "target has no device serial")
 	}
 
-	// The device lease comes first (SPEC §4.1): no adb call, IME change or UIA2 start happens on a device another
+	// The device lease comes first (SPEC §4.1): no device command, IME change or UIA2 start happens on a device another
 	// session holds. Until session.Open takes it over, every error path releases it.
 	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(serial, o.SessionID)
 	if err != nil {
@@ -222,19 +237,6 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 			_ = lease.Release()
 		}
 	}()
-
-	newADB := a.NewADB
-	if newADB == nil {
-		newADB = defaultNewADB
-	}
-	adb, err := newADB(o.SDKRoot)
-	if err != nil {
-		return nil, err
-	}
-
-	if adb.Home == "" {
-		adb.Home = o.Home // persist forward ownership (ADB.Home) so a later session can reclaim it after a crash
-	}
 
 	if err := requireConnected(ctx, adb, serial, name); err != nil {
 		return nil, err

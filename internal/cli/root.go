@@ -185,6 +185,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		a.newDevicesCmd(),
 		a.newDeviceCmd(),
 		a.newAppCmd(),
+		a.newTargetCmd(),
 		a.newDocsCmd(),
 	)
 
