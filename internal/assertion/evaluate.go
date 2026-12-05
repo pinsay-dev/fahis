@@ -94,6 +94,10 @@ func Evaluate(p Predicate, snap *snapshot.Snapshot, opts Options) (Check, error)
 	switch p.Kind {
 	case KindExists:
 		c.Satisfied = c.Count >= 1
+		if !c.Satisfied {
+			c.Reason = reasonNotFound // nothing matched: not_found, never mismatch (docs: waits-assertions)
+			c.Detail = nearestDetail(p.Selector, snap.Elements)
+		}
 		return finish(c), nil
 	case KindAbsent:
 		c.Satisfied = c.Count == 0
