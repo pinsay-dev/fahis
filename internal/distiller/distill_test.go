@@ -268,7 +268,7 @@ func TestDistillEmptyWrapperReparentingAndGrouping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Distill failed: %v", err)
 	}
-	// Root is kept as a grouping container (ResourceID + 2 kept descendants).
+	// Root is kept as a grouping container (ResourceID + at least one kept descendant).
 	// Empty LinearLayout wrapper is pruned.
 	// Title and Go button are re-parented directly to root (index 0).
 	if len(res.Elements) != 3 {
