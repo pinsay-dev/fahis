@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,14 +24,23 @@ var (
 	binErr  error
 )
 
-// fahisBin builds ./cmd/fahis once per test binary.
+// fahisBin returns the fahis binary: FAHIS_QA_FAHIS_BIN when set, else ./cmd/fahis built once per test binary.
 func fahisBin(t *testing.T) string {
 	t.Helper()
 	binOnce.Do(func() {
 		// A prebuilt binary (scripts/test-crossos.sh sets it on the Windows VM, which has no Go toolchain or source
 		// tree, so the build below cannot run there).
 		if p := os.Getenv("FAHIS_QA_FAHIS_BIN"); p != "" {
-			binPath = p
+			// Absolute, because each command runs with its own cmd.Dir.
+			abs, err := filepath.Abs(p)
+			if err == nil {
+				_, err = os.Stat(abs)
+			}
+			if err != nil {
+				binErr = fmt.Errorf("FAHIS_QA_FAHIS_BIN=%q: %v", p, err)
+				return
+			}
+			binPath = abs
 			return
 		}
 		_, file, _, _ := runtime.Caller(0)
@@ -47,11 +57,11 @@ func fahisBin(t *testing.T) string {
 		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/fahis")
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
-			binErr = errors.New(string(out))
+			binErr = fmt.Errorf("go build ./cmd/fahis: %s", out)
 		}
 	})
 	if binErr != nil {
-		t.Fatalf("go build ./cmd/fahis: %v", binErr)
+		t.Fatalf("fahis binary: %v", binErr)
 	}
 	return binPath
 }

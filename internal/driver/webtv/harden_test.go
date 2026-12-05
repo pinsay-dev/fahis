@@ -413,8 +413,8 @@ func TestWriteBlockedPeerCancelFunc(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if err == nil {
-			t.Fatal("expected an error")
+		if !errors.Is(err, context.Canceled) && !isTimeout(err) {
+			t.Fatalf("err = %v, want context.Canceled or a timeout", err)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("cancel did not interrupt the write")
