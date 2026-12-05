@@ -79,7 +79,7 @@ func (r *recorder) end() {
 
 // startJournal creates the session's journal under <artifactsDir>/sessions/<id> and records session_start.
 func (s *Server) startJournal(id string, sess *session.Session, snap *snapshot.Snapshot, caps driver.Capabilities, allowedEnv []string) (*recorder, error) {
-	j, err := compiler.Create(s.cfg.Config.ArtifactsDir, "sessions/"+id)
+	j, err := compiler.Create(s.config().ArtifactsDir, "sessions/"+id)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +254,7 @@ func (s *Server) saveTest(ctx context.Context, owner string, in *saveInput) (any
 	}
 	res, err := compiler.Save(compiler.SaveOptions{
 		JournalPath: e.rec.j.Path(), Out: in.Path, BaseDir: root, ProjectRoot: root, Name: in.Name,
-		Format: in.Format, Overwrite: in.Overwrite, AllowedSecretEnv: s.cfg.Config.AllowedSecretEnv,
+		Format: in.Format, Overwrite: in.Overwrite, AllowedSecretEnv: s.config().AllowedSecretEnv,
 	})
 	if err != nil {
 		return fail(err)

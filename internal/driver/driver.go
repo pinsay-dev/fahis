@@ -5,8 +5,12 @@ package driver
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrDeviceGone is carried by an error when the device a session drives is no longer connected.
+var ErrDeviceGone = errors.New("device is no longer connected")
 
 // Driver automates one context on one device. A session serializes calls.
 type Driver interface {

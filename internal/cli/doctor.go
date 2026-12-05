@@ -62,7 +62,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 			lock, _ := buildinfo.LoadLock(fahis.DriversLock)
 			if fix {
 				if err := a.runDoctorFix(cmd, platforms, doctor.InstallOptions{
-					Home: a.loaded.Home, SDKRoot: sdkRoot, Yes: yes, Offline: offline, Lock: lock, Image: image, AVD: avd,
+					Home: a.loaded.Home, SDKRoot: sdkRoot, Yes: yes, Offline: offline, Lock: lock, Image: image, AVD: avd, Lang: a.lang,
 				}, acceptLicenses, device); err != nil {
 					return err
 				}

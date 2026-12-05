@@ -38,9 +38,9 @@ func TestSameSizeReplacementIsStale(t *testing.T) {
 	}
 }
 
-// Finding 2: two indistinguishable ID-less cards swap and the unique button now belongs to the other card.
-// The button keeps its unique-ID key, but its ancestor is identified only by occurrence: stale.
-func TestAmbiguousAncestorIsStale(t *testing.T) {
+// An anonymous card is told apart by its subtree (T502, QA-BUG-01): the card holding the only Delete button keeps
+// its key across a native handle swap.
+func TestAnonymousAncestorToldApartByContent(t *testing.T) {
 	nodes := []node{
 		{parent: -1, role: distiller.RoleContainer, class: "Root", bounds: driver.Bounds{0, 0, 100, 100}},
 		{parent: 0, role: distiller.RoleContainer, class: "Card", bounds: driver.Bounds{0, 0, 100, 100}},
@@ -51,15 +51,62 @@ func TestAmbiguousAncestorIsStale(t *testing.T) {
 	old := mustCapture(t, s, obs("app", "Main"), withHandles(screen(nodes), []string{"root", "parent-A", "parent-B", "delete"}))
 	fresh := mustCapture(t, s, obs("app", "Main"), withHandles(screen(nodes), []string{"root", "parent-B", "parent-A", "delete"}))
 	_, got, err := s.ResolveFresh(old.Elements[3].Ref, fresh)
+	if err != nil {
+		t.Fatalf("button under a card told apart by content: %v", err)
+	}
+	if got.Handle != "delete" {
+		t.Fatalf("dispatched to %s, want delete", got.Handle)
+	}
+	if old.isOccurrenceOnly(1) || fresh.isOccurrenceOnly(1) {
+		t.Fatal("card holding the Delete button marked occurrenceOnly")
+	}
+	if old.Elements[3].ParentKey != fresh.Elements[3].ParentKey {
+		t.Fatalf("card key changed: %s -> %s", old.Elements[3].ParentKey, fresh.Elements[3].ParentKey)
+	}
+}
+
+// A unique anonymous wrapper keeps its own identity (T511): a text change inside it must not move the keys of
+// its other descendants.
+func TestUnrelatedChangeBehindAnonymousWrapperKeepsKeys(t *testing.T) {
+	build := func(pct string, nextTop int) []node {
+		return []node{
+			{parent: -1, role: distiller.RoleContainer, class: "FrameLayout", rid: "android:id/content", bounds: driver.Bounds{0, 0, 1080, 2400}},
+			{parent: 0, role: distiller.RoleContainer, class: "Wrapper", bounds: driver.Bounds{0, 0, 1080, 2400}},
+			{parent: 1, role: distiller.RoleText, class: "TextView", text: pct, bounds: driver.Bounds{0, 100, 500, 200}},
+			{parent: 1, role: distiller.RoleButton, class: "Button", text: "Next", bounds: driver.Bounds{0, nextTop, 500, nextTop + 100}},
+		}
+	}
+	s := NewStore("sess_01")
+	old := mustCapture(t, s, obs("app", "Main"), screen(build("40%", 500)))
+	fresh := mustCapture(t, s, obs("app", "Main"), screen(build("41%", 300)))
+	if old.Elements[3].Key != fresh.Elements[3].Key {
+		t.Fatalf("Next changed key: %s -> %s", old.Elements[3].Key, fresh.Elements[3].Key)
+	}
+	if old.isOccurrenceOnly(3) || fresh.isOccurrenceOnly(3) {
+		t.Fatal("Next marked occurrenceOnly")
+	}
+}
+
+// Finding 2: two indistinguishable ID-less cards swap and the unique button now belongs to the other card.
+// The button keeps its unique-ID key, but its ancestor is identified only by occurrence: stale.
+func TestAmbiguousAncestorIsStale(t *testing.T) {
+	nodes := []node{
+		{parent: -1, role: distiller.RoleContainer, class: "Root", bounds: driver.Bounds{0, 0, 100, 100}},
+		{parent: 0, role: distiller.RoleContainer, class: "Card", bounds: driver.Bounds{0, 0, 100, 100}},
+		{parent: 0, role: distiller.RoleContainer, class: "Card", bounds: driver.Bounds{0, 0, 100, 100}},
+		{parent: 1, role: distiller.RoleButton, class: "Button", rid: "app:id/delete", text: "Delete", bounds: driver.Bounds{0, 0, 100, 100}},
+		{parent: 2, role: distiller.RoleButton, class: "Button", rid: "app:id/delete", text: "Delete", bounds: driver.Bounds{0, 0, 100, 100}},
+	}
+	s := NewStore("sess_01")
+	old := mustCapture(t, s, obs("app", "Main"), withHandles(screen(nodes), []string{"root", "parent-A", "parent-B", "delete-A", "delete-B"}))
+	fresh := mustCapture(t, s, obs("app", "Main"), withHandles(screen(nodes), []string{"root", "parent-B", "parent-A", "delete-B", "delete-A"}))
+	_, got, err := s.ResolveFresh(old.Elements[3].Ref, fresh)
 	if err == nil {
 		t.Fatalf("button under parent-A dispatched to %s under %s", got.Ref, fresh.Elements[1].Handle)
 	}
 	wantStale(t, err, "button under an ambiguous ancestor")
 	if !old.isOccurrenceOnly(1) || !fresh.isOccurrenceOnly(1) {
 		t.Fatal("identical cards not marked occurrenceOnly")
-	}
-	if old.Elements[3].ParentKey == fresh.Elements[3].ParentKey {
-		t.Fatalf("occurrence-only card kept its key %s", old.Elements[3].ParentKey)
 	}
 }
 

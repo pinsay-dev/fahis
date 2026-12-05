@@ -404,6 +404,31 @@ func TestBuildLockCheck(t *testing.T) {
 	}
 }
 
+func TestAndroidFixHintsWithoutEmulator(t *testing.T) {
+	want := i18n.T(i18n.EN, "doctor.android.noemulator.fix", "windows", "arm64")
+	r := newFakeRunner()
+	env := baseHealthyEnv(t, r)
+	env.SDKRoot, env.GOOS, env.goarch = "", "windows", "arm64"
+	env = normalizeEnv(env)
+	if env.Lock.AndroidSDK == nil || EmulatorAvailable(env.Lock, "windows", "arm64") {
+		t.Fatal("the repo lock is expected to have no windows/arm64 emulator archive")
+	}
+	if res := checkAndroidSDK(context.Background(), env); res.Status != Fail || res.Fix != want {
+		t.Errorf("android.sdk = %+v, want fail with fix %q", res, want)
+	}
+	if got := env.androidFix("doctor.android.avd.fix"); got != want {
+		t.Errorf("avd fix = %q, want %q", got, want)
+	}
+	if got := env.androidFix("doctor.android.emulator.fix"); got != want {
+		t.Errorf("emulator fix = %q, want %q", got, want)
+	}
+	// A qualified host keeps today's hint.
+	env.GOOS, env.goarch = "linux", "amd64"
+	if got := env.androidFix("doctor.android.emulator.fix"); got != i18n.T(i18n.EN, "doctor.android.emulator.fix") {
+		t.Errorf("linux/amd64 emulator fix = %q", got)
+	}
+}
+
 func TestAndroidChecksVariants(t *testing.T) {
 	t.Run("sdk_missing_exact_fix", func(t *testing.T) {
 		r := newFakeRunner()
@@ -466,6 +491,33 @@ func TestAndroidChecksVariants(t *testing.T) {
 		res := checkAndroidAVD(context.Background(), normalizeEnv(env))
 		if res.Status != Warn || !strings.Contains(res.Fix, "avdmanager") {
 			t.Fatalf("got %+v, want warn with avdmanager-free note", res)
+		}
+	})
+
+	t.Run("avd_counts_managed_ini_files", func(t *testing.T) {
+		r := newFakeRunner()
+		r.on("emulator -list-avds", readFixture(t, "emulator_avds_empty.txt"), nil, nil)
+		env := baseHealthyEnv(t, r)
+		avdDir := filepath.Join(env.Home, "android-sdk", "avd")
+		if err := os.MkdirAll(avdDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(avdDir, "fahis-api-35.ini"), []byte("path=x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res := checkAndroidAVD(context.Background(), normalizeEnv(env))
+		if res.Status != Pass || res.Evidence != "fahis-api-35" {
+			t.Fatalf("got %+v, want pass with fahis-api-35", res)
+		}
+		r2 := newFakeRunner()
+		r2.on("emulator -list-avds", []byte("Pixel_x\nfahis-api-35\n"), nil, nil)
+		env.Run = r2
+		res = checkAndroidAVD(context.Background(), normalizeEnv(env))
+		if res.Status != Pass || res.Evidence != "Pixel_x, fahis-api-35" && res.Evidence != "fahis-api-35, Pixel_x" {
+			t.Fatalf("got %+v, want 2 deduplicated AVDs", res)
+		}
+		if !strings.Contains(res.Summary, "2") {
+			t.Fatalf("summary %q does not count 2", res.Summary)
 		}
 	})
 

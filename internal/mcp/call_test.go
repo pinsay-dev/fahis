@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
+
+	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
 func callEnv(t *testing.T, s *Server, client, tool, args string) (envelope, json.RawMessage, bool) {
@@ -102,5 +105,53 @@ func TestMaxSessionsConfig(t *testing.T) {
 	env, raw, _ := callEnv(t, srv, "c1", "start_session", `{"requestId":"b","target":"tv","launch":false}`)
 	if env.OK || !bytes.Contains(raw, []byte("at most 1 concurrent sessions")) {
 		t.Fatalf("second: %s", raw)
+	}
+}
+
+func TestStartSessionLocale(t *testing.T) {
+	dir := t.TempDir()
+	op := newFakeOpener(listScene(3, -1))
+	srv, err := New(Config{Config: testConfig(dir, "off"), Opener: op, Home: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(srv.Close)
+	env, raw, _ := callEnv(t, srv, "c1", "start_session", `{"requestId":"r1","target":"tv","locale":"ar-SA"}`)
+	if !env.OK {
+		t.Fatalf("start: %s", raw)
+	}
+	if want := []string{"locale:ar-SA", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+	if op.opts[0].Launch {
+		t.Fatal("the app must not launch before the locale is set")
+	}
+	if env, raw, _ := callEnv(t, srv, "c1", "start_session", `{"requestId":"r2","target":"tv","locale":"not a locale"}`); env.OK {
+		t.Fatalf("a bad locale must be refused: %s", raw)
+	}
+}
+
+func TestStartSessionBusyNamesSessionsToEnd(t *testing.T) {
+	dir := t.TempDir()
+	op := newFakeOpener(listScene(3, -1))
+	srv, err := New(Config{Config: testConfig(dir, "off"), Opener: op, Home: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(srv.Close)
+	env, raw, _ := callEnv(t, srv, "c1", "start_session", `{"requestId":"a","target":"tv","launch":false}`)
+	if !env.OK {
+		t.Fatalf("first: %s", raw)
+	}
+	id := srv.reg.ids("c1")[0]
+	op.err = errcode.New(errcode.SessionBusy, `device "emulator-5554" is leased by another session`)
+	env, raw, _ = callEnv(t, srv, "c1", "start_session", `{"requestId":"b","target":"tv","launch":false}`)
+	if env.OK || !bytes.Contains(raw, []byte("SESSION_BUSY")) || !bytes.Contains(raw, []byte("call end_session with one of: "+id)) {
+		t.Fatalf("second: %s", raw)
+	}
+	// Another client's session ids are not named.
+	env, raw, _ = callEnv(t, srv, "c2", "start_session", `{"requestId":"c","target":"tv","launch":false}`)
+	if env.OK || bytes.Contains(raw, []byte(id)) {
+		t.Fatalf("other client: %s", raw)
 	}
 }

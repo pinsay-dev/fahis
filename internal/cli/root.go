@@ -48,7 +48,8 @@ type deps struct {
 	runner      android.Runner
 	appleRunner apple.Runner // nil in production: prepareApple uses apple.ExecRunner (tests inject a fake)
 	goos        string
-	opener      fahistarget.Opener // nil: the default opener (tests inject another)
+	lookPath    func(string) (string, error) // nil: exec.LookPath (tests inject another)
+	opener      fahistarget.Opener           // nil: the default opener (tests inject another)
 }
 
 func defaultDeps() deps {
@@ -184,6 +185,8 @@ func (a *app) newRootCmd() *cobra.Command {
 		a.newDevicesCmd(),
 		a.newDeviceCmd(),
 		a.newAppCmd(),
+		a.newTargetCmd(),
+		a.newDocsCmd(),
 	)
 
 	// Later-phase commands (explicit UNAVAILABLE_FEATURE stubs).
@@ -317,8 +320,8 @@ func (a *app) reportError(err error) int {
 	return exitCode
 }
 
-func (a *app) unavailable(feature string, phase int) error {
-	return errcode.New(errcode.UnavailableFeature, i18n.T(a.lang, "cli.unavailable_feature", feature, phase))
+func (a *app) unavailable(feature string, _ int) error {
+	return errcode.New(errcode.UnavailableFeature, i18n.T(a.lang, "cli.unavailable_feature", feature))
 }
 
 func writeJSON(w io.Writer, v any) error {

@@ -303,8 +303,12 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		AppID:        driver.AppID(t.App),
 		Serial:       udid,
 		Warnings:     warnings,
-		Launch:       func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) },
-		Video:        apple.NewSimVideoRecorder(sim, udid),
+		SetLocale: func(_ context.Context, locale string) error {
+			apps.Locale = locale
+			return nil
+		},
+		Launch: func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) },
+		Video:  apple.NewSimVideoRecorder(sim, udid),
 	}, nil
 }
 

@@ -108,8 +108,8 @@ func TestLaterPhaseCommands(t *testing.T) {
 				t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, errcode.ExitPrerequisite, stdout.String(), stderr.String())
 			}
 			msg := stderr.String()
-			if !strings.Contains(msg, "المرحلة "+tc.phase) {
-				t.Errorf("Arabic stderr = %q, want phase %s message", msg, tc.phase)
+			if !strings.Contains(msg, "غير متاح في هذا الإصدار") {
+				t.Errorf("Arabic stderr = %q, want the not-available-in-this-version message", msg)
 			}
 			if !strings.Contains(msg, "ميزة غير متاحة بعد") {
 				t.Errorf("Arabic stderr = %q, want Arabic unavailable prefix", msg)
@@ -124,8 +124,8 @@ func TestLaterPhaseCommands(t *testing.T) {
 				t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, errcode.ExitPrerequisite, stdout.String(), stderr.String())
 			}
 			msg := stderr.String()
-			if !strings.Contains(msg, "phase "+tc.phase) {
-				t.Errorf("English stderr = %q, want phase %s message", msg, tc.phase)
+			if !strings.Contains(msg, "not available in this version") {
+				t.Errorf("English stderr = %q, want the not-available-in-this-version message", msg)
 			}
 			if !strings.Contains(msg, "Feature not available yet") {
 				t.Errorf("English stderr = %q, want English unavailable prefix", msg)
@@ -155,8 +155,8 @@ func TestLaterPhaseJSONErrorEnvelope(t *testing.T) {
 	if env.Error.Outcome != errcode.NotStarted {
 		t.Errorf("outcome = %q, want %q", env.Error.Outcome, errcode.NotStarted)
 	}
-	if !strings.Contains(env.Error.Message, "phase 4") {
-		t.Errorf("message = %q, want phase 4", env.Error.Message)
+	if !strings.Contains(env.Error.Message, "not available in this version") {
+		t.Errorf("message = %q, want the not-available-in-this-version message", env.Error.Message)
 	}
 }
 
@@ -339,7 +339,7 @@ func TestDoctorFixAndroidTVReachesThePlan(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	args := []string{"doctor", "--fix", "--offline", "--platform", "android-tv", "--avd", "fahis-tv-34", "--image", image}
+	args := []string{"--lang", "en", "doctor", "--fix", "--offline", "--platform", "android-tv", "--avd", "fahis-tv-34", "--image", image}
 	Execute(context.Background(), args, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if strings.Contains(out, "nothing automatic") {
@@ -347,6 +347,10 @@ func TestDoctorFixAndroidTVReachesThePlan(t *testing.T) {
 	}
 	if strings.Contains(out, "INVALID_INPUT") {
 		t.Errorf("the plan was refused as invalid input: %s", out)
+	}
+	if strings.Contains(out, "does not run on this computer") {
+		t.Logf("plan reached; no emulator on this host: %s", out)
+		return
 	}
 	if strings.Contains(out, "archive not qualified for") {
 		// The plan builder refused an archive this host has no release-lock sha256 for (not yet qualified, Phase 6):

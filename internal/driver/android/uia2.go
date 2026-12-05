@@ -40,6 +40,8 @@ type UIA2 struct {
 	BaseURL   string            // http://127.0.0.1:<forwarded port>/wd/hub
 	Transport http.RoundTripper // nil -> a dedicated transport without proxies; timeouts come from the context
 	SessionID string
+	// DeviceGone, when set, is asked after a plain transport failure: a non-nil result replaces the transport error.
+	DeviceGone func(ctx context.Context, cause error) error
 
 	once sync.Once
 	hc   *http.Client
@@ -169,7 +171,7 @@ func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutatin
 
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return uia2Envelope{}, classifyTransportError(ctx, err, mutating, st.sent.Load())
+		return uia2Envelope{}, c.transportError(ctx, err, mutating, st.sent.Load())
 	}
 	defer resp.Body.Close()
 
@@ -184,7 +186,7 @@ func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutatin
 	rawResp, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
 		if !mutating {
-			return uia2Envelope{}, classifyTransportError(ctx, err, false, true)
+			return uia2Envelope{}, c.transportError(ctx, err, false, true)
 		}
 		return uia2Envelope{}, afterSend(errcode.DriverError, "read response body", err)
 	}
@@ -277,6 +279,18 @@ func decodeValue(value json.RawMessage, v any, what string) error {
 		return errcode.Wrap(errcode.DriverError, "decode "+what+" response", err)
 	}
 	return nil
+}
+
+// transportError classifies a Do error and, for a plain transport failure, lets DeviceGone name a device that left.
+func (c *UIA2) transportError(ctx context.Context, err error, mutating, sent bool) error {
+	out := classifyTransportError(ctx, err, mutating, sent)
+	if c.DeviceGone == nil || (mutating && sent) || isTimeoutError(ctx, err) {
+		return out
+	}
+	if gone := c.DeviceGone(ctx, err); gone != nil {
+		return gone
+	}
+	return out
 }
 
 // classifyTransportError maps a Do error. For mutations, not_started only when nothing was written.

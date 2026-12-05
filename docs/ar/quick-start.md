@@ -9,6 +9,20 @@ title: البداية السريعة
 
 > **الحالة:** هذه الأوامر متاحة في فاحِص 0.1.0 (راجع [التثبيت](installation.md)).
 
+## مع وكيل ذكاء اصطناعي
+
+أقصر طريق حين يؤدي وكيل ذكاء اصطناعي (Claude Code أو Cursor أو Copilot) العمل عنك:
+
+1. ثبّت: `npm i -g @pinsay/fahis`، أو داخل مشروع `npm i -D @pinsay/fahis` ثم شغّل `npx fahis` بدل `fahis`.
+2. افحص الحاسوب بالأمر `fahis doctor`. وإن كان Android SDK غير موجود فإن `fahis doctor --fix` يثبّت نسخة مُدارة؛ يطبع خطة، ويكتب نص كل ترخيص في ملف تستطيع قراءته قبل أن تقبل (راجع [doctor --fix وتراخيص SDK](doctor-licenses.md)).
+3. في مجلد مشروعك شغّل `fahis init`. يكتب `fahis.config.json` وتعليمات الوكيل ومهارات فاحِص الثلاث (لـ Claude Code تحت `.claude/skills/`) وإدخال خادم MCP لوكيلك (`.mcp.json` أو `.cursor/mcp.json` أو `.vscode/mcp.json`). وافق على خادم MCP المسمّى `fahis` حين يطلب وكيلك ذلك.
+4. أضف تطبيقك: `fahis target add <name> --apk <file> --avd <avd-name>` (راجع [مرجع سطر الأوامر](cli.md)). ثم شغّل المحاكي بالأمر `fahis device start <avd-name> --platform android`.
+5. اطلب من الوكيل أن يستكشف التطبيق ويكتب الاختبارات. يقرأ المراجع بالأمر `fahis docs yaml-tests` (أداة MCP اسمها `get_docs`).
+6. حوّل المسودات إلى اختبارات متحقَّق منها: `fahis validate --promote tests/`.
+7. شغّلها: `fahis run tests/ --target <name>`. يطبع التشغيل مسار `report.html`؛ وأضف `--report json,junit,html,md` للحصول على `report.md` قصير يمكنك لصقه في رسالة (راجع [التقارير](reports.md)).
+
+الخطوات المرقمة أدناه تؤدي الشيء نفسه يدوياً.
+
 ## المتطلبات المسبقة
 
 - تثبيت `fahis` (راجع [التثبيت](installation.md)).
@@ -64,14 +78,14 @@ fahis device stop emulator-5554
 
 ## 6. الاستكشاف مع وكيل ذكاء اصطناعي (MCP)
 
-أنشئ التكوين وملفات تعليمات الوكيل، ثم وجّه وكيلك إلى `fahis mcp`:
+أنشئ التكوين وملفات الوكيل. يربط `fahis init` أيضاً خادم MCP لكل وكيل يكتب له:
 
 ```sh
 fahis init --platform android
-fahis mcp --target android-dev
+fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
 ```
 
-يكتب `fahis init` الملف `fahis.config.json` وتعليمات Claude Code وCursor وCopilot؛ عدّل الهدف في `fahis.config.json` ليطابق الخطوة 4. راجع [خادم MCP](mcp.md) لإعداد العميل والأدوات وقواعد السلامة.
+يكتب `fahis init` الملف `fahis.config.json` وتعليمات Claude Code وCursor وCopilot ومهارات فاحِص وإدخال MCP (`fahis mcp`)؛ وافق على الخادم حين يطلب وكيلك ذلك. ويضيف `fahis target add` التطبيق هدفاً وإلى `allowedApps`. لا تشغّل `fahis mcp --target android-dev` بنفسك إلا لعميل لا يضبطه `fahis init`. راجع [خادم MCP](mcp.md) لإعداد العميل والأدوات وقواعد السلامة.
 
 ## 7. حفظ اختبار والتحقق منه وتشغيله
 
@@ -79,11 +93,11 @@ fahis mcp --target android-dev
 
 ```sh
 fahis save SESSION_ID --out tests/login.fahis.yaml
-fahis validate tests/
+fahis validate --promote tests/
 fahis run tests/ --target android-dev
 ```
 
-يكتب `fahis run` الملفين `run.json` و`junit.xml` تحت `.fahis/runs/<runId>/`. استخدم الأوامر نفسها في التكامل المستمر (راجع [التكامل المستمر](ci.md)).
+المسودة التي تجتاز التحقق تصير `status: validated` بالأمر `fahis validate --promote`؛ وراجع التأكيدات المصدَّرة أنت أولاً. يكتب `fahis run` الملفات `run.json` و`junit.xml` و`report.html` تحت `.fahis/runs/<runId>/` ويطبع مسار تقرير HTML (وكذلك `report.md` مع `--report json,junit,html,md`). استخدم الأوامر نفسها في التكامل المستمر (راجع [التكامل المستمر](ci.md)).
 
 ## الخطوات التالية
 

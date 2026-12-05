@@ -8,7 +8,8 @@
         "requestId":{"$ref":"#/$defs/Id"},
         "target":{"type":"string","minLength":1},
         "headed":{"type":"boolean","default":false},
-        "launch":{"type":"boolean","default":true}
+        "launch":{"type":"boolean","default":true},
+        "locale":{"type":"string","pattern":"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$","description":"App language for this test (BCP-47, e.g. ar, ar-SA, en). Set after clear_data and before launch. Android 13+ and iOS."}
       }
     },
     "output":{
@@ -197,6 +198,29 @@
       "properties":{
         "closed":{"const":true},
         "warnings":{"type":"array","items":{"type":"string"}}
+      }
+    }
+  },
+  {
+    "name":"get_docs",
+    "input":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topic":{"type":"string","minLength":1},
+        "lang":{"enum":["en","ar"],"default":"en"}
+      }
+    },
+    "output":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topics":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["name","kind","title"],
+          "properties":{"name":{"type":"string"},"kind":{"enum":["doc","skill"]},"title":{"type":"string"}}
+        }},
+        "topic":{"type":"string"},
+        "lang":{"enum":["en","ar"]},
+        "text":{"type":"string"}
       }
     }
   }

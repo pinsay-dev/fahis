@@ -687,11 +687,83 @@ func TestInteractiveRefusalDeniesLicense(t *testing.T) {
 func TestUnqualifiedArchiveIsRefused(t *testing.T) {
 	pt, em, im := goodArchives(t)
 	f := newFixture(t, pt, em, im)
-	f.lock.AndroidSDK.Packages[1].Archives[0].SHA256 = ""
+	f.lock.AndroidSDK.Packages[0].Archives[0].SHA256 = ""
 	_, err := BuildPlan(context.Background(), f.opts())
 	wantCode(t, err, errcode.PrerequisiteMissing)
 	if !strings.Contains(err.Error(), "archive not qualified for linux/x64") {
 		t.Errorf("error = %v", err)
+	}
+}
+
+func TestPlanWritesLicenseTexts(t *testing.T) {
+	pt, em, im := goodArchives(t)
+	f := newFixture(t, pt, em, im)
+	plan, err := BuildPlan(context.Background(), f.opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	plan.Print(&buf, i18n.EN)
+	for _, l := range plan.Licenses {
+		if l.Text == "" {
+			t.Fatalf("licence %s has no text", l.ID)
+		}
+		path := filepath.Join(f.home, "licenses", l.ID+".txt")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != l.Text {
+			t.Errorf("%s holds %q, want the manifest text %q", path, b, l.Text)
+		}
+		if !strings.Contains(buf.String(), "    text: "+path+"\n") {
+			t.Errorf("plan lacks the text line for %s:\n%s", l.ID, buf.String())
+		}
+		if runtime.GOOS != "windows" {
+			if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
+				t.Errorf("%s mode = %v, want 0600", path, fi.Mode().Perm())
+			}
+		}
+	}
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(filepath.Join(f.home, "licenses")); fi.Mode().Perm() != 0o700 {
+			t.Errorf("licenses dir mode = %v, want 0700", fi.Mode().Perm())
+		}
+	}
+}
+
+func TestPlanLicenseWithoutTextOrSafeID(t *testing.T) {
+	home := t.TempDir()
+	p := &Plan{Location: filepath.Join(home, "android-sdk"), Licenses: []PlannedLicense{
+		{ID: "offline", SHA256: "x"},
+		{ID: "../evil", SHA256: "x", Text: "t"},
+	}}
+	var buf bytes.Buffer
+	p.Print(&buf, i18n.EN)
+	if n := strings.Count(buf.String(), "text: not available offline; see https://developer.android.com/studio/terms"); n != 2 {
+		t.Errorf("notext lines = %d, want 2:\n%s", n, buf.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, "licenses", "..", "evil.txt")); err == nil {
+		t.Error("an unsafe licence id was written")
+	}
+}
+
+func TestEmulatorAvailableAndFixRefusal(t *testing.T) {
+	pt, em, im := goodArchives(t)
+	f := newFixture(t, pt, em, im)
+	if !EmulatorAvailable(f.lock, "linux", "amd64") {
+		t.Error("linux/amd64 should have an emulator")
+	}
+	if EmulatorAvailable(f.lock, "windows", "arm64") {
+		t.Error("windows/arm64 has no locked emulator archive")
+	}
+	o := f.opts()
+	o.GOOS, o.GOARCH = "windows", "arm64"
+	_, err := BuildPlan(context.Background(), o)
+	wantCode(t, err, errcode.PrerequisiteMissing)
+	want := i18n.T(i18n.EN, "doctor.fix.noemulator", "windows", "arm64")
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want %q", err, want)
 	}
 }
 
@@ -932,5 +1004,24 @@ func TestManifestParsingHonoursCancellation(t *testing.T) {
 	_, _, err := o.fetchManifest(ctx, f.base+"repository2-3.xml", "http://schemas.android.com/sdk/android/repo/repository2/03")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want one wrapping context.Canceled", err)
+	}
+}
+
+func TestOpenManagedCreatesHome0700(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX modes")
+	}
+	home := filepath.Join(t.TempDir(), "newhome")
+	root, err := InstallOptions{Home: home}.openManaged()
+	if err != nil {
+		t.Fatalf("openManaged: %v", err)
+	}
+	defer root.Close()
+	fi, err := os.Stat(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0o700 {
+		t.Fatalf("home mode = %o, want 700", fi.Mode().Perm())
 	}
 }

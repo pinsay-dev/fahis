@@ -171,3 +171,22 @@ func TestCLIDeviceMutationReleasesLease(t *testing.T) {
 		t.Fatalf("empty device: exit %d, adb calls %d", code, r2.count())
 	}
 }
+
+// device stop accepts --platform (QA-BUG-11): it passes flag parsing and reaches the stop logic (the lease check).
+func TestDeviceStopAcceptsPlatform(t *testing.T) {
+	const device = "emulator-5581"
+	home, cfg, d, _ := leaseCLIEnv(t, device)
+	holdLease(t, session.LeaseDir(home), device)
+
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"device", "stop", device, "--platform", "android", "--config", cfg, "--lang", "en", "--json"}, &stdout, &stderr, d)
+	if code != errcode.ExitCode(errcode.SessionBusy) {
+		t.Fatalf("exit %d, want SESSION_BUSY; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = execute(context.Background(), []string{"device", "stop", device, "--platform", "palm", "--config", cfg, "--lang", "en"}, &stdout, &stderr, d)
+	if code != errcode.ExitInvalidInput || !strings.Contains(stdout.String()+stderr.String(), "unsupported platform") {
+		t.Fatalf("exit %d; out=%s err=%s", code, stdout.String(), stderr.String())
+	}
+}

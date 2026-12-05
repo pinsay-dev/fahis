@@ -70,7 +70,6 @@
       "additionalProperties": false,
       "required": [
         "platform",
-        "device",
         "app"
       ],
       "properties": {
@@ -86,6 +85,10 @@
         },
         "device": {
           "$ref": "#/$defs/nonBlank"
+        },
+        "avd": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
         },
         "app": {
           "$ref": "#/$defs/nonBlank"

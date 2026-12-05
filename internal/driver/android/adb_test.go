@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -322,6 +323,53 @@ func TestFindADB(t *testing.T) {
 	_, err = FindADB(func(string) string { return "" }, "linux", t.TempDir())
 	if errcode.CodeOf(err) != errcode.UnsupportedCapability {
 		t.Fatalf("FindADB missing code = %q, want %q", errcode.CodeOf(err), errcode.UnsupportedCapability)
+	}
+}
+
+func TestFindADBDefaultFahisHome(t *testing.T) {
+	bin, goos := "adb", "linux"
+	if runtime.GOOS == "windows" {
+		bin, goos = "adb.exe", "windows"
+	}
+	userHome := t.TempDir()
+	managed := filepath.Join(userHome, ".fahis", "android-sdk", "platform-tools", bin)
+	if err := os.MkdirAll(filepath.Dir(managed), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managed, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", t.TempDir())
+
+	onlyHome := func(k string) string {
+		if k == "HOME" {
+			return userHome
+		}
+		return ""
+	}
+	got, err := FindADB(onlyHome, goos, t.TempDir())
+	if err != nil || got != managed {
+		t.Fatalf("FindADB = %q, %v; want %q", got, err, managed)
+	}
+	// The home parameter alone also finds it.
+	got, err = FindADB(func(string) string { return "" }, goos, userHome)
+	if err != nil || got != managed {
+		t.Fatalf("FindADB via home param = %q, %v; want %q", got, err, managed)
+	}
+
+	// An explicit FAHIS_HOME wins: the default home is not used.
+	other := t.TempDir()
+	explicit := func(k string) string {
+		switch k {
+		case "HOME":
+			return userHome
+		case "FAHIS_HOME":
+			return other
+		}
+		return ""
+	}
+	if got, err := FindADB(explicit, goos, userHome); err == nil {
+		t.Fatalf("FindADB with explicit FAHIS_HOME = %q, want not found", got)
 	}
 }
 

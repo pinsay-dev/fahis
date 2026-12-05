@@ -23,7 +23,7 @@ const (
 
 func TestToolNames(t *testing.T) {
 	want := []string{"start_session", "get_screen", "get_screen_diff", "execute_batch", "press_dpad", "wait_for",
-		"assert_state", "get_focused_element", "capture_screenshot", "save_test", "end_session"}
+		"assert_state", "get_focused_element", "capture_screenshot", "save_test", "end_session", "get_docs"}
 	b, err := specFS.ReadFile("spec/tools.json")
 	if err != nil {
 		t.Fatal(err)

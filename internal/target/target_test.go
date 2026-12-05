@@ -32,6 +32,8 @@ type fakeRunner struct {
 	tvFeat  bool   // pm list features declares android.hardware.type.television
 	calls   []string
 
+	avds map[string]string // serial -> AVD name, answered to "-s serial emu avd name"
+
 	forwards string // "adb forward --list" output; forward --remove and the video sweep succeed when set
 }
 
@@ -49,6 +51,11 @@ func (f *fakeRunner) Run(_ context.Context, _ string, args []string, _ io.Reader
 			return []byte(f.forwards), nil, nil
 		case strings.Contains(joined, " forward --remove "), strings.HasSuffix(joined, " shell sh -c "+android.QuoteRemote(android.VideoSweepCommand)):
 			return nil, nil, nil
+		}
+	}
+	if len(args) == 5 && args[0] == "-s" && args[2] == "emu" && args[3] == "avd" && args[4] == "name" {
+		if name, ok := f.avds[args[1]]; ok {
+			return []byte(name + "\nOK\n"), nil, nil
 		}
 	}
 	if strings.HasSuffix(strings.Join(args, " "), "pm list features") && f.tvFeat {
@@ -550,5 +557,51 @@ func TestReclaimLeftoversFailuresAreWarnings(t *testing.T) {
 	warns := reclaimLeftovers(context.Background(), adb, "emulator-5580", []string{"earlier"})
 	if len(warns) != 2 || warns[0] != "earlier" || !strings.Contains(warns[1], "leftover screen recordings not removed") {
 		t.Fatalf("warnings %q", warns)
+	}
+}
+
+// sdkRunner answers getprop ro.build.version.sdk and records every device command.
+type sdkRunner struct {
+	sdk   string
+	calls []string
+}
+
+func (f *sdkRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
+	j := strings.Join(args, " ")
+	f.calls = append(f.calls, j)
+	if strings.HasSuffix(j, "getprop ro.build.version.sdk") {
+		return []byte(f.sdk + "\n"), nil, nil
+	}
+	return nil, nil, nil
+}
+
+func TestSetAppLocale(t *testing.T) {
+	f := &sdkRunner{sdk: "34"}
+	adb := android.NewADB("adb", f)
+	var api int
+	for i := 0; i < 2; i++ {
+		if err := setAppLocale(context.Background(), adb, "emu-1", demoApp, "ar", &api); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{
+		"-s emu-1 shell getprop ro.build.version.sdk",
+		"-s emu-1 shell cmd locale set-app-locales " + demoApp + " --locales ar",
+		"-s emu-1 shell cmd locale set-app-locales " + demoApp + " --locales ar",
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Fatalf("calls = %q, want %q", f.calls, want)
+	}
+}
+
+func TestSetAppLocaleOldAndroid(t *testing.T) {
+	f := &sdkRunner{sdk: "32"}
+	var api int
+	err := setAppLocale(context.Background(), android.NewADB("adb", f), "emu-1", demoApp, "ar", &api)
+	if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "setup.locale needs Android 13 (API 33) or newer; this device runs API 32") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(f.calls) != 1 {
+		t.Fatalf("calls = %q, want only the API level read", f.calls)
 	}
 }
