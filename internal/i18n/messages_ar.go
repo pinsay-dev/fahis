@@ -29,6 +29,8 @@ var ar = map[string]string{
 	"cli.no_target":                   "لم يتم تحديد هدف؛ يرجى تحديد هدف للتنفيذ.",
 	"cli.done":                        "تم التنفيذ بنجاح.",
 	"docs.list.footer":                "اقرأ أحدها بالأمر: fahis docs <topic>",
+	"init.mcp.invalid":                "تنبيه: الملف %s ليس JSON صالحًا؛ أضف خادم fahis بنفسك: الأمر %s %s",
+	"init.mcp.approve":                "ربطنا خادم fahis (MCP) مع: %s. وافق عليه عندما يطلب منك الوكيل ذلك.",
 	"cli.ios_needs_macos":             "محاكيات iOS تحتاج إلى مضيف macOS",
 	"cli.version":                     "فاحص الإصدار %s",
 

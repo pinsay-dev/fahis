@@ -29,6 +29,8 @@ var en = map[string]string{
 	"cli.no_target":                   "No target specified; provide a target to run against.",
 	"cli.done":                        "Done.",
 	"docs.list.footer":                "Read one with: fahis docs <topic>",
+	"init.mcp.invalid":                "warning: %s is not valid JSON; add the fahis MCP server yourself: command %s %s",
+	"init.mcp.approve":                "Connected the fahis MCP server for: %s. Approve it when your agent asks.",
 	"cli.ios_needs_macos":             "iOS simulators need a macOS host",
 	"cli.version":                     "Fahis version %s",
 

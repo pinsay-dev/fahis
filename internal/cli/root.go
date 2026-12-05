@@ -48,7 +48,8 @@ type deps struct {
 	runner      android.Runner
 	appleRunner apple.Runner // nil in production: prepareApple uses apple.ExecRunner (tests inject a fake)
 	goos        string
-	opener      fahistarget.Opener // nil: the default opener (tests inject another)
+	lookPath    func(string) (string, error) // nil: exec.LookPath (tests inject another)
+	opener      fahistarget.Opener           // nil: the default opener (tests inject another)
 }
 
 func defaultDeps() deps {
