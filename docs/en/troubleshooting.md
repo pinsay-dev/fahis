@@ -37,3 +37,7 @@ When running Fahis in a Linux container or Windows VM against an emulator on a m
 2. In the container or VM, verify `ADB_SERVER_SOCKET` is set (`tcp:host.docker.internal:5037` on Docker, or `tcp:<host-gateway-ip>:5037` in a VM).
 3. Check that host firewall rules allow TCP port `5037` from the container/VM virtual network.
 4. Confirm with `fahis devices --platform android`.
+
+## iOS: Few Elements or Only Containers (`sparse_tree`)
+
+Before this release, WebDriverAgent cut the tree at depth 50. React Native and Expo screens, and a photo picker over them, could show only a few containers. Update Fahis: it now sets the depth to 62. Anything deeper than 62 cannot be read by XCTest. Give the element an accessibility id higher in the app's view tree.

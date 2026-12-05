@@ -45,7 +45,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `runFlow: {when: {platform: Android}, …}` | `run_flow: {when: {platform: [android]}, …}` | |
 | `runFlow: {when: {true: "${js}"}, …}` | no equivalent | No expressions. Use `visible`, `absent` or `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
-| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. |
+| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. `permissions: {camera: unset}` works the same as in Maestro (back to "not asked"). |
 | `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | Strings, integers and booleans; a secret is `{secret: name}`. Android: intent extras on the launcher activity; iOS simulators: launch arguments. The app is stopped first, as in Maestro. Fahis cannot name another activity. Not in `setup`: use `setup.launch: false` and a first `launch` step. |
 | `clearState` | `clear_state: {}` (or `appId`) | Android only. `setup.reset: clear_data` does the same before a test. |
 | `stopApp` | `terminate: {appId: "$app"}` | |

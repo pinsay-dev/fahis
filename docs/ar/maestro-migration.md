@@ -45,7 +45,7 @@ title: الانتقال من Maestro
 | `runFlow: {when: {platform: Android}, …}` | `run_flow: {when: {platform: [android]}, …}` | |
 | `runFlow: {when: {true: "${js}"}, …}` | لا مقابل | لا تعابير. استخدم `visible` أو `absent` أو `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
-| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | أذونات مسمّاة فقط (`location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`)؛ ولا يوجد `all`. و`clearState` لـ Android فقط. |
+| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | أذونات مسمّاة فقط (`location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`)؛ ولا يوجد `all`. و`clearState` لـ Android فقط. و`permissions: {camera: unset}` تعمل كما في Maestro (العودة إلى «لم يُسأل»). |
 | `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | نصوص وأعداد صحيحة وقيم منطقية؛ والسر هو `{secret: name}`. في Android: إضافات Intent على نشاط الإطلاق؛ وفي محاكيات iOS: وسائط تشغيل. يُوقَف التطبيق أولاً كما في Maestro. ولا يستطيع فاحِص تسمية نشاط آخر. وليست متاحة في `setup`: استخدم `setup.launch: false` وخطوة `launch` أولى. |
 | `clearState` | `clear_state: {}` (أو `appId`) | Android فقط. و`setup.reset: clear_data` يفعل الأمر نفسه قبل الاختبار. |
 | `stopApp` | `terminate: {appId: "$app"}` | |

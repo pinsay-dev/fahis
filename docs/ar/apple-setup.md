@@ -69,6 +69,62 @@ title: إعداد Apple (iOS وtvOS)
 - يُعاد استخدام WebDriverAgent واحد لكل محاكٍ طوال عملية `fahis run` أو خادم MCP، ويتوقف عند خروج العملية.
 - تُوقف الجلسة التالية على المحاكي أي WebDriverAgent تركته عملية قُتلت.
 
+## منتقي الصور في النظام
+
+المنتقي الذي يفتحه التطبيق هو PHPicker، أو `UIImagePickerController` (ويستخدمه منتقي الصور في Expo مع `allowsEditing`). يرسمه iOS، لكنه يُبلَّغ عنه داخل شجرة إمكانية الوصول للتطبيق قيد الاختبار نفسه، تحت معرّف حزمة التطبيق. لذلك يعامله فاحِص جزءا من التطبيق. لا يلزم إدخال في `allowedApps` ولا ينبغي إضافة أي إدخال. وإن أبلغ iOS يوما أن تطبيقا آخر في المقدمة (SpringBoard أو Photos) فإن الملاحظة تسمّي ذلك التطبيق ويُطبَّق رفض `allowedApps` المعتاد.
+
+استخدمه كأي شاشة أخرى:
+
+```yaml
+- id: picker-shown
+  wait:
+    predicate:
+      kind: visible
+      selector: {role: button, name: {value: "Cancel"}}
+
+- id: tap-photo
+  tap:
+    target:
+      selector: {name: {regex: "Photo, [^,]* 2018, [^,]*"}}
+
+# المنتقي القديم فقط: شاشة القص بعد اختيار صورة
+- id: choose
+  tap:
+    target:
+      selector: {role: button, name: {value: "Choose"}}
+
+# أو أغلق المنتقي بلا صورة
+- id: cancel-picker
+  tap:
+    target:
+      selector: {role: button, name: {value: "Cancel"}}
+```
+
+- لخلايا الصور الدور `image` واسم مثل `Photo, 30 March 2018, 10:14 PM`. اختَرها بـ `name` مع `regex` (مطابقة كاملة).
+- لا يحتاج النقر إلا عنصرًا ظاهرًا ومُفعَّلًا، فتُنقر خلية الصورة كما يُنقر الزر مع أن دورها `image`.
+- لا يوجد مفتاح رجوع في iOS. أغلق المنتقي بزر `Cancel`.
+
+### الأشجار العميقة
+
+يضبط فاحِص قيمة `snapshotMaxDepth` في WebDriverAgent على 62. الافتراضي في WDA هو 50، وكان يقطع شاشات React Native وExpo، فيظهر المنتقي فوقها بشريط أدوات فقط. و62 هو أعمق ما يعيده XCTest. العناصر الأعمق من ذلك لا تراها أي أداة تعتمد على XCTest.
+
+### الأذونات
+
+يعيد `launch` مع `permissions: {camera: unset}` الإذن إلى «لم يُسأل» (`simctl privacy reset`)، فتظهر من جديد شاشة التطبيق التي تسبق طلب الإذن ثم مربع حوار النظام. أما `allow` و`deny` فيمنحان الإذن ويسحبانه. لبدء الاختبار بهذه الطريقة اضبط `setup: {launch: false}` واجعل أول خطوة `launch` مع `permissions`:
+
+```yaml
+setup:
+  reset: none
+  launch: false
+
+steps:
+  - id: launch-unset
+    launch:
+      appId: $app
+      permissions:
+        camera: unset
+```
+
 ## اتفاقيات Apple
 
 لا يقبل فاحِص أي اتفاقية من Apple نيابة عنك: لا ترخيص Xcode ولا اتفاقيات برنامج المطورين. إن طلب Xcode قبول الترخيص، فافعل ذلك بنفسك (`sudo xcodebuild -license`) قبل تشغيل فاحِص. لا يحتاج العمل على المحاكي إلى حساب مطوّر مدفوع.
