@@ -1,0 +1,41 @@
+schemaVersion: 1
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo.nativeapp
+variables:
+  greeting: "مرحبا"
+secrets:
+  token: FAHIS_E2E_LAUNCH_TOKEN
+setup:
+  reset: none
+  launch: false
+name: Launch arguments
+steps:
+  - id: launch-with-args
+    launch:
+      appId: "$app"
+      arguments:
+        fahis_text: "${greeting} عالم"
+        fahis_count: 42
+        fahis_big: 5000000000
+        fahis.flag: true
+        fahis_token:
+          secret: token
+  - id: args-shown
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: launch_args}
+        expected: "text=مرحبا عالم count=42 big=5000000000 flag=true token=set"
+  - id: relaunch-fresh
+    launch:
+      appId: "$app"
+      arguments:
+        fahis_count: 7
+  - id: fresh-args-shown
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: launch_args}
+        expected: "text=- count=7 big=-1 flag=false token=none"

@@ -71,6 +71,9 @@ type ResolvedAction struct {
 	// launch: permission name -> "allow" | "deny" | "unset"; ClearState resets the app's data first
 	Permissions map[string]string
 	ClearState  bool
+	// launch: Arguments are passed to the app (Android intent extras, Apple launch arguments). Values may be
+	// secrets: never logged.
+	Arguments map[string]LaunchArg `json:"-"`
 }
 
 // Locator is native identity evidence for a resolved subject, copied from the element's identity
@@ -88,6 +91,22 @@ const (
 	OutcomeFailed    = "failed"
 	OutcomeUnknown   = "unknown"
 )
+
+// Launch argument kinds.
+const (
+	LaunchArgString = "string"
+	LaunchArgInt    = "int"
+	LaunchArgBool   = "bool"
+)
+
+// LaunchArg is one resolved launch argument. Str holds a secret's value when Secret is true.
+type LaunchArg struct {
+	Kind   string
+	Str    string `json:"-"`
+	Int    int64
+	Bool   bool
+	Secret bool
+}
 
 // Verification of entered text.
 const (

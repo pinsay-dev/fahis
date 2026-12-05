@@ -66,7 +66,28 @@
     },
     {
       "ref": "snap_0001:3",
-      "key": "k_8a76811d",
+      "key": "k_a8cecbfc",
+      "role": "button",
+      "resourceId": "back",
+      "accessibilityId": "back",
+      "bounds": [
+        0,
+        0,
+        112,
+        112
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_55b2a53d",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:4",
+      "key": "k_40448dab",
       "role": "button",
       "name": "Back",
       "bounds": [
@@ -81,13 +102,13 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_55b2a53d",
+      "parentKey": "k_a8cecbfc",
       "actions": [
         "tap"
       ]
     },
     {
-      "ref": "snap_0001:4",
+      "ref": "snap_0001:5",
       "key": "k_3de7e1eb",
       "role": "container",
       "name": "Cards",
@@ -107,7 +128,7 @@
       "actions": []
     },
     {
-      "ref": "snap_0001:5",
+      "ref": "snap_0001:6",
       "key": "k_1096d188",
       "role": "container",
       "name": "card-2",
@@ -129,7 +150,7 @@
       "actions": []
     },
     {
-      "ref": "snap_0001:6",
+      "ref": "snap_0001:7",
       "key": "k_dfcd6cf3",
       "role": "button",
       "name": "Card 1",
@@ -153,7 +174,7 @@
       ]
     },
     {
-      "ref": "snap_0001:7",
+      "ref": "snap_0001:8",
       "key": "k_031fa522",
       "role": "button",
       "name": "Card 2",
@@ -177,7 +198,7 @@
       ]
     },
     {
-      "ref": "snap_0001:8",
+      "ref": "snap_0001:9",
       "key": "k_825ebd3b",
       "role": "button",
       "name": "Card 3",
@@ -201,7 +222,7 @@
       ]
     },
     {
-      "ref": "snap_0001:9",
+      "ref": "snap_0001:10",
       "key": "k_a99b0d22",
       "role": "button",
       "name": "Card 4",
@@ -225,7 +246,7 @@
       ]
     },
     {
-      "ref": "snap_0001:10",
+      "ref": "snap_0001:11",
       "key": "k_2b19d7ca",
       "role": "button",
       "name": "Card 5",
@@ -249,7 +270,7 @@
       ]
     },
     {
-      "ref": "snap_0001:11",
+      "ref": "snap_0001:12",
       "key": "k_cedc0638",
       "role": "button",
       "name": "Card 6",

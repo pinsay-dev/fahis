@@ -59,6 +59,7 @@ type body struct {
 	Files        []string          `json:"files,omitempty"`
 	Permissions  map[string]string `json:"permissions,omitempty"`
 	ClearState   *bool             `json:"clearState,omitempty"`
+	Arguments    map[string]any    `json:"arguments,omitempty"`
 }
 
 type step struct {
@@ -217,6 +218,25 @@ func (c *compiler) build(e *Entry) (step, error) {
 		Direction: a.Direction, ForwardSwipe: a.ForwardSwipe, Key: a.Key, Repeat: a.Repeat, AppID: a.AppID,
 		TimeoutMs: a.TimeoutMs, PollMs: a.PollMs, StableForMs: a.StableForMs,
 		URL: escapeVars(a.URL), Chars: a.Chars, Permissions: a.Permissions, ClearState: a.ClearState,
+	}
+	if len(a.Arguments) > 0 {
+		b.Arguments = make(map[string]any, len(a.Arguments))
+		for _, k := range action.ArgKeys(a.Arguments) {
+			v := a.Arguments[k]
+			switch {
+			case v.SecretEnv != "":
+				if c.o.AllowedSecretEnv != nil && !slices.Contains(c.o.AllowedSecretEnv, v.SecretEnv) {
+					c.forceDraft("secretEnv %s at seq %d is not in allowedSecretEnv", v.SecretEnv, e.Seq)
+				}
+				b.Arguments[k] = map[string]string{"secret": c.secretName(v.SecretEnv)}
+			case v.String != nil:
+				b.Arguments[k] = escapeVars(*v.String)
+			case v.Int != nil:
+				b.Arguments[k] = *v.Int
+			case v.Bool != nil:
+				b.Arguments[k] = *v.Bool
+			}
+		}
 	}
 	if a.Op == action.OpAddMedia {
 		// The files are host paths of the MCP session: keep only base names and ask for a copy next to the test.

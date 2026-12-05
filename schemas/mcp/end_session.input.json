@@ -184,6 +184,42 @@
               "minLength": 1,
               "type": "string"
             },
+            "arguments": {
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "maxLength": 4096,
+                    "pattern": "^[^\\x00-\\x1F\\x7F]*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "secretEnv": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "secretEnv"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxProperties": 32,
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$"
+              },
+              "type": "object"
+            },
             "clearState": {
               "type": "boolean"
             },
@@ -751,6 +787,10 @@
     "Metadata": {
       "additionalProperties": false,
       "properties": {
+        "appCrash": {
+          "maxLength": 512,
+          "type": "string"
+        },
         "appId": {
           "type": "string"
         },
@@ -1389,6 +1429,10 @@
     },
     "SnapshotMetadata": {
       "properties": {
+        "appCrash": {
+          "maxLength": 512,
+          "type": "string"
+        },
         "appId": {
           "type": "string"
         },

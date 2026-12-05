@@ -54,6 +54,10 @@ type RawObservation struct {
 	NodeCount       int
 	CapturedAt      time.Time
 	Warnings        []string
+	// AppCrash is set when the app under test's process ended or was replaced since the driver last saw it
+	// (Android: a new pid, or none). It names what was seen, e.g. "process 1234 ended; Android restarted the app
+	// as process 5678; java.lang.IllegalStateException". "" = no crash seen (or the driver cannot tell).
+	AppCrash string
 }
 
 // RawNode is platform-neutral evidence about one UI node. Tri-state values are pointers (nil = not reported).

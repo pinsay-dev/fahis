@@ -1,0 +1,107 @@
+package apple
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+func TestLaunchArgv(t *testing.T) {
+	got := launchArgv(map[string]driver.LaunchArg{
+		"s":   {Kind: driver.LaunchArgString, Str: "مرحبا"},
+		"n":   {Kind: driver.LaunchArgInt, Int: 42},
+		"big": {Kind: driver.LaunchArgInt, Int: 5000000000},
+		"f":   {Kind: driver.LaunchArgBool, Bool: true},
+	})
+	want := []string{"-big", "5000000000", "-f", "true", "-n", "42", "-s", "مرحبا"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("argv = %q, want %q", got, want)
+	}
+}
+
+func TestSimctlLaunchArguments(t *testing.T) {
+	const bundle = "dev.pinsay.fahis.demo"
+	a, r := newApps("x.y")
+	if err := a.LaunchWithArguments(t.Context(), bundle, []string{"-a", "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Launch(t.Context(), bundle); err != nil {
+		t.Fatal(err)
+	}
+	c := r.got()
+	if len(c) != 2 {
+		t.Fatalf("calls = %+v", c)
+	}
+	if got, want := strings.Join(c[0].Args, " "), "simctl launch --terminate-running-process "+testUDID+" "+bundle+" -a 1"; got != want {
+		t.Fatalf("with args: %q, want %q", got, want)
+	}
+	if got, want := strings.Join(c[1].Args, " "), "simctl launch "+testUDID+" "+bundle; got != want {
+		t.Fatalf("without args: %q, want %q", got, want)
+	}
+}
+
+const reviewSecret = "review-private-value"
+
+// failingLaunchRunner fails every "simctl launch" with stderr and an error that both hold the secret.
+func failingLaunchRunner(err error) *scriptRunner {
+	r := &scriptRunner{}
+	r.reply = func(name string, args []string) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "list" {
+			return []byte(ownedDevicesJSON), nil, nil
+		}
+		if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+			return nil, []byte("launch failed for " + reviewSecret + "\n"), err
+		}
+		return nil, nil, nil
+	}
+	return r
+}
+
+func TestSimctlLaunchFailureHidesArguments(t *testing.T) {
+	const bundle = "dev.pinsay.fahis.demo"
+	execErr := errors.New("exit status 1: launch failed for " + reviewSecret)
+	sim := Simctl{Run: failingLaunchRunner(execErr)}
+
+	err := sim.Launch(t.Context(), testUDID, bundle, "-tok", reviewSecret)
+	if errcode.CodeOf(err) != errcode.DriverError {
+		t.Fatalf("err = %v, want DRIVER_ERROR", err)
+	}
+	e, _ := errcode.As(err)
+	if strings.Contains(err.Error(), reviewSecret) || strings.Contains(e.Message, reviewSecret) {
+		t.Fatalf("error %q holds the argument value", err)
+	}
+
+	err = sim.Launch(t.Context(), testUDID, bundle)
+	if err == nil || !strings.Contains(err.Error(), "launch failed for "+reviewSecret) {
+		t.Fatalf("without arguments the stderr line stays: %v", err)
+	}
+
+	ctx, cancel := context.WithDeadline(t.Context(), time.Unix(0, 0))
+	defer cancel()
+	timeoutSim := Simctl{Run: failingLaunchRunner(context.DeadlineExceeded)}
+	err = timeoutSim.Launch(ctx, testUDID, bundle, "-tok", reviewSecret)
+	if errcode.CodeOf(err) != errcode.ActionTimeout || strings.Contains(err.Error(), reviewSecret) {
+		t.Fatalf("deadline: %v", err)
+	}
+}
+
+func TestDriverLaunchWithSecretArgumentFailure(t *testing.T) {
+	r := failingLaunchRunner(errors.New("exit status 1: launch failed for " + reviewSecret))
+	apps := &Apps{Sim: Simctl{Run: r}, Run: r, UDID: testUDID}
+	d, _, _ := newTestDriver(t, driver.IOS, apps)
+	_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindLaunch, Arguments: map[string]driver.LaunchArg{
+		"tok": {Kind: driver.LaunchArgString, Str: reviewSecret, Secret: true},
+	}})
+	if err == nil {
+		t.Fatal("launch succeeded")
+	}
+	if strings.Contains(err.Error(), reviewSecret) {
+		t.Fatalf("error %q holds the argument value", err)
+	}
+}

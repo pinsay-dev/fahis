@@ -46,6 +46,9 @@ type Metadata struct {
 	Locale          string          `json:"locale"`
 	LayoutDirection string          `json:"layoutDirection"` // "ltr", "rtl" or "unknown"
 	Warnings        []string        `json:"warnings"`        // never nil
+	// AppCrash is set when the driver saw the app under test's process end or be replaced (RawObservation.AppCrash);
+	// omitted when empty. Not part of the digest or the snapshot id.
+	AppCrash string `json:"appCrash,omitempty"`
 }
 
 // Snapshot is one immutable capture (SPEC §8.1). Values returned by a Store are private copies.
@@ -149,6 +152,7 @@ func (s *Store) Capture(obs *driver.RawObservation, els []distiller.Element) (*S
 			Locale:          obs.Locale,
 			LayoutDirection: layout,
 			Warnings:        append([]string{}, obs.Warnings...),
+			AppCrash:        obs.AppCrash,
 		},
 		SnapshotID: SnapshotID(seq),
 		Complete:   true,

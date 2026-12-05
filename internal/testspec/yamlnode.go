@@ -155,7 +155,7 @@ func scalar(name string, n *yaml.Node, tag string) (any, error) {
 	case "!!int":
 		var i int64
 		if err := n.Decode(&i); err != nil {
-			return nil, yamlError(name, n, "invalid integer %q", n.Value)
+			return nil, yamlError(name, n, "integer is outside the 64-bit range")
 		}
 		return json.Number(strconv.FormatInt(i, 10)), nil
 	case "!!float":
