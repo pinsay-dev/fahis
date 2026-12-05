@@ -89,7 +89,7 @@ Each entry of `targets` names one device and app. `fahis target add` writes it (
 | `targets.NAME.device` | A fixed device serial (or simulator name). |
 | `targets.NAME.avd` | An AVD name (letters, digits, `.`, `_`, `-`) instead of `device`. At the start of each session and run Fahis looks for the running emulator of that AVD and uses its current serial, so the target keeps working when the emulator restarts under a new serial. No running emulator for it: `PREREQUISITE_MISSING`, with the `fahis device start NAME` command to fix it. |
 
-Set `device` or `avd`, not both. The MCP server re-reads `fahis.config.json` at every `start_session`, so a change to a target or to `allowedApps` applies to the next session without restarting the server.
+Set `device` or `avd`, not both. Point one emulator at one target only: a target with `avd` and another with that emulator's `device` serial are run at the same time and one fails on the lease. The MCP server re-reads `fahis.config.json` at every `start_session`, so a change to a target or to `allowedApps` applies to the next session without restarting the server.
 
 ## Workers
 

@@ -83,6 +83,9 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 		if d.state == "gone" {
 			return fail("device '" + serial + "' not found")
 		}
+		if d.state == "timeout" {
+			return fail("context deadline exceeded")
+		}
 		if d.state != "" {
 			return []byte(d.state + "\n"), nil, nil
 		}

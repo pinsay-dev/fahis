@@ -440,6 +440,13 @@ func deviceGoneCheck(adb *ADB, serial string) func(context.Context, error) error
 		if err == nil && state == "device" {
 			return nil
 		}
+		if err != nil {
+			// Only adb saying so means the device is gone; a timeout or an adb server restart says nothing.
+			msg := strings.ToLower(err.Error())
+			if !strings.Contains(msg, "not found") && !strings.Contains(msg, "offline") {
+				return nil
+			}
+		}
 		return errcode.Wrap(errcode.PrerequisiteMissing,
 			fmt.Sprintf("device %s is no longer connected (the emulator may have closed or crashed); start it again with `fahis device start <avd>`, then start a new session", serial),
 			errors.Join(driver.ErrDeviceGone, err))

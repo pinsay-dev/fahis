@@ -221,7 +221,7 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 		Lock:       s.cfg.Lock,
 	})
 	if err != nil {
-		return fail(err)
+		return fail(s.busyNextStep(err, owner))
 	}
 	for _, w := range opened.Warnings {
 		s.log.Printf("session %s: %s", id, w)
@@ -686,4 +686,20 @@ func (s *Server) getDocs(_ context.Context, _ string, in *docsInput) (any, *tool
 		return fail(err)
 	}
 	return map[string]any{"topic": in.Topic, "lang": lang, "text": docs.Body(text)}, nil
+}
+
+// busyNextStep adds the next step to a SESSION_BUSY error when this server holds sessions of the caller: the lease
+// may be one of them. The code and outcome stay.
+func (s *Server) busyNextStep(err error, owner string) error {
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.SessionBusy {
+		return err
+	}
+	ids := s.reg.ids(owner)
+	if len(ids) == 0 {
+		return err
+	}
+	c := *e
+	c.Message += "; if it is a session of this server, call end_session with one of: " + strings.Join(ids, ", ")
+	return &c
 }

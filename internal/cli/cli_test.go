@@ -348,6 +348,10 @@ func TestDoctorFixAndroidTVReachesThePlan(t *testing.T) {
 	if strings.Contains(out, "INVALID_INPUT") {
 		t.Errorf("the plan was refused as invalid input: %s", out)
 	}
+	if strings.Contains(out, "does not run on this computer") {
+		t.Logf("plan reached; no emulator on this host: %s", out)
+		return
+	}
 	if strings.Contains(out, "archive not qualified for") {
 		// The plan builder refused an archive this host has no release-lock sha256 for (not yet qualified, Phase 6):
 		// the android-tv path reached the plan, which is what this test checks.

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -56,6 +57,19 @@ func TestSchemaSetupLocalePattern(t *testing.T) {
 		}
 		if got := schema.Validate(v) == nil; got != ok {
 			t.Fatalf("locale %q: schema accepts = %v, want %v", loc, got, ok)
+		}
+	}
+}
+
+func TestValidateSetupLocaleTag(t *testing.T) {
+	for loc, ok := range map[string]bool{"ar": true, "ar-SA": true, "zh-Hant-TW": true, "a": false, "ar_SA": false, "ar SA": false} {
+		tt := &Test{Platforms: []driver.Platform{driver.Android}, Setup: Setup{Locale: loc}}
+		bad := false
+		for _, is := range tt.Validate(true) {
+			bad = bad || strings.Contains(is.Message, "is not a BCP-47 language tag")
+		}
+		if bad == ok {
+			t.Errorf("locale %q: bcp47 issue = %v, want %v", loc, bad, !ok)
 		}
 	}
 }

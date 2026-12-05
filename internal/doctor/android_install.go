@@ -377,13 +377,6 @@ func BuildPlan(ctx context.Context, o InstallOptions) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !EmulatorAvailable(o.Lock, o.goos(), o.goarch()) {
-		lang := o.Lang
-		if lang == "" {
-			lang = i18n.EN
-		}
-		return nil, prereq("%s", i18n.T(lang, "doctor.fix.noemulator", o.goos(), o.goarch()))
-	}
 	abi := "x86_64"
 	if arch == "aarch64" {
 		abi = "arm64-v8a"
@@ -394,6 +387,13 @@ func BuildPlan(ctx context.Context, o InstallOptions) (*Plan, error) {
 	}
 	if err := checkImage(sdk, o.Image, avd, abi); err != nil {
 		return nil, err
+	}
+	if !EmulatorAvailable(o.Lock, o.goos(), o.goarch()) {
+		lang := o.Lang
+		if lang == "" {
+			lang = i18n.EN
+		}
+		return nil, prereq("%s", i18n.T(lang, "doctor.fix.noemulator", o.goos(), o.goarch()))
 	}
 	wanted := []string{"platform-tools", "emulator", imagePath(avd, abi)}
 	plan := &Plan{Location: o.managedRoot(), AVD: avd, Offline: o.Offline, abi: abi}

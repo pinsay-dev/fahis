@@ -21,7 +21,7 @@ func TestUIA2TransportErrorNamesAGoneDevice(t *testing.T) {
 	for _, tc := range []struct {
 		state    string
 		wantGone bool
-	}{{"gone", true}, {"offline", true}, {"", false}} {
+	}{{"gone", true}, {"offline", true}, {"", false}, {"timeout", false}} {
 		t.Run("state="+tc.state, func(t *testing.T) {
 			dev := newFakeDevice()
 			dev.state = tc.state

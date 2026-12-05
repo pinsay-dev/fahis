@@ -279,7 +279,7 @@ steps:
 
 `setup.locale` sets the app's language (a BCP-47 tag such as `ar`, `ar-SA` or `en`) before the app launches. Fahis applies it after `setup.reset: clear_data` and before `launch`, so a cleared app still starts in that language. It works on `android` (Android 13 / API 33 or newer, by the per-app language setting) and on `ios` simulators; on an older Android it fails with `UNSUPPORTED_CAPABILITY` and a message naming the API level, and `validate` refuses it for any other platform.
 
-The language is a setting of the app on the device, and it stays set after the test ends. A later test with no `setup.locale` runs in the language the previous one left. To go back, write `locale: en` (or the language you want) in the next test instead of leaving it out.
+On Android the language stays set for the app after the test (use `locale: en` to go back); on iOS it applies to that launch only. With MCP `start_session` and `launch: false`, the locale applies to the next launch.
 
 The same check in English and in Arabic, one file each:
 
