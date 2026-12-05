@@ -579,7 +579,7 @@ func TestFailFastStopsAdmission(t *testing.T) {
 func TestActionabilityWaitsForStableBounds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		// Fake time: the 300 ms actionability window and the 50 ms stability gap run on the bubble's clock, which
-		// advances only when every goroutine waits, so CPU load cannot use up the window (amd64 stress, 2026-12-05).
+		// advances only when every goroutine waits, so CPU load cannot use up the window.
 		// The button moves for its first two observations (a screen transition), then stays.
 		scene := func(n int) []node {
 			b := goNode.bounds
@@ -589,7 +589,17 @@ func TestActionabilityWaitsForStableBounds(t *testing.T) {
 			}
 			return []node{titleNode, {id: "go", text: "Go", bounds: b}}
 		}
-		op := newOpener(scene)
+		var atDispatch int
+		op := &fakeOpener{newDrv: func(int) *fakeDriver {
+			d := &fakeDriver{scene: scene}
+			d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+				d.mu.Lock()
+				atDispatch = d.observes
+				d.mu.Unlock()
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC()}, nil
+			}
+			return d
+		}}
 		tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", tapGo+assertTitle))
 		if tr.Result != Passed {
 			t.Fatalf("result=%s %+v", tr.Result, tr.Attempts)
@@ -597,8 +607,8 @@ func TestActionabilityWaitsForStableBounds(t *testing.T) {
 		if n := op.driverAt(0).executeCount(); n != 1 {
 			t.Fatalf("Execute count = %d, want 1", n)
 		}
-		if op.driverAt(0).observes < 4 {
-			t.Fatalf("the runner dispatched after %d observations; it must see equal bounds twice", op.driverAt(0).observes)
+		if atDispatch < 4 {
+			t.Fatalf("the runner dispatched at observation %d; it must see equal bounds twice (want at least 4)", atDispatch)
 		}
 	})
 }
