@@ -747,7 +747,7 @@ func TestPhase1(t *testing.T) {
 		// The tap is itself a Fahis action: it invalidates every earlier ref and (re)starts the app's own 2 s timer.
 		// The capture after it must land inside that timer. On a loaded host the tap's own post-action observation
 		// and this capture can take longer, so when the label already reads Ready, tap again (the demo restarts its
-		// timer) and capture again, at most 3 times.
+		// timer) and capture again: three tries in all.
 		var snap *snapshot.Snapshot
 		var delayedIdx int
 		var err error
