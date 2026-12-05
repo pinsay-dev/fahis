@@ -11,6 +11,7 @@ import (
 
 	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
+	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/mcp"
@@ -54,7 +55,15 @@ func (a *app) newMCPCmd() *cobra.Command {
 			}
 			sdkRoot, _, _ := a.discoverAndroidSDKRoot() // empty when absent: the Opener reports it when needed
 			srv, err := mcp.New(mcp.Config{
-				Config:      a.loaded.Config,
+				Config: a.loaded.Config,
+				Reload: func() (config.Config, error) {
+					l, err := config.Load(config.Options{
+						ExplicitPath: a.configPath,
+						Env:          a.deps.getenv,
+						Flags:        config.Overrides{Language: a.langFlag},
+					})
+					return l.Config, err
+				},
 				Opener:      fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, RemoteRefusal: "MCP sessions on worker targets are not available in this version: run fahis mcp on the worker host"},
 				Home:        a.loaded.Home,
 				SDKRoot:     sdkRoot,

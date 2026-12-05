@@ -236,7 +236,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		adb.Home = o.Home // persist forward ownership (ADB.Home) so a later session can reclaim it after a crash
 	}
 
-	if err := requireConnected(ctx, adb, serial); err != nil {
+	if err := requireConnected(ctx, adb, serial, name); err != nil {
 		return nil, err
 	}
 
@@ -423,7 +423,7 @@ func reclaimLeftovers(ctx context.Context, adb *android.ADB, serial string, warn
 	return warnings
 }
 
-func requireConnected(ctx context.Context, adb *android.ADB, serial string) error {
+func requireConnected(ctx context.Context, adb *android.ADB, serial, targetName string) error {
 	devs, err := adb.Devices(ctx)
 	if err != nil {
 		return err
@@ -433,7 +433,7 @@ func requireConnected(ctx context.Context, adb *android.ADB, serial string) erro
 			return nil
 		}
 	}
-	return errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("device %s is not connected; start it with `fahis device start`", serial))
+	return errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("device %s is not connected; start it with `fahis device start <avd>` or set targets.%s.device to a connected serial (`fahis devices` lists them; MCP re-reads fahis.config.json at every start_session)", serial, targetName))
 }
 
 // readyIME recovers the IME a crashed session left changed on this device (the caller holds serial's lease;

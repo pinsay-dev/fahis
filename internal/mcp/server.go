@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"sync"
 	"time"
 
 	gomcp "github.com/mark3labs/mcp-go/mcp"
@@ -52,6 +53,9 @@ type Config struct {
 
 	MaxSessions int // concurrent sessions; 0 is MaxSessions, other values are clamped to 1..MaxSessions
 
+	// Reload, when set, re-reads the fahis config; start_session calls it first and uses the result.
+	Reload func() (config.Config, error)
+
 	Target string     // --target: when set, start_session's target must equal it
 	HTTP   HTTPConfig // used by HTTPHandler only
 }
@@ -59,11 +63,34 @@ type Config struct {
 // Server is one MCP server: a session registry and the tools and resources over it.
 type Server struct {
 	cfg   Config
+	cfgMu sync.RWMutex // guards cfg.Config, replaced by Reload at each start_session
 	mcp   *server.MCPServer
 	reg   *registry
 	dedup *dedupStore
 	log   *log.Logger
 	tools map[string]toolHandler
+}
+
+// config returns the current fahis config.
+func (s *Server) config() config.Config {
+	s.cfgMu.RLock()
+	defer s.cfgMu.RUnlock()
+	return s.cfg.Config
+}
+
+// reloadConfig re-reads the config through Reload (when set) and makes it the server's config.
+func (s *Server) reloadConfig() error {
+	if s.cfg.Reload == nil {
+		return nil
+	}
+	c, err := s.cfg.Reload()
+	if err != nil {
+		return errcode.New(errcode.InvalidInput, "fahis.config.json could not be re-read: "+err.Error())
+	}
+	s.cfgMu.Lock()
+	s.cfg.Config = c
+	s.cfgMu.Unlock()
+	return nil
 }
 
 // New builds a Server. The tools are those of SPEC §10.3 with their generated schemas.

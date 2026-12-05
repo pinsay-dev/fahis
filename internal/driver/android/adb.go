@@ -151,6 +151,12 @@ func (a *ADB) Devices(ctx context.Context) ([]driver.Device, error) {
 	return parseDevices(string(out)), nil
 }
 
+// GetState runs "adb -s <serial> get-state" and returns its trimmed output ("device" when connected).
+func (a *ADB) GetState(ctx context.Context, serial string) (string, error) {
+	out, err := a.run(ctx, "get-state", []string{"-s", serial, "get-state"}, nil)
+	return strings.TrimSpace(string(out)), err
+}
+
 func parseDevices(output string) []driver.Device {
 	var devices []driver.Device
 	for _, rawLine := range strings.Split(output, "\n") {

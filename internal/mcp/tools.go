@@ -86,6 +86,7 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	exec := func() *gomcp.CallToolResult {
 		data, tf := run(ctx, owner, raw)
 		if tf != nil {
+			s.endGoneSession(ctx, owner, raw, tf)
 			s.log.Printf("tool %s failed: %s", name, codeOf(tf.err))
 			return failResult(*tf)
 		}
@@ -153,7 +154,7 @@ func (s *Server) handlers() map[string]toolHandler {
 }
 
 func (s *Server) actionPolicy() action.Policy {
-	return action.Policy{AllowedApps: s.cfg.Config.AllowedApps, AllowedSecretEnv: s.cfg.Config.AllowedSecretEnv}
+	return action.Policy{AllowedApps: s.config().AllowedApps, AllowedSecretEnv: s.config().AllowedSecretEnv}
 }
 
 func firstPage(sess *session.Session, snap *snapshot.Snapshot) (*snapshot.Snapshot, error) {
@@ -180,6 +181,9 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	if s.cfg.Target != "" && in.Target != s.cfg.Target {
 		return fail(failure(errcode.PolicyDenied, "target is fixed by the server's --target"))
 	}
+	if err := s.reloadConfig(); err != nil {
+		return fail(err)
+	}
 	launch := true
 	if in.Launch != nil {
 		launch = *in.Launch
@@ -204,8 +208,9 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	if err != nil {
 		return fail(failure(errcode.DriverError, "session id could not be generated"))
 	}
+	cfg := s.config()
 	opened, err := s.cfg.Opener.Open(ctx, target.Options{
-		Config:     s.cfg.Config,
+		Config:     cfg,
 		TargetName: in.Target,
 		SessionID:  id,
 		Headed:     in.Headed,
@@ -241,7 +246,7 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 		cancel()
 		return fail(err)
 	}
-	rec, err := s.startJournal(id, opened.Session, snap, opened.Capabilities, s.cfg.Config.AllowedSecretEnv)
+	rec, err := s.startJournal(id, opened.Session, snap, opened.Capabilities, cfg.AllowedSecretEnv)
 	if err != nil {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		_ = opened.Session.Close(closeCtx)
@@ -420,7 +425,7 @@ func detailLines(c assertion.Check, secrets []string) string {
 // inheritMatch gives every omitted match profile of a tool call's predicate the project's textMatch.
 func (s *Server) inheritMatch(p *assertion.Predicate) {
 	a := action.Action{Predicate: p}
-	a.InheritMatch(s.cfg.Config.MatchProfile())
+	a.InheritMatch(s.config().MatchProfile())
 }
 
 type waitInput struct {
@@ -539,7 +544,7 @@ func (s *Server) captureScreenshot(ctx context.Context, owner string, in *sessio
 	}
 	// The policy is configuration only; no tool argument reaches it.
 	var data []byte
-	switch s.cfg.Config.Privacy.Screenshots {
+	switch s.config().Privacy.Screenshots {
 	case "explicit":
 		img, err := e.sess.Screenshot(ctx)
 		if err != nil {
@@ -579,6 +584,11 @@ func (s *Server) endSession(ctx context.Context, owner string, in *sessionInput)
 	if already {
 		return endData{Closed: true, Warnings: []string{"already closed"}}, nil
 	}
+	return endData{Closed: true, Warnings: s.closeEntry(ctx, e)}, nil
+}
+
+// closeEntry releases a removed session's journal, driver and lease and returns the close warnings.
+func (s *Server) closeEntry(ctx context.Context, e *entry) []string {
 	// Cleanup outlives a cancelled request but never the caller's own deadline (worker shutdown budgets).
 	closeBudget := 30 * time.Second
 	if d, ok := ctx.Deadline(); ok {
@@ -596,7 +606,31 @@ func (s *Server) endSession(ctx context.Context, owner string, in *sessionInput)
 		}
 		warnings = append(warnings, "the driver reported an error while closing: "+string(code))
 	}
-	return endData{Closed: true, Warnings: warnings}, nil
+	return warnings
+}
+
+// endGoneSession ends the session a failed tool call named when the failure says its device is gone, and
+// tells the caller so in the failure's message.
+func (s *Server) endGoneSession(ctx context.Context, owner string, raw []byte, tf *toolFailure) {
+	if !errors.Is(tf.err, driver.ErrDeviceGone) {
+		return
+	}
+	var in struct {
+		SessionID string `json:"sessionId"`
+	}
+	if json.Unmarshal(raw, &in) != nil || in.SessionID == "" {
+		return
+	}
+	e, already, err := s.reg.remove(in.SessionID, owner)
+	if err != nil || already {
+		return
+	}
+	s.closeEntry(ctx, e)
+	if ee, ok := errcode.As(tf.err); ok {
+		c := *ee
+		c.Message += fmt.Sprintf(" Fahis ended session %s.", in.SessionID)
+		tf.err = &c
+	}
 }
 
 // waitAction is the wait request as the journal records it.
