@@ -3,7 +3,7 @@ package apple
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,8 +41,9 @@ func (s Simctl) AppURLSchemes(ctx context.Context, udid, bundleID string) ([]str
 	if app == "" {
 		return nil, errcode.New(errcode.DriverError, "could not find the app's bundle")
 	}
+	// The bundle path is the Mac's (simctl's output), whatever OS the test runs on: join with "/".
 	out, stderr, err := s.runner().Run(ctx, "plutil",
-		[]string{"-extract", "CFBundleURLTypes", "json", "-o", "-", filepath.Join(app, "Info.plist")}, nil)
+		[]string{"-extract", "CFBundleURLTypes", "json", "-o", "-", path.Join(app, "Info.plist")}, nil)
 	if err != nil {
 		if strings.Contains(string(stderr), "No value at that key path") {
 			return nil, nil
