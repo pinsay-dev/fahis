@@ -1,0 +1,115 @@
+schemaVersion: 1
+name: "iOS: system photo picker"
+status: validated
+tags: [ios, native, picker]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+captures: [before]
+
+defaults:
+  actionTimeoutMs: 15000
+  waitTimeoutMs: 15000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-picker-screen
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: open-picker
+    tap:
+      target:
+        selector: {accessibilityId: pick_photo}
+
+  - id: picker-shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {role: button, name: {value: "Cancel"}}
+
+  - id: tap-photo
+    tap:
+      target:
+        selector: {name: {regex: "Photo, [^,]* 2018, [^,]*"}}
+
+  - id: picked
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: pick_result}
+        expected: "اخترت ١"
+
+  - id: open-picker-again
+    tap:
+      target:
+        selector: {accessibilityId: pick_photo}
+
+  - id: cancel-picker
+    tap:
+      target:
+        selector: {role: button, name: {value: "Cancel"}}
+
+  - id: cancelled
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: pick_result}
+        expected: "أُلغي"
+
+  - id: open-legacy
+    tap:
+      target:
+        selector: {accessibilityId: pick_photo_legacy}
+
+  - id: legacy-shown
+    wait:
+      predicate:
+        kind: visible
+        selector: {role: button, name: {value: "Cancel"}}
+
+  - id: tap-photo-legacy
+    tap:
+      target:
+        selector: {name: {regex: "Photo, [^,]* 2018, [^,]*"}}
+
+  - id: choose
+    tap:
+      target:
+        selector: {role: button, name: {value: "Choose"}}
+
+  - id: picked-legacy
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: pick_result}
+        expected: "اخترت ١"
+
+  - id: open-legacy-again
+    tap:
+      target:
+        selector: {accessibilityId: pick_photo_legacy}
+
+  - id: cancel-legacy
+    tap:
+      target:
+        selector: {role: button, name: {value: "Cancel"}}
+
+  - id: cancelled-legacy
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: pick_result}
+        expected: "أُلغي"
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

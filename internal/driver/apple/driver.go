@@ -47,6 +47,12 @@ type Driver struct {
 
 var _ driver.Driver = (*Driver)(nil)
 
+// SnapshotMaxDepth is the WDA snapshotMaxDepth Fahis sets on every session. WDA's default (50) cuts React Native
+// and Expo screens: a system photo picker presented over one kept only its toolbar container. 62 is the deepest
+// XCTest returns: above it, WDA's source of a tree that deep fails with a stale-element error (measured on iOS
+// 27.2, 2026-12-04).
+const SnapshotMaxDepth = 62
+
 // New returns a driver on c, which must have a session. It measures the screenshot-pixel to point scale once.
 func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if opts.Platform != driver.IOS && opts.Platform != driver.TVOS {
@@ -57,6 +63,9 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
+	}
+	if err := c.SetSnapshotMaxDepth(ctx, SnapshotMaxDepth); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "cannot set the WDA snapshot depth", err)
 	}
 	png, err := c.Screenshot(ctx)
 	if err != nil {
@@ -712,7 +721,7 @@ var privacyServices = map[string]string{"location": "location", "camera": "camer
 	"photos": "photos", "contacts": "contacts", "calendar": "calendar"}
 
 // applyPermissions validates every permission first, so a refused one changes nothing, then runs simctl privacy
-// grant|revoke in sorted permission order.
+// grant|revoke|reset in sorted permission order.
 func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms map[string]string) error {
 	if err := d.require(driver.CapPermissions); err != nil {
 		return err
@@ -725,8 +734,8 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 		if _, ok := privacyServices[n]; !ok {
 			return errcode.New(errcode.InvalidInput, "permission name is not valid")
 		}
-		if v := perms[n]; v != "allow" && v != "deny" {
-			return errcode.New(errcode.InvalidInput, "permission value must be allow or deny")
+		if v := perms[n]; v != "allow" && v != "deny" && v != "unset" {
+			return errcode.New(errcode.InvalidInput, "permission value must be allow, deny or unset")
 		}
 	}
 	if err := checkBundleID(bundleID); err != nil {
@@ -735,8 +744,11 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 	dispatched := false
 	for _, n := range names {
 		action := "grant"
-		if perms[n] == "deny" {
+		switch perms[n] {
+		case "deny":
 			action = "revoke"
+		case "unset":
+			action = "reset"
 		}
 		err := d.opts.Apps.Sim.Privacy(ctx, d.opts.Apps.UDID, action, privacyServices[n], bundleID)
 		if err != nil {

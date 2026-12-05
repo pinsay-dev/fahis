@@ -13,6 +13,7 @@ screens, texts, behavior and identifiers. It has no dependencies and loads nothi
 - Mixed Arabic/Latin text (`رقم الطلب: ORD-2026-42`), the same in both languages.
 - Delayed label that shows `جاهز` / `Ready` 2000 ms after tapping the start button.
 - List screen with 200 rows (`عنصر 1..200` or `Item 1..200`) and a back button.
+- Picker screen: the system photo picker (PHPicker) and the legacy picker as Expo presents it (with editing), the result of the last pick, the camera permission state with a button that asks for it, and a label 45 levels deep.
 
 ## How to build
 
@@ -52,3 +53,10 @@ Accessibility identifiers:
 | `items` | list | List | 200-item list |
 | `item-1` ... `item-200` | list | Text | Rows |
 | `back` | list | Button | Back to login ("رجوع" / "Back") |
+| `open_picker` | login | Button | Opens the Picker screen ("Picker") |
+| `pick_photo` | picker | Button | Opens the system photo picker ("اختر صورة") |
+| `pick_photo_legacy` | picker | Button | Opens the legacy picker with editing ("اختر صورة وقصّها") |
+| `pick_result` | picker | Text | "لا شيء" at first, "اخترت ١" after a pick, "أُلغي" after Cancel |
+| `ask_camera` | picker | Button | Asks for the camera permission ("اطلب الكاميرا") |
+| `camera_status` | picker | Text | "الكاميرا: لم يُسأل" / "مسموح" / "مرفوض" / "مقيّد" |
+| `deep_end` | picker | Label | "عميق", at depth 57 (`deep_1` ... `deep_45`) |

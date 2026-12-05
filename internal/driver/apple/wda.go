@@ -359,6 +359,17 @@ func (c *Client) CreateAttachedSession(ctx context.Context) (string, error) {
 	return c.createSession(ctx, map[string]any{})
 }
 
+// SetSnapshotMaxDepth calls POST /session/{id}/appium/settings {"settings":{"snapshotMaxDepth":n}}: how deep WDA's
+// source and element queries descend. WDA keeps the setting for its process.
+func (c *Client) SetSnapshotMaxDepth(ctx context.Context, n int) error {
+	if n < 1 {
+		return errcode.New(errcode.InvalidInput, "snapshot depth must be at least 1")
+	}
+	body := map[string]any{"settings": map[string]any{"snapshotMaxDepth": n}}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/appium/settings", body: body, session: true, limit: smallResponseLimit})
+	return err
+}
+
 func (c *Client) createSession(ctx context.Context, alwaysMatch map[string]any) (string, error) {
 	body := map[string]any{"capabilities": map[string]any{"alwaysMatch": alwaysMatch}}
 	r, err := c.call(ctx, request{method: http.MethodPost, route: "/session", body: body, limit: smallResponseLimit, legacySession: true})

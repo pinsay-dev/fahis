@@ -113,6 +113,8 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 		value(map[string]any{"ready": true, "message": "WDA is ready", "build": map[string]any{"version": "16.16.0"}})
 	case key == "POST /session":
 		writeJSON(w, 200, map[string]any{"value": map[string]any{"sessionId": fakeSession, "capabilities": map[string]any{}}, "sessionId": fakeSession})
+	case key == "POST /appium/settings":
+		value(map[string]any{"snapshotMaxDepth": 62})
 	case key == "DELETE /session":
 		value(nil)
 	case key == "GET /source":
