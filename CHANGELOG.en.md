@@ -7,6 +7,7 @@
 ### Fixed
 - Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
 - On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
+- A container with a resource ID that holds only one element (for example an app bar whose toolbar shows only a title) is no longer dropped from the screen tree, so `resourceId` and `within` selectors find it (since 0.1.0). Snapshots now list such containers, so element refs and keys below them differ from earlier versions.
 
 ## 0.1.4 (2026-12-05)
 

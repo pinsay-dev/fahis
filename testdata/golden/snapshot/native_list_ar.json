@@ -500,7 +500,49 @@
     },
     {
       "ref": "snap_0001:21",
-      "key": "k_8667b0b8",
+      "key": "k_063d29b4",
+      "role": "container",
+      "resourceId": "android:id/action_bar_container",
+      "accessibilityId": "action_bar_container",
+      "bounds": [
+        0,
+        0,
+        1080,
+        210
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_234950ae",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:22",
+      "key": "k_f83a3783",
+      "role": "container",
+      "resourceId": "android:id/action_bar",
+      "accessibilityId": "action_bar",
+      "bounds": [
+        0,
+        63,
+        1080,
+        210
+      ],
+      "enabled": true,
+      "visible": true,
+      "focusable": false,
+      "focused": false,
+      "selected": false,
+      "sensitive": false,
+      "parentKey": "k_063d29b4",
+      "actions": []
+    },
+    {
+      "ref": "snap_0001:23",
+      "key": "k_8f1e4559",
       "role": "text",
       "text": "Fahis Native Demo",
       "bounds": [
@@ -515,7 +557,7 @@
       "focused": false,
       "selected": false,
       "sensitive": false,
-      "parentKey": "k_234950ae",
+      "parentKey": "k_f83a3783",
       "actions": []
     }
   ]

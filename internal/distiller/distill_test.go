@@ -714,3 +714,51 @@ func TestDistillTreeAndDrawingPaths(t *testing.T) {
 		t.Fatalf("a=%v/%v b=%v/%v", a.TreePath, a.DrawingPath, b.TreePath, b.DrawingPath)
 	}
 }
+
+// TestDistillKeepsSingleChildIDContainers is the AntennaPod "Add podcast" shape (oss benchmark F6): appbar >
+// toolbar > one title. Each id'd container holds exactly one kept element and must stay in the tree, with the
+// title's parent chain title -> toolbar -> appbar. An id-less wrapper and an id'd node with nothing kept below it
+// are still pruned.
+func TestDistillKeepsSingleChildIDContainers(t *testing.T) {
+	obs := &driver.RawObservation{
+		Platform: driver.Android,
+		Viewport: testViewport(),
+		Root: &driver.RawNode{
+			Class: "android.widget.FrameLayout", Bounds: driver.Bounds{0, 0, 1080, 2400}, Enabled: true,
+			Children: []*driver.RawNode{
+				{
+					Class: "android.widget.LinearLayout", ResourceID: "app:id/appbar",
+					Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+					Children: []*driver.RawNode{{
+						Class: "android.view.ViewGroup", ResourceID: "app:id/toolbar",
+						Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+						Children: []*driver.RawNode{{
+							Class: "android.widget.TextView", Text: "Add podcast",
+							Bounds: driver.Bounds{42, 100, 500, 170}, Enabled: true,
+						}},
+					}},
+				},
+				{
+					Class: "android.widget.FrameLayout", ResourceID: "app:id/spacer",
+					Bounds: driver.Bounds{0, 300, 1080, 400}, Enabled: true,
+					Children: []*driver.RawNode{{Class: "android.view.View", Bounds: driver.Bounds{0, 300, 100, 400}, Enabled: true}},
+				},
+			},
+		},
+	}
+	res, err := Distill(obs, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range res.Elements {
+		got = append(got, fmt.Sprintf("%s|%s|%d", e.AccessibilityID, e.Text, e.ParentIndex))
+	}
+	want := []string{"appbar||-1", "toolbar||0", "|Add podcast|1"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("elements = %v, want %v", got, want)
+	}
+	if !slices.Equal(res.Elements[2].Identity.AncestorPath, []string{"container|appbar", "container|toolbar"}) {
+		t.Fatalf("ancestor path = %v", res.Elements[2].Identity.AncestorPath)
+	}
+}
