@@ -31,7 +31,7 @@ import (
 )
 
 const (
-	qaParitySerial = "emulator-5580" // the shared Fahis emulator; emulator-5554 is the CEO's Pixel_8: never
+	qaParitySerial = "emulator-5580" // the shared Fahis emulator; emulator-5554 (a Pixel_8 that is not ours) is never used
 	// qaID prefixes the demo's Android resource ids (UIA2 reports them verbatim as <package>:id/<name>).
 	// ParityActivity's ids are in examples/demo-native-android/res/layout/parity.xml (link_params, field, …).
 	qaID               = nativeDemoPkg + ":id/"
