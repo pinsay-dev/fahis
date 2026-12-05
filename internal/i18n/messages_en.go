@@ -23,7 +23,7 @@ var en = map[string]string{
 	"error.UNAVAILABLE_FEATURE":            "Feature not available yet: %s",
 	"error.PREREQUISITE_MISSING":           "Missing prerequisite: %s",
 
-	"cli.unavailable_feature":         "The command %s is not available yet; it arrives in phase %d.",
+	"cli.unavailable_feature":         "The command %s is not available in this version.",
 	"cli.json_rejected_for_stdio_mcp": "The --json flag cannot be used with the stdio MCP server.",
 	"cli.ambiguous_target":            "Multiple targets specified; choose a single target.",
 	"cli.no_target":                   "No target specified; provide a target to run against.",
@@ -136,9 +136,9 @@ var en = map[string]string{
 	"doctor.android.ime.fix":              "Install the Fahis Unicode IME helper APK for full Arabic/Unicode input.",
 	"doctor.android.ime.fix.recovery":     "Leftover IME recovery record found; run any fahis session to restore the previous keyboard.",
 
-	"doctor.worker.tls.summary":       "Remote worker checks arrive in Phase 4.",
-	"doctor.worker.tls.summary.fail":  "Remote workers are not available until Phase 4.",
-	"doctor.worker.tls.fix":           "Wait until Phase 4 for remote worker support.",
+	"doctor.worker.tls.summary":       "No remote worker is configured; nothing to check.",
+	"doctor.worker.tls.summary.fail":  "Remote worker checks could not run.",
+	"doctor.worker.tls.fix":           "Configure a worker in fahis.config.json (see `fahis docs workers`).",
 	"doctor.fix.plan.title":           "Android SDK install plan",
 	"doctor.fix.plan.location":        "Install location: %s",
 	"doctor.fix.plan.package":         "Package %s revision %s (licence %s)",

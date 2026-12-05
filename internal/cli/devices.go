@@ -58,9 +58,9 @@ func (a *app) newDevicesCmd() *cobra.Command {
 						notes = append(notes, i18n.T(a.lang, "cli.ios_needs_macos"))
 					}
 				case driver.TVOS:
-					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p), 4))
+					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p)))
 				case driver.Tizen, driver.WebOS:
-					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p), 5))
+					notes = append(notes, i18n.T(a.lang, "cli.unavailable_feature", "devices --platform "+string(p)))
 				}
 			}
 
@@ -237,8 +237,9 @@ func (a *app) startIOSSimulator(ctx context.Context, name string, headed bool, t
 
 func (a *app) newDeviceStopCmd() *cobra.Command {
 	var (
-		worker string
-		force  bool
+		worker   string
+		force    bool
+		platform string
 	)
 
 	cmd := &cobra.Command{
@@ -248,6 +249,13 @@ func (a *app) newDeviceStopCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed("worker") || worker != "" {
 				return errcode.New(errcode.UnavailableFeature, "device stop --worker is not available in this version: run fahis device stop on the worker host")
+			}
+			if platform != "" {
+				switch driver.Platform(platform) {
+				case driver.Android, driver.AndroidTV, driver.IOS, driver.TVOS, driver.Tizen, driver.WebOS:
+				default:
+					return errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported platform %q", platform))
+				}
 			}
 
 			adb, err := a.newADB()
@@ -277,6 +285,7 @@ func (a *app) newDeviceStopCmd() *cobra.Command {
 	}
 
 	f := cmd.Flags()
+	f.StringVar(&platform, "platform", "", "Target platform: android, android-tv, ios, tvos")
 	f.StringVar(&worker, "worker", "", "Remote worker name")
 	f.BoolVar(&force, "force", false, "Force-stop an emulator not started by Fahis")
 	return cmd

@@ -354,7 +354,7 @@ func loadAll(files []string, root string, match arabic.Profile, vars map[string]
 		out = append(out, loadedTest{path: f, sha: hex.EncodeToString(sum[:]), test: t})
 	}
 	if len(bad) > 0 {
-		return nil, errcode.New(errcode.InvalidInput, "run needs validated test files; fix with `fahis validate`: "+strings.Join(bad, "; "))
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("run needs validated test files: %s. Check each with `fahis validate --strict=false <file>`; when it shows no issue, set `status: validated` in the file (or run `fahis validate --promote <file>`)", strings.Join(bad, "; ")))
 	}
 	if err := applyVars(out, vars); err != nil {
 		return nil, err

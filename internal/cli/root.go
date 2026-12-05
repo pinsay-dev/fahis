@@ -320,8 +320,8 @@ func (a *app) reportError(err error) int {
 	return exitCode
 }
 
-func (a *app) unavailable(feature string, phase int) error {
-	return errcode.New(errcode.UnavailableFeature, i18n.T(a.lang, "cli.unavailable_feature", feature, phase))
+func (a *app) unavailable(feature string, _ int) error {
+	return errcode.New(errcode.UnavailableFeature, i18n.T(a.lang, "cli.unavailable_feature", feature))
 }
 
 func writeJSON(w io.Writer, v any) error {

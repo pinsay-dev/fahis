@@ -23,7 +23,7 @@ var ar = map[string]string{
 	"error.UNAVAILABLE_FEATURE":            "ميزة غير متاحة بعد: %s",
 	"error.PREREQUISITE_MISSING":           "متطلب مسبق غير موجود: %s",
 
-	"cli.unavailable_feature":         "الأمر %s غير متاح بعد؛ سيصل في المرحلة %d.",
+	"cli.unavailable_feature":         "الأمر %s غير متاح في هذا الإصدار.",
 	"cli.json_rejected_for_stdio_mcp": "لا يمكن استخدام الخيار --json مع خادم MCP عبر stdio.",
 	"cli.ambiguous_target":            "تم تحديد أكثر من هدف؛ يرجى اختيار هدف واحد فقط.",
 	"cli.no_target":                   "لم يتم تحديد هدف؛ يرجى تحديد هدف للتنفيذ.",
@@ -136,9 +136,9 @@ var ar = map[string]string{
 	"doctor.android.ime.fix":              "ثبّت تطبيق لوحة مفاتيح فاحص لدعم الإدخال الكامل للغة العربية وUnicode.",
 	"doctor.android.ime.fix.recovery":     "تم العثور على سجل استعادة متبقٍ للوحة المفاتيح؛ شغّل أي جلسة فاحص لاستعادة لوحة المفاتيح السابقة.",
 
-	"doctor.worker.tls.summary":       "فحوصات العوامل البعيدة تصل في المرحلة 4.",
-	"doctor.worker.tls.summary.fail":  "العوامل البعيدة غير متاحة حتى المرحلة 4.",
-	"doctor.worker.tls.fix":           "انتظر حتى المرحلة 4 لدعم العوامل البعيدة.",
+	"doctor.worker.tls.summary":       "لا يوجد عامل (worker) بعيد مُعدّ؛ لا شيء للفحص.",
+	"doctor.worker.tls.summary.fail":  "تعذّر تشغيل فحوص العامل البعيد.",
+	"doctor.worker.tls.fix":           "اضبط عاملًا في fahis.config.json (راجع `fahis docs workers`).",
 	"doctor.fix.plan.title":           "خطة تثبيت Android SDK",
 	"doctor.fix.plan.location":        "مكان التثبيت: %s",
 	"doctor.fix.plan.package":         "الحزمة %s الإصدار %s (الترخيص %s)",

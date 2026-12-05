@@ -1354,6 +1354,6 @@ func checkWorkerTLS(_ context.Context, env Env) Result {
 		ID:       id,
 		Status:   NotApplicable,
 		Summary:  i18n.T(env.Lang, "doctor.worker.tls.summary"),
-		Evidence: "Phase 4",
+		Evidence: "no worker configured",
 	}
 }
