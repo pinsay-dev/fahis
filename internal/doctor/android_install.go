@@ -144,7 +144,7 @@ func (o InstallOptions) checkManaged() error {
 // choice of home), the managed root must be a real directory (made with os.Mkdir when missing), and the returned
 // *os.Root confines every later change to it.
 func (o InstallOptions) openManaged() (*os.Root, error) {
-	if err := os.MkdirAll(o.Home, 0o755); err != nil {
+	if err := os.MkdirAll(o.Home, 0o700); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "create FAHIS_HOME", err)
 	}
 	return openRealDir(o.managedRoot(), o.managedRoot(), true)

@@ -469,6 +469,33 @@ func TestAndroidChecksVariants(t *testing.T) {
 		}
 	})
 
+	t.Run("avd_counts_managed_ini_files", func(t *testing.T) {
+		r := newFakeRunner()
+		r.on("emulator -list-avds", readFixture(t, "emulator_avds_empty.txt"), nil, nil)
+		env := baseHealthyEnv(t, r)
+		avdDir := filepath.Join(env.Home, "android-sdk", "avd")
+		if err := os.MkdirAll(avdDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(avdDir, "fahis-api-35.ini"), []byte("path=x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res := checkAndroidAVD(context.Background(), normalizeEnv(env))
+		if res.Status != Pass || res.Evidence != "fahis-api-35" {
+			t.Fatalf("got %+v, want pass with fahis-api-35", res)
+		}
+		r2 := newFakeRunner()
+		r2.on("emulator -list-avds", []byte("Pixel_x\nfahis-api-35\n"), nil, nil)
+		env.Run = r2
+		res = checkAndroidAVD(context.Background(), normalizeEnv(env))
+		if res.Status != Pass || res.Evidence != "Pixel_x, fahis-api-35" && res.Evidence != "fahis-api-35, Pixel_x" {
+			t.Fatalf("got %+v, want 2 deduplicated AVDs", res)
+		}
+		if !strings.Contains(res.Summary, "2") {
+			t.Fatalf("summary %q does not count 2", res.Summary)
+		}
+	})
+
 	t.Run("acceleration_per_os_fixes_never_automatic", func(t *testing.T) {
 		cases := []struct {
 			goos    string

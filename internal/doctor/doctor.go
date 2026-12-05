@@ -845,6 +845,7 @@ func checkAndroidAVD(ctx context.Context, env Env) Result {
 			Evidence: "android platform not requested",
 		}
 	}
+	managed := managedAVDNames(env.Home)
 	emuPath, ok := env.findEmulator()
 	if !ok {
 		return Result{
@@ -868,7 +869,7 @@ func checkAndroidAVD(ctx context.Context, env Env) Result {
 			Fix:      i18n.T(env.Lang, "doctor.android.avd.fix"),
 		}
 	}
-	avds := parseAVDList(string(stdout))
+	avds := unionNames(parseAVDList(string(stdout)), managed)
 	if len(avds) == 0 {
 		return Result{
 			ID:       id,
@@ -884,6 +885,39 @@ func checkAndroidAVD(ctx context.Context, env Env) Result {
 		Summary:  i18n.T(env.Lang, "doctor.android.avd.summary", len(avds)),
 		Evidence: strings.Join(avds, ", "),
 	}
+}
+
+// managedAVDNames lists the base names of the *.ini files directly in <home>/android-sdk/avd, where WriteAVD
+// puts the AVDs `doctor --fix` creates. A missing or unreadable directory adds nothing.
+func managedAVDNames(home string) []string {
+	if strings.TrimSpace(home) == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Join(home, "android-sdk", "avd"))
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".ini" {
+			continue
+		}
+		names = append(names, strings.TrimSuffix(e.Name(), ".ini"))
+	}
+	return names
+}
+
+func unionNames(a, b []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, n := range append(append([]string{}, a...), b...) {
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func parseAVDList(out string) []string {

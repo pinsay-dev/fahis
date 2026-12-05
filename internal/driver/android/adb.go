@@ -78,7 +78,8 @@ func NewADB(path string, r Runner, opts ...ADBOption) *ADB {
 }
 
 // FindADB locates the adb binary using Fahis's lookup order:
-// $FAHIS_HOME/android-sdk/platform-tools/adb, $ANDROID_HOME/platform-tools/adb,
+// $FAHIS_HOME/android-sdk/platform-tools/adb (when FAHIS_HOME is unset: $HOME/.fahis/android-sdk, then
+// <home>/.fahis/android-sdk, the managed SDK that `fahis doctor --fix` installs), $ANDROID_HOME/platform-tools/adb,
 // $ANDROID_SDK_ROOT/platform-tools/adb, the OS default Android SDK path, and PATH.
 func FindADB(env func(string) string, goos, home string) (string, error) {
 	if env == nil {
@@ -92,6 +93,14 @@ func FindADB(env func(string) string, goos, home string) (string, error) {
 	var candidates []string
 	if v := env("FAHIS_HOME"); v != "" {
 		candidates = append(candidates, filepath.Join(v, "android-sdk", "platform-tools", bin))
+	} else {
+		// Same order as config resolveHome: $HOME/.fahis, else the user home.
+		if v := env("HOME"); v != "" {
+			candidates = append(candidates, filepath.Join(v, ".fahis", "android-sdk", "platform-tools", bin))
+		}
+		if home != "" && home != env("HOME") {
+			candidates = append(candidates, filepath.Join(home, ".fahis", "android-sdk", "platform-tools", bin))
+		}
 	}
 	if v := env("ANDROID_HOME"); v != "" {
 		candidates = append(candidates, filepath.Join(v, "platform-tools", bin))

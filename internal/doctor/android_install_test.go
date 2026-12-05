@@ -934,3 +934,22 @@ func TestManifestParsingHonoursCancellation(t *testing.T) {
 		t.Fatalf("error = %v, want one wrapping context.Canceled", err)
 	}
 }
+
+func TestOpenManagedCreatesHome0700(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX modes")
+	}
+	home := filepath.Join(t.TempDir(), "newhome")
+	root, err := InstallOptions{Home: home}.openManaged()
+	if err != nil {
+		t.Fatalf("openManaged: %v", err)
+	}
+	defer root.Close()
+	fi, err := os.Stat(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0o700 {
+		t.Fatalf("home mode = %o, want 700", fi.Mode().Perm())
+	}
+}
