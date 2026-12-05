@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-white.png">
+    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup.png" alt="Fahis (فاحِص)" width="360">
+  </picture>
+</p>
+
 # @pinsay/fahis
 
 ## العربية
