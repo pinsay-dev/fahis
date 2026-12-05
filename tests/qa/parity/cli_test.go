@@ -27,6 +27,12 @@ var (
 func fahisBin(t *testing.T) string {
 	t.Helper()
 	binOnce.Do(func() {
+		// A prebuilt binary (scripts/test-crossos.sh sets it on the Windows VM, which has no Go toolchain or source
+		// tree, so the build below cannot run there).
+		if p := os.Getenv("FAHIS_QA_FAHIS_BIN"); p != "" {
+			binPath = p
+			return
+		}
 		_, file, _, _ := runtime.Caller(0)
 		root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 		dir, err := os.MkdirTemp("", "fahis-qa-parity-bin")
