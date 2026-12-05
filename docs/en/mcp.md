@@ -87,7 +87,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. The `agy` MCP conf
 
 ## What `fahis init` Writes
 
-`fahis init` connects the server for you. For each agent it writes for (`--agents`, default `claude,cursor,copilot`) it adds a `fahis` entry that runs `fahis mcp` to that agent's MCP file, keeping any other server in the file:
+`fahis init` connects the server for you. For each agent it writes for (`--agents`, default `claude,cursor,copilot`) it adds a `fahis` entry that runs `fahis mcp` when `fahis` is installed on your PATH, and `npx -y @pinsay/fahis mcp` otherwise (for example when Fahis is a project dependency), to that agent's MCP file, keeping any other server in the file:
 
 | Agent | MCP file | Key |
 |---|---|---|

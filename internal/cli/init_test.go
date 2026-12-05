@@ -460,8 +460,8 @@ func TestInitMCPAndSkills(t *testing.T) {
 		cmd, args  string
 	}{
 		{"found", "linux", true, "fahis", "\"mcp\""},
-		{"npx", "linux", false, "npx", "\"fahis\",\n        \"mcp\""},
-		{"windows", "windows", false, "cmd", "\"/c\",\n        \"npx\",\n        \"fahis\",\n        \"mcp\""},
+		{"npx", "linux", false, "npx", "\"-y\",\n        \"@pinsay/fahis\",\n        \"mcp\""},
+		{"windows", "windows", false, "cmd", "\"/c\",\n        \"npx\",\n        \"-y\",\n        \"@pinsay/fahis\",\n        \"mcp\""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -546,7 +546,7 @@ func TestInitMCPInvalidJSONUntouched(t *testing.T) {
 		if readFile(t, mcp) != body {
 			t.Errorf("%q: file modified", body)
 		}
-		if !strings.Contains(stderr, "warning: .mcp.json is not valid JSON; add the fahis MCP server yourself: command npx fahis mcp") {
+		if !strings.Contains(stderr, "warning: .mcp.json is not valid JSON; add the fahis MCP server yourself: command npx -y @pinsay/fahis mcp") {
 			t.Errorf("%q: stderr = %s", body, stderr)
 		}
 		if strings.Contains(stdout, "Connected") {
@@ -568,5 +568,52 @@ func TestInitRulesPointToFahisDocs(t *testing.T) {
 		if !strings.Contains(readFile(t, filepath.Join(dir, "CLAUDE.md")), ".claude/skills/fahis-*") {
 			t.Errorf("%s: CLAUDE.md lacks skills sentence", lang)
 		}
+	}
+}
+
+func TestMCPCommandLookPath(t *testing.T) {
+	npx := []string{"-y", "@pinsay/fahis", "mcp"}
+	cases := []struct {
+		name, goos, path string
+		err              bool
+		cmd              string
+		args             []string
+	}{
+		{"node_modules", "linux", "/p/node_modules/.bin/fahis", false, "npx", npx},
+		{"npx cache", "linux", "/home/u/.npm/_npx/ab/node_modules/.bin/fahis", false, "npx", npx},
+		{"global", "linux", "/usr/local/bin/fahis", false, "fahis", []string{"mcp"}},
+		{"missing", "linux", "", true, "npx", npx},
+		{"windows", "windows", "", true, "cmd", append([]string{"/c", "npx"}, npx...)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d := defaultDeps()
+			d.goos = c.goos
+			d.lookPath = func(string) (string, error) {
+				if c.err {
+					return "", errors.New("nope")
+				}
+				return c.path, nil
+			}
+			a := &app{deps: d}
+			cmd, args := a.mcpCommand()
+			if cmd != c.cmd || strings.Join(args, " ") != strings.Join(c.args, " ") {
+				t.Errorf("got %s %v, want %s %v", cmd, args, c.cmd, c.args)
+			}
+		})
+	}
+}
+
+func TestInitMCPKeepsOtherEntriesText(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".mcp.json"), []byte(`{"mcpServers":{"x":{"command":"a","env":{"A":"<b>&"}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := runInitDeps(t, true, "linux", dir, "--lang", "en", "--agents", "claude")
+	if code != 0 {
+		t.Fatalf("exit %d %s", code, stderr)
+	}
+	if got := readFile(t, filepath.Join(dir, ".mcp.json")); !strings.Contains(got, `"A": "<b>&"`) {
+		t.Errorf("escaped other entry: %s", got)
 	}
 }

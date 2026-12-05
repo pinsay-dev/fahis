@@ -69,6 +69,9 @@ func (a *app) runTargetAdd(name, platform, apk, appID, device, avd string, force
 		return errcode.Wrap(errcode.InvalidInput, "resolve working directory", err)
 	}
 	path := filepath.Join(cwd, "fahis.config.json")
+	if a.loaded.ProjectPath != "" {
+		path = a.loaded.ProjectPath
+	}
 	st, err := os.Stat(path)
 	if err != nil || st.IsDir() {
 		return errcode.New(errcode.InvalidInput, "no fahis.config.json here; run `fahis init` first")

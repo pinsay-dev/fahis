@@ -87,7 +87,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 ## ما يكتبه `fahis init`
 
-يربط `fahis init` الخادم لك. فلكل وكيل يكتب له (`--agents`، الافتراضي `claude,cursor,copilot`) يضيف إدخالاً باسم `fahis` يشغّل `fahis mcp` إلى ملف MCP الخاص بذلك الوكيل، ويُبقي أي خادم آخر في الملف:
+يربط `fahis init` الخادم لك. فلكل وكيل يكتب له (`--agents`، الافتراضي `claude,cursor,copilot`) يضيف إدخالاً باسم `fahis` يشغّل `fahis mcp` إذا كان `fahis` مثبّتاً في `PATH`، و`npx -y @pinsay/fahis mcp` خلاف ذلك (مثلاً عندما يكون فاحِص اعتمادية في المشروع)، إلى ملف MCP الخاص بذلك الوكيل، ويُبقي أي خادم آخر في الملف:
 
 | الوكيل | ملف MCP | المفتاح |
 |---|---|---|

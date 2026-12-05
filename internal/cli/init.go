@@ -491,13 +491,17 @@ func (a *app) mcpCommand() (string, []string) {
 	if look == nil {
 		look = exec.LookPath
 	}
-	if _, err := look("fahis"); err == nil {
-		return "fahis", []string{"mcp"}
+	if found, err := look("fahis"); err == nil {
+		// npx puts node_modules/.bin on PATH for the run; an agent started elsewhere cannot see it.
+		slashed := filepath.ToSlash(found)
+		if !strings.Contains(slashed, "/node_modules/") && !strings.Contains(slashed, "/_npx/") {
+			return "fahis", []string{"mcp"}
+		}
 	}
 	if a.deps.goos == "windows" {
-		return "cmd", []string{"/c", "npx", "fahis", "mcp"}
+		return "cmd", []string{"/c", "npx", "-y", "@pinsay/fahis", "mcp"}
 	}
-	return "npx", []string{"fahis", "mcp"}
+	return "npx", []string{"-y", "@pinsay/fahis", "mcp"}
 }
 
 // planMCP plans the agent's MCP config file, merging the fahis entry into an existing JSON object.
@@ -510,10 +514,13 @@ func (a *app) planMCP(ir *initRoot, ag string, force bool) (initPlanned, string,
 	if ag == "copilot" {
 		entry = map[string]any{"type": "stdio", "command": cmd, "args": args}
 	}
-	entryRaw, err := json.Marshal(entry)
-	if err != nil {
+	var eb bytes.Buffer
+	ee := json.NewEncoder(&eb)
+	ee.SetEscapeHTML(false)
+	if err := ee.Encode(entry); err != nil {
 		return p, "", err
 	}
+	entryRaw := bytes.TrimRight(eb.Bytes(), "\n")
 	old, exists, err := ir.readExisting(spec.path)
 	if err != nil {
 		return p, "", err
@@ -541,11 +548,13 @@ func (a *app) planMCP(ir *initRoot, ag string, force bool) (initPlanned, string,
 	}
 	serversRaw := servers
 	serversRaw["fahis"] = entryRaw
-	b, err := json.Marshal(serversRaw)
-	if err != nil {
+	var sb bytes.Buffer
+	se := json.NewEncoder(&sb)
+	se.SetEscapeHTML(false)
+	if err := se.Encode(serversRaw); err != nil {
 		return p, "", err
 	}
-	top[spec.key] = b
+	top[spec.key] = bytes.TrimRight(sb.Bytes(), "\n")
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

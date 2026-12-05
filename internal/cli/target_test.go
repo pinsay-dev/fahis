@@ -158,3 +158,22 @@ func TestTargetAddNoConfig(t *testing.T) {
 		t.Fatalf("exit %d stderr %q", code, errOut)
 	}
 }
+
+func TestTargetAddFromSubfolder(t *testing.T) {
+	p := targetProject(t, baseTargetCfg)
+	sub := filepath.Join(filepath.Dir(p), "sub", "deep")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(sub)
+	code, _, errOut := runTarget(t, "shop", "--app", "com.example.shop", "--device", "d1")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if _, ok := readCfgMap(t, p)["targets"].(map[string]any)["shop"]; !ok {
+		t.Fatalf("parent config not edited: %s", readFile(t, p))
+	}
+	if _, err := os.Stat(filepath.Join(sub, "fahis.config.json")); err == nil {
+		t.Fatal("created a config in the subfolder")
+	}
+}
