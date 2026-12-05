@@ -75,7 +75,7 @@ func TestEvaluateKinds(t *testing.T) {
 		obs  string
 	}{
 		{"exists satisfied", Predicate{Kind: KindExists, Selector: sel("login")}, true, 1, "", ""},
-		{"exists not satisfied", Predicate{Kind: KindExists, Selector: sel("zzz")}, false, 0, "mismatch", ""},
+		{"exists not satisfied", Predicate{Kind: KindExists, Selector: sel("zzz")}, false, 0, "not_found", ""},
 		{"exists ambiguous still satisfied", Predicate{Kind: KindExists, Selector: sel("dup")}, true, 2, "", ""},
 		{"absent satisfied", Predicate{Kind: KindAbsent, Selector: sel("zzz")}, true, 0, "", ""},
 		{"absent not satisfied", Predicate{Kind: KindAbsent, Selector: sel("login")}, false, 1, "mismatch", ""},
@@ -392,5 +392,32 @@ func TestEvaluateTextModesAndDetail(t *testing.T) {
 		if _, err := bad.Normalize(); errcode.CodeOf(err) != errcode.InvalidInput {
 			t.Errorf("%+v: %v", bad, err)
 		}
+	}
+}
+
+// TestEvaluateExistsNoMatchIsNotFound: an exists whose selector matches nothing, also with state visible:false, is
+// not_found (oss benchmark F7), never mismatch.
+func TestEvaluateExistsNoMatchIsNotFound(t *testing.T) {
+	s := snap(driver.Android, baseEls()...)
+	hidden := sel("login")
+	f := false
+	hidden.State = &selector.State{Visible: &f}
+	for name, p := range map[string]Predicate{
+		"no match":      {Kind: KindExists, Selector: sel("zzz")},
+		"visible false": {Kind: KindExists, Selector: hidden},
+	} {
+		c, err := Evaluate(p, s, Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if c.Satisfied || c.Reason != "not_found" || c.Count != 0 {
+			t.Fatalf("%s: check = %+v, want unsatisfied not_found with count 0", name, c)
+		}
+	}
+	// With a text selector the failure names the nearest elements.
+	tsel := selector.Selector{Atom: selector.Atom{Text: &selector.TextMatch{Value: "Logi"}}}
+	c, err := Evaluate(Predicate{Kind: KindExists, Selector: tsel}, s, Options{})
+	if err != nil || c.Reason != "not_found" || !strings.Contains(c.Detail, "nearest:") {
+		t.Fatalf("text selector: check = %+v, err %v; want not_found with a nearest: line", c, err)
 	}
 }

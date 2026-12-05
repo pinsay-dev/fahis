@@ -201,7 +201,9 @@ func annotate(platform driver.Platform, n *driver.RawNode, parentRole Role, vp d
 		}
 	}
 
-	kept := keepDirect(n, role, sens) || (n.ResourceID != "" && keptDesc >= 2)
+	// A node with a resource ID is kept as a container when it holds at least one kept element, so selectors can
+	// name it (`resourceId`) and scope by it (`within`), e.g. appbar > toolbar > title (SPEC §8.2).
+	kept := keepDirect(n, role, sens) || (n.ResourceID != "" && keptDesc >= 1)
 	totalKept := keptDesc
 	if kept {
 		totalKept++
@@ -225,7 +227,7 @@ func countKeptCandidates(platform driver.Platform, n *driver.RawNode, parentRole
 			keptDesc += countKeptCandidates(platform, c, role, sens)
 		}
 	}
-	if keepDirect(n, role, sens) || (n.ResourceID != "" && keptDesc >= 2) {
+	if keepDirect(n, role, sens) || (n.ResourceID != "" && keptDesc >= 1) {
 		return keptDesc + 1
 	}
 	return keptDesc

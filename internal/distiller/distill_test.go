@@ -268,7 +268,7 @@ func TestDistillEmptyWrapperReparentingAndGrouping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Distill failed: %v", err)
 	}
-	// Root is kept as a grouping container (ResourceID + 2 kept descendants).
+	// Root is kept as a grouping container (ResourceID + at least one kept descendant).
 	// Empty LinearLayout wrapper is pruned.
 	// Title and Go button are re-parented directly to root (index 0).
 	if len(res.Elements) != 3 {
@@ -712,5 +712,98 @@ func TestDistillTreeAndDrawingPaths(t *testing.T) {
 	}
 	if fmt.Sprint(a.TreePath) != "[0 0]" || fmt.Sprint(a.DrawingPath) != "[4 1]" || fmt.Sprint(b.TreePath) != "[0 1]" || fmt.Sprint(b.DrawingPath) != "[4 2]" {
 		t.Fatalf("a=%v/%v b=%v/%v", a.TreePath, a.DrawingPath, b.TreePath, b.DrawingPath)
+	}
+}
+
+// TestDistillKeepsSingleChildIDContainers is the AntennaPod "Add podcast" shape (oss benchmark F6): appbar >
+// toolbar > one title. Each id'd container holds exactly one kept element and must stay in the tree, with the
+// title's parent chain title -> toolbar -> appbar. An id-less wrapper and an id'd node with nothing kept below it
+// are still pruned.
+func TestDistillKeepsSingleChildIDContainers(t *testing.T) {
+	obs := &driver.RawObservation{
+		Platform: driver.Android,
+		Viewport: testViewport(),
+		Root: &driver.RawNode{
+			Class: "android.widget.FrameLayout", Bounds: driver.Bounds{0, 0, 1080, 2400}, Enabled: true,
+			Children: []*driver.RawNode{
+				{
+					Class: "android.widget.LinearLayout", ResourceID: "app:id/appbar",
+					Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+					Children: []*driver.RawNode{{
+						Class: "android.view.ViewGroup", ResourceID: "app:id/toolbar",
+						Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+						Children: []*driver.RawNode{{
+							Class: "android.widget.TextView", Text: "Add podcast",
+							Bounds: driver.Bounds{42, 100, 500, 170}, Enabled: true,
+						}},
+					}},
+				},
+				{
+					Class: "android.widget.FrameLayout", ResourceID: "app:id/spacer",
+					Bounds: driver.Bounds{0, 300, 1080, 400}, Enabled: true,
+					Children: []*driver.RawNode{{Class: "android.view.View", Bounds: driver.Bounds{0, 300, 100, 400}, Enabled: true}},
+				},
+			},
+		},
+	}
+	res, err := Distill(obs, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range res.Elements {
+		got = append(got, fmt.Sprintf("%s|%s|%d", e.AccessibilityID, e.Text, e.ParentIndex))
+	}
+	want := []string{"appbar||-1", "toolbar||0", "|Add podcast|1"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("elements = %v, want %v", got, want)
+	}
+	if !slices.Equal(res.Elements[2].Identity.AncestorPath, []string{"container|appbar", "container|toolbar"}) {
+		t.Fatalf("ancestor path = %v", res.Elements[2].Identity.AncestorPath)
+	}
+}
+
+// TestDistillKeepsSingleChildIDContainersAllPlatforms: the one-kept-element rule has no platform condition. An
+// iOS identifier wrapper (WDA "Other") and a TV web element with a DOM id, each holding one kept element, stay in
+// the tree as the element's parent (review fix1 finding 3).
+func TestDistillKeepsSingleChildIDContainersAllPlatforms(t *testing.T) {
+	yes := true
+	cases := []struct {
+		name     string
+		platform driver.Platform
+		ctx      string // driver.ContextWeb or ""
+		wrapper  string // wrapper class
+		leaf     string // leaf class
+	}{
+		{"ios", driver.IOS, "", "Other", "StaticText"},
+		{"tizen web", driver.Tizen, driver.ContextWeb, "web:div", "web:span"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			obs := &driver.RawObservation{
+				Platform: tc.platform, Context: tc.ctx,
+				Viewport: driver.Viewport{Width: 1280, Height: 2400, Unit: "px"},
+				Root: &driver.RawNode{Class: tc.wrapper, Enabled: true, Displayed: &yes, Bounds: driver.Bounds{0, 0, 1280, 2400},
+					Children: []*driver.RawNode{{
+						Class: tc.wrapper, ResourceID: "field_wrap", Enabled: true, Displayed: &yes,
+						Bounds: driver.Bounds{0, 100, 1280, 300},
+						Children: []*driver.RawNode{{
+							Class: tc.leaf, Text: "Welcome", Enabled: true, Displayed: &yes,
+							Bounds: driver.Bounds{20, 120, 600, 200},
+						}},
+					}}},
+			}
+			res, err := Distill(obs, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, e := range res.Elements {
+				got = append(got, fmt.Sprintf("%s|%s|%d", e.ResourceID, e.Text, e.ParentIndex))
+			}
+			if want := []string{"field_wrap||-1", "|Welcome|0"}; !slices.Equal(got, want) {
+				t.Fatalf("elements = %v, want %v", got, want)
+			}
+		})
 	}
 }

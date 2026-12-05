@@ -127,11 +127,19 @@ func TestDistillKeepsPrivacyAncestors(t *testing.T) {
 			}
 		})
 	}
-	// Without the configured ID the same wrapper is still pruned.
+	// Without the configured ID an id'd wrapper that holds a kept element is still kept (as a container, not
+	// sensitive); with nothing kept below it, it is pruned.
 	n := &driver.RawNode{Class: "android.widget.FrameLayout", ResourceID: "app:id/private_section", Enabled: true,
 		Bounds: driver.Bounds{0, 0, 1080, 2400}, Children: child()}
 	res, err := Distill(&driver.RawObservation{Platform: driver.Android, Viewport: testViewport(), Root: n}, Options{})
-	if err != nil || len(res.Elements) != 1 {
-		t.Fatalf("unconfigured wrapper: %d elements, err %v; want 1", len(res.Elements), err)
+	if err != nil || len(res.Elements) != 2 || res.Elements[0].Sensitive {
+		t.Fatalf("unconfigured wrapper with a kept child: %+v, err %v; want 2 elements, wrapper not sensitive", res.Elements, err)
+	}
+	empty := &driver.RawNode{Class: "android.widget.FrameLayout", ResourceID: "app:id/private_section", Enabled: true,
+		Bounds:   driver.Bounds{0, 0, 1080, 2400},
+		Children: []*driver.RawNode{{Class: "android.view.View", Enabled: true, Bounds: driver.Bounds{0, 0, 100, 100}}}}
+	res, err = Distill(&driver.RawObservation{Platform: driver.Android, Viewport: testViewport(), Root: empty}, Options{})
+	if err != nil || len(res.Elements) != 0 {
+		t.Fatalf("unconfigured wrapper with nothing kept: %d elements, err %v; want 0", len(res.Elements), err)
 	}
 }

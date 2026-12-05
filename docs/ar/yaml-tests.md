@@ -51,8 +51,8 @@ setup:
   launch: true
 
 steps:
-  # A cold launch opens Home. The nav and submit buttons reach the UIA2 tree by role and name only
-  # (the Flutter Semantics wrapper that carries the identifier is dropped), so they are selected that way.
+  # A cold launch opens Home. The nav and submit buttons are selected by role and name, which works on
+  # every platform (on Android the identifier sits on the Flutter Semantics wrapper around the button).
   - id: open-login
     tap:
       target:
@@ -353,9 +353,9 @@ steps:
   absentTimeoutMs: 1500
 ```
 
-مع `skipIfAbsent: true` تنتهي الخطوة التي لا يطابق محدّدها شيئاً طوال `absentTimeoutMs` (من 0 إلى 120000، الافتراضي 3000) بالحالة `skipped` (السبب `absent`) ويستمر الاختبار. وكل ما عدا ذلك يفشل كالمعتاد: محدّد ملتبس، أو هدف معطّل، أو انتهاء مهلة والعنصر موجود. ويستخدم `wait` مهلته `timeoutMs` ([الانتظار والتحقق](waits-assertions.md#تخطّي-انتظار-لا-يجد-شيئاً)). وهو غير مسموح في `assert` ولا في الإجراءات الأخرى.
+مع `skipIfAbsent: true` تنتهي الخطوة التي لا يطابق محدّدها شيئاً طوال `absentTimeoutMs` (من 0 إلى 120000، الافتراضي 3000) بالحالة `skipped` (السبب `absent`) ويستمر الاختبار. وكل ما عدا ذلك يفشل كالمعتاد: محدّد ملتبس، أو هدف معطّل، أو انتهاء مهلة والعنصر موجود. والحقل `state` في المحدّد جزء من المطابقة: المحدّد الذي فيه `state: {enabled: false}` ولا يجد إلا عناصر مفعّلة لا يطابق شيئاً، فتُتخطّى الخطوة. ويستخدم `wait` مهلته `timeoutMs` ([الانتظار والتحقق](waits-assertions.md#تخطّي-انتظار-لا-يجد-شيئاً)). وهو غير مسموح في `assert` ولا في الإجراءات الأخرى.
 
-`optional` لم يتغيّر: يتخطى الخطوة فقط حين يفتقد الهدف القدرة ويُمرَّر `--allow-optional`، ولا يتجاهل فشلاً وقت التشغيل أبداً. أما `skipIfAbsent` فيتحمل غياب العنصر وحده.
+`optional` لم يتغيّر: يتخطى الخطوة فقط حين يفتقد الهدف القدرة ويُمرَّر `--allow-optional`، ولا يتجاهل فشلاً وقت التشغيل أبداً. أما `skipIfAbsent` فيتحمل وحده محدّداً (مع `state` فيه) لا يطابق أي عنصر.
 
 ### `copy_text` والالتقاط
 

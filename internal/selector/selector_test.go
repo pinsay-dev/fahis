@@ -546,3 +546,37 @@ func TestNearest(t *testing.T) {
 		t.Fatal("regex and text-less selectors return nil")
 	}
 }
+
+// TestFindWithinSingleChildIDContainer: `text "Add podcast" within resourceId toolbar` and `resourceId appbar`
+// match on the distilled AntennaPod "Add podcast" shape (oss benchmark F6).
+func TestFindWithinSingleChildIDContainer(t *testing.T) {
+	raw := &driver.RawNode{
+		Class: "android.widget.FrameLayout", Bounds: driver.Bounds{0, 0, 1080, 2400}, Enabled: true,
+		Children: []*driver.RawNode{{
+			Class: "android.widget.LinearLayout", ResourceID: "app:id/appbar",
+			Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+			Children: []*driver.RawNode{{
+				Class: "android.view.ViewGroup", ResourceID: "app:id/toolbar",
+				Bounds: driver.Bounds{0, 63, 1080, 210}, Enabled: true,
+				Children: []*driver.RawNode{{
+					Class: "android.widget.TextView", Text: "Add podcast",
+					Bounds: driver.Bounds{42, 100, 500, 170}, Enabled: true,
+				}},
+			}},
+		}},
+	}
+	res, err := distiller.Distill(&driver.RawObservation{Platform: driver.Android,
+		Viewport: driver.Viewport{Width: 1080, Height: 2400, Unit: "px"}, Root: raw}, distiller.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	within := Selector{Atom: Atom{Text: &TextMatch{Value: "Add podcast"}}, Within: &Atom{ResourceID: "app:id/toolbar"}}
+	if got := Find(within, res.Elements); len(got) != 1 || res.Elements[got[0]].Text != "Add podcast" {
+		t.Fatalf("text within toolbar = %v, want the title", got)
+	}
+	for _, id := range []string{"app:id/appbar", "app:id/toolbar"} {
+		if got := Find(Selector{Atom: Atom{ResourceID: id}}, res.Elements); len(got) != 1 {
+			t.Fatalf("resourceId %s matched %v, want one element", id, got)
+		}
+	}
+}
