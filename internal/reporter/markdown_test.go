@@ -63,7 +63,15 @@ func TestArabicHTMLValues(t *testing.T) {
 			t.Errorf("en html lacks raw %q", w)
 		}
 	}
-	if Value(i18n.AR, "masked") != "masked" {
+	if Value(i18n.AR, "bogus") != "bogus" {
 		t.Error("an unknown value must stay raw")
+	}
+}
+
+func TestArabicValuesCoverRealEnums(t *testing.T) {
+	for _, v := range strings.Fields("passed failed flaky skipped infrastructure_error confirmed unknown not_started none available off masked explicit") {
+		if Value(i18n.AR, v) == v {
+			t.Errorf("%q has no Arabic translation", v)
+		}
 	}
 }

@@ -173,6 +173,7 @@ var valueText = map[i18n.Lang]map[string]string{
 		"passed": "نجح", "failed": "فشل", "flaky": "متذبذب", "skipped": "متخطّى", "infrastructure_error": "خطأ في البيئة",
 		"confirmed": "مؤكَّد", "uncertain": "غير مؤكَّد", "none": "لا يوجد", "repaired": "أُصلح", "proposed": "مقترَح",
 		"off": "متوقفة", "on": "مفعّلة", "failures": "عند الفشل فقط", "all": "كلها",
+		"unknown": "غير معروف", "not_started": "لم تبدأ", "available": "متاح", "masked": "مُقنَّعة", "explicit": "عند الطلب الصريح فقط",
 	},
 }
 
