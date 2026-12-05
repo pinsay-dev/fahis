@@ -115,9 +115,10 @@ func timeBudget(d time.Duration) time.Duration {
 	return d
 }
 
-// Finding 10: an ID-only exposure chain closes in linear work, each edge visited once.
+// Finding 10: an ID-only exposure chain closes in linear work, each edge visited once. At 64,000 elements a
+// quadratic index scan takes minutes, far past the hang guard.
 func TestIDOnlyChainLinear(t *testing.T) {
-	const n = 16000
+	const n = 64000
 	els := idChain(n)
 	var st closureStats
 	start := time.Now()
@@ -136,12 +137,13 @@ func TestIDOnlyChainLinear(t *testing.T) {
 	if st.edgesVisited != st.edges {
 		t.Errorf("edges visited %d, want each of %d edges once", st.edgesVisited, st.edges)
 	}
-	// The chain links each ID to the value before it: edges grow linearly with n (a quadratic index would not).
+	// Edges are fixed by the input (3n-1 here): this bounds the index's size, not its work. The work is bounded by
+	// edgesVisited == edges above and, for the index scan, by the hang guard at this size.
 	if st.edges > 4*n {
 		t.Errorf("edges indexed %d for %d elements, want at most %d (linear)", st.edges, n, 4*n)
 	}
 	if limit := timeBudget(10 * time.Second); elapsed > limit {
-		t.Errorf("16,000-element ID chain took %v, want under %v (hang guard)", elapsed, limit)
+		t.Errorf("%d-element ID chain took %v, want under %v (hang guard)", n, elapsed, limit)
 	}
 }
 
@@ -171,16 +173,33 @@ func TestIDEdgeLimit(t *testing.T) {
 	}
 }
 
-// Finding 11: one Write of many short lines is linear.
+// countingWriter counts the Write calls and bytes that reach the underlying writer.
+type countingWriter struct{ calls, bytes int }
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	c.calls++
+	c.bytes += len(p)
+	return len(p), nil
+}
+
+// Finding 11: one Write of many short lines is linear. Without detectors the complete lines go out in one
+// underlying Write; per-line processing (the quadratic regression) makes one call per line.
 func TestNewWriterShortLinesLinear(t *testing.T) {
 	in := bytes.Repeat([]byte("x\n"), 512*1024/2)
-	w := NewWriter(io.Discard, Policy{})
+	cw := &countingWriter{}
+	w := NewWriter(cw, Policy{})
 	start := time.Now()
 	if _, err := w.Write(in); err != nil {
 		t.Fatal(err)
 	}
+	if cw.calls != 1 || cw.bytes != len(in) {
+		t.Errorf("Write made %d underlying writes of %d bytes, want 1 of %d", cw.calls, cw.bytes, len(in))
+	}
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
+	}
+	if cw.calls != 1 {
+		t.Errorf("Close made %d more underlying writes, want none", cw.calls-1)
 	}
 	if elapsed, limit := time.Since(start), timeBudget(10*time.Second); elapsed > limit {
 		t.Errorf("512 KiB of short lines took %v, want under %v (hang guard)", elapsed, limit)
