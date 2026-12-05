@@ -1290,7 +1290,8 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
         "requestId":{"$ref":"#/$defs/Id"},
         "target":{"type":"string","minLength":1},
         "headed":{"type":"boolean","default":false},
-        "launch":{"type":"boolean","default":true}
+        "launch":{"type":"boolean","default":true},
+        "locale":{"type":"string","pattern":"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$","description":"App language for this test (BCP-47, e.g. ar, ar-SA, en). Set after clear_data and before launch. Android 13+ and iOS."}
       }
     },
     "output":{
@@ -1646,6 +1647,7 @@ Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as te
 
 - `reset`: `none` or `clear_data`, default none.
 - `launch`: boolean, default true.
+- `locale`: BCP-47 string (`ar`, `ar-SA`), android and ios only. Set after `clear_data` and before launch (Android 13+: `cmd locale set-app-locales`; iOS: `-AppleLanguages` and `-AppleLocale` launch arguments).
 
 `clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
 

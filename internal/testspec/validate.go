@@ -37,6 +37,13 @@ func (t *Test) Validate(strict bool) []Issue {
 			}
 		}
 	}
+	if t.Setup.Locale != "" {
+		for _, p := range t.Platforms {
+			if p != driver.Android && p != driver.IOS {
+				issues = append(issues, Issue{Message: fmt.Sprintf("setup.locale is supported on android and ios, not %s", p)})
+			}
+		}
+	}
 	return issues
 }
 

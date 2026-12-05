@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +53,8 @@ type Opened struct {
 
 	// ClearData wipes the app's data (Android: `pm clear <app>`); nil when the target cannot.
 	ClearData func(ctx context.Context) error
+	// SetLocale sets the app's language (BCP-47) for its next launch; nil when the target cannot.
+	SetLocale func(ctx context.Context, locale string) error
 	// Launch starts the target app; the runner calls it after ClearData when it opened with Launch false.
 	Launch func(ctx context.Context) error
 	// Video records the screen for one attempt (privacy.video); nil when the target cannot record.
@@ -338,6 +341,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 	if err != nil {
 		return fail(err)
 	}
+	var apiLevel int // read once by SetLocale
 	return &Opened{
 		Session:      sess,
 		Stepper:      sess,
@@ -356,9 +360,38 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 			}
 			return nil
 		},
+		SetLocale: func(ctx context.Context, locale string) error {
+			return setAppLocale(ctx, adb, serial, t.App, locale, &apiLevel)
+		},
 		Launch: func(ctx context.Context) error { return launchAndWait(ctx, adb, serial, t.App) },
 		Video:  android.NewVideoRecorder(adb, serial),
 	}, nil
+}
+
+// minLocaleAPI is the first Android API level with per-app locales (`cmd locale set-app-locales`).
+const minLocaleAPI = 33
+
+// setAppLocale sets appID's language on serial. *apiLevel caches the device's API level (0 = not read yet).
+func setAppLocale(ctx context.Context, adb *android.ADB, serial, appID, locale string, apiLevel *int) error {
+	if *apiLevel == 0 {
+		prop, err := adb.GetProp(ctx, serial, "ro.build.version.sdk")
+		if err != nil {
+			return err
+		}
+		n, err := strconv.Atoi(prop)
+		if err != nil || n <= 0 {
+			return errcode.New(errcode.DriverError, fmt.Sprintf("could not read the Android API level (ro.build.version.sdk = %q)", prop))
+		}
+		*apiLevel = n
+	}
+	if *apiLevel < minLocaleAPI {
+		return errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("setup.locale needs Android 13 (API 33) or newer; this device runs API %d", *apiLevel))
+	}
+	out, err := adb.Shell(ctx, serial, "cmd", "locale", "set-app-locales", appID, "--locales", locale)
+	if err != nil {
+		return errcode.New(errcode.DriverError, fmt.Sprintf("cmd locale set-app-locales failed: %s", strings.TrimSpace(err.Error()+" "+string(out))))
+	}
+	return nil
 }
 
 // resolvePlatform detects the device's platform (ro.build.characteristics) and checks it against the configured

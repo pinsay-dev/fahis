@@ -1068,3 +1068,48 @@ func TestFailedTextAssertionPrintsDetail(t *testing.T) {
 		t.Fatalf("result=%s step=%+v", tr.Result, sr)
 	}
 }
+
+func TestLocaleSetupOrder(t *testing.T) {
+	op := newOpener(staticScene(titleNode))
+	op.clearData, op.locale = true, true
+	p := writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  reset: clear_data\n  locale: ar\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s %+v", tr.Result, tr.Attempts)
+	}
+	if want := []string{"open", "clear", "locale:ar", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+	if op.opens[0].Launch {
+		t.Fatal("the app must not be launched before its locale is set")
+	}
+
+	op = newOpener(staticScene(titleNode))
+	op.locale = true
+	p = writeTest(t, t.TempDir(), "b.fahis.yaml", "setup:\n  locale: ar-SA\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s", tr.Result)
+	}
+	if want := []string{"open", "locale:ar-SA", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+}
+
+func TestNoLocaleIssuesNoLocaleCommand(t *testing.T) {
+	op := newOpener(staticScene(titleNode))
+	op.clearData, op.locale = true, true
+	p := writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  reset: clear_data\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s", tr.Result)
+	}
+	if want := []string{"open", "clear", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+}
+
+func TestLocaleUnsupportedIsInfrastructure(t *testing.T) {
+	op := newOpener(staticScene(titleNode)) // no SetLocale
+	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  locale: ar\n", assertTitle))
+	if tr.Result != InfrastructureError || lastAttempt(tr).ErrorCode != string(errcode.UnsupportedCapability) {
+		t.Fatalf("result=%s code=%s", tr.Result, lastAttempt(tr).ErrorCode)
+	}
+}

@@ -143,6 +143,7 @@ type fakeOpener struct {
 	opens     []target.Options
 	events    []string
 	clearData bool // provide ClearData and Launch
+	locale    bool // provide SetLocale and Launch
 }
 
 func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
@@ -164,6 +165,10 @@ func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened
 	}
 	if o.clearData {
 		op.ClearData = func(context.Context) error { o.record("clear"); return nil }
+		op.Launch = func(context.Context) error { o.record("launch"); return nil }
+	}
+	if o.locale {
+		op.SetLocale = func(_ context.Context, l string) error { o.record("locale:" + l); return nil }
 		op.Launch = func(context.Context) error { o.record("launch"); return nil }
 	}
 	return op, nil

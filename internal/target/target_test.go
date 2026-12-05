@@ -552,3 +552,49 @@ func TestReclaimLeftoversFailuresAreWarnings(t *testing.T) {
 		t.Fatalf("warnings %q", warns)
 	}
 }
+
+// sdkRunner answers getprop ro.build.version.sdk and records every device command.
+type sdkRunner struct {
+	sdk   string
+	calls []string
+}
+
+func (f *sdkRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
+	j := strings.Join(args, " ")
+	f.calls = append(f.calls, j)
+	if strings.HasSuffix(j, "getprop ro.build.version.sdk") {
+		return []byte(f.sdk + "\n"), nil, nil
+	}
+	return nil, nil, nil
+}
+
+func TestSetAppLocale(t *testing.T) {
+	f := &sdkRunner{sdk: "34"}
+	adb := android.NewADB("adb", f)
+	var api int
+	for i := 0; i < 2; i++ {
+		if err := setAppLocale(context.Background(), adb, "emu-1", demoApp, "ar", &api); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{
+		"-s emu-1 shell getprop ro.build.version.sdk",
+		"-s emu-1 shell cmd locale set-app-locales " + demoApp + " --locales ar",
+		"-s emu-1 shell cmd locale set-app-locales " + demoApp + " --locales ar",
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Fatalf("calls = %q, want %q", f.calls, want)
+	}
+}
+
+func TestSetAppLocaleOldAndroid(t *testing.T) {
+	f := &sdkRunner{sdk: "32"}
+	var api int
+	err := setAppLocale(context.Background(), android.NewADB("adb", f), "emu-1", demoApp, "ar", &api)
+	if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "setup.locale needs Android 13 (API 33) or newer; this device runs API 32") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(f.calls) != 1 {
+		t.Fatalf("calls = %q, want only the API level read", f.calls)
+	}
+}

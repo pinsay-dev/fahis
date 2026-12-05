@@ -128,6 +128,7 @@ type fakeOpener struct {
 	newDrv  func() *fakeDriver
 	err     error
 	opts    []target.Options
+	events  []string // "locale:<l>" and "launch", in call order
 }
 
 func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
@@ -146,6 +147,18 @@ func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened
 		Platform:     driver.Android,
 		AppID:        "dev.pinsay.fahis.demo",
 		Warnings:     []string{"unicode IME not available: fake"},
+		SetLocale: func(_ context.Context, l string) error {
+			o.mu.Lock()
+			o.events = append(o.events, "locale:"+l)
+			o.mu.Unlock()
+			return nil
+		},
+		Launch: func(context.Context) error {
+			o.mu.Lock()
+			o.events = append(o.events, "launch")
+			o.mu.Unlock()
+			return nil
+		},
 	}, nil
 }
 

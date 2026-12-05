@@ -794,7 +794,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	opts := target.Options{
 		Config: r.o.Config, TargetName: targetName,
 		SessionID: fmt.Sprintf("sess_%s_%d", strings.TrimPrefix(r.runID, "run_"), n64),
-		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData,
+		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData && t.Setup.Locale == "",
 		Home:      r.o.Home, SDKRoot: r.o.SDKRoot, Lock: r.o.Lock,
 	}
 	op, err := r.o.Opener.Open(ctx, opts)
@@ -965,12 +965,22 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "setup", Status: StepFailed, ErrorCode: code, Message: errMsg(err)})
 		return infra(code).Attempt
 	}
-	if t.Setup.Reset == testspec.ResetClearData {
-		if op.ClearData == nil {
-			return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.reset clear_data is not supported on this target"))
+	if t.Setup.Reset == testspec.ResetClearData || t.Setup.Locale != "" {
+		if t.Setup.Reset == testspec.ResetClearData {
+			if op.ClearData == nil {
+				return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.reset clear_data is not supported on this target"))
+			}
+			if err := op.ClearData(ctx); err != nil {
+				return setupFail(err)
+			}
 		}
-		if err := op.ClearData(ctx); err != nil {
-			return setupFail(err)
+		if t.Setup.Locale != "" {
+			if op.SetLocale == nil {
+				return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.locale is not supported on this target"))
+			}
+			if err := op.SetLocale(ctx, t.Setup.Locale); err != nil {
+				return setupFail(err)
+			}
 		}
 		if t.Setup.Launch {
 			if op.Launch == nil {

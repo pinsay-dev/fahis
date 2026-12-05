@@ -38,7 +38,7 @@ export type TextMatch = { contains?: string; match?: Match; regex?: string; valu
 
 export type Viewport = { height: number; insets: number[]; rotation: 0 | 90 | 180 | 270; unit: "px"; width: number };
 
-export type StartSessionInput = { headed?: boolean; launch?: boolean; requestId: Id; target: string };
+export type StartSessionInput = { headed?: boolean; launch?: boolean; locale?: string; requestId: Id; target: string };
 export type StartSessionData = { capabilities: Capabilities; sessionId: Id; snapshot: Snapshot };
 
 export type GetScreenInput = { cursor?: string; maxElements?: number; sessionId: Id };
@@ -91,7 +91,7 @@ export type ToolMap = {
   get_docs: { input: GetDocsInput; data: GetDocsData };
 };
 
-export type TestDefinition = { app: { [key: string]: string }; captures?: TestName[]; defaults?: { actionTimeoutMs?: number; foregroundGuardMs?: 0 | number; match?: TestProfile; pollMs?: number; waitTimeoutMs?: number }; expect?: { errorCode?: "ELEMENT_NOT_FOUND" | "AMBIGUOUS_SELECTOR" | "ASSERTION_FAILED" | "WAIT_TIMEOUT" | "PRECONDITION_FAILED" | "ACTION_TIMEOUT" | "STALE_REFERENCE"; messageContains?: string; result: "failed"; step?: string }; finally?: TestCleanupStep[]; fingerprints?: { [key: string]: TestFingerprint }; name: string; platforms: TestPlatform[]; requires?: string[]; schemaVersion: 1; secrets?: { [key: string]: TestName }; setup?: { launch?: boolean; reset?: "none" | "clear_data" }; status: "draft" | "validated"; steps: TestStep[]; tags?: string[]; variables?: { [key: string]: string } };
+export type TestDefinition = { app: { [key: string]: string }; captures?: TestName[]; defaults?: { actionTimeoutMs?: number; foregroundGuardMs?: 0 | number; match?: TestProfile; pollMs?: number; waitTimeoutMs?: number }; expect?: { errorCode?: "ELEMENT_NOT_FOUND" | "AMBIGUOUS_SELECTOR" | "ASSERTION_FAILED" | "WAIT_TIMEOUT" | "PRECONDITION_FAILED" | "ACTION_TIMEOUT" | "STALE_REFERENCE"; messageContains?: string; result: "failed"; step?: string }; finally?: TestCleanupStep[]; fingerprints?: { [key: string]: TestFingerprint }; name: string; platforms: TestPlatform[]; requires?: string[]; schemaVersion: 1; secrets?: { [key: string]: TestName }; setup?: { launch?: boolean; locale?: string; reset?: "none" | "clear_data" }; status: "draft" | "validated"; steps: TestStep[]; tags?: string[]; variables?: { [key: string]: string } };
 export type TestAtom = { accessibilityId?: string; accessibilityIdRegex?: string; name?: TestTextMatch; resourceId?: string; resourceIdRegex?: string; role?: string; text?: TestTextMatch };
 export type TestCleanupStep = TestStepPressDPad | TestStepTerminate;
 export type TestFingerprint = { accessibilityId?: string; ancestors?: string[]; bounds: number[]; build?: string; match?: TestProfile; order: number; redacted?: boolean; resourceId?: string; role?: string; text?: string };

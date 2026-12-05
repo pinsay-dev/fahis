@@ -167,6 +167,7 @@ type startInput struct {
 	Target    string `json:"target"`
 	Headed    bool   `json:"headed"`
 	Launch    *bool  `json:"launch"`
+	Locale    string `json:"locale"`
 }
 
 type startData struct {
@@ -185,6 +186,9 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	}
 	if s.cfg.ReadOnly && launch {
 		return fail(failure(errcode.InvalidInput, "read-only mode requires launch:false"))
+	}
+	if s.cfg.ReadOnly && in.Locale != "" {
+		return fail(failure(errcode.InvalidInput, "read-only mode does not allow locale"))
 	}
 	if err := s.reg.reserve(); err != nil {
 		return fail(err)
@@ -205,7 +209,7 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 		TargetName: in.Target,
 		SessionID:  id,
 		Headed:     in.Headed,
-		Launch:     launch,
+		Launch:     launch && in.Locale == "", // with a locale the app starts after it is set
 		ReadOnly:   s.cfg.ReadOnly,
 		Home:       s.cfg.Home,
 		SDKRoot:    s.cfg.SDKRoot,
@@ -216,6 +220,15 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	}
 	for _, w := range opened.Warnings {
 		s.log.Printf("session %s: %s", id, w)
+	}
+	if in.Locale != "" {
+		err := applyLocale(ctx, opened, in.Locale, launch)
+		if err != nil {
+			closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			_ = opened.Session.Close(closeCtx)
+			cancel()
+			return fail(err)
+		}
 	}
 	snap, err := opened.Session.Observe(ctx)
 	var page *snapshot.Snapshot
@@ -238,6 +251,23 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 	s.reg.commit(&entry{id: id, owner: owner, sess: opened.Session, artifacts: map[string]artifactRecord{}, rec: rec})
 	committed = true
 	return startData{SessionID: id, Capabilities: opened.Capabilities, Snapshot: page}, nil
+}
+
+// applyLocale sets the app language on a session opened without launching, then launches the app when asked.
+func applyLocale(ctx context.Context, o *target.Opened, locale string, launch bool) error {
+	if o.SetLocale == nil {
+		return errcode.New(errcode.UnsupportedCapability, "locale is not supported on this target")
+	}
+	if err := o.SetLocale(ctx, locale); err != nil {
+		return err
+	}
+	if !launch {
+		return nil
+	}
+	if o.Launch == nil {
+		return errcode.New(errcode.UnsupportedCapability, "this target cannot launch the app")
+	}
+	return o.Launch(ctx)
 }
 
 // ---- get_screen, get_screen_diff ----
