@@ -7,7 +7,7 @@ title: Installation
 
 Fahis is distributed as a single Go binary without Node.js, Python, or a host Java runtime (YAML replay, the MCP server and `doctor --fix` are built in). Platform prerequisites (such as `adb` and an Android emulator) are documented in [Android Setup](android-setup.md).
 
-> **Note:** Fahis 0.1.4 is published: npm, GitHub Releases, the POSIX installer and the PowerShell installer are available now. The Homebrew tap (`pinsay-dev/tap`), Scoop and Winget are not published yet. You can also build from source with `go build -o fahis ./cmd/fahis` (Go version as in `go.mod`).
+> **Note:** Fahis 0.1.5 is published: npm, GitHub Releases, the POSIX installer and the PowerShell installer are available now. The Homebrew tap (`pinsay-dev/tap`), Scoop and Winget are not published yet. You can also build from source with `go build -o fahis ./cmd/fahis` (Go version as in `go.mod`).
 
 ## Channels
 

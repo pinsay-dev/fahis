@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.5 (2026-12-06)
 
 ### Added
 - **Docs and skills inside the binary:** `fahis docs [TOPIC]` prints the documentation and the planner, generator and healer skills (`--lang ar|en`), and the MCP tool `get_docs` returns the same text, so an agent reads the YAML reference of the installed version without a repository or a network ([CLI Reference](docs/en/cli.md#fahis-docs), [MCP Server](docs/en/mcp.md#reading-the-docs-get_docs)). A new "With an AI Agent" section in [Quick Start](docs/en/quick-start.md) and in the npm README walks through install, `fahis init`, `fahis target add`, tests and report.
