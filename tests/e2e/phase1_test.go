@@ -736,37 +736,72 @@ func TestPhase1(t *testing.T) {
 
 		langToggle := selector.Selector{Atom: selector.Atom{ResourceID: nativeDemoPkg + ":id/lang_toggle"}}
 		delayStart := selector.Selector{Atom: selector.Atom{ResourceID: nativeDemoPkg + ":id/delay_start"}}
-		openList := selector.Selector{Atom: selector.Atom{ResourceID: nativeDemoPkg + ":id/open_list"}}
+		delayed := selector.Selector{Atom: selector.Atom{ResourceID: nativeDemoPkg + ":id/delayed"}}
 
 		waitForElement(t, ctx, h.sess, delayStart, 15*time.Second)
 
-		// The tap is itself a Fahis action: it invalidates every earlier ref and starts the app's own 2 s timer.
-		if _, _, err := h.sess.Do(ctx, action.Action{
-			Op:     action.OpTap,
-			Target: &action.Target{Selector: &delayStart},
-		}, h.policy); err != nil {
-			t.Fatalf("tap delay_start: %v", err)
-		}
+		// The demo starts in Arabic; either language's words count.
+		isWaiting := func(s string) bool { return s == "Waiting" || s == "انتظار" }
+		isReady := func(s string) bool { return s == "Ready" || s == "جاهز" }
 
-		// Fresh capture taken after the mutation; its refs are valid until the screen changes by itself.
-		snap, err := h.sess.Observe(ctx)
-		if err != nil {
-			t.Fatalf("observe after delay_start: %v", err)
+		// The tap is itself a Fahis action: it invalidates every earlier ref and (re)starts the app's own 2 s timer.
+		// The capture after it must land inside that timer. On a loaded host the tap's own post-action observation
+		// and this capture can take longer, so when the label already reads Ready, tap again (the demo restarts its
+		// timer) and capture again: three tries in all.
+		var snap *snapshot.Snapshot
+		var delayedIdx int
+		var err error
+		for try := 1; ; try++ {
+			if _, _, err := h.sess.Do(ctx, action.Action{
+				Op:     action.OpTap,
+				Target: &action.Target{Selector: &delayStart},
+			}, h.policy); err != nil {
+				t.Fatalf("tap delay_start: %v", err)
+			}
+			// Fresh capture taken after the mutation; its refs are valid until the screen changes by itself.
+			snap, err = h.sess.Observe(ctx)
+			if err != nil {
+				t.Fatalf("observe after delay_start: %v", err)
+			}
+			// The label always has text while the app's timer runs (the demo shows "Waiting"), so it is always in
+			// the capture and its own text changes: no assumption about how the platform lays out an empty TextView.
+			var derr, lerr error
+			delayedIdx, derr = selector.Resolve(delayed, snap.Elements)
+			_, lerr = selector.Resolve(langToggle, snap.Elements)
+			if derr != nil || lerr != nil {
+				t.Fatalf("resolve delayed/lang_toggle: %v / %v", derr, lerr)
+			}
+			e := snap.Elements[delayedIdx]
+			if isWaiting(e.Text) || isWaiting(e.Name) {
+				break
+			}
+			if try < 3 && (isReady(e.Text) || isReady(e.Name)) {
+				t.Logf("capture after delay_start (try %d) already reads Ready: slow host, tapping again", try)
+				continue
+			}
+			t.Fatalf("delayed label after delay_start (try %d): text %q, name %q, want Waiting or انتظار", try, e.Text, e.Name)
 		}
-		delayedIdx, derr := selector.Resolve(selector.Selector{Atom: selector.Atom{ResourceID: nativeDemoPkg + ":id/delayed"}}, snap.Elements)
-		openIdx, oerr := selector.Resolve(openList, snap.Elements)
-		_, lerr := selector.Resolve(langToggle, snap.Elements)
-		if oerr != nil || lerr != nil {
-			t.Fatalf("resolve open_list/lang_toggle: %v / %v", oerr, lerr)
-		}
-		// The delayed label, or (when an empty label is not distilled) the controls below it that its text pushes down.
-		moved := snap.Elements[openIdx].Ref
-		if derr == nil {
-			moved = snap.Elements[delayedIdx].Ref
-		}
-		t.Logf("capture 2: delayed present=%v, moved ref=%s", derr == nil, moved)
+		moved := snap.Elements[delayedIdx].Ref
+		t.Logf("capture 2: delayed ref=%s", moved)
 
-		time.Sleep(2500 * time.Millisecond) // the app changes by itself; no Fahis mutation
+		// Wait for the app's own change by observing it. Observing does not mutate and does not invalidate earlier
+		// refs. At most 24 observations stay below snapshot.Retained (32), so the capture above is never evicted.
+		ready := false
+		for i := 0; i < 24 && !ready; i++ {
+			if i > 0 {
+				time.Sleep(500 * time.Millisecond) // poll interval, not an assumption about the timer
+			}
+			cur, err := h.sess.Observe(ctx)
+			if err != nil {
+				t.Fatalf("observe while waiting for the delayed label: %v", err)
+			}
+			if ci, err := selector.Resolve(delayed, cur.Elements); err == nil {
+				ready = isReady(cur.Elements[ci].Text) || isReady(cur.Elements[ci].Name)
+			}
+		}
+		if !ready {
+			t.Fatalf("the delayed label never read Ready or جاهز within 24 observations")
+		}
 
 		execBefore := h.driver.execs.Load()
 		_, _, err = h.sess.Do(ctx, action.Action{
@@ -775,6 +810,9 @@ func TestPhase1(t *testing.T) {
 		}, h.policy)
 		if errcode.CodeOf(err) != errcode.StaleReference {
 			t.Fatalf("act on drifted ref err = %v (code %s), want %s", err, errcode.CodeOf(err), errcode.StaleReference)
+		}
+		if !strings.Contains(err.Error(), "element drifted") {
+			t.Fatalf("stale error is not a drift error (eviction or invalidation?): %v", err)
 		}
 		if execAfter := h.driver.execs.Load(); execAfter != execBefore {
 			t.Fatalf("driver.Execute was called %d times for a drifted ref, want 0", execAfter-execBefore)

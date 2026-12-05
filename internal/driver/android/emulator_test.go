@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -235,16 +237,39 @@ func TestEmulatorPortSkipsBoundPort(t *testing.T) {
 	}
 }
 
+// expiringCtx is a parent context whose deadline the test ends by an event: Err() is DeadlineExceeded after
+// expire(), so StartAVD reports its boot timeout exactly when the test chooses, independent of load.
+type expiringCtx struct {
+	context.Context
+	done    chan struct{}
+	once    sync.Once
+	expired atomic.Bool
+}
+
+func newExpiringCtx() *expiringCtx {
+	return &expiringCtx{Context: context.Background(), done: make(chan struct{})}
+}
+func (c *expiringCtx) Done() <-chan struct{} { return c.done }
+func (c *expiringCtx) Err() error {
+	if c.expired.Load() {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+func (c *expiringCtx) expire() { c.once.Do(func() { c.expired.Store(true); close(c.done) }) }
+
 func TestEmulatorStartTimeoutKillsAndDeletes(t *testing.T) {
+	ctx := newExpiringCtx()
 	wantPort := firstFreeEvenPort(t)
 	wantSerial := fmt.Sprintf("emulator-%d", wantPort)
-	fake := &emuFakeRunner{fn: func(ctx context.Context, args []string) ([]byte, []byte, error) {
+	fake := &emuFakeRunner{fn: func(_ context.Context, args []string) ([]byte, []byte, error) {
 		switch {
 		case len(args) == 1 && args[0] == "-list-avds":
 			return []byte("Pixel_8\n"), nil, nil
 		case len(args) == 2 && args[0] == "devices":
 			return devicesBelow(wantPort), nil, nil
 		case argsHave(args, "getprop"):
+			ctx.expire()
 			return []byte("0\n"), nil, nil
 		case argsHave(args, "avd", "name"):
 			return []byte("Pixel_8\r\nOK\r\n"), nil, nil
@@ -264,7 +289,7 @@ func TestEmulatorStartTimeoutKillsAndDeletes(t *testing.T) {
 		Launch:       func(string, []string, []string) (*os.Process, error) { return child, nil },
 	}
 
-	_, err := emu.StartAVD(context.Background(), "Pixel_8", false, 50*time.Millisecond)
+	_, err := emu.StartAVD(ctx, "Pixel_8", false, time.Minute)
 	if errcode.CodeOf(err) != errcode.ActionTimeout {
 		t.Fatalf("timeout code = %q, want %q (err=%v)", errcode.CodeOf(err), errcode.ActionTimeout, err)
 	}

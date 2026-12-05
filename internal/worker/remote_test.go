@@ -122,7 +122,8 @@ func startRemote(t *testing.T, mod func(*Policy)) *remoteEnv {
 		AllowedSecretEnv: []string{"FAHIS_TEST_PW"},
 	}
 	return &remoteEnv{srv: srv, op: op, clock: clock, cfg: cfg, pol: pol,
-		opener: Opener{Timeout: 5 * time.Second, Clock: clock, heartbeat: 10 * time.Millisecond}}
+		// Timeout is a hang guard: the lease and heartbeat logic run on the fake clock.
+		opener: Opener{Timeout: time.Minute, Clock: clock, heartbeat: 10 * time.Millisecond}}
 }
 
 func (e *remoteEnv) open(t *testing.T, mod func(*config.Config)) *target.Opened {
@@ -367,7 +368,8 @@ func (fw *fakeWorker) config(t *testing.T, allowed ...string) config.Config {
 func (fw *fakeWorker) open(t *testing.T, o Opener, allowed ...string) (*target.Opened, error) {
 	t.Helper()
 	if o.Timeout == 0 {
-		o.Timeout = 5 * time.Second
+		// Timeout is a hang guard: the lease and heartbeat logic run on the fake clock.
+		o.Timeout = time.Minute
 	}
 	return o.Open(context.Background(), target.Options{Config: fw.config(t, allowed...), TargetName: "dev", SessionID: "s1"})
 }
