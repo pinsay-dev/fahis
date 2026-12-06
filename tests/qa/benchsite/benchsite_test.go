@@ -976,9 +976,9 @@ func TestQABenchsite(t *testing.T) {
 		}
 		for _, p := range ps {
 			pic := elements(p.src, `<picture\b`)
-			if len(pic) == 0 || !strings.Contains(pic[0], "brand/fahis-lockup-white.svg") || !strings.Contains(pic[0], "brand/fahis-lockup.svg") ||
+			if len(pic) == 0 || !strings.Contains(pic[0], "brand/fahis-logo-gold-transparent-white.svg") || !strings.Contains(pic[0], "brand/fahis-logo-gold-transparent.svg") ||
 				!strings.Contains(pic[0], "prefers-color-scheme: dark") {
-				t.Errorf("%s: header logo is not the brand lockup with its white variant for dark", p.name)
+				t.Errorf("%s: header logo is not the transparent gold logo with its white variant for dark", p.name)
 			}
 			// every table sits inside a .scroll box
 			for _, loc := range regexp.MustCompile(`<table\b`).FindAllStringIndex(p.src, -1) {
