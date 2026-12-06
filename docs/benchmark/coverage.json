@@ -58,6 +58,7 @@
         "android": {
           "value": "yes",
           "text_en": "Qualified on emulator; physical devices not yet qualified",
+          "text_ar": "مؤهَّل على المحاكي؛ الأجهزة الفعلية غير مؤهَّلة بعد",
           "source": "",
           "matrix": [
             [
@@ -78,6 +79,7 @@
         "ios": {
           "value": "yes",
           "text_en": "Qualified on simulator; physical iPhone not yet qualified",
+          "text_ar": "مؤهَّل على المحاكي؛ iPhone الفعلي غير مؤهَّل بعد",
           "source": "",
           "matrix": [
             [
@@ -90,6 +92,7 @@
         "smart_tv": {
           "value": "partial",
           "text_en": "Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported",
+          "text_ar": "محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم",
           "source": "",
           "matrix": [
             [
@@ -114,6 +117,7 @@
         "web": {
           "value": "partial",
           "text_en": "WebView in apps and TV web apps; not a browser test tool",
+          "text_ar": "WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات",
           "source": "",
           "matrix": [
             [
@@ -150,6 +154,7 @@
         "determinism": {
           "value": "deterministic",
           "text_en": "AI writes the tests via MCP; runs replay without an LLM",
+          "text_ar": "يكتب الذكاء الاصطناعي الاختبارات عبر MCP؛ ويُعاد تشغيلها دون LLM",
           "source": ""
         }
       }
@@ -164,6 +169,7 @@
         "needs_source": {
           "value": "yes",
           "text_en": "Dependency added to the app's own build.gradle",
+          "text_ar": "تبعية تُضاف إلى build.gradle الخاص بالتطبيق",
           "source": "https://developer.android.com/training/testing/espresso/setup"
         },
         "android": {
@@ -174,6 +180,7 @@
         "ios": {
           "value": "no",
           "text_en": "Android UI testing framework",
+          "text_ar": "إطار اختبار واجهة Android",
           "source": "https://developer.android.com/training/testing/espresso"
         },
         "smart_tv": {
@@ -184,6 +191,7 @@
         "web": {
           "value": "partial",
           "text_en": "Android WebView only (Espresso-Web)",
+          "text_ar": "WebView في Android فقط (Espresso-Web)",
           "source": "https://developer.android.com/training/testing/espresso/web"
         },
         "format": {
@@ -223,6 +231,7 @@
         "needs_source": {
           "value": "no",
           "text_en": "UI-layer automation, not code instrumentation",
+          "text_ar": "أتمتة على مستوى الواجهة، وليست instrumentation للشيفرة",
           "source": "https://docs.maestro.dev/get-started/supported-platform"
         },
         "android": {
@@ -268,6 +277,7 @@
         "determinism": {
           "value": "both",
           "text_en": "assertWithAI command uses an LLM at run time",
+          "text_ar": "الأمر assertWithAI يستخدم LLM وقت التشغيل",
           "source": "https://docs.maestro.dev/reference/commands-available/assertwithai"
         }
       }
@@ -283,6 +293,7 @@
         "needs_source": {
           "value": "no",
           "text_en": "Automates unmodified apps",
+          "text_ar": "يؤتمت التطبيقات دون تعديلها",
           "source": "https://appium.io/docs/en/latest/intro/appium/"
         },
         "android": {
@@ -298,6 +309,7 @@
         "smart_tv": {
           "value": "partial",
           "text_en": "Docs list tvOS, Android TV and Samsung",
+          "text_ar": "يذكر التوثيق tvOS وAndroid TV وSamsung",
           "source": "https://appium.io/docs/en/latest/"
         },
         "web": {
@@ -342,21 +354,25 @@
         "needs_source": {
           "value": "yes",
           "text_en": "UI tests are a test target of the app's Xcode project",
+          "text_ar": "اختبارات الواجهة هدف اختبار في مشروع Xcode الخاص بالتطبيق",
           "source": "https://developer.apple.com/documentation/xcode/testing"
         },
         "android": {
           "value": "no",
           "text_en": "Apple platforms only",
+          "text_ar": "منصات Apple فقط",
           "source": "https://developer.apple.com/documentation/xcuiautomation"
         },
         "ios": {
           "value": "yes",
           "text_en": "UI tests of the app's own UI in Xcode",
+          "text_ar": "اختبارات واجهة التطبيق نفسه في Xcode",
           "source": "https://developer.apple.com/xcode/"
         },
         "smart_tv": {
           "value": "partial",
           "text_en": "tvOS only (XCUIRemote)",
+          "text_ar": "tvOS فقط (XCUIRemote)",
           "source": "https://developer.apple.com/documentation/xcuiautomation/xcuiremote"
         },
         "web": {
@@ -475,6 +491,7 @@
         "smart_tv": {
           "value": "partial",
           "text_en": "Docs list tvOS, Android TV and Samsung via Appium",
+          "text_ar": "يذكر التوثيق tvOS وAndroid TV وSamsung عبر Appium",
           "source": "https://webdriver.io/docs/appium"
         },
         "web": {
@@ -505,6 +522,7 @@
         "determinism": {
           "value": "both",
           "text_en": "AI Steps let a model perform a step at run time",
+          "text_ar": "خطوات AI Steps تتيح لنموذج تنفيذ خطوة وقت التشغيل",
           "source": "https://webdriver.io/docs/ai-steps"
         }
       }
@@ -534,6 +552,7 @@
         "smart_tv": {
           "value": "partial",
           "text_en": "Android TV emulator; Samsung TV Simulator for Tizen web apps",
+          "text_ar": "محاكي Android TV؛ Samsung TV Simulator لتطبيقات ويب Tizen",
           "source": "https://developer.android.com/studio/run/managing-avds"
         },
         "web": {

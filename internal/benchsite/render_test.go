@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode"
 )
 
 var pageFiles = []string{"docs/index.html", "docs/ar/index.html"}
@@ -352,5 +353,75 @@ func TestOnlyOwnScript(t *testing.T) {
 		if cssHTTP.MatchString(s) {
 			t.Errorf("%s: a stylesheet loads an http URL", name)
 		}
+	}
+}
+
+func hasArabicRune(s string) bool {
+	for _, r := range s {
+		if r >= 0x0600 && r <= 0x06FF {
+			return true
+		}
+	}
+	return false
+}
+
+func TestArabicCopyComplete(t *testing.T) {
+	root := repoRoot(t)
+	en, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.en.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ar, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.ar.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
+	for k, e := range en {
+		a, ok := ar[k]
+		if !ok {
+			t.Errorf("copy.ar.json: missing key %s", k)
+			continue
+		}
+		if k == "lang.switch" {
+			continue
+		}
+		if !hasArabicRune(a) {
+			t.Errorf("copy.ar.json: %s has no Arabic letter: %q", k, a)
+		}
+		if a == e && strings.IndexFunc(placeholder.ReplaceAllString(e, ""), unicode.IsLetter) >= 0 {
+			t.Errorf("copy.ar.json: %s equals its English value: %q", k, a)
+		}
+	}
+	for k := range ar {
+		if _, ok := en[k]; !ok {
+			t.Errorf("copy.ar.json: extra key %s", k)
+		}
+	}
+}
+
+func TestCoverageArabicNotes(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if c.TextEN == "" {
+				continue
+			}
+			if c.TextAR == "" || !hasArabicRune(c.TextAR) {
+				t.Errorf("coverage.json: %s/%s: text_en has no Arabic text_ar (%q)", e.ID, id, c.TextAR)
+			}
+		}
+	}
+}
+
+func TestArabicPageShell(t *testing.T) {
+	s := string(rendered(t)["docs/ar/index.html"])
+	if !strings.HasPrefix(s, "<!doctype html>") {
+		t.Errorf("docs/ar/index.html does not start with <!doctype html>")
+	}
+	if !strings.Contains(s, `<html lang="ar" dir="rtl"`) {
+		t.Errorf("docs/ar/index.html has no <html lang=\"ar\" dir=\"rtl\"")
 	}
 }
