@@ -109,7 +109,7 @@
               "Web app driver"
             ]
           ],
-          "level": "qualified (emulator/simulator) / qualified (emulator/simulator) / qualified (headless Chrome) / unsupported"
+          "level": "qualified (emulator/simulator) / qualified (headless Chrome) / unsupported"
         },
         "web": {
           "value": "partial",

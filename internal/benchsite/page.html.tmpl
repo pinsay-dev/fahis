@@ -1,0 +1,164 @@
+{{define "cell"}}{{if eq .Kind "metric"}}{{m .ID}}{{else if eq .Kind "key"}}{{t .Key}}{{else if eq .Kind "verdicts"}}{{range $i, $w := .Words}}{{if $i}}, {{end}}{{t (printf "verdict.%s" $w)}}{{end}}{{else}}{{.Text}}{{end}}{{end}}
+
+{{define "table"}}
+<table>
+<caption>{{t .CaptionKey}}</caption>
+<thead><tr>{{range .Head}}<th scope="col">{{template "cell" .}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Rows}}<tr>{{range $i, $c := .}}{{if eq $i 0}}<th scope="row">{{template "cell" $c}}</th>{{else}}<td>{{template "cell" $c}}</td>{{end}}{{end}}</tr>
+{{end}}</tbody>
+</table>
+{{end}}
+
+{{define "round"}}
+{{$round := .ID}}
+<article class="round" id="round-{{.ID}}">
+<h3>{{t "res.round"}}</h3>
+{{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
+<div class="runs" role="group" aria-label="{{tx "res.runs"}}">
+<span class="runs-label">{{t "res.runs"}}</span>
+<button type="button" data-runs="en" aria-pressed="true">{{t "res.runs.en"}}</button>
+<button type="button" data-runs="ar" aria-pressed="false">{{t "res.runs.ar"}}</button>
+</div>
+<div role="tablist" aria-label="{{tx "res.tablist"}}">
+{{range $i, $p := .Panels}}<button type="button" role="tab" id="tab-{{$round}}-{{$p.ID}}" aria-controls="panel-{{$round}}-{{$p.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{t (printf "res.%s.title" $p.ID)}}</button>
+{{end}}</div>
+{{range $p := .Panels}}
+<section role="tabpanel" id="panel-{{$round}}-{{$p.ID}}" aria-labelledby="tab-{{$round}}-{{$p.ID}}" data-panel="{{$p.ID}}">
+{{range $b := $p.Blocks}}
+<div{{if $b.Runs}} data-runs="{{$b.Runs}}"{{end}}>
+{{if $b.Runs}}<h4>{{t (printf "res.runs.%s" $b.Runs)}}</h4>{{end}}
+<p class="caption">{{t (printf "res.%s.caption" $p.ID)}}</p>
+<div class="chart" aria-hidden="true">
+{{range $b.Chart}}<div class="bar" data-tool="{{.Tool}}" style="--v:{{frac .ID .Of .Peers}}"><span class="bar-label">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}</span></div>
+{{end}}</div>
+{{range $b.Tables}}{{template "table" .}}{{end}}
+</div>
+{{end}}
+</section>
+{{end}}
+</article>
+{{end}}
+
+{{define "page"}}<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{tx "page.title"}}</title>
+<meta name="description" content="{{tx "page.description"}}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{.Base}}brand/fahis-app-icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="{{.Base}}brand/fahis-app-icon-16.png">
+<link rel="apple-touch-icon" href="{{.Base}}brand/fahis-app-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{tx "page.title"}}">
+<meta property="og:description" content="{{tx "page.description"}}">
+<meta property="og:image" content="{{.SiteURL}}brand/social-preview-1280x640.png">
+<meta property="og:url" content="{{.Canonical}}">
+<link rel="canonical" href="{{.Canonical}}">
+<link rel="alternate" hreflang="en" href="{{.SiteURL}}">
+<link rel="alternate" hreflang="ar" href="{{.SiteURL}}ar/">
+<link rel="alternate" hreflang="x-default" href="{{.SiteURL}}">
+<link rel="stylesheet" href="{{.Base}}site/site.css">
+<script src="{{.Base}}site/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">{{t "skip"}}</a>
+<header class="site">
+<a class="logo" href="#top"><picture><source srcset="{{.Base}}brand/fahis-lockup-white.svg" media="(prefers-color-scheme: dark)"><img src="{{.Base}}brand/fahis-lockup.svg" alt="Fahis" width="{{.LogoW}}" height="{{.LogoH}}"></picture></a>
+<nav aria-label="{{tx "nav.label"}}">
+<a href="#limits">{{t "nav.limits"}}</a>
+<a href="#coverage">{{t "nav.coverage"}}</a>
+<a href="#results">{{t "nav.results"}}</a>
+<a href="#method">{{t "nav.method"}}</a>
+</nav>
+<a class="lang-switch" id="lang-switch" href="{{.Other}}" hreflang="{{.OtherLang}}" lang="{{.OtherLang}}">{{t "lang.switch"}}</a>
+</header>
+<main id="main">
+<section id="what">
+<h1 id="top">{{t "hero.title"}}</h1>
+<p>{{t "hero.line1"}}</p>
+<p>{{t "hero.line2"}}</p>
+<p>{{t "hero.line3"}}</p>
+<ul class="headlines">
+<li class="headline"><p>{{t "card.arabic"}}</p><a href="#m-arabic">{{t "card.more"}}</a></li>
+<li class="headline"><p>{{t "card.reliability"}}</p><a href="#m-reliability">{{t "card.more"}}</a></li>
+<li class="headline"><p>{{t "card.breaks"}}</p><a href="#m-breaks">{{t "card.more"}}</a></li>
+<li class="headline"><p>{{t "card.time"}}</p><a href="#m-time">{{t "card.more"}}</a></li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>{{t "limits.title"}}</h2>
+<ul>
+<li>{{t "limits.speed"}}</li>
+<li>{{t "limits.authoring"}}</li>
+<li>{{t "limits.resources"}}</li>
+<li>{{t "limits.devices"}}</li>
+</ul>
+</section>
+
+<section id="coverage">
+<h2>{{t "cov.title"}}</h2>
+<p>{{t "cov.intro"}}</p>
+<div class="chips" role="group" aria-label="{{tx "cov.filter"}}">
+{{range .Coverage.Needs}}<button type="button" class="chip" data-need="{{.}}" aria-pressed="false">{{t (printf "cov.need.%s" .)}}</button>
+{{end}}</div>
+<p id="coverage-count" aria-live="polite" data-label="{{tx "cov.count"}}" hidden></p>
+<div class="scroll" tabindex="0" role="region" aria-label="{{tx "cov.title"}}">
+<table class="coverage">
+<caption>{{t "cov.title"}}</caption>
+<thead><tr><th scope="col">{{t "cov.tool"}}</th>{{range .Coverage.Head}}<th scope="col">{{t .}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Coverage.Entries}}<tr data-entry="{{.ID}}" data-needs="{{.Needs}}"><th scope="row"><a href="{{.URL}}" rel="noopener">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</a>{{if .Badge}} <span class="badge">{{t .Badge}}</span>{{end}}</th>
+{{range .Cells}}<td{{if .DataValue}} data-value="{{.DataValue}}"{{end}}>{{if .ValueKey}}{{t .ValueKey}}{{else}}{{.ValueText}}{{end}}{{if .Note}} <span class="note">{{.Note}}</span>{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}{{if .Source}} <a class="source" href="{{.Source}}" rel="noopener">{{t "cov.source"}}</a>{{end}}</td>
+{{end}}</tr>
+{{end}}</tbody>
+</table>
+</div>
+</section>
+
+<section id="results">
+<h2>{{t "res.title"}}</h2>
+<p>{{t "res.intro"}}</p>
+{{range .Rounds}}{{.Body}}
+{{end}}</section>
+
+<section id="next">
+<h2>{{t "next.title"}}</h2>
+{{range .Planned}}<article class="planned" id="planned-{{.ID}}">
+<h3>{{range $i, $n := .Tools}}{{if $i}}, {{end}}{{$n}}{{end}}</h3>
+<p><strong>{{t "next.planned"}}</strong> {{t "next.body"}}</p>
+</article>
+{{end}}</section>
+
+<section id="conditions">
+<h2>{{t "cond.title"}}</h2>
+<ul>
+<li>{{t "cond.device"}}</li>
+<li>{{t "cond.host"}}</li>
+<li>{{t "cond.fixture"}}</li>
+<li>{{t "cond.ports"}}</li>
+<li>{{t "cond.n"}}</li>
+<li>{{t "cond.authors"}}</li>
+<li>{{t "cond.findings"}}</li>
+</ul>
+</section>
+
+<section id="method">
+<h2>{{t "nav.method"}}</h2>
+{{range .Methods}}<section id="m-{{.ID}}">
+<h3>{{t .TitleKey}}</h3>
+<p>{{t .BodyKey}}</p>
+<p class="links"><a href="{{.ReportURL}}" rel="noopener">{{t "method.report"}}</a> <a href="{{.RawURL}}" rel="noopener">{{t "method.raw"}}</a></p>
+</section>
+{{end}}</section>
+</main>
+<footer>
+<p><a href="{{.RawURL}}" rel="noopener">{{t "footer.data"}}</a> · <a href="{{.RepoURL}}" rel="noopener">{{t "footer.repo"}}</a></p>
+<p>{{t "footer.license"}} {{t "footer.authors"}}</p>
+</footer>
+</body>
+</html>
+{{end}}

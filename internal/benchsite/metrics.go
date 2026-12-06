@@ -338,6 +338,7 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	m.values["round.app.version"] = r.App.Version
 	m.values["round.app.commit"] = r.App.Commit
 	m.values["round.device.api"] = r.Device.API
+	m.values["round.device.abi"] = r.Device.ABI
 	for _, tool := range r.Tools {
 		m.values["round.tool."+tool.ID+".name"] = tool.Name
 		m.values["round.tool."+tool.ID+".version"] = tool.Version

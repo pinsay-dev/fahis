@@ -36,13 +36,13 @@ func realRound(t *testing.T) (Round, *Metrics) {
 	var r Round
 	found := false
 	for _, c := range rounds {
-		if c.Status == "measured" {
+		if c.ID == "2026-12-04-antennapod" {
 			r, found = c, true
 			break
 		}
 	}
 	if !found {
-		t.Fatal("no measured round under docs/benchmark/rounds")
+		t.Fatal("round 2026-12-04-antennapod not found")
 	}
 	m, err := LoadMetrics(r)
 	if err != nil {
@@ -84,6 +84,7 @@ func TestLoadMetricsRealRound(t *testing.T) {
 		{"ratio.en.fahis_per_espresso", "2.79"},
 		{"ratio.en.maestro_per_fahis", "2.18"},
 		{"negative.maestro.n", "79"},
+		{"round.device.abi", "arm64-v8a"},
 	}
 	for _, w := range want {
 		got, err := m.Lookup(w.id)
