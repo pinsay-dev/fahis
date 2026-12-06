@@ -706,6 +706,22 @@ type covCellView struct {
 	DataValue, ValueKey, ValueText, Note, Level, Source string
 }
 
+// levelKey maps one support-matrix level ("qualified (emulator/simulator)") to its copy key.
+func levelKey(level string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(level) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return "cov.level." + strings.TrimSuffix(b.String(), "-")
+}
+
 func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageView, error) {
 	v := coverageView{Needs: needNames}
 	for _, a := range c.Attributes {
@@ -735,7 +751,18 @@ func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageVie
 		var needs []string
 		for _, a := range c.Attributes {
 			cl := e.Cells[a.ID]
-			cv := covCellView{Level: cl.Level, Source: cl.Source}
+			cv := covCellView{Source: cl.Source}
+			if cl.Level != "" {
+				var parts []string
+				for _, part := range strings.Split(cl.Level, " / ") {
+					word, ok := copy[levelKey(part)]
+					if !ok {
+						return v, fmt.Errorf("benchsite: no copy key %s for level %q", levelKey(part), part)
+					}
+					parts = append(parts, word)
+				}
+				cv.Level = strings.Join(parts, " / ")
+			}
 			cv.Note = cl.TextEN
 			if lang == "ar" && cl.TextAR != "" {
 				cv.Note = cl.TextAR
@@ -753,6 +780,9 @@ func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageVie
 					cv.ValueKey = "cov.value.unknown"
 				} else {
 					cv.ValueText = cl.Value
+					if lang == "ar" && cl.ValueAR != "" {
+						cv.ValueText = cl.ValueAR
+					}
 				}
 			default:
 				return v, fmt.Errorf("benchsite: attribute %s: kind %q is not bool or text", a.ID, a.Kind)

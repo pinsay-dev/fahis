@@ -73,15 +73,15 @@
 <tbody>
 <tr data-entry="fahis" data-needs="no_source smart_tv ai_mcp arabic_rtl ios"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
 <td data-value="no">لا</td>
-<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ الأجهزة الفعلية غير مؤهَّلة بعد</span> <span class="level">qualified (emulator/simulator)</span></td>
-<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ iPhone الفعلي غير مؤهَّل بعد</span> <span class="level">qualified (emulator/simulator)</span></td>
-<td data-value="partial">جزئي <span class="note">محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome) / unsupported</span></td>
-<td data-value="partial">جزئي <span class="note">WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome)</span></td>
+<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ الأجهزة الفعلية غير مؤهَّلة بعد</span> <span class="level">مؤهَّل (محاكي)</span></td>
+<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ iPhone الفعلي غير مؤهَّل بعد</span> <span class="level">مؤهَّل (محاكي)</span></td>
+<td data-value="partial">جزئي <span class="note">محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم</span> <span class="level">مؤهَّل (محاكي) / مؤهَّل (Chrome بلا واجهة) / غير مدعوم</span></td>
+<td data-value="partial">جزئي <span class="note">WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات</span> <span class="level">مؤهَّل (محاكي) / مؤهَّل (Chrome بلا واجهة)</span></td>
 <td>YAML</td>
 <td data-value="yes">نعم</td>
 <td data-value="yes">نعم</td>
 <td>Apache-2.0</td>
-<td>deterministic <span class="note">يكتب الذكاء الاصطناعي الاختبارات عبر MCP؛ ويُعاد تشغيلها دون LLM</span></td>
+<td>حتمي <span class="note">يكتب الذكاء الاصطناعي الاختبارات عبر MCP؛ ويُعاد تشغيلها دون LLM</span></td>
 </tr>
 <tr data-entry="espresso" data-needs=""><th scope="row"><a href="https://developer.android.com/training/testing/espresso" rel="noopener">Espresso</a></th>
 <td data-value="yes">نعم <span class="note">تبعية تُضاف إلى build.gradle الخاص بالتطبيق</span> <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">المصدر</a></td>
@@ -89,11 +89,11 @@
 <td data-value="no">لا <span class="note">إطار اختبار واجهة Android</span> <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="partial">جزئي <span class="note">WebView في Android فقط (Espresso-Web)</span> <a class="source" href="https://developer.android.com/training/testing/espresso/web" rel="noopener">المصدر</a></td>
-<td>Kotlin / Java code <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">المصدر</a></td>
+<td>شيفرة Kotlin / Java <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
 <td>Apache-2.0 <a class="source" href="https://github.com/android/android-test/blob/main/LICENSE" rel="noopener">المصدر</a></td>
-<td>deterministic <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener">المصدر</a></td>
+<td>حتمي <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener">المصدر</a></td>
 </tr>
 <tr data-entry="maestro" data-needs="no_source ai_mcp ios"><th scope="row"><a href="https://docs.maestro.dev/" rel="noopener">Maestro</a></th>
 <td data-value="no">لا <span class="note">أتمتة على مستوى الواجهة، وليست instrumentation للشيفرة</span> <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener">المصدر</a></td>
@@ -105,7 +105,7 @@
 <td data-value="yes">نعم <a class="source" href="https://docs.maestro.dev/get-started/maestro-mcp" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td>Apache-2.0 <a class="source" href="https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE" rel="noopener">المصدر</a></td>
-<td>both <span class="note">الأمر assertWithAI يستخدم LLM وقت التشغيل</span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener">المصدر</a></td>
+<td>كلاهما <span class="note">الأمر assertWithAI يستخدم LLM وقت التشغيل</span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener">المصدر</a></td>
 </tr>
 <tr data-entry="appium" data-needs="no_source smart_tv ios"><th scope="row"><a href="https://appium.io/docs/en/latest/" rel="noopener">Appium 3</a> <span class="badge">لم يُقَس بعد؛ مخطط له في الجولة التالية</span></th>
 <td data-value="no">لا <span class="note">يؤتمت التطبيقات دون تعديلها</span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener">المصدر</a></td>
@@ -113,7 +113,7 @@
 <td data-value="yes">نعم <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">المصدر</a></td>
 <td data-value="partial">جزئي <span class="note">يذكر التوثيق tvOS وAndroid TV وSamsung</span> <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">المصدر</a></td>
 <td data-value="yes">نعم <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">المصدر</a></td>
-<td>Code in any language <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener">المصدر</a></td>
+<td>شيفرة بأي لغة <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
 <td>Apache-2.0 <a class="source" href="https://github.com/appium/appium/blob/master/LICENSE" rel="noopener">المصدر</a></td>
@@ -125,11 +125,11 @@
 <td data-value="yes">نعم <span class="note">اختبارات واجهة التطبيق نفسه في Xcode</span> <a class="source" href="https://developer.apple.com/xcode/" rel="noopener">المصدر</a></td>
 <td data-value="partial">جزئي <span class="note">tvOS فقط (XCUIRemote)</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiremote" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
-<td>Swift / Objective-C code <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiapplication" rel="noopener">المصدر</a></td>
+<td>شيفرة Swift / Objective-C <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiapplication" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
-<td>deterministic <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener">المصدر</a></td>
+<td>حتمي <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener">المصدر</a></td>
 </tr>
 <tr data-entry="katalon" data-needs="ios"><th scope="row"><a href="https://katalon.com/katalon-studio" rel="noopener">Katalon</a> <span class="badge">لم يُقَس</span></th>
 <td data-value="unknown">غير معروف</td>
@@ -137,10 +137,10 @@
 <td data-value="yes">نعم <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="yes">نعم <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">المصدر</a></td>
-<td>No-code / low-code / code <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">المصدر</a></td>
+<td>دون شيفرة / شيفرة قليلة / شيفرة <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
-<td>Proprietary <a class="source" href="https://katalon.com/terms" rel="noopener">المصدر</a></td>
+<td>مغلق المصدر <a class="source" href="https://katalon.com/terms" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 </tr>
 <tr data-entry="wdio" data-needs="smart_tv ai_mcp ios"><th scope="row"><a href="https://webdriver.io/docs/appium" rel="noopener">WebdriverIO (with Appium)</a> <span class="badge">لم يُقَس</span></th>
@@ -149,11 +149,11 @@
 <td data-value="yes">نعم <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">المصدر</a></td>
 <td data-value="partial">جزئي <span class="note">يذكر التوثيق tvOS وAndroid TV وSamsung عبر Appium</span> <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">المصدر</a></td>
 <td data-value="yes">نعم <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">المصدر</a></td>
-<td>JavaScript / TypeScript code <a class="source" href="https://webdriver.io/docs/gettingstarted" rel="noopener">المصدر</a></td>
+<td>شيفرة JavaScript / TypeScript <a class="source" href="https://webdriver.io/docs/gettingstarted" rel="noopener">المصدر</a></td>
 <td data-value="yes">نعم <a class="source" href="https://webdriver.io/docs/mcp" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td>MIT <a class="source" href="https://github.com/webdriverio/webdriverio/blob/main/LICENSE" rel="noopener">المصدر</a></td>
-<td>both <span class="note">خطوات AI Steps تتيح لنموذج تنفيذ خطوة وقت التشغيل</span> <a class="source" href="https://webdriver.io/docs/ai-steps" rel="noopener">المصدر</a></td>
+<td>كلاهما <span class="note">خطوات AI Steps تتيح لنموذج تنفيذ خطوة وقت التشغيل</span> <a class="source" href="https://webdriver.io/docs/ai-steps" rel="noopener">المصدر</a></td>
 </tr>
 <tr data-entry="smarttv" data-needs="smart_tv"><th scope="row"><a href="https://developer.android.com/studio/run/managing-avds" rel="noopener">أدوات منصات التلفاز الذكي</a> <span class="badge">لم يُقَس</span></th>
 <td data-value="unknown">غير معروف</td>

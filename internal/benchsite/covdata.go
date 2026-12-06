@@ -30,12 +30,13 @@ type CovEntry struct {
 }
 
 type CovCell struct {
-	Value  string     `json:"value"`
-	TextEN string     `json:"text_en"`
-	TextAR string     `json:"text_ar"`
-	Source string     `json:"source"`
-	Matrix [][]string `json:"matrix"`
-	Level  string     `json:"level"`
+	Value   string     `json:"value"`
+	ValueAR string     `json:"value_ar"`
+	TextEN  string     `json:"text_en"`
+	TextAR  string     `json:"text_ar"`
+	Source  string     `json:"source"`
+	Matrix  [][]string `json:"matrix"`
+	Level   string     `json:"level"`
 }
 
 func LoadCoverage(path string) (Coverage, error) {

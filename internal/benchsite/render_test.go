@@ -425,3 +425,32 @@ func TestArabicPageShell(t *testing.T) {
 		t.Errorf("docs/ar/index.html has no <html lang=\"ar\" dir=\"rtl\"")
 	}
 }
+
+func TestArabicCoverageLabels(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]string{}
+	for _, a := range cov.Attributes {
+		kinds[a.ID] = a.Kind
+	}
+	page := string(rendered(t)["docs/ar/index.html"])
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if kinds[id] != "text" || slices.Contains([]string{"unknown", "YAML", "Apache-2.0", "MIT"}, c.Value) {
+				continue
+			}
+			if !hasArabicRune(c.ValueAR) {
+				t.Errorf("coverage.json: %s/%s: value %q has no Arabic value_ar (%q)", e.ID, id, c.Value, c.ValueAR)
+				continue
+			}
+			if !strings.Contains(page, html.EscapeString(c.ValueAR)) {
+				t.Errorf("docs/ar/index.html: missing value_ar %q", c.ValueAR)
+			}
+		}
+	}
+	if regexp.MustCompile(`class="level">[A-Za-z]`).MatchString(page) {
+		t.Errorf("docs/ar/index.html: a coverage level is still in English")
+	}
+}

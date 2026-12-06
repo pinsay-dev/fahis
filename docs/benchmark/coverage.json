@@ -153,6 +153,7 @@
         },
         "determinism": {
           "value": "deterministic",
+          "value_ar": "حتمي",
           "text_en": "AI writes the tests via MCP; runs replay without an LLM",
           "text_ar": "يكتب الذكاء الاصطناعي الاختبارات عبر MCP؛ ويُعاد تشغيلها دون LLM",
           "source": ""
@@ -196,6 +197,7 @@
         },
         "format": {
           "value": "Kotlin / Java code",
+          "value_ar": "شيفرة Kotlin / Java",
           "text_en": "",
           "source": "https://developer.android.com/training/testing/espresso/setup"
         },
@@ -216,6 +218,7 @@
         },
         "determinism": {
           "value": "deterministic",
+          "value_ar": "حتمي",
           "text_en": "",
           "source": "https://developer.android.com/training/testing/espresso"
         }
@@ -276,6 +279,7 @@
         },
         "determinism": {
           "value": "both",
+          "value_ar": "كلاهما",
           "text_en": "assertWithAI command uses an LLM at run time",
           "text_ar": "الأمر assertWithAI يستخدم LLM وقت التشغيل",
           "source": "https://docs.maestro.dev/reference/commands-available/assertwithai"
@@ -319,6 +323,7 @@
         },
         "format": {
           "value": "Code in any language",
+          "value_ar": "شيفرة بأي لغة",
           "text_en": "",
           "source": "https://appium.io/docs/en/latest/intro/appium/"
         },
@@ -382,6 +387,7 @@
         },
         "format": {
           "value": "Swift / Objective-C code",
+          "value_ar": "شيفرة Swift / Objective-C",
           "text_en": "",
           "source": "https://developer.apple.com/documentation/xcuiautomation/xcuiapplication"
         },
@@ -402,6 +408,7 @@
         },
         "determinism": {
           "value": "deterministic",
+          "value_ar": "حتمي",
           "text_en": "",
           "source": "https://developer.apple.com/documentation/xcuiautomation"
         }
@@ -441,6 +448,7 @@
         },
         "format": {
           "value": "No-code / low-code / code",
+          "value_ar": "دون شيفرة / شيفرة قليلة / شيفرة",
           "text_en": "",
           "source": "https://katalon.com/katalon-studio"
         },
@@ -456,6 +464,7 @@
         },
         "license": {
           "value": "Proprietary",
+          "value_ar": "مغلق المصدر",
           "text_en": "",
           "source": "https://katalon.com/terms"
         },
@@ -501,6 +510,7 @@
         },
         "format": {
           "value": "JavaScript / TypeScript code",
+          "value_ar": "شيفرة JavaScript / TypeScript",
           "text_en": "",
           "source": "https://webdriver.io/docs/gettingstarted"
         },
@@ -521,6 +531,7 @@
         },
         "determinism": {
           "value": "both",
+          "value_ar": "كلاهما",
           "text_en": "AI Steps let a model perform a step at run time",
           "text_ar": "خطوات AI Steps تتيح لنموذج تنفيذ خطوة وقت التشغيل",
           "source": "https://webdriver.io/docs/ai-steps"
