@@ -1,0 +1,14 @@
+{
+  "name": "fahis-qa-benchsite-browser",
+  "private": true,
+  "type": "module",
+  "description": "qa's browser checks of the benchmark site (docs/index.html, docs/ar/index.html); see playwright.config.mjs",
+  "scripts": {
+    "test": "playwright test",
+    "lighthouse": "sh lighthouse.sh"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.62.1"
+  }
+}
