@@ -37,7 +37,7 @@
 <section id="what">
 <h1 id="top">اختبارات واجهة لتطبيقات Android وiOS والتلفاز الذكي، دون شيفرة التطبيق المصدرية</h1>
 <p>يختبر Fahis التطبيق من الخارج (black-box): دون شيفرة مصدرية ودون نسخة بناء للاختبار.</p>
-<p>Android وiOS والتلفاز الذكي، مؤهَّلة حتى الآن على المحاكيات وفي Chrome بلا واجهة. يجهّز وكيل ذكاء اصطناعي الجهاز، ويكتب اختبارات YAML، ويشغّلها، ويقرأ التقرير عبر MCP؛ ثم يُعاد تشغيل الاختبارات دون LLM.</p>
+<p>Android وiOS والتلفاز الذكي، مُختبَرة حتى الآن على المحاكيات وفي Chrome بلا واجهة. يجهّز وكيل ذكاء اصطناعي الجهاز، ويكتب اختبارات YAML، ويشغّلها، ويقرأ التقرير عبر MCP؛ ثم يُعاد تشغيل الاختبارات دون LLM.</p>
 <p>العربية والكتابة من اليمين إلى اليسار في المقدمة: مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p>
 <ul class="headlines">
 <li class="headline"><p><strong>مطابقة النص العربي:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data>، وEspresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data>، وMaestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> (<data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> مع تعبير نمطي مكتوب يدوياً استغرقت كتابته <data value="45" data-metric="authoring.regex.wall">45</data> دقيقة).</p><a href="#m-arabic">كيف جرى هذا القياس</a></li>
@@ -53,7 +53,7 @@
 <li><strong>Espresso أسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية مقابل <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية (التشغيلات بالإنجليزية). يعمل داخل عملية التطبيق، ويحتاج إلى شيفرة التطبيق المصدرية، ويعمل على Android فقط.</li>
 <li><strong>كتابة الاختبارات استغرقت مع Fahis وقتاً أطول في المجموع:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> دقيقة على مدى <data value="3" data-metric="authoring.fahis.runs">3</data> من تشغيلات وكيل ذكاء اصطناعي برمجي، مقابل <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> دقيقة على مدى <data value="2" data-metric="authoring.maestro.runs">2</data> من التشغيلات مع Maestro.</li>
 <li><strong>ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso:</strong> يعمل Espresso على الجهاز، فأرقامه على المضيف تخص عملية adb فقط. المقياس المشترك هو زمن معالج الجهاز: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> ثانية، وFahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> ثانية، وMaestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> ثانية.</li>
-<li><strong>لا جهاز فعلياً بعد:</strong> الهواتف والتلفازات الفعلية غير مؤهَّلة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
+<li><strong>لا جهاز فعلياً بعد:</strong> الهواتف والتلفازات الفعلية غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
 </ul>
 </section>
 <section id="coverage">
@@ -74,10 +74,10 @@
 <tbody>
 <tr data-entry="fahis" data-needs="no_source smart_tv ai_mcp arabic_rtl ios"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
 <td data-value="no">لا</td>
-<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ الأجهزة الفعلية غير مؤهَّلة بعد</span> <span class="level">مؤهَّل (محاكي)</span></td>
-<td data-value="yes">نعم <span class="note">مؤهَّل على المحاكي؛ iPhone الفعلي غير مؤهَّل بعد</span> <span class="level">مؤهَّل (محاكي)</span></td>
-<td data-value="partial">جزئي <span class="note">محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم</span> <span class="level">مؤهَّل (محاكي) / مؤهَّل (Chrome بلا واجهة) / غير مدعوم</span></td>
-<td data-value="partial">جزئي <span class="note">WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات</span> <span class="level">مؤهَّل (محاكي) / مؤهَّل (Chrome بلا واجهة)</span></td>
+<td data-value="yes">نعم <span class="note">مُختبَر على المحاكي؛ الأجهزة الفعلية غير مُختبَرة بعد</span> <span class="level">مُختبَر (محاكي)</span></td>
+<td data-value="yes">نعم <span class="note">مُختبَر على المحاكي؛ iPhone الفعلي غير مُختبَر بعد</span> <span class="level">مُختبَر (محاكي)</span></td>
+<td data-value="partial">جزئي <span class="note">محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم</span> <span class="level">مُختبَر (محاكي) / مُختبَر (Chrome بلا واجهة) / غير مدعوم</span></td>
+<td data-value="partial">جزئي <span class="note">WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات</span> <span class="level">مُختبَر (محاكي) / مُختبَر (Chrome بلا واجهة)</span></td>
 <td>YAML</td>
 <td data-value="yes">نعم</td>
 <td data-value="yes">نعم</td>
