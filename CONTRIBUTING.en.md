@@ -105,3 +105,8 @@ This sign-off certifies that you have the legal right to submit the contribution
 
 All participants in this project are expected to follow the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 We are committed to maintaining a respectful, welcoming, and safe environment for all contributors and users.
+
+## Benchmark site
+
+The benchmark page (https://pinsay-dev.github.io/fahis/) is generated from `docs/benchmark/`. How to update it:
+[docs/benchmark/README.md](docs/benchmark/README.md).

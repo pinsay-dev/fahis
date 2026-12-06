@@ -105,3 +105,8 @@ git commit -s -m "docs: update contributing guide"
 
 يخضع جميع المشاركين في هذا المشروع لمدونة قواعد السلوك الواردة في [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 نلتزم بالحفاظ على بيئة محترمة ومرحبة وآمنة لجميع المساهمين والمستخدمين.
+
+## موقع المقارنة
+
+صفحة المقارنة (https://pinsay-dev.github.io/fahis/ar/) تُولَّد من `docs/benchmark/`. طريقة تحديثها في
+[docs/benchmark/README.md](docs/benchmark/README.md).
