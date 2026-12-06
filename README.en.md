@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-wordmark-latin-white.png">
-    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-wordmark-latin.png" alt="Fahis (فاحِص)" width="280">
-  </picture>
+  <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-logo-gold-1024.png" alt="فاحِص (Fahis)" width="200">
 </p>
 
 # Fahis (فاحِص)
