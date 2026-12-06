@@ -18,6 +18,10 @@
 | `fahis-icon-white.svg` | الأيقونة وحدها، على خلفية داكنة |
 | `fahis-app-icon.svg`، `fahis-app-icon-{16,32,180,512}.png` | أيقونة التطبيق (مربع بزوايا مستديرة): favicon بمقاس 16 و32، وApple touch icon بمقاس 180، و512 للمتاجر والصفحات |
 | `fahis-logo-gold.svg`، `fahis-logo-gold-1024.png` | شعار مربع على خلفية داكنة: الكلمة «فَاحِص» بخط Thmanyah Sans Bold (حروف محوّلة إلى مسارات) مع علامات التشكيل بالذهبي `#F2C45C`، للأفاتار والمعاينات |
+| `fahis-logo-gold-transparent.svg` / `.png` | الكلمة «فَاحِص» بتشكيل ذهبي وخط أزرق تحتها، بخلفية شفافة وكلمة داكنة `#14141A`، للخلفيات الفاتحة (PNG بضعف الحجم 2×، مقصوص على الرسم) |
+| `fahis-logo-gold-transparent-white.svg` / `.png` | الشعار نفسه بكلمة بيضاء، للخلفيات الداكنة |
+| `fahis-lockup-gold.svg` / `.png`، `fahis-lockup-gold-white.svg` / `.png` | الشعار مع الشعار النصي «اختبار تطبيقات الجوال والتلفاز، عربي أولاً» تحت الخط، للفاتح والداكن |
+| `fahis-lockup-gold-en.svg` / `.png`، `fahis-lockup-gold-en-white.svg` / `.png` | الشعار مع الشعار النصي الإنجليزي "Arabic-first mobile and TV app testing"، للفاتح والداكن |
 | `social-preview-1280x640.png` | صورة المعاينة الاجتماعية لمستودع GitHub (1280×640): الشعار الأبيض على خلفية `#14141A` |
 
 الألوان:
@@ -46,6 +50,10 @@ The icon is a line drawing of a TV with a check mark, next to a phone.
 | `fahis-icon-white.svg` | Icon alone, on dark backgrounds |
 | `fahis-app-icon.svg`, `fahis-app-icon-{16,32,180,512}.png` | App icon (rounded tile): 16 and 32 for favicons, 180 for the Apple touch icon, 512 for stores and pages |
 | `fahis-logo-gold.svg`, `fahis-logo-gold-1024.png` | Square logo on a dark background: the word «فَاحِص» in Thmanyah Sans Bold (outlined) with the diacritics in gold `#F2C45C`, for avatars and previews |
+| `fahis-logo-gold-transparent.svg` / `.png` | Wordmark «فَاحِص» with gold diacritics and a blue line under it, transparent background, dark word `#14141A`, for light backgrounds (PNG at 2×, trimmed to the artwork) |
+| `fahis-logo-gold-transparent-white.svg` / `.png` | The same with a white word, for dark backgrounds |
+| `fahis-lockup-gold.svg` / `.png`, `fahis-lockup-gold-white.svg` / `.png` | The logo with the Arabic tagline «اختبار تطبيقات الجوال والتلفاز، عربي أولاً» under the line, light and dark |
+| `fahis-lockup-gold-en.svg` / `.png`, `fahis-lockup-gold-en-white.svg` / `.png` | The logo with the English tagline "Arabic-first mobile and TV app testing", light and dark |
 | `social-preview-1280x640.png` | GitHub social preview (1280×640): the white lockup on `#14141A` |
 
 Colors:
