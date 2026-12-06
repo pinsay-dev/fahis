@@ -66,7 +66,7 @@
 <button type="button" class="chip" data-need="arabic_rtl" aria-pressed="false">Arabic / RTL</button>
 <button type="button" class="chip" data-need="ios" aria-pressed="false">iOS</button>
 </div>
-<p id="coverage-count" aria-live="polite" data-label="tools match" hidden></p>
+<p id="coverage-count" aria-live="polite" data-label="tools match"></p>
 <div class="scroll" tabindex="0" role="region" aria-label="What each tool covers">
 <table class="coverage">
 <caption>What each tool covers</caption>
@@ -85,82 +85,82 @@
 <td>deterministic <span class="note">AI writes the tests via MCP; runs replay without an LLM</span></td>
 </tr>
 <tr data-entry="espresso" data-needs=""><th scope="row"><a href="https://developer.android.com/training/testing/espresso" rel="noopener">Espresso</a></th>
-<td data-value="yes">yes <span class="note">Dependency added to the app&#39;s own build.gradle</span> <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">source</a></td>
-<td data-value="no">no <span class="note">Android UI testing framework</span> <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener">source</a></td>
+<td data-value="yes">yes <span class="note">Dependency added to the app&#39;s own build.gradle</span> <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Android">source</a></td>
+<td data-value="no">no <span class="note">Android UI testing framework</span> <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, iOS">source</a></td>
 <td data-value="unknown">unknown</td>
-<td data-value="partial">partial <span class="note">Android WebView only (Espresso-Web)</span> <a class="source" href="https://developer.android.com/training/testing/espresso/web" rel="noopener">source</a></td>
-<td>Kotlin / Java code <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener">source</a></td>
+<td data-value="partial">partial <span class="note">Android WebView only (Espresso-Web)</span> <a class="source" href="https://developer.android.com/training/testing/espresso/web" rel="noopener" aria-label="source: Espresso, Web">source</a></td>
+<td>Kotlin / Java code <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Test format">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td>Apache-2.0 <a class="source" href="https://github.com/android/android-test/blob/main/LICENSE" rel="noopener">source</a></td>
-<td>deterministic <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/android/android-test/blob/main/LICENSE" rel="noopener" aria-label="source: Espresso, License">source</a></td>
+<td>deterministic <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, Deterministic or LLM in the loop">source</a></td>
 </tr>
 <tr data-entry="maestro" data-needs="no_source ai_mcp ios"><th scope="row"><a href="https://docs.maestro.dev/" rel="noopener">Maestro</a></th>
-<td data-value="no">no <span class="note">UI-layer automation, not code instrumentation</span> <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener">source</a></td>
+<td data-value="no">no <span class="note">UI-layer automation, not code instrumentation</span> <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, iOS">source</a></td>
 <td data-value="unknown">unknown</td>
-<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener">source</a></td>
-<td>YAML <a class="source" href="https://docs.maestro.dev/" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/maestro-mcp" rel="noopener">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Web">source</a></td>
+<td>YAML <a class="source" href="https://docs.maestro.dev/" rel="noopener" aria-label="source: Maestro, Test format">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/maestro-mcp" rel="noopener" aria-label="source: Maestro, AI agent / MCP">source</a></td>
 <td data-value="unknown">unknown</td>
-<td>Apache-2.0 <a class="source" href="https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE" rel="noopener">source</a></td>
-<td>both <span class="note">assertWithAI command uses an LLM at run time</span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE" rel="noopener" aria-label="source: Maestro, License">source</a></td>
+<td>both <span class="note">assertWithAI command uses an LLM at run time</span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener" aria-label="source: Maestro, Deterministic or LLM in the loop">source</a></td>
 </tr>
 <tr data-entry="appium" data-needs="no_source smart_tv ios"><th scope="row"><a href="https://appium.io/docs/en/latest/" rel="noopener">Appium 3</a> <span class="badge">not measured yet; planned for the next round</span></th>
-<td data-value="no">no <span class="note">Automates unmodified apps</span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">source</a></td>
-<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung</span> <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener">source</a></td>
-<td>Code in any language <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener">source</a></td>
+<td data-value="no">no <span class="note">Automates unmodified apps</span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, iOS">source</a></td>
+<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung</span> <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Smart TV">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Web">source</a></td>
+<td>Code in any language <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Test format">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td>Apache-2.0 <a class="source" href="https://github.com/appium/appium/blob/master/LICENSE" rel="noopener">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/appium/appium/blob/master/LICENSE" rel="noopener" aria-label="source: Appium 3, License">source</a></td>
 <td data-value="unknown">unknown</td>
 </tr>
 <tr data-entry="xcuitest" data-needs="smart_tv ios"><th scope="row"><a href="https://developer.apple.com/xcode/" rel="noopener">XCUITest</a> <span class="badge">not measured</span></th>
-<td data-value="yes">yes <span class="note">UI tests are a test target of the app&#39;s Xcode project</span> <a class="source" href="https://developer.apple.com/documentation/xcode/testing" rel="noopener">source</a></td>
-<td data-value="no">no <span class="note">Apple platforms only</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener">source</a></td>
-<td data-value="yes">yes <span class="note">UI tests of the app&#39;s own UI in Xcode</span> <a class="source" href="https://developer.apple.com/xcode/" rel="noopener">source</a></td>
-<td data-value="partial">partial <span class="note">tvOS only (XCUIRemote)</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiremote" rel="noopener">source</a></td>
+<td data-value="yes">yes <span class="note">UI tests are a test target of the app&#39;s Xcode project</span> <a class="source" href="https://developer.apple.com/documentation/xcode/testing" rel="noopener" aria-label="source: XCUITest, Needs app source">source</a></td>
+<td data-value="no">no <span class="note">Apple platforms only</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener" aria-label="source: XCUITest, Android">source</a></td>
+<td data-value="yes">yes <span class="note">UI tests of the app&#39;s own UI in Xcode</span> <a class="source" href="https://developer.apple.com/xcode/" rel="noopener" aria-label="source: XCUITest, iOS">source</a></td>
+<td data-value="partial">partial <span class="note">tvOS only (XCUIRemote)</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiremote" rel="noopener" aria-label="source: XCUITest, Smart TV">source</a></td>
 <td data-value="unknown">unknown</td>
-<td>Swift / Objective-C code <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiapplication" rel="noopener">source</a></td>
+<td>Swift / Objective-C code <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiapplication" rel="noopener" aria-label="source: XCUITest, Test format">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td>deterministic <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener">source</a></td>
+<td>deterministic <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener" aria-label="source: XCUITest, Deterministic or LLM in the loop">source</a></td>
 </tr>
 <tr data-entry="katalon" data-needs="ios"><th scope="row"><a href="https://katalon.com/katalon-studio" rel="noopener">Katalon</a> <span class="badge">not measured</span></th>
 <td data-value="unknown">unknown</td>
-<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, iOS">source</a></td>
 <td data-value="unknown">unknown</td>
-<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">source</a></td>
-<td>No-code / low-code / code <a class="source" href="https://katalon.com/katalon-studio" rel="noopener">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Web">source</a></td>
+<td>No-code / low-code / code <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Test format">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td>Proprietary <a class="source" href="https://katalon.com/terms" rel="noopener">source</a></td>
+<td>Proprietary <a class="source" href="https://katalon.com/terms" rel="noopener" aria-label="source: Katalon, License">source</a></td>
 <td data-value="unknown">unknown</td>
 </tr>
 <tr data-entry="wdio" data-needs="smart_tv ai_mcp ios"><th scope="row"><a href="https://webdriver.io/docs/appium" rel="noopener">WebdriverIO (with Appium)</a> <span class="badge">not measured</span></th>
 <td data-value="unknown">unknown</td>
-<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">source</a></td>
-<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung via Appium</span> <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener">source</a></td>
-<td>JavaScript / TypeScript code <a class="source" href="https://webdriver.io/docs/gettingstarted" rel="noopener">source</a></td>
-<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/mcp" rel="noopener">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), iOS">source</a></td>
+<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung via Appium</span> <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Smart TV">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Web">source</a></td>
+<td>JavaScript / TypeScript code <a class="source" href="https://webdriver.io/docs/gettingstarted" rel="noopener" aria-label="source: WebdriverIO (with Appium), Test format">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/mcp" rel="noopener" aria-label="source: WebdriverIO (with Appium), AI agent / MCP">source</a></td>
 <td data-value="unknown">unknown</td>
-<td>MIT <a class="source" href="https://github.com/webdriverio/webdriverio/blob/main/LICENSE" rel="noopener">source</a></td>
-<td>both <span class="note">AI Steps let a model perform a step at run time</span> <a class="source" href="https://webdriver.io/docs/ai-steps" rel="noopener">source</a></td>
+<td>MIT <a class="source" href="https://github.com/webdriverio/webdriverio/blob/main/LICENSE" rel="noopener" aria-label="source: WebdriverIO (with Appium), License">source</a></td>
+<td>both <span class="note">AI Steps let a model perform a step at run time</span> <a class="source" href="https://webdriver.io/docs/ai-steps" rel="noopener" aria-label="source: WebdriverIO (with Appium), Deterministic or LLM in the loop">source</a></td>
 </tr>
 <tr data-entry="smarttv" data-needs="smart_tv"><th scope="row"><a href="https://developer.android.com/studio/run/managing-avds" rel="noopener">Smart-TV platform tools</a> <span class="badge">not measured</span></th>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td data-value="partial">partial <span class="note">Android TV emulator</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener">source</a></td>
+<td data-value="partial">partial <span class="note">Android TV emulator</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener" aria-label="source: Smart-TV platform tools, Smart TV">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>

@@ -50,7 +50,7 @@ main>section#limits{border-block-start:1px solid var(--line);padding-block:1.25r
 .chip,.runs button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--edge);border-radius:2rem;padding:.45rem 1rem;min-block-size:2.5rem;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
 .chip:hover,.runs button:hover{border-color:var(--accent)}
 .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-.chip[aria-pressed=true]::before{content:"✓ "}
+.chip[aria-pressed=true]::before{content:"✓ ";content:"✓ "/"";}
 #coverage-count{font-weight:600;margin-block:.25rem .75rem}
 .scroll{overflow-x:auto;max-inline-size:100%;border:1px solid var(--line);border-radius:.5rem;margin-block:.75rem;-webkit-overflow-scrolling:touch}
 table{border-collapse:separate;border-spacing:0;inline-size:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -69,10 +69,10 @@ tbody tr:last-child>*{border-block-end:0}
 .note{color:var(--muted);font-size:.85rem}
 .source{font-size:.8rem}
 td[data-value]::before{font-weight:700;margin-inline-end:.3em}
-td[data-value=yes]::before{content:"✓";color:var(--yes)}
-td[data-value=no]::before{content:"✕";color:var(--no)}
-td[data-value=partial]::before{content:"◐";color:var(--part)}
-td[data-value=unknown]::before{content:"?";color:var(--muted)}
+td[data-value=yes]::before{content:"✓";content:"✓"/"";color:var(--yes)}
+td[data-value=no]::before{content:"✕";content:"✕"/"";color:var(--no)}
+td[data-value=partial]::before{content:"◐";content:"◐"/"";color:var(--part)}
+td[data-value=unknown]::before{content:"?";content:"?"/"";color:var(--muted)}
 .runs{display:flex;flex-wrap:wrap;align-items:center;gap:0;margin-block:1rem}
 .runs-label{color:var(--muted);margin-inline-end:.75rem}
 @media (max-width:480px){.runs-label{flex-basis:100%;margin-block-end:.4rem}}
@@ -110,3 +110,5 @@ footer{border-block-start:1px solid var(--line);padding-block:1.5rem 3rem;color:
 footer a{color:var(--muted)}
 @media (max-width:639px){.coverage{inline-size:max-content;min-inline-size:0}.coverage tbody th[scope=row],.coverage thead th:first-child{min-inline-size:0;inline-size:7.5rem;max-inline-size:7.5rem;white-space:normal;overflow-wrap:anywhere}.coverage .badge{display:inline-block;white-space:normal;margin-block-start:.25rem}.coverage td{inline-size:10rem;min-inline-size:8.5rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,::before,::after{transition:none!important;animation:none!important}}
+
+#coverage-count:empty{margin:0}

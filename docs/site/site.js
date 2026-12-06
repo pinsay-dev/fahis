@@ -31,7 +31,7 @@
         if (panels[j]) panels[j].hidden = !on;
       });
       if (focus) tabs[i].focus();
-      if (setHash && panels[i] && history.replaceState) history.replaceState(null, '', '#' + panels[i].id);
+      if (setHash && panels[i] && history.replaceState) try { history.replaceState(null, '', '#' + panels[i].id); } catch (e) { /* sandboxed or file:// */ }
     }
     tabs.forEach(function (t, i) {
       t.addEventListener('click', function () { select(i, false, true); });
@@ -78,8 +78,8 @@
         if (ok) shown++;
       });
       if (!count) return;
-      if (need.length) { count.textContent = shown + ' ' + (count.getAttribute('data-label') || ''); count.hidden = false; }
-      else { count.textContent = ''; count.hidden = true; }
+      if (need.length) { count.textContent = shown + ' ' + (count.getAttribute('data-label') || ''); }
+      else { count.textContent = ''; }
     });
   });
 })();

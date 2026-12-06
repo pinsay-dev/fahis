@@ -98,7 +98,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		copy                                               map[string]string
 	}{
 		{"en", "ltr", "", "ar/", "ar", siteURL, "docs/index.html", en},
-		{"ar", "rtl", "../", "../", "en", siteURL + "ar/", "docs/ar/index.html", ar},
+		{"ar", "rtl", "../", "../?lang=en", "en", siteURL + "ar/", "docs/ar/index.html", ar},
 	} {
 		p := pageData{
 			Lang: lang.code, Dir: lang.dir, Base: lang.base, Other: lang.other, OtherLang: lang.otherCode,
