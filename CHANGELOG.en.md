@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.6 (2026-12-06)
 
 ### Fixed
 - The native Android demo shows `Waiting` (`انتظار` in Arabic) under its delay button while its 2 s timer runs, instead of an empty label. Fahis's own test suite no longer fails on a busy machine or an API 34 emulator: its timing checks now wait for events or use fake time, and a time limit only catches a hang.

@@ -11,7 +11,7 @@
 
 Fahis is an open-source, Arabic-first mobile and Smart TV test automation framework distributed as a single Go binary, with first-class Arabic matching profiles, Unicode input, and RTL diagnostics. An AI agent explores the app through MCP, and the tests it exports replay deterministically from YAML without calling an LLM.
 
-Status: Fahis 0.1.5 is the current release (December 2026; 0.1.0 was the first). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
+Status: Fahis 0.1.6 is the current release (December 2026; 0.1.0 was the first). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
 
 Benchmark and comparison with other UI test tools: https://pinsay-dev.github.io/fahis/
 
@@ -36,7 +36,7 @@ See the [Support Matrix](docs/en/support-matrix.md) for qualification status by 
 
 ## Install
 
-Fahis 0.1.5 is published on npm (`npm install -g @pinsay/fahis`, or `npx @pinsay/fahis`) and as GitHub Releases archives with a signed manifest, installed and verified by the POSIX installer (`scripts/install.sh`) or the PowerShell installer (`scripts/install.ps1`). Homebrew, Scoop and Winget packages are not published yet. See [Installation](docs/en/installation.md) for the exact install and verification procedures.
+Fahis 0.1.6 is published on npm (`npm install -g @pinsay/fahis`, or `npx @pinsay/fahis`) and as GitHub Releases archives with a signed manifest, installed and verified by the POSIX installer (`scripts/install.sh`) or the PowerShell installer (`scripts/install.ps1`). Homebrew, Scoop and Winget packages are not published yet. See [Installation](docs/en/installation.md) for the exact install and verification procedures.
 
 ## Quick Start
 
