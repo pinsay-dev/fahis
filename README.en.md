@@ -13,6 +13,8 @@ Fahis is an open-source, Arabic-first mobile and Smart TV test automation framew
 
 Status: Fahis 0.1.6 is the current release (December 2026; 0.1.0 was the first). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
 
+Benchmark and comparison with other UI test tools: https://pinsay-dev.github.io/fahis/
+
 ## What Works Now
 
 - Android emulator foundation via `adb` and locked `appium-uiautomator2-server` APKs, and a secure Unicode IME (`dev.pinsay.fahis.ime`) that never uses `adb shell input text`.

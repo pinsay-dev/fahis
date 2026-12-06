@@ -13,6 +13,8 @@
 
 الحالة: فاحِص 0.1.6 هو الإصدار الحالي (ديسمبر 2026؛ 0.1.0 كان الأول). المراحل من 1 إلى 6 منفّذة؛ راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لمعرفة ما اعتُمد منها.
 
+المقارنة مع أدوات اختبار الواجهات الأخرى وأرقام القياس: https://pinsay-dev.github.io/fahis/ar/
+
 ## ما يعمل الآن
 
 - أساس محاكي Android عبر `adb` وملفات APK المقفلة لخادم `appium-uiautomator2-server`، ومحرّك إدخال Unicode آمن (`dev.pinsay.fahis.ime`) لا يستخدم `adb shell input text`.

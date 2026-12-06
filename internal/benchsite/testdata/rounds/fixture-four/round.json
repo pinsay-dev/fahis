@@ -1,0 +1,15 @@
+{
+  "id": "fixture-four",
+  "status": "measured",
+  "headline": true,
+  "date": "2026-12-05",
+  "app": {"name": "AntennaPod", "version": "3.13.0-beta1", "commit": "08d5fba", "url": "https://github.com/AntennaPod/AntennaPod"},
+  "device": {"kind": "android-emulator", "api": "34", "abi": "arm64-v8a", "image": "google_apis_playstore"},
+  "tools": [
+    {"id": "espresso", "name": "Espresso", "version": ""},
+    {"id": "fahis", "name": "Fahis", "version": "0.1.4"},
+    {"id": "maestro", "name": "Maestro", "version": "2.13.0"},
+    {"id": "appium", "name": "Appium", "version": "2.0.0"}
+  ],
+  "report": "REPORT.md"
+}

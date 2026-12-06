@@ -1,0 +1,814 @@
+package benchsite
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+//go:embed page.html.tmpl
+var pageTemplate string
+
+const (
+	siteURL    = "https://pinsay-dev.github.io/fahis/"
+	repoURL    = "https://github.com/pinsay-dev/fahis"
+	reportBase = repoURL + "/blob/main/docs/benchmark/rounds/"
+	treeBase   = repoURL + "/tree/main/docs/benchmark/rounds/"
+)
+
+// methodDefs lists the method blocks: id, the report heading's GitHub slug.
+var methodDefs = []struct{ ID, Anchor string }{
+	{"reliability", "clean-runs-english"},
+	{"arabic", "arabic-text-matching"},
+	{"breaks", "seeded-breaks"},
+	{"time", "clean-runs-english"},
+	{"resources", "clean-runs-english"},
+	{"authoring", "authoring-cost"},
+	{"errors", "error-paths"},
+}
+
+var (
+	placeholderRe = regexp.MustCompile(`\{\{([^{}]+)\}\}`)
+	boldRe        = regexp.MustCompile(`\*\*(.+?)\*\*`)
+	linkRe        = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+)
+
+// Render builds the two pages from the data under repoRoot. Keys are repo-relative paths.
+func Render(repoRoot string) (map[string][]byte, error) {
+	rounds, err := LoadRounds(filepath.Join(repoRoot, "docs", "benchmark", "rounds"))
+	if err != nil {
+		return nil, err
+	}
+	cov, err := LoadCoverage(filepath.Join(repoRoot, "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		return nil, err
+	}
+	en, err := loadCopy(filepath.Join(repoRoot, "docs", "benchmark", "copy.en.json"))
+	if err != nil {
+		return nil, err
+	}
+	ar, err := loadCopy(filepath.Join(repoRoot, "docs", "benchmark", "copy.ar.json"))
+	if err != nil {
+		return nil, err
+	}
+	if missing := keyDiff(en, ar); missing != "" {
+		return nil, fmt.Errorf("benchsite: copy.en.json and copy.ar.json differ in keys: %s", missing)
+	}
+	logoW, logoH, err := logoSize(filepath.Join(repoRoot, "docs", "brand", "fahis-lockup.svg"))
+	if err != nil {
+		return nil, err
+	}
+
+	var measured []Round
+	var planned []Round
+	metrics := map[string]*Metrics{}
+	for _, r := range rounds {
+		if r.Status == "measured" {
+			m, err := LoadMetrics(r)
+			if err != nil {
+				return nil, err
+			}
+			metrics[r.ID] = m
+			measured = append(measured, r)
+		} else {
+			planned = append(planned, r)
+		}
+	}
+	if len(measured) == 0 {
+		return nil, fmt.Errorf("benchsite: no measured round under docs/benchmark/rounds")
+	}
+	var headline Round
+	for _, r := range measured {
+		if r.Headline {
+			headline = r
+		}
+	}
+
+	out := map[string][]byte{}
+	for _, lang := range []struct {
+		code, dir, base, other, otherCode, canonical, file string
+		copy                                               map[string]string
+	}{
+		{"en", "ltr", "", "ar/", "ar", siteURL, "docs/index.html", en},
+		{"ar", "rtl", "../", "../?lang=en", "en", siteURL + "ar/", "docs/ar/index.html", ar},
+	} {
+		p := pageData{
+			Lang: lang.code, Dir: lang.dir, Base: lang.base, Other: lang.other, OtherLang: lang.otherCode,
+			Canonical: lang.canonical, SiteURL: siteURL, RepoURL: repoURL,
+			LogoW: logoW, LogoH: logoH,
+			Headline: headline.ID,
+			RawURL:   treeBase + headline.ID,
+		}
+		pageCtx := &ctx{copy: lang.copy, m: metrics[headline.ID], base: lang.base}
+		for _, r := range measured {
+			rv, err := buildRound(r, metrics[r.ID])
+			if err != nil {
+				return nil, err
+			}
+			roundCtx := &ctx{copy: lang.copy, m: metrics[r.ID], base: lang.base}
+			tpl, err := roundCtx.parse()
+			if err != nil {
+				return nil, err
+			}
+			var buf bytes.Buffer
+			if err := tpl.ExecuteTemplate(&buf, "round", rv); err != nil {
+				return nil, fmt.Errorf("benchsite: %s: round %s: %w", lang.file, r.ID, err)
+			}
+			rv.Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
+			p.Rounds = append(p.Rounds, rv)
+		}
+		for _, r := range planned {
+			pv := plannedView{ID: r.ID}
+			for _, t := range r.Tools {
+				pv.Tools = append(pv.Tools, t.Name)
+			}
+			p.Planned = append(p.Planned, pv)
+		}
+		for _, md := range methodDefs {
+			p.Methods = append(p.Methods, methodView{
+				ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
+				ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
+				RawURL:    treeBase + headline.ID + "/data",
+			})
+		}
+		p.Coverage, err = buildCoverage(cov, lang.code, lang.copy)
+		if err != nil {
+			return nil, err
+		}
+		tpl, err := pageCtx.parse()
+		if err != nil {
+			return nil, err
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, "page", p); err != nil {
+			return nil, fmt.Errorf("benchsite: %s: %w", lang.file, err)
+		}
+		out[lang.file] = tidy(buf.String())
+	}
+	return out, nil
+}
+
+// tidy drops blank lines and trailing spaces and ends the file with one newline.
+func tidy(s string) []byte {
+	var b strings.Builder
+	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		line = strings.TrimRight(line, " \t")
+		if line == "" {
+			continue
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	return []byte(b.String())
+}
+
+func loadCopy(path string) (map[string]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var c map[string]string
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := dec.Decode(&c); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if dec.More() {
+		return nil, fmt.Errorf("%s: more than one JSON value", path)
+	}
+	return c, nil
+}
+
+func keyDiff(a, b map[string]string) string {
+	var parts []string
+	for k := range a {
+		if _, ok := b[k]; !ok {
+			parts = append(parts, "missing in copy.ar.json: "+k)
+		}
+	}
+	for k := range b {
+		if _, ok := a[k]; !ok {
+			parts = append(parts, "missing in copy.en.json: "+k)
+		}
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, "; ")
+}
+
+var viewBoxRe = regexp.MustCompile(`viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*"`)
+
+// logoSize returns the logo's width and height for a height of 40, from the SVG's viewBox.
+func logoSize(path string) (int, int, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	m := viewBoxRe.FindSubmatch(data)
+	if m == nil {
+		return 0, 0, fmt.Errorf("%s: no viewBox", path)
+	}
+	w, err1 := strconv.ParseFloat(string(m[1]), 64)
+	h, err2 := strconv.ParseFloat(string(m[2]), 64)
+	if err1 != nil || err2 != nil || h <= 0 {
+		return 0, 0, fmt.Errorf("%s: bad viewBox", path)
+	}
+	const height = 40
+	return int(w/h*height + 0.5), height, nil
+}
+
+// ctx binds the copy and one round's metrics to the template functions.
+type ctx struct {
+	copy map[string]string
+	m    *Metrics
+	base string
+}
+
+func (c *ctx) parse() (*template.Template, error) {
+	return template.New("root").Funcs(template.FuncMap{
+		"t":    c.t,
+		"tx":   c.tx,
+		"m":    c.metric,
+		"frac": c.frac,
+	}).Parse(pageTemplate)
+}
+
+func dataElement(id, v string) string {
+	ev := template.HTMLEscapeString(v)
+	return `<data value="` + ev + `" data-metric="` + template.HTMLEscapeString(id) + `">` + ev + `</data>`
+}
+
+// t renders a copy value: escaped, {{id}} as <data> elements, **bold**, [text](href).
+func (c *ctx) t(key string) (template.HTML, error) {
+	s, ok := c.copy[key]
+	if !ok {
+		return "", fmt.Errorf("benchsite: unknown copy key %q", key)
+	}
+	var perr error
+	esc := template.HTMLEscapeString(s)
+	esc = placeholderRe.ReplaceAllStringFunc(esc, func(p string) string {
+		id := strings.TrimSpace(p[2 : len(p)-2])
+		v, err := c.m.Lookup(id)
+		if err != nil && perr == nil {
+			perr = fmt.Errorf("copy key %q: %w", key, err)
+		}
+		return dataElement(id, v)
+	})
+	if perr != nil {
+		return "", perr
+	}
+	esc = linkRe.ReplaceAllStringFunc(esc, func(l string) string {
+		sub := linkRe.FindStringSubmatch(l)
+		href := sub[2]
+		switch {
+		case strings.HasPrefix(href, "#"), strings.HasPrefix(href, "https://"):
+		case strings.HasPrefix(href, "data/"):
+			href = c.base + href
+		default:
+			if perr == nil {
+				perr = fmt.Errorf("copy key %q: link %q must start with #, https:// or data/", key, href)
+			}
+		}
+		return `<a href="` + href + `">` + sub[1] + `</a>`
+	})
+	if perr != nil {
+		return "", perr
+	}
+	esc = boldRe.ReplaceAllString(esc, "<strong>$1</strong>")
+	return template.HTML(esc), nil //nolint:gosec // escaped above, markup added from fixed patterns
+}
+
+// tx returns a copy value as plain text for attributes; it refuses placeholders.
+func (c *ctx) tx(key string) (string, error) {
+	s, ok := c.copy[key]
+	if !ok {
+		return "", fmt.Errorf("benchsite: unknown copy key %q", key)
+	}
+	if strings.Contains(s, "{{") || strings.Contains(s, "**") {
+		return "", fmt.Errorf("benchsite: copy key %q has markup and cannot be used as plain text", key)
+	}
+	return s, nil
+}
+
+func (c *ctx) metric(id string) (template.HTML, error) {
+	v, err := c.m.Lookup(id)
+	if err != nil {
+		return "", err
+	}
+	return template.HTML(dataElement(id, v)), nil //nolint:gosec // escaped by dataElement
+}
+
+// frac is a bar's fraction 0..1: with of set, id divided by of; a cell "a/b" is a divided by b; a number is divided by
+// the largest number among peers; anything else is 0.
+func (c *ctx) frac(id, of string, peers []string) (string, error) {
+	v, err := c.m.Lookup(id)
+	if err != nil {
+		return "", err
+	}
+	f := 0.0
+	if of != "" {
+		d, err := c.m.Lookup(of)
+		if err != nil {
+			return "", err
+		}
+		f = ratio(v, d)
+	} else if a, b, ok := strings.Cut(v, "/"); ok {
+		f = ratio(a, b)
+	} else if x, err := strconv.ParseFloat(v, 64); err == nil {
+		largest := 0.0
+		for _, p := range peers {
+			pv, err := c.m.Lookup(p)
+			if err != nil {
+				return "", err
+			}
+			if y, err := strconv.ParseFloat(pv, 64); err == nil && y > largest {
+				largest = y
+			}
+		}
+		if largest > 0 {
+			f = x / largest
+		}
+	}
+	if f < 0 {
+		f = 0
+	}
+	if f > 1 {
+		f = 1
+	}
+	return strconv.FormatFloat(f, 'f', 3, 64), nil
+}
+
+func ratio(a, b string) float64 {
+	x, err1 := strconv.ParseFloat(strings.TrimSpace(a), 64)
+	y, err2 := strconv.ParseFloat(strings.TrimSpace(b), 64)
+	if err1 != nil || err2 != nil || y <= 0 {
+		return 0
+	}
+	return x / y
+}
+
+func (m *Metrics) has(id string) bool {
+	_, ok := m.values[id]
+	return ok
+}
+
+// ---- view models ----
+
+type pageData struct {
+	Lang, Dir, Base, Other, OtherLang string
+	Canonical, SiteURL, RepoURL       string
+	LogoW, LogoH                      int
+	Headline, RawURL                  string
+	Rounds                            []roundView
+	Planned                           []plannedView
+	Methods                           []methodView
+	Coverage                          coverageView
+}
+
+type plannedView struct {
+	ID    string
+	Tools []string
+}
+
+type methodView struct {
+	ID, TitleKey, BodyKey, ReportURL, RawURL string
+}
+
+type roundView struct {
+	ID       string
+	Versions []RoundTool
+	Panels   []panelView
+	Body     template.HTML
+}
+
+type panelView struct {
+	ID     string
+	Blocks []blockView
+}
+
+type blockView struct {
+	Runs   string // "en", "ar" or ""
+	Chart  []barView
+	Tables []tableView
+}
+
+type barView struct {
+	Tool, Name string
+	NameKey    string // copy key of the label, when Name is empty
+	ID, Of     string
+	Peers      []string
+	Unit       string // copy key of the unit, or ""
+}
+
+type tableView struct {
+	CaptionKey string
+	Head       []cell
+	Rows       [][]cell
+}
+
+// cell Kind: "metric" (ID), "key" (copy Key), "verdicts" (Words), "text" (Text).
+type cell struct {
+	Kind, ID, Key, Text string
+	Words               []string
+}
+
+func metricCell(id string) cell { return cell{Kind: "metric", ID: id} }
+func keyCell(key string) cell   { return cell{Kind: "key", Key: key} }
+func textCell(s string) cell    { return cell{Kind: "text", Text: s} }
+
+func buildRound(r Round, m *Metrics) (roundView, error) {
+	rv := roundView{ID: r.ID}
+	for _, t := range r.Tools {
+		if t.Version != "" {
+			rv.Versions = append(rv.Versions, t)
+		}
+	}
+	need := func(ids ...string) error {
+		for _, id := range ids {
+			if !m.has(id) {
+				return fmt.Errorf("benchsite: round %s: metric %s is missing", r.ID, id)
+			}
+		}
+		return nil
+	}
+	// perTool builds one block: a bar per tool and a table with one row per tool.
+	perTool := func(runs string, barID, barOf string, unit string, cols []string, idf func(tool, col string) string) (blockView, error) {
+		b := blockView{Runs: runs}
+		var peers []string
+		for _, t := range r.Tools {
+			peers = append(peers, idf(t.ID, barID))
+		}
+		tbl := tableView{Head: []cell{keyCell("tbl.tool")}}
+		for _, col := range cols {
+			tbl.Head = append(tbl.Head, keyCell("tbl."+strings.ReplaceAll(col, " ", "_")))
+		}
+		for _, t := range r.Tools {
+			id := idf(t.ID, barID)
+			of := ""
+			if barOf != "" {
+				of = idf(t.ID, barOf)
+			}
+			if err := need(id); err != nil {
+				return b, err
+			}
+			b.Chart = append(b.Chart, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
+			row := []cell{textCell(t.Name)}
+			for _, col := range cols {
+				cid := idf(t.ID, col)
+				if err := need(cid); err != nil {
+					return b, err
+				}
+				row = append(row, metricCell(cid))
+			}
+			tbl.Rows = append(tbl.Rows, row)
+		}
+		b.Tables = []tableView{tbl}
+		return b, nil
+	}
+	clean := func(loc string) func(tool, col string) string {
+		return func(tool, col string) string { return "clean." + loc + "." + tool + "." + col }
+	}
+	withCaption := func(b blockView, key string) blockView {
+		b.Tables[0].CaptionKey = key
+		return b
+	}
+
+	var panels []panelView
+	// reliability, time, resources: one block per run language.
+	for _, spec := range []struct {
+		id, bar, of, unit string
+		cols              []string
+	}{
+		{"reliability", "pass", "n", "", []string{"n", "pass", "fail"}},
+		{"time", "total_med", "", "unit.s", []string{"total_med", "tool_med"}},
+		{"resources", "dev_cpu_s_med", "", "unit.s", []string{"rss_mb_med", "host_cpu_s_med", "adb_cpu_s_med", "dev_cpu_s_med"}},
+	} {
+		p := panelView{ID: spec.id}
+		for _, loc := range []string{"en", "ar"} {
+			b, err := perTool(loc, spec.bar, spec.of, spec.unit, spec.cols, clean(loc))
+			if err != nil {
+				return rv, err
+			}
+			p.Blocks = append(p.Blocks, withCaption(b, "res."+spec.id+".title"))
+		}
+		panels = append(panels, p)
+	}
+
+	// arabic
+	{
+		modes := arabicModes(m, r.Tools)
+		names := map[string]cell{}
+		for _, mode := range modes {
+			if i := slices.IndexFunc(r.Tools, func(t RoundTool) bool { return t.ID == mode }); i >= 0 {
+				names[mode] = textCell(r.Tools[i].Name)
+			} else {
+				names[mode] = keyCell("mode." + mode)
+			}
+		}
+		b := blockView{}
+		var peers []string
+		for _, mode := range modes {
+			peers = append(peers, "arabic."+mode+".total")
+		}
+		score := tableView{CaptionKey: "res.arabic.title",
+			Head: []cell{keyCell("tbl.mode"), keyCell("tbl.correct_accepts"), keyCell("tbl.correct_rejects"), keyCell("tbl.total")}}
+		for _, mode := range modes {
+			id := "arabic." + mode + ".total"
+			b.Chart = append(b.Chart, barView{Tool: mode, Name: names[mode].Text, NameKey: names[mode].Key, ID: id, Peers: peers})
+			score.Rows = append(score.Rows, []cell{names[mode],
+				metricCell("arabic." + mode + ".correct accepts"), metricCell("arabic." + mode + ".correct rejects"), metricCell(id)})
+		}
+		form := tableView{CaptionKey: "res.arabic.form", Head: []cell{keyCell("tbl.form")}}
+		for _, mode := range modes {
+			form.Head = append(form.Head, names[mode])
+		}
+		for _, f := range arabicForms(m) {
+			row := []cell{keyCell("form." + f)}
+			for _, mode := range modes {
+				id := "arabic.form." + f + "." + mode
+				if err := need(id); err != nil {
+					return rv, err
+				}
+				row = append(row, metricCell(id))
+			}
+			form.Rows = append(form.Rows, row)
+		}
+		b.Tables = []tableView{score, form}
+		panels = append(panels, panelView{ID: "arabic", Blocks: []blockView{b}})
+	}
+	// breaks
+	{
+		cols := []string{"runs", "caught", "false-pass", "false-alarm", "ok-pass", "n/a-resource-bound", "ttr_total_s_med", "recovery passes"}
+		b, err := perTool("", "caught", "runs", "", cols, func(tool, col string) string { return "breaks." + tool + "." + col })
+		if err != nil {
+			return rv, err
+		}
+		b.Tables[0].CaptionKey = "res.breaks.title"
+		matrix := tableView{CaptionKey: "res.breaks.matrix", Head: []cell{keyCell("tbl.break")}}
+		for _, t := range r.Tools {
+			matrix.Head = append(matrix.Head, textCell(t.Name))
+		}
+		for _, br := range breakIDs(m, r.Tools) {
+			row := []cell{textCell(br)}
+			for _, t := range r.Tools {
+				id := "breaks." + br + "." + t.ID
+				v, err := m.Lookup(id)
+				if err != nil {
+					return rv, err
+				}
+				row = append(row, cell{Kind: "verdicts", ID: id, Words: strings.Split(v, ", ")})
+			}
+			matrix.Rows = append(matrix.Rows, row)
+		}
+		b.Tables = append(b.Tables, matrix)
+		panels = append(panels, panelView{ID: "breaks", Blocks: []blockView{b}})
+	}
+	// authoring: only tools that have authoring numbers
+	{
+		b := blockView{}
+		var peers []string
+		var tools []RoundTool
+		for _, t := range r.Tools {
+			if m.has("authoring." + t.ID + ".wall") {
+				tools = append(tools, t)
+				peers = append(peers, "authoring."+t.ID+".wall")
+			}
+		}
+		tbl := tableView{CaptionKey: "res.authoring.title", Head: []cell{keyCell("tbl.tool"), keyCell("tbl.runs"), keyCell("tbl.minutes")}}
+		for _, t := range tools {
+			wall := "authoring." + t.ID + ".wall"
+			runs := "authoring." + t.ID + ".runs"
+			if err := need(runs); err != nil {
+				return rv, err
+			}
+			b.Chart = append(b.Chart, barView{Tool: t.ID, Name: t.Name, ID: wall, Peers: peers, Unit: "unit.min"})
+			tbl.Rows = append(tbl.Rows, []cell{textCell(t.Name), metricCell(runs), metricCell(wall)})
+		}
+		b.Tables = []tableView{tbl}
+		panels = append(panels, panelView{ID: "authoring", Blocks: []blockView{b}})
+	}
+	// errors
+	{
+		b, err := perTool("", "pass", "n", "", []string{"n", "pass"}, func(tool, col string) string { return "negative." + tool + "." + col })
+		if err != nil {
+			return rv, err
+		}
+		b.Tables[0].CaptionKey = "res.errors.title"
+		panels = append(panels, panelView{ID: "errors", Blocks: []blockView{b}})
+	}
+	rv.Panels = orderPanels(panels)
+	return rv, nil
+}
+
+// orderPanels puts the panels in the page's order.
+func orderPanels(ps []panelView) []panelView {
+	order := []string{"reliability", "arabic", "breaks", "time", "resources", "authoring", "errors"}
+	slices.SortStableFunc(ps, func(a, b panelView) int { return slices.Index(order, a.ID) - slices.Index(order, b.ID) })
+	return ps
+}
+
+// arabicModes lists the modes that have an arabic.<mode>.total metric: the round's tools first, then the others.
+func arabicModes(m *Metrics, tools []RoundTool) []string {
+	found := map[string]bool{}
+	for _, id := range m.IDs() {
+		rest, ok := strings.CutPrefix(id, "arabic.")
+		if !ok {
+			continue
+		}
+		if mode, ok := strings.CutSuffix(rest, ".total"); ok && !strings.Contains(mode, ".") {
+			found[mode] = true
+		}
+	}
+	var modes []string
+	for _, t := range tools {
+		if found[t.ID] {
+			modes = append(modes, t.ID)
+			delete(found, t.ID)
+		}
+	}
+	rest := make([]string, 0, len(found))
+	for mode := range found {
+		rest = append(rest, mode)
+	}
+	slices.Sort(rest)
+	return append(modes, rest...)
+}
+
+// arabicForms lists the forms that have arabic.form.<form>.<mode> metrics.
+func arabicForms(m *Metrics) []string {
+	var forms []string
+	for _, id := range m.IDs() {
+		rest, ok := strings.CutPrefix(id, "arabic.form.")
+		if !ok {
+			continue
+		}
+		i := strings.LastIndex(rest, ".")
+		if i < 0 {
+			continue
+		}
+		if f := rest[:i]; !slices.Contains(forms, f) {
+			forms = append(forms, f)
+		}
+	}
+	return forms
+}
+
+// breakIDs lists the break ids that have breaks.<break>.<tool> metrics, in natural order (B2 before B10).
+func breakIDs(m *Metrics, tools []RoundTool) []string {
+	isTool := func(s string) bool { return slices.ContainsFunc(tools, func(t RoundTool) bool { return t.ID == s }) }
+	var ids []string
+	for _, id := range m.IDs() {
+		parts := strings.Split(strings.TrimPrefix(id, "breaks."), ".")
+		if !strings.HasPrefix(id, "breaks.") || len(parts) != 2 || !isTool(parts[1]) || isTool(parts[0]) {
+			continue
+		}
+		if !slices.Contains(ids, parts[0]) {
+			ids = append(ids, parts[0])
+		}
+	}
+	slices.SortFunc(ids, naturalCompare)
+	return ids
+}
+
+func naturalCompare(a, b string) int {
+	split := func(s string) (string, int) {
+		i := len(s)
+		for i > 0 && s[i-1] >= '0' && s[i-1] <= '9' {
+			i--
+		}
+		n, _ := strconv.Atoi(s[i:])
+		return s[:i], n
+	}
+	pa, na := split(a)
+	pb, nb := split(b)
+	if c := strings.Compare(pa, pb); c != 0 {
+		return c
+	}
+	return na - nb
+}
+
+// ---- coverage ----
+
+var needNames = []string{"no_source", "smart_tv", "ai_mcp", "arabic_rtl", "ios"}
+
+type coverageView struct {
+	Needs   []string
+	Head    []string // attribute copy keys
+	Entries []covEntryView
+}
+
+type covEntryView struct {
+	ID, Name, URL, Needs, Badge string
+	NameKey                     string
+	Cells                       []covCellView
+}
+
+type covCellView struct {
+	DataValue, ValueKey, ValueText, Note, Level, Source string
+}
+
+// levelKey maps one support-matrix level ("qualified (emulator/simulator)") to its copy key.
+func levelKey(level string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(level) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return "cov.level." + strings.TrimSuffix(b.String(), "-")
+}
+
+func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageView, error) {
+	v := coverageView{Needs: needNames}
+	for _, a := range c.Attributes {
+		v.Head = append(v.Head, "cov.attr."+a.ID)
+		if _, ok := copy["cov.attr."+a.ID]; !ok {
+			return v, fmt.Errorf("benchsite: no copy for coverage attribute %s (cov.attr.%s)", a.ID, a.ID)
+		}
+	}
+	for _, n := range needNames {
+		if _, ok := copy["cov.need."+n]; !ok {
+			return v, fmt.Errorf("benchsite: no copy cov.need.%s", n)
+		}
+	}
+	bools := []string{"yes", "no", "partial", "unknown"}
+	for _, e := range c.Entries {
+		ev := covEntryView{ID: e.ID, Name: e.Name, URL: e.URL}
+		if _, ok := copy["cov.entry."+e.ID]; ok {
+			ev.NameKey = "cov.entry." + e.ID
+		}
+		switch {
+		case e.Measured:
+		case e.Planned:
+			ev.Badge = "cov.planned"
+		default:
+			ev.Badge = "cov.not_measured"
+		}
+		var needs []string
+		for _, a := range c.Attributes {
+			cl := e.Cells[a.ID]
+			cv := covCellView{Source: cl.Source}
+			if cl.Level != "" {
+				var parts []string
+				for _, part := range strings.Split(cl.Level, " / ") {
+					word, ok := copy[levelKey(part)]
+					if !ok {
+						return v, fmt.Errorf("benchsite: no copy key %s for level %q", levelKey(part), part)
+					}
+					parts = append(parts, word)
+				}
+				cv.Level = strings.Join(parts, " / ")
+			}
+			cv.Note = cl.TextEN
+			if lang == "ar" && cl.TextAR != "" {
+				cv.Note = cl.TextAR
+			}
+			switch a.Kind {
+			case "bool":
+				if !slices.Contains(bools, cl.Value) {
+					return v, fmt.Errorf("benchsite: entry %s, attribute %s: value %q is not yes, no, partial or unknown", e.ID, a.ID, cl.Value)
+				}
+				cv.DataValue = cl.Value
+				cv.ValueKey = "cov.value." + cl.Value
+			case "text":
+				if cl.Value == "unknown" {
+					cv.DataValue = "unknown"
+					cv.ValueKey = "cov.value.unknown"
+				} else {
+					cv.ValueText = cl.Value
+					if lang == "ar" && cl.ValueAR != "" {
+						cv.ValueText = cl.ValueAR
+					}
+				}
+			default:
+				return v, fmt.Errorf("benchsite: attribute %s: kind %q is not bool or text", a.ID, a.Kind)
+			}
+			ev.Cells = append(ev.Cells, cv)
+			switch a.ID {
+			case "needs_source":
+				if cl.Value == "no" {
+					needs = append(needs, "no_source")
+				}
+			case "smart_tv", "ai_mcp", "arabic_rtl", "ios":
+				if cl.Value == "yes" || cl.Value == "partial" {
+					needs = append(needs, a.ID)
+				}
+			}
+		}
+		slices.SortFunc(needs, func(a, b string) int { return slices.Index(needNames, a) - slices.Index(needNames, b) })
+		ev.Needs = strings.Join(needs, " ")
+		v.Entries = append(v.Entries, ev)
+	}
+	return v, nil
+}

@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fahis benchmark: UI tests without the source code</title>
+<meta name="description" content="How Fahis compares with Espresso, Maestro and other UI test tools: what each covers, measured numbers, and where Fahis is not ahead.">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/fahis-app-icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="brand/fahis-app-icon-16.png">
+<link rel="apple-touch-icon" href="brand/fahis-app-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fahis benchmark: UI tests without the source code">
+<meta property="og:description" content="How Fahis compares with Espresso, Maestro and other UI test tools: what each covers, measured numbers, and where Fahis is not ahead.">
+<meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:url" content="https://pinsay-dev.github.io/fahis/">
+<link rel="canonical" href="https://pinsay-dev.github.io/fahis/">
+<link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/">
+<link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/">
+<link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/">
+<link rel="stylesheet" href="site/site.css">
+<script src="site/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site">
+<a class="logo" href="#top"><picture><source srcset="brand/fahis-lockup-white.svg" media="(prefers-color-scheme: dark)"><img src="brand/fahis-lockup.svg" alt="Fahis" width="119" height="40"></picture></a>
+<nav aria-label="Sections">
+<a href="#limits">Not ahead</a>
+<a href="#coverage">Coverage</a>
+<a href="#results">Results</a>
+<a href="#method">Method</a>
+</nav>
+<a class="lang-switch" id="lang-switch" href="ar/" hreflang="ar" lang="ar">العربية</a>
+</header>
+<main id="main">
+<section id="what">
+<h1 id="top">UI tests for Android, iOS and smart-TV apps, without the app&#39;s source code</h1>
+<p>Fahis tests the app from outside (black-box): no source code, no test build.</p>
+<p>Android, iOS and smart TV, qualified on emulators and simulators and in headless Chrome so far. An AI agent sets up the device, writes the YAML tests, runs them and reads the report through MCP; the tests then replay without an LLM.</p>
+<p>Arabic and right-to-left come first: Arabic text matching, Unicode input and RTL checks.</p>
+<ul class="headlines">
+<li class="headline"><p><strong>Arabic text matching:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data>, Espresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data>, Maestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> (<data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> with a hand-written regular expression that took <data value="45" data-metric="authoring.regex.wall">45</data> min to write).</p><a href="#m-arabic">How this was measured</a></li>
+<li class="headline"><p><strong>App in Arabic:</strong> Fahis passed <data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data> runs, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>; the Maestro and Espresso failures follow from how these tests are written, not from the tools.</p><a href="#m-reliability">How this was measured</a></li>
+<li class="headline"><p><strong>Seeded breaks:</strong> Fahis caught <data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data> and passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times on a diacritic-only change; false alarms: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>, Maestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="#m-breaks">How this was measured</a></li>
+<li class="headline"><p><strong>Espresso is the fastest:</strong> median <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s per test, Fahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s, Maestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s (English runs).</p><a href="#m-time">How this was measured</a></li>
+</ul>
+<p class="headline-round">Round shown: <data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-05" data-metric="round.date">2026-12-05</data>.</p>
+</section>
+<section id="limits">
+<h2>Where Fahis is not ahead</h2>
+<ul>
+<li><strong>Espresso is faster:</strong> <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s against <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s median per test (English runs). It runs inside the app&#39;s process, needs the app&#39;s source code and runs on Android only.</li>
+<li><strong>Writing the tests took longer with Fahis in total:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min in <data value="3" data-metric="authoring.fahis.runs">3</data> runs of an AI coding agent, against <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min in <data value="2" data-metric="authoring.maestro.runs">2</data> runs for Maestro.</li>
+<li><strong>Host memory and host CPU are not comparable with Espresso:</strong> Espresso works on the device, so its host numbers cover only the adb process. The shared measure is device CPU time: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s, Fahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s, Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s.</li>
+<li><strong>No physical device yet:</strong> physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
+</ul>
+</section>
+<section id="coverage">
+<h2>What each tool covers</h2>
+<p>Filter by what you need. Cells come from each tool&#39;s own documentation; Fahis&#39;s cells come from its support matrix. Tools marked &#34;not measured&#34; were not in the benchmark: this table says nothing about their speed or reliability.</p>
+<div class="chips" role="group" aria-label="Filter by what you need">
+<button type="button" class="chip" data-need="no_source" aria-pressed="false">No source code</button>
+<button type="button" class="chip" data-need="smart_tv" aria-pressed="false">Smart TV</button>
+<button type="button" class="chip" data-need="ai_mcp" aria-pressed="false">AI agent / MCP</button>
+<button type="button" class="chip" data-need="arabic_rtl" aria-pressed="false">Arabic / RTL</button>
+<button type="button" class="chip" data-need="ios" aria-pressed="false">iOS</button>
+</div>
+<p id="coverage-count" aria-live="polite" data-label="tools match"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="What each tool covers">
+<table class="coverage">
+<caption>What each tool covers</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Needs app source</th><th scope="col">Android</th><th scope="col">iOS</th><th scope="col">Smart TV</th><th scope="col">Web</th><th scope="col">Test format</th><th scope="col">AI agent / MCP</th><th scope="col">Arabic / RTL</th><th scope="col">License</th><th scope="col">Deterministic or LLM in the loop</th></tr></thead>
+<tbody>
+<tr data-entry="fahis" data-needs="no_source smart_tv ai_mcp arabic_rtl ios"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
+<td data-value="no">no</td>
+<td data-value="yes">yes <span class="note">Qualified on emulator; physical devices not yet qualified</span> <span class="level">qualified (emulator/simulator)</span></td>
+<td data-value="yes">yes <span class="note">Qualified on simulator; physical iPhone not yet qualified</span> <span class="level">qualified (emulator/simulator)</span></td>
+<td data-value="partial">partial <span class="note">Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome) / unsupported</span></td>
+<td data-value="partial">partial <span class="note">WebView in apps and TV web apps; not a browser test tool</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome)</span></td>
+<td>YAML</td>
+<td data-value="yes">yes</td>
+<td data-value="yes">yes</td>
+<td>Apache-2.0</td>
+<td>deterministic <span class="note">AI writes the tests via MCP; runs replay without an LLM</span></td>
+</tr>
+<tr data-entry="espresso" data-needs=""><th scope="row"><a href="https://developer.android.com/training/testing/espresso" rel="noopener">Espresso</a></th>
+<td data-value="yes">yes <span class="note">Dependency added to the app&#39;s own build.gradle</span> <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Android">source</a></td>
+<td data-value="no">no <span class="note">Android UI testing framework</span> <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, iOS">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="partial">partial <span class="note">Android WebView only (Espresso-Web)</span> <a class="source" href="https://developer.android.com/training/testing/espresso/web" rel="noopener" aria-label="source: Espresso, Web">source</a></td>
+<td>Kotlin / Java code <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Test format">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td>Apache-2.0 <a class="source" href="https://github.com/android/android-test/blob/main/LICENSE" rel="noopener" aria-label="source: Espresso, License">source</a></td>
+<td>deterministic <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="maestro" data-needs="no_source ai_mcp ios"><th scope="row"><a href="https://docs.maestro.dev/" rel="noopener">Maestro</a></th>
+<td data-value="no">no <span class="note">UI-layer automation, not code instrumentation</span> <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, iOS">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Web">source</a></td>
+<td>YAML <a class="source" href="https://docs.maestro.dev/" rel="noopener" aria-label="source: Maestro, Test format">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://docs.maestro.dev/get-started/maestro-mcp" rel="noopener" aria-label="source: Maestro, AI agent / MCP">source</a></td>
+<td data-value="unknown">unknown</td>
+<td>Apache-2.0 <a class="source" href="https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE" rel="noopener" aria-label="source: Maestro, License">source</a></td>
+<td>both <span class="note">assertWithAI command uses an LLM at run time</span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener" aria-label="source: Maestro, Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="appium" data-needs="no_source smart_tv ios"><th scope="row"><a href="https://appium.io/docs/en/latest/" rel="noopener">Appium 3</a> <span class="badge">not measured yet; planned for the next round</span></th>
+<td data-value="no">no <span class="note">Automates unmodified apps</span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Needs app source">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, iOS">source</a></td>
+<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung</span> <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Smart TV">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Web">source</a></td>
+<td>Code in any language <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Test format">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td>Apache-2.0 <a class="source" href="https://github.com/appium/appium/blob/master/LICENSE" rel="noopener" aria-label="source: Appium 3, License">source</a></td>
+<td data-value="unknown">unknown</td>
+</tr>
+<tr data-entry="xcuitest" data-needs="smart_tv ios"><th scope="row"><a href="https://developer.apple.com/xcode/" rel="noopener">XCUITest</a> <span class="badge">not measured</span></th>
+<td data-value="yes">yes <span class="note">UI tests are a test target of the app&#39;s Xcode project</span> <a class="source" href="https://developer.apple.com/documentation/xcode/testing" rel="noopener" aria-label="source: XCUITest, Needs app source">source</a></td>
+<td data-value="no">no <span class="note">Apple platforms only</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener" aria-label="source: XCUITest, Android">source</a></td>
+<td data-value="yes">yes <span class="note">UI tests of the app&#39;s own UI in Xcode</span> <a class="source" href="https://developer.apple.com/xcode/" rel="noopener" aria-label="source: XCUITest, iOS">source</a></td>
+<td data-value="partial">partial <span class="note">tvOS only (XCUIRemote)</span> <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiremote" rel="noopener" aria-label="source: XCUITest, Smart TV">source</a></td>
+<td data-value="unknown">unknown</td>
+<td>Swift / Objective-C code <a class="source" href="https://developer.apple.com/documentation/xcuiautomation/xcuiapplication" rel="noopener" aria-label="source: XCUITest, Test format">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td>deterministic <a class="source" href="https://developer.apple.com/documentation/xcuiautomation" rel="noopener" aria-label="source: XCUITest, Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="katalon" data-needs="ios"><th scope="row"><a href="https://katalon.com/katalon-studio" rel="noopener">Katalon</a> <span class="badge">not measured</span></th>
+<td data-value="unknown">unknown</td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, iOS">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="yes">yes <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Web">source</a></td>
+<td>No-code / low-code / code <a class="source" href="https://katalon.com/katalon-studio" rel="noopener" aria-label="source: Katalon, Test format">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td>Proprietary <a class="source" href="https://katalon.com/terms" rel="noopener" aria-label="source: Katalon, License">source</a></td>
+<td data-value="unknown">unknown</td>
+</tr>
+<tr data-entry="wdio" data-needs="smart_tv ai_mcp ios"><th scope="row"><a href="https://webdriver.io/docs/appium" rel="noopener">WebdriverIO (with Appium)</a> <span class="badge">not measured</span></th>
+<td data-value="unknown">unknown</td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Android">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), iOS">source</a></td>
+<td data-value="partial">partial <span class="note">Docs list tvOS, Android TV and Samsung via Appium</span> <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Smart TV">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/appium" rel="noopener" aria-label="source: WebdriverIO (with Appium), Web">source</a></td>
+<td>JavaScript / TypeScript code <a class="source" href="https://webdriver.io/docs/gettingstarted" rel="noopener" aria-label="source: WebdriverIO (with Appium), Test format">source</a></td>
+<td data-value="yes">yes <a class="source" href="https://webdriver.io/docs/mcp" rel="noopener" aria-label="source: WebdriverIO (with Appium), AI agent / MCP">source</a></td>
+<td data-value="unknown">unknown</td>
+<td>MIT <a class="source" href="https://github.com/webdriverio/webdriverio/blob/main/LICENSE" rel="noopener" aria-label="source: WebdriverIO (with Appium), License">source</a></td>
+<td>both <span class="note">AI Steps let a model perform a step at run time</span> <a class="source" href="https://webdriver.io/docs/ai-steps" rel="noopener" aria-label="source: WebdriverIO (with Appium), Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="smarttv" data-needs="smart_tv"><th scope="row"><a href="https://developer.android.com/studio/run/managing-avds" rel="noopener">Smart-TV platform tools</a> <span class="badge">not measured</span></th>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="partial">partial <span class="note">Android TV emulator</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener" aria-label="source: Smart-TV platform tools, Smart TV">source</a></td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+<td data-value="unknown">unknown</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="results">
+<h2>Measured results</h2>
+<p><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>: <data value="22" data-metric="methods">22</data> of the app&#39;s own UI tests, <data value="10" data-metric="iterations">10</data> runs per test and tool, with the app in English and in Arabic. Every number comes from the published data files.</p>
+<article class="round" id="round-2026-12-04-antennapod">
+<h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-05" data-metric="round.date">2026-12-05</data></h3>
+<p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
+<div class="runs" role="group" aria-label="Runs with the app in">
+<span class="runs-label">Runs with the app in</span>
+<button type="button" data-runs="en" aria-pressed="true">English</button>
+<button type="button" data-runs="ar" aria-pressed="false">Arabic</button>
+</div>
+<div role="tablist" aria-label="Measured results by metric">
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-reliability" aria-controls="panel-2026-12-04-antennapod-reliability" aria-selected="true">Reliability</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-arabic" aria-controls="panel-2026-12-04-antennapod-arabic" aria-selected="false">Arabic text matching</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-breaks" aria-controls="panel-2026-12-04-antennapod-breaks" aria-selected="false">Seeded breaks</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-time" aria-controls="panel-2026-12-04-antennapod-time" aria-selected="false">Time per test</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-resources" aria-controls="panel-2026-12-04-antennapod-resources" aria-selected="false">Device and host resources</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-authoring" aria-controls="panel-2026-12-04-antennapod-authoring" aria-selected="false">Writing the tests</button>
+<button type="button" role="tab" id="tab-2026-12-04-antennapod-errors" aria-controls="panel-2026-12-04-antennapod-errors" aria-selected="false">Error paths</button>
+</div>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-reliability" aria-labelledby="tab-2026-12-04-antennapod-reliability" data-panel="reliability">
+<div data-runs="en">
+<h4>English</h4>
+<p class="caption">Runs that passed out of all runs, per tool: <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. A longer bar is better.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.en.espresso.pass">220</data> of <data value="220" data-metric="clean.en.espresso.n">220</data></span></div>
+<div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.en.fahis.pass">220</data> of <data value="220" data-metric="clean.en.fahis.n">220</data></span></div>
+<div class="bar" data-tool="maestro" style="--v:0.991"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="218" data-metric="clean.en.maestro.pass">218</data> of <data value="220" data-metric="clean.en.maestro.n">220</data></span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<table>
+<caption>Reliability</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="220" data-metric="clean.en.espresso.n">220</data></td><td><data value="220" data-metric="clean.en.espresso.pass">220</data></td><td><data value="0" data-metric="clean.en.espresso.fail">0</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="220" data-metric="clean.en.fahis.n">220</data></td><td><data value="220" data-metric="clean.en.fahis.pass">220</data></td><td><data value="0" data-metric="clean.en.fahis.fail">0</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="220" data-metric="clean.en.maestro.n">220</data></td><td><data value="218" data-metric="clean.en.maestro.pass">218</data></td><td><data value="2" data-metric="clean.en.maestro.fail">2</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div data-runs="ar">
+<h4>Arabic</h4>
+<p class="caption">Runs that passed out of all runs, per tool: <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. A longer bar is better.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.773"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="170" data-metric="clean.ar.espresso.pass">170</data> of <data value="220" data-metric="clean.ar.espresso.n">220</data></span></div>
+<div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></span></div>
+<div class="bar" data-tool="maestro" style="--v:0.955"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="210" data-metric="clean.ar.maestro.pass">210</data> of <data value="220" data-metric="clean.ar.maestro.n">220</data></span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<table>
+<caption>Reliability</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="220" data-metric="clean.ar.espresso.n">220</data></td><td><data value="170" data-metric="clean.ar.espresso.pass">170</data></td><td><data value="50" data-metric="clean.ar.espresso.fail">50</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="220" data-metric="clean.ar.fahis.n">220</data></td><td><data value="220" data-metric="clean.ar.fahis.pass">220</data></td><td><data value="0" data-metric="clean.ar.fahis.fail">0</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="220" data-metric="clean.ar.maestro.n">220</data></td><td><data value="210" data-metric="clean.ar.maestro.pass">210</data></td><td><data value="10" data-metric="clean.ar.maestro.fail">10</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-arabic" aria-labelledby="tab-2026-12-04-antennapod-arabic" data-panel="arabic">
+<div>
+<p class="caption">Cases matched correctly out of all cases, per mode: <data value="39" data-metric="arabic.cases">39</data> cases per mode, made of strings the app shows, checked in several forms (diacritics, alef variants, tatweel, digits) plus cases that must be rejected. Maestro appears twice: with plain text and with a hand-written regular expression.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.513"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="20/39" data-metric="arabic.espresso.total">20/39</data></span></div>
+<div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="39/39" data-metric="arabic.fahis.total">39/39</data></span></div>
+<div class="bar" data-tool="maestro" style="--v:0.487"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="19/39" data-metric="arabic.maestro.total">19/39</data></span></div>
+<div class="bar" data-tool="maestro-regex" style="--v:1.000"><span class="bar-label">Maestro, hand-written regular expression</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Arabic text matching">
+<table>
+<caption>Arabic text matching</caption>
+<thead><tr><th scope="col">Mode</th><th scope="col">Correct matches</th><th scope="col">Correct rejections</th><th scope="col">Total</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="7/26" data-metric="arabic.espresso.correct accepts">7/26</data></td><td><data value="13/13" data-metric="arabic.espresso.correct rejects">13/13</data></td><td><data value="20/39" data-metric="arabic.espresso.total">20/39</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="26/26" data-metric="arabic.fahis.correct accepts">26/26</data></td><td><data value="13/13" data-metric="arabic.fahis.correct rejects">13/13</data></td><td><data value="39/39" data-metric="arabic.fahis.total">39/39</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="6/26" data-metric="arabic.maestro.correct accepts">6/26</data></td><td><data value="13/13" data-metric="arabic.maestro.correct rejects">13/13</data></td><td><data value="19/39" data-metric="arabic.maestro.total">19/39</data></td></tr>
+<tr><th scope="row">Maestro, hand-written regular expression</th><td><data value="26/26" data-metric="arabic.maestro-regex.correct accepts">26/26</data></td><td><data value="13/13" data-metric="arabic.maestro-regex.correct rejects">13/13</data></td><td><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Correct cases by form of the text, per mode">
+<table>
+<caption>Correct cases by form of the text, per mode</caption>
+<thead><tr><th scope="col">Form of the text</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th><th scope="col">Maestro, hand-written regular expression</th></tr></thead>
+<tbody>
+<tr><th scope="row">Alef variant</th><td><data value="0/4" data-metric="arabic.form.alef.espresso">0/4</data></td><td><data value="4/4" data-metric="arabic.form.alef.fahis">4/4</data></td><td><data value="0/4" data-metric="arabic.form.alef.maestro">0/4</data></td><td><data value="4/4" data-metric="arabic.form.alef.maestro-regex">4/4</data></td></tr>
+<tr><th scope="row">With diacritics</th><td><data value="0/6" data-metric="arabic.form.diacritics.espresso">0/6</data></td><td><data value="6/6" data-metric="arabic.form.diacritics.fahis">6/6</data></td><td><data value="0/6" data-metric="arabic.form.diacritics.maestro">0/6</data></td><td><data value="6/6" data-metric="arabic.form.diacritics.maestro-regex">6/6</data></td></tr>
+<tr><th scope="row">Arabic-Indic digits</th><td><data value="0/1" data-metric="arabic.form.digits.espresso">0/1</data></td><td><data value="1/1" data-metric="arabic.form.digits.fahis">1/1</data></td><td><data value="0/1" data-metric="arabic.form.digits.maestro">0/1</data></td><td><data value="1/1" data-metric="arabic.form.digits.maestro-regex">1/1</data></td></tr>
+<tr><th scope="row">Exact text</th><td><data value="7/7" data-metric="arabic.form.exact.espresso">7/7</data></td><td><data value="7/7" data-metric="arabic.form.exact.fahis">7/7</data></td><td><data value="6/7" data-metric="arabic.form.exact.maestro">6/7</data></td><td><data value="7/7" data-metric="arabic.form.exact.maestro-regex">7/7</data></td></tr>
+<tr><th scope="row">Must reject: one letter different</th><td><data value="6/6" data-metric="arabic.form.reject-letter.espresso">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-letter.fahis">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-letter.maestro">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-letter.maestro-regex">6/6</data></td></tr>
+<tr><th scope="row">Must reject: another number</th><td><data value="1/1" data-metric="arabic.form.reject-number.espresso">1/1</data></td><td><data value="1/1" data-metric="arabic.form.reject-number.fahis">1/1</data></td><td><data value="1/1" data-metric="arabic.form.reject-number.maestro">1/1</data></td><td><data value="1/1" data-metric="arabic.form.reject-number.maestro-regex">1/1</data></td></tr>
+<tr><th scope="row">Must reject: another word</th><td><data value="6/6" data-metric="arabic.form.reject-word.espresso">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-word.fahis">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-word.maestro">6/6</data></td><td><data value="6/6" data-metric="arabic.form.reject-word.maestro-regex">6/6</data></td></tr>
+<tr><th scope="row">With tatweel</th><td><data value="0/6" data-metric="arabic.form.tatweel.espresso">0/6</data></td><td><data value="6/6" data-metric="arabic.form.tatweel.fahis">6/6</data></td><td><data value="0/6" data-metric="arabic.form.tatweel.maestro">0/6</data></td><td><data value="6/6" data-metric="arabic.form.tatweel.maestro-regex">6/6</data></td></tr>
+<tr><th scope="row">Teh marbuta for heh</th><td><data value="0/2" data-metric="arabic.form.teh-heh.espresso">0/2</data></td><td><data value="2/2" data-metric="arabic.form.teh-heh.fahis">2/2</data></td><td><data value="0/2" data-metric="arabic.form.teh-heh.maestro">0/2</data></td><td><data value="2/2" data-metric="arabic.form.teh-heh.maestro-regex">2/2</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-breaks" aria-labelledby="tab-2026-12-04-antennapod-breaks" data-panel="breaks">
+<div>
+<p class="caption">Each tool ran each of the <data value="8" data-metric="breaks.count">8</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times, <data value="24" data-metric="breaks.fahis.runs">24</data> runs per tool. The bars show runs caught out of all runs. Espresso cannot judge a break that changes a string (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> of its <data value="24" data-metric="breaks.espresso.runs">24</data> runs), because its tests read the expected text from the app&#39;s resources. One break changes an Arabic string only by a diacritic: passing is the right result there.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.625"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="15" data-metric="breaks.espresso.caught">15</data> of <data value="24" data-metric="breaks.espresso.runs">24</data></span></div>
+<div class="bar" data-tool="fahis" style="--v:0.875"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data></span></div>
+<div class="bar" data-tool="maestro" style="--v:0.792"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="19" data-metric="breaks.maestro.caught">19</data> of <data value="24" data-metric="breaks.maestro.runs">24</data></span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Seeded breaks">
+<table>
+<caption>Seeded breaks</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Missed (false pass)</th><th scope="col">False alarm</th><th scope="col">Correct pass</th><th scope="col">Cannot judge</th><th scope="col">Median time to report (s)</th><th scope="col">Recovery passes</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="24" data-metric="breaks.espresso.runs">24</data></td><td><data value="15" data-metric="breaks.espresso.caught">15</data></td><td><data value="0" data-metric="breaks.espresso.false-pass">0</data></td><td><data value="0" data-metric="breaks.espresso.false-alarm">0</data></td><td><data value="0" data-metric="breaks.espresso.ok-pass">0</data></td><td><data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data></td><td><data value="1.6" data-metric="breaks.espresso.ttr_total_s_med">1.6</data></td><td><data value="8/8" data-metric="breaks.espresso.recovery passes">8/8</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="24" data-metric="breaks.fahis.runs">24</data></td><td><data value="21" data-metric="breaks.fahis.caught">21</data></td><td><data value="0" data-metric="breaks.fahis.false-pass">0</data></td><td><data value="0" data-metric="breaks.fahis.false-alarm">0</data></td><td><data value="3" data-metric="breaks.fahis.ok-pass">3</data></td><td><data value="0" data-metric="breaks.fahis.n/a-resource-bound">0</data></td><td><data value="13.8" data-metric="breaks.fahis.ttr_total_s_med">13.8</data></td><td><data value="8/8" data-metric="breaks.fahis.recovery passes">8/8</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="24" data-metric="breaks.maestro.runs">24</data></td><td><data value="19" data-metric="breaks.maestro.caught">19</data></td><td><data value="2" data-metric="breaks.maestro.false-pass">2</data></td><td><data value="3" data-metric="breaks.maestro.false-alarm">3</data></td><td><data value="0" data-metric="breaks.maestro.ok-pass">0</data></td><td><data value="0" data-metric="breaks.maestro.n/a-resource-bound">0</data></td><td><data value="19.7" data-metric="breaks.maestro.ttr_total_s_med">19.7</data></td><td><data value="8/8" data-metric="breaks.maestro.recovery passes">8/8</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Result of each repetition, per seeded break and tool">
+<table>
+<caption>Result of each repetition, per seeded break and tool</caption>
+<thead><tr><th scope="col">Break</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th></tr></thead>
+<tbody>
+<tr><th scope="row">B1</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B2</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B3</th><td>cannot judge (strings from app resources), cannot judge (strings from app resources), cannot judge (strings from app resources)</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B4</th><td>cannot judge (strings from app resources), cannot judge (strings from app resources), cannot judge (strings from app resources)</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B5</th><td>cannot judge (strings from app resources), cannot judge (strings from app resources), cannot judge (strings from app resources)</td><td>correct pass, correct pass, correct pass</td><td>false alarm, false alarm, false alarm</td></tr>
+<tr><th scope="row">B6</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B7</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>missed (false pass), caught, missed (false pass)</td></tr>
+<tr><th scope="row">B8</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-time" aria-labelledby="tab-2026-12-04-antennapod-time" data-panel="time">
+<div data-runs="en">
+<h4>English</h4>
+<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso and only the UI steps for Fahis and Maestro, so it is not a like-for-like figure.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.164"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s</span></div>
+<div class="bar" data-tool="fahis" style="--v:0.459"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</span></div>
+<div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<table>
+<caption>Time per test</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data></td><td><data value="2.3" data-metric="clean.en.espresso.tool_med">2.3</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data></td><td><data value="4.9" data-metric="clean.en.fahis.tool_med">4.9</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data></td><td><data value="12.6" data-metric="clean.en.maestro.tool_med">12.6</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div data-runs="ar">
+<h4>Arabic</h4>
+<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso and only the UI steps for Fahis and Maestro, so it is not a like-for-like figure.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.147"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.1" data-metric="clean.ar.espresso.total_med">2.1</data> s</span></div>
+<div class="bar" data-tool="fahis" style="--v:0.462"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.6" data-metric="clean.ar.fahis.total_med">6.6</data> s</span></div>
+<div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="14.3" data-metric="clean.ar.maestro.total_med">14.3</data> s</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<table>
+<caption>Time per test</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="2.1" data-metric="clean.ar.espresso.total_med">2.1</data></td><td><data value="2.1" data-metric="clean.ar.espresso.tool_med">2.1</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="6.6" data-metric="clean.ar.fahis.total_med">6.6</data></td><td><data value="5.0" data-metric="clean.ar.fahis.tool_med">5.0</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="14.3" data-metric="clean.ar.maestro.total_med">14.3</data></td><td><data value="12.3" data-metric="clean.ar.maestro.tool_med">12.3</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-resources" aria-labelledby="tab-2026-12-04-antennapod-resources" data-panel="resources">
+<div data-runs="en">
+<h4>English</h4>
+<p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb process, because its work happens on the device. Device CPU time is the shared measure.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.299"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s</span></div>
+<div class="bar" data-tool="fahis" style="--v:0.659"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s</span></div>
+<div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<table>
+<caption>Device and host resources</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="9.9" data-metric="clean.en.espresso.rss_mb_med">9.9</data></td><td><data value="0.00" data-metric="clean.en.espresso.host_cpu_s_med">0.00</data></td><td><data value="0.00" data-metric="clean.en.espresso.adb_cpu_s_med">0.00</data></td><td><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="28.2" data-metric="clean.en.fahis.rss_mb_med">28.2</data></td><td><data value="0.36" data-metric="clean.en.fahis.host_cpu_s_med">0.36</data></td><td><data value="0.03" data-metric="clean.en.fahis.adb_cpu_s_med">0.03</data></td><td><data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="403.0" data-metric="clean.en.maestro.rss_mb_med">403.0</data></td><td><data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data></td><td><data value="0.07" data-metric="clean.en.maestro.adb_cpu_s_med">0.07</data></td><td><data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div data-runs="ar">
+<h4>Arabic</h4>
+<p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb process, because its work happens on the device. Device CPU time is the shared measure.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.287"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.45" data-metric="clean.ar.espresso.dev_cpu_s_med">2.45</data> s</span></div>
+<div class="bar" data-tool="fahis" style="--v:0.660"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="5.64" data-metric="clean.ar.fahis.dev_cpu_s_med">5.64</data> s</span></div>
+<div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="8.54" data-metric="clean.ar.maestro.dev_cpu_s_med">8.54</data> s</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<table>
+<caption>Device and host resources</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="9.9" data-metric="clean.ar.espresso.rss_mb_med">9.9</data></td><td><data value="0.00" data-metric="clean.ar.espresso.host_cpu_s_med">0.00</data></td><td><data value="0.00" data-metric="clean.ar.espresso.adb_cpu_s_med">0.00</data></td><td><data value="2.45" data-metric="clean.ar.espresso.dev_cpu_s_med">2.45</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="28.2" data-metric="clean.ar.fahis.rss_mb_med">28.2</data></td><td><data value="0.36" data-metric="clean.ar.fahis.host_cpu_s_med">0.36</data></td><td><data value="0.02" data-metric="clean.ar.fahis.adb_cpu_s_med">0.02</data></td><td><data value="5.64" data-metric="clean.ar.fahis.dev_cpu_s_med">5.64</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="388.4" data-metric="clean.ar.maestro.rss_mb_med">388.4</data></td><td><data value="7.08" data-metric="clean.ar.maestro.host_cpu_s_med">7.08</data></td><td><data value="0.06" data-metric="clean.ar.maestro.adb_cpu_s_med">0.06</data></td><td><data value="8.54" data-metric="clean.ar.maestro.dev_cpu_s_med">8.54</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-authoring" aria-labelledby="tab-2026-12-04-antennapod-authoring" data-panel="authoring">
+<div>
+<p class="caption">Wall minutes of an AI coding agent writing the tests, summed over its runs, per tool. The hand-written tolerant regular expression for Maestro took <data value="45" data-metric="authoring.regex.wall">45</data> min on top; it is not in the bars.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min</span></div>
+<div class="bar" data-tool="maestro" style="--v:0.930"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Writing the tests">
+<table>
+<caption>Writing the tests</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Wall minutes</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fahis</th><td><data value="3" data-metric="authoring.fahis.runs">3</data></td><td><data value="108.7" data-metric="authoring.fahis.wall">108.7</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="2" data-metric="authoring.maestro.runs">2</data></td><td><data value="101.1" data-metric="authoring.maestro.wall">101.1</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section role="tabpanel" id="panel-2026-12-04-antennapod-errors" aria-labelledby="tab-2026-12-04-antennapod-errors" data-panel="errors">
+<div>
+<p class="caption">Tests of the app&#39;s own error messages, both app languages together: runs that passed out of all runs, per tool. Maestro has one run fewer because one result row was lost during the benchmark.</p>
+<div class="chart" aria-hidden="true">
+<div class="bar" data-tool="espresso" style="--v:0.975"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="78" data-metric="negative.espresso.pass">78</data> of <data value="80" data-metric="negative.espresso.n">80</data></span></div>
+<div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="80" data-metric="negative.fahis.pass">80</data> of <data value="80" data-metric="negative.fahis.n">80</data></span></div>
+<div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="79" data-metric="negative.maestro.pass">79</data> of <data value="79" data-metric="negative.maestro.n">79</data></span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Error paths">
+<table>
+<caption>Error paths</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Espresso</th><td><data value="80" data-metric="negative.espresso.n">80</data></td><td><data value="78" data-metric="negative.espresso.pass">78</data></td></tr>
+<tr><th scope="row">Fahis</th><td><data value="80" data-metric="negative.fahis.n">80</data></td><td><data value="80" data-metric="negative.fahis.pass">80</data></td></tr>
+<tr><th scope="row">Maestro</th><td><data value="79" data-metric="negative.maestro.n">79</data></td><td><data value="79" data-metric="negative.maestro.pass">79</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</article>
+</section>
+<section id="next">
+<h2>Next round</h2>
+<article class="planned" id="planned-next-appium">
+<h3>Appium 3 &#43; UiAutomator2</h3>
+<p><strong>Planned, not measured yet.</strong> Same app build, emulator profile, <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, rotation and load gate as the measured round. Its numbers will appear here when measured.</p>
+</article>
+</section>
+<section id="conditions">
+<h2>What this benchmark does not show</h2>
+<ul>
+<li><strong>One emulator image:</strong> Android API <data value="34" data-metric="round.device.api">34</data>, <data value="arm64-v8a" data-metric="round.device.abi">arm64-v8a</data>, on one host. Other devices and real hardware can change every tool&#39;s timing and stability.</li>
+<li><strong>One shared host:</strong> the Mac also ran other work. Median one-minute load average before each attempt: <data value="3.3" data-metric="clean.en.espresso.load1_med">3.3</data> to <data value="3.5" data-metric="clean.en.maestro.load1_med">3.5</data> in the English runs, <data value="2.5" data-metric="clean.ar.fahis.load1_med">2.5</data> in the Arabic runs. The tools ran back to back, in rotation.</li>
+<li><strong>Setup is not measured the same way:</strong> Fahis and Maestro are black-box tools, so a test fixture (the app&#39;s own test code) prepares the state and opens the screen for them. Its time is in the total time, not in the tool time.</li>
+<li><strong>Ports by an AI coding agent:</strong> the Fahis and Maestro tests were written from the Espresso source by one AI coding agent, the same model for both. No human tuned either port for speed.</li>
+<li><strong>Small n:</strong> <data value="10" data-metric="iterations">10</data> runs per test and tool, <data value="3" data-metric="breaks.reps">3</data> repetitions per seeded break.</li>
+<li><strong>The people who ran this benchmark make Fahis.</strong> The raw data and the full report are published for checking.</li>
+<li><strong>What it found in Fahis:</strong> F6 (containers missing from the element tree) and F7 (an imprecise failure message), both fixed in Fahis 0.1.5. Every Fahis number on this page is Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data>.</li>
+</ul>
+</section>
+<section id="method">
+<h2>Method</h2>
+<section id="m-reliability">
+<h3>How reliability was counted</h3>
+<p>A run is one test run once by one tool on the emulator. For each test the three tools ran back to back in rotated order, <data value="10" data-metric="iterations">10</data> times, with the app&#39;s language set to English and then to Arabic (the system language stayed English). Runs that did not start for harness reasons are counted apart, never as tool failures. In the Arabic runs some methods cannot pass by the tests&#39; own design: the app&#39;s own tests hard-code English text, and one word appears in two spellings. The report lists them (BY_DESIGN) and gives the runs without them next to the raw ones.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-arabic">
+<h3>How Arabic matching was checked</h3>
+<p>Every mode checks the same cases against the app&#39;s Arabic screens. Espresso compares text by equality. Fahis folds diacritics, alef forms, teh marbuta, digits and whitespace before comparing. Maestro reads its text as a regular expression. A tool that scores lower is not wrong in every use: an author may want an exact match. One Maestro result is not a matching result: its driver did not start in time on one case; it stays in the score as measured.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-breaks">
+<h3>How seeded breaks were judged</h3>
+<p>Patched builds of the same app commit, each installed only for its break run. The verdict words come from the break harness: caught, false pass (the run passed on a break that should fail it), false alarm (the run failed where passing is right), correct pass, and cannot judge (Espresso reads the expected text from the app&#39;s own resources, so a changed string changes the expectation too). Maestro&#39;s false passes on the break that delays the list follow the harness definition: its flow waits longer than the test&#39;s declared wait, and they are reported as the harness defined it.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-time">
+<h3>How time was measured</h3>
+<p>Median over passing attempts. Total = fixture + tool + release: the time from the start of an attempt to its end, the figure comparable across the three tools. Tool time is the wall time of the tool command; for Espresso it includes the test&#39;s own setup and launch, for Fahis and Maestro only the UI steps. Launching the app is not measured for any tool. The tools ran back to back in rotated order, behind a load gate on the host.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-resources">
+<h3>How resources were measured</h3>
+<p>Medians over passing attempts. Host memory and host CPU are measured on the tool&#39;s host process tree; for Espresso that is only the host adb process, because its work happens on the device, so these two columns are not comparable with Espresso. Device CPU time and adb server CPU time are measured the same way for all three tools.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-authoring">
+<h3>How writing cost was counted</h3>
+<p>Wall minutes and runs of the AI coding agent that wrote the ports, the same model for Fahis and Maestro. The Fahis total includes a short second pass that re-ported some tests after labels and black-box checks were added. These numbers come from the agent&#39;s run log, not from the test data. The Maestro tolerant regular expression is separate work.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#authoring-cost" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-errors">
+<h3>How error paths were tested</h3>
+<p>Four tests of the app&#39;s own error messages (an invalid feed address, a feed that answers not found, a failed download shown in the download log, a search with no results), in English and in Arabic. The Espresso versions are new tests written for this benchmark. One Maestro result row was lost by a harness edit made while the run was in progress, so its count is one lower.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+</section>
+</main>
+<footer>
+<p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod" rel="noopener">Raw data and full report</a> · <a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis on GitHub</a></p>
+<p>Fahis is open source. The people who ran this benchmark make Fahis.</p>
+</footer>
+</body>
+</html>

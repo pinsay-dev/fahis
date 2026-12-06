@@ -1,0 +1,507 @@
+package benchsite
+
+import (
+	"html"
+	"html/template"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"unicode"
+)
+
+var pageFiles = []string{"docs/index.html", "docs/ar/index.html"}
+
+var (
+	renderOnce  sync.Once
+	renderPages map[string][]byte
+	renderErr   error
+)
+
+func rendered(t *testing.T) map[string][]byte {
+	t.Helper()
+	renderOnce.Do(func() { renderPages, renderErr = Render(repoRoot(t)) })
+	if renderErr != nil {
+		t.Fatal(renderErr)
+	}
+	return renderPages
+}
+
+func TestSiteUpToDate(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	for _, name := range pageFiles {
+		got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err != nil {
+			t.Errorf("%s is stale: run go run ./internal/benchsite/gen (%v)", name, err)
+			continue
+		}
+		if strings.ReplaceAll(string(got), "\r\n", "\n") != string(pages[name]) {
+			t.Errorf("%s is stale: run go run ./internal/benchsite/gen", name)
+		}
+	}
+}
+
+var (
+	dataElementRe = regexp.MustCompile(`(?s)<data\b[^>]*>.*?</data>`)
+	scriptRe      = regexp.MustCompile(`(?s)<script\b.*?</script>`)
+	tagRe         = regexp.MustCompile(`<[^>]*>`)
+	entityRe      = regexp.MustCompile(`&#?\w+;`)
+	allowlist     = []*regexp.Regexp{
+		regexp.MustCompile(`\bF\d{1,2}\b`),
+		regexp.MustCompile(`\b[BN]\d\b`),
+		regexp.MustCompile(`Appium 3`),
+		regexp.MustCompile(`UiAutomator2`),
+		regexp.MustCompile(`Fahis 0\.1\.5`),
+	}
+)
+
+func removeAllowlist(s string) string {
+	for _, re := range allowlist {
+		s = re.ReplaceAllString(s, " ")
+	}
+	return s
+}
+
+func isDigit(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= '٠' && r <= '٩') || (r >= '۰' && r <= '۹')
+}
+
+func firstDigit(s string) (int, bool) {
+	for i, r := range s {
+		if isDigit(r) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func hasDigit(s string) bool {
+	_, ok := firstDigit(s)
+	return ok
+}
+
+func context(s string, at int) string {
+	runes := []rune(s[:at])
+	start := max(0, len(runes)-20)
+	rest := []rune(s[at:])
+	end := min(len(rest), 20)
+	return string(runes[start:]) + string(rest[:end])
+}
+
+// dataStrings lists the strings that come from the data files and contain a digit, HTML-escaped as the template
+// writes them: coverage cell values and notes, and the round.json strings the page shows.
+func dataStrings(t *testing.T) []string {
+	t.Helper()
+	root := repoRoot(t)
+	var raw []string
+	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for _, c := range e.Cells {
+			raw = append(raw, c.Value, c.ValueAR)
+		}
+	}
+	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rounds {
+		raw = append(raw, r.Date, r.App.Version, r.App.Commit, r.Device.API, r.Device.ABI)
+		for _, tool := range r.Tools {
+			raw = append(raw, tool.Version)
+		}
+	}
+	var out []string
+	for _, s := range raw {
+		if s == "" || !hasDigit(s) {
+			continue
+		}
+		out = append(out, template.HTMLEscapeString(s), template.HTMLEscaper(s))
+	}
+	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}
+
+func TestCoverageNotesHaveNoDigits(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if hasDigit(c.TextEN) {
+				t.Errorf("coverage.json: %s/%s: text_en holds a digit: %q", e.ID, id, c.TextEN)
+			}
+			if hasDigit(c.TextAR) {
+				t.Errorf("coverage.json: %s/%s: text_ar holds a digit: %q", e.ID, id, c.TextAR)
+			}
+		}
+	}
+}
+
+func TestRenderedDigitsAreData(t *testing.T) {
+	pages := rendered(t)
+	fromData := dataStrings(t)
+	for _, name := range pageFiles {
+		s := string(pages[name])
+		s = dataElementRe.ReplaceAllString(s, " ")
+		s = scriptRe.ReplaceAllString(s, " ")
+		s = tagRe.ReplaceAllString(s, " ")
+		for _, d := range fromData {
+			s = strings.ReplaceAll(s, d, " ")
+		}
+		s = entityRe.ReplaceAllString(s, " ")
+		s = removeAllowlist(s)
+		if i, ok := firstDigit(s); ok {
+			t.Errorf("%s: a digit outside the data: ...%s...", name, context(s, i))
+		}
+	}
+}
+
+var dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
+
+func TestDataMetricsMatch(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics := map[string]*Metrics{}
+	var headline string
+	for _, r := range rounds {
+		if r.Status != "measured" {
+			continue
+		}
+		m, err := LoadMetrics(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		metrics[r.ID] = m
+		if headline == "" {
+			headline = r.ID
+		}
+	}
+	articleRe := regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)">.*?</article>`)
+	for _, name := range pageFiles {
+		s := string(pages[name])
+		roundAt := func(pos int) string {
+			for _, loc := range articleRe.FindAllStringSubmatchIndex(s, -1) {
+				if pos >= loc[0] && pos < loc[1] {
+					return s[loc[2]:loc[3]]
+				}
+			}
+			return headline
+		}
+		all := dataMetricRe.FindAllStringSubmatchIndex(s, -1)
+		for _, loc := range all {
+			v := html.UnescapeString(s[loc[2]:loc[3]])
+			id := html.UnescapeString(s[loc[4]:loc[5]])
+			text := html.UnescapeString(s[loc[6]:loc[7]])
+			want, err := metrics[roundAt(loc[0])].Lookup(id)
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
+			if v != want || text != want {
+				t.Errorf("%s: %s: value %q, text %q, data says %q", name, id, v, text, want)
+			}
+		}
+		if name == "docs/index.html" && len(all) < 60 {
+			t.Errorf("%s: %d data elements, want at least 60", name, len(all))
+		}
+		if got := strings.Count(s, "<data "); got != len(all) {
+			t.Errorf("%s: %d <data> elements, %d of the expected form", name, got, len(all))
+		}
+	}
+}
+
+func TestCopyHasNoTypedNumbers(t *testing.T) {
+	_, m := realRound(t)
+	root := repoRoot(t)
+	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
+	for _, file := range []string{"copy.en.json", "copy.ar.json"} {
+		c, err := loadCopy(filepath.Join(root, "docs", "benchmark", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := make([]string, 0, len(c))
+		for k := range c {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			for _, p := range placeholder.FindAllStringSubmatch(c[k], -1) {
+				if _, err := m.Lookup(strings.TrimSpace(p[1])); err != nil {
+					t.Errorf("%s: %s: %v", file, k, err)
+				}
+			}
+			s := removeAllowlist(placeholder.ReplaceAllString(c[k], " "))
+			if i, ok := firstDigit(s); ok {
+				t.Errorf("%s: %s: a typed digit: ...%s...", file, k, context(s, i))
+			}
+		}
+	}
+}
+
+func TestFahisCellsMatchSupportMatrix(t *testing.T) {
+	root := repoRoot(t)
+	md, err := os.ReadFile(filepath.Join(root, "docs", "en", "support-matrix.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	table, err := FindTable(ParseTables(string(md)), "", "Platform")
+	if err != nil {
+		t.Fatal(err)
+	}
+	levelCol := slices.Index(table.Cols, "Level")
+	if levelCol < 0 || len(table.Cols) < 3 || table.Cols[1] != "Surface" {
+		t.Fatalf("support matrix columns: %v", table.Cols)
+	}
+	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fahis *CovEntry
+	for i := range cov.Entries {
+		if cov.Entries[i].ID == "fahis" {
+			fahis = &cov.Entries[i]
+		}
+	}
+	if fahis == nil {
+		t.Fatal("no fahis entry")
+	}
+	page := string(rendered(t)["docs/index.html"])
+	checked := 0
+	for attr, cell := range fahis.Cells {
+		if len(cell.Matrix) == 0 {
+			continue
+		}
+		checked++
+		var levels []string
+		for _, pair := range cell.Matrix {
+			if len(pair) != 2 {
+				t.Errorf("%s: matrix pair %v is not [platform, surface]", attr, pair)
+				continue
+			}
+			found := false
+			for _, row := range table.Rows {
+				if len(row) == len(table.Cols) && row[0] == pair[0] && row[1] == pair[1] {
+					found = true
+					if !slices.Contains(levels, row[levelCol]) {
+						levels = append(levels, row[levelCol])
+					}
+				}
+			}
+			if !found {
+				t.Errorf("%s: no support-matrix row %q / %q", attr, pair[0], pair[1])
+			}
+		}
+		if want := strings.Join(levels, " / "); cell.Level != want {
+			t.Errorf("%s: level %q, the support matrix says %q", attr, cell.Level, want)
+		}
+		if !strings.Contains(page, template.HTMLEscaper(cell.Level)) {
+			t.Errorf("%s: the English page does not show the level %q", attr, cell.Level)
+		}
+	}
+	if checked == 0 {
+		t.Error("no Fahis cell has a matrix")
+	}
+}
+
+func TestCoverageEntries(t *testing.T) {
+	root := repoRoot(t)
+	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, e := range cov.Entries {
+		ids = append(ids, e.ID)
+	}
+	want := []string{"fahis", "espresso", "maestro", "appium", "xcuitest", "katalon", "wdio", "smarttv"}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("coverage entries %v, want %v", ids, want)
+	}
+	pages := rendered(t)
+	for _, name := range pageFiles {
+		s := string(pages[name])
+		for _, e := range cov.Entries {
+			re := regexp.MustCompile(`(?s)<tr data-entry="` + e.ID + `"[^>]*>(.*?)</tr>`)
+			m := re.FindStringSubmatch(s)
+			if m == nil {
+				t.Errorf("%s: no row for %s", name, e.ID)
+				continue
+			}
+			head := m[1][:strings.Index(m[1], "</th>")]
+			if hasBadge := strings.Contains(head, `class="badge"`); hasBadge == e.Measured {
+				t.Errorf("%s: entry %s: measured=%v but badge=%v", name, e.ID, e.Measured, hasBadge)
+			}
+		}
+	}
+}
+
+func TestOnlyOwnScript(t *testing.T) {
+	srcHTTP := regexp.MustCompile(`\bsrc="https?:`)
+	cssHTTP := regexp.MustCompile(`<link[^>]*rel="stylesheet"[^>]*href="https?:`)
+	scriptSrc := regexp.MustCompile(`<script[^>]*\bsrc="([^"]*)"`)
+	for name, page := range rendered(t) {
+		s := string(page)
+		if n := strings.Count(s, "<script"); n != 1 {
+			t.Errorf("%s: %d <script elements, want 1", name, n)
+		}
+		m := scriptSrc.FindStringSubmatch(s)
+		if m == nil || !strings.HasSuffix(m[1], "site/site.js") {
+			t.Errorf("%s: the script is not site/site.js: %v", name, m)
+		}
+		if strings.Contains(s, "<style") {
+			t.Errorf("%s: has a <style element", name)
+		}
+		if srcHTTP.MatchString(s) {
+			t.Errorf("%s: a src attribute loads an http URL", name)
+		}
+		if cssHTTP.MatchString(s) {
+			t.Errorf("%s: a stylesheet loads an http URL", name)
+		}
+	}
+}
+
+func hasArabicRune(s string) bool {
+	for _, r := range s {
+		if r >= 0x0600 && r <= 0x06FF {
+			return true
+		}
+	}
+	return false
+}
+
+func TestArabicCopyComplete(t *testing.T) {
+	root := repoRoot(t)
+	en, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.en.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ar, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.ar.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
+	for k, e := range en {
+		a, ok := ar[k]
+		if !ok {
+			t.Errorf("copy.ar.json: missing key %s", k)
+			continue
+		}
+		if k == "lang.switch" {
+			continue
+		}
+		if !hasArabicRune(a) {
+			t.Errorf("copy.ar.json: %s has no Arabic letter: %q", k, a)
+		}
+		if a == e && strings.IndexFunc(placeholder.ReplaceAllString(e, ""), unicode.IsLetter) >= 0 {
+			t.Errorf("copy.ar.json: %s equals its English value: %q", k, a)
+		}
+	}
+	for k := range ar {
+		if _, ok := en[k]; !ok {
+			t.Errorf("copy.ar.json: extra key %s", k)
+		}
+	}
+}
+
+func TestCopyLanguagesMatch(t *testing.T) {
+	root := repoRoot(t)
+	en, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.en.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ar, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.ar.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := keyDiff(en, ar); diff != "" {
+		t.Fatalf("copy files differ in keys: %s", diff)
+	}
+	placeholders := func(s string) []string {
+		var ids []string
+		for _, m := range regexp.MustCompile(`\{\{([^}]*)\}\}`).FindAllStringSubmatch(s, -1) {
+			ids = append(ids, m[1])
+		}
+		sort.Strings(ids)
+		return ids
+	}
+	for k, e := range en {
+		a := ar[k]
+		if pe, pa := placeholders(e), placeholders(a); !slices.Equal(pe, pa) {
+			t.Errorf("%s: placeholders differ: en %v, ar %v", k, pe, pa)
+		}
+		for _, mark := range []string{"**", "]("} {
+			if ce, ca := strings.Count(e, mark), strings.Count(a, mark); ce != ca {
+				t.Errorf("%s: %q appears %d times in en, %d in ar", k, mark, ce, ca)
+			}
+		}
+	}
+}
+
+func TestCoverageArabicNotes(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if c.TextEN == "" {
+				continue
+			}
+			if c.TextAR == "" || !hasArabicRune(c.TextAR) {
+				t.Errorf("coverage.json: %s/%s: text_en has no Arabic text_ar (%q)", e.ID, id, c.TextAR)
+			}
+		}
+	}
+}
+
+func TestArabicPageShell(t *testing.T) {
+	s := string(rendered(t)["docs/ar/index.html"])
+	if !strings.HasPrefix(s, "<!doctype html>") {
+		t.Errorf("docs/ar/index.html does not start with <!doctype html>")
+	}
+	if !strings.Contains(s, `<html lang="ar" dir="rtl"`) {
+		t.Errorf("docs/ar/index.html has no <html lang=\"ar\" dir=\"rtl\"")
+	}
+}
+
+func TestArabicCoverageLabels(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]string{}
+	for _, a := range cov.Attributes {
+		kinds[a.ID] = a.Kind
+	}
+	page := string(rendered(t)["docs/ar/index.html"])
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if kinds[id] != "text" || slices.Contains([]string{"unknown", "YAML", "Apache-2.0", "MIT"}, c.Value) {
+				continue
+			}
+			if !hasArabicRune(c.ValueAR) {
+				t.Errorf("coverage.json: %s/%s: value %q has no Arabic value_ar (%q)", e.ID, id, c.Value, c.ValueAR)
+				continue
+			}
+			if !strings.Contains(page, html.EscapeString(c.ValueAR)) {
+				t.Errorf("docs/ar/index.html: missing value_ar %q", c.ValueAR)
+			}
+		}
+	}
+	if regexp.MustCompile(`class="level">[A-Za-z]`).MatchString(page) {
+		t.Errorf("docs/ar/index.html: a coverage level is still in English")
+	}
+}

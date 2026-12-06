@@ -12,6 +12,7 @@
 *.test
 *.out
 coverage.*
+!docs/benchmark/coverage.json
 *.coverprofile
 profile.cov
 
