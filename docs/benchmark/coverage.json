@@ -1,0 +1,572 @@
+{
+  "checked": "2026-12-06",
+  "attributes": [
+    {
+      "id": "needs_source",
+      "kind": "bool"
+    },
+    {
+      "id": "android",
+      "kind": "bool"
+    },
+    {
+      "id": "ios",
+      "kind": "bool"
+    },
+    {
+      "id": "smart_tv",
+      "kind": "bool"
+    },
+    {
+      "id": "web",
+      "kind": "bool"
+    },
+    {
+      "id": "format",
+      "kind": "text"
+    },
+    {
+      "id": "ai_mcp",
+      "kind": "bool"
+    },
+    {
+      "id": "arabic_rtl",
+      "kind": "bool"
+    },
+    {
+      "id": "license",
+      "kind": "text"
+    },
+    {
+      "id": "determinism",
+      "kind": "text"
+    }
+  ],
+  "entries": [
+    {
+      "id": "fahis",
+      "name": "Fahis",
+      "url": "https://github.com/pinsay-dev/fahis",
+      "measured": true,
+      "maker": "pinsay-dev",
+      "cells": {
+        "needs_source": {
+          "value": "no",
+          "text_en": "",
+          "source": ""
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "Qualified on emulator; physical devices not yet qualified",
+          "source": "",
+          "matrix": [
+            [
+              "Android phone (emulator)",
+              "Native views"
+            ],
+            [
+              "Android phone (emulator)",
+              "Flutter"
+            ],
+            [
+              "Android phone (emulator)",
+              "WebView"
+            ]
+          ],
+          "level": "qualified (emulator/simulator)"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "Qualified on simulator; physical iPhone not yet qualified",
+          "source": "",
+          "matrix": [
+            [
+              "iOS (simulator)",
+              "Native"
+            ]
+          ],
+          "level": "qualified (emulator/simulator)"
+        },
+        "smart_tv": {
+          "value": "partial",
+          "text_en": "Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported",
+          "source": "",
+          "matrix": [
+            [
+              "Android TV (emulator)",
+              "Native, DPAD and focus"
+            ],
+            [
+              "tvOS (simulator)",
+              "Native, focus and keys"
+            ],
+            [
+              "Samsung Tizen",
+              "Web app driver in Chrome"
+            ],
+            [
+              "LG webOS",
+              "Web app driver"
+            ]
+          ],
+          "level": "qualified (emulator/simulator) / qualified (emulator/simulator) / qualified (headless Chrome) / unsupported"
+        },
+        "web": {
+          "value": "partial",
+          "text_en": "WebView in apps and TV web apps; not a browser test tool",
+          "source": "",
+          "matrix": [
+            [
+              "Android phone (emulator)",
+              "WebView"
+            ],
+            [
+              "Samsung Tizen",
+              "Web app driver in Chrome"
+            ]
+          ],
+          "level": "qualified (emulator/simulator) / qualified (headless Chrome)"
+        },
+        "format": {
+          "value": "YAML",
+          "text_en": "",
+          "source": ""
+        },
+        "ai_mcp": {
+          "value": "yes",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "yes",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "Apache-2.0",
+          "text_en": "",
+          "source": ""
+        },
+        "determinism": {
+          "value": "deterministic",
+          "text_en": "AI writes the tests via MCP; runs replay without an LLM",
+          "source": ""
+        }
+      }
+    },
+    {
+      "id": "espresso",
+      "name": "Espresso",
+      "url": "https://developer.android.com/training/testing/espresso",
+      "measured": true,
+      "maker": "Google",
+      "cells": {
+        "needs_source": {
+          "value": "yes",
+          "text_en": "Dependency added to the app's own build.gradle",
+          "source": "https://developer.android.com/training/testing/espresso/setup"
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://developer.android.com/training/testing/espresso/setup"
+        },
+        "ios": {
+          "value": "no",
+          "text_en": "Android UI testing framework",
+          "source": "https://developer.android.com/training/testing/espresso"
+        },
+        "smart_tv": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "web": {
+          "value": "partial",
+          "text_en": "Android WebView only (Espresso-Web)",
+          "source": "https://developer.android.com/training/testing/espresso/web"
+        },
+        "format": {
+          "value": "Kotlin / Java code",
+          "text_en": "",
+          "source": "https://developer.android.com/training/testing/espresso/setup"
+        },
+        "ai_mcp": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "Apache-2.0",
+          "text_en": "",
+          "source": "https://github.com/android/android-test/blob/main/LICENSE"
+        },
+        "determinism": {
+          "value": "deterministic",
+          "text_en": "",
+          "source": "https://developer.android.com/training/testing/espresso"
+        }
+      }
+    },
+    {
+      "id": "maestro",
+      "name": "Maestro",
+      "url": "https://docs.maestro.dev/",
+      "measured": true,
+      "maker": "mobile.dev (Maestro)",
+      "cells": {
+        "needs_source": {
+          "value": "no",
+          "text_en": "UI-layer automation, not code instrumentation",
+          "source": "https://docs.maestro.dev/get-started/supported-platform"
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://docs.maestro.dev/get-started/supported-platform"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://docs.maestro.dev/get-started/supported-platform"
+        },
+        "smart_tv": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "web": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://docs.maestro.dev/get-started/supported-platform"
+        },
+        "format": {
+          "value": "YAML",
+          "text_en": "",
+          "source": "https://docs.maestro.dev/"
+        },
+        "ai_mcp": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://docs.maestro.dev/get-started/maestro-mcp"
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "Apache-2.0",
+          "text_en": "",
+          "source": "https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE"
+        },
+        "determinism": {
+          "value": "both",
+          "text_en": "assertWithAI command uses an LLM at run time",
+          "source": "https://docs.maestro.dev/reference/commands-available/assertwithai"
+        }
+      }
+    },
+    {
+      "id": "appium",
+      "name": "Appium 3",
+      "url": "https://appium.io/docs/en/latest/",
+      "measured": false,
+      "maker": "OpenJS Foundation",
+      "planned": true,
+      "cells": {
+        "needs_source": {
+          "value": "no",
+          "text_en": "Automates unmodified apps",
+          "source": "https://appium.io/docs/en/latest/intro/appium/"
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://appium.io/docs/en/latest/"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://appium.io/docs/en/latest/"
+        },
+        "smart_tv": {
+          "value": "partial",
+          "text_en": "Docs list tvOS, Android TV and Samsung",
+          "source": "https://appium.io/docs/en/latest/"
+        },
+        "web": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://appium.io/docs/en/latest/"
+        },
+        "format": {
+          "value": "Code in any language",
+          "text_en": "",
+          "source": "https://appium.io/docs/en/latest/intro/appium/"
+        },
+        "ai_mcp": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "Apache-2.0",
+          "text_en": "",
+          "source": "https://github.com/appium/appium/blob/master/LICENSE"
+        },
+        "determinism": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        }
+      }
+    },
+    {
+      "id": "xcuitest",
+      "name": "XCUITest",
+      "url": "https://developer.apple.com/xcode/",
+      "measured": false,
+      "maker": "Apple",
+      "cells": {
+        "needs_source": {
+          "value": "yes",
+          "text_en": "UI tests are a test target of the app's Xcode project",
+          "source": "https://developer.apple.com/documentation/xcode/testing"
+        },
+        "android": {
+          "value": "no",
+          "text_en": "Apple platforms only",
+          "source": "https://developer.apple.com/documentation/xcuiautomation"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "UI tests of the app's own UI in Xcode",
+          "source": "https://developer.apple.com/xcode/"
+        },
+        "smart_tv": {
+          "value": "partial",
+          "text_en": "tvOS only (XCUIRemote)",
+          "source": "https://developer.apple.com/documentation/xcuiautomation/xcuiremote"
+        },
+        "web": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "format": {
+          "value": "Swift / Objective-C code",
+          "text_en": "",
+          "source": "https://developer.apple.com/documentation/xcuiautomation/xcuiapplication"
+        },
+        "ai_mcp": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "determinism": {
+          "value": "deterministic",
+          "text_en": "",
+          "source": "https://developer.apple.com/documentation/xcuiautomation"
+        }
+      }
+    },
+    {
+      "id": "katalon",
+      "name": "Katalon",
+      "url": "https://katalon.com/katalon-studio",
+      "measured": false,
+      "maker": "Katalon, Inc.",
+      "cells": {
+        "needs_source": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://katalon.com/katalon-studio"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://katalon.com/katalon-studio"
+        },
+        "smart_tv": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "web": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://katalon.com/katalon-studio"
+        },
+        "format": {
+          "value": "No-code / low-code / code",
+          "text_en": "",
+          "source": "https://katalon.com/katalon-studio"
+        },
+        "ai_mcp": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "Proprietary",
+          "text_en": "",
+          "source": "https://katalon.com/terms"
+        },
+        "determinism": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        }
+      }
+    },
+    {
+      "id": "wdio",
+      "name": "WebdriverIO (with Appium)",
+      "url": "https://webdriver.io/docs/appium",
+      "measured": false,
+      "maker": "OpenJS Foundation",
+      "cells": {
+        "needs_source": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "android": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://webdriver.io/docs/appium"
+        },
+        "ios": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://webdriver.io/docs/appium"
+        },
+        "smart_tv": {
+          "value": "partial",
+          "text_en": "Docs list tvOS, Android TV and Samsung via Appium",
+          "source": "https://webdriver.io/docs/appium"
+        },
+        "web": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://webdriver.io/docs/appium"
+        },
+        "format": {
+          "value": "JavaScript / TypeScript code",
+          "text_en": "",
+          "source": "https://webdriver.io/docs/gettingstarted"
+        },
+        "ai_mcp": {
+          "value": "yes",
+          "text_en": "",
+          "source": "https://webdriver.io/docs/mcp"
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "MIT",
+          "text_en": "",
+          "source": "https://github.com/webdriverio/webdriverio/blob/main/LICENSE"
+        },
+        "determinism": {
+          "value": "both",
+          "text_en": "AI Steps let a model perform a step at run time",
+          "source": "https://webdriver.io/docs/ai-steps"
+        }
+      }
+    },
+    {
+      "id": "smarttv",
+      "name": "Smart-TV platform tools",
+      "url": "https://developer.android.com/studio/run/managing-avds",
+      "measured": false,
+      "maker": "Platform makers (Google, Apple, Samsung)",
+      "cells": {
+        "needs_source": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "android": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "ios": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "smart_tv": {
+          "value": "partial",
+          "text_en": "Android TV emulator; Samsung TV Simulator for Tizen web apps",
+          "source": "https://developer.android.com/studio/run/managing-avds"
+        },
+        "web": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "format": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "ai_mcp": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "arabic_rtl": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "license": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        },
+        "determinism": {
+          "value": "unknown",
+          "text_en": "",
+          "source": ""
+        }
+      }
+    }
+  ]
+}
