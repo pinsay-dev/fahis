@@ -17,6 +17,7 @@
 | `fahis-icon.svg`، `fahis-icon-512.png` | الأيقونة وحدها، على خلفية فاتحة |
 | `fahis-icon-white.svg` | الأيقونة وحدها، على خلفية داكنة |
 | `fahis-app-icon.svg`، `fahis-app-icon-{16,32,180,512}.png` | أيقونة التطبيق (مربع بزوايا مستديرة): favicon بمقاس 16 و32، وApple touch icon بمقاس 180، و512 للمتاجر والصفحات |
+| `fahis-logo-gold.svg`، `fahis-logo-gold-1024.png` | شعار مربع على خلفية داكنة: الكلمة «فَاحِص» بخط Thmanyah Sans Bold (حروف محوّلة إلى مسارات) مع علامات التشكيل بالذهبي `#F2C45C`، للأفاتار والمعاينات |
 | `social-preview-1280x640.png` | صورة المعاينة الاجتماعية لمستودع GitHub (1280×640): الشعار الأبيض على خلفية `#14141A` |
 
 الألوان:
@@ -44,6 +45,7 @@ The icon is a line drawing of a TV with a check mark, next to a phone.
 | `fahis-icon.svg`, `fahis-icon-512.png` | Icon alone, on light backgrounds |
 | `fahis-icon-white.svg` | Icon alone, on dark backgrounds |
 | `fahis-app-icon.svg`, `fahis-app-icon-{16,32,180,512}.png` | App icon (rounded tile): 16 and 32 for favicons, 180 for the Apple touch icon, 512 for stores and pages |
+| `fahis-logo-gold.svg`, `fahis-logo-gold-1024.png` | Square logo on a dark background: the word «فَاحِص» in Thmanyah Sans Bold (outlined) with the diacritics in gold `#F2C45C`, for avatars and previews |
 | `social-preview-1280x640.png` | GitHub social preview (1280×640): the white lockup on `#14141A` |
 
 Colors:
