@@ -108,4 +108,5 @@ td[data-value=unknown]::before{content:"?";color:var(--muted)}
 #conditions li{margin-block:.4rem}
 footer{border-block-start:1px solid var(--line);padding-block:1.5rem 3rem;color:var(--muted);font-size:.9rem}
 footer a{color:var(--muted)}
+@media (max-width:639px){.coverage{inline-size:max-content;min-inline-size:0}.coverage tbody th[scope=row],.coverage thead th:first-child{min-inline-size:0;inline-size:7.5rem;max-inline-size:7.5rem;white-space:normal;overflow-wrap:anywhere}.coverage .badge{display:inline-block;white-space:normal;margin-block-start:.25rem}.coverage td{inline-size:10rem;min-inline-size:8.5rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,::before,::after{transition:none!important;animation:none!important}}
