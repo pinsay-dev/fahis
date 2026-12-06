@@ -6,6 +6,7 @@
 
 ### Fixed
 - The native Android demo shows `Waiting` (`انتظار` in Arabic) under its delay button while its 2 s timer runs, instead of an empty label. Fahis's own test suite no longer fails on a busy machine or an API 34 emulator: its timing checks now wait for events or use fake time, and a time limit only catches a hang.
+- On iOS, `open_link` with a link scheme of the app under test no longer stops at the system prompt "Open in <app>?" on a new simulator (since 0.1.0): Fahis pre-approves that scheme for that app on the simulator first. Another app's scheme is never approved.
 
 ## 0.1.5 (2026-12-06)
 

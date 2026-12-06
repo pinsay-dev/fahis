@@ -1,0 +1,61 @@
+schemaVersion: 1
+name: "iOS parity: edit menu on a focused field"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+# The iOS side of the Android suggestions-popup check: a long press on a filled field opens the edit menu (a tap opens
+# it only on the caret, and Fahis taps an element's centre). The menu is drawn for the app under test, so the app
+# stays in front and the next steps run.
+steps:
+  - id: open-by-link
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params:
+        query: "a=1"
+
+  - id: fill-field
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "helo wrold"
+      replace: true
+
+  - id: press-field
+    long_press:
+      target:
+        selector: {accessibilityId: field}
+      durationMs: 1000
+
+  - id: edit-menu-open
+    wait:
+      predicate:
+        kind: visible
+        selector: {role: button, name: {value: "Select All"}}
+      timeoutMs: 5000
+
+  - id: fill-after
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "مرحبا"
+      replace: true
+
+  - id: field-arabic
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: field}
+        expected: "مرحبا"

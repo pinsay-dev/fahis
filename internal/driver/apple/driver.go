@@ -7,10 +7,12 @@ import (
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
 	"math"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
@@ -43,6 +45,9 @@ type Driver struct {
 	caps   driver.Capabilities
 	width  int
 	height int
+
+	approvedMu sync.Mutex
+	approved   map[string]bool // link schemes approved by approveLinkScheme
 }
 
 var _ driver.Driver = (*Driver)(nil)
@@ -288,7 +293,7 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 	case driver.KindLaunch, driver.KindTerminate:
 		err = d.app(ctx, a)
 	case driver.KindOpenLink:
-		err = d.openLink(ctx, a)
+		err = d.openLink(ctx, a, &res)
 	case driver.KindEraseText:
 		err = d.eraseText(ctx, a)
 	case driver.KindClearState:
@@ -654,14 +659,55 @@ func simctlFailure(err error) error {
 	return (&progress{dispatched: true}).after(err)
 }
 
-func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction) error {
+func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction, res *driver.ActionResult) error {
 	if err := d.require(driver.CapDeepLink); err != nil {
 		return err
 	}
 	if a.URL == "" || strings.HasPrefix(a.URL, "-") || strings.ContainsRune(a.URL, 0) {
 		return errcode.New(errcode.InvalidInput, "open_link needs a URL")
 	}
+	d.approveLinkScheme(ctx, a.URL, res)
 	return simctlFailure(d.opts.Apps.Sim.OpenURL(ctx, d.opts.Apps.UDID, a.URL))
+}
+
+// approveLinkScheme pre-approves the link's scheme for the app under test when that app declares it, so a new
+// simulator opens the link without SpringBoard's "Open in <app>?" prompt (a foreign app Fahis never taps). Only the
+// app under test's own schemes are approved, once per scheme per driver; http and https are never approved. A
+// failure is a warning: the link still opens, and the prompt (if any) shows as before.
+func (d *Driver) approveLinkScheme(ctx context.Context, link string, res *driver.ActionResult) {
+	u, err := url.Parse(link)
+	if err != nil || d.opts.BundleID == "" || d.opts.Apps == nil {
+		return
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "" || scheme == "http" || scheme == "https" || !linkSchemeRE.MatchString(scheme) {
+		return
+	}
+	d.approvedMu.Lock()
+	done := d.approved[scheme]
+	d.approvedMu.Unlock()
+	if done {
+		return
+	}
+	sim, udid := d.opts.Apps.Sim, d.opts.Apps.UDID
+	schemes, err := sim.AppURLSchemes(ctx, udid, d.opts.BundleID)
+	if err == nil && !slices.Contains(schemes, scheme) {
+		return // not the app under test's scheme: never approved for another app
+	}
+	if err == nil {
+		err = sim.ApproveScheme(ctx, udid, scheme, d.opts.BundleID)
+	}
+	if err != nil {
+		res.Warnings = append(res.Warnings, "the link scheme "+scheme+
+			" could not be pre-approved for the app under test; iOS may ask to open the link")
+		return
+	}
+	d.approvedMu.Lock()
+	if d.approved == nil {
+		d.approved = map[string]bool{}
+	}
+	d.approved[scheme] = true
+	d.approvedMu.Unlock()
 }
 
 func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {

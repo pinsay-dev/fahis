@@ -257,6 +257,8 @@ func TestParityIOS(t *testing.T) {
 			t.Fatalf("want ELEMENT_NOT_FOUND \"reached the end\" in fewer than 30 swipes, got\n%s", iosDump(s))
 		}
 	})
+	// The iOS side of the Android suggestions-popup check: the edit menu a long press opens is the app's own.
+	t.Run("edit-menu", func(t *testing.T) { iosMustPass(t, e.run(ctx, t, "edit-menu.fahis.yaml")) })
 	t.Run("unsupported", func(t *testing.T) {
 		s := iosFirstFailed(t, e.run(ctx, t, "unsupported.fahis.yaml"))
 		if s.ID != "clear-state" || s.ErrorCode != string(errcode.UnsupportedCapability) {
