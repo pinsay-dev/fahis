@@ -256,7 +256,7 @@ for (const p of PAGES) {
         expect(await noPageScroll(page), `horizontal page scroll at ${width} px`).toBe(true);
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(colours[scheme]);
         const logo = await page.locator('header.site picture img').evaluate((img) => img.currentSrc);
-        expect(logo).toMatch(scheme === 'dark' ? /fahis-lockup-white\.svg$/ : /fahis-lockup\.svg$/);
+        expect(logo).toMatch(scheme === 'dark' ? /fahis-logo-gold-transparent-white\.svg$/ : /fahis-logo-gold-transparent\.svg$/);
         for (const s of await page.locator('.scroll').all()) {
           expect(['auto', 'scroll']).toContain(await s.evaluate((el) => getComputedStyle(el).overflowX));
         }
