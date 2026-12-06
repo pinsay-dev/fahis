@@ -10,10 +10,10 @@ import (
 )
 
 // The level word that starts a qualified row in each language. Unqualified rows start with other words
-// ("unqualified", Arabic "غير مؤهّل"), so a prefix test does not confuse them.
+// ("unqualified", Arabic "غير مُختبَر"), so a prefix test does not confuse them.
 const (
 	enQualified = "qualified"
-	arQualified = "مؤهَّل"
+	arQualified = "مُختبَر"
 )
 
 // Column positions of a support-matrix row: platform, surface, level, evidence, notes.
