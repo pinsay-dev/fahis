@@ -1,0 +1,7 @@
+tool	locale	method	reason
+espresso	ar	QueueFragmentTest#testLockEmptyQueue	F5: the test's helper hard-codes the English "More options"
+espresso	ar	QueueFragmentTest#testSortEmptyQueue	F5: the test's helper hard-codes the English "More options"
+espresso	ar	QueueFragmentTest#testKeepEmptyQueueSorted	F5: the test's helper hard-codes the English "More options"
+espresso	ar	ShareDialogTest#testShareDialogDisplayed	F5: the test's helper hard-codes the English "More options"
+espresso	ar	FeedSettingsTest#testClickFeedSettings	F9: the dialog shows إلغاء, the app string cancel_label is الغاء; plain equality cannot match
+maestro	ar	FeedSettingsTest#testClickFeedSettings	F9: the dialog shows إلغاء, the app string cancel_label is الغاء; plain equality cannot match

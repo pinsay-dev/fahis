@@ -1,0 +1,4 @@
+espresso: correct accepts 7/26, correct rejects 13/13, total 20/39, false-accepts [], false-rejects [N-digits W1-diacritics W1-tatweel W1-teh-heh W2-alef W2-diacritics W2-tatweel W2-teh-heh W3-alef W3-diacritics W3-tatweel W4-alef W4-diacritics W4-tatweel W5-diacritics W5-tatweel W6-alef W6-diacritics W6-tatweel], infra 0
+fahis: correct accepts 26/26, correct rejects 13/13, total 39/39, false-accepts [], false-rejects [], infra 0
+maestro: correct accepts 6/26, correct rejects 13/13, total 19/39, false-accepts [], false-rejects [N-digits W1-diacritics W1-tatweel W1-teh-heh W2-alef W2-diacritics W2-exact W2-tatweel W2-teh-heh W3-alef W3-diacritics W3-tatweel W4-alef W4-diacritics W4-tatweel W5-diacritics W5-tatweel W6-alef W6-diacritics W6-tatweel], infra 0
+maestro-regex: correct accepts 26/26, correct rejects 13/13, total 39/39, false-accepts [], false-rejects [], infra 0

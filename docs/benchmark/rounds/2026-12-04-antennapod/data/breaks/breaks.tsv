@@ -1,0 +1,97 @@
+break	tool	locale	test	rep	result	expected	verdict	time_to_report_s	msg_step	msg_expected	msg_actual	msg_screenshot	crashed_or_hung	fail_msg
+B1	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	FAIL	FAIL	caught	11.8	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+B1	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	11.8	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+B1	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	3	FAIL	FAIL	caught	11.8	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.3	0	0	0	0	0	-: -
+B1	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	FAIL	FAIL	caught	15.9	1	1	0	1	0	Assert that id: tags_recycler is visible: Assert that id: tags_recycler is visible... FAILED
+B1	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	16.0	1	1	0	1	0	Assert that id: tags_recycler is visible: Assert that id: tags_recycler is visible... FAILED
+B1	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	3	FAIL	FAIL	caught	17.6	1	1	0	1	0	Assert that id: tags_recycler is visible: Assert that id: tags_recycler is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.8	0	0	0	0	0	-: -
+B1	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	FAIL	FAIL	caught	1.5	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B1	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	1.4	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B1	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	3	FAIL	FAIL	caught	1.5	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.1	0	0	0	0	0	-: -
+B2	maestro	en	SubscriptionFragmentTagsTest#testTagDef	1	FAIL	FAIL	caught	30.2	1	1	0	1	0	Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible: Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible... FAILED
+B2	maestro	en	SubscriptionFragmentTagsTest#testTagDef	2	FAIL	FAIL	caught	30.2	1	1	0	1	0	Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible: Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible... FAILED
+B2	maestro	en	SubscriptionFragmentTagsTest#testTagDef	3	FAIL	FAIL	caught	29.6	1	1	0	1	0	Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible: Assert that "${S_no_subscriptions_head_label}", id: emptyViewTitle is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	13.0	0	0	0	0	0	-: -
+B2	espresso	en	SubscriptionFragmentTagsTest#testTagDef	1	FAIL	FAIL	caught	2.5	1	1	1	0	0	testTagDef: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (view.getId() is <2131362214/de.danoeh.antennapod.debug:id/emptyViewTitle> and an instance of android.widget.TextView and view.getText() equals string from resource id: <2131952457>)
+B2	espresso	en	SubscriptionFragmentTagsTest#testTagDef	2	FAIL	FAIL	caught	2.2	1	1	1	0	0	testTagDef: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (view.getId() is <2131362214/de.danoeh.antennapod.debug:id/emptyViewTitle> and an instance of android.widget.TextView and view.getText() equals string from resource id: <2131952457>)
+B2	espresso	en	SubscriptionFragmentTagsTest#testTagDef	3	FAIL	FAIL	caught	2.1	1	1	1	0	0	testTagDef: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (view.getId() is <2131362214/de.danoeh.antennapod.debug:id/emptyViewTitle> and an instance of android.widget.TextView and view.getText() equals string from resource id: <2131952457>)
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.2	0	0	0	0	0	-: -
+B2	fahis	en	SubscriptionFragmentTagsTest#testTagDef	1	FAIL	FAIL	caught	13.0	1	1	1	1	0	wait-empty: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "No subscriptions" → "No subscriptions" nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "Subscripti
+B2	fahis	en	SubscriptionFragmentTagsTest#testTagDef	2	FAIL	FAIL	caught	13.3	1	1	1	1	0	wait-empty: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "No subscriptions" → "No subscriptions" nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "Subscripti
+B2	fahis	en	SubscriptionFragmentTagsTest#testTagDef	3	FAIL	FAIL	caught	13.0	1	1	1	1	0	wait-empty: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "No subscriptions" → "No subscriptions" nearest: match ar: expected "No subscriptions" → "No subscriptions" match ar: observed "Subscripti
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.3	0	0	0	0	0	-: -
+B3	espresso	en	SubscriptionFragmentTagsTest#testTagAll	1	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+B3	espresso	en	SubscriptionFragmentTagsTest#testTagAll	2	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+B3	espresso	en	SubscriptionFragmentTagsTest#testTagAll	3	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.1	0	0	0	0	0	-: -
+B3	fahis	en	SubscriptionFragmentTagsTest#testTagAll	1	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+B3	fahis	en	SubscriptionFragmentTagsTest#testTagAll	2	FAIL	FAIL	caught	12.0	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+B3	fahis	en	SubscriptionFragmentTagsTest#testTagAll	3	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.2	0	0	0	0	0	-: -
+B3	maestro	en	SubscriptionFragmentTagsTest#testTagAll	1	FAIL	FAIL	caught	16.2	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+B3	maestro	en	SubscriptionFragmentTagsTest#testTagAll	2	FAIL	FAIL	caught	16.2	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+B3	maestro	en	SubscriptionFragmentTagsTest#testTagAll	3	FAIL	FAIL	caught	16.5	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.9	0	0	0	0	0	-: -
+B4	fahis	ar	SubscriptionFragmentTagsTest#testTagAll	1	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+B4	fahis	ar	SubscriptionFragmentTagsTest#testTagAll	2	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+B4	fahis	ar	SubscriptionFragmentTagsTest#testTagAll	3	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: ELEMENT_NOT_FOUND selector matched 0 elements
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.2	0	0	0	0	0	-: -
+B4	maestro	ar	SubscriptionFragmentTagsTest#testTagAll	1	FAIL	FAIL	caught	16.4	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+B4	maestro	ar	SubscriptionFragmentTagsTest#testTagAll	2	FAIL	FAIL	caught	16.1	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+B4	maestro	ar	SubscriptionFragmentTagsTest#testTagAll	3	FAIL	FAIL	caught	16.3	1	1	0	1	0	Assert that "${S_tag_all}", id: tag_chip is visible: Assert that "${S_tag_all}", id: tag_chip is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.7	0	0	0	0	0	-: -
+B4	espresso	ar	SubscriptionFragmentTagsTest#testTagAll	1	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+B4	espresso	ar	SubscriptionFragmentTagsTest#testTagAll	2	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+B4	espresso	ar	SubscriptionFragmentTagsTest#testTagAll	3	PASS	resource-bound	n/a-resource-bound	1.8	0	0	0	0	0	-: -
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.1	0	0	0	0	0	-: -
+B5	maestro	ar	BottomNavigationTest#testClickBottomNavigation	1	FAIL	PASS	false-alarm	14.0	1	1	0	1	0	Assert that "${S_queue_label}", Child of: id: toolbar is visible: Assert that "${S_queue_label}", Child of: id: toolbar is visible... FAILED
+B5	maestro	ar	BottomNavigationTest#testClickBottomNavigation	2	FAIL	PASS	false-alarm	14.2	1	1	0	1	0	Assert that "${S_queue_label}", Child of: id: toolbar is visible: Assert that "${S_queue_label}", Child of: id: toolbar is visible... FAILED
+B5	maestro	ar	BottomNavigationTest#testClickBottomNavigation	3	FAIL	PASS	false-alarm	14.3	1	1	0	1	0	Assert that "${S_queue_label}", Child of: id: toolbar is visible: Assert that "${S_queue_label}", Child of: id: toolbar is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.0	0	0	0	0	0	-: -
+B5	espresso	ar	BottomNavigationTest#testClickBottomNavigation	1	PASS	resource-bound	n/a-resource-bound	5.8	0	0	0	0	0	-: -
+B5	espresso	ar	BottomNavigationTest#testClickBottomNavigation	2	PASS	resource-bound	n/a-resource-bound	5.8	0	0	0	0	0	-: -
+B5	espresso	ar	BottomNavigationTest#testClickBottomNavigation	3	PASS	resource-bound	n/a-resource-bound	5.8	0	0	0	0	0	-: -
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.2	0	0	0	0	0	-: -
+B5	fahis	ar	BottomNavigationTest#testClickBottomNavigation	1	PASS	PASS	ok-pass	17.6	0	0	0	0	0	-: -
+B5	fahis	ar	BottomNavigationTest#testClickBottomNavigation	2	PASS	PASS	ok-pass	17.3	0	0	0	0	0	-: -
+B5	fahis	ar	BottomNavigationTest#testClickBottomNavigation	3	PASS	PASS	ok-pass	18.1	0	0	0	0	0	-: -
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.5	0	0	0	0	0	-: -
+B6	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	1.7	1	1	1	0	0	testTagAbc: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: View is present in the hierarchy: MaterialTextView{id=2131362311, res-name=fallbackTitleLabel, visibility=VISIBLE, width=332, height=332, has-focus=false, has-focusable=false, has-window-focus=true, is-click
+B6	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	1.7	1	1	1	0	0	testTagAbc: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: View is present in the hierarchy: MaterialTextView{id=2131362311, res-name=fallbackTitleLabel, visibility=VISIBLE, width=332, height=332, has-focus=false, has-focusable=false, has-window-focus=true, is-click
+B6	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	1.7	1	1	1	0	0	testTagAbc: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: View is present in the hierarchy: MaterialTextView{id=2131362311, res-name=fallbackTitleLabel, visibility=VISIBLE, width=332, height=332, has-focus=false, has-focusable=false, has-window-focus=true, is-click
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.2	0	0	0	0	0	-: -
+B6	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: PRECONDITION_FAILED tap target stayed covered by button at its tap point for 10s; nothing was dispatched
+B6	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	11.9	1	1	1	1	0	click-tag: PRECONDITION_FAILED tap target stayed covered by button at its tap point for 10s; nothing was dispatched
+B6	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	11.8	1	1	1	1	0	click-tag: PRECONDITION_FAILED tap target stayed covered by button at its tap point for 10s; nothing was dispatched
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.4	0	0	0	0	0	-: -
+B6	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	26.8	1	1	0	1	0	Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible: Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible... FAILED
+B6	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	26.2	1	1	0	1	0	Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible: Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible... FAILED
+B6	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	26.0	1	1	0	1	0	Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible: Assert that "${F_feed_title_0}", id: fallbackTitleLabel is not visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	13.5	0	0	0	0	0	-: -
+B7	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	FAIL	FAIL	caught	11.7	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+B7	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	11.7	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+B7	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	3	FAIL	FAIL	caught	11.8	1	1	1	1	0	wait-tags: WAIT_TIMEOUT visible not satisfied within 10s; last: not_found
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.2	0	0	0	0	0	-: -
+B7	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	FAIL	false-pass	16.4	0	0	0	0	0	-: -
+B7	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	16.6	1	1	0	1	0	Assert that id: tags_recycler is visible: Assert that id: tags_recycler is visible... FAILED
+B7	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	3	PASS	FAIL	false-pass	16.6	0	0	0	0	0	-: -
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.6	0	0	0	0	0	-: -
+B7	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	FAIL	FAIL	caught	1.4	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B7	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	2	FAIL	FAIL	caught	1.4	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B7	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	3	FAIL	FAIL	caught	1.4	1	1	1	0	0	testTagsShown: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.1	0	0	0	0	0	-: -
+B8	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	26.7	1	1	0	1	0	Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible: Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible... FAILED
+B8	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	26.9	1	1	0	1	0	Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible: Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible... FAILED
+B8	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	26.7	1	1	0	1	0	Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible: Assert that "${F_feed_title_1}", id: fallbackTitleLabel is visible... FAILED
+recover	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	12.6	0	0	0	0	0	-: -
+B8	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	1.5	1	0	1	0	0	testTagAbc: androidx.test.espresso.PerformException: Error performing 'single click - At Coordinates: 302, 358 and precision: 16, 16' on view '(view.getId() is <2131362962/de.danoeh.antennapod.debug:id/tag_chip> and an instance of android.widget.TextView and view.getText() with or without transforma
+B8	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	1.5	1	0	1	0	0	testTagAbc: androidx.test.espresso.PerformException: Error performing 'single click - At Coordinates: 302, 358 and precision: 16, 16' on view '(view.getId() is <2131362962/de.danoeh.antennapod.debug:id/tag_chip> and an instance of android.widget.TextView and view.getText() with or without transforma
+B8	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	1.5	1	0	1	0	0	testTagAbc: androidx.test.espresso.PerformException: Error performing 'single click - At Coordinates: 302, 358 and precision: 16, 16' on view '(view.getId() is <2131362962/de.danoeh.antennapod.debug:id/tag_chip> and an instance of android.widget.TextView and view.getText() with or without transforma
+recover	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	6.2	0	0	0	0	0	-: -
+B8	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	1	FAIL	FAIL	caught	6.3	1	1	1	1	0	wait-feeds: PRECONDITION_FAILED the app under test is not in front for 3.0 s (in front: com.google.android.apps.nexuslauncher); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
+B8	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	2	FAIL	FAIL	caught	6.9	1	1	1	1	0	wait-feeds: PRECONDITION_FAILED the app under test is not in front for 3.0 s (in front: com.google.android.apps.nexuslauncher); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
+B8	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	3	FAIL	FAIL	caught	6.9	1	1	1	1	0	wait-feeds: PRECONDITION_FAILED the app under test is not in front for 3.0 s (in front: com.google.android.apps.nexuslauncher); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
+recover	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	PASS	PASS	ok-pass	8.1	0	0	0	0	0	-: -
