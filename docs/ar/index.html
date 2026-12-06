@@ -200,6 +200,7 @@
 <div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.en.fahis.pass">220</data> of <data value="220" data-metric="clean.en.fahis.n">220</data></span></div>
 <div class="bar" data-tool="maestro" style="--v:0.991"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="218" data-metric="clean.en.maestro.pass">218</data> of <data value="220" data-metric="clean.en.maestro.n">220</data></span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -210,6 +211,7 @@
 </tbody>
 </table>
 </div>
+</div>
 <div data-runs="ar">
 <h4>Arabic</h4>
 <p class="caption">Runs that passed out of all runs, per tool: <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. A longer bar is better.</p>
@@ -218,6 +220,7 @@
 <div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></span></div>
 <div class="bar" data-tool="maestro" style="--v:0.955"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="210" data-metric="clean.ar.maestro.pass">210</data> of <data value="220" data-metric="clean.ar.maestro.n">220</data></span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -227,6 +230,7 @@
 <tr><th scope="row">Maestro</th><td><data value="220" data-metric="clean.ar.maestro.n">220</data></td><td><data value="210" data-metric="clean.ar.maestro.pass">210</data></td><td><data value="10" data-metric="clean.ar.maestro.fail">10</data></td></tr>
 </tbody>
 </table>
+</div>
 </div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-arabic" aria-labelledby="tab-2026-12-04-antennapod-arabic" data-panel="arabic">
@@ -238,6 +242,7 @@
 <div class="bar" data-tool="maestro" style="--v:0.487"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="19/39" data-metric="arabic.maestro.total">19/39</data></span></div>
 <div class="bar" data-tool="maestro-regex" style="--v:1.000"><span class="bar-label">Maestro, hand-written regular expression</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Arabic text matching">
 <table>
 <caption>Arabic text matching</caption>
 <thead><tr><th scope="col">Mode</th><th scope="col">Correct matches</th><th scope="col">Correct rejections</th><th scope="col">Total</th></tr></thead>
@@ -248,6 +253,8 @@
 <tr><th scope="row">Maestro, hand-written regular expression</th><td><data value="26/26" data-metric="arabic.maestro-regex.correct accepts">26/26</data></td><td><data value="13/13" data-metric="arabic.maestro-regex.correct rejects">13/13</data></td><td><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></td></tr>
 </tbody>
 </table>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Correct cases by form of the text, per mode">
 <table>
 <caption>Correct cases by form of the text, per mode</caption>
 <thead><tr><th scope="col">Form of the text</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th><th scope="col">Maestro, hand-written regular expression</th></tr></thead>
@@ -264,6 +271,7 @@
 </tbody>
 </table>
 </div>
+</div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-breaks" aria-labelledby="tab-2026-12-04-antennapod-breaks" data-panel="breaks">
 <div>
@@ -273,6 +281,7 @@
 <div class="bar" data-tool="fahis" style="--v:0.875"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data></span></div>
 <div class="bar" data-tool="maestro" style="--v:0.792"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="19" data-metric="breaks.maestro.caught">19</data> of <data value="24" data-metric="breaks.maestro.runs">24</data></span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Seeded breaks">
 <table>
 <caption>Seeded breaks</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Missed (false pass)</th><th scope="col">False alarm</th><th scope="col">Correct pass</th><th scope="col">Cannot judge</th><th scope="col">Median time to report (s)</th><th scope="col">Recovery passes</th></tr></thead>
@@ -282,6 +291,8 @@
 <tr><th scope="row">Maestro</th><td><data value="24" data-metric="breaks.maestro.runs">24</data></td><td><data value="19" data-metric="breaks.maestro.caught">19</data></td><td><data value="2" data-metric="breaks.maestro.false-pass">2</data></td><td><data value="3" data-metric="breaks.maestro.false-alarm">3</data></td><td><data value="0" data-metric="breaks.maestro.ok-pass">0</data></td><td><data value="0" data-metric="breaks.maestro.n/a-resource-bound">0</data></td><td><data value="19.7" data-metric="breaks.maestro.ttr_total_s_med">19.7</data></td><td><data value="8/8" data-metric="breaks.maestro.recovery passes">8/8</data></td></tr>
 </tbody>
 </table>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Result of each repetition, per seeded break and tool">
 <table>
 <caption>Result of each repetition, per seeded break and tool</caption>
 <thead><tr><th scope="col">Break</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th></tr></thead>
@@ -297,6 +308,7 @@
 </tbody>
 </table>
 </div>
+</div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-time" aria-labelledby="tab-2026-12-04-antennapod-time" data-panel="time">
 <div data-runs="en">
@@ -307,6 +319,7 @@
 <div class="bar" data-tool="fahis" style="--v:0.459"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</span></div>
 <div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s</span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -317,6 +330,7 @@
 </tbody>
 </table>
 </div>
+</div>
 <div data-runs="ar">
 <h4>Arabic</h4>
 <p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster.</p>
@@ -325,6 +339,7 @@
 <div class="bar" data-tool="fahis" style="--v:0.462"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.6" data-metric="clean.ar.fahis.total_med">6.6</data> s</span></div>
 <div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="14.3" data-metric="clean.ar.maestro.total_med">14.3</data> s</span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -334,6 +349,7 @@
 <tr><th scope="row">Maestro</th><td><data value="14.3" data-metric="clean.ar.maestro.total_med">14.3</data></td><td><data value="12.3" data-metric="clean.ar.maestro.tool_med">12.3</data></td></tr>
 </tbody>
 </table>
+</div>
 </div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-resources" aria-labelledby="tab-2026-12-04-antennapod-resources" data-panel="resources">
@@ -345,6 +361,7 @@
 <div class="bar" data-tool="fahis" style="--v:0.659"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s</span></div>
 <div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s</span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -355,6 +372,7 @@
 </tbody>
 </table>
 </div>
+</div>
 <div data-runs="ar">
 <h4>Arabic</h4>
 <p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb process, because its work happens on the device. Device CPU time is the shared measure.</p>
@@ -363,6 +381,7 @@
 <div class="bar" data-tool="fahis" style="--v:0.660"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="5.64" data-metric="clean.ar.fahis.dev_cpu_s_med">5.64</data> s</span></div>
 <div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="8.54" data-metric="clean.ar.maestro.dev_cpu_s_med">8.54</data> s</span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -373,6 +392,7 @@
 </tbody>
 </table>
 </div>
+</div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-authoring" aria-labelledby="tab-2026-12-04-antennapod-authoring" data-panel="authoring">
 <div>
@@ -381,6 +401,7 @@
 <div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min</span></div>
 <div class="bar" data-tool="maestro" style="--v:0.930"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min</span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Writing the tests">
 <table>
 <caption>Writing the tests</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Wall minutes</th></tr></thead>
@@ -389,6 +410,7 @@
 <tr><th scope="row">Maestro</th><td><data value="2" data-metric="authoring.maestro.runs">2</data></td><td><data value="101.1" data-metric="authoring.maestro.wall">101.1</data></td></tr>
 </tbody>
 </table>
+</div>
 </div>
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-errors" aria-labelledby="tab-2026-12-04-antennapod-errors" data-panel="errors">
@@ -399,6 +421,7 @@
 <div class="bar" data-tool="fahis" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="80" data-metric="negative.fahis.pass">80</data> of <data value="80" data-metric="negative.fahis.n">80</data></span></div>
 <div class="bar" data-tool="maestro" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="79" data-metric="negative.maestro.pass">79</data> of <data value="79" data-metric="negative.maestro.n">79</data></span></div>
 </div>
+<div class="scroll" tabindex="0" role="region" aria-label="Error paths">
 <table>
 <caption>Error paths</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th></tr></thead>
@@ -408,6 +431,7 @@
 <tr><th scope="row">Maestro</th><td><data value="79" data-metric="negative.maestro.n">79</data></td><td><data value="79" data-metric="negative.maestro.pass">79</data></td></tr>
 </tbody>
 </table>
+</div>
 </div>
 </section>
 </article>

@@ -1,6 +1,7 @@
 {{define "cell"}}{{if eq .Kind "metric"}}{{m .ID}}{{else if eq .Kind "key"}}{{t .Key}}{{else if eq .Kind "verdicts"}}{{range $i, $w := .Words}}{{if $i}}, {{end}}{{t (printf "verdict.%s" $w)}}{{end}}{{else}}{{.Text}}{{end}}{{end}}
 
 {{define "table"}}
+<div class="scroll" tabindex="0" role="region" aria-label="{{tx .CaptionKey}}">
 <table>
 <caption>{{t .CaptionKey}}</caption>
 <thead><tr>{{range .Head}}<th scope="col">{{template "cell" .}}</th>{{end}}</tr></thead>
@@ -8,6 +9,7 @@
 {{range .Rows}}<tr>{{range $i, $c := .}}{{if eq $i 0}}<th scope="row">{{template "cell" $c}}</th>{{else}}<td>{{template "cell" $c}}</td>{{end}}{{end}}</tr>
 {{end}}</tbody>
 </table>
+</div>
 {{end}}
 
 {{define "round"}}
