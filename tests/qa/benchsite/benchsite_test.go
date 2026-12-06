@@ -236,9 +236,20 @@ func TestQABenchsite(t *testing.T) {
 			}
 		}
 		css := readFile(t, root, "docs/site/site.css")
-		for _, bad := range []string{"@import", "http:", "https:", "@font-face"} {
+		for _, bad := range []string{"@import", "http:", "https:", "//"} {
 			if strings.Contains(css, bad) {
-				t.Errorf("docs/site/site.css contains %q (system fonts, no external style)", bad)
+				t.Errorf("docs/site/site.css contains %q (fonts only from the site itself, no external URL)", bad)
+			}
+		}
+		// @font-face is allowed only when every url() is a relative path under fonts/ that exists in docs/site/fonts/.
+		for _, m := range regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(css, -1) {
+			u := m[1]
+			if !strings.HasPrefix(u, "fonts/") || strings.Contains(u, "..") {
+				t.Errorf("docs/site/site.css url(%q): fonts only from the site itself (a relative path under fonts/)", u)
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(root, "docs/site", filepath.FromSlash(u))); err != nil {
+				t.Errorf("docs/site/site.css url(%q): fonts only from the site itself, but docs/site/%s does not exist", u, u)
 			}
 		}
 	})

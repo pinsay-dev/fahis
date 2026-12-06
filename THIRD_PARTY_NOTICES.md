@@ -25,3 +25,4 @@ Each dependency is listed with its version, license and source. Updated with eve
 | github.com/go-ole/go-ole (Windows only) | v1.2.6 | MIT | https://github.com/go-ole/go-ole |
 | github.com/inconshreveable/mousetrap (Windows only) | v1.1.0 | Apache-2.0 | https://github.com/inconshreveable/mousetrap |
 | github.com/yusufpapurcu/wmi (Windows only) | v1.2.4 | MIT | https://github.com/yusufpapurcu/wmi |
+| Thmanyah Sans by thmanyah (thmanyah.com), woff2 files served from docs/site/fonts/ | n/a | n/a | https://thmanyah.com |
