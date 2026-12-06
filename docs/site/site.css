@@ -3,7 +3,10 @@
 *,::before,::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-:lang(ar){font-family:"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8}
+@font-face{font-family:"thmanyah sans";font-weight:400;font-style:normal;font-display:swap;src:url("https://app.pinsay.dev/fonts/thmanyah/thmanyahsans-Regular.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"thmanyah sans";font-weight:500;font-style:normal;font-display:swap;src:url("https://app.pinsay.dev/fonts/thmanyah/thmanyahsans-Medium.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"thmanyah sans";font-weight:700;font-style:normal;font-display:swap;src:url("https://app.pinsay.dev/fonts/thmanyah/thmanyahsans-Bold.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+:lang(ar){font-family:"thmanyah sans","SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8}
 [hidden]{display:none!important}
 a{color:var(--accent);text-underline-offset:.2em}
 a:hover{text-decoration-thickness:2px}
