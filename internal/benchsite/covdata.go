@@ -50,6 +50,9 @@ func LoadCoverage(path string) (Coverage, error) {
 	if err := dec.Decode(&c); err != nil {
 		return Coverage{}, fmt.Errorf("%s: %w", path, err)
 	}
+	if dec.More() {
+		return Coverage{}, fmt.Errorf("%s: more than one JSON value", path)
+	}
 	for _, e := range c.Entries {
 		for _, a := range c.Attributes {
 			if _, ok := e.Cells[a.ID]; !ok {

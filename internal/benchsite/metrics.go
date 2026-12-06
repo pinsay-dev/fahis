@@ -72,6 +72,7 @@ func LoadMetrics(r Round) (*Metrics, error) {
 		}
 		var rows [][]string
 		for n, line := range strings.Split(text, "\n") {
+			line = strings.TrimSuffix(line, "\r")
 			if line == "" {
 				continue
 			}
@@ -163,17 +164,32 @@ func LoadMetrics(r Round) (*Metrics, error) {
 		}
 	}
 	m.values["breaks.count"] = strconv.Itoa(len(matrix.Rows))
-	firstToolCol := slices.IndexFunc(matrix.Cols, func(h string) bool {
-		return slices.ContainsFunc(r.Tools, func(tool RoundTool) bool { return strings.EqualFold(h, tool.Name) })
-	})
-	if firstToolCol < 0 {
-		return nil, fmt.Errorf("benchsite: round %s: %s: table %q has no column named like any tool", r.ID, rel, matrix.Heading)
+	reps := -1
+	for _, row := range matrix.Rows {
+		for _, tool := range r.Tools {
+			ci := slices.IndexFunc(matrix.Cols, func(h string) bool { return strings.EqualFold(h, tool.Name) })
+			v, err := cellAt(rel, matrix, row, matrix.Cols[ci])
+			if err != nil {
+				return nil, err
+			}
+			n := 0
+			for _, part := range strings.Split(v, ",") {
+				if strings.TrimSpace(part) != "" {
+					n++
+				}
+			}
+			if reps >= 0 && n != reps {
+				return nil, fmt.Errorf("benchsite: round %s: %s: break %q, tool %s: %d repetitions, other cells have %d", r.ID, rel, row[0], tool.ID, n, reps)
+			}
+			reps = n
+		}
 	}
-	first, err := cellAt(rel, matrix, matrix.Rows[0], matrix.Cols[firstToolCol])
-	if err != nil {
-		return nil, err
+	m.values["breaks.reps"] = strconv.Itoa(reps)
+	for _, tool := range r.Tools[1:] {
+		if a, b := m.values["breaks."+r.Tools[0].ID+".runs"], m.values["breaks."+tool.ID+".runs"]; a != b {
+			return nil, fmt.Errorf("benchsite: round %s: %s: breaks.%s.runs is %q but breaks.%s.runs is %q", r.ID, rel, r.Tools[0].ID, a, tool.ID, b)
+		}
 	}
-	m.values["breaks.reps"] = strconv.Itoa(len(strings.Split(first, ",")))
 
 	rel = "report/05-negative-both.md"
 	ts, err = tables(rel)
@@ -220,13 +236,20 @@ func LoadMetrics(r Round) (*Metrics, error) {
 			m.values["arabic."+row[0]+"."+c] = v
 		}
 	}
-	total, err := cellAt(rel, score, score.Rows[0], "total")
-	if err != nil {
-		return nil, err
-	}
-	_, cases, ok := strings.Cut(total, "/")
-	if !ok {
-		return nil, fmt.Errorf("benchsite: round %s: %s: total %q of the first score row has no \"/\"", r.ID, rel, total)
+	cases := ""
+	for i, row := range score.Rows {
+		total, err := cellAt(rel, score, row, "total")
+		if err != nil {
+			return nil, err
+		}
+		_, den, ok := strings.Cut(total, "/")
+		if !ok {
+			return nil, fmt.Errorf("benchsite: round %s: %s: total %q of score row %q has no \"/\"", r.ID, rel, total, row[0])
+		}
+		if i > 0 && den != cases {
+			return nil, fmt.Errorf("benchsite: round %s: %s: score row %q has %s cases, the first row has %s", r.ID, rel, row[0], den, cases)
+		}
+		cases = den
 	}
 	m.values["arabic.cases"] = cases
 	form, err := find(rel, ts, "Form by mode", "form")
@@ -312,9 +335,18 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	if err != nil {
 		return nil, err
 	}
+	toolCol, err = col(rel, rows[0], "tool")
+	if err != nil {
+		return nil, err
+	}
 	tests := map[string]bool{}
 	maxIter := 0
+	type cleanKey struct{ kind, test, tool string }
+	rowCount := map[cleanKey]int{}
 	for _, row := range rows[1:] {
+		if row[kindCol] == "clean-en" || row[kindCol] == "clean-ar" {
+			rowCount[cleanKey{row[kindCol], row[testCol], row[toolCol]}]++
+		}
 		if row[kindCol] != "clean-en" {
 			continue
 		}
@@ -329,6 +361,15 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	}
 	if len(tests) == 0 {
 		return nil, fmt.Errorf("benchsite: round %s: %s: no rows with kind clean-en", r.ID, rel)
+	}
+	for _, kind := range []string{"clean-en", "clean-ar"} {
+		for _, test := range slices.Sorted(maps.Keys(tests)) {
+			for _, tool := range r.Tools {
+				if n := rowCount[cleanKey{kind, test, tool.ID}]; n != maxIter {
+					return nil, fmt.Errorf("benchsite: round %s: %s: test %s, tool %s, %s: %d rows, expected %d", r.ID, rel, test, tool.ID, kind, n, maxIter)
+				}
+			}
+		}
 	}
 	m.values["methods"] = strconv.Itoa(len(tests))
 	m.values["iterations"] = strconv.Itoa(maxIter)

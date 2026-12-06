@@ -3,6 +3,7 @@
   "card.breaks": "**Seeded breaks:** Fahis caught {{breaks.fahis.caught}} of {{breaks.fahis.runs}} and passed correctly {{breaks.fahis.ok-pass}} times on a diacritic-only change; false alarms: Fahis {{breaks.fahis.false-alarm}}, Maestro {{breaks.maestro.false-alarm}}.",
   "card.more": "How this was measured",
   "card.reliability": "**App in Arabic:** Fahis passed {{clean.ar.fahis.pass}} of {{clean.ar.fahis.n}} runs, Maestro {{clean.ar.maestro.pass}}, Espresso {{clean.ar.espresso.pass}}; the Maestro and Espresso failures follow from how these tests are written, not from the tools.",
+  "card.round": "Round shown: {{round.app.name}} {{round.app.version}}, {{round.date}}.",
   "card.time": "**Espresso is the fastest:** median {{clean.en.espresso.total_med}} s per test, Fahis {{clean.en.fahis.total_med}} s, Maestro {{clean.en.maestro.total_med}} s (English runs).",
   "cond.authors": "**The people who ran this benchmark make Fahis.** The raw data and the full report are published for checking.",
   "cond.device": "**One emulator image:** Android API {{round.device.api}}, {{round.device.abi}}, on one host. Other devices and real hardware can change every tool's timing and stability.",

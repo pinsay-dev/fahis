@@ -85,7 +85,12 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	if len(measured) == 0 {
 		return nil, fmt.Errorf("benchsite: no measured round under docs/benchmark/rounds")
 	}
-	headline := measured[0]
+	var headline Round
+	for _, r := range measured {
+		if r.Headline {
+			headline = r
+		}
+	}
 
 	out := map[string][]byte{}
 	for _, lang := range []struct {
@@ -172,9 +177,11 @@ func loadCopy(path string) (map[string]string, error) {
 	}
 	var c map[string]string
 	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if dec.More() {
+		return nil, fmt.Errorf("%s: more than one JSON value", path)
 	}
 	return c, nil
 }

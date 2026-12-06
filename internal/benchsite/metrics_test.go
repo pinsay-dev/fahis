@@ -1,6 +1,7 @@
 package benchsite
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -123,6 +124,12 @@ func TestReportMatchesRawRuns(t *testing.T) {
 	type agg struct {
 		n, pass, fail int
 		total, tool   []float64
+		res           map[string][]float64
+		load1         []float64
+	}
+	resCols := map[string]string{
+		"rss_mb_med": "host_rss_peak_mb", "host_cpu_s_med": "host_cpu_s", "adb_cpu_s_med": "adb_server_cpu_s",
+		"dev_cpu_s_med": "device_cpu_s",
 	}
 	aggs := map[key]*agg{}
 	for n, line := range lines[1:] {
@@ -136,10 +143,15 @@ func TestReportMatchesRawRuns(t *testing.T) {
 		k := key{cells[col["locale"]], cells[col["tool"]]}
 		a := aggs[k]
 		if a == nil {
-			a = &agg{}
+			a = &agg{res: map[string][]float64{}}
 			aggs[k] = a
 		}
 		a.n++
+		load1, err := strconv.ParseFloat(cells[col["load1"]], 64)
+		if err != nil {
+			t.Fatalf("clean/runs.tsv:%d: load1: %v", n+2, err)
+		}
+		a.load1 = append(a.load1, load1)
 		switch cells[col["result"]] {
 		case "PASS":
 			a.pass++
@@ -159,6 +171,13 @@ func TestReportMatchesRawRuns(t *testing.T) {
 		}
 		a.total = append(a.total, total)
 		a.tool = append(a.tool, tool)
+		for id, name := range resCols {
+			v, err := strconv.ParseFloat(cells[col[name]], 64)
+			if err != nil {
+				t.Fatalf("clean/runs.tsv:%d: %s: %v", n+2, name, err)
+			}
+			a.res[id] = append(a.res[id], v)
+		}
 	}
 	for _, loc := range []string{"en", "ar"} {
 		for _, tool := range r.Tools {
@@ -182,6 +201,22 @@ func TestReportMatchesRawRuns(t *testing.T) {
 				}
 				if got != want[c] {
 					t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want[c])
+				}
+			}
+			resWant := map[string][]float64{"load1_med": a.load1}
+			for c := range resCols {
+				resWant[c] = a.res[c]
+			}
+			for c, vals := range resWant {
+				id := "clean." + loc + "." + tool.ID + "." + c
+				got, err := m.Lookup(id)
+				if err != nil {
+					t.Errorf("%s: %v", id, err)
+					continue
+				}
+				_, frac, _ := strings.Cut(got, ".")
+				if want := strconv.FormatFloat(median(vals), 'f', len(frac), 64); got != want {
+					t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want)
 				}
 			}
 		}
@@ -272,5 +307,176 @@ func TestParseTablesEscapes(t *testing.T) {
 	}
 	if len(ts[1].Rows) != 0 {
 		t.Errorf("header-only table has %d rows, want 0", len(ts[1].Rows))
+	}
+}
+
+// fixtureCopy copies testdata/rounds/fixture-four into a temp rounds dir and returns that dir.
+func fixtureCopy(t *testing.T) string {
+	t.Helper()
+	src := filepath.Join(repoRoot(t), "internal", "benchsite", "testdata", "rounds", "fixture-four")
+	dst := filepath.Join(t.TempDir(), "fixture-four")
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, path)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dst, rel), b, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Dir(dst)
+}
+
+func editFile(t *testing.T, path string, f func(string) string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := f(string(b))
+	if out == string(b) {
+		t.Fatalf("%s: the edit changed nothing", path)
+	}
+	if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func loadFixtureMetrics(t *testing.T, dir string) error {
+	t.Helper()
+	rounds, err := LoadRounds(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = LoadMetrics(rounds[0])
+	return err
+}
+
+func wantErr(t *testing.T, err error, sub string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), sub) {
+		t.Errorf("error = %v, want one containing %q", err, sub)
+	}
+}
+
+func TestFixtureCopyLoads(t *testing.T) {
+	if err := loadFixtureMetrics(t, fixtureCopy(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIterationsEveryTestEveryTool(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "data", "clean", "runs.tsv"), func(s string) string {
+		lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
+		return strings.Join(lines[:len(lines)-1], "\n") + "\n"
+	})
+	wantErr(t, loadFixtureMetrics(t, dir), "clean-ar: 0 rows, expected 1")
+}
+
+func TestRepsEveryCell(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "data", "report", "04-breaks.md"), func(s string) string {
+		return strings.Replace(s, "| caught, caught, caught |", "| caught, caught, |", 1)
+	})
+	wantErr(t, loadFixtureMetrics(t, dir), "3 repetitions, other cells have 2")
+}
+
+func TestCasesEveryRow(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "data", "report", "06-arabic.md"), func(s string) string {
+		return strings.Replace(s, "| 20/39 |", "| 20/40 |", 1)
+	})
+	wantErr(t, loadFixtureMetrics(t, dir), "has 39 cases, the first row has 40")
+}
+
+func TestRunsSameForEveryTool(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "data", "report", "04-breaks.md"), func(s string) string {
+		return strings.Replace(s, "| Maestro | 24 |", "| Maestro | 23 |", 1)
+	})
+	wantErr(t, loadFixtureMetrics(t, dir), "runs is")
+}
+
+func TestHeadlineExactlyOne(t *testing.T) {
+	round := func(t *testing.T, dir, id, status string, headline bool) {
+		t.Helper()
+		h := ""
+		if headline {
+			h = `"headline": true,`
+		}
+		if err := os.MkdirAll(filepath.Join(dir, id), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, id, "report.md"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"id": "` + id + `", "status": "` + status + `", ` + h + ` "report": "report.md", "tools": [{"id": "fahis", "name": "Fahis", "version": "1"}]}`
+		if err := os.WriteFile(filepath.Join(dir, id, "round.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("two measured headlines", func(t *testing.T) {
+		dir := t.TempDir()
+		round(t, dir, "a", "measured", true)
+		round(t, dir, "b", "measured", true)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, "exactly one measured round must have \"headline\": true, found 2")
+	})
+	t.Run("no headline", func(t *testing.T) {
+		dir := t.TempDir()
+		round(t, dir, "a", "measured", false)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, "exactly one measured round must have \"headline\": true, found 0")
+	})
+	t.Run("planned headline", func(t *testing.T) {
+		dir := t.TempDir()
+		round(t, dir, "a", "measured", true)
+		round(t, dir, "b", "planned", true)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, "round b: a planned round cannot be the headline")
+	})
+	t.Run("one headline", func(t *testing.T) {
+		dir := t.TempDir()
+		round(t, dir, "a", "measured", false)
+		round(t, dir, "b", "measured", true)
+		rounds, err := LoadRounds(dir)
+		if err != nil || len(rounds) != 2 {
+			t.Fatalf("rounds %d, err %v", len(rounds), err)
+		}
+	})
+}
+
+func TestLoadersRejectMoreThanOneJSONValue(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "round.json"), func(s string) string { return s + "\n{}\n" })
+	_, err := LoadRounds(dir)
+	wantErr(t, err, "more than one JSON value")
+	cov := filepath.Join(t.TempDir(), "coverage.json")
+	if err := os.WriteFile(cov, []byte(`{"attributes": [], "entries": []} {}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = LoadCoverage(cov)
+	wantErr(t, err, "more than one JSON value")
+	cp := filepath.Join(t.TempDir(), "copy.json")
+	if err := os.WriteFile(cp, []byte(`{"a": "b"} {}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = loadCopy(cp)
+	wantErr(t, err, "more than one JSON value")
+}
+
+func TestCRLFTables(t *testing.T) {
+	ts := ParseTables("## H\r\n\r\n| a | b |\r\n|---|---|\r\n| 1 | 2 |\r\n")
+	if len(ts) != 1 || ts[0].Cols[1] != "b" || ts[0].Rows[0][1] != "2" {
+		t.Errorf("tables = %+v", ts)
 	}
 }

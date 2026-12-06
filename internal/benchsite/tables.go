@@ -19,7 +19,7 @@ func ParseTables(md string) []Table {
 	var tables []Table
 	heading := ""
 	for i := 0; i < len(lines); i++ {
-		line := lines[i]
+		line := strings.TrimSuffix(lines[i], "\r")
 		if strings.HasPrefix(line, "## ") {
 			heading = strings.TrimPrefix(line, "## ")
 			continue
@@ -38,6 +38,7 @@ func ParseTables(md string) []Table {
 }
 
 func splitRow(line string) []string {
+	line = strings.TrimSuffix(line, "\r")
 	s := strings.TrimSuffix(strings.TrimPrefix(line, "| "), " |")
 	cells := strings.Split(strings.ReplaceAll(s, `\|`, escapedPipe), " | ")
 	for i, c := range cells {

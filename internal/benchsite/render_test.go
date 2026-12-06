@@ -105,7 +105,7 @@ func dataStrings(t *testing.T) []string {
 	}
 	for _, e := range cov.Entries {
 		for _, c := range e.Cells {
-			raw = append(raw, c.Value, c.TextEN, c.TextAR)
+			raw = append(raw, c.Value, c.ValueAR)
 		}
 	}
 	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
@@ -127,6 +127,23 @@ func dataStrings(t *testing.T) []string {
 	}
 	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
 	return out
+}
+
+func TestCoverageNotesHaveNoDigits(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if hasDigit(c.TextEN) {
+				t.Errorf("coverage.json: %s/%s: text_en holds a digit: %q", e.ID, id, c.TextEN)
+			}
+			if hasDigit(c.TextAR) {
+				t.Errorf("coverage.json: %s/%s: text_ar holds a digit: %q", e.ID, id, c.TextAR)
+			}
+		}
+	}
 }
 
 func TestRenderedDigitsAreData(t *testing.T) {
@@ -395,6 +412,40 @@ func TestArabicCopyComplete(t *testing.T) {
 	for k := range ar {
 		if _, ok := en[k]; !ok {
 			t.Errorf("copy.ar.json: extra key %s", k)
+		}
+	}
+}
+
+func TestCopyLanguagesMatch(t *testing.T) {
+	root := repoRoot(t)
+	en, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.en.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ar, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy.ar.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := keyDiff(en, ar); diff != "" {
+		t.Fatalf("copy files differ in keys: %s", diff)
+	}
+	placeholders := func(s string) []string {
+		var ids []string
+		for _, m := range regexp.MustCompile(`\{\{([^}]*)\}\}`).FindAllStringSubmatch(s, -1) {
+			ids = append(ids, m[1])
+		}
+		sort.Strings(ids)
+		return ids
+	}
+	for k, e := range en {
+		a := ar[k]
+		if pe, pa := placeholders(e), placeholders(a); !slices.Equal(pe, pa) {
+			t.Errorf("%s: placeholders differ: en %v, ar %v", k, pe, pa)
+		}
+		for _, mark := range []string{"**", "]("} {
+			if ce, ca := strings.Count(e, mark), strings.Count(a, mark); ce != ca {
+				t.Errorf("%s: %q appears %d times in en, %d in ar", k, mark, ce, ca)
+			}
 		}
 	}
 }

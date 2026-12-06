@@ -11,14 +11,15 @@ import (
 )
 
 type Round struct {
-	ID     string      `json:"id"`
-	Status string      `json:"status"` // "measured" or "planned"
-	Date   string      `json:"date"`
-	App    App         `json:"app"`
-	Device Device      `json:"device"`
-	Tools  []RoundTool `json:"tools"`
-	Report string      `json:"report"`
-	Dir    string      `json:"-"` // absolute folder of round.json
+	ID       string      `json:"id"`
+	Status   string      `json:"status"` // "measured" or "planned"
+	Headline bool        `json:"headline"`
+	Date     string      `json:"date"`
+	App      App         `json:"app"`
+	Device   Device      `json:"device"`
+	Tools    []RoundTool `json:"tools"`
+	Report   string      `json:"report"`
+	Dir      string      `json:"-"` // absolute folder of round.json
 }
 
 type App struct {
@@ -54,6 +55,19 @@ func LoadRounds(roundsDir string) ([]Round, error) {
 		}
 		rounds = append(rounds, r)
 	}
+	headlines := 0
+	for _, r := range rounds {
+		if !r.Headline {
+			continue
+		}
+		if r.Status != "measured" {
+			return nil, fmt.Errorf("benchsite: round %s: a planned round cannot be the headline", r.ID)
+		}
+		headlines++
+	}
+	if headlines != 1 {
+		return nil, fmt.Errorf("benchsite: %s: exactly one measured round must have \"headline\": true, found %d", roundsDir, headlines)
+	}
 	slices.SortStableFunc(rounds, func(a, b Round) int {
 		if a.Status != b.Status {
 			if a.Status == "measured" {
@@ -76,6 +90,9 @@ func loadRound(path string) (Round, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&r); err != nil {
 		return Round{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if dec.More() {
+		return Round{}, fmt.Errorf("%s: more than one JSON value", path)
 	}
 	dir, err := filepath.Abs(filepath.Dir(path))
 	if err != nil {

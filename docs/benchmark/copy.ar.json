@@ -3,6 +3,7 @@
   "card.breaks": "**الأعطال المزروعة:** كشف Fahis {{breaks.fahis.caught}} من {{breaks.fahis.runs}}، وأعطى نجاحات صحيحة عددها {{breaks.fahis.ok-pass}} في تغيير يقتصر على التشكيل؛ الإنذارات الكاذبة: Fahis {{breaks.fahis.false-alarm}}، وMaestro {{breaks.maestro.false-alarm}}.",
   "card.more": "كيف جرى هذا القياس",
   "card.reliability": "**التطبيق بالعربية:** نجح Fahis في {{clean.ar.fahis.pass}} من {{clean.ar.fahis.n}} تشغيلاً، وMaestro في {{clean.ar.maestro.pass}}، وEspresso في {{clean.ar.espresso.pass}}؛ إخفاقات Maestro وEspresso ناتجة عن طريقة كتابة هذه الاختبارات نفسها، لا عن الأداتين.",
+  "card.round": "الجولة المعروضة: {{round.app.name}} {{round.app.version}}، {{round.date}}.",
   "card.time": "**Espresso هو الأسرع:** وسيط الزمن لكل اختبار {{clean.en.espresso.total_med}} ثانية، وFahis {{clean.en.fahis.total_med}} ثانية، وMaestro {{clean.en.maestro.total_med}} ثانية (التشغيلات بالإنجليزية).",
   "cond.authors": "**من أجروا هذا القياس هم من يصنعون Fahis.** البيانات الخام والتقرير الكامل منشوران للتحقق منهما.",
   "cond.device": "**صورة محاكٍ واحدة:** Android API {{round.device.api}}، {{round.device.abi}}، على مضيف واحد. قد تغيّر الأجهزة الأخرى والعتاد الفعلي زمن كل أداة واستقرارها.",
