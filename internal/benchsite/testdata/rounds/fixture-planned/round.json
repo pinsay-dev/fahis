@@ -1,0 +1,11 @@
+{
+  "id": "fixture-planned",
+  "status": "planned",
+  "date": "2026-12-20",
+  "app": {"name": "AntennaPod", "version": "3.13.0", "commit": "0000000", "url": "https://github.com/AntennaPod/AntennaPod"},
+  "device": {"kind": "android-emulator", "api": "35", "abi": "arm64-v8a", "image": "google_apis_playstore"},
+  "tools": [
+    {"id": "appium", "name": "Appium", "version": "2.0.0"}
+  ],
+  "report": ""
+}
