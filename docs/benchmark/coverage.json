@@ -562,8 +562,8 @@
         },
         "smart_tv": {
           "value": "partial",
-          "text_en": "Android TV emulator; Samsung TV Simulator for Tizen web apps",
-          "text_ar": "محاكي Android TV؛ Samsung TV Simulator لتطبيقات ويب Tizen",
+          "text_en": "Android TV emulator",
+          "text_ar": "محاكي Android TV",
           "source": "https://developer.android.com/studio/run/managing-avds"
         },
         "web": {

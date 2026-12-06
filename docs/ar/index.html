@@ -37,22 +37,22 @@
 <section id="what">
 <h1 id="top">اختبارات واجهة لتطبيقات Android وiOS والتلفاز الذكي، دون شيفرة التطبيق المصدرية</h1>
 <p>يختبر Fahis التطبيق من الخارج (black-box): دون شيفرة مصدرية ودون نسخة بناء للاختبار.</p>
-<p>Android وiOS والتلفاز الذكي، مؤهَّلة حتى الآن على المحاكيات. يجهّز وكيل ذكاء اصطناعي الجهاز، ويكتب اختبارات YAML، ويشغّلها، ويقرأ التقرير عبر MCP؛ ثم يُعاد تشغيل الاختبارات دون LLM.</p>
+<p>Android وiOS والتلفاز الذكي، مؤهَّلة حتى الآن على المحاكيات وفي Chrome بلا واجهة. يجهّز وكيل ذكاء اصطناعي الجهاز، ويكتب اختبارات YAML، ويشغّلها، ويقرأ التقرير عبر MCP؛ ثم يُعاد تشغيل الاختبارات دون LLM.</p>
 <p>العربية والكتابة من اليمين إلى اليسار في المقدمة: مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p>
 <ul class="headlines">
 <li class="headline"><p><strong>مطابقة النص العربي:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data>، وEspresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data>، وMaestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> (<data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> مع تعبير نمطي مكتوب يدوياً استغرقت كتابته <data value="45" data-metric="authoring.regex.wall">45</data> دقيقة).</p><a href="#m-arabic">كيف جرى هذا القياس</a></li>
-<li class="headline"><p><strong>التطبيق بالعربية:</strong> نجح Fahis في <data value="220" data-metric="clean.ar.fahis.pass">220</data> من <data value="220" data-metric="clean.ar.fahis.n">220</data> تشغيلاً، وMaestro في <data value="210" data-metric="clean.ar.maestro.pass">210</data>، وEspresso في <data value="170" data-metric="clean.ar.espresso.pass">170</data>.</p><a href="#m-reliability">كيف جرى هذا القياس</a></li>
+<li class="headline"><p><strong>التطبيق بالعربية:</strong> نجح Fahis في <data value="220" data-metric="clean.ar.fahis.pass">220</data> من <data value="220" data-metric="clean.ar.fahis.n">220</data> تشغيلاً، وMaestro في <data value="210" data-metric="clean.ar.maestro.pass">210</data>، وEspresso في <data value="170" data-metric="clean.ar.espresso.pass">170</data>؛ إخفاقات Maestro وEspresso ناتجة عن طريقة كتابة هذه الاختبارات نفسها، لا عن الأداتين.</p><a href="#m-reliability">كيف جرى هذا القياس</a></li>
 <li class="headline"><p><strong>الأعطال المزروعة:</strong> كشف Fahis <data value="21" data-metric="breaks.fahis.caught">21</data> من <data value="24" data-metric="breaks.fahis.runs">24</data>، وأعطى نجاحات صحيحة عددها <data value="3" data-metric="breaks.fahis.ok-pass">3</data> في تغيير يقتصر على التشكيل؛ الإنذارات الكاذبة: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>، وMaestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="#m-breaks">كيف جرى هذا القياس</a></li>
-<li class="headline"><p><strong>Espresso هو الأسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية، وFahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية، وMaestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> ثانية.</p><a href="#m-time">كيف جرى هذا القياس</a></li>
+<li class="headline"><p><strong>Espresso هو الأسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية، وFahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية، وMaestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> ثانية (التشغيلات بالإنجليزية).</p><a href="#m-time">كيف جرى هذا القياس</a></li>
 </ul>
 </section>
 <section id="limits">
 <h2>حيث لا يتقدّم Fahis</h2>
 <ul>
-<li><strong>Espresso أسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية مقابل <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية (التشغيلات بالإنجليزية). يعمل داخل عملية التطبيق، وهذا أيضاً سبب حاجته إلى شيفرة التطبيق المصدرية وعمله على Android فقط.</li>
+<li><strong>Espresso أسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية مقابل <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية (التشغيلات بالإنجليزية). يعمل داخل عملية التطبيق، ويحتاج إلى شيفرة التطبيق المصدرية، ويعمل على Android فقط.</li>
 <li><strong>كتابة الاختبارات استغرقت مع Fahis وقتاً أطول في المجموع:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> دقيقة على مدى <data value="3" data-metric="authoring.fahis.runs">3</data> من تشغيلات وكيل ذكاء اصطناعي برمجي، مقابل <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> دقيقة على مدى <data value="2" data-metric="authoring.maestro.runs">2</data> من التشغيلات مع Maestro.</li>
 <li><strong>ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso:</strong> يعمل Espresso على الجهاز، فأرقامه على المضيف تخص عملية adb فقط. المقياس المشترك هو زمن معالج الجهاز: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> ثانية، وFahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> ثانية، وMaestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> ثانية.</li>
-<li><strong>المحاكيات فقط حتى الآن:</strong> الهواتف والتلفازات الفعلية غير مؤهَّلة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
+<li><strong>لا جهاز فعلياً بعد:</strong> الهواتف والتلفازات الفعلية غير مؤهَّلة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
 </ul>
 </section>
 <section id="coverage">
@@ -159,7 +159,7 @@
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
-<td data-value="partial">جزئي <span class="note">محاكي Android TV؛ Samsung TV Simulator لتطبيقات ويب Tizen</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener">المصدر</a></td>
+<td data-value="partial">جزئي <span class="note">محاكي Android TV</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener">المصدر</a></td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
 <td data-value="unknown">غير معروف</td>
@@ -275,7 +275,7 @@
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-breaks" aria-labelledby="tab-2026-12-04-antennapod-breaks" data-panel="breaks">
 <div>
-<p class="caption">شغّلت كل أداة كل عطل من الأعطال المزروعة (عددها <data value="8" data-metric="breaks.count">8</data>) بعدد تكرارات <data value="3" data-metric="breaks.reps">3</data>، فبلغ <data value="24" data-metric="breaks.fahis.runs">24</data> تشغيلاً لكل أداة. تبيّن الأشرطة التشغيلات التي كُشفت من مجموع التشغيلات. لا يستطيع Espresso الحكم على عطل يغيّر نصاً، لأن اختباراته تقرأ النص المتوقع من موارد التطبيق. يغيّر عطل واحد نصاً عربياً بتشكيل فقط: النجاح هو النتيجة الصحيحة فيه.</p>
+<p class="caption">شغّلت كل أداة كل عطل من الأعطال المزروعة (عددها <data value="8" data-metric="breaks.count">8</data>) بعدد تكرارات <data value="3" data-metric="breaks.reps">3</data>، فبلغ <data value="24" data-metric="breaks.fahis.runs">24</data> تشغيلاً لكل أداة. تبيّن الأشرطة التشغيلات التي كُشفت من مجموع التشغيلات. لا يستطيع Espresso الحكم على عطل يغيّر نصاً (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> من تشغيلاته البالغة <data value="24" data-metric="breaks.espresso.runs">24</data>)، لأن اختباراته تقرأ النص المتوقع من موارد التطبيق. يغيّر عطل واحد نصاً عربياً بتشكيل فقط: النجاح هو النتيجة الصحيحة فيه.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.625"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="15" data-metric="breaks.espresso.caught">15</data> من <data value="24" data-metric="breaks.espresso.runs">24</data></span></div>
 <div class="bar" data-tool="fahis" style="--v:0.875"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="21" data-metric="breaks.fahis.caught">21</data> من <data value="24" data-metric="breaks.fahis.runs">24</data></span></div>
@@ -313,7 +313,7 @@
 <section role="tabpanel" id="panel-2026-12-04-antennapod-time" aria-labelledby="tab-2026-12-04-antennapod-time" data-panel="time">
 <div data-runs="en">
 <h4>الإنجليزية</h4>
-<p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع.</p>
+<p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع. يشمل زمن الأداة إعداد الاختبار نفسه وتشغيله في Espresso، وخطوات الواجهة فقط في Fahis وMaestro، فلا يصلح للمقارنة المباشرة.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.164"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.459"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية</span></div>
@@ -333,7 +333,7 @@
 </div>
 <div data-runs="ar">
 <h4>العربية</h4>
-<p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع.</p>
+<p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع. يشمل زمن الأداة إعداد الاختبار نفسه وتشغيله في Espresso، وخطوات الواجهة فقط في Fahis وMaestro، فلا يصلح للمقارنة المباشرة.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.147"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.1" data-metric="clean.ar.espresso.total_med">2.1</data> ثانية</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.462"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.6" data-metric="clean.ar.fahis.total_med">6.6</data> ثانية</span></div>
@@ -449,7 +449,7 @@
 <li><strong>صورة محاكٍ واحدة:</strong> Android API <data value="34" data-metric="round.device.api">34</data>، <data value="arm64-v8a" data-metric="round.device.abi">arm64-v8a</data>، على مضيف واحد. قد تغيّر الأجهزة الأخرى والعتاد الفعلي زمن كل أداة واستقرارها.</li>
 <li><strong>مضيف واحد مشترك:</strong> شغّل جهاز Mac أعمالاً أخرى أيضاً. وسيط متوسط الحمل لدقيقة واحدة قبل كل محاولة: من <data value="3.3" data-metric="clean.en.espresso.load1_med">3.3</data> إلى <data value="3.5" data-metric="clean.en.maestro.load1_med">3.5</data> في التشغيلات بالإنجليزية، و<data value="2.5" data-metric="clean.ar.fahis.load1_med">2.5</data> في التشغيلات بالعربية. شُغّلت الأدوات واحدة بعد الأخرى بالتناوب.</li>
 <li><strong>التجهيز لا يُقاس بالطريقة نفسها:</strong> Fahis وMaestro أداتان من نوع black-box، لذلك تجهّز لهما حالة التطبيق وتفتح الشاشة fixture (شيفرة الاختبار الخاصة بالتطبيق). زمنها داخل الزمن الكلي، لا داخل زمن الأداة.</li>
-<li><strong>نسختان محوَّلتان بوساطة وكيل ذكاء اصطناعي برمجي:</strong> كُتبت اختبارات Fahis وMaestro انطلاقاً من مصدر Espresso بوساطة وكيل ذكاء اصطناعي برمجي واحد، النموذج نفسه للأداتين. لم يضبط أحد أياً من النسختين من أجل السرعة.</li>
+<li><strong>نسختان محوَّلتان بوساطة وكيل ذكاء اصطناعي برمجي:</strong> كُتبت اختبارات Fahis وMaestro انطلاقاً من مصدر Espresso بوساطة وكيل ذكاء اصطناعي برمجي واحد، النموذج نفسه للأداتين. لم يضبط أي إنسان أياً من النسختين من أجل السرعة.</li>
 <li><strong>عدد صغير من التشغيلات:</strong> عدد التشغيلات لكل اختبار ولكل أداة <data value="10" data-metric="iterations">10</data>، وعدد تكرارات كل عطل مزروع <data value="3" data-metric="breaks.reps">3</data>.</li>
 <li><strong>من أجروا هذا القياس هم من يصنعون Fahis.</strong> البيانات الخام والتقرير الكامل منشوران للتحقق منهما.</li>
 <li><strong>ما كشفه القياس في Fahis:</strong> F6 (غياب الحاويات من شجرة العناصر) وF7 (رسالة فشل غير دقيقة)، وقد أُصلحا معاً في Fahis 0.1.5. كل رقم لـ Fahis في هذه الصفحة هو لـ Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data>.</li>
@@ -459,7 +459,7 @@
 <h2>المنهج</h2>
 <section id="m-reliability">
 <h3>كيف حُسبت الموثوقية</h3>
-<p>التشغيل هو اختبار واحد شغّلته أداة واحدة مرة واحدة على المحاكي. شغّلت الأدوات الثلاث كل اختبار واحدة بعد الأخرى بترتيب متناوب، وعدد التكرارات <data value="10" data-metric="iterations">10</data>، مع ضبط لغة التطبيق على الإنجليزية ثم على العربية (وبقيت لغة النظام الإنجليزية). التشغيلات التي لم تبدأ لأسباب تخص أداة القياس تُحسب على حدة، ولا تُعدّ إخفاقاً للأداة أبداً.</p>
+<p>التشغيل هو اختبار واحد شغّلته أداة واحدة مرة واحدة على المحاكي. شغّلت الأدوات الثلاث كل اختبار واحدة بعد الأخرى بترتيب متناوب، وعدد التكرارات <data value="10" data-metric="iterations">10</data>، مع ضبط لغة التطبيق على الإنجليزية ثم على العربية (وبقيت لغة النظام الإنجليزية). التشغيلات التي لم تبدأ لأسباب تخص أداة القياس تُحسب على حدة، ولا تُعدّ إخفاقاً للأداة أبداً. في التشغيلات بالعربية لا يمكن لبعض الاختبارات النجاح بحكم تصميمها نفسه: اختبارات التطبيق نفسها تكتب نصوصاً إنجليزية نصاً حرفياً، وكلمة واحدة مكتوبة بصيغتين. يسردها التقرير (BY_DESIGN) ويعرض التشغيلات دونها إلى جانب التشغيلات الخام.</p>
 <p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english" rel="noopener">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">البيانات الخام</a></p>
 </section>
 <section id="m-arabic">
@@ -469,7 +469,7 @@
 </section>
 <section id="m-breaks">
 <h3>كيف حُكم على الأعطال المزروعة</h3>
-<p>نسخ مبنية مرقَّعة من التزام التطبيق نفسه، تُثبَّت كل منها لتشغيل عطلها فقط. كلمات الأحكام من أداة قياس الأعطال: كُشف، ونجاح كاذب (نجح التشغيل على عطل كان ينبغي أن يُفشله)، وإنذار كاذب (فشل التشغيل حيث النجاح هو الصواب)، ونجاح صحيح، وتعذّر الحكم (يقرأ Espresso النص المتوقع من موارد التطبيق نفسه، فيتغير التوقع مع تغيّر النص). نجاح كاذب واحد لـ Maestro يتبع تعريف أداة القياس: ينتظر اختباره أطول من الانتظار الذي أعلنته أداة القياس، ويُبلَّغ عنه كما عرّفته.</p>
+<p>نسخ مبنية مرقَّعة من التزام التطبيق نفسه، تُثبَّت كل منها لتشغيل عطلها فقط. كلمات الأحكام من أداة قياس الأعطال: كُشف، ونجاح كاذب (نجح التشغيل على عطل كان ينبغي أن يُفشله)، وإنذار كاذب (فشل التشغيل حيث النجاح هو الصواب)، ونجاح صحيح، وتعذّر الحكم (يقرأ Espresso النص المتوقع من موارد التطبيق نفسه، فيتغير التوقع مع تغيّر النص). نجاحا Maestro الكاذبان في عطل تأخير القائمة يتبعان تعريف أداة القياس: ينتظر اختباره أطول من الانتظار المعلن في الاختبار، ويُبلَّغ عنهما كما عرّفته.</p>
 <p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks" rel="noopener">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">البيانات الخام</a></p>
 </section>
 <section id="m-time">

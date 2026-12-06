@@ -37,22 +37,22 @@
 <section id="what">
 <h1 id="top">UI tests for Android, iOS and smart-TV apps, without the app&#39;s source code</h1>
 <p>Fahis tests the app from outside (black-box): no source code, no test build.</p>
-<p>Android, iOS and smart TV, qualified on emulators and simulators so far. An AI agent sets up the device, writes the YAML tests, runs them and reads the report through MCP; the tests then replay without an LLM.</p>
+<p>Android, iOS and smart TV, qualified on emulators and simulators and in headless Chrome so far. An AI agent sets up the device, writes the YAML tests, runs them and reads the report through MCP; the tests then replay without an LLM.</p>
 <p>Arabic and right-to-left come first: Arabic text matching, Unicode input and RTL checks.</p>
 <ul class="headlines">
 <li class="headline"><p><strong>Arabic text matching:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data>, Espresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data>, Maestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> (<data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> with a hand-written regular expression that took <data value="45" data-metric="authoring.regex.wall">45</data> min to write).</p><a href="#m-arabic">How this was measured</a></li>
-<li class="headline"><p><strong>App in Arabic:</strong> Fahis passed <data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data> runs, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>.</p><a href="#m-reliability">How this was measured</a></li>
+<li class="headline"><p><strong>App in Arabic:</strong> Fahis passed <data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data> runs, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>; the Maestro and Espresso failures follow from how these tests are written, not from the tools.</p><a href="#m-reliability">How this was measured</a></li>
 <li class="headline"><p><strong>Seeded breaks:</strong> Fahis caught <data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data> and passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times on a diacritic-only change; false alarms: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>, Maestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="#m-breaks">How this was measured</a></li>
-<li class="headline"><p><strong>Espresso is the fastest:</strong> median <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s per test, Fahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s, Maestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s.</p><a href="#m-time">How this was measured</a></li>
+<li class="headline"><p><strong>Espresso is the fastest:</strong> median <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s per test, Fahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s, Maestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s (English runs).</p><a href="#m-time">How this was measured</a></li>
 </ul>
 </section>
 <section id="limits">
 <h2>Where Fahis is not ahead</h2>
 <ul>
-<li><strong>Espresso is faster:</strong> <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s against <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s median per test (English runs). It runs inside the app&#39;s process, which is also why it needs the app&#39;s source code and runs on Android only.</li>
+<li><strong>Espresso is faster:</strong> <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s against <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s median per test (English runs). It runs inside the app&#39;s process, needs the app&#39;s source code and runs on Android only.</li>
 <li><strong>Writing the tests took longer with Fahis in total:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min in <data value="3" data-metric="authoring.fahis.runs">3</data> runs of an AI coding agent, against <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min in <data value="2" data-metric="authoring.maestro.runs">2</data> runs for Maestro.</li>
 <li><strong>Host memory and host CPU are not comparable with Espresso:</strong> Espresso works on the device, so its host numbers cover only the adb process. The shared measure is device CPU time: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s, Fahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s, Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s.</li>
-<li><strong>Emulators and simulators only so far:</strong> physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
+<li><strong>No physical device yet:</strong> physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
 </ul>
 </section>
 <section id="coverage">
@@ -159,7 +159,7 @@
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
-<td data-value="partial">partial <span class="note">Android TV emulator; Samsung TV Simulator for Tizen web apps</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener">source</a></td>
+<td data-value="partial">partial <span class="note">Android TV emulator</span> <a class="source" href="https://developer.android.com/studio/run/managing-avds" rel="noopener">source</a></td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
 <td data-value="unknown">unknown</td>
@@ -275,7 +275,7 @@
 </section>
 <section role="tabpanel" id="panel-2026-12-04-antennapod-breaks" aria-labelledby="tab-2026-12-04-antennapod-breaks" data-panel="breaks">
 <div>
-<p class="caption">Each tool ran each of the <data value="8" data-metric="breaks.count">8</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times, <data value="24" data-metric="breaks.fahis.runs">24</data> runs per tool. The bars show runs caught out of all runs. Espresso cannot judge a break that changes a string, because its tests read the expected text from the app&#39;s resources. One break changes an Arabic string only by a diacritic: passing is the right result there.</p>
+<p class="caption">Each tool ran each of the <data value="8" data-metric="breaks.count">8</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times, <data value="24" data-metric="breaks.fahis.runs">24</data> runs per tool. The bars show runs caught out of all runs. Espresso cannot judge a break that changes a string (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> of its <data value="24" data-metric="breaks.espresso.runs">24</data> runs), because its tests read the expected text from the app&#39;s resources. One break changes an Arabic string only by a diacritic: passing is the right result there.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.625"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="15" data-metric="breaks.espresso.caught">15</data> of <data value="24" data-metric="breaks.espresso.runs">24</data></span></div>
 <div class="bar" data-tool="fahis" style="--v:0.875"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data></span></div>
@@ -313,7 +313,7 @@
 <section role="tabpanel" id="panel-2026-12-04-antennapod-time" aria-labelledby="tab-2026-12-04-antennapod-time" data-panel="time">
 <div data-runs="en">
 <h4>English</h4>
-<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster.</p>
+<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso and only the UI steps for Fahis and Maestro, so it is not a like-for-like figure.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.164"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.459"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</span></div>
@@ -333,7 +333,7 @@
 </div>
 <div data-runs="ar">
 <h4>Arabic</h4>
-<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster.</p>
+<p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso and only the UI steps for Fahis and Maestro, so it is not a like-for-like figure.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.147"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.1" data-metric="clean.ar.espresso.total_med">2.1</data> s</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.462"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.6" data-metric="clean.ar.fahis.total_med">6.6</data> s</span></div>
@@ -449,7 +449,7 @@
 <li><strong>One emulator image:</strong> Android API <data value="34" data-metric="round.device.api">34</data>, <data value="arm64-v8a" data-metric="round.device.abi">arm64-v8a</data>, on one host. Other devices and real hardware can change every tool&#39;s timing and stability.</li>
 <li><strong>One shared host:</strong> the Mac also ran other work. Median one-minute load average before each attempt: <data value="3.3" data-metric="clean.en.espresso.load1_med">3.3</data> to <data value="3.5" data-metric="clean.en.maestro.load1_med">3.5</data> in the English runs, <data value="2.5" data-metric="clean.ar.fahis.load1_med">2.5</data> in the Arabic runs. The tools ran back to back, in rotation.</li>
 <li><strong>Setup is not measured the same way:</strong> Fahis and Maestro are black-box tools, so a test fixture (the app&#39;s own test code) prepares the state and opens the screen for them. Its time is in the total time, not in the tool time.</li>
-<li><strong>Ports by an AI coding agent:</strong> the Fahis and Maestro tests were written from the Espresso source by one AI coding agent, the same model for both. Nobody tuned either port for speed.</li>
+<li><strong>Ports by an AI coding agent:</strong> the Fahis and Maestro tests were written from the Espresso source by one AI coding agent, the same model for both. No human tuned either port for speed.</li>
 <li><strong>Small n:</strong> <data value="10" data-metric="iterations">10</data> runs per test and tool, <data value="3" data-metric="breaks.reps">3</data> repetitions per seeded break.</li>
 <li><strong>The people who ran this benchmark make Fahis.</strong> The raw data and the full report are published for checking.</li>
 <li><strong>What it found in Fahis:</strong> F6 (containers missing from the element tree) and F7 (an imprecise failure message), both fixed in Fahis 0.1.5. Every Fahis number on this page is Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data>.</li>
@@ -459,7 +459,7 @@
 <h2>Method</h2>
 <section id="m-reliability">
 <h3>How reliability was counted</h3>
-<p>A run is one test run once by one tool on the emulator. For each test the three tools ran back to back in rotated order, <data value="10" data-metric="iterations">10</data> times, with the app&#39;s language set to English and then to Arabic (the system language stayed English). Runs that did not start for harness reasons are counted apart, never as tool failures.</p>
+<p>A run is one test run once by one tool on the emulator. For each test the three tools ran back to back in rotated order, <data value="10" data-metric="iterations">10</data> times, with the app&#39;s language set to English and then to Arabic (the system language stayed English). Runs that did not start for harness reasons are counted apart, never as tool failures. In the Arabic runs some methods cannot pass by the tests&#39; own design: the app&#39;s own tests hard-code English text, and one word appears in two spellings. The report lists them (BY_DESIGN) and gives the runs without them next to the raw ones.</p>
 <p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
 </section>
 <section id="m-arabic">
@@ -469,7 +469,7 @@
 </section>
 <section id="m-breaks">
 <h3>How seeded breaks were judged</h3>
-<p>Patched builds of the same app commit, each installed only for its break run. The verdict words come from the break harness: caught, false pass (the run passed on a break that should fail it), false alarm (the run failed where passing is right), correct pass, and cannot judge (Espresso reads the expected text from the app&#39;s own resources, so a changed string changes the expectation too). One Maestro false pass follows the harness definition: its flow waits longer than the harness&#39;s declared wait, and it is reported as the harness defined it.</p>
+<p>Patched builds of the same app commit, each installed only for its break run. The verdict words come from the break harness: caught, false pass (the run passed on a break that should fail it), false alarm (the run failed where passing is right), correct pass, and cannot judge (Espresso reads the expected text from the app&#39;s own resources, so a changed string changes the expectation too). Maestro&#39;s false passes on the break that delays the list follow the harness definition: its flow waits longer than the test&#39;s declared wait, and they are reported as the harness defined it.</p>
 <p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
 </section>
 <section id="m-time">
