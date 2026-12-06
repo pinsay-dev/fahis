@@ -115,7 +115,7 @@
 <thead><tr><th scope="col">{{t "cov.tool"}}</th>{{range .Coverage.Head}}<th scope="col">{{t .}}</th>{{end}}</tr></thead>
 <tbody>
 {{range .Coverage.Entries}}{{$e := .}}<tr data-entry="{{.ID}}" data-needs="{{.Needs}}"><th scope="row"><a href="{{.URL}}" rel="noopener">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</a>{{if .Badge}} <span class="badge">{{t .Badge}}</span>{{end}}</th>
-{{range $i, $c := .Cells}}{{with $c}}<td{{if .DataValue}} data-value="{{.DataValue}}"{{end}}>{{if .ValueKey}}{{t .ValueKey}}{{else}}{{.ValueText}}{{end}}{{if .Note}} <span class="note">{{.Note}}</span>{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}{{if .Source}} <a class="source" href="{{.Source}}" rel="noopener" aria-label="{{tx "cov.source"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}, {{tx (index $.Coverage.Head $i)}}">{{t "cov.source"}}</a>{{end}}</td>{{end}}
+{{range $i, $c := .Cells}}{{with $c}}<td{{if .DataValue}} data-value="{{.DataValue}}"{{end}}>{{if .ValueKey}}{{t .ValueKey}}{{else}}{{.ValueText}}{{end}}{{if .Note}} <span class="note">{{.Note}}</span>{{end}}{{if .Level}} <span class="level">{{.Level}}</span>{{end}}{{if .Source}} <a class="source" href="{{.Source}}" rel="noopener" aria-label="{{tx "cov.source"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}{{if eq $.Lang "ar"}}، {{else}}, {{end}}{{tx (index $.Coverage.Head $i)}}">{{t "cov.source"}}</a>{{end}}</td>{{end}}
 {{end}}</tr>
 {{end}}</tbody>
 </table>
