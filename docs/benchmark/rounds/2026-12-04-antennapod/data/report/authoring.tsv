@@ -1,5 +1,5 @@
 task	tool	runs	wall_min	tokens	attempts_to_3_pass	source
-T402	Fahis	1	92.6	77624	78	event log (items whose task file ends in tasks/T402.md); status file T402.status.md
-T403	Maestro	2	101.1	67543	74	event log (items whose task file ends in tasks/T403.md); status file T403.status.md
-T404	Fahis	2	16.1	23392	24	event log (items whose task file ends in tasks/T404.md); status file T404.status.md
-T407	Maestro (tolerant regex)	-	45	-	-	T407.status.md: 45 min wall, about 16 min of work
+fahis-port	Fahis	1	92.6	77624	78	agent run log
+maestro-port	Maestro	2	101.1	67543	74	agent run log
+fahis-re-port	Fahis	2	16.1	23392	24	agent run log
+maestro-regex	Maestro (tolerant regex)	-	45	-	-	agent's own note: 45 min wall, about 16 min of work

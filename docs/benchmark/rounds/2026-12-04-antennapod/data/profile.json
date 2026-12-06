@@ -44,9 +44,8 @@
   },
   "gradle": "9.3.1",
   "clone": {
-    "path": "~/Desktop/PRIVATE/oss-bench-antennapod",
+    "path": "~/antennapod-bench",
     "commit": "08d5fba29907fdbe2f39e27afaa5b7b5873604a9",
-    "branch": "bench/fahis",
     "push_url": "private"
   },
   "build_cmd": "./gradlew :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest -PtestBuildType=debug",
@@ -69,14 +68,14 @@
       "sha256": "511286d395eb873804afadcbd5e0978054a406be8283e5dc04177e97d6229380",
       "built_at": "2026-12-05T09:10+03:00",
       "commit": "7d844a3826b33b4470d40abeace97107b015c4a5",
-      "reason": "adds BenchErrorPathsTest (T406b)"
+      "reason": "adds BenchErrorPathsTest"
     },
     "test_v3": {
       "abs_path": "~/tmp/oss-bench/apk/test-v3.apk",
       "sha256": "05173053c7ca43c5bfee10203a9f596b24a7cd94b5e0303f043272d5c92314a5",
       "built_at": "2026-12-05T10:12+03:00",
       "commit": "7e574cfaab8385ad05c96a2d7a96adc4eee18bed",
-      "reason": "v2 + BenchArabicMatchTest (T407)"
+      "reason": "v2 + BenchArabicMatchTest"
     }
   },
   "instrumentation": {
@@ -155,7 +154,7 @@
     "tarball": "fahis/dist/fahis_0.1.4_darwin_arm64.tar.gz",
     "tarball_sha256": "9f777cf778ea3c02f80fb59e6c9eddac6d0be6ec41a65b1fbf7017a6038e924c",
     "checksums_txt_match": true,
-    "note": "released 0.1.4 (lead decision); the F6 fix is not in it. IME apk ~/.fahis/cache/ime/fahis-ime.apk exists."
+    "note": "released 0.1.4; the F6 fix is not in it. IME apk ~/.fahis/cache/ime/fahis-ime.apk exists."
   },
   "load_gate": {
     "load_max": 18,

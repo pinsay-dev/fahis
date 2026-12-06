@@ -1,6 +1,6 @@
-# Benchmark profile (T400)
+# Benchmark profile
 
-Fixed profile for the Fahis vs Espresso vs Maestro benchmark on AntennaPod (PLAN D2). Machine-readable twin: `profile.json`.
+Fixed profile for the Fahis vs Espresso vs Maestro benchmark on AntennaPod. Machine-readable twin: `profile.json`.
 
 ## Host
 - Apple M5 Pro, 18 cores, 48 GiB RAM, macOS 27.2.1 (build 26B131); `preflight.sh` fails on any difference below
@@ -17,7 +17,7 @@ Fixed profile for the Fahis vs Espresso vs Maestro benchmark on AntennaPod (PLAN
 - Maestro 2.13.0 (`~/.maestro/bin/maestro`)
 
 ## Clone
-- `~/Desktop/PRIVATE/oss-bench-antennapod`, branch `bench/fahis`, commit `08d5fba29907fdbe2f39e27afaa5b7b5873604a9`; push URL `private`.
+- `~/antennapod-bench`, commit `08d5fba29907fdbe2f39e27afaa5b7b5873604a9`; push URL `private`.
 - Build: `./gradlew :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest -PtestBuildType=debug`
 
 ## APKs
@@ -28,9 +28,9 @@ Fixed profile for the Fahis vs Espresso vs Maestro benchmark on AntennaPod (PLAN
 
 **Instrumentation:** runner `androidx.test.runner.AndroidJUnitRunner`, target `de.danoeh.antennapod.debug`, component
 `de.danoeh.antennapod.core.tests/androidx.test.runner.AndroidJUnitRunner`. Note: the test package is
-`de.danoeh.antennapod.core.tests`, **not** `de.danoeh.antennapod.debug.test` as PLAN D4 expected (T401 must use the real one).
+`de.danoeh.antennapod.core.tests`, **not** `de.danoeh.antennapod.debug.test` as first expected (use the real one).
 
-## AVD `fahis-oss-34` (`~/.android/avd/fahis-oss-34.avd/config.ini`, as written in T400 step 5)
+## AVD `fahis-oss-34` (`~/.android/avd/fahis-oss-34.avd/config.ini`, as pinned)
 ```
 AvdId=fahis-oss-34
 avd.ini.displayname=Fahis OSS bench API 34
@@ -99,10 +99,10 @@ emulator -avd fahis-oss-34 -port 5582 -no-window -no-audio -no-boot-anim -no-sna
 Preflight also checks `default_input_method`, `screen_off_timeout` and the system locale, and prints `adb devices` (other emulators are a warning).
 `ro.build.fingerprint` = `google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036.A4/12096271:user/release-keys`
 
-## Load gate (PLAN D7; `profile.json` `load_gate`)
+## Load gate (`profile.json` `load_gate`)
 `LOAD_MAX=18`, `LOAD_WAIT_MAX_S=1200`, poll every 15 s. Rule: before each method's three-tool group (and before each INFRA group re-run), `order.sh` waits until the 1-minute load average is below 18 (the core count), checking every 15 s, for at most 20 min; the wait and the load are recorded; on timeout the group runs anyway and its rows get `load_gate=timeout` (kept, and reported apart). `order.sh` reads these as its defaults.
 
 ## Fahis binary
 - `~/tmp/oss-bench/bin/fahis-0.1.4/fahis`: `fahis 0.1.4 (darwin/arm64, go1.27.4)`, sha256 `4d0887625530bb9f1e32117f7c4bb0cb2d9e9ba075a12c674ba79d10aab241a2`
 - tarball `fahis/dist/fahis_0.1.4_darwin_arm64.tar.gz` sha256 `9f777cf778ea3c02f80fb59e6c9eddac6d0be6ec41a65b1fbf7017a6038e924c` = its line in `dist/checksums.txt`
-- the released 0.1.4 is the counted binary (lead decision); the F6 fix is not in it. IME apk `~/.fahis/cache/ime/fahis-ime.apk` exists.
+- the released 0.1.4 is the counted binary; the F6 fix is not in it. IME apk `~/.fahis/cache/ime/fahis-ime.apk` exists.
