@@ -168,6 +168,9 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	for _, row := range matrix.Rows {
 		for _, tool := range r.Tools {
 			ci := slices.IndexFunc(matrix.Cols, func(h string) bool { return strings.EqualFold(h, tool.Name) })
+			if ci < 0 {
+				return nil, fmt.Errorf("benchsite: round %s: %s: table %q has no column for tool %s", r.ID, rel, matrix.Heading, tool.Name)
+			}
 			v, err := cellAt(rel, matrix, row, matrix.Cols[ci])
 			if err != nil {
 				return nil, err

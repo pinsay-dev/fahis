@@ -480,3 +480,11 @@ func TestCRLFTables(t *testing.T) {
 		t.Errorf("tables = %+v", ts)
 	}
 }
+
+func TestMissingToolColumnInBreakMatrix(t *testing.T) {
+	dir := fixtureCopy(t)
+	editFile(t, filepath.Join(dir, "fixture-four", "data", "report", "04-breaks.md"), func(s string) string {
+		return strings.Replace(s, "| Maestro | Appium |\n", "| Maestro | Selenium |\n", 1)
+	})
+	wantErr(t, loadFixtureMetrics(t, dir), "no column")
+}
