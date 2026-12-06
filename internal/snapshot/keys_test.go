@@ -224,3 +224,70 @@ func TestRedactedIDsNotUsedForCorrespondence(t *testing.T) {
 		t.Fatal("a redacted ID carried a key")
 	}
 }
+
+// anonRows is a list of anonymous rows (no IDs, no name or text), each labelled only by a text child.
+func anonRows(labels ...string) []node {
+	nodes := []node{{parent: -1, role: distiller.RoleList, class: "RecyclerView", bounds: driver.Bounds{0, 0, 1080, 2400}}}
+	for i, l := range labels {
+		row := len(nodes)
+		y := 100 * i
+		nodes = append(nodes,
+			node{parent: 0, role: distiller.RoleListItem, class: "android.widget.LinearLayout", bounds: driver.Bounds{0, y, 1080, y + 100}},
+			node{parent: row, role: distiller.RoleText, class: "android.widget.TextView", text: l, bounds: driver.Bounds{10, y, 500, y + 90}})
+	}
+	return nodes
+}
+
+func TestAnonymousRowsKeepKeys(t *testing.T) {
+	s := NewStore("sess_01")
+	first := mustCapture(t, s, obs("app", "Main"), screen(anonRows("Add podcast", "Downloads", "Settings")))
+	second := mustCapture(t, s, obs("app", "Main"), screen(anonRows("Add podcast", "Downloads", "Settings")))
+	for i := range first.Elements {
+		if second.isOccurrenceOnly(i) || first.isOccurrenceOnly(i) {
+			t.Fatalf("element %d is occurrenceOnly", i)
+		}
+		if first.Elements[i].Key != second.Elements[i].Key {
+			t.Fatalf("element %d key %s, want %s", i, second.Elements[i].Key, first.Elements[i].Key)
+		}
+	}
+	third := mustCapture(t, s, obs("app", "Main"), screen(anonRows("Add podcast", "Downloads", "Settings")))
+	el, err := Preflight(second.Elements[1], second, third) // the "Add podcast" row
+	if err != nil {
+		t.Fatalf("Add podcast row ref: %v", err)
+	}
+	if el.Ref != third.Elements[1].Ref {
+		t.Fatalf("got %s, want %s", el.Ref, third.Elements[1].Ref)
+	}
+}
+
+func TestAnonymousIdenticalRowsStayDuplicates(t *testing.T) {
+	s := NewStore("sess_01")
+	first := mustCapture(t, s, obs("app", "Main"), screen(anonRows("Same", "Same")))
+	second := mustCapture(t, s, obs("app", "Main"), screen(anonRows("Same", "Same")))
+	for _, row := range []int{1, 3} {
+		if !first.isOccurrenceOnly(row) || !second.isOccurrenceOnly(row) {
+			t.Fatalf("row %d not occurrenceOnly", row)
+		}
+		if first.Elements[row].Key == second.Elements[row].Key {
+			t.Fatalf("row %d kept key %s", row, first.Elements[row].Key)
+		}
+	}
+}
+
+func TestAnonymousRowSensitiveChildNoText(t *testing.T) {
+	rows := func() []node {
+		n := anonRows("Add podcast", "secret")
+		n[4].sensitive = true
+		return n
+	}
+	capture := func(secret string) *Snapshot {
+		els := screen(rows())
+		els[4].Name, els[4].Text, els[4].FullName, els[4].FullText = secret, secret+"t", secret+"fn", secret+"ft"
+		els[4].Identity.Name, els[4].Identity.Text = secret+"in", secret+"it"
+		return mustCapture(t, NewStore("sess_01"), obs("app", "Main"), els)
+	}
+	a, b := capture("hunter2"), capture("another-secret")
+	if !reflect.DeepEqual(keysOf(a), keysOf(b)) {
+		t.Fatalf("a sensitive child's text changed keys: %v vs %v", keysOf(a), keysOf(b))
+	}
+}

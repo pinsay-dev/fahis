@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private boolean isArabic = true;
     private boolean hasError = false;
     private boolean isDelayedReady = false;
+    private boolean isDelayPending = false;
 
     private LinearLayout root;
     private TextView titleView;
@@ -45,6 +46,7 @@ public class MainActivity extends Activity {
     private final Runnable delayRunnable = new Runnable() {
         @Override
         public void run() {
+            isDelayPending = false;
             isDelayedReady = true;
             delayedView.setText(isArabic ? "جاهز" : "Ready");
         }
@@ -191,7 +193,8 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 handler.removeCallbacks(delayRunnable);
                 isDelayedReady = false;
-                delayedView.setText("");
+                isDelayPending = true;
+                delayedView.setText(isArabic ? "انتظار" : "Waiting");
                 handler.postDelayed(delayRunnable, 2000L);
             }
         });
@@ -275,6 +278,8 @@ public class MainActivity extends Activity {
 
         if (isDelayedReady) {
             delayedView.setText(isArabic ? "جاهز" : "Ready");
+        } else if (isDelayPending) {
+            delayedView.setText(isArabic ? "انتظار" : "Waiting");
         }
     }
 

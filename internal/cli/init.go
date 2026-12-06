@@ -11,13 +11,16 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
 )
@@ -33,6 +36,15 @@ const (
 )
 
 var initAgents = []string{"claude", "cursor", "copilot"}
+
+var initSkills = []string{"fahis-planner", "fahis-generator", "fahis-healer"}
+
+// initMCP describes where each agent reads MCP servers from and the shape of its entry.
+var initMCP = map[string]struct{ path, key string }{
+	"claude":  {".mcp.json", "mcpServers"},
+	"cursor":  {".cursor/mcp.json", "mcpServers"},
+	"copilot": {".vscode/mcp.json", "servers"},
+}
 
 type initFile struct {
 	Path   string `json:"path"`
@@ -113,6 +125,7 @@ func (a *app) runInit(dir string, platforms, agents []string, force bool) error 
 
 	// Plan every file first so a refusal leaves the directory untouched.
 	var plan []initPlanned
+	var warnings []string
 	p, err := a.planWhole(ir, "fahis.config.json", cfgBytes, false, false)
 	if err != nil {
 		return err
@@ -131,6 +144,7 @@ func (a *app) runInit(dir string, platforms, agents []string, force bool) error 
 		if !slices.Contains(agents, ag) {
 			continue
 		}
+		var extra []initPlanned
 		switch ag {
 		case "cursor":
 			var c []byte
@@ -140,6 +154,19 @@ func (a *app) runInit(dir string, platforms, agents []string, force bool) error 
 			p, err = a.planWhole(ir, ".cursor/rules/fahis.mdc", c, true, force)
 		case "claude":
 			p, err = a.planSection(ir, "CLAUDE.md", section, force)
+			if err == nil {
+				for _, n := range initSkills {
+					var text string
+					if text, err = docs.Get(fahis.Docs, n, lang); err != nil {
+						return err
+					}
+					var sp initPlanned
+					if sp, err = a.planSkill(ir, ".claude/skills/"+n+"/SKILL.md", []byte(text), force); err != nil {
+						return err
+					}
+					extra = append(extra, sp)
+				}
+			}
 		case "copilot":
 			p, err = a.planSection(ir, ".github/copilot-instructions.md", section, force)
 		}
@@ -147,6 +174,15 @@ func (a *app) runInit(dir string, platforms, agents []string, force bool) error 
 			return err
 		}
 		plan = append(plan, p)
+		plan = append(plan, extra...)
+		m, warn, err := a.planMCP(ir, ag, force)
+		if err != nil {
+			return err
+		}
+		plan = append(plan, m)
+		if warn != "" {
+			warnings = append(warnings, warn)
+		}
 	}
 
 	out := make([]initFile, 0, len(plan))
@@ -161,11 +197,28 @@ func (a *app) runInit(dir string, platforms, agents []string, force bool) error 
 	if hint != "" {
 		_, _ = fmt.Fprintln(a.stderr, hint)
 	}
+	for _, w := range warnings {
+		_, _ = fmt.Fprintln(a.stderr, w)
+	}
 	if a.jsonOut {
 		return writeJSON(a.stdout, map[string]any{"files": out})
 	}
 	for _, f := range out {
 		_, _ = fmt.Fprintf(a.stdout, "%s %s\n", f.Action, f.Path)
+	}
+	var connected []string
+	for _, ag := range initAgents {
+		if !slices.Contains(agents, ag) {
+			continue
+		}
+		for _, f := range out {
+			if f.Path == initMCP[ag].path && (f.Action == "created" || f.Action == "updated") {
+				connected = append(connected, fmt.Sprintf("%s (%s)", ag, f.Path))
+			}
+		}
+	}
+	if len(connected) > 0 {
+		_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "init.mcp.approve", strings.Join(connected, ", ")))
 	}
 	return nil
 }
@@ -203,8 +256,8 @@ func (a *app) initConfigBytes(platforms []string) ([]byte, string, error) {
 	if err := cfg.Validate(); err != nil {
 		cfg.Targets = map[string]config.Target{}
 		hint = a.initMsg(
-			"أضف هدفا إلى fahis.config.json: targets.<name> مع platform وdevice وapp، وأضف app إلى allowedApps.",
-			"Add a target to fahis.config.json: targets.<name> with platform, device and app, and add the app to allowedApps.")
+			"أضف تطبيقك: fahis target add <name> --apk <file> --avd <avd-name>",
+			"Add your app: fahis target add <name> --apk <file> --avd <avd-name>")
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, "", err
@@ -412,4 +465,103 @@ func writeAtomic(root *os.Root, rel string, content []byte) error {
 		return errcode.New(errcode.InvalidInput, err.Error())
 	}
 	return nil
+}
+
+// planSkill plans a Claude Code skill file: written when missing, replaced only with --force.
+func (a *app) planSkill(ir *initRoot, rel string, content []byte, force bool) (initPlanned, error) {
+	p := initPlanned{initFile: initFile{Path: rel}}
+	old, exists, err := ir.readExisting(rel)
+	if err != nil {
+		return p, err
+	}
+	switch {
+	case !exists:
+		p.Action, p.content = "created", content
+	case force && !bytes.Equal(old, content):
+		p.Action, p.content = "updated", content
+	default:
+		p.Action = "kept"
+	}
+	return p, nil
+}
+
+// mcpCommand is how an agent starts the Fahis MCP server: the installed binary, else through npx.
+func (a *app) mcpCommand() (string, []string) {
+	look := a.deps.lookPath
+	if look == nil {
+		look = exec.LookPath
+	}
+	if found, err := look("fahis"); err == nil {
+		// npx puts node_modules/.bin on PATH for the run; an agent started elsewhere cannot see it.
+		slashed := filepath.ToSlash(found)
+		if !strings.Contains(slashed, "/node_modules/") && !strings.Contains(slashed, "/_npx/") {
+			return "fahis", []string{"mcp"}
+		}
+	}
+	if a.deps.goos == "windows" {
+		return "cmd", []string{"/c", "npx", "-y", "@pinsay/fahis", "mcp"}
+	}
+	return "npx", []string{"-y", "@pinsay/fahis", "mcp"}
+}
+
+// planMCP plans the agent's MCP config file, merging the fahis entry into an existing JSON object.
+// A file that is not a JSON object is left alone and a warning line is returned.
+func (a *app) planMCP(ir *initRoot, ag string, force bool) (initPlanned, string, error) {
+	spec := initMCP[ag]
+	p := initPlanned{initFile: initFile{Path: spec.path}}
+	cmd, args := a.mcpCommand()
+	entry := map[string]any{"command": cmd, "args": args}
+	if ag == "copilot" {
+		entry = map[string]any{"type": "stdio", "command": cmd, "args": args}
+	}
+	var eb bytes.Buffer
+	ee := json.NewEncoder(&eb)
+	ee.SetEscapeHTML(false)
+	if err := ee.Encode(entry); err != nil {
+		return p, "", err
+	}
+	entryRaw := bytes.TrimRight(eb.Bytes(), "\n")
+	old, exists, err := ir.readExisting(spec.path)
+	if err != nil {
+		return p, "", err
+	}
+	top := map[string]json.RawMessage{}
+	servers := map[string]json.RawMessage{}
+	if exists {
+		invalid := json.Unmarshal(old, &top) != nil || top == nil
+		if !invalid {
+			if raw, ok := top[spec.key]; ok {
+				invalid = json.Unmarshal(raw, &servers) != nil || servers == nil
+			}
+		}
+		if invalid {
+			p.Action = "kept"
+			return p, i18n.T(a.lang, "init.mcp.invalid", spec.path, cmd, strings.Join(args, " ")), nil
+		}
+		if _, has := servers["fahis"]; has && !force {
+			p.Action = "kept"
+			return p, "", nil
+		}
+		p.Action = "updated"
+	} else {
+		p.Action = "created"
+	}
+	serversRaw := servers
+	serversRaw["fahis"] = entryRaw
+	var sb bytes.Buffer
+	se := json.NewEncoder(&sb)
+	se.SetEscapeHTML(false)
+	if err := se.Encode(serversRaw); err != nil {
+		return p, "", err
+	}
+	top[spec.key] = bytes.TrimRight(sb.Bytes(), "\n")
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(top); err != nil {
+		return p, "", err
+	}
+	p.content = buf.Bytes()
+	return p, "", nil
 }

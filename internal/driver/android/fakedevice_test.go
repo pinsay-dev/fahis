@@ -26,6 +26,7 @@ type fakeDevice struct {
 	ignoreInst bool              // "install" succeeds but changes nothing
 	installs   []string          // host APK paths installed
 	dumpsys    map[string]string // package -> dumpsys output (for the pre-fix version check)
+	state      string            // "get-state" answer; "" = device, "offline" prints it, "gone" fails like a missing device
 	sha256Mode string            // "" = real digest; "fail", "garbage" or "timeout" for "shell sha256sum"
 }
 
@@ -78,6 +79,17 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 	}
 	serial, rest := args[1], args[2:]
 	switch {
+	case rest[0] == "get-state" && len(rest) == 1:
+		if d.state == "gone" {
+			return fail("device '" + serial + "' not found")
+		}
+		if d.state == "timeout" {
+			return fail("context deadline exceeded")
+		}
+		if d.state != "" {
+			return []byte(d.state + "\n"), nil, nil
+		}
+		return []byte("device\n"), nil, nil
 	case rest[0] == "forward" && len(rest) == 4 && rest[1] == "--no-rebind":
 		local, remote := rest[2], rest[3]
 		if local == "tcp:0" {

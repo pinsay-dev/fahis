@@ -5,16 +5,37 @@
 ## Unreleased
 
 ### Fixed
+- The native Android demo shows `Waiting` (`انتظار` in Arabic) under its delay button while its 2 s timer runs, instead of an empty label. Fahis's own test suite no longer fails on a busy machine or an API 34 emulator: its timing checks now wait for events or use fake time, and a time limit only catches a hang.
+- On iOS, `open_link` with a link scheme of the app under test no longer stops at the system prompt "Open in <app>?" on a new simulator (since 0.1.0): Fahis pre-approves that scheme for that app on the simulator first. Another app's scheme is never approved.
+
+## 0.1.5 (2026-12-06)
+
+### Added
+- **Docs and skills inside the binary:** `fahis docs [TOPIC]` prints the documentation and the planner, generator and healer skills (`--lang ar|en`), and the MCP tool `get_docs` returns the same text, so an agent reads the YAML reference of the installed version without a repository or a network ([CLI Reference](docs/en/cli.md#fahis-docs), [MCP Server](docs/en/mcp.md#reading-the-docs-get_docs)). A new "With an AI Agent" section in [Quick Start](docs/en/quick-start.md) and in the npm README walks through install, `fahis init`, `fahis target add`, tests and report.
+- **`fahis init` connects an agent:** it installs the three skills for Claude Code under `.claude/skills/`, points the instruction files at `fahis docs`, and adds the `fahis` MCP server to `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json` (an existing entry is kept; approve the server when the agent asks) ([MCP Server](docs/en/mcp.md#what-fahis-init-writes)).
+- **`fahis target add NAME --apk FILE --avd AVD`** adds the app as a target and to `allowedApps`; a target with `avd` finds the running emulator of that AVD when a session or run starts, so a restarted emulator with a new serial still works ([CLI Reference](docs/en/cli.md#fahis-target-add), [Configuration](docs/en/configuration.md#targets)).
+- **`setup.locale`** in a test, and `locale` on the MCP `start_session`, set the app's language before launch (Android 13+ and iOS); it stays set after the test, so use `locale: en` to go back ([YAML Tests](docs/en/yaml-tests.md#app-language-setuplocale)).
+- **`fahis validate --promote`** turns a draft that has no finding into `validated` by changing its `status` line; `fahis device stop` takes `--platform` like `device start` ([CLI Reference](docs/en/cli.md#fahis-validate---promote)).
+- **Reports:** `fahis run` writes `report.html` by default and prints its path; `--report md` (and `fahis report --format md`) writes a short Markdown summary; the Arabic report shows its values (results, outcomes, settings) in Arabic ([Reports](docs/en/reports.md)).
+- **Checking RTL and truncation on native Android and iOS:** a recipe with the geometry predicates and exact text, since `layout_direction` and `no_overflow` are unsupported there ([RTL and Screen Geometry](docs/en/rtl-geometry.md#5-checking-rtl-and-truncation-on-native-android-and-ios)).
+- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
+- iOS: a test can drive the system photo picker an app opens (see a photo, tap it, close the picker with `Cancel`) ([Apple Setup](docs/en/apple-setup.md#system-photo-picker)).
+- `launch` permissions take `unset`: back to "not asked" on iOS simulators (`simctl privacy reset`) and Android (revoke and clear the user flags).
+
+### Changed
+- `fahis doctor` and `fahis doctor --fix` on a computer where the Android emulator does not run (for example Windows on ARM) say so in plain words and recommend a phone, instead of recommending a `--fix` that fails; the plan of `doctor --fix` writes each licence text to `$FAHIS_HOME/licenses/<id>.txt` and names the file, so the licence can be read before it is accepted; the internal wording about phases is gone from doctor and from the draft message of `fahis run`, which now names `fahis validate --promote` ([Doctor](docs/en/doctor.md), [doctor --fix and SDK Licences](docs/en/doctor-licenses.md)).
+
+### Fixed
+- One lookup finds the Android SDK for every command: after `fahis doctor --fix`, `devices`, `device start`, `run` and the MCP server find the managed SDK without `ANDROID_HOME`; doctor counts the AVDs of the managed SDK (no more "No AVDs found" right after `--fix`); and the Fahis home folder is created with mode `0700`.
+- An element with no ID of its own now gets a key that depends on its content below it, so the rows of a list keep their keys between two reads and a ref from the snapshot just read is no longer `STALE_REFERENCE`.
+- The MCP server re-reads `fahis.config.json` at every `start_session`; when a device is gone (the emulator closed or crashed) the failing call says `device … is no longer connected`, what to do, and that Fahis ended the session, instead of a bare "UIA2 transport error" ([Troubleshooting](docs/en/troubleshooting.md)).
 - Lower peak memory use when a failed step takes its masked screenshot: skip decoding when no sensitive fields are present, and mask supported decoded images in place.
 - On Android, a crash that Android recovers into an earlier activity (the app restarts as a new process and is still in front) now fails the step at once with `PRECONDITION_FAILED` ("the app under test crashed …", naming the exception class) instead of a 30 s `WAIT_TIMEOUT`; `defaults.foregroundGuardMs: 0` turns this off.
 - A node with a resource ID that holds only one element (for example an app bar whose toolbar shows only a title, or a Flutter `Semantics(identifier)` wrapper) is no longer dropped from the screen tree, on every platform, so `resourceId`, `accessibilityId` and `within` selectors find it (since 0.1.0). Snapshots now list such nodes, so element refs and keys below them differ from earlier versions; a ref below repeated identical rows (each with the same ID) is now refused with `STALE_REFERENCE` (`ambiguous ancestor`), as it already was for rows with several elements: use a selector there.
 - An `exists` assertion whose selector matches no element now fails with reason `not_found` instead of `mismatch` (with a `text` or `name` selector it names the nearest elements); a `wait` on `exists` with `skipIfAbsent: true` is now skipped when its selector, `state` included, matches nothing at the timeout, as documented (since 0.1.0).
-- On iOS, `open_link` with a link scheme of the app under test no longer stops at the system prompt "Open in <app>?" on a new simulator (since 0.1.0): Fahis pre-approves that scheme for that app on the simulator first. Another app's scheme is never approved.
+- iOS: React Native and Expo screens deeper than 50 levels lost their lower elements (a photo picker showed only a toolbar): Fahis now sets WebDriverAgent's snapshot depth to 62.
 
 ## 0.1.4 (2026-12-05)
-
-### Added
-- `launch` takes `arguments` (strings, integers, booleans or a secret), passed as intent extras on Android (the launcher activity is started fresh) and as launch arguments on iOS simulators, like Maestro's `launchApp: arguments`. See [YAML Tests](docs/en/yaml-tests.md#launch-arguments).
 
 ### Changed
 - **Faster swipes on Android:** after a swipe, Fahis reads the screen every 100 ms without UiAutomator's idle wait until two reads show every element at the same place (the rule `swipe … until` already used), for at most 1.5 s, then goes on with the last read; an action that starts on a screen proven still this way needs no new read. On the native demo list a swipe step takes 1.43 s instead of 2.33 s (median of 5 runs each; Maestro 2.13.0 on the same device and list: 1.80 s per swipe).

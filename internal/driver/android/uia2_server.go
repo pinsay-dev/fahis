@@ -16,6 +16,7 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
 	"github.com/pinsay-dev/fahis/internal/download"
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -270,6 +271,7 @@ func (s *UIA2Server) Start(ctx context.Context) (*UIA2, func(context.Context) er
 		BaseURL:   fmt.Sprintf("http://127.0.0.1:%d/wd/hub", port),
 		Transport: s.transport,
 	}
+	client.DeviceGone = deviceGoneCheck(s.ADB, s.Serial)
 	cl.client = client
 
 	if err := waitUIA2Ready(ctx, client, instrDone, &instrOut); err != nil {
@@ -424,5 +426,29 @@ func waitUIA2Ready(ctx context.Context, client *UIA2, instrDone <-chan error, in
 			return errcode.Wrap(errcode.ActionTimeout, fmt.Sprintf("UIA2 server not ready after %s", uia2ReadyTimeout), lastErr)
 		case <-ticker.C:
 		}
+	}
+}
+
+const deviceGoneTimeout = 3 * time.Second
+
+// deviceGoneCheck returns the error that names a device adb no longer reports as connected, or nil while it is.
+func deviceGoneCheck(adb *ADB, serial string) func(context.Context, error) error {
+	return func(ctx context.Context, cause error) error {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deviceGoneTimeout)
+		defer cancel()
+		state, err := adb.GetState(cctx, serial)
+		if err == nil && state == "device" {
+			return nil
+		}
+		if err != nil {
+			// Only adb saying so means the device is gone; a timeout or an adb server restart says nothing.
+			msg := strings.ToLower(err.Error())
+			if !strings.Contains(msg, "not found") && !strings.Contains(msg, "offline") {
+				return nil
+			}
+		}
+		return errcode.Wrap(errcode.PrerequisiteMissing,
+			fmt.Sprintf("device %s is no longer connected (the emulator may have closed or crashed); start it again with `fahis device start <avd>`, then start a new session", serial),
+			errors.Join(driver.ErrDeviceGone, err))
 	}
 }

@@ -140,7 +140,7 @@ finally:
 | `variables` | لا | اسم إلى قيمة نصية. |
 | `secrets` | لا | اسم السر إلى اسم متغير البيئة. |
 | `defaults` | لا | `actionTimeoutMs` و`waitTimeoutMs` (كل منهما من 0 إلى 120000، الافتراضي 10000)، و`pollMs` (من 50 إلى 5000، الافتراضي 200)، و`match` (الافتراضي: `textMatch` في المشروع، وافتراضيه `ar`)، و`foregroundGuardMs` (0 أو من 1000 إلى 60000، الافتراضي 3000؛ انظر [الاختبارات السلبية](negative-tests.md#حارس-الواجهة-الأمامية)). |
-| `setup` | لا | `reset` (`none` الافتراضي، أو `clear_data`) و`launch` (الافتراضي `true`). |
+| `setup` | لا | `reset` (`none` الافتراضي، أو `clear_data`) و`launch` (الافتراضي `true`) و`locale` (انظر [لغة التطبيق](#لغة-التطبيق-setuplocale)). |
 | `steps` | نعم | قائمة خطوات غير فارغة. |
 | `finally` | لا | خطوات التنظيف. |
 | `fingerprints` | لا | أدلة يسجلها المصدِّر لكل خطوة؛ ويجب أن تكون المفاتيح معرّفات خطوات. |
@@ -212,7 +212,7 @@ selector:
 | `erase_text` | بدون `chars` يمسح الحقل؛ ومع `chars` ينقر عليه وينتقل إلى النهاية ويحذف هذا العدد من المحارف. يحتاج قدرة `fill`. | مسح العنصر / مفتاح الحذف | مسح العنصر / backspace |
 | `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | `UNSUPPORTED_CAPABILITY` |
-| `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke` | `simctl privacy`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
+| `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) أو يعيد إلى «لم يُسأل» (`unset`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke`؛ و`unset`: `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed` | `simctl privacy grant\|revoke\|reset`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `arguments` | يمرّر من 1 إلى 32 قيمة إلى التطبيق: نصوصاً أو أعداداً صحيحة أو قيماً منطقية أو أسراراً. ويبدأ التطبيق دائماً من جديد. | إضافات Intent على نشاط الإطلاق: `am start -W -S` مع `--es` / `--ei` (أو `--el` لما يتجاوز 32 بتاً) / `--ez` | `simctl launch --terminate-running-process` والوسائط `-key value` |
 | `add_media` | ينسخ من 1 إلى 10 ملفات (`jpg` و`jpeg` و`png` و`gif` و`webp` و`mp4` و`mov`؛ كل منها 50 MiB كحد أقصى) إلى معرض الجهاز. المسارات نسبية لمجلد ملف الاختبار ولا تخرج منه؛ ويجب أن يوجد كل ملف عند التحقق من الملف. | `adb push` إلى `/sdcard/Pictures/Fahis/` ثم فحص الوسائط | `xcrun simctl addmedia` |
 
@@ -274,6 +274,68 @@ steps:
         selector:
           accessibilityId: feed-title
 ```
+
+## لغة التطبيق (`setup.locale`)
+
+يضبط `setup.locale` لغة التطبيق (وسم BCP-47 مثل `ar` أو `ar-SA` أو `en`) قبل تشغيل التطبيق. يطبّقها فاحِص بعد `setup.reset: clear_data` وقبل `launch`، فيبدأ التطبيق الذي مُسحت بياناته بتلك اللغة. وهي تعمل على `android` (Android 13 / API 33 أو أحدث، عبر إعداد لغة التطبيق) وعلى محاكيات `ios`؛ وعلى Android أقدم تفشل بالرمز `UNSUPPORTED_CAPABILITY` مع رسالة تذكر مستوى API، ويرفضها `validate` لأي منصة أخرى.
+
+على Android تبقى اللغة مضبوطة للتطبيق بعد انتهاء الاختبار (استعمل `locale: en` للعودة)، وعلى iOS تسري على ذلك التشغيل فقط. ومع `start_session` في MCP و`launch: false` تسري اللغة على التشغيل التالي.
+
+الفحص نفسه بالإنجليزية وبالعربية، في ملف لكل لغة:
+
+```yaml fahis
+schemaVersion: 1
+name: Settings title in English
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+setup:
+  reset: clear_data
+  locale: en
+steps:
+  - id: open-settings
+    tap:
+      target:
+        selector:
+          text:
+            value: "Settings"
+  - id: settings-title
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: toolbar-title
+        expected: "Settings"
+```
+
+```yaml fahis
+schemaVersion: 1
+name: Settings title in Arabic
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+setup:
+  reset: clear_data
+  locale: ar
+steps:
+  - id: open-settings
+    tap:
+      target:
+        selector:
+          text:
+            value: "الإعدادات"
+  - id: settings-title
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: toolbar-title
+        expected: "الإعدادات"
+```
+
+عبر MCP تأتي اللغة نفسها من `start_session` مع `locale` ([خادم MCP](mcp.md)).
 
 ## تدفق التحكم
 
@@ -530,7 +592,7 @@ steps:
 fahis validate --strict=false tests/
 ```
 
-يطبع `fahis validate` الحالة `ok` أو `draft` أو `invalid` لكل ملف مع كل ملاحظة (ويعطي `--json` الكائن `{"files": [...]}` بالحقول `path` و`status` و`valid` و`issues`).
+المسودة التي لا ملاحظة فيها تصير مُتحقَّقاً منها بالأمر `fahis validate --promote tests/` الذي لا يغيّر إلا سطر `status: draft` فيها (ويطبع `promoted: <file>`)؛ فراجع تأكيداتها أولاً. يطبع `fahis validate` الحالة `ok` أو `draft` أو `invalid` لكل ملف مع كل ملاحظة (ويعطي `--json` الكائن `{"files": [...]}` بالحقول `path` و`status` و`valid` و`issues`).
 
 ## ما ينتجه التصدير
 
@@ -597,7 +659,7 @@ fahis run tests/ --target android-dev --retries 1 --report json,junit
 
 ## التقارير
 
-يكتب `fahis run` دائماً `run.json` وهو سجل التشغيل القانوني، ويضيف `junit.xml` ما لم تمرّر `--report json`. يُنشأ المجلد `DIR/<runId>/` بصلاحية `0700` والملفات بصلاحية `0600`؛ وسجل التشغيل غير قابل للتعديل ولا يُستبدل ملف موجود أبداً. وتُزال قيم الأسرار من كل نص.
+يكتب `fahis run` دائماً `run.json` وهو سجل التشغيل القانوني، ويضيف افتراضياً `junit.xml` و`report.html` (ويختار `--report json,junit,html,md` الصيغ؛ وتضيف `md` ملف `report.md` قصيراً). يُنشأ المجلد `DIR/<runId>/` بصلاحية `0700` والملفات بصلاحية `0600`؛ وسجل التشغيل غير قابل للتعديل ولا يُستبدل ملف موجود أبداً. وتُزال قيم الأسرار من كل نص.
 
 يحوي `run.json` الحقول `schemaVersion` و`runId` و`fahisVersion` و`startedAt` و`durationMs` و`exitCode` و`privacy`، وملخصاً `summary` (`total` و`passed` و`failed` و`flaky` و`skipped` و`infrastructureError`)، و`tests` وفي كل منها الهدف والجهاز والتطبيق والنتيجة ورمز الخروج و`requiredAssertionsExecuted` والقدرات والمحاولات مع كل خطوة (`status` و`errorCode` و`outcome` و`check`) والملفات الناتجة.
 
@@ -609,4 +671,4 @@ fahis run tests/ --target android-dev --retries 1 --report json,junit
 fahis report RUN_ID --format junit --out report.xml
 ```
 
-قيمة `--format` هي `html` (الافتراضية) أو `json` أو `junit`، و`--out` مطلوب ولا يُستبدل. أما `--open` فغير متاح بعد (`UNAVAILABLE_FEATURE`). انظر [التقارير](reports.md).
+قيمة `--format` هي `html` (الافتراضية) أو `md` أو `json` أو `junit`، و`--out` مطلوب ولا يُستبدل. أما `--open` فغير متاح بعد (`UNAVAILABLE_FEATURE`). انظر [التقارير](reports.md).

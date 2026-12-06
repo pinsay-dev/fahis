@@ -4,6 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -106,23 +107,27 @@ func TestSwipeAfterSettledSwipeNeedsNoObservation(t *testing.T) {
 }
 
 func TestSettleDeadlineDoesNotSeedFastPath(t *testing.T) {
-	op, l := settledOpener(-1, 0)
-	runSettled(t, op, swipeLeftEvening+swipeLeftEveningAgain+assertEvening)
-	// The first swipe's screen keeps moving, so settle ended on the deadline: swipe 2 observes first.
-	if len(l.obsAt) != 2 {
-		t.Fatalf("dispatches = %d, want 2", len(l.obsAt))
-	}
-	// Observations up to the first settle's deadline belong to swipe 1; swipe 2 must make at least one more
-	// before it dispatches (nothing is accepted from the unsettled capture).
-	inFirst := 0
-	for _, ts := range l.times {
-		if ts.Sub(l.firstAt) < swipeSettleTimeout {
-			inFirst++
+	synctest.Test(t, func(t *testing.T) {
+		// Fake time: the scene's "moving until the first settle's deadline + 200 ms" and both settle windows are
+		// measured on the bubble's clock, which advances only when every goroutine waits, so load cannot change them.
+		op, l := settledOpener(-1, 0)
+		runSettled(t, op, swipeLeftEvening+swipeLeftEveningAgain+assertEvening)
+		// The first swipe's screen keeps moving, so settle ended on the deadline: swipe 2 observes first.
+		if len(l.obsAt) != 2 {
+			t.Fatalf("dispatches = %d, want 2", len(l.obsAt))
 		}
-	}
-	if l.obsAt[1] < inFirst+1 {
-		t.Fatalf("swipe 2 dispatched at observation %d, want at least one after swipe 1's settle (%d)", l.obsAt[1], inFirst)
-	}
+		// Observations up to the first settle's deadline belong to swipe 1; swipe 2 must make at least one more
+		// before it dispatches (nothing is accepted from the unsettled capture).
+		inFirst := 0
+		for _, ts := range l.times {
+			if ts.Sub(l.firstAt) < swipeSettleTimeout {
+				inFirst++
+			}
+		}
+		if l.obsAt[1] < inFirst+1 {
+			t.Fatalf("swipe 2 dispatched at observation %d, want at least one after swipe 1's settle (%d)", l.obsAt[1], inFirst)
+		}
+	})
 }
 
 func TestSettledSeedNotUsedAfterAnotherObservation(t *testing.T) {

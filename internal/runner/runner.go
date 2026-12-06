@@ -354,7 +354,7 @@ func loadAll(files []string, root string, match arabic.Profile, vars map[string]
 		out = append(out, loadedTest{path: f, sha: hex.EncodeToString(sum[:]), test: t})
 	}
 	if len(bad) > 0 {
-		return nil, errcode.New(errcode.InvalidInput, "run needs validated test files; fix with `fahis validate`: "+strings.Join(bad, "; "))
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("run needs validated test files: %s. Check each with `fahis validate --strict=false <file>`; when it shows no issue, set `status: validated` in the file (or run `fahis validate --promote <file>`)", strings.Join(bad, "; ")))
 	}
 	if err := applyVars(out, vars); err != nil {
 		return nil, err
@@ -475,6 +475,9 @@ type unit struct {
 func (o Options) requestFor(lt loadedTest, name string) orchestrator.Request {
 	t := o.Config.Targets[name]
 	dev := t.Device
+	if t.AVD != "" {
+		dev = "avd:" + t.AVD // the serial is resolved in target open; the scheduler only needs a busy-key
+	}
 	if t.Worker != "" {
 		dev = t.Worker + "/" + t.Device
 	}
@@ -794,7 +797,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	opts := target.Options{
 		Config: r.o.Config, TargetName: targetName,
 		SessionID: fmt.Sprintf("sess_%s_%d", strings.TrimPrefix(r.runID, "run_"), n64),
-		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData,
+		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData && t.Setup.Locale == "",
 		Home:      r.o.Home, SDKRoot: r.o.SDKRoot, Lock: r.o.Lock,
 	}
 	op, err := r.o.Opener.Open(ctx, opts)
@@ -965,12 +968,22 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "setup", Status: StepFailed, ErrorCode: code, Message: errMsg(err)})
 		return infra(code).Attempt
 	}
-	if t.Setup.Reset == testspec.ResetClearData {
-		if op.ClearData == nil {
-			return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.reset clear_data is not supported on this target"))
+	if t.Setup.Reset == testspec.ResetClearData || t.Setup.Locale != "" {
+		if t.Setup.Reset == testspec.ResetClearData {
+			if op.ClearData == nil {
+				return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.reset clear_data is not supported on this target"))
+			}
+			if err := op.ClearData(ctx); err != nil {
+				return setupFail(err)
+			}
 		}
-		if err := op.ClearData(ctx); err != nil {
-			return setupFail(err)
+		if t.Setup.Locale != "" {
+			if op.SetLocale == nil {
+				return setupFail(errcode.New(errcode.UnsupportedCapability, "setup.locale is not supported on this target"))
+			}
+			if err := op.SetLocale(ctx, t.Setup.Locale); err != nil {
+				return setupFail(err)
+			}
 		}
 		if t.Setup.Launch {
 			if op.Launch == nil {

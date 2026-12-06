@@ -90,6 +90,13 @@ run_unit() {
 				unit_rc=1
 			fi
 		done
+		# tests/qa/parity runs the fahis CLI; the VM has no Go toolchain to build it, so it gets this one
+		# (FAHIS_QA_FAHIS_BIN below).
+		if ! GOOS=windows GOARCH="$arch" go build -o "dist/wintest/$arch/fahis.exe" ./cmd/fahis; then
+			echo "windows/$arch: failed to build ./cmd/fahis" >&2
+			win_build_ok=0
+			unit_rc=1
+		fi
 	done
 
 	if [ "$win_build_ok" -eq 1 ]; then
@@ -167,7 +174,7 @@ run_unit() {
 					bin_name="$(printf '%s' "$rel" | tr '/' '_').test.exe"
 				fi
 				echo "--- windows/$arch: $pkg ---"
-				if win_ssh "cd /d \"$win_dir\" && \"$WIN_BASE\\wintest\\$arch\\$bin_name\" -test.v"; then
+				if win_ssh "set \"FAHIS_QA_FAHIS_BIN=$WIN_BASE\\wintest\\$arch\\fahis.exe\" && cd /d \"$win_dir\" && \"$WIN_BASE\\wintest\\$arch\\$bin_name\" -test.v"; then
 					arch_pass=$((arch_pass + 1))
 				else
 					arch_fail=$((arch_fail + 1))

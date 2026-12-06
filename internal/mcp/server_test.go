@@ -25,7 +25,9 @@ import (
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/mcp/schema"
 )
@@ -214,8 +216,8 @@ func TestToolsListHasElevenToolsWithSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"start_session", "get_screen", "get_screen_diff", "execute_batch", "press_dpad", "wait_for",
-		"assert_state", "get_focused_element", "capture_screenshot", "save_test", "end_session"}
-	if len(res.Result.Tools) != 11 {
+		"assert_state", "get_focused_element", "capture_screenshot", "save_test", "end_session", "get_docs"}
+	if len(res.Result.Tools) != 12 {
 		t.Fatalf("tools/list returned %d tools: %s", len(res.Result.Tools), out)
 	}
 	gen, err := schema.Tools()
@@ -246,7 +248,7 @@ func TestToolsListHasElevenToolsWithSchemas(t *testing.T) {
 	}
 	// The client library sees all of them too.
 	lt, err := h.c.ListTools(h.ctx("A"), gomcp.ListToolsRequest{})
-	if err != nil || len(lt.Tools) != 11 {
+	if err != nil || len(lt.Tools) != 12 {
 		t.Fatalf("client ListTools: %v %d", err, len(lt.Tools))
 	}
 }
@@ -872,4 +874,30 @@ func TestSelectorWithoutMatchUsesConfigProfile(t *testing.T) {
 	// A call that sets match keeps it.
 	set := map[string]any{"kind": "exists", "selector": map[string]any{"text": map[string]any{"value": "مرحبا", "match": "ar"}}}
 	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": set})
+}
+
+func TestGetDocs(t *testing.T) {
+	h := newHarness(t, nil, func(c *Config) { c.Docs = fahis.Docs })
+	var list struct {
+		Topics []docs.Topic `json:"topics"`
+	}
+	if err := json.Unmarshal(h.mustOK("get_docs", map[string]any{}), &list); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, tp := range list.Topics {
+		found = found || tp.Name == "yaml-tests"
+	}
+	if !found {
+		t.Fatalf("yaml-tests not listed: %v", list.Topics)
+	}
+	var one struct{ Topic, Lang, Text string }
+	if err := json.Unmarshal(h.mustOK("get_docs", map[string]any{"topic": "yaml-tests"}), &one); err != nil {
+		t.Fatal(err)
+	}
+	if one.Topic != "yaml-tests" || one.Lang != "en" || !strings.HasPrefix(one.Text, "# ") {
+		t.Fatalf("topic result: %q %q %.40q", one.Topic, one.Lang, one.Text)
+	}
+	h.mustFail(h.call("get_docs", map[string]any{"topic": "nope"}), "INVALID_INPUT")
+	h.mustFail(h.call("get_docs", map[string]any{"lang": "fr"}), "INVALID_INPUT")
 }

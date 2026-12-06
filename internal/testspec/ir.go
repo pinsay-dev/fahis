@@ -43,6 +43,7 @@ type Defaults struct {
 type Setup struct {
 	Reset  string // ResetNone (default) | ResetClearData
 	Launch bool   // default true
+	Locale string // BCP-47 app language set before launch; "" = leave the app's language alone
 }
 
 // Step is one test step. Action.Op is set from the step's action key; Text and selector strings still contain
@@ -212,6 +213,7 @@ type defaultsV1 struct {
 type setupV1 struct {
 	Reset  string `json:"reset"`
 	Launch *bool  `json:"launch"`
+	Locale string `json:"locale"`
 }
 
 // stepV1 is one step: common fields plus one pointer per action key.

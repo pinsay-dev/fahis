@@ -218,8 +218,8 @@
   {
     "id": "worker.tls",
     "status": "not_applicable",
-    "summary": "Remote worker checks arrive in Phase 4.",
-    "evidence": "Phase 4",
+    "summary": "No remote worker is configured; nothing to check.",
+    "evidence": "no worker configured",
     "fix": "",
     "automatic": false,
     "estimatedDownloadBytes": 0

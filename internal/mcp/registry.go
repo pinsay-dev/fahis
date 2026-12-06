@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -180,4 +181,18 @@ func (r *registry) lifetime(id string) (active bool, until time.Time) {
 		return false, t.until
 	}
 	return false, time.Time{}
+}
+
+// ids returns the ids of the owner's active sessions, sorted.
+func (r *registry) ids(owner string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for id, e := range r.active {
+		if e.owner == owner {
+			out = append(out, id)
+		}
+	}
+	sort.Strings(out)
+	return out
 }

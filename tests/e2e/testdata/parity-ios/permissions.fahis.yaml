@@ -1,0 +1,108 @@
+schemaVersion: 1
+name: "iOS: reset and set the camera permission"
+status: validated
+tags: [ios, native, picker]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+captures: [before]
+
+defaults:
+  actionTimeoutMs: 15000
+  waitTimeoutMs: 15000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: false
+
+steps:
+  - id: launch-unset
+    launch:
+      appId: $app
+      permissions:
+        camera: unset
+
+  - id: screen-unset
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: status-unset
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: camera_status}
+        expected: "الكاميرا: لم يُسأل"
+
+  - id: stop-unset
+    terminate:
+      appId: $app
+
+  - id: launch-allow
+    launch:
+      appId: $app
+      permissions:
+        camera: allow
+
+  - id: screen-allow
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: status-allow
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: camera_status}
+        expected: "الكاميرا: مسموح"
+
+  - id: stop-allow
+    terminate:
+      appId: $app
+
+  - id: launch-deny
+    launch:
+      appId: $app
+      permissions:
+        camera: deny
+
+  - id: screen-deny
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: status-deny
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: camera_status}
+        expected: "الكاميرا: مرفوض"
+
+  - id: stop-deny
+    terminate:
+      appId: $app
+
+  - id: launch-unset-again
+    launch:
+      appId: $app
+      permissions:
+        camera: unset
+
+  - id: screen-unset-again
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: status-unset-again
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: camera_status}
+        expected: "الكاميرا: لم يُسأل"
+
+  - id: stop-unset-again
+    terminate:
+      appId: $app

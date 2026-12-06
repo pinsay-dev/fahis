@@ -27,19 +27,21 @@ title: مرجع سطر الأوامر CLI
 
 | الأمر | الحالة | أبرز الخيارات |
 |---|---|---|
-| `fahis init [DIR]` | متاح | `--platform`, `--agents`, `--force` |
+| `fahis init [DIR]` | متاح؛ يكتب التكوين وتعليمات الوكيل والمهارات وإدخال MCP ([خادم MCP](mcp.md)) | `--platform`, `--agents`, `--force` |
+| `fahis docs [TOPIC]` | متاح؛ يطبع التوثيق ومهارات الوكيل (أدناه) | `--lang` (عام) |
+| `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--platform`, `--force` |
 | `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
 | `fahis devices` | متاح | `--platform`, `--all`، و`--worker NAME` ([العمّال عن بُعد](workers.md)) |
 | `fahis device start NAME` | متاح | `--platform` (مطلوب), `--headed`, `--timeout` (`--worker`: غير متوفر في هذا الإصدار) |
-| `fahis device stop ID` | متاح | `--force` (إيقاف محاكٍ لم يشغّله فاحِص) (`--worker`: غير متوفر في هذا الإصدار) |
+| `fahis device stop ID` | متاح | `--platform`, `--force` (إيقاف محاكٍ لم يشغّله فاحِص) (`--worker`: غير متوفر في هذا الإصدار) |
 | `fahis app install PATH` | متاح | `--target` (مطلوب), `--replace` |
 | `fahis app launch APP_ID` | متاح | `--target` (مطلوب) |
 | `fahis app stop APP_ID` | متاح | `--target` (مطلوب) |
 | `fahis mcp` | متاح ([خادم MCP](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | متاح ([اختبارات YAML](yaml-tests.md))؛ و`--format typescript` يكتب ملف `.fahis.ts` ([TypeScript SDK](typescript.md)) | `--out` (مطلوب), `--name`, `--format` (`yaml` أو `typescript`), `--overwrite` |
-| `fahis validate PATH...` | متاح | `--strict=true` |
-| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`، و`--var` (أدناه)، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
-| `fahis report RUN_ID` | متاح لـ `json` و`junit` و`html` ([التقارير](reports.md))؛ و`--open` لاحقاً | `--format` (الافتراضي `html`)، و`--out` (مطلوب)، و`--output` |
+| `fahis validate PATH...` | متاح (أدناه) | `--strict=true`, `--promote` |
+| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html` و`md`؛ الافتراضي `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`، و`--var` (أدناه)، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
+| `fahis report RUN_ID` | متاح لـ `json` و`junit` و`html` و`md` ([التقارير](reports.md))؛ و`--open` لاحقاً | `--format` (الافتراضي `html`، أو `md` أو `json` أو `junit`)، و`--out` (مطلوب)، و`--output` |
 | `fahis heal propose RUN_ID` | متاح ([إصلاح المحدّدات](repair.md)) | `--out` (مطلوب)، و`--test`، و`--output` |
 | `fahis heal apply PATCH` | متاح ([إصلاح المحدّدات](repair.md)) | `--check`، و`--choose STEP=N` |
 | `fahis worker serve` | متاح ([العمّال عن بُعد](workers.md)) | `--listen`, `--tls-cert` (مطلوب), `--tls-key` (مطلوب), `--client-ca` (مطلوب), `--policy` (مطلوب), `--max-sessions` |
@@ -50,6 +52,38 @@ title: مرجع سطر الأوامر CLI
 | `fahis completion SHELL` | متاح | `bash`, `zsh`, `fish`, `powershell` |
 
 يبحث `fahis validate` و`fahis run` بشكل تكراري في المجلدات الممرَّرة عن `*.fahis.yaml` و`*.fahis.yml`. أما ملفات التدفق (`*.fahis-flow.yaml`، التي يستدعيها `run_flow`) فلا تُجمع اختباراتٍ أبداً ([اختبارات YAML](yaml-tests.md#التدفقات-run_flow)).
+
+### `fahis docs`
+
+يعرض `fahis docs` المواضيع: مهارات الوكيل الثلاث (`fahis-planner` و`fahis-generator` و`fahis-healer`) وكل صفحات التوثيق. ويطبع `fahis docs TOPIC` واحداً منها، مثل `fahis docs yaml-tests` أو `fahis docs mcp` أو `fahis docs quick-start`. النص مضمَّن في الملف التنفيذي فيطابق الإصدار المثبَّت ولا يحتاج شبكة. واللغة `--lang ar` (الافتراضي) أو `--lang en`. ويقرأ الوكيل الصفحات نفسها بأداة MCP المسماة `get_docs` ([خادم MCP](mcp.md)).
+
+### `fahis target add`
+
+يضيف `fahis target add NAME` التطبيق قيد الاختبار إلى `fahis.config.json` هدفاً، ويدرج حزمته في `allowedApps`؛ ولا يغيّر شيئاً آخر في الملف.
+
+```sh
+fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
+fahis target add android-dev --app com.example.shop --device emulator-5554 --force
+```
+
+| الخيار | المعنى |
+|---|---|
+| `--apk FILE` | ملف APK؛ وتصبح حزمته معرّف التطبيق (منصات Android). |
+| `--app ID` | معرّف التطبيق بدل `--apk`. |
+| `--avd NAME` | اسم جهاز AVD. يجد فاحِص المحاكي العامل لهذا الجهاز عند بدء كل جلسة، فيبقى الهدف صالحاً إذا أُعيد تشغيل المحاكي برقم تسلسلي جديد (`emulator-5556`). وإن لم يكن المحاكي يعمل: `PREREQUISITE_MISSING` مع «start it with `fahis device start NAME`». لمنصات Android فقط. |
+| `--device SERIAL` | رقم تسلسلي ثابت للجهاز (أو اسم المحاكي) بدل `--avd`. |
+| `--platform` | `android` (الافتراضي) أو `android-tv` أو `ios` أو `tvos`. |
+| `--force` | استبدال هدف موجود بالاسم نفسه. |
+
+حدّد `--device` أو `--avd`، لا الاثنين معاً ولا لا شيء (`INVALID_INPUT`). وعند النجاح يطبع `added target NAME (platform app)` والأمر التالي `fahis app install NAME`.
+
+### `fahis validate --promote`
+
+يُفشل `fahis validate` الاختبار المسودة مع `--strict` (الافتراضي)، ويرفضه `fahis run`. ويغيّر `fahis validate --promote PATH...` السطر `status: draft` إلى `status: validated` في كل ملف مسودة لا ملاحظة فيه (لا خطأ ولا تحذير) ويطبع `promoted: <file>`؛ ولا يغيّر شيئاً آخر في الملف، ويترك كما هو الملف الذي فيه ملاحظات أو الذي لا يحوي سطر `status: draft` في المستوى الأعلى. راجع التأكيدات قبل الترقية؛ انظر [اختبارات YAML](yaml-tests.md).
+
+### `fahis run --report` و`fahis report`
+
+يكتب `fahis run` افتراضياً `json` و`junit` و`html` ويطبع `report: <path>` لصفحة HTML، أي `.fahis/runs/<runId>/report.html`. ويكتب `--report json,junit,html,md` أيضاً `report.md` وهو ملخص قصير، ويطبع `summary: <path>`. ويُنتجه `fahis report RUN_ID --format md --out summary.md` لاحقاً ([التقارير](reports.md)).
 
 ### `fahis run --var`
 
@@ -62,6 +96,8 @@ fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخ
 - يجب أن يطابق الاسم `[A-Za-z_][A-Za-z0-9_]*`. وتسري قيمة المتغير على كل اختبار مختار يعلنه.
 - الاسم الذي لا يعلنه أي اختبار مختار متغيراً (واسم السر لا يُحتسب) يُفشل التشغيل بالرمز `INVALID_INPUT` قبل لمس أي جهاز: `--var city: no selected test declares it`.
 - تستبدل القيمةُ المُعلنةَ فقط؛ وتمرّ بالتوسيع نفسه `${name}` في تمريرة واحدة، فقد تظهر في نص `fill` وقيم المحدّد و`resourceId` و`accessibilityId` وتعابير المعرّفات النمطية و`contains` و`regex` و`url` و`appId` و`files` ([اختبارات YAML](yaml-tests.md#المتغيرات-والأسرار)). ولا يضبط `--var` سراً ولا التقاطاً ولا معاملاً لتدفق.
+
+يقبل `fahis device stop` الخيار `--platform` كما يقبله `fahis device start`، لتسمية منصة الجهاز الذي معرّفه ID.
 
 على macOS يعمل `--platform ios` أيضاً مع محاكيات iOS: يعرض `fahis devices` المحاكيات المتاحة (بما فيها ما لا يملكه فاحِص، ولا يغيّره أبداً)، وينشئ `fahis device start NAME` محاكياً ويشغّله باسم يبدأ بـ `fahis-`، ويقبل `fahis app install PATH` مجلد `.app` لهدف `ios`، ويعمل `fahis app launch` و`fahis app stop` على المحاكي المشغَّل للهدف. انظر [إعداد Apple](apple-setup.md).
 

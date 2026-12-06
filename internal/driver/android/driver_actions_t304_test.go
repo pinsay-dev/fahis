@@ -368,6 +368,21 @@ func TestExecLaunchPermissions(t *testing.T) {
 			t.Fatalf("calls = %q, want %q", got, want)
 		}
 	})
+	t.Run("unset clears flags", func(t *testing.T) {
+		d, r := newT304Driver(launchHandler("34", nil))
+		if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindLaunch, TargetApp: t304App,
+			Permissions: map[string]string{"camera": "unset"}}); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{
+			"pm revoke " + t304App + " android.permission.CAMERA",
+			"pm clear-permission-flags " + t304App + " android.permission.CAMERA user-set user-fixed",
+			"monkey -p " + t304App + " -c android.intent.category.LAUNCHER 1",
+		}
+		if got := pmCalls(r.allCalls()); !reflect.DeepEqual(got, want) {
+			t.Fatalf("calls = %q, want %q", got, want)
+		}
+	})
 	t.Run("api 30 skips notifications", func(t *testing.T) {
 		d, r := newT304Driver(launchHandler("30", nil))
 		if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindLaunch, TargetApp: t304App, Permissions: perms}); err != nil {

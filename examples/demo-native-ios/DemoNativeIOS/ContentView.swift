@@ -69,13 +69,20 @@ struct ContentView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("open_parity")
 
+                Button("Picker") { path.append(3) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("open_picker")
+
                 Spacer()
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .navigationBarHidden(true)
             .navigationDestination(for: Int.self) { screen in
-                if screen == 2 {
+                if screen == 3 {
+                    PickerView { path.removeAll() }
+                        .navigationBarHidden(true)
+                } else if screen == 2 {
                     ParityView(link: link) { path.removeAll() }
                         .navigationBarHidden(true)
                 } else {

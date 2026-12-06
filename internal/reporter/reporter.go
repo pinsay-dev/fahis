@@ -19,9 +19,9 @@ const (
 	JUnitFile = "junit.xml"
 )
 
-var fileOf = map[string]string{"json": JSONFile, "junit": JUnitFile, "html": HTMLFile}
+var fileOf = map[string]string{"json": JSONFile, "junit": JUnitFile, "html": HTMLFile, "md": MDFile}
 
-// Render renders a record in one format (json, junit or html).
+// Render renders a record in one format (json, junit, html or md).
 func Render(rec *Record, format string, o RenderOptions) ([]byte, error) {
 	switch format {
 	case "json":
@@ -30,8 +30,10 @@ func Render(rec *Record, format string, o RenderOptions) ([]byte, error) {
 		return RenderJUnit(rec)
 	case "html":
 		return RenderHTML(rec, o)
+	case "md":
+		return RenderMarkdown(rec, o)
 	}
-	return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit or html)", format))
+	return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit, html or md)", format))
 }
 
 // Write writes the reports of a run into dir (<output>/<runId>) and returns the files written. Run records are

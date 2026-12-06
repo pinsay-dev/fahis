@@ -75,7 +75,7 @@ var (
 	blockedLinkSchemes = []string{"file", "content", "javascript", "intent", "data"}
 	mediaExtensions    = []string{".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".mov"}
 	permissionNames    = []string{"location", "camera", "microphone", "photos", "notifications", "contacts", "calendar"}
-	permissionValues   = []string{"allow", "deny"}
+	permissionValues   = []string{"allow", "deny", "unset"}
 )
 
 // Input modes for fill (SPEC §9.2).
@@ -676,7 +676,7 @@ func (a *Action) checkPermissions() error {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permission %q must be one of %s", name, strings.Join(permissionNames, ", ")))
 		}
 		if !slices.Contains(permissionValues, v) {
-			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permission %s must be allow or deny (got %q)", name, v))
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("launch permission %s must be allow, deny or unset (got %q)", name, v))
 		}
 	}
 	return nil

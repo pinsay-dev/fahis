@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -628,11 +629,13 @@ func TestPoolShutdownRacingReleaseNeverRemovesSuccessorRecord(t *testing.T) {
 	// takeLease waits for the lease like a second process would (shutdown may hold it for a moment).
 	takeLease := func(t *testing.T, home, holder string) *session.Lease {
 		t.Helper()
-		for range 2000 {
+		// Waits for the lease like a second process would; the deadline is only a hang guard.
+		deadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(deadline) {
 			if l, err := leases(home).Acquire(appleUDID, holder); err == nil {
 				return l
 			}
-			runtime.Gosched()
+			time.Sleep(time.Millisecond)
 		}
 		t.Fatalf("lease for %s never came free", holder)
 		return nil

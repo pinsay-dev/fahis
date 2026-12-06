@@ -16,8 +16,9 @@ import (
 //  1. platform ID: role + resourceId;
 //  2. accessibility ID: role + accessibilityId + ancestry (Identity.AncestorPath);
 //  3. structure: the tree position. Each step from the root is the element's local identity (role, class,
-//     IDs, text) and its occurrence among earlier siblings with the same local identity, so inserting or
-//     removing an unrelated sibling does not shift it;
+//     IDs, text; an element with none of its own IDs or text also counts its subtree's identities and text)
+//     and its occurrence among earlier siblings with the same local identity, so inserting or removing an
+//     unrelated sibling does not shift it;
 //  4. conservative: role + class + ancestry + text + bounds.
 //
 // Tiers 1 and 2 apply only when the ID is present and not redacted. "text" is the element's full name and
@@ -30,7 +31,7 @@ import (
 // tier, an unmatched new element takes an unmatched old element's key only when its signature occurs exactly
 // once among all new elements and exactly once among all old elements, and neither is in a duplicate group:
 // an element that shares its tree position without occurrences (same local identities all the way to the
-// root) with another element of its capture could be told from it only by its occurrence index or geometry,
+// root; for an anonymous element, the same subtree too) with another element of its capture could be told from it only by its occurrence index or geometry,
 // and duplicate occurrence is never identity evidence (T16 review fixes 2). Such an element is marked
 // occurrenceOnly and gets a new key on every capture, even when its group is unchanged, so its old refs are
 // stale. Everything else unmatched also gets a new key, minted deterministically from the session, the
@@ -102,13 +103,13 @@ func structure(els []distiller.Element) (pos, ident []string) {
 		parent int
 		local  string
 	}
+	locals := localIdentities(els)
 	seen := make(map[sibling]int)
 	pos = make([]string, len(els))
 	ident = make([]string, len(els))
 	for i := range els { // parents precede children (validated), so pos[p] and ident[p] are ready
 		e := &els[i]
-		rid, aid := usableIDs(e)
-		local := digest(string(e.Role), e.Identity.Class, rid, aid, textEvidence(e))
+		local := locals[i]
 		k := sibling{e.ParentIndex, local}
 		occ := strconv.Itoa(seen[k])
 		seen[k]++
@@ -157,6 +158,58 @@ func usableIDs(e *distiller.Element) (rid, aid string) {
 		return "", ""
 	}
 	return e.ResourceID, e.AccessibilityID
+}
+
+// anonymous reports whether an element carries no identity of its own: no usable ID, no name or text, and not
+// sensitive (a sensitive element's marker is identity enough and must not pull in its subtree).
+func anonymous(e *distiller.Element) bool {
+	rid, aid := usableIDs(e)
+	return rid == "" && aid == "" && !e.Sensitive && fullName(e) == "" && fullText(e) == ""
+}
+
+// localIdentities returns each element's local identity: role, class, IDs and text. An anonymous element with
+// children that shares its own identity with a sibling (list rows, cards labelled by a child) also takes its
+// subtree's identities and text, so rows that differ only in their children are told apart; rows with identical
+// subtrees still share it and stay one duplicate group. A unique anonymous wrapper keeps its own identity, so a
+// change inside it does not move the keys below it. Built bottom-up (children follow their parents), so it is
+// linear in the tree size.
+func localIdentities(els []distiller.Element) []string {
+	own := make([]string, len(els))
+	children := make([][]int, len(els))
+	for i := range els {
+		e := &els[i]
+		rid, aid := usableIDs(e)
+		own[i] = digest(string(e.Role), e.Identity.Class, rid, aid, textEvidence(e))
+		if p := e.ParentIndex; p >= 0 {
+			children[p] = append(children[p], i)
+		}
+	}
+	sub := make([]string, len(els))
+	for i := len(els) - 1; i >= 0; i-- {
+		fields := make([]string, 0, 2+len(children[i]))
+		fields = append(fields, "sub", own[i])
+		for _, c := range children[i] {
+			fields = append(fields, sub[c])
+		}
+		sub[i] = digest(fields...)
+	}
+	type sib struct {
+		parent int
+		own    string
+	}
+	shared := make(map[sib]int, len(els))
+	for i := range els {
+		shared[sib{els[i].ParentIndex, own[i]}]++
+	}
+	local := make([]string, len(els))
+	for i := range els {
+		if anonymous(&els[i]) && len(children[i]) > 0 && shared[sib{els[i].ParentIndex, own[i]}] > 1 {
+			local[i] = digest("anon", sub[i])
+		} else {
+			local[i] = own[i]
+		}
+	}
+	return local
 }
 
 // assignKeys returns one key per element of cur, and whether each key is occurrenceOnly: the element is in

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
@@ -188,31 +189,33 @@ func TestSessionInvalidatesAfterFailedExecute(t *testing.T) {
 }
 
 func TestSessionIdleExpiryAndRenewal(t *testing.T) {
-	d := newFakeDriver(sampleObs(rawButton("com.example:id/go", "Go", "h1", driver.Bounds{10, 10, 210, 90})))
-	s := New("sess_idle", d, redact.Policy{}, 80*time.Millisecond)
+	synctest.Test(t, func(t *testing.T) {
+		// Fake time: the 80 ms idle timer and the sleeps below run on the bubble's clock, so load cannot reorder them.
+		d := newFakeDriver(sampleObs(rawButton("com.example:id/go", "Go", "h1", driver.Bounds{10, 10, 210, 90})))
+		s := New("sess_idle", d, redact.Policy{}, 80*time.Millisecond)
 
-	// Renew halfway through.
-	time.Sleep(45 * time.Millisecond)
-	if _, err := s.Observe(context.Background()); err != nil {
-		t.Fatalf("observe to renew idle timer: %v", err)
-	}
-	time.Sleep(45 * time.Millisecond)
-	if s.Closed() {
-		t.Fatalf("session closed too early despite renewal")
-	}
+		// Renew halfway through.
+		time.Sleep(45 * time.Millisecond)
+		if _, err := s.Observe(context.Background()); err != nil {
+			t.Fatalf("observe to renew idle timer: %v", err)
+		}
+		time.Sleep(45 * time.Millisecond)
+		synctest.Wait()
+		if s.Closed() {
+			t.Fatalf("session closed too early despite renewal")
+		}
 
-	// Now let it expire.
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for !s.Closed() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !s.Closed() {
-		t.Fatalf("session did not close after idle timeout")
-	}
-	if d.closeCount() != 1 {
-		t.Fatalf("driver Close count = %d, want 1", d.closeCount())
-	}
-	if _, err := s.Observe(context.Background()); errcode.CodeOf(err) != errcode.SessionNotFound {
-		t.Fatalf("observe after close: got %v, want SESSION_NOT_FOUND", err)
-	}
+		// Now let it expire: 80 ms after the renewal (45 ms of it already passed).
+		time.Sleep(40 * time.Millisecond)
+		synctest.Wait()
+		if !s.Closed() {
+			t.Fatalf("session did not close after idle timeout")
+		}
+		if d.closeCount() != 1 {
+			t.Fatalf("driver Close count = %d, want 1", d.closeCount())
+		}
+		if _, err := s.Observe(context.Background()); errcode.CodeOf(err) != errcode.SessionNotFound {
+			t.Fatalf("observe after close: got %v, want SESSION_NOT_FOUND", err)
+		}
+	})
 }

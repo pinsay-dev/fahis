@@ -77,9 +77,10 @@ func newIOSParityEnv(t *testing.T) *iosParityEnv {
 	nativeApp := filepath.Join(nativeDir, "build", "DemoNativeIOS.app")
 	iosBuildIfMissing(ctx, t, nativeApp, root, "sh", filepath.Join(nativeDir, "build.sh"))
 	iosSimctl(ctx, t, "install", udid, nativeApp)
-	// The demo asks for no photos permission itself: put the permission back to "not asked" afterwards.
+	// The demo asks for no photos permission itself: put photos and camera back to "not asked" afterwards.
 	t.Cleanup(func() {
 		_ = iosSimctlQuiet("privacy", udid, "reset", "photos", iosNativeBundle)
+		_ = iosSimctlQuiet("privacy", udid, "reset", "camera", iosNativeBundle)
 		_ = iosSimctlQuiet("terminate", udid, iosNativeBundle)
 	})
 
@@ -264,4 +265,7 @@ func TestParityIOS(t *testing.T) {
 			t.Fatalf("want UNSUPPORTED_CAPABILITY at clear-state, got\n%s", iosDump(s))
 		}
 	})
+	t.Run("picker", func(t *testing.T) { iosMustPass(t, e.run(ctx, t, "picker.fahis.yaml")) })
+	t.Run("deep", func(t *testing.T) { iosMustPass(t, e.run(ctx, t, "deep.fahis.yaml")) })
+	t.Run("permissions", func(t *testing.T) { iosMustPass(t, e.run(ctx, t, "permissions.fahis.yaml")) })
 }

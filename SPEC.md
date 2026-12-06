@@ -498,6 +498,7 @@ Target fields:
 |---|---|
 | `platform` | Required platform enum |
 | `device` | Exact device ID or virtual-device name |
+| `avd` | AVD name (letters, digits, `.`, `_`, `-`) instead of `device`; one of `device` or `avd`, not both. Android only. Resolved to the running emulator's serial at each session and run start, so a restarted emulator with a new serial still works. Not with a `worker` (`INVALID_INPUT`). No running emulator: `PREREQUISITE_MISSING`, with the `fahis device start NAME` command |
 | `app` | Allowed application ID |
 | `worker` | Optional named remote worker |
 | `start` | Optional boolean, default false; start named virtual device if absent |
@@ -538,21 +539,23 @@ Durations use Go syntax. API/YAML durations use integer milliseconds.
 
 | Command | Command-specific flags |
 |---|---|
-| `fahis init [DIR]` | `--platform VALUE` repeatable, default Android; `--agents claude,cursor,copilot`, default all; `--force` |
+| `fahis init [DIR]` | `--platform VALUE` repeatable, default Android; `--agents claude,cursor,copilot`, default all; `--force`. Also writes the `fahis-*` skills (`.claude/skills/fahis-*/SKILL.md`) and the `fahis` MCP entry in `.mcp.json`, `.cursor/mcp.json` and `.vscode/mcp.json` (only that entry; kept unless `--force`) |
+| `fahis target add NAME (--apk FILE \| --app ID) [--platform P] (--device SERIAL \| --avd NAME)` | `--apk FILE` (package becomes the app ID) or `--app ID`; `--platform` default `android`; `--device SERIAL` or `--avd NAME`; `--force` (replace a target of the same name). Adds the target and its app to `allowedApps`; changes nothing else |
+| `fahis docs [TOPIC] [--lang ar\|en]` | Prints the embedded docs and agent skills; no topic lists the topics. Built into the binary; no network |
 | `fahis doctor` | `--platform VALUE` repeatable; `--device ID`; `--fix`; `--yes`; `--accept-license ID=SHA256` repeatable; `--sdk-root PATH`; `--image PACKAGE`; `--avd NAME`, default `fahis-api-35`; `--offline` |
 | `fahis devices` | `--platform VALUE` repeatable; `--worker NAME`; `--all` |
 | `fahis device start NAME` | `--platform android\|android-tv\|ios\|tvos` required; `--headed`; `--timeout 120s`; `--worker NAME` |
-| `fahis device stop ID` | `--worker NAME`; `--force` |
+| `fahis device stop ID` | `--platform android\|android-tv\|ios\|tvos`; `--worker NAME`; `--force` |
 | `fahis app install PATH` | `--target NAME` required; `--replace` |
 | `fahis app launch APP_ID` | `--target NAME` required |
 | `fahis app stop APP_ID` | `--target NAME` required |
 | `fahis mcp` | `--transport stdio\|http`, default stdio; `--listen 127.0.0.1:7331`; `--token-file PATH`; `--tls-cert PATH`; `--tls-key PATH`; `--allowed-origin ORIGIN` repeatable; `--target NAME`; `--read-only` |
 | `fahis save SESSION_ID` | `--out PATH` required; `--name NAME`; `--format yaml\|typescript`, default YAML; `--overwrite` |
-| `fahis validate PATH...` | `--strict=true` |
-| `fahis run PATH...` | `--target NAME` repeatable; `--workers auto\|N`; `--headed`; `--timeout 2m`; `--retries 0`; `--report json,junit,html`, default `json,junit`; `--output .fahis/runs`; `--healing off\|propose`, default propose; `--record-baselines`; `--allow-optional`; `--fail-fast`; `--tag TAG` repeatable |
+| `fahis validate PATH...` | `--strict=true`; `--promote` (changes `status: draft` to `status: validated` in each draft file with no finding; nothing else in the file changes) |
+| `fahis run PATH...` | `--target NAME` repeatable; `--workers auto\|N`; `--headed`; `--timeout 2m`; `--retries 0`; `--report json,junit,html,md`, default `json,junit,html` (prints `report: <path>` for the HTML page; `md` also writes `report.md` and prints `summary: <path>`); `--output .fahis/runs`; `--healing off\|propose`, default propose; `--record-baselines`; `--allow-optional`; `--fail-fast`; `--tag TAG` repeatable |
 | `fahis heal propose RUN_ID` | `--out PATH` required |
 | `fahis heal apply PATCH` | `--check` |
-| `fahis report RUN_ID` | `--format html\|json\|junit`, default HTML; `--out PATH` required; `--open` |
+| `fahis report RUN_ID` | `--format html\|md\|json\|junit`, default HTML; `--out PATH` required; `--open` |
 | `fahis worker serve` | `--listen 127.0.0.1:7443`; `--tls-cert PATH`; `--tls-key PATH`; `--client-ca PATH`; `--policy PATH` required; `--max-sessions N`, default 1 |
 | `fahis worker check NAME` | `--timeout 10s` |
 | `fahis cache list` | None |
@@ -571,7 +574,7 @@ Rules:
 - Repeated `--tag` means logical OR.
 - `--fail-fast` stops new admission; active tests finish cleanup.
 - `--allow-optional` permits unsupported optional steps to skip. Without it, unsupported optional steps fail preflight.
-- `init --force` replaces generated Fahis files and marked sections only. It never overwrites unrelated agent instructions.
+- `init --force` replaces generated Fahis files, the `fahis-*` skills, the `fahis` MCP entry and marked sections only. Without `--force` an existing `fahis` MCP entry is kept. It never overwrites unrelated agent instructions or other MCP entries.
 - `save` reads a persisted redacted journal.
 - `validate --strict=false` permits drafts but still checks syntax and semantics.
 - `run` accepts only statically validated YAML. It does not execute TypeScript files.
@@ -856,7 +859,7 @@ All mutation app IDs must be allowed by policy.
 New actions and capabilities:
 
 - `open_link` needs `deep_link`; `press_key` needs `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
-- `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow` or `deny`. Android: `pm grant` / `pm revoke` of the mapped runtime permissions (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy` (notifications unsupported).
+- `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow`, `deny` or `unset` (back to never asked, so the app can ask again). Android: `pm grant` / `pm revoke` of the mapped runtime permissions, and for `unset` `pm revoke` then `pm clear-permission-flags <pkg> <perm> user-set user-fixed` (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy grant|revoke|reset` (notifications unsupported).
 - `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
 - `launch` `arguments`: 1 to 32 entries; key `[A-Za-z_][A-Za-z0-9_.]*` (at most 128 bytes); value a string (UTF-8, at most 4096 bytes, no control characters), an integer (int64), a boolean, or a secret (`{secretEnv}` in an action, `{secret: name}` in a test file; needs `allowedSecretEnv`). Android: intent extras (`--es`, `--ei` within int32 else `--el`, `--ez`) on the launcher activity started with `am start -W -S` (a running app is stopped first). Apple simulators: `simctl launch --terminate-running-process` with `-key value` arguments. No activity name; not available in `setup`. Values are never logged or recorded. The schemas cannot express the 4096-**byte** limit (their `maxLength` counts characters) or, for JSON, the 64-bit integer range and the integer spelling (no fraction or exponent): those are checked at run time.
 - `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
@@ -1033,10 +1036,10 @@ The generated JSON files are committed and checked against this contract. Runtim
         "permissions":{
           "type":"object","additionalProperties":false,"minProperties":1,
           "properties":{
-            "location":{"enum":["allow","deny"]},"camera":{"enum":["allow","deny"]},
-            "microphone":{"enum":["allow","deny"]},"photos":{"enum":["allow","deny"]},
-            "notifications":{"enum":["allow","deny"]},"contacts":{"enum":["allow","deny"]},
-            "calendar":{"enum":["allow","deny"]}
+            "location":{"enum":["allow","deny","unset"]},"camera":{"enum":["allow","deny","unset"]},
+            "microphone":{"enum":["allow","deny","unset"]},"photos":{"enum":["allow","deny","unset"]},
+            "notifications":{"enum":["allow","deny","unset"]},"contacts":{"enum":["allow","deny","unset"]},
+            "calendar":{"enum":["allow","deny","unset"]}
           }
         },
         "clearState":{"type":"boolean"},
@@ -1290,7 +1293,8 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
         "requestId":{"$ref":"#/$defs/Id"},
         "target":{"type":"string","minLength":1},
         "headed":{"type":"boolean","default":false},
-        "launch":{"type":"boolean","default":true}
+        "launch":{"type":"boolean","default":true},
+        "locale":{"type":"string","pattern":"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$","description":"App language for this test (BCP-47, e.g. ar, ar-SA, en). Set after clear_data and before launch. Android 13+ and iOS."}
       }
     },
     "output":{
@@ -1481,11 +1485,36 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
         "warnings":{"type":"array","items":{"type":"string"}}
       }
     }
+  },
+  {
+    "name":"get_docs",
+    "input":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topic":{"type":"string","minLength":1},
+        "lang":{"enum":["en","ar"],"default":"en"}
+      }
+    },
+    "output":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "topics":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["name","kind","title"],
+          "properties":{"name":{"type":"string"},"kind":{"enum":["doc","skill"]},"title":{"type":"string"}}
+        }},
+        "topic":{"type":"string"},
+        "lang":{"enum":["en","ar"]},
+        "text":{"type":"string"}
+      }
+    }
   }
 ]
 ```
 
 `get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
+
+`get_docs` returns Fahis's own docs and agent skills (no session needed): without `topic` the list of topics, with `topic` its markdown without front matter.
 
 ### 10.4 Batch and request semantics
 
@@ -1621,6 +1650,7 @@ Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as te
 
 - `reset`: `none` or `clear_data`, default none.
 - `launch`: boolean, default true.
+- `locale`: BCP-47 string (`ar`, `ar-SA`), android and ios only. Set after `clear_data` and before launch (Android 13+: `cmd locale set-app-locales`; iOS: `-AppleLanguages` and `-AppleLocale` launch arguments).
 
 `clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
 

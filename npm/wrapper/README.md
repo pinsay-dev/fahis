@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-white.png">
+    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup.png" alt="Fahis (فاحِص)" width="360">
+  </picture>
+</p>
+
 # @pinsay/fahis
 
 ## العربية
@@ -17,6 +24,13 @@ npx @pinsay/fahis init
 إذا ظهرت رسالة أن حزمة المنصة غير مثبتة، فأعد التثبيت دون `--omit=optional` أو `--no-optional`،
 مثلا `npm install --include=optional`، وتأكد أن إصدار حزمة المنصة يطابق إصدار `@pinsay/fahis`.
 
+## الاستخدام مع وكيل ذكاء اصطناعي
+
+1. ثبّت: `npm install --save-dev @pinsay/fahis` (أو `npm i -g @pinsay/fahis`).
+2. شغّل `npx fahis init`: يكتب التكوين والمهارات وتعليمات الوكيل ويربط خادم MCP.
+3. وافق على خادم MCP المسمّى `fahis` حين يطلب وكيلك ذلك.
+4. اطلب من وكيلك أن يستكشف تطبيقك ويكتب الاختبارات ويشغّلها. المرجع كاملاً بالأمر `npx fahis docs` (و`npx fahis docs yaml-tests` لصيغة الاختبار).
+
 ## English
 
 Fahis: an Arabic-first, agent-native CLI for mobile and TV UI testing.
@@ -33,3 +47,10 @@ package. Fahis never downloads a binary at install time or run time; there is no
 
 If you see "the platform package ... is not installed", reinstall without `--omit=optional` or `--no-optional`
 (for example `npm install --include=optional`) and make sure the platform package version matches `@pinsay/fahis`.
+
+## Use it with an AI agent
+
+1. Install: `npm install --save-dev @pinsay/fahis` (or `npm i -g @pinsay/fahis`).
+2. Run `npx fahis init`: it writes the config, the skills and the agent instructions, and connects the MCP server.
+3. Approve the `fahis` MCP server when your agent asks.
+4. Ask your agent to explore your app, write the tests and run them. The full reference is `npx fahis docs` (`npx fahis docs yaml-tests` for the test format).

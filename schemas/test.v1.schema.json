@@ -131,6 +131,11 @@
         },
         "launch": {
           "type": "boolean"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+          "description": "App language for this test (BCP-47, e.g. ar, ar-SA, en). Set after clear_data and before launch. Android 13+ and iOS."
         }
       }
     },
@@ -1324,43 +1329,50 @@
                 "location": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "camera": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "microphone": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "photos": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "notifications": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "contacts": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 },
                 "calendar": {
                   "enum": [
                     "allow",
-                    "deny"
+                    "deny",
+                    "unset"
                   ]
                 }
               }

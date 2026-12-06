@@ -1178,8 +1178,9 @@ func androidPermissions(name string, sdk int) []string {
 	return nil
 }
 
-// applyPermissions runs "pm grant|revoke" for each permission in sorted name order. A permission the app does not
-// declare (or the device does not know) is a warning, not an error.
+// applyPermissions runs "pm grant|revoke" for each permission in sorted name order; unset revokes and clears the
+// user-set and user-fixed flags, so the app may ask again. A permission the app does not declare (or the device does
+// not know) is a warning, not an error.
 func (d *Driver) applyPermissions(ctx context.Context, pkg string, perms map[string]string) ([]string, error) {
 	sdk, err := d.sdkInt(ctx)
 	if err != nil {
@@ -1197,17 +1198,23 @@ func (d *Driver) applyPermissions(ctx context.Context, pkg string, perms map[str
 			verb = "grant"
 		}
 		for _, perm := range androidPermissions(name, sdk) {
-			out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, "pm", verb, pkg, perm)
-			text := string(out)
-			if err != nil {
-				text += " " + err.Error()
+			cmds := [][]string{{"pm", verb, pkg, perm}}
+			if perms[name] == "unset" {
+				cmds = append(cmds, []string{"pm", "clear-permission-flags", pkg, perm, "user-set", "user-fixed"})
 			}
-			if strings.Contains(text, "has not requested permission") || strings.Contains(text, "Unknown permission") {
-				warnings = append(warnings, fmt.Sprintf("permission %s: %s is not declared by %s; skipped", name, perm, pkg))
-				continue
-			}
-			if err != nil {
-				return warnings, err
+			for _, c := range cmds {
+				out, err := d.cfg.ADB.Shell(ctx, d.cfg.Serial, c...)
+				text := string(out)
+				if err != nil {
+					text += " " + err.Error()
+				}
+				if strings.Contains(text, "has not requested permission") || strings.Contains(text, "Unknown permission") {
+					warnings = append(warnings, fmt.Sprintf("permission %s: %s is not declared by %s; skipped", name, perm, pkg))
+					break
+				}
+				if err != nil {
+					return warnings, err
+				}
 			}
 		}
 	}

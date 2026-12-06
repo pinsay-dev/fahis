@@ -463,3 +463,20 @@ func TestTimeout(t *testing.T) {
 	defer cancel()
 	wantCode(t, c.Click(ctx, "e1"), errcode.ActionTimeout)
 }
+
+func TestSetSnapshotMaxDepth(t *testing.T) {
+	f := newFakeWDA(t)
+	c := f.session()
+	before := len(f.requests())
+	if err := c.SetSnapshotMaxDepth(t.Context(), 62); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(f.requests()); got != before+1 {
+		t.Fatalf("requests = %d, want %d", got, before+1)
+	}
+	checkReq(t, f.last(), "POST", "/session/"+fakeSession+"/appium/settings", "", `{"settings":{"snapshotMaxDepth":62}}`)
+	wantCode(t, c.SetSnapshotMaxDepth(t.Context(), 0), errcode.InvalidInput)
+	if got := len(f.requests()); got != before+1 {
+		t.Fatalf("n=0 sent a request: %d requests", got)
+	}
+}

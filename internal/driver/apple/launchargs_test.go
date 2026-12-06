@@ -105,3 +105,23 @@ func TestDriverLaunchWithSecretArgumentFailure(t *testing.T) {
 		t.Fatalf("error %q holds the argument value", err)
 	}
 }
+
+func TestSimctlLaunchCarriesLocaleBeforeArguments(t *testing.T) {
+	const bundle = "dev.pinsay.fahis.demo"
+	a, r := newApps("x.y")
+	a.Locale = "ar-SA"
+	if err := a.Launch(t.Context(), bundle); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.LaunchWithArguments(t.Context(), bundle, []string{"-a", "1"}); err != nil {
+		t.Fatal(err)
+	}
+	c := r.got()
+	const loc = "-AppleLanguages (ar-SA) -AppleLocale ar_SA"
+	if got, want := strings.Join(c[0].Args, " "), "simctl launch --terminate-running-process "+testUDID+" "+bundle+" "+loc; got != want {
+		t.Fatalf("launch: %q, want %q", got, want)
+	}
+	if got, want := strings.Join(c[1].Args, " "), "simctl launch --terminate-running-process "+testUDID+" "+bundle+" "+loc+" -a 1"; got != want {
+		t.Fatalf("with args: %q, want %q", got, want)
+	}
+}

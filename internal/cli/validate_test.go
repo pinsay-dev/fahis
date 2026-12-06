@@ -143,3 +143,43 @@ func TestValidateFlowsUseProjectRoot(t *testing.T) {
 		t.Fatalf("outside the project: exit %d\n%s%s", code, stdout.String(), stderr.String())
 	}
 }
+
+func TestValidatePromote(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	clean := cliHeader + "status: draft   # keep me\n" + cliAssert
+	validated := cliHeader + "status: validated\n" + cliAssert
+	warned := cliHeader + "status: draft\n" + cliTap
+	nokey := cliHeader + "  # status: draft\n" + cliAssert
+	a := writeCLIFile(t, dir, "a.fahis.yaml", clean)
+	b := writeCLIFile(t, dir, "b.fahis.yaml", validated)
+	c := writeCLIFile(t, dir, "c.fahis.yaml", warned)
+
+	var stdout, stderr bytes.Buffer
+	code := Execute(context.Background(), []string{"validate", "--promote", a, b, c, "--lang", "en"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit=%d out=%s err=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "promoted: "+a) || strings.Contains(stdout.String(), "promoted: "+b) || strings.Contains(stdout.String(), "promoted: "+c) {
+		t.Fatalf("unexpected output: %s", stdout.String())
+	}
+	got, _ := os.ReadFile(a)
+	if want := strings.Replace(clean, "status: draft   # keep me", "status: validated   # keep me", 1); string(got) != want {
+		t.Fatalf("promoted file differs by more than the status line:\n%s", got)
+	}
+	if got, _ := os.ReadFile(b); string(got) != validated {
+		t.Fatal("validated file was changed")
+	}
+	if got, _ := os.ReadFile(c); string(got) != warned {
+		t.Fatal("draft with a warning was promoted")
+	}
+
+	// No top-level status line to rewrite: reported, file untouched.
+	d := writeCLIFile(t, dir, "d.fahis.yaml", nokey)
+	stdout.Reset()
+	Execute(context.Background(), []string{"validate", "--promote", d, "--lang", "en"}, &stdout, &stderr)
+	if got, _ := os.ReadFile(d); string(got) != nokey {
+		t.Fatal("file without a status line was changed")
+	}
+	_ = stdout
+}

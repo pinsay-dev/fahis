@@ -172,3 +172,7 @@ Long strings are cut to 120 characters around the first difference. The same `ex
 ## The `digits` Predicate
 
 `kind: digits` checks that the app shows no digit of the other numeral system, which is how an Arabic app verifies its Arabic-Indic digits. It looks at every non-sensitive text and name in scope, only for elements of an allowed app, so the status bar, the clock and the battery are never counted. See [Waits and Assertions](waits-assertions.md#digits) for its fields and an example.
+
+## RTL and Truncation on Native Android and iOS
+
+`layout_direction` and `no_overflow` are unsupported on native Android and iOS (`UNSUPPORTED_CAPABILITY`). Check right-to-left layout with the geometry predicates `relation` (`right_of`, `left_of`) and `within_bounds`, and truncation by asserting the expected text with `kind: text`, `expected` and `match: exact`, with the failure screenshot to look at. A full example is in [RTL and Screen Geometry](rtl-geometry.md#5-checking-rtl-and-truncation-on-native-android-and-ios).

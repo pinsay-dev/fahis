@@ -172,3 +172,7 @@ first difference at character 11: expected U+0020 SPACE, observed end of text
 ## الشرط `digits`
 
 يتحقق `kind: digits` من أن التطبيق لا يعرض رقماً من نظام الأرقام الآخر، وهكذا يتحقق التطبيق العربي من أرقامه العربية الهندية. وهو يفحص كل نص واسم غير حساس في النطاق، لعناصر التطبيقات المسموح بها فقط، فلا تُحتسب أبداً شريط الحالة ولا الساعة ولا البطارية. انظر [الانتظار والتحقق](waits-assertions.md#digits) لحقوله ومثاله.
+
+## RTL والقصّ على Android وiOS الأصليين
+
+لا يُدعم `layout_direction` و`no_overflow` على Android وiOS الأصليين (`UNSUPPORTED_CAPABILITY`). افحص التخطيط من اليمين إلى اليسار بالشروط الهندسية `relation` (`right_of` و`left_of`) و`within_bounds`، وافحص القصّ بتأكيد النص المتوقع بـ `kind: text` و`expected` و`match: exact` مع لقطة الفشل لتنظر فيها. مثال كامل في [الاتجاه من اليمين إلى اليسار والهندسة](rtl-geometry.md).

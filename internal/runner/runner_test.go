@@ -9,9 +9,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/orchestrator"
@@ -576,26 +578,40 @@ func TestFailFastStopsAdmission(t *testing.T) {
 }
 
 func TestActionabilityWaitsForStableBounds(t *testing.T) {
-	// The button moves for its first two observations (a screen transition), then stays.
-	scene := func(n int) []node {
-		b := goNode.bounds
-		if n < 3 {
-			b[1] += n * 40
-			b[3] += n * 40
+	synctest.Test(t, func(t *testing.T) {
+		// Fake time: the 300 ms actionability window and the 50 ms stability gap run on the bubble's clock, which
+		// advances only when every goroutine waits, so CPU load cannot use up the window.
+		// The button moves for its first two observations (a screen transition), then stays.
+		scene := func(n int) []node {
+			b := goNode.bounds
+			if n < 3 {
+				b[1] += n * 40
+				b[3] += n * 40
+			}
+			return []node{titleNode, {id: "go", text: "Go", bounds: b}}
 		}
-		return []node{titleNode, {id: "go", text: "Go", bounds: b}}
-	}
-	op := newOpener(scene)
-	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", tapGo+assertTitle))
-	if tr.Result != Passed {
-		t.Fatalf("result=%s %+v", tr.Result, tr.Attempts)
-	}
-	if n := op.driverAt(0).executeCount(); n != 1 {
-		t.Fatalf("Execute count = %d, want 1", n)
-	}
-	if op.driverAt(0).observes < 4 {
-		t.Fatalf("the runner dispatched after %d observations; it must see equal bounds twice", op.driverAt(0).observes)
-	}
+		var atDispatch int
+		op := &fakeOpener{newDrv: func(int) *fakeDriver {
+			d := &fakeDriver{scene: scene}
+			d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+				d.mu.Lock()
+				atDispatch = d.observes
+				d.mu.Unlock()
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC()}, nil
+			}
+			return d
+		}}
+		tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", tapGo+assertTitle))
+		if tr.Result != Passed {
+			t.Fatalf("result=%s %+v", tr.Result, tr.Attempts)
+		}
+		if n := op.driverAt(0).executeCount(); n != 1 {
+			t.Fatalf("Execute count = %d, want 1", n)
+		}
+		if atDispatch < 4 {
+			t.Fatalf("the runner dispatched at observation %d; it must see equal bounds twice (want at least 4)", atDispatch)
+		}
+	})
 }
 
 func TestActionabilityTimesOutWhileMoving(t *testing.T) {
@@ -1066,5 +1082,59 @@ func TestFailedTextAssertionPrintsDetail(t *testing.T) {
 	sr := stepByID(lastAttempt(tr), "check")
 	if tr.Result != Failed || sr == nil || !strings.Contains(sr.Message, "first difference at character") {
 		t.Fatalf("result=%s step=%+v", tr.Result, sr)
+	}
+}
+
+func TestLocaleSetupOrder(t *testing.T) {
+	op := newOpener(staticScene(titleNode))
+	op.clearData, op.locale = true, true
+	p := writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  reset: clear_data\n  locale: ar\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s %+v", tr.Result, tr.Attempts)
+	}
+	if want := []string{"open", "clear", "locale:ar", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+	if op.opens[0].Launch {
+		t.Fatal("the app must not be launched before its locale is set")
+	}
+
+	op = newOpener(staticScene(titleNode))
+	op.locale = true
+	p = writeTest(t, t.TempDir(), "b.fahis.yaml", "setup:\n  locale: ar-SA\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s", tr.Result)
+	}
+	if want := []string{"open", "locale:ar-SA", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+}
+
+func TestNoLocaleIssuesNoLocaleCommand(t *testing.T) {
+	op := newOpener(staticScene(titleNode))
+	op.clearData, op.locale = true, true
+	p := writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  reset: clear_data\n", assertTitle)
+	if tr := runOne(t, testOptions(op), p); tr.Result != Passed {
+		t.Fatalf("result=%s", tr.Result)
+	}
+	if want := []string{"open", "clear", "launch"}; !slices.Equal(op.events, want) {
+		t.Fatalf("events = %v, want %v", op.events, want)
+	}
+}
+
+func TestLocaleUnsupportedIsInfrastructure(t *testing.T) {
+	op := newOpener(staticScene(titleNode)) // no SetLocale
+	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "setup:\n  locale: ar\n", assertTitle))
+	if tr.Result != InfrastructureError || lastAttempt(tr).ErrorCode != string(errcode.UnsupportedCapability) {
+		t.Fatalf("result=%s code=%s", tr.Result, lastAttempt(tr).ErrorCode)
+	}
+}
+
+func TestRequestForAVDTargetUsesAVDKey(t *testing.T) {
+	o := testOptions(nil)
+	o.Config.Targets = map[string]config.Target{"dev": {Platform: "android", AVD: "Pixel_8", App: testApp}}
+	req := o.requestFor(loadedTest{path: "a.fahis.yaml"}, "dev")
+	if req.Device != "avd:Pixel_8" {
+		t.Fatalf("Device = %q, want avd:Pixel_8", req.Device)
 	}
 }

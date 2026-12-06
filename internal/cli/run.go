@@ -15,6 +15,7 @@ import (
 	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/reporter"
 	"github.com/pinsay-dev/fahis/internal/runner"
@@ -45,8 +46,8 @@ func (a *app) newRunCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			changed := cmd.Flags().Changed
 			for _, r := range reports {
-				if r != "json" && r != "junit" && r != "html" {
-					return errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit or html)", r))
+				if r != "json" && r != "junit" && r != "html" && r != "md" {
+					return errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown report format %q (json, junit, html or md)", r))
 				}
 			}
 			if healing != "off" && healing != "propose" {
@@ -99,7 +100,7 @@ func (a *app) newRunCmd() *cobra.Command {
 					return err
 				}
 			} else {
-				a.printRun(rec, path)
+				a.printRun(rec, path, written...)
 			}
 			if res.ExitCode != errcode.ExitOK {
 				return exitOnlyError{code: res.ExitCode}
@@ -113,7 +114,7 @@ func (a *app) newRunCmd() *cobra.Command {
 	f.BoolVar(&headed, "headed", false, "Run virtual devices with a visible window")
 	f.DurationVar(&timeout, "timeout", 2*time.Minute, "Per-test deadline")
 	f.IntVar(&retries, "retries", 0, "Retry count on test failure")
-	f.StringSliceVar(&reports, "report", []string{"json", "junit"}, "Report formats: json, junit, html")
+	f.StringSliceVar(&reports, "report", []string{"json", "junit", "html"}, "Report formats: json, junit, html, md")
 	f.StringVar(&output, "output", ".fahis/runs", "Runs output directory")
 	f.StringVar(&healing, "healing", "propose", "Healing mode: off or propose")
 	f.BoolVar(&recordBaselines, "record-baselines", false, "Record candidate visual baselines")
@@ -150,7 +151,7 @@ func writeHealStates(runDir string, res *runner.RunResult) error {
 	return nil
 }
 
-func (a *app) printRun(rec *reporter.Record, path string) {
+func (a *app) printRun(rec *reporter.Record, path string, written ...string) {
 	counts := map[runner.Result]int{}
 	for _, t := range rec.Tests {
 		counts[t.Result]++
@@ -198,6 +199,14 @@ func (a *app) printRun(rec *reporter.Record, path string) {
 	_, _ = fmt.Fprintf(a.stdout, "%d tests: %d passed, %d failed, %d flaky, %d infrastructure_error, %d skipped (%s)\n",
 		len(rec.Tests), counts[runner.Passed], counts[runner.Failed], counts[runner.Flaky],
 		counts[runner.InfrastructureError], counts[runner.Skipped], path)
+	for _, w := range written {
+		switch filepath.Base(w) {
+		case reporter.HTMLFile:
+			_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "run.report.path", w))
+		case reporter.MDFile:
+			_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "run.report.summary", w))
+		}
+	}
 }
 
 // shutdownApple stops the WebDriverAgents this process kept between sessions. A failure is a warning on stderr

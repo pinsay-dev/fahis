@@ -22,3 +22,58 @@ title: الاتجاه من اليمين إلى اليسار والهندسة
 ## 4. الحدود ليست صحة الأحرف المرسومة
 
 تُظهر الحدود مكان رسم العنصر. ولا تُظهر أن نصه العربي مُشكَّل بشكل صحيح، ولا أن أحرفه في الترتيب الصحيح، ولا أن النص المختلط الاتجاه يُقرأ بشكل سليم. قد ينجح الاختبار بناءً على الحدود بينما تكون الأحرف المرسومة خاطئة. وهذا هو القرار D23. في فحوص النصوص، استخدم الملف المناسب من [ملفات المطابقة العربية](arabic-profiles.md)، وانظر [إدخال Unicode](unicode-input.md) لكتابة النص العربي على Android.
+
+## 5. فحص RTL والقصّ على Android وiOS الأصليين
+
+على Android وiOS الأصليين لا يُدعم الشرطان `layout_direction` و`no_overflow`: يعيدان `UNSUPPORTED_CAPABILITY` (انظر [الانتظار والتحقق](waits-assertions.md))، فيفشل فيهما أي اختبار يستخدمهما. فلا تضعهما في اختبار أصلي. افحص الأمور نفسها مما تُبلغ عنه الشاشة فعلاً:
+
+- **التخطيط من اليمين إلى اليسار:** قارن المواضع بالشرط الفيزيائي `relation`. في شاشة RTL يكون عنوان شريط الأدوات على يمين أيقونة التنقل (`right_of`)، وتكون الأيقونة البادئة على يمين نصها. وأضف `within_bounds` لإثبات أن التسمية تبقى داخل صفها أو بطاقتها.
+- **القصّ:** أكّد النص الكامل للتسمية بـ `text` و`expected` (فملف المطابقة `exact` يُظهر فروقاً يطويها الملف `ar`). والتسمية التي تعرض نصاً أقصر أو مختلفاً عن المتوقع تفشل، وتعرض رسالة الفشل النصين. والخطوة الفاشلة تحفظ أيضاً لقطة الفشل (`privacy.failureScreenshots` وقيمتها الافتراضية `masked`؛ انظر [الاختبارات السلبية](negative-tests.md))، فانظر فيها. ويقارن الفحص النص الذي تُبلغ عنه الشاشة: التسمية المرسومة بنقاط الحذف التي لا يزال نصها الكامل مُبلَّغاً عنه تنجح، ولهذا يهم `within_bounds` ولقطة الشاشة.
+
+```yaml fahis
+schemaVersion: 1
+name: Settings screen is laid out right to left
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+setup:
+  locale: ar
+steps:
+  - id: title-right-of-nav-icon
+    assert:
+      predicate:
+        kind: relation
+        selector:
+          accessibilityId: toolbar-title
+        other:
+          accessibilityId: toolbar-nav-icon
+        relation: right_of
+  - id: icon-right-of-text
+    assert:
+      predicate:
+        kind: relation
+        selector:
+          accessibilityId: row-icon
+        other:
+          accessibilityId: row-label
+        relation: right_of
+  - id: label-inside-row
+    assert:
+      predicate:
+        kind: within_bounds
+        selector:
+          accessibilityId: row-label
+        other:
+          accessibilityId: row
+  - id: label-not-truncated
+    assert:
+      predicate:
+        kind: text
+        selector:
+          accessibilityId: row-label
+        expected: "التحكم الأبوي في التطبيقات"
+        match: exact
+```
+
+استخدم معرّفات التطبيق نفسه. وإن لم يكن للعنصر معرّف ثابت فاختره بـ `role` مع `name` أو `text` ([اختبارات YAML](yaml-tests.md)).

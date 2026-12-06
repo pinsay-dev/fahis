@@ -13,6 +13,10 @@ Start every investigation with `fahis doctor --platform android` to inspect host
 2. If the prompt does not appear, run `adb kill-server && adb start-server` and reconnect.
 3. Confirm authorization with `adb devices` and `fahis devices --platform android`.
 
+## `device … is no longer connected`
+
+`device emulator-5554 is no longer connected (the emulator may have closed or crashed)` means the emulator or phone a session was using went away. Start it again (`fahis device start AVD --platform android`; for a phone, reconnect it), then start a new session or run again. An MCP session on that device is ended by Fahis; open a new one. A target with `avd` finds the restarted emulator even when its serial changed; a target with `device` must name the new serial.
+
 ## Emulator Hardware Acceleration Fails
 
 Fahis never silently disables hardware acceleration.
@@ -41,3 +45,7 @@ When running Fahis in a Linux container or Windows VM against an emulator on a m
 2. In the container or VM, verify `ADB_SERVER_SOCKET` is set (`tcp:host.docker.internal:5037` on Docker, or `tcp:<host-gateway-ip>:5037` in a VM).
 3. Check that host firewall rules allow TCP port `5037` from the container/VM virtual network.
 4. Confirm with `fahis devices --platform android`.
+
+## iOS: Few Elements or Only Containers (`sparse_tree`)
+
+Before this release, WebDriverAgent cut the tree at depth 50. React Native and Expo screens, and a photo picker over them, could show only a few containers. Update Fahis: it now sets the depth to 62. Anything deeper than 62 cannot be read by XCTest. Give the element an accessibility id higher in the app's view tree.

@@ -50,7 +50,7 @@ Android resource IDs (`dev.pinsay.fahis.demo.nativeapp:id/<name>`):
 | `error` | `MainActivity` | `TextView` | Empty until `login` is tapped with an empty user name |
 | `mixed` | `MainActivity` | `TextView` | Mixed Arabic/ASCII text (`رقم الطلب: ORD-2026-42`) |
 | `delay_start` | `MainActivity` | `Button` | Triggers the 2000 ms delayed label |
-| `delayed` | `MainActivity` | `TextView` | Shows "جاهز" / "Ready" 2000 ms after `delay_start` |
+| `delayed` | `MainActivity` | `TextView` | Shows "انتظار" / "Waiting" after `delay_start`, then "جاهز" / "Ready" 2000 ms later |
 | `launch_args` | `MainActivity` | `TextView` | The launch extras `fahis_text`, `fahis_count`, `fahis_big`, `fahis.flag`, `fahis_token` (shown only when launched with one of them; the token only as `set`/`none`) |
 | `open_list` | `MainActivity` | `Button` | Opens `ListActivity` |
 | `open_web` | `MainActivity` | `Button` | Opens `WebActivity` |

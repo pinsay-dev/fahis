@@ -37,7 +37,7 @@ type artifactData struct {
 // storeArtifact writes data under <artifactsDir>/sessions/<sessionId>/<artifactId>.png (0600, dirs 0700) and
 // registers it for the owning session.
 func (s *Server) storeArtifact(e *entry, data []byte) (artifactData, error) {
-	st, err := artifact.Put(s.cfg.Config.ArtifactsDir, "sessions/"+e.id, "png", "image/png", data)
+	st, err := artifact.Put(s.config().ArtifactsDir, "sessions/"+e.id, "png", "image/png", data)
 	if err != nil {
 		return artifactData{}, err
 	}

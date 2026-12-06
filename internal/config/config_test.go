@@ -413,7 +413,35 @@ func TestValidateRules(t *testing.T) {
 				t.Device = ""
 				c.Targets["dev"] = t
 			},
-			wantPath: "targets.dev.device",
+			wantPath: "targets.dev: set device or avd",
+		},
+		{
+			name: "target device and avd",
+			mutate: func(c *Config) {
+				t := c.Targets["dev"]
+				t.AVD = "Pixel_8"
+				c.Targets["dev"] = t
+			},
+			wantPath: "targets.dev: set device or avd, not both",
+		},
+		{
+			name: "target avd on ios",
+			mutate: func(c *Config) {
+				t := c.Targets["dev"]
+				t.Platform, t.Device, t.AVD = "ios", "", "Pixel_8"
+				c.Targets["dev"] = t
+			},
+			wantPath: "targets.dev.avd is for android targets",
+		},
+		{
+			name: "target avd with worker",
+			mutate: func(c *Config) {
+				c.Workers = map[string]Worker{"w": {URL: "https://w.example"}}
+				t := c.Targets["dev"]
+				t.Device, t.AVD, t.Worker = "", "Pixel_8", "w"
+				c.Targets["dev"] = t
+			},
+			wantPath: "targets.dev.avd: not supported with a worker",
 		},
 		{
 			name: "target app empty",
