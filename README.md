@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-white.png">
-    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup.png" alt="فاحِص (Fahis)" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold-white.png">
+    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold.png" alt="فاحِص (Fahis): اختبار تطبيقات الجوال والتلفاز، بالعربية" width="320">
   </picture>
 </p>
 
@@ -30,9 +30,9 @@
 ## خارطة الطريق
 
 - حزم Homebrew (المستودع) وScoop وWinget.
-- التأهيل على الأجهزة الفعلية (راجع مصفوفة الدعم).
+- الاختبار على الأجهزة الفعلية (راجع مصفوفة الدعم).
 
-راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لحالة التأهيل حسب المرحلة.
+راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لحالة الاختبار حسب المرحلة.
 
 ## التثبيت
 

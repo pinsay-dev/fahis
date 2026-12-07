@@ -9,6 +9,8 @@ This table reflects the qualification status of each platform and surface. Every
 file in [`qualification/`](../../qualification/README.md) that records the date, the commit, the command and the
 result lines. See [Release Policy](release-policy.md) for what "unqualified on hardware" means.
 
+"Qualified" means that a live test suite with documented criteria passed on the platform or surface named, and that an evidence file in `qualification/` records the run date, the commit, the command and the result lines. It does not mean the platform is suitable or competent in general.
+
 Levels:
 
 - `qualified (emulator/simulator)`: a live suite passed on an Android emulator or an Apple simulator.

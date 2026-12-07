@@ -62,7 +62,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	if missing := keyDiff(en, ar); missing != "" {
 		return nil, fmt.Errorf("benchsite: copy.en.json and copy.ar.json differ in keys: %s", missing)
 	}
-	logoW, logoH, err := logoSize(filepath.Join(repoRoot, "docs", "brand", "fahis-lockup.svg"))
+	logoW, logoH, err := logoSize(filepath.Join(repoRoot, "docs", "brand", "fahis-logo-gold-transparent.svg"))
 	if err != nil {
 		return nil, err
 	}

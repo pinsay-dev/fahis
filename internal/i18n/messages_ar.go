@@ -45,8 +45,8 @@ var ar = map[string]string{
 	"doctor.summary":               "%d ناجح، %d تحذير، %d فشل",
 
 	"doctor.host.os.summary":                 "نظام التشغيل: %s/%s",
-	"doctor.host.os.summary.warn":            "نظام التشغيل %s/%s غير مؤهل بالكامل.",
-	"doctor.host.os.fix":                     "استخدم نظام تشغيل مؤهلاً (macOS أو Linux أو Windows amd64).",
+	"doctor.host.os.summary.warn":            "نظام التشغيل %s/%s غير مُختبَر بالكامل.",
+	"doctor.host.os.fix":                     "استخدم نظام تشغيل مُختبَراً (macOS أو Linux أو Windows amd64).",
 	"doctor.host.gatekeeper.summary":         "Gatekeeper في macOS: الملف الثنائي fahis لا يحمل علامة الحجر الخاصة بالتنزيل.",
 	"doctor.host.gatekeeper.summary.warn":    "Gatekeeper في macOS: الملف الثنائي fahis يحمل علامة الحجر الخاصة بالتنزيل؛ وقد يحجبه macOS (\"Apple could not verify fahis\") لأن الملفات الثنائية لإصدارات fahis غير موثّقة (notarized).",
 	"doctor.host.gatekeeper.summary.unknown": "Gatekeeper في macOS: تعذّرت قراءة علامة الحجر للملف الثنائي fahis.",
