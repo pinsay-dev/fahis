@@ -66,6 +66,9 @@ type Attempt struct {
 	ErrorCode  string       `json:"errorCode,omitempty"`
 	Started    time.Time    `json:"started"`
 	DurationMs int64        `json:"durationMs"`
+	// Warnings are what the session noted while opening (target.Opened.Warnings), e.g. a replaced automation
+	// helper or an unavailable IME.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // TestResult is one test on one target.

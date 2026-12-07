@@ -167,6 +167,15 @@ func (a *app) printRun(rec *reporter.Record, path string, written ...string) {
 		if len(t.Attempts) == 0 {
 			continue
 		}
+		seen := map[string]bool{}
+		for _, at := range t.Attempts {
+			for _, w := range at.Warnings {
+				if !seen[w] {
+					seen[w] = true
+					_, _ = fmt.Fprintf(a.stdout, "  setup warning: %s\n", w)
+				}
+			}
+		}
 		last := t.Attempts[len(t.Attempts)-1]
 		showFailures := t.Result != runner.Passed && t.Result != runner.Skipped
 		for _, s := range last.Steps {

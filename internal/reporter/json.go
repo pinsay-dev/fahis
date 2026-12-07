@@ -92,6 +92,7 @@ type Attempt struct {
 	StartedAt  time.Time     `json:"startedAt"`
 	DurationMs int64         `json:"durationMs"`
 	Steps      []Step        `json:"steps"`
+	Warnings   []string      `json:"warnings,omitempty"`
 }
 
 // Step is one step of an attempt. Outcome is the dispatch certainty (confirmed, failed, unknown, not_started).
@@ -153,7 +154,7 @@ func BuildRecord(r *runner.RunResult) *Record {
 		}
 		for _, a := range t.Attempts {
 			ra := Attempt{Number: a.Number, Result: a.Result, ErrorCode: a.ErrorCode, StartedAt: a.Started.UTC(),
-				DurationMs: a.DurationMs, Steps: []Step{}}
+				DurationMs: a.DurationMs, Warnings: scrubAll(a.Warnings, scrub), Steps: []Step{}}
 			for _, s := range a.Steps {
 				check := s.Check
 				if check != nil {
