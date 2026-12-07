@@ -30,7 +30,7 @@ title: استكشاف الأخطاء وإصلاحها
 يثبّت فاحِص ملفات APK المقفلة لخادم `appium-uiautomator2-server` و`androidTest` على الجهاز المستهدف. إذا فشل التثبيت:
 
 - تحقق من المساحة التخزينية المتاحة على المحاكي أو الجهاز.
-- تأكد من عدم وجود حزمة UIA2 قديمة موقّعة بشهادة مختلفة؛ أزل تثبيت `io.appium.uiautomator2.server` و`io.appium.uiautomator2.server.test` ثم أعد المحاولة.
+- إذا كان على الجهاز إصدار آخر من المساعد (أحدث أو أقدم، أو موقّع بمفتاح آخر، كأن يتركه Appium) يستبدله فاحِص بنفسه: يزيل تثبيت `io.appium.uiautomator2.server` و`io.appium.uiautomator2.server.test`، ويثبّت الإصدار المثبَّت في القفل، ويطبع `fahis run` السطر `setup warning: replaced the automation helper …` (ويُكتب أيضاً في `run.json` ضمن `warnings` للمحاولة). لا تُزل الحزمتين يدوياً إلا إذا فشلت تلك الإزالة، ثم أعد المحاولة.
 - تحقق من مطابقة ملفات APK المخزّنة مؤقتاً في `$FAHIS_HOME/cache/uia2/` لملف `drivers.lock.json` (شغّل `fahis doctor --platform android`).
 
 ## قائمة التحرير على iOS لا تُفتح
