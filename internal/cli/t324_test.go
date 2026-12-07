@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,11 +31,13 @@ func TestPrintRunShowsStepWarnings(t *testing.T) {
 
 func TestPrintRunShowsSetupWarningsOnce(t *testing.T) {
 	const note = "replaced the automation helper io.appium.uiautomator2.server 10.7.6 (versionCode 285) with the pinned v10.6.6 (the installed one was another version or signer)"
+	const other = "unicode IME not available"
+	const stepWarn = "permission CAMERA is not requested by the app; skipped"
 	res := &runner.RunResult{RunID: "run_x", Tests: []runner.TestResult{{
 		Path: "a.fahis.yaml", Name: "a", Result: runner.Flaky,
 		Attempts: []runner.Attempt{
 			{Number: 1, Result: runner.Failed, Warnings: []string{note}, Steps: []runner.StepResult{{ID: "tap-1", Op: "tap", Status: runner.StepPassed}}},
-			{Number: 2, Result: runner.Passed, Warnings: []string{note}, Steps: []runner.StepResult{{ID: "tap-1", Op: "tap", Status: runner.StepPassed}}},
+			{Number: 2, Result: runner.Passed, Warnings: []string{note, other}, Steps: []runner.StepResult{{ID: "tap-1", Op: "tap", Status: runner.StepPassed, Warnings: []string{stepWarn}}}},
 		},
 	}}}
 	var out bytes.Buffer
@@ -42,5 +45,13 @@ func TestPrintRunShowsSetupWarningsOnce(t *testing.T) {
 	line := "  setup warning: " + note + "\n"
 	if n := strings.Count(out.String(), line); n != 1 {
 		t.Fatalf("setup warning printed %d times, want 1:\n%s", n, out.String())
+	}
+	if n := strings.Count(out.String(), "  setup warning: "+other+"\n"); n != 1 {
+		t.Fatalf("second attempt's warning printed %d times, want 1:\n%s", n, out.String())
+	}
+	lines := strings.Split(out.String(), "\n")
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "  setup warning: ") })
+	if i < 1 || lines[i-1] != "flaky                a.fahis.yaml" {
+		t.Fatalf("setup warning is not right under the test's result line:\n%s", out.String())
 	}
 }
