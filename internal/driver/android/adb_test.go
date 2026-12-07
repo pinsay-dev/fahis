@@ -428,3 +428,43 @@ func TestErrorsAndHelpers(t *testing.T) {
 		}
 	})
 }
+
+func TestADBUninstall(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		dev := newFakeDevice()
+		dev.installed["pkg.x"] = []byte("apk")
+		adb := NewADB("adb", dev)
+		if err := adb.Uninstall(ctx, "emulator-5556", "pkg.x"); err != nil {
+			t.Fatalf("Uninstall: %v", err)
+		}
+		want := []string{"-s", "emulator-5556", "uninstall", "pkg.x"}
+		if !reflect.DeepEqual(dev.snapshot()[0], want) {
+			t.Fatalf("uninstall argv = %q, want %q", dev.snapshot()[0], want)
+		}
+		if _, ok := dev.installed["pkg.x"]; ok {
+			t.Fatal("package still installed after uninstall")
+		}
+	})
+
+	t.Run("stdout failure", func(t *testing.T) {
+		dev := newFakeDevice()
+		dev.uninstallOut = "Failure [DELETE_FAILED_INTERNAL_ERROR]"
+		adb := NewADB("adb", dev)
+		if err := adb.Uninstall(ctx, "emulator-5556", "pkg.x"); errcode.CodeOf(err) != errcode.DriverError {
+			t.Fatalf("code = %v, want DRIVER_ERROR (err=%v)", errcode.CodeOf(err), err)
+		}
+	})
+
+	t.Run("empty package", func(t *testing.T) {
+		dev := newFakeDevice()
+		adb := NewADB("adb", dev)
+		if err := adb.Uninstall(ctx, "emulator-5556", "  "); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Fatalf("code = %v, want INVALID_INPUT (err=%v)", errcode.CodeOf(err), err)
+		}
+		if len(dev.snapshot()) != 0 {
+			t.Fatalf("adb ran for an empty package name: %v", dev.snapshot())
+		}
+	})
+}
