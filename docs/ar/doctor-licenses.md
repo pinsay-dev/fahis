@@ -19,7 +19,7 @@ title: doctor --fix وتراخيص SDK
 | الجهاز الافتراضي `fahis-api-35` | واجهة API 35، الوسم `google_apis`، الجهاز `fahis-phone`، ذاكرة 2048 م.ب، قسم بيانات 6144 م.ب، شاشة 1080x2400 بكثافة 420 dpi، بدون متجر Play. |
 | عند الطلب (`--image` و`--avd`): `system-images;android-34;android-tv;arm64-v8a` والجهاز `fahis-tv-34` | صورة Android TV وجهازها الافتراضي (API 34، الوسم `android-tv`، شاشة 1920x1080، لوحة اتجاهات). راجع [Android TV](android-tv.md). |
 
-المضيفات المدعومة: macOS وLinux وWindows، كل منها على arm64 أو amd64. أما المضيف أو الحزمة التي لا يؤهّلها قفل الإصدار (أي لا بصمة SHA-256 مقفلة لأرشيفها) فتُرفض بالرمز `PREREQUISITE_MISSING`.
+المضيفات المدعومة: macOS وLinux وWindows، كل منها على arm64 أو amd64. أما المضيف أو الحزمة التي لا يشملها قفل الإصدار (أي لا بصمة SHA-256 مقفلة لأرشيفها) فتُرفض بالرمز `PREREQUISITE_MISSING`.
 
 يحدد `--platform` ما يُصلَح. وبدونه يُشمل Android. وللمنصات الأخرى يطبع فاحِص `nothing automatic for <platform>`.
 

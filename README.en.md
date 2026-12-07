@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-wordmark-latin-white.png">
-    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-wordmark-latin.png" alt="Fahis (فاحِص)" width="280">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold-white.png">
+    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold.png" alt="فاحِص (Fahis): اختبار تطبيقات الجوال والتلفاز، بالعربية" width="320">
   </picture>
 </p>
 

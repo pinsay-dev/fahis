@@ -58,7 +58,7 @@
         "android": {
           "value": "yes",
           "text_en": "Qualified on emulator; physical devices not yet qualified",
-          "text_ar": "مؤهَّل على المحاكي؛ الأجهزة الفعلية غير مؤهَّلة بعد",
+          "text_ar": "مُختبَر على المحاكي؛ الأجهزة الفعلية غير مُختبَرة بعد",
           "source": "",
           "matrix": [
             [
@@ -79,7 +79,7 @@
         "ios": {
           "value": "yes",
           "text_en": "Qualified on simulator; physical iPhone not yet qualified",
-          "text_ar": "مؤهَّل على المحاكي؛ iPhone الفعلي غير مؤهَّل بعد",
+          "text_ar": "مُختبَر على المحاكي؛ iPhone الفعلي غير مُختبَر بعد",
           "source": "",
           "matrix": [
             [
