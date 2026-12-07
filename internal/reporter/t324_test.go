@@ -1,6 +1,8 @@
 package reporter
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,8 +84,27 @@ func TestBuildRecordKeepsAttemptWarningsScrubbed(t *testing.T) {
 	if strings.Contains(js, secret) {
 		t.Fatalf("run.json leaks the secret:\n%s", js)
 	}
-	if !strings.Contains(js, `"warnings": [`) || !strings.Contains(js, "replaced the automation helper x") || !strings.Contains(js, "saw [REDACTED]") {
-		t.Fatalf("attempt warnings missing:\n%s", js)
+	var doc struct {
+		Tests []struct {
+			Attempts []struct {
+				Warnings []string `json:"warnings"`
+				Steps    []struct {
+					Warnings []string `json:"warnings"`
+				} `json:"steps"`
+			} `json:"attempts"`
+		} `json:"tests"`
+	}
+	if err := json.Unmarshal([]byte(js), &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := doc.Tests[0].Attempts[0].Warnings
+	if want := []string{"replaced the automation helper x", "saw [REDACTED]"}; !slices.Equal(got, want) {
+		t.Fatalf("attempt warnings = %q, want %q", got, want)
+	}
+	for _, s := range doc.Tests[0].Attempts[0].Steps {
+		if len(s.Warnings) != 0 {
+			t.Fatalf("attempt warnings copied onto a step: %q", s.Warnings)
+		}
 	}
 }
 
