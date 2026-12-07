@@ -393,6 +393,45 @@ func TestEnsureInstalledUninstallFailureStopsBeforeInstall(t *testing.T) {
 	}
 }
 
+// An uninstall that runs into the deadline keeps ACTION_TIMEOUT (D4) and installs nothing.
+func TestEnsureInstalledUninstallTimeoutStaysActionTimeout(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	dev.uninstallErr = context.DeadlineExceeded
+	srv := newInstallServer(t, dev)
+	_, err := srv.EnsureInstalled(context.Background())
+	if errcode.CodeOf(err) != errcode.ActionTimeout {
+		t.Fatalf("code = %v, want ACTION_TIMEOUT (err=%v)", errcode.CodeOf(err), err)
+	}
+	if len(dev.installs) != 0 {
+		t.Fatalf("install calls = %d, want 0: %v", len(dev.installs), dev.installs)
+	}
+}
+
+// An uninstall that exits non-zero (the package vanished, or a system copy) is DRIVER_ERROR naming the package
+// and the system-image hint, and installs nothing.
+func TestEnsureInstalledUninstallNonZeroExitStopsBeforeInstall(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	dev.dumpsys[UIA2ServerPackage] = newerServerDumpsys
+	dev.uninstallErr = errors.New("exit status 1")
+	srv := newInstallServer(t, dev)
+	_, err := srv.EnsureInstalled(context.Background())
+	if errcode.CodeOf(err) != errcode.DriverError {
+		t.Fatalf("code = %v, want DRIVER_ERROR (err=%v)", errcode.CodeOf(err), err)
+	}
+	for _, want := range []string{"io.appium.uiautomator2.server 10.7.6 (versionCode 285)", "system image"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %v, want it to contain %q", err, want)
+		}
+	}
+	if len(dev.installs) != 0 {
+		t.Fatalf("install calls = %d, want 0: %v", len(dev.installs), dev.installs)
+	}
+}
+
 // The locked APKs are downloaded and verified before anything on the device changes.
 func TestEnsureInstalledDownloadFailureLeavesDevice(t *testing.T) {
 	dev := newFakeDevice()

@@ -137,7 +137,7 @@ func (s *UIA2Server) EnsureInstalled(ctx context.Context) (notes []string, err e
 		}
 		version := s.installedVersion(ctx, c.pkg)
 		if err := s.ADB.Uninstall(ctx, s.Serial, c.pkg); err != nil {
-			return notes, errcode.Wrap(errcode.CodeOf(err), fmt.Sprintf("remove the installed automation helper %s %s to install the pinned %s", c.pkg, version, c.comp.Version), err)
+			return notes, errcode.Wrap(errcode.CodeOf(err), fmt.Sprintf("remove the installed automation helper %s %s to install the pinned %s (a helper that is part of the device's system image cannot be removed: use another device or system image)", c.pkg, version, c.comp.Version), err)
 		}
 		notes = append(notes, fmt.Sprintf("replaced the automation helper %s %s with the pinned %s (the installed one was another version or signer)", c.pkg, version, c.comp.Version))
 	}
