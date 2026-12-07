@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: a session no longer fails with `INSTALL_FAILED_VERSION_DOWNGRADE` (or a signature mismatch) when another version of the UiAutomator2 helper is on the device, e.g. a newer one left by Appium (since 0.1.0). Fahis uninstalls the helper that differs, installs its pinned one, and says what it replaced: `fahis run` now prints the session's setup warnings (`setup warning: …`, also the existing "unicode IME not available") and `run.json` keeps them under each attempt's `warnings`. It only ever removes the two helper packages, and only on the target's device ([Troubleshooting](docs/en/troubleshooting.md#uia2-server-install-failures)).
+
 ## 0.1.6 (2026-12-06)
 
 ### Fixed

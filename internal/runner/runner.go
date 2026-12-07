@@ -808,6 +808,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	out.caps = capabilityNames(op.Capabilities)
 	out.appID = string(op.AppID)
 	out.serial = op.Serial
+	out.Warnings = append([]string(nil), op.Warnings...)
 
 	stepper := op.Stepper
 	if stepper == nil && op.Session != nil {

@@ -212,9 +212,13 @@ func openSession(t *testing.T, pkg, activity string, redactPolicy redact.Policy)
 		Lock:     lock,
 		CacheDir: uia2CacheDir(t, home),
 	}
-	if err := srv.EnsureInstalled(ctx); err != nil {
+	notes, err := srv.EnsureInstalled(ctx)
+	if err != nil {
 		_ = ime.Restore(context.Background())
 		t.Fatalf("UIA2Server.EnsureInstalled: %v", err)
+	}
+	for _, n := range notes {
+		t.Logf("UIA2Server: %s", n)
 	}
 	uia2, stopUIA2, err := srv.Start(ctx)
 	if err != nil {
