@@ -30,7 +30,7 @@ Fahis never silently disables hardware acceleration.
 Fahis installs the locked `appium-uiautomator2-server` and `androidTest` APKs into the target device. If installation fails:
 
 - Check available storage on the emulator or device.
-- Verify no conflicting older UIA2 package is installed with a different signing certificate; uninstall `io.appium.uiautomator2.server` and `io.appium.uiautomator2.server.test` and retry.
+- Another version of the helper (newer or older, or signed by another key, e.g. left by Appium) is replaced by Fahis itself: it uninstalls `io.appium.uiautomator2.server` and `io.appium.uiautomator2.server.test`, installs the pinned ones, and `fahis run` prints `setup warning: replaced the automation helper …` (also in `run.json` under the attempt's `warnings`). Uninstall both packages by hand only if that uninstall fails, then retry.
 - Confirm the cached APKs in `$FAHIS_HOME/cache/uia2/` match `drivers.lock.json` (run `fahis doctor --platform android`).
 
 ## iOS edit menu does not open

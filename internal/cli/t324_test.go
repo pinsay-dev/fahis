@@ -27,3 +27,20 @@ func TestPrintRunShowsStepWarnings(t *testing.T) {
 		t.Fatalf("a step without warnings is listed:\n%s", out.String())
 	}
 }
+
+func TestPrintRunShowsSetupWarningsOnce(t *testing.T) {
+	const note = "replaced the automation helper io.appium.uiautomator2.server 10.7.6 (versionCode 285) with the pinned v10.6.6 (the installed one was another version or signer)"
+	res := &runner.RunResult{RunID: "run_x", Tests: []runner.TestResult{{
+		Path: "a.fahis.yaml", Name: "a", Result: runner.Flaky,
+		Attempts: []runner.Attempt{
+			{Number: 1, Result: runner.Failed, Warnings: []string{note}, Steps: []runner.StepResult{{ID: "tap-1", Op: "tap", Status: runner.StepPassed}}},
+			{Number: 2, Result: runner.Passed, Warnings: []string{note}, Steps: []runner.StepResult{{ID: "tap-1", Op: "tap", Status: runner.StepPassed}}},
+		},
+	}}}
+	var out bytes.Buffer
+	(&app{stdout: &out}).printRun(reporter.BuildRecord(res), "run.json")
+	line := "  setup warning: " + note + "\n"
+	if n := strings.Count(out.String(), line); n != 1 {
+		t.Fatalf("setup warning printed %d times, want 1:\n%s", n, out.String())
+	}
+}

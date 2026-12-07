@@ -424,6 +424,22 @@ func (a *ADB) Install(ctx context.Context, serial, apk string, replace, grant bo
 	return err
 }
 
+// Uninstall removes pkg from serial ("adb -s SERIAL uninstall PKG"). Some adb versions report a failure on stdout
+// with exit status 0 ("Failure [DELETE_FAILED_INTERNAL_ERROR]"): that is DRIVER_ERROR too.
+func (a *ADB) Uninstall(ctx context.Context, serial, pkg string) error {
+	if strings.TrimSpace(pkg) == "" {
+		return errcode.New(errcode.InvalidInput, "package is required")
+	}
+	out, err := a.runDevice(ctx, serial, []string{"uninstall", pkg}, nil)
+	if err != nil {
+		return err
+	}
+	if s := strings.TrimSpace(string(out)); strings.Contains(s, "Failure") {
+		return errcode.New(errcode.DriverError, fmt.Sprintf("adb uninstall %s: %s", pkg, s))
+	}
+	return nil
+}
+
 // StreamRunner is implemented by runners that can stream a program's stdout into w without buffering it.
 // Implementations stop the program and return an error once more than limit bytes arrive.
 type StreamRunner interface {

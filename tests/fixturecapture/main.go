@@ -180,7 +180,7 @@ func run(serial, outDir string) error {
 	if _, _, err := srv.EnsureAPKs(ctx); err != nil {
 		return fmt.Errorf("EnsureAPKs: %w", err)
 	}
-	if err := srv.EnsureInstalled(ctx); err != nil {
+	if _, err := srv.EnsureInstalled(ctx); err != nil {
 		return fmt.Errorf("EnsureInstalled: %w", err)
 	}
 

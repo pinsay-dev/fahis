@@ -15,23 +15,26 @@ import (
 type fakeFwd struct{ serial, remote string }
 
 // fakeDevice is a stateful stand-in for adb: forwards (with --no-rebind and tcp:0), pm path, exec-out cat,
-// install and dumpsys. It honours context cancellation like a real process would.
+// install, uninstall and dumpsys. It honours context cancellation like a real process would.
 type fakeDevice struct {
-	mu         sync.Mutex
-	calls      [][]string
-	forwards   map[string]fakeFwd // local spec -> mapping
-	nextPort   int
-	installed  map[string][]byte // package -> APK bytes
-	failRemove int               // fail this many "forward --remove" calls
-	ignoreInst bool              // "install" succeeds but changes nothing
-	installs   []string          // host APK paths installed
-	dumpsys    map[string]string // package -> dumpsys output (for the pre-fix version check)
-	state      string            // "get-state" answer; "" = device, "offline" prints it, "gone" fails like a missing device
-	sha256Mode string            // "" = real digest; "fail", "garbage" or "timeout" for "shell sha256sum"
+	mu           sync.Mutex
+	calls        [][]string
+	forwards     map[string]fakeFwd // local spec -> mapping
+	nextPort     int
+	installed    map[string][]byte // package -> APK bytes
+	failRemove   int               // fail this many "forward --remove" calls
+	ignoreInst   bool              // "install" succeeds but changes nothing
+	installs     []string          // host APK paths installed
+	dumpsys      map[string]string // package -> dumpsys output (for the pre-fix version check)
+	blockReplace map[string]string // package -> install error while that package is installed (e.g. INSTALL_FAILED_VERSION_DOWNGRADE: …)
+	uninstallOut string            // when set, "uninstall" prints this with exit 0 and changes nothing (adb's stdout Failure)
+	uninstalls   []string          // packages uninstalled, in order
+	state        string            // "get-state" answer; "" = device, "offline" prints it, "gone" fails like a missing device
+	sha256Mode   string            // "" = real digest; "fail", "garbage" or "timeout" for "shell sha256sum"
 }
 
 func newFakeDevice() *fakeDevice {
-	return &fakeDevice{forwards: map[string]fakeFwd{}, nextPort: 40000, installed: map[string][]byte{}, dumpsys: map[string]string{}}
+	return &fakeDevice{forwards: map[string]fakeFwd{}, nextPort: 40000, installed: map[string][]byte{}, dumpsys: map[string]string{}, blockReplace: map[string]string{}}
 }
 
 func (d *fakeDevice) snapshot() [][]string {
@@ -157,19 +160,35 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 			}
 		}
 		return fail("No such file")
+	case rest[0] == "uninstall" && len(rest) == 2:
+		if d.uninstallOut != "" {
+			return []byte(d.uninstallOut), nil, nil
+		}
+		pkg := rest[1]
+		if _, ok := d.installed[pkg]; !ok {
+			return fail("Failure [DELETE_FAILED_INTERNAL_ERROR]")
+		}
+		delete(d.installed, pkg)
+		d.uninstalls = append(d.uninstalls, pkg)
+		return []byte("Success\n"), nil, nil
 	case rest[0] == "install":
 		apk := rest[len(rest)-1]
 		d.installs = append(d.installs, apk)
+		pkg := UIA2ServerPackage
+		if strings.Contains(apk, "androidTest") {
+			pkg = UIA2TestPackage
+		}
+		if msg, ok := d.blockReplace[pkg]; ok {
+			if _, present := d.installed[pkg]; present {
+				return fail("failed to install " + apk + ": Failure [" + msg + "]")
+			}
+		}
 		if d.ignoreInst {
 			return []byte("Success\n"), nil, nil
 		}
 		b, err := os.ReadFile(apk)
 		if err != nil {
 			return fail(err.Error())
-		}
-		pkg := UIA2ServerPackage
-		if strings.Contains(apk, "androidTest") {
-			pkg = UIA2TestPackage
 		}
 		d.installed[pkg] = b
 		return []byte("Success\n"), nil, nil

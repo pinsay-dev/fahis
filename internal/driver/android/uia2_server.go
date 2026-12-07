@@ -84,64 +84,86 @@ func (s *UIA2Server) EnsureAPKs(ctx context.Context) (server, test string, err e
 }
 
 // EnsureInstalled makes sure the installed UIA2 server and test packages are byte-identical to the locked
-// artifacts: for each package it reads "pm path" and streams "exec-out cat <path>" through SHA-256 (bounded by
-// the lock size). When either package is missing, split, or differs, both verified locked APKs are installed with
-// "adb install -r -g" and the check is repeated; a package that still does not match is DRIVER_ERROR.
-func (s *UIA2Server) EnsureInstalled(ctx context.Context) error {
+// artifacts: for each package it reads "pm path" and hashes that APK (sha256sum on the device, else streamed
+// through SHA-256 on the host, bounded by the lock size). When either package is missing or differs, the verified
+// locked APKs are downloaded first; then every installed package that differs (another version, newer or older, or
+// another signer) is uninstalled, test package before server, because "adb install -r" cannot replace a higher
+// versionCode (INSTALL_FAILED_VERSION_DOWNGRADE) or another signer (INSTALL_FAILED_UPDATE_INCOMPATIBLE); then both
+// locked APKs are installed with "adb install -r -g" and the check is repeated. A package that still does not
+// match is DRIVER_ERROR. Only UIA2ServerPackage and UIA2TestPackage are ever uninstalled, only on s.Serial.
+//
+// notes has one line per uninstalled package saying what was replaced; it is empty when nothing was.
+func (s *UIA2Server) EnsureInstalled(ctx context.Context) (notes []string, err error) {
 	if s.ADB == nil {
-		return errcode.New(errcode.InvalidInput, "ADB client is required")
+		return nil, errcode.New(errcode.InvalidInput, "ADB client is required")
 	}
 	if strings.TrimSpace(s.Serial) == "" {
-		return errcode.New(errcode.InvalidInput, "device serial is required")
+		return nil, errcode.New(errcode.InvalidInput, "device serial is required")
 	}
 	srvComp, ok := s.Lock.Component(uia2ServerComponent)
 	if !ok {
-		return errcode.New(errcode.InvalidInput, fmt.Sprintf("lock missing component %q", uia2ServerComponent))
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("lock missing component %q", uia2ServerComponent))
 	}
 	testComp, ok := s.Lock.Component(uia2TestComponent)
 	if !ok {
-		return errcode.New(errcode.InvalidInput, fmt.Sprintf("lock missing component %q", uia2TestComponent))
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("lock missing component %q", uia2TestComponent))
 	}
 
-	srvOK, err := s.installedMatches(ctx, UIA2ServerPackage, srvComp)
+	srvState, err := s.installedState(ctx, UIA2ServerPackage, srvComp)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	testOK, err := s.installedMatches(ctx, UIA2TestPackage, testComp)
+	testState, err := s.installedState(ctx, UIA2TestPackage, testComp)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if srvOK && testOK {
-		return nil
+	if srvState == helperMatches && testState == helperMatches {
+		return nil, nil
 	}
 
+	// Download and verify before changing the device: a failed download leaves the installed helper in place.
 	serverAPK, testAPK, err := s.EnsureAPKs(ctx)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	// The test package's instrumentation targets the server package: remove it first.
+	for _, c := range []struct {
+		pkg   string
+		state helperState
+		comp  buildinfo.Component
+	}{{UIA2TestPackage, testState, testComp}, {UIA2ServerPackage, srvState, srvComp}} {
+		if c.state != helperDiffers {
+			continue
+		}
+		version := s.installedVersion(ctx, c.pkg)
+		if err := s.ADB.Uninstall(ctx, s.Serial, c.pkg); err != nil {
+			return notes, errcode.Wrap(errcode.CodeOf(err), fmt.Sprintf("remove the installed automation helper %s %s to install the pinned %s", c.pkg, version, c.comp.Version), err)
+		}
+		notes = append(notes, fmt.Sprintf("replaced the automation helper %s %s with the pinned %s (the installed one was another version or signer)", c.pkg, version, c.comp.Version))
 	}
 	if err := s.ADB.Install(ctx, s.Serial, serverAPK, true, true); err != nil {
-		return err
+		return notes, err
 	}
 	if err := s.ADB.Install(ctx, s.Serial, testAPK, true, true); err != nil {
-		return err
+		return notes, err
 	}
 	for _, c := range []struct {
 		pkg  string
 		comp buildinfo.Component
 	}{{UIA2ServerPackage, srvComp}, {UIA2TestPackage, testComp}} {
-		ok, err := s.installedMatches(ctx, c.pkg, c.comp)
+		state, err := s.installedState(ctx, c.pkg, c.comp)
 		if err != nil {
-			return err
+			return notes, err
 		}
-		if !ok {
-			return errcode.New(errcode.DriverError, fmt.Sprintf("installed %s does not match the locked %s %s after install", c.pkg, c.comp.Name, c.comp.Version))
+		if state != helperMatches {
+			return notes, errcode.New(errcode.DriverError, fmt.Sprintf("installed %s does not match the locked %s %s after install", c.pkg, c.comp.Name, c.comp.Version))
 		}
 	}
-	return nil
+	return notes, nil
 }
 
 // Installed reports whether both the UIA2 server and test packages are installed byte-identical to the locked
-// artifacts. It never installs anything (read-only sessions, SPEC 10.6).
+// artifacts. It never installs or uninstalls anything (read-only sessions, SPEC 10.6).
 func (s *UIA2Server) Installed(ctx context.Context) (bool, error) {
 	if s.ADB == nil {
 		return false, errcode.New(errcode.InvalidInput, "ADB client is required")
@@ -157,22 +179,33 @@ func (s *UIA2Server) Installed(ctx context.Context) (bool, error) {
 	if !ok {
 		return false, errcode.New(errcode.InvalidInput, fmt.Sprintf("lock missing component %q", uia2TestComponent))
 	}
-	srvOK, err := s.installedMatches(ctx, UIA2ServerPackage, srvComp)
-	if err != nil || !srvOK {
+	srvState, err := s.installedState(ctx, UIA2ServerPackage, srvComp)
+	if err != nil || srvState != helperMatches {
 		return false, err
 	}
-	return s.installedMatches(ctx, UIA2TestPackage, testComp)
+	testState, err := s.installedState(ctx, UIA2TestPackage, testComp)
+	return testState == helperMatches, err
 }
 
-// installedMatches reports whether pkg is installed as exactly one APK whose bytes have the component's locked
-// size and SHA-256. Not installed, split, or unreadable identity is false (reinstall), never an assumed match.
-func (s *UIA2Server) installedMatches(ctx context.Context, pkg string, comp buildinfo.Component) (bool, error) {
+// helperState is what installedState found for one helper package.
+type helperState int
+
+const (
+	helperMissing helperState = iota // not installed
+	helperDiffers                    // installed, but not exactly the locked artifact (or its bytes are unreadable)
+	helperMatches                    // installed as exactly one APK with the locked size and SHA-256
+)
+
+// installedState reports whether pkg is missing, differs from the component's locked artifact, or matches it
+// (exactly one APK whose bytes have the locked size and SHA-256). Split, unreadable or odd paths differ: never an
+// assumed match. Only a timeout is an error.
+func (s *UIA2Server) installedState(ctx context.Context, pkg string, comp buildinfo.Component) (helperState, error) {
 	out, err := s.ADB.Shell(ctx, s.Serial, "pm", "path", pkg)
 	if err != nil {
 		if errcode.CodeOf(err) == errcode.ActionTimeout {
-			return false, err
+			return helperMissing, err
 		}
-		return false, nil // "pm path" exits 1 when the package is not installed
+		return helperMissing, nil // "pm path" exits 1 when the package is not installed
 	}
 	var paths []string
 	for _, line := range strings.Split(string(out), "\n") {
@@ -181,26 +214,73 @@ func (s *UIA2Server) installedMatches(ctx context.Context, pkg string, comp buil
 			paths = append(paths, p)
 		}
 	}
+	if len(paths) == 0 {
+		return helperMissing, nil
+	}
 	if len(paths) != 1 || !strings.HasPrefix(paths[0], "/") || strings.ContainsAny(paths[0], "\x00\r\n") {
-		return false, nil
+		return helperDiffers, nil
 	}
 	if sum, ok, err := s.deviceSHA256(ctx, paths[0]); err != nil {
-		return false, err
+		return helperDiffers, err
 	} else if ok {
-		return strings.EqualFold(sum, comp.SHA256), nil
+		if strings.EqualFold(sum, comp.SHA256) {
+			return helperMatches, nil
+		}
+		return helperDiffers, nil
 	}
 	// No usable sha256sum on the device (very old toybox): hash the bytes on the host as before.
 	sum, n, err := s.ADB.ExecOutSHA256(ctx, s.Serial, comp.Size, "cat", paths[0])
 	if err != nil {
-		switch errcode.CodeOf(err) {
-		case errcode.ResourceLimit:
-			return false, nil
-		case errcode.ActionTimeout:
-			return false, err
+		if errcode.CodeOf(err) == errcode.ActionTimeout {
+			return helperDiffers, err
 		}
-		return false, nil
+		return helperDiffers, nil
 	}
-	return n == comp.Size && sum == comp.SHA256, nil
+	if n == comp.Size && sum == comp.SHA256 {
+		return helperMatches, nil
+	}
+	return helperDiffers, nil
+}
+
+// installedVersion words pkg's installed version for a note, from "dumpsys package PKG": "10.7.6 (versionCode
+// 285)", "10.7.6", "versionCode 285" or "unknown version". A value outside [0-9A-Za-z._-]{1,40}, or
+// versionName=null, counts as missing. Never an error: it only words a note.
+func (s *UIA2Server) installedVersion(ctx context.Context, pkg string) string {
+	out, err := s.ADB.Shell(ctx, s.Serial, "dumpsys", "package", pkg)
+	if err != nil {
+		return "unknown version"
+	}
+	var name, code string
+	for _, f := range strings.Fields(string(out)) {
+		if v, ok := strings.CutPrefix(f, "versionName="); ok && name == "" && v != "null" && plainVersion(v) {
+			name = v
+		}
+		if v, ok := strings.CutPrefix(f, "versionCode="); ok && code == "" && plainVersion(v) {
+			code = v
+		}
+	}
+	switch {
+	case name != "" && code != "":
+		return fmt.Sprintf("%s (versionCode %s)", name, code)
+	case name != "":
+		return name
+	case code != "":
+		return "versionCode " + code
+	}
+	return "unknown version"
+}
+
+// plainVersion reports whether v is 1-40 characters of [0-9A-Za-z._-].
+func plainVersion(v string) bool {
+	if len(v) == 0 || len(v) > 40 {
+		return false
+	}
+	for _, r := range v {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '.' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // deviceSHA256 asks the device for the SHA-256 of path ("sha256sum <path>", toybox since Android 6). ok is false

@@ -289,7 +289,8 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 			r.ime, r.warnings, r.err = readyIME(ctx, adb, serial, o, nil)
 			imeDone <- r
 		}()
-		uerr := srv.EnsureInstalled(ctx)
+		uiaNotes, uerr := srv.EnsureInstalled(ctx)
+		warnings = append(warnings, uiaNotes...) // e.g. "replaced the automation helper …" (shown by fahis run and MCP)
 		if uerr == nil {
 			uia2, stopUIA2, uerr = srv.Start(ctx)
 		}

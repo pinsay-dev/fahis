@@ -85,14 +85,35 @@ func isInstall(c []string) bool { return len(c) >= 3 && c[2] == "install" }
 
 func isExecOut(c []string) bool { return len(c) >= 3 && c[2] == "exec-out" }
 
+func isUninstall(c []string) bool { return len(c) >= 3 && c[2] == "uninstall" }
+
+const newerServerDumpsys = "Packages:\n  Package [io.appium.uiautomator2.server] (abc):\n    versionCode=285 minSdk=21 targetSdk=34\n    versionName=10.7.6\n"
+
+// firstIndex is the index of the first call matching pred, or -1.
+func firstIndex(calls [][]string, pred func([]string) bool) int {
+	for i, c := range calls {
+		if pred(c) {
+			return i
+		}
+	}
+	return -1
+}
+
 func TestEnsureInstalledSkipsWhenBytesMatch(t *testing.T) {
 	dev := newFakeDevice()
 	dev.sha256Mode = "fail" // no usable sha256sum: the bytes are streamed and hashed on the host
 	dev.installed[UIA2ServerPackage] = fakeServerAPK
 	dev.installed[UIA2TestPackage] = fakeTestAPK
 	srv := newInstallServer(t, dev)
-	if err := srv.EnsureInstalled(context.Background()); err != nil {
+	notes, err := srv.EnsureInstalled(context.Background())
+	if err != nil {
 		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	if len(notes) != 0 {
+		t.Fatalf("notes = %q, want none", notes)
+	}
+	if len(dev.uninstalls) != 0 {
+		t.Fatalf("uninstalls = %v, want none", dev.uninstalls)
 	}
 	if n := dev.countCalls(isInstall); n != 0 {
 		t.Fatalf("installs = %d, want 0: %v", n, dev.snapshot())
@@ -168,8 +189,15 @@ func TestUIA2InstalledMatchesDeviceHashTimeout(t *testing.T) {
 func TestEnsureInstalledInstallsBothWhenMissing(t *testing.T) {
 	dev := newFakeDevice()
 	srv := newInstallServer(t, dev)
-	if err := srv.EnsureInstalled(context.Background()); err != nil {
+	notes, err := srv.EnsureInstalled(context.Background())
+	if err != nil {
 		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	if len(notes) != 0 {
+		t.Fatalf("notes = %q, want none", notes)
+	}
+	if len(dev.uninstalls) != 0 {
+		t.Fatalf("uninstalls = %v, want none", dev.uninstalls)
 	}
 	if len(dev.installs) != 2 {
 		t.Fatalf("install calls = %d, want 2: %v", len(dev.installs), dev.installs)
@@ -192,7 +220,7 @@ func TestEnsureInstalledReplacesWrongUnversionedTestAPK(t *testing.T) {
 	dev.dumpsys[UIA2ServerPackage] = "Packages:\n  Package [io.appium.uiautomator2.server] (abc):\n    versionName=10.6.6\n"
 	dev.dumpsys[UIA2TestPackage] = "Packages:\n  Package [io.appium.uiautomator2.server.test] (def):\n    versionName=null\n"
 	srv := newInstallServer(t, dev)
-	if err := srv.EnsureInstalled(context.Background()); err != nil {
+	if _, err := srv.EnsureInstalled(context.Background()); err != nil {
 		t.Fatalf("EnsureInstalled: %v", err)
 	}
 	if string(dev.installed[UIA2TestPackage]) != string(fakeTestAPK) {
@@ -208,7 +236,7 @@ func TestEnsureInstalledReplacesWrongBytesWithMatchingVersion(t *testing.T) {
 	dev.dumpsys[UIA2ServerPackage] = "Packages:\n  Package [io.appium.uiautomator2.server] (abc):\n    versionName=10.6.6\n"
 	dev.dumpsys[UIA2TestPackage] = "Packages:\n  Package [io.appium.uiautomator2.server.test] (def):\n    versionName=null\n"
 	srv := newInstallServer(t, dev)
-	if err := srv.EnsureInstalled(context.Background()); err != nil {
+	if _, err := srv.EnsureInstalled(context.Background()); err != nil {
 		t.Fatalf("EnsureInstalled: %v", err)
 	}
 	if string(dev.installed[UIA2ServerPackage]) != string(fakeServerAPK) {
@@ -223,9 +251,210 @@ func TestEnsureInstalledFailsWhenStillMismatched(t *testing.T) {
 	dev.installed[UIA2ServerPackage] = []byte("wrong")
 	dev.installed[UIA2TestPackage] = fakeTestAPK
 	srv := newInstallServer(t, dev)
-	err := srv.EnsureInstalled(context.Background())
+	_, err := srv.EnsureInstalled(context.Background())
 	if errcode.CodeOf(err) != errcode.DriverError {
 		t.Fatalf("code = %v, want DRIVER_ERROR (err=%v)", errcode.CodeOf(err), err)
+	}
+}
+
+// The TV round's case: a newer helper (v10.7.6, versionCode 285) is installed and "adb install -r" cannot replace
+// it (INSTALL_FAILED_VERSION_DOWNGRADE). EnsureInstalled uninstalls it, test package first, then installs the pinned
+// one and says what it replaced.
+func TestEnsureInstalledReplacesNewerHelper(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = []byte("some-other-test-apk")
+	dev.dumpsys[UIA2ServerPackage] = newerServerDumpsys
+	dev.blockReplace[UIA2ServerPackage] = "INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 278 is older than current 285"
+	dev.blockReplace[UIA2TestPackage] = "INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 278 is older than current 285"
+	srv := newInstallServer(t, dev)
+	notes, err := srv.EnsureInstalled(context.Background())
+	if err != nil {
+		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	if string(dev.installed[UIA2ServerPackage]) != string(fakeServerAPK) || string(dev.installed[UIA2TestPackage]) != string(fakeTestAPK) {
+		t.Fatalf("installed helper = %q, %q; want the locked artifacts", dev.installed[UIA2ServerPackage], dev.installed[UIA2TestPackage])
+	}
+	if want := []string{UIA2TestPackage, UIA2ServerPackage}; !reflect.DeepEqual(dev.uninstalls, want) {
+		t.Fatalf("uninstalls = %v, want %v", dev.uninstalls, want)
+	}
+	calls := dev.snapshot()
+	firstInstall := firstIndex(calls, isInstall)
+	lastUninstall := -1
+	for i, c := range calls {
+		if isUninstall(c) {
+			lastUninstall = i
+		}
+	}
+	if firstInstall < 0 || lastUninstall < 0 || lastUninstall >= firstInstall {
+		t.Fatalf("last uninstall at %d, first install at %d; want every uninstall first, calls %v", lastUninstall, firstInstall, calls)
+	}
+	if len(notes) != 2 {
+		t.Fatalf("notes = %q, want 2", notes)
+	}
+	if !strings.Contains(notes[1], "io.appium.uiautomator2.server 10.7.6 (versionCode 285)") || !strings.Contains(notes[1], "the pinned v10.6.6") {
+		t.Fatalf("notes[1] = %q, want the server's installed version and the pinned one", notes[1])
+	}
+	if !strings.Contains(notes[0], "io.appium.uiautomator2.server.test") {
+		t.Fatalf("notes[0] = %q, want the test package", notes[0])
+	}
+}
+
+// A helper signed by another key cannot be updated in place (INSTALL_FAILED_UPDATE_INCOMPATIBLE): it is uninstalled
+// first; the matching test package is left alone.
+func TestEnsureInstalledReplacesOtherSignerHelper(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	dev.blockReplace[UIA2ServerPackage] = "INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package io.appium.uiautomator2.server signatures do not match"
+	srv := newInstallServer(t, dev)
+	notes, err := srv.EnsureInstalled(context.Background())
+	if err != nil {
+		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	if want := []string{UIA2ServerPackage}; !reflect.DeepEqual(dev.uninstalls, want) {
+		t.Fatalf("uninstalls = %v, want %v", dev.uninstalls, want)
+	}
+	if len(notes) != 1 {
+		t.Fatalf("notes = %q, want one", notes)
+	}
+	if string(dev.installed[UIA2ServerPackage]) != string(fakeServerAPK) {
+		t.Fatalf("server APK not replaced by the locked artifact: %q", dev.installed[UIA2ServerPackage])
+	}
+}
+
+// An older helper is replaced the same way, and its note carries the older version.
+func TestEnsureInstalledReplacesOlderHelper(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-older-server-apk")
+	dev.installed[UIA2TestPackage] = []byte("some-older-test-apk")
+	dev.dumpsys[UIA2ServerPackage] = "Packages:\n  Package [io.appium.uiautomator2.server] (abc):\n    versionCode=270 minSdk=21 targetSdk=34\n    versionName=10.5.0\n"
+	srv := newInstallServer(t, dev)
+	notes, err := srv.EnsureInstalled(context.Background())
+	if err != nil {
+		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	if len(dev.uninstalls) != 2 {
+		t.Fatalf("uninstalls = %v, want 2", dev.uninstalls)
+	}
+	if len(notes) != 2 || !strings.Contains(notes[1], "10.5.0 (versionCode 270)") {
+		t.Fatalf("notes = %q, want notes[1] with 10.5.0 (versionCode 270)", notes)
+	}
+}
+
+// Only the two helper packages are ever uninstalled, and only on the session's serial.
+func TestEnsureInstalledUninstallOnlyHelperPackagesOnSerial(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = []byte("some-other-test-apk")
+	dev.dumpsys[UIA2ServerPackage] = newerServerDumpsys
+	dev.blockReplace[UIA2ServerPackage] = "INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 278 is older than current 285"
+	dev.blockReplace[UIA2TestPackage] = "INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 278 is older than current 285"
+	srv := newInstallServer(t, dev)
+	if _, err := srv.EnsureInstalled(context.Background()); err != nil {
+		t.Fatalf("EnsureInstalled: %v", err)
+	}
+	want := [][]string{
+		{"-s", "emulator-5556", "uninstall", UIA2TestPackage},
+		{"-s", "emulator-5556", "uninstall", UIA2ServerPackage},
+	}
+	var uninstalls [][]string
+	for _, c := range dev.snapshot() {
+		if isUninstall(c) {
+			uninstalls = append(uninstalls, c)
+		}
+	}
+	if len(uninstalls) != 2 {
+		t.Fatalf("uninstall calls = %d, want 2: %v", len(uninstalls), uninstalls)
+	}
+	for _, c := range uninstalls {
+		if !reflect.DeepEqual(c, want[0]) && !reflect.DeepEqual(c, want[1]) {
+			t.Fatalf("uninstall argv %q, want %q or %q", c, want[0], want[1])
+		}
+	}
+}
+
+// An uninstall that fails is DRIVER_ERROR naming the package, and nothing is installed after it.
+func TestEnsureInstalledUninstallFailureStopsBeforeInstall(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	dev.uninstallOut = "Failure [DELETE_FAILED_INTERNAL_ERROR]\n"
+	srv := newInstallServer(t, dev)
+	_, err := srv.EnsureInstalled(context.Background())
+	if errcode.CodeOf(err) != errcode.DriverError {
+		t.Fatalf("code = %v, want DRIVER_ERROR (err=%v)", errcode.CodeOf(err), err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "io.appium.uiautomator2.server") {
+		t.Fatalf("err = %v, want it to name the package", err)
+	}
+	if len(dev.installs) != 0 {
+		t.Fatalf("install calls = %d, want 0: %v", len(dev.installs), dev.installs)
+	}
+}
+
+// The locked APKs are downloaded and verified before anything on the device changes.
+func TestEnsureInstalledDownloadFailureLeavesDevice(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = []byte("some-other-test-apk")
+	srv := newInstallServer(t, dev)
+	if err := os.RemoveAll(filepath.Join(srv.CacheDir, "uia2")); err != nil {
+		t.Fatalf("RemoveAll: %v", err)
+	}
+	srv.HTTP = apkServingClient(map[string][]byte{}) // every URL 404
+	if _, err := srv.EnsureInstalled(context.Background()); err == nil {
+		t.Fatal("EnsureInstalled succeeded without the locked APKs")
+	}
+	if n := dev.countCalls(isUninstall); n != 0 {
+		t.Fatalf("uninstall calls = %d, want 0: %v", n, dev.snapshot())
+	}
+	if len(dev.installs) != 0 {
+		t.Fatalf("install calls = %d, want 0: %v", len(dev.installs), dev.installs)
+	}
+}
+
+// Read-only sessions never install or uninstall (SPEC 10.6).
+func TestUIA2InstalledNeverUninstalls(t *testing.T) {
+	dev := newFakeDevice()
+	dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+	dev.installed[UIA2TestPackage] = fakeTestAPK
+	ok, err := newInstallServer(t, dev).Installed(context.Background())
+	if err != nil || ok {
+		t.Fatalf("Installed = %v, %v; want false, nil", ok, err)
+	}
+	if n := dev.countCalls(isUninstall); n != 0 {
+		t.Fatalf("uninstall calls = %d, want 0: %v", n, dev.snapshot())
+	}
+	if n := dev.countCalls(isInstall); n != 0 {
+		t.Fatalf("install calls = %d, want 0: %v", n, dev.snapshot())
+	}
+}
+
+// The note's version wording from "dumpsys package"; anything odd counts as missing, never an error.
+func TestInstalledVersionWording(t *testing.T) {
+	tests := []struct {
+		name    string
+		dumpsys string
+		want    string
+	}{
+		{name: "both", dumpsys: newerServerDumpsys, want: "10.7.6 (versionCode 285)"},
+		{name: "name only", dumpsys: "Packages:\n    versionName=10.7.6\n", want: "10.7.6"},
+		{name: "code only", dumpsys: "Packages:\n    versionCode=285 minSdk=21\n", want: "versionCode 285"},
+		{name: "null name", dumpsys: "Packages:\n    versionName=null\n", want: "unknown version"},
+		{name: "odd name", dumpsys: "Packages:\n    versionName=1.0;rm\n", want: "unknown version"},
+		{name: "empty", dumpsys: "", want: "unknown version"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dev := newFakeDevice()
+			dev.installed[UIA2ServerPackage] = []byte("some-other-server-apk")
+			dev.dumpsys[UIA2ServerPackage] = tc.dumpsys
+			srv := newInstallServer(t, dev)
+			if got := srv.installedVersion(context.Background(), UIA2ServerPackage); got != tc.want {
+				t.Fatalf("installedVersion = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

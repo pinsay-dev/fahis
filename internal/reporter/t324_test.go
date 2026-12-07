@@ -71,3 +71,25 @@ func TestBuildRecordScrubsWarningsAndCheckDetail(t *testing.T) {
 		t.Fatalf("scrubbed values missing:\n%s", js)
 	}
 }
+
+func TestBuildRecordKeepsAttemptWarningsScrubbed(t *testing.T) {
+	const secret = "syn-secret-9921"
+	tr := passedT()
+	tr.Attempts[0].Warnings = []string{"replaced the automation helper x", "saw " + secret}
+	res := run(tr)
+	res.SecretValues = []string{secret}
+	js := string(mustJSON(t, BuildRecord(res)))
+	if strings.Contains(js, secret) {
+		t.Fatalf("run.json leaks the secret:\n%s", js)
+	}
+	if !strings.Contains(js, `"warnings": [`) || !strings.Contains(js, "replaced the automation helper x") || !strings.Contains(js, "saw [REDACTED]") {
+		t.Fatalf("attempt warnings missing:\n%s", js)
+	}
+}
+
+func TestBuildRecordOmitsEmptyAttemptWarnings(t *testing.T) {
+	js := string(mustJSON(t, BuildRecord(run(passedT()))))
+	if strings.Contains(js, `"warnings"`) {
+		t.Fatalf("empty warnings written:\n%s", js)
+	}
+}

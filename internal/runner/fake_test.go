@@ -142,8 +142,9 @@ type fakeOpener struct {
 	drivers   []*fakeDriver
 	opens     []target.Options
 	events    []string
-	clearData bool // provide ClearData and Launch
-	locale    bool // provide SetLocale and Launch
+	clearData bool     // provide ClearData and Launch
+	locale    bool     // provide SetLocale and Launch
+	warnings  []string // returned as Opened.Warnings
 }
 
 func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
@@ -162,6 +163,7 @@ func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened
 	op := &target.Opened{
 		Session:      session.New(opt.SessionID, d, target.RedactPolicy(opt.Config.Privacy), 0),
 		Capabilities: d.caps, Platform: driver.Android, AppID: testApp,
+		Warnings: o.warnings,
 	}
 	if o.clearData {
 		op.ClearData = func(context.Context) error { o.record("clear"); return nil }
