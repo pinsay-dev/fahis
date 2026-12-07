@@ -28,6 +28,7 @@ type fakeDevice struct {
 	dumpsys      map[string]string // package -> dumpsys output (for the pre-fix version check)
 	blockReplace map[string]string // package -> install error while that package is installed (e.g. INSTALL_FAILED_VERSION_DOWNGRADE: …)
 	uninstallOut string            // when set, "uninstall" prints this with exit 0 and changes nothing (adb's stdout Failure)
+	uninstallErr error             // when set, "uninstall" returns it (stdout empty) and changes nothing
 	uninstalls   []string          // packages uninstalled, in order
 	state        string            // "get-state" answer; "" = device, "offline" prints it, "gone" fails like a missing device
 	sha256Mode   string            // "" = real digest; "fail", "garbage" or "timeout" for "shell sha256sum"
@@ -149,7 +150,11 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 		}
 		return fail("No such file")
 	case rest[0] == "shell" && len(rest) == 2 && strings.HasPrefix(rest[1], "dumpsys package "):
-		return []byte(d.dumpsys[strings.TrimPrefix(rest[1], "dumpsys package ")]), nil, nil
+		pkg := strings.TrimPrefix(rest[1], "dumpsys package ")
+		if _, ok := d.installed[pkg]; !ok {
+			return []byte(""), nil, nil // like a device after the uninstall: no version to read
+		}
+		return []byte(d.dumpsys[pkg]), nil, nil
 	case rest[0] == "shell":
 		return nil, nil, nil // am force-stop etc.
 	case rest[0] == "exec-out" && len(rest) == 2 && strings.HasPrefix(rest[1], "cat '/data/app/"):
@@ -161,6 +166,9 @@ func (d *fakeDevice) Run(ctx context.Context, _ string, args []string, _ io.Read
 		}
 		return fail("No such file")
 	case rest[0] == "uninstall" && len(rest) == 2:
+		if d.uninstallErr != nil {
+			return nil, []byte("adb: error: uninstall"), d.uninstallErr
+		}
 		if d.uninstallOut != "" {
 			return []byte(d.uninstallOut), nil, nil
 		}
