@@ -241,6 +241,13 @@ func TestQACoverageUnknowns(t *testing.T) {
 				continue
 			}
 			if old.Value != "unknown" || strings.HasPrefix(k, "fahis.") {
+				// fahis.android may move past its 2026-12-06 value only to the TestingBot real-device qualification
+				// (qualification/testingbot-real-devices.md, 2026-12-08); its content is checked by benchsite AC10.
+				if k == "fahis.android" {
+					if c := decodeCell(t, raw); c.Value == old.Value && strings.Contains(c.Level, "qualified on TestingBot real devices") {
+						continue
+					}
+				}
 				if compactJSON(raw) != compactJSON(was[k]) {
 					t.Errorf("%s was %q with a source; it changed (no upgrade or downgrade without a new source):\n now    %s\n before %s",
 						k, old.Value, compactJSON(raw), compactJSON(was[k]))
