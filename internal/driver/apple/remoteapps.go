@@ -55,7 +55,7 @@ func (r *RemoteApps) OpenURL(ctx context.Context, bundleID, url string) error {
 	return r.C.Execute(ctx, "mobile: deepLink", map[string]any{"url": url, "bundleId": bundleID}, nil)
 }
 
-// Reset removes the app and installs it again from AppURL; the app is left installed and not running.
+// Reset removes the app, installs it again from AppURL, then launches and terminates it once; the app is left installed and not running.
 func (r *RemoteApps) Reset(ctx context.Context, id driver.AppID) error {
 	if r.AppURL == "" {
 		return errcode.New(errcode.UnsupportedCapability, "app reset needs the session's app URL")
@@ -76,5 +76,11 @@ func (r *RemoteApps) Reset(ctx context.Context, id driver.AppID) error {
 	if state != 1 {
 		return errcode.New(errcode.DriverError, "app reset did not leave the app installed")
 	}
-	return nil
+	// The hub's XCUITest session answers 400 "not running" to every call after a reinstall until the app is launched
+	// (T21 probe): launch it once with the locale arguments, then terminate it, so the session is usable and the app is
+	// left installed and not running, as on a fresh install.
+	if err := r.LaunchWithArguments(ctx, id, nil); err != nil {
+		return err
+	}
+	return r.Terminate(ctx, id)
 }

@@ -48,6 +48,8 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	var stack []*driver.RawNode
 	// Appium's source wraps the app in <AppiumAUT>: it is neither a node nor a depth level and has one child.
 	wrapper, first := false, true
+	// SwiftUI wraps a control in an accessible="false" Other that repeats its name, label and rect.
+	wrappers := map[*driver.RawNode]bool{}
 	for {
 		tok, terr := dec.Token()
 		if terr == io.EOF {
@@ -94,6 +96,9 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			if perr != nil {
 				return nil, 0, perr
 			}
+			if n.Class == typeNS+"Other" && attr(t, "accessible") == "false" {
+				wrappers[n] = true
+			}
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]
 				p.Children = append(p.Children, n)
@@ -112,10 +117,37 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			stack = stack[:len(stack)-1]
 		}
 	}
+	// A wrapper whose only child repeats its identity and bounds carries none of its own: selectors match the child.
+	var clearWrappers func(n *driver.RawNode)
+	clearWrappers = func(n *driver.RawNode) {
+		if wrappers[n] && len(n.Children) == 1 {
+			c := n.Children[0]
+			if (n.ResourceID != "" || n.AccessibilityLabel != "") &&
+				c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds {
+				n.ResourceID, n.AccessibilityLabel = "", ""
+			}
+		}
+		for _, c := range n.Children {
+			clearWrappers(c)
+		}
+	}
+	if root != nil {
+		clearWrappers(root)
+	}
 	if root == nil {
 		return nil, 0, errcode.New(errcode.InvalidInput, "source has no root element")
 	}
 	return root, nodes, nil
+}
+
+// attr returns the element's attribute by local name, "" when absent.
+func attr(el xml.StartElement, name string) string {
+	for _, a := range el.Attr {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
 }
 
 func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, error) {

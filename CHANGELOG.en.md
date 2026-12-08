@@ -11,6 +11,7 @@
 
 ### Fixed
 - TestingBot: a `device`/`version` pattern now asks for a free matching device by its exact name (patterns were sent unchanged and never got a device), and an allocation cut short by the test's timeout is reported as `RESOURCE_LIMIT`.
+- TestingBot iOS: `erase_text` deletes through the element (it reported success and erased nothing) and fails when the text did not change; `clear_state` leaves the session usable; a pooled session that stops answering is replaced; a SwiftUI wrapper no longer makes an `accessibilityId` selector match twice.
 - Android: a `tap` or `long_press` whose point is under the on-screen keyboard is now refused with `PRECONDITION_FAILED` ("covered by the on-screen keyboard"; nothing is dispatched). Before, the touch went to the keyboard and the step was reported `confirmed` (since 0.1.0). Emulators with the Fahis IME show no keyboard, so they were not affected. Hide the keyboard first (`press_key: {key: back}`).
 
 ## 0.1.7 (2026-12-08)

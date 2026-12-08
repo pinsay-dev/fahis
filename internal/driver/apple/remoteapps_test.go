@@ -3,6 +3,7 @@ package apple
 import (
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -102,7 +103,7 @@ func TestRemoteAppsTerminateAndOpenURL(t *testing.T) {
 func TestRemoteAppsReset(t *testing.T) {
 	const appURL = "tb://secret-app-id"
 	h, c := newFakeHub(t)
-	r := &RemoteApps{C: c, AppURL: appURL}
+	r := &RemoteApps{C: c, AppURL: appURL, Locale: "ar-SA"}
 	h.set(200, `{"value":1}`)
 	if err := r.Reset(t.Context(), "com.x.app"); err != nil {
 		t.Fatal(err)
@@ -110,7 +111,10 @@ func TestRemoteAppsReset(t *testing.T) {
 	wantBodies(t, h,
 		`{"args":[{"bundleId":"com.x.app"}],"script":"mobile: removeApp"}`,
 		`{"args":[{"app":"`+appURL+`"}],"script":"mobile: installApp"}`,
-		`{"args":[{"bundleId":"com.x.app"}],"script":"mobile: queryAppState"}`)
+		`{"args":[{"bundleId":"com.x.app"}],"script":"mobile: queryAppState"}`,
+		`{"args":[{"bundleId":"com.x.app"}],"script":"mobile: terminateApp"}`,
+		`{"args":[{"arguments":["-AppleLanguages","(ar-SA)","-AppleLocale","ar_SA"],"bundleId":"com.x.app"}],"script":"mobile: launchApp"}`,
+		`{"args":[{"bundleId":"com.x.app"}],"script":"mobile: terminateApp"}`)
 
 	h.set(200, `{"value":0}`)
 	err := r.Reset(t.Context(), "com.x.app")
@@ -126,6 +130,130 @@ func TestRemoteAppsReset(t *testing.T) {
 	}
 	if err := (&RemoteApps{C: c}).Reset(t.Context(), "com.x.app"); errcode.CodeOf(err) != errcode.UnsupportedCapability {
 		t.Fatalf("empty AppURL: %v", err)
+	}
+}
+
+func TestRemoteAppsResetLaunchFails(t *testing.T) {
+	var n int
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(string(b), "queryAppState"):
+			_, _ = io.WriteString(w, `{"value":1}`)
+		case strings.Contains(string(b), "launchApp"):
+			n++
+			w.WriteHeader(500)
+			_, _ = io.WriteString(w, `{"value":{"error":"unknown error","message":"launch failed"}}`)
+		default:
+			_, _ = io.WriteString(w, `{"value":null}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	c, err := NewRemoteClient(srv.URL+"/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = (&RemoteApps{C: c, AppURL: "tb://x"}).Reset(t.Context(), "com.x.app")
+	if errcode.CodeOf(err) != errcode.DriverError || n != 1 {
+		t.Fatalf("err = %v, launches = %d", err, n)
+	}
+}
+
+// eraseHub is a remote driver on a fake hub whose field "field" reads values[0] first, then values[1] (the last one
+// repeats), with the given placeholder; the returned function lists every request as "METHOD path body".
+func eraseHub(t *testing.T, values []string, placeholder string) (*Driver, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var reqs []string
+	reads := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		reqs = append(reqs, r.Method+" "+r.URL.Path+" "+string(b))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/screenshot"):
+			_, _ = io.WriteString(w, `{"value":"`+base64.StdEncoding.EncodeToString(pngOf(786, 1704))+`"}`)
+		case strings.HasSuffix(r.URL.Path, "/window/rect"):
+			_, _ = io.WriteString(w, `{"value":{"x":0,"y":0,"width":393,"height":852}}`)
+		case strings.HasSuffix(r.URL.Path, "/elements"):
+			_, _ = io.WriteString(w, `{"value":[{"ELEMENT":"e3"}]}`)
+		case strings.HasSuffix(r.URL.Path, "/element/e3/rect"):
+			_, _ = io.WriteString(w, `{"value":{"x":10,"y":100,"width":100,"height":40}}`)
+		case strings.HasSuffix(r.URL.Path, "/element/e3/attribute/value"):
+			mu.Lock()
+			v := values[min(reads, len(values)-1)]
+			reads++
+			mu.Unlock()
+			out, _ := json.Marshal(map[string]string{"value": v})
+			_, _ = w.Write(out)
+		case strings.HasSuffix(r.URL.Path, "/element/e3/attribute/placeholderValue"):
+			out, _ := json.Marshal(map[string]string{"value": placeholder})
+			_, _ = w.Write(out)
+		default:
+			_, _ = io.WriteString(w, `{"value":null}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	c, err := NewRemoteClient(srv.URL+"/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := New(t.Context(), c, Options{Platform: driver.IOS, BundleID: "com.x.app", Remote: true,
+		Apps: &RemoteApps{C: c, AppURL: "tb://x", Locale: "ar-SA"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), reqs...)
+	}
+}
+
+func eraseAction(n int) driver.ResolvedAction {
+	return driver.ResolvedAction{Kind: driver.KindEraseText, Chars: n,
+		Handle: handleFor("XCUIElementTypeTextField", "field", "", driver.Bounds{20, 200, 220, 280})}
+}
+
+func TestRemoteEraseTextUsesElementValue(t *testing.T) {
+	d, reqs := eraseHub(t, []string{"abcdef", "abc"}, "")
+	if _, err := d.Execute(t.Context(), eraseAction(3)); err != nil {
+		t.Fatal(err)
+	}
+	var sawValue bool
+	for _, r := range reqs() {
+		if strings.Contains(r, "mobile: keys") || strings.Contains(r, "/wda/keys") {
+			t.Errorf("keys sent: %s", r)
+		}
+		if strings.HasPrefix(r, "POST ") && strings.HasSuffix(strings.Fields(r)[1], "/element/e3/value") {
+			sawValue = true
+			if body := strings.TrimPrefix(r, strings.Fields(r)[0]+" "+strings.Fields(r)[1]+" "); body != `{"text":"\b\b\b"}` {
+				t.Errorf("value body = %s", body)
+			}
+		}
+	}
+	if !sawValue {
+		t.Fatalf("no element value request: %v", reqs())
+	}
+}
+
+func TestRemoteEraseTextUnchangedFails(t *testing.T) {
+	d, _ := eraseHub(t, []string{"abcdef"}, "")
+	_, err := d.Execute(t.Context(), eraseAction(3))
+	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "did not change") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRemoteEraseTextPlaceholderNotUnchanged(t *testing.T) {
+	d, _ := eraseHub(t, []string{"type here"}, "type here")
+	if _, err := d.Execute(t.Context(), eraseAction(3)); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -243,7 +371,9 @@ func TestRemoteDriverOpenLinkRefusalsAndReset(t *testing.T) {
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindClearState}); err != nil {
 		t.Fatal(err)
 	}
-	if got := take(); len(got) != 2 || !strings.Contains(got[0], "mobile: removeApp") || !strings.Contains(got[1], "mobile: installApp") {
+	if got := take(); len(got) != 5 || !strings.Contains(got[0], "mobile: removeApp") || !strings.Contains(got[1], "mobile: installApp") ||
+		!strings.Contains(got[2], "mobile: terminateApp") || !strings.Contains(got[3], "mobile: launchApp") ||
+		!strings.Contains(got[3], `"ar_SA"`) || !strings.Contains(got[4], "mobile: terminateApp") {
 		t.Errorf("clear_state sent %v", got)
 	}
 }

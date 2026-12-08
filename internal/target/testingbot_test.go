@@ -208,6 +208,45 @@ func TestTestingBotPoolReusesSession(t *testing.T) {
 	}
 }
 
+func TestTestingBotPoolRetiresFailingSession(t *testing.T) {
+	srv, x := tbSetup(t)
+	var warns []string
+	x.Pool = NewTestingBotPool(func(m string) { warns = append(warns, m) })
+	c := tbConfig(srv, nil)
+	ctx := context.Background()
+	a, err := x.Open(ctx, tbOpts(t, c, "sess_r1_1", "a.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Report(ctx, CloudOutcome{TestName: "a.fahis.yaml", Passed: true})
+	if err := a.Session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	failed := false
+	srv.Hub["GET /appium/device/current_package"] = func([]byte) (int, string) {
+		if failed {
+			return 200, `{"value":"dev.pinsay.fahis.demo.nativeapp"}`
+		}
+		failed = true
+		return 500, `{"value":{"error":"unknown error","message":"boom"}}`
+	}
+	if _, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(srv)("POST", "/wd/hub/session"); n != 2 {
+		t.Fatalf("creates: %d", n)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Fatalf("deletes: %d", n)
+	}
+	if len(warns) != 1 || !strings.Contains(warns[0], "no longer answers") {
+		t.Fatalf("warnings: %v", warns)
+	}
+	if len(srv.Updates) < 1 {
+		t.Fatalf("the retired session's verdict was not sent: %v", srv.Updates)
+	}
+}
+
 func TestTestingBotSessionPerTest(t *testing.T) {
 	srv, x := tbSetup(t)
 	x.Pool = NewTestingBotPool(nil)

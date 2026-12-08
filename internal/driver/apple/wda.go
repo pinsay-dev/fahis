@@ -75,6 +75,9 @@ func NewClient(baseURL string, hc *http.Client) (*Client, error) {
 // it is a secret and never appears in an error or log.
 type RemoteHub struct{ Authorization string }
 
+// Remote reports whether the client drives a session on a remote hub (TestingBot).
+func (c *Client) Remote() bool { return c.remote != nil }
+
 // NewRemoteClient returns a client for an existing session on a remote Appium XCUITest hub at baseURL: https
 // (any host), or http only for a loopback host, with no user info, query or fragment. The URL's path is kept as
 // the hub path. hc nil uses a client with a 120 second timeout. Redirects are never followed.
