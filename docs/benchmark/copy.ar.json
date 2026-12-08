@@ -48,6 +48,7 @@
   "cov.legend.arabic_rtl": "**العربية / RTL:** نعم = يُطابَق النص العربي بصيغه المكتوبة (التشكيل وأشكال الألف والتطويل والأرقام) دون أنماط مكتوبة يدوياً؛ جزئي = تعمل الاختبارات على تطبيق بالعربية أو من اليمين إلى اليسار، بمطابقة حرفية للنص فقط (قسناه)، أو يذكر توثيقها تشغيل التطبيق بلغة أخرى دون مطابقة كهذه.",
   "cov.level.qualified-emulator-simulator": "مُختبَر (محاكي)",
   "cov.level.qualified-headless-chrome": "مُختبَر (Chrome بلا واجهة)",
+  "cov.level.qualified-on-testingbot-real-devices": "مُختبَر على أجهزة TestingBot الفعلية",
   "cov.level.unsupported": "غير مدعوم",
   "cov.need.ai_mcp": "وكيل ذكاء اصطناعي / MCP",
   "cov.need.arabic_rtl": "العربية / RTL",
