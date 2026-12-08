@@ -1,0 +1,322 @@
+package benchsite
+
+import (
+	"html"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/pinsay-dev/fahis/internal/testspec"
+)
+
+// listItems counts the <li> elements between a list's opening tag and its closing tag.
+func listItems(t *testing.T, name, s, open, closeTag string) int {
+	t.Helper()
+	i := strings.Index(s, open)
+	if i < 0 {
+		t.Errorf("%s: no %s", name, open)
+		return -1
+	}
+	j := strings.Index(s[i:], closeTag)
+	if j < 0 {
+		t.Errorf("%s: %s is not closed", name, open)
+		return -1
+	}
+	return strings.Count(s[i:i+j], "<li>") + strings.Count(s[i:i+j], "<li ")
+}
+
+func TestV2Home(t *testing.T) {
+	pages := rendered(t)
+	for _, c := range []struct{ file, lang, dir, css, sw string }{
+		{"docs/index.html", "en", "ltr", `href="site/v2.css"`, `href="ar/"`},
+		{"docs/ar/index.html", "ar", "rtl", `href="../site/v2.css"`, `href="../"`},
+	} {
+		b, ok := pages[c.file]
+		if !ok {
+			t.Fatalf("%s not rendered", c.file)
+		}
+		s := string(b)
+		if !strings.HasPrefix(s, "<!doctype html>") {
+			t.Errorf("%s: no doctype first", c.file)
+		}
+		if !strings.Contains(s, `<html lang="`+c.lang+`" dir="`+c.dir+`">`) {
+			t.Errorf("%s: wrong html lang/dir", c.file)
+		}
+		if n := strings.Count(s, "<h1"); n != 1 {
+			t.Errorf("%s: %d <h1>, want 1", c.file, n)
+		}
+		if strings.Contains(s, "<script") || strings.Contains(s, "<style") {
+			t.Errorf("%s: has <script or <style", c.file)
+		}
+		if len(b) > 40000 {
+			t.Errorf("%s: %d bytes, over 40000", c.file, len(b))
+		}
+		pos := strings.Index(s, `<section class="hero"`)
+		if pos < 0 {
+			t.Errorf("%s: no hero section", c.file)
+		}
+		for _, id := range []string{"numbers", "why", "how", "not-ahead", "compare"} {
+			i := strings.Index(s, `<section id="`+id+`"`)
+			if i < 0 || i < pos {
+				t.Errorf("%s: section %s missing or out of order", c.file, id)
+				continue
+			}
+			pos = i
+		}
+		if i := strings.Index(s, `<section class="cta"`); i < pos {
+			t.Errorf("%s: cta section missing or not last", c.file)
+		}
+		if n := strings.Count(s, `<li class="bar`); n != 4 {
+			t.Errorf("%s: %d bars, want 4", c.file, n)
+		}
+		if n := strings.Count(s, `<li class="stat">`); n != 3 {
+			t.Errorf("%s: %d stats, want 3", c.file, n)
+		}
+		if n := listItems(t, c.file, s, `<ul class="features">`, "</ul>"); n != 4 {
+			t.Errorf("%s: %d features, want 4", c.file, n)
+		}
+		if n := listItems(t, c.file, s, `<ol class="steps">`, "</ol>"); n != 4 {
+			t.Errorf("%s: %d steps, want 4", c.file, n)
+		}
+		if n := listItems(t, c.file, s, `<ul class="limits">`, "</ul>"); n != 4 {
+			t.Errorf("%s: %d limits, want 4", c.file, n)
+		}
+		body := s[strings.Index(s, "<tbody>"):]
+		body = body[:strings.Index(body, "</tbody>")]
+		if n := strings.Count(body, "<tr>"); n != 4 {
+			t.Errorf("%s: %d matrix rows, want 4", c.file, n)
+		}
+		if n := strings.Count(body, "<td"); n != 20 {
+			t.Errorf("%s: %d matrix cells, want 20 (5 per row)", c.file, n)
+		}
+		for _, want := range []string{
+			`<link rel="stylesheet" ` + c.css + `>`, `href="v1/"`, `href="results/"`, `href="compare/"`,
+			`<pre class="sample" dir="ltr"`, c.sw,
+		} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%s: missing %s", c.file, want)
+			}
+		}
+	}
+}
+
+func TestV2SampleParses(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "benchmark", "sample.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testspec.Parse(data, "sample.fahis.yaml"); err != nil {
+		t.Fatalf("sample.fahis.yaml does not parse: %v", err)
+	}
+}
+
+func TestV2CSS(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "site", "v2.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > 16000 {
+		t.Errorf("v2.css is %d bytes, over 16000", len(b))
+	}
+	s := string(b)
+	for _, bad := range []string{"@import", "animation", "transition", "url(http", "url(\"http", "url('http"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("v2.css contains %s", bad)
+		}
+	}
+	if !strings.Contains(s, "html[lang=en] .lang-switch{font-family:") {
+		t.Error("v2.css: English pages must not trigger the Arabic font for the language switch")
+	}
+}
+
+func TestV2SubPages(t *testing.T) {
+	pages := rendered(t)
+	for _, c := range []struct {
+		file, lang, dir, self, sw string
+		max                       int
+	}{
+		{"docs/results/index.html", "en", "ltr", `href="../results/" aria-current="page"`, `href="../ar/results/"`, 0},
+		{"docs/ar/results/index.html", "ar", "rtl", `href="../results/" aria-current="page"`, `href="../../results/"`, 0},
+		{"docs/compare/index.html", "en", "ltr", `href="../compare/" aria-current="page"`, `href="../ar/compare/"`, 80000},
+		{"docs/ar/compare/index.html", "ar", "rtl", `href="../compare/" aria-current="page"`, `href="../../compare/"`, 80000},
+	} {
+		b, ok := pages[c.file]
+		if !ok {
+			t.Fatalf("%s not rendered", c.file)
+		}
+		s := string(b)
+		if !strings.HasPrefix(s, "<!doctype html>") {
+			t.Errorf("%s: no doctype first", c.file)
+		}
+		if !strings.Contains(s, `<html lang="`+c.lang+`" dir="`+c.dir+`">`) {
+			t.Errorf("%s: wrong html lang/dir", c.file)
+		}
+		if n := strings.Count(s, "<h1"); n != 1 {
+			t.Errorf("%s: %d <h1>, want 1", c.file, n)
+		}
+		if strings.Contains(s, "<script") || strings.Contains(s, "<style") {
+			t.Errorf("%s: has <script or <style", c.file)
+		}
+		max := c.max
+		if max == 0 {
+			rounds := strings.Count(s, `<article class="round" id="round-`)
+			if rounds < 1 {
+				t.Errorf("%s: no measured round", c.file)
+			}
+			max = 60000 + 70000*rounds
+		}
+		if len(b) > max {
+			t.Errorf("%s: %d bytes, over %d", c.file, len(b), max)
+		}
+		for _, want := range []string{c.self, c.sw} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%s: missing %s", c.file, want)
+			}
+		}
+	}
+}
+
+var (
+	captionRe  = regexp.MustCompile(`(?s)<caption>(.*?)</caption>`)
+	methodIDRe = regexp.MustCompile(`id="(m-[a-z]+)"`)
+	h3Re       = regexp.MustCompile(`(?s)<h3>(.*?)</h3>`)
+	liRe       = regexp.MustCompile(`(?s)<li>(.*?)</li>`)
+)
+
+// between returns the text from the first start marker up to the first of the end markers after it.
+func between(t *testing.T, name, s, start string, ends ...string) string {
+	t.Helper()
+	i := strings.Index(s, start)
+	if i < 0 {
+		t.Fatalf("%s: no %s", name, start)
+	}
+	rest := s[i:]
+	end := len(rest)
+	for _, e := range ends {
+		if j := strings.Index(rest, e); j > 0 && j < end {
+			end = j
+		}
+	}
+	return rest[:end]
+}
+
+func TestV2ResultsHasAllV1Detail(t *testing.T) {
+	pages := rendered(t)
+	for _, c := range []struct{ lang, v1, results, compare string }{
+		{"en", "docs/v1/index.html", "docs/results/index.html", "docs/compare/index.html"},
+		{"ar", "docs/ar/v1/index.html", "docs/ar/results/index.html", "docs/ar/compare/index.html"},
+	} {
+		v1, res, cmp := string(pages[c.v1]), string(pages[c.results]), string(pages[c.compare])
+		sec := between(t, c.v1, v1, `<section id="results">`, `<section id="next">`, `<section id="conditions">`)
+		if a, b := strings.Count(sec, "<table"), strings.Count(res, "<table"); a == 0 || a != b {
+			t.Errorf("%s: %d tables, v1 has %d", c.results, b, a)
+		}
+		for _, m := range captionRe.FindAllString(sec, -1) {
+			if !strings.Contains(res, m) {
+				t.Errorf("%s: missing %s", c.results, m)
+			}
+		}
+		for _, m := range methodIDRe.FindAllString(v1, -1) {
+			if !strings.Contains(res, m) {
+				t.Errorf("%s: missing %s", c.results, m)
+			}
+		}
+		items := 0
+		for _, m := range liRe.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="conditions">`, "</section>"), -1) {
+			items++
+			if !strings.Contains(res, m[1]) {
+				t.Errorf("%s: missing condition %s", c.results, m[1])
+			}
+		}
+		if items != 7 {
+			t.Errorf("%s: v1 has %d conditions, want 7", c.v1, items)
+		}
+		for _, id := range []string{"limits", "strengths"} {
+			titles := h3Re.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="`+id+`"`, "</section>"), -1)
+			if len(titles) != 4 {
+				t.Errorf("%s: %d %s titles, want 4", c.v1, len(titles), id)
+			}
+			for _, m := range titles {
+				if !strings.Contains(res, m[0]) && !strings.Contains(res, "<h4>"+m[1]+"</h4>") {
+					t.Errorf("%s: missing %s title %s", c.results, id, m[1])
+				}
+			}
+		}
+		for _, k := range []string{"<tr data-entry=", `class="info-btn"`, `class="source"`} {
+			if a, b := strings.Count(v1, k), strings.Count(cmp, k); a == 0 || a != b {
+				t.Errorf("%s: %d of %s, v1 has %d", c.compare, b, k, a)
+			}
+		}
+	}
+}
+
+var (
+	refRe   = regexp.MustCompile(`\s(?:href|src|srcset)="([^"]*)"`)
+	idRefRe = regexp.MustCompile(`\s(?:popovertarget|aria-controls|aria-labelledby|aria-describedby)="([^"]*)"`)
+)
+
+func TestV2Links(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	files := []string{
+		"docs/index.html", "docs/ar/index.html", "docs/results/index.html",
+		"docs/ar/results/index.html", "docs/compare/index.html", "docs/ar/compare/index.html",
+	}
+	target := func(rel string) (string, bool) {
+		if b, ok := pages[rel]; ok {
+			return string(b), true
+		}
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		return string(b), err == nil
+	}
+	for _, f := range files {
+		page := string(pages[f])
+		if page == "" {
+			t.Errorf("%s not rendered", f)
+			continue
+		}
+		for _, m := range refRe.FindAllStringSubmatch(page, -1) {
+			ref := html.UnescapeString(m[1])
+			if fs := strings.Fields(ref); len(fs) > 0 {
+				ref = fs[0]
+			}
+			if ref == "" || strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") ||
+				strings.HasPrefix(ref, "mailto:") || strings.HasPrefix(ref, "data:") {
+				continue
+			}
+			p, frag, _ := strings.Cut(ref, "#")
+			p, _, _ = strings.Cut(p, "?")
+			var body string
+			if p == "" {
+				body = page
+			} else {
+				rel := path.Join(path.Dir(f), p)
+				if strings.HasSuffix(p, "/") {
+					rel = path.Join(rel, "index.html")
+				}
+				if !strings.HasPrefix(rel, "docs/") {
+					t.Errorf("%s: %q leaves docs/ (%s)", f, ref, rel)
+					continue
+				}
+				var ok bool
+				if body, ok = target(rel); !ok {
+					t.Errorf("%s: %q resolves to %s, which does not exist", f, ref, rel)
+					continue
+				}
+			}
+			if frag != "" && !strings.Contains(body, `id="`+frag+`"`) {
+				t.Errorf("%s: %q: no id=%q in the target", f, ref, frag)
+			}
+		}
+		for _, m := range idRefRe.FindAllStringSubmatch(page, -1) {
+			for _, id := range strings.Fields(m[1]) {
+				if !strings.Contains(page, ` id="`+id+`"`) {
+					t.Errorf("%s: %s names id %q, which is not in the page", f, m[0], id)
+				}
+			}
+		}
+	}
+}

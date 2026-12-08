@@ -79,7 +79,7 @@ func TestQABenchsiteRebuild(t *testing.T) {
 			t.Errorf("the repo's checks pass after the data changed and the pages were not regenerated:\n%s", tail(out))
 		}
 		sb.regenerate(t)
-		for _, pg := range []string{"docs/index.html", "docs/ar/index.html"} {
+		for _, pg := range []string{v1EN, v1AR} {
 			n := 0
 			for _, m := range metrics(sb.read(t, pg)) {
 				if m.id == "clean.en.fahis.total_med" {
@@ -137,7 +137,7 @@ func TestQABenchsiteRebuild(t *testing.T) {
 		writeFile(t, filepath.Join(dst, "round.json"), string(b)+"\n")
 
 		sb.regenerate(t)
-		for _, pg := range []string{"docs/index.html", "docs/ar/index.html"} {
+		for _, pg := range []string{v1EN, v1AR} {
 			src := sb.read(t, pg)
 			art := element(src, "round-next-appium")
 			if art == "" {

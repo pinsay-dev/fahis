@@ -41,7 +41,7 @@ var (
 	linkRe        = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 )
 
-// Render builds the two pages from the data under repoRoot. Keys are repo-relative paths.
+// Render builds the v2 pages and the v1 backup from the data under repoRoot. Keys are repo-relative paths.
 func Render(repoRoot string) (map[string][]byte, error) {
 	rounds, err := LoadRounds(filepath.Join(repoRoot, "docs", "benchmark", "rounds"))
 	if err != nil {
@@ -93,70 +93,49 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	}
 
 	out := map[string][]byte{}
+	copies := map[string]map[string]string{"en": en, "ar": ar}
+	covViews := map[string]coverageView{}
 	for _, lang := range []struct {
 		code, dir, base, other, otherCode, canonical, file string
 		copy                                               map[string]string
 	}{
-		{"en", "ltr", "", "ar/", "ar", siteURL, "docs/index.html", en},
-		{"ar", "rtl", "../", "../?lang=en", "en", siteURL + "ar/", "docs/ar/index.html", ar},
+		{"en", "ltr", "../", "../ar/v1/", "ar", siteURL + "v1/", "docs/v1/index.html", en},
+		{"ar", "rtl", "../../", "../../v1/?lang=en", "en", siteURL + "ar/v1/", "docs/ar/v1/index.html", ar},
 	} {
 		p := pageData{
 			Lang: lang.code, Dir: lang.dir, Base: lang.base, Other: lang.other, OtherLang: lang.otherCode,
 			Canonical: lang.canonical, SiteURL: siteURL, RepoURL: repoURL,
+			AltEN: siteURL + "v1/", AltAR: siteURL + "ar/v1/",
 			LogoW: logoW, LogoH: logoH,
 			Caps: capsList, Cards: cardsList, Limits: limitsList, Strengths: strengthsList, Steps: stepsList,
 			Headline: headline.ID,
 			RawURL:   treeBase + headline.ID,
 		}
 		pageCtx := &ctx{copy: lang.copy, m: metrics[headline.ID], base: lang.base}
-		for _, r := range measured {
-			rv, err := buildRound(r, metrics[r.ID])
-			if err != nil {
-				return nil, err
-			}
-			rv.Base = lang.base
-			rv.TabIcons = tabIcons
-			rv.ReportURL = reportBase + r.ID + "/" + r.Report
-			if v, ok := lang.copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
-				rv.NoteKey = "round." + r.ID + ".note"
-			}
-			for i := range rv.Panels {
-				k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
-				if v, ok := lang.copy[k]; !ok || strings.TrimSpace(v) == "" {
-					k = "res." + rv.Panels[i].ID + ".caption"
-				}
-				rv.Panels[i].CaptionKey = k
-			}
-			roundCtx := &ctx{copy: lang.copy, m: metrics[r.ID], base: lang.base}
+		views, err := prepareRounds(measured, metrics, lang.copy, lang.base)
+		if err != nil {
+			return nil, err
+		}
+		for _, rv := range views {
+			roundCtx := &ctx{copy: lang.copy, m: metrics[rv.ID], base: lang.base}
 			tpl, err := roundCtx.parse()
 			if err != nil {
 				return nil, err
 			}
 			var buf bytes.Buffer
 			if err := tpl.ExecuteTemplate(&buf, "round", rv); err != nil {
-				return nil, fmt.Errorf("benchsite: %s: round %s: %w", lang.file, r.ID, err)
+				return nil, fmt.Errorf("benchsite: %s: round %s: %w", lang.file, rv.ID, err)
 			}
 			rv.Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
 			p.Rounds = append(p.Rounds, rv)
 		}
-		for _, r := range planned {
-			pv := plannedView{ID: r.ID}
-			for _, t := range r.Tools {
-				pv.Tools = append(pv.Tools, t.Name)
-			}
-			p.Planned = append(p.Planned, pv)
-		}
-		for _, md := range methodDefs {
-			p.Methods = append(p.Methods, methodView{
-				ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
-				ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
-				RawURL:    treeBase + headline.ID + "/data",
-			})
-		}
+		p.Planned = plannedViews(planned)
+		p.Methods = methodViews(headline)
 		p.Coverage, err = buildCoverage(cov, lang.code, lang.copy)
 		if err != nil {
 			return nil, err
 		}
+		covViews[lang.code] = p.Coverage
 		tpl, err := pageCtx.parse()
 		if err != nil {
 			return nil, err
@@ -166,6 +145,20 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("benchsite: %s: %w", lang.file, err)
 		}
 		out[lang.file] = tidy(buf.String())
+	}
+	attrIDs := make([]string, 0, len(cov.Attributes))
+	for _, a := range cov.Attributes {
+		attrIDs = append(attrIDs, a.ID)
+	}
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{measured, planned, metrics, headline}, logoW, logoH)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range v2 {
+		if _, dup := out[k]; dup {
+			return nil, fmt.Errorf("benchsite: v2 page %s collides with an existing page", k)
+		}
+		out[k] = v
 	}
 	return out, nil
 }
@@ -242,15 +235,20 @@ type ctx struct {
 	copy map[string]string
 	m    *Metrics
 	base string
+	tpl  string // template source; empty means the v1 page template
 }
 
 func (c *ctx) parse() (*template.Template, error) {
+	src := c.tpl
+	if src == "" {
+		src = pageTemplate
+	}
 	return template.New("root").Funcs(template.FuncMap{
 		"t":    c.t,
 		"tx":   c.tx,
 		"m":    c.metric,
 		"frac": c.frac,
-	}).Parse(pageTemplate)
+	}).Parse(src)
 }
 
 func dataElement(id, v string) string {
@@ -377,6 +375,7 @@ func (m *Metrics) has(id string) bool {
 type pageData struct {
 	Lang, Dir, Base, Other, OtherLang string
 	Canonical, SiteURL, RepoURL       string
+	AltEN, AltAR                      string
 	LogoW, LogoH                      int
 	Headline, RawURL                  string
 	Rounds                            []roundView
@@ -431,6 +430,56 @@ var (
 		"resources": "cpu", "authoring": "pen", "errors": "alert",
 	}
 )
+
+// prepareRounds builds each measured round's view (without Body) for one language.
+func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[string]string, base string) ([]roundView, error) {
+	var out []roundView
+	for _, r := range measured {
+		rv, err := buildRound(r, metrics[r.ID])
+		if err != nil {
+			return nil, err
+		}
+		rv.Base = base
+		rv.TabIcons = tabIcons
+		rv.ReportURL = reportBase + r.ID + "/" + r.Report
+		if v, ok := copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
+			rv.NoteKey = "round." + r.ID + ".note"
+		}
+		for i := range rv.Panels {
+			k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
+			if v, ok := copy[k]; !ok || strings.TrimSpace(v) == "" {
+				k = "res." + rv.Panels[i].ID + ".caption"
+			}
+			rv.Panels[i].CaptionKey = k
+		}
+		out = append(out, rv)
+	}
+	return out, nil
+}
+
+func methodViews(headline Round) []methodView {
+	var out []methodView
+	for _, md := range methodDefs {
+		out = append(out, methodView{
+			ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
+			ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
+			RawURL:    treeBase + headline.ID + "/data",
+		})
+	}
+	return out
+}
+
+func plannedViews(planned []Round) []plannedView {
+	var out []plannedView
+	for _, r := range planned {
+		pv := plannedView{ID: r.ID}
+		for _, t := range r.Tools {
+			pv.Tools = append(pv.Tools, t.Name)
+		}
+		out = append(out, pv)
+	}
+	return out
+}
 
 type plannedView struct {
 	ID    string
