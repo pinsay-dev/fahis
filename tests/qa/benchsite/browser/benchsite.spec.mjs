@@ -284,7 +284,8 @@ for (const p of PAGES) {
     await page.goto(p.url);
     const reached = new Set();
     const noRing = [];
-    for (let i = 0; i < 250; i++) {
+    // 400: the coverage table has an info button per cell with details since 2026-12-08.
+    for (let i = 0; i < 400; i++) {
       await page.keyboard.press('Tab');
       const f = await page.evaluate(() => {
         const el = document.activeElement;
