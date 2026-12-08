@@ -29,10 +29,13 @@ func Caps(in CapsInput) map[string]any {
 		caps["platformName"] = "iOS"
 		caps["appium:automationName"] = "XCUITest"
 	}
-	// deviceId: the resolved device's exact name and version; otherwise the user's patterns as given.
-	if in.TB.DeviceID > 0 {
+	// Always the resolved catalog device's exact name and version (Resolve prefers a free one): TestingBot does not
+	// read '*' patterns, and a request it cannot match waits with no answer.
+	if in.Sel.Device.Name != "" {
 		caps["appium:deviceName"] = in.Sel.Device.Name
-		caps["appium:platformVersion"] = in.Sel.Device.Version
+		if in.Sel.Device.Version != "" {
+			caps["appium:platformVersion"] = in.Sel.Device.Version
+		}
 	} else {
 		caps["appium:deviceName"] = in.TB.Device
 		if in.TB.Version != "" {

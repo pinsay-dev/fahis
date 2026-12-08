@@ -24,14 +24,15 @@ func TestCapsDefaults(t *testing.T) {
 	caps := testingbot.Caps(testingbot.CapsInput{
 		Platform: "android",
 		TB:       config.TestingBot{Device: "Galaxy S2*", Version: "13"},
+		Sel:      testingbot.Selection{Device: testingbot.Device{ID: 7, Name: "Galaxy S23", Version: "13.0"}},
 		AppURL:   "tb://abc", Name: "n", Build: "b",
 	})
 	want := map[string]any{
 		"platformName":           "Android",
 		"appium:automationName":  "UiAutomator2",
 		"appium:app":             "tb://abc",
-		"appium:deviceName":      "Galaxy S2*",
-		"appium:platformVersion": "13",
+		"appium:deviceName":      "Galaxy S23",
+		"appium:platformVersion": "13.0",
 		"tb:options": map[string]any{
 			"realDevice": true, "public": false, "screenrecorder": false, "screenshot": false, "recordLogs": false,
 			"appiumVersion": "latest", "idletimeout": 300, "maxduration": 1800, "name": "n", "build": "b",
@@ -44,6 +45,23 @@ func TestCapsDefaults(t *testing.T) {
 	for _, bad := range []string{`"key"`, `"secret"`} {
 		if strings.Contains(string(b), bad) {
 			t.Fatalf("caps contain %s: %s", bad, b)
+		}
+	}
+}
+
+func TestCapsPatternSendsResolvedDevice(t *testing.T) {
+	caps := testingbot.Caps(testingbot.CapsInput{
+		Platform: "ios",
+		TB:       config.TestingBot{Device: "iPhone*", Version: "26*"},
+		Sel:      testingbot.Selection{Device: testingbot.Device{ID: 33, Name: "iPhone 16", Version: "26.5"}},
+		AppURL:   "tb://abc",
+	})
+	if caps["appium:deviceName"] != "iPhone 16" || caps["appium:platformVersion"] != "26.5" {
+		t.Fatalf("caps = %v", caps)
+	}
+	for k, v := range caps {
+		if s, ok := v.(string); ok && strings.Contains(s, "*") {
+			t.Fatalf("caps[%s] = %q contains *", k, s)
 		}
 	}
 }

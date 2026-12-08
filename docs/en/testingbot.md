@@ -109,7 +109,7 @@ A target that has `testingbot` must not also set `device`, `avd`, `worker`, `sta
 - `deviceId` pins one catalog entry, so its model and version. Set it alone.
 - `phoneOnly` or `tabletOnly` narrows the match.
 
-Fahis checks the catalog before it asks for a session. When nothing matches, it fails at once with exit code `2` and lists up to 10 available names. TestingBot itself would keep the request waiting with no answer. When devices match but all are busy (or your plan's concurrency is in use), the request queues for up to `allocationTimeoutSec`, then fails with exit code `4`.
+Fahis checks the catalog before it asks for a session. When nothing matches, it fails at once with exit code `2` and lists up to 10 available names. TestingBot itself would keep the request waiting with no answer. With a pattern, Fahis asks TestingBot for the exact name and version of a matching device that is free at that moment. When devices match but all are busy (or your plan's concurrency is in use), the request queues for up to `allocationTimeoutSec`, then fails with exit code `4`. Allocation also counts against the test's `--timeout` (default 2 minutes): raise it when devices are often busy.
 
 ## 6. The App
 
@@ -275,6 +275,6 @@ mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ &&
 | `permissions` | Unsupported: permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones. |
 | Video | Unsupported: local screen recording is not available on TestingBot; `testingbot.cloudVideo` records in TestingBot's cloud. |
 
-**Busy devices.** When the exact device you named is in use, TestingBot gives up after about 390 seconds with "device is currently in use". Prefer a `device` pattern (`iPhone*`) over one exact name. Fahis reports the failure as `RESOURCE_LIMIT`.
+**Busy devices.** When the exact device you named is in use, TestingBot gives up after about 390 seconds with "device is currently in use". Prefer a `device` pattern (`iPhone*`) over one exact name: Fahis then picks a matching device that is free. Fahis reports the failure as `RESOURCE_LIMIT`.
 
 **Status.** iOS on TestingBot is implemented and not yet qualified on a live device.

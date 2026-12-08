@@ -496,12 +496,19 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 	build := testingbot.BuildName(tb, getenv, now())
 
 	hub := &android.UIA2{BaseURL: hubURL, Remote: &android.RemoteHub{Authorization: creds.Authorization()}, Transport: transportOf(x.HTTP)}
+	start := now()
 	allocCtx, cancel := context.WithTimeout(ctx, alloc)
 	defer cancel()
 	err = hub.CreateSession(allocCtx, testingbot.Caps(testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build}))
 	if err != nil {
-		if (errors.Is(allocCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil) || testingbot.IsDeviceBusy(err) {
-			return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", int(alloc.Seconds()), user.MaxConcurrentMobile))
+		if errors.Is(allocCtx.Err(), context.DeadlineExceeded) || testingbot.IsDeviceBusy(err) {
+			waited := int(now().Sub(start).Round(time.Second) / time.Second)
+			limit := int(alloc.Seconds())
+			if waited < limit && !testingbot.IsDeviceBusy(err) {
+				// The test's own deadline (--timeout) ended before allocationTimeoutSec.
+				return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s (the test's timeout ended first; raise --timeout above allocationTimeoutSec %d s): the matching devices are busy or the account's concurrency limit (%d) is in use", waited, limit, user.MaxConcurrentMobile))
+			}
+			return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", limit, user.MaxConcurrentMobile))
 		}
 		return nil, err
 	}
