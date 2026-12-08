@@ -4,7 +4,6 @@ package config
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -139,7 +138,7 @@ func (w *workersValue) UnmarshalJSON(data []byte) error {
 	s := string(trimmed)
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		return errcode.New(errcode.InvalidInput, fmt.Sprintf("resources.workers: expected \"auto\" or integer, got %s", s))
+		return errcode.New(errcode.InvalidInput, `resources.workers: expected "auto" or an integer`)
 	}
 	*w = workersValue(strconv.FormatInt(n, 10))
 	return nil

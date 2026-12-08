@@ -531,6 +531,26 @@ func TestQABenchsite(t *testing.T) {
 				t.Errorf("Fahis android cell does not say physical devices are not yet qualified: %q", text(cellOf["android"]))
 			}
 		}
+		// TestingBot real devices (fahis-testingbot, 2026-12-08): when the matrix qualifies the TestingBot cloud row,
+		// the Fahis android cell says so, keeps local USB phones unqualified, and no longer says physical devices are
+		// all unqualified. The Arabic cell names TestingBot too.
+		if levelOf["Android phone (physical, TestingBot cloud)"] == "qualified on TestingBot real devices" {
+			c := strings.ToLower(text(cellOf["android"]))
+			if !strings.Contains(c, "testingbot") || !strings.Contains(c, "qualified on testingbot real devices") {
+				t.Errorf("support matrix qualifies Android on TestingBot real devices; the Fahis android cell does not show it: %q", text(cellOf["android"]))
+			}
+			if strings.Contains(c, "physical devices not yet qualified") {
+				t.Errorf("Fahis android cell still says physical devices are not yet qualified: %q", text(cellOf["android"]))
+			}
+			if strings.HasPrefix(levelOf["Android phone (physical, local USB)"], "unqualified") && !strings.Contains(c, "usb") {
+				t.Errorf("Fahis android cell does not keep local USB phones unqualified: %q", text(cellOf["android"]))
+			}
+			if rs := elements(element(ar.src, "coverage"), `<tr\b[^>]*data-entry="fahis"`); len(rs) == 1 {
+				if tds, i := elements(rs[0], `<td\b`), indexOf(attrIDs, "android"); i >= 0 && i < len(tds) && !strings.Contains(text(tds[i]), "TestingBot") {
+					t.Errorf("Arabic Fahis android cell does not name TestingBot: %q", text(tds[i]))
+				}
+			}
+		}
 		tvc := strings.ToLower(text(cellOf["smart_tv"]))
 		if levelOf["LG webOS"] == "unsupported" && !strings.Contains(tvc, "webos unsupported") && !strings.Contains(tvc, "unsupported") {
 			t.Errorf("Fahis smart-TV cell does not show LG webOS as unsupported: %q", tvc)
@@ -1203,4 +1223,14 @@ func roundShape(t *testing.T, root, id string) ([]string, string) {
 		}
 	}
 	return sortedKeys(tests), strconv.Itoa(maxIter)
+}
+
+// indexOf returns the position of s in xs, or -1.
+func indexOf(xs []string, s string) int {
+	for i, x := range xs {
+		if x == s {
+			return i
+		}
+	}
+	return -1
 }
