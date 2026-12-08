@@ -17,6 +17,8 @@
 <article class="round" id="round-{{.ID}}">
 <h3>{{t "res.round"}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
+{{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
+<p class="round-report"><a href="{{.ReportURL}}" rel="noopener">{{t "res.report"}}</a></p>
 <div class="runs" role="group" aria-label="{{tx "res.runs"}}">
 <span class="runs-label">{{t "res.runs"}}</span>
 <button type="button" data-runs="en" aria-pressed="true">{{t "res.runs.en"}}</button>
@@ -30,7 +32,7 @@
 {{range $b := $p.Blocks}}
 <div{{if $b.Runs}} data-runs="{{$b.Runs}}"{{end}}>
 {{if $b.Runs}}<h4>{{t (printf "res.runs.%s" $b.Runs)}}</h4>{{end}}
-<p class="caption">{{t (printf "res.%s.caption" $p.ID)}}</p>
+<p class="caption">{{t $p.CaptionKey}}</p>
 <div class="chart" aria-hidden="true">
 {{range $b.Chart}}<div class="bar" data-tool="{{.Tool}}" style="--v:{{frac .ID .Of .Peers}}"><span class="bar-label">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}</span></div>
 {{end}}</div>
@@ -131,6 +133,7 @@
 {{range .Rounds}}{{.Body}}
 {{end}}</section>
 
+{{if .Planned}}
 <section id="next">
 <h2>{{t "next.title"}}</h2>
 {{range .Planned}}<article class="planned" id="planned-{{.ID}}">
@@ -138,6 +141,7 @@
 <p><strong>{{t "next.planned"}}</strong> {{t "next.body"}}</p>
 </article>
 {{end}}</section>
+{{end}}
 
 <section id="conditions">
 <h2>{{t "cond.title"}}</h2>
