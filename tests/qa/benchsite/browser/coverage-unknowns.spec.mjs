@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PAGES = [
-  { lang: 'en', url: './' },
-  { lang: 'ar', url: './ar/' },
+  { lang: 'en', url: './v1/' },
+  { lang: 'ar', url: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];

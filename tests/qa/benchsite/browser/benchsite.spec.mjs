@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PAGES = [
-  { lang: 'en', url: './' },
-  { lang: 'ar', url: './ar/' },
+  { lang: 'en', url: './v1/' },
+  { lang: 'ar', url: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
 
@@ -79,7 +79,7 @@ for (const p of PAGES) {
 test.describe('languages and right-to-left', () => {
   test('benchsite AC6 — Arabic page is rtl: tables, charts and navigation read right to left', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('./ar/');
+    await page.goto('./ar/v1/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const dirOf = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).direction);
@@ -100,7 +100,7 @@ test.describe('languages and right-to-left', () => {
   });
 
   test('benchsite AC6 — English page is ltr, bars grow from the left', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./v1/');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     const fill = await page.locator('[role="tabpanel"]:visible .bar-track:visible').first().locator('.bar-fill').boundingBox();
     const track = await page.locator('[role="tabpanel"]:visible .bar-track:visible').first().boundingBox();
@@ -110,11 +110,11 @@ test.describe('languages and right-to-left', () => {
   for (const width of [360, 1280]) {
     test(`benchsite AC6 — the language switch is visible and works both ways at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('./');
+      await page.goto('./v1/');
       const sw = page.locator('header.site .lang-switch');
       await expect(sw).toBeVisible();
       await sw.click();
-      await expect(page).toHaveURL(/\/ar\/(#.*)?$/);
+      await expect(page).toHaveURL(/\/ar\/v1\/(#.*)?$/);
       await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
       await expect(page.locator('header.site .lang-switch')).toBeVisible();
       await page.locator('header.site .lang-switch').click();
@@ -125,20 +125,20 @@ test.describe('languages and right-to-left', () => {
   test.describe('first visit, Arabic browser', () => {
     test.use({ locale: 'ar-EG' });
     test('benchsite AC6 — first visit follows the browser language; a chosen language and ?lang=en win', async ({ page }) => {
-      await page.goto('./');
-      await expect(page).toHaveURL(/\/ar\/$/);
-      await page.goto('./?lang=en');
+      await page.goto('./v1/');
+      await expect(page).toHaveURL(/\/ar\/v1\/$/);
+      await page.goto('./v1/?lang=en');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await page.goto('./ar/');
+      await page.goto('./ar/v1/');
       await page.locator('header.site .lang-switch').click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await page.goto('./');
+      await page.goto('./v1/');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     });
   });
 
   test('benchsite AC6 — an English browser stays on the English page', async ({ page }) => {
-    await page.goto('./');
+    await page.goto('./v1/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 });
