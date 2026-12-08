@@ -1,0 +1,113 @@
+started_at	tool	locale	test	iter	kind	result	exit	fixture_s	tool_s	total_s	host_rss_peak_mb	host_cpu_s	adb_server_cpu_s	device_cpu_s	artifact_bytes	fail_step	fail_msg	load1	order	load_gate	load_wait_s	infra_cause	appium_server_rss_mb	appium_server_cpu_s	helper_swap
+2026-12-08T21:50:17Z	fahis	en	S01	1	break-B1	FAIL	1	0.1	4.8	5.2	28.1	0.40	0.01	4.46	327680	s01-1	ASSERTION_FAILED assertion not satisfied: not_found	3.91	1	ok	0	-			0
+2026-12-08T21:50:29Z	fahis	en	S01	2	break-B1	FAIL	1	0.1	4.6	5.1	28.5	0.40	0.02	4.48	327680	s01-1	ASSERTION_FAILED assertion not satisfied: not_found	3.77	1	ok	0	-			0
+2026-12-08T21:50:40Z	fahis	en	S01	3	break-B1	FAIL	1	0.1	4.6	5.0	28.3	0.39	0.02	4.34	327680	s01-1	ASSERTION_FAILED assertion not satisfied: not_found	4.46	1	ok	0	-			0
+2026-12-08T21:50:52Z	fahis	en	S01	1	recover	PASS	0	0.1	4.6	5.0	27.6	0.39	0.02	4.42	20480	-	-	5.81	1	ok	0	-			0
+2026-12-08T21:51:05Z	appium	en	S01	1	break-B1	FAIL	1	0.2	5.0	5.5	38.6	0.21	0.04	3.64	36864	test_s01	AssertionError: S01.1 My media row header	5.38	2	ok	0	-	168.9	0.13	1
+2026-12-08T21:51:17Z	appium	en	S01	2	break-B1	FAIL	1	0.1	5.0	5.4	38.7	0.19	0.03	3.61	36864	test_s01	AssertionError: S01.1 My media row header	6.22	2	ok	0	-	181.6	0.13	0
+2026-12-08T21:51:28Z	appium	en	S01	3	break-B1	FAIL	1	0.1	5.0	5.4	38.7	0.19	0.03	3.67	36864	test_s01	AssertionError: S01.1 My media row header	5.59	2	ok	0	-	183.8	0.09	0
+2026-12-08T21:51:41Z	appium	en	S01	1	recover	PASS	0	0.1	4.7	5.1	38.0	0.18	0.04	3.86	40960	-	-	5.20	2	ok	0	-	141.2	0.13	0
+2026-12-08T21:51:53Z	maestro	en	S01	1	break-B1	FAIL	1	0.1	24.2	24.6	617.8	7.79	0.20	13.27	524288	S01.1 My media header	S01.1 My media header... FAILED	5.28	3	ok	0	-			0
+2026-12-08T21:52:24Z	maestro	en	S01	2	break-B1	FAIL	1	0.2	24.0	24.4	373.9	7.37	0.21	13.65	528384	S01.1 My media header	S01.1 My media header... FAILED	3.98	3	ok	0	-			0
+2026-12-08T21:52:55Z	maestro	en	S01	3	break-B1	FAIL	1	0.2	23.9	24.4	333.5	6.90	0.20	13.52	528384	S01.1 My media header	S01.1 My media header... FAILED	3.86	3	ok	0	-			0
+2026-12-08T21:53:27Z	maestro	en	S01	1	recover	PASS	0	0.1	8.7	9.1	393.4	6.17	0.05	4.61	81920	-	-	4.86	3	ok	0	-			0
+2026-12-08T21:53:44Z	espresso	en	S01	1	break-B1	FAIL	0	0.1	2.4	2.7	9.9	0.00	0.00	3.14	12288	s01	androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.	5.61	4	ok	0	-			0
+2026-12-08T21:53:52Z	espresso	en	S01	2	break-B1	FAIL	0	0.1	7.0	7.4	9.9	0.00	0.00	2.87	12288	s01	androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.	5.33	4	ok	0	-			0
+2026-12-08T21:54:06Z	espresso	en	S01	3	break-B1	FAIL	0	0.1	6.8	7.2	9.9	0.00	0.00	2.80	12288	s01	androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.	5.54	4	ok	0	-			0
+2026-12-08T21:54:20Z	espresso	en	S01	1	recover	PASS	0	0.1	6.8	7.2	9.9	0.00	0.00	3.21	4096	-	-	4.74	4	ok	0	-			0
+2026-12-08T21:54:43Z	appium	en	S04	1	break-B2	FAIL	1	0.2	16.7	17.2	38.9	0.30	0.07	8.38	81920	test_s04	selenium.common.exceptions.TimeoutException: Message:	5.75	1	ok	0	-	137.0	0.17	0
+2026-12-08T21:55:08Z	appium	en	S04	2	break-B2	FAIL	1	0.2	16.8	17.4	39.1	0.31	0.06	8.41	81920	test_s04	selenium.common.exceptions.TimeoutException: Message:	6.06	1	ok	0	-	136.6	0.16	0
+2026-12-08T21:55:32Z	appium	en	S04	3	break-B2	FAIL	1	0.2	16.0	16.5	38.9	0.24	0.05	7.04	81920	test_s04	selenium.common.exceptions.TimeoutException: Message:	6.76	1	ok	0	-	135.6	0.17	0
+2026-12-08T21:55:56Z	appium	en	S01	2	recover	PASS	0	0.1	5.0	5.5	37.9	0.20	0.04	4.30	40960	-	-	6.80	1	ok	0	-	137.8	0.13	0
+2026-12-08T21:56:09Z	maestro	en	S04	1	break-B2	FAIL	1	0.1	21.4	21.8	623.2	8.46	0.18	11.35	425984	S04.4 focus Bench Movie 37	S04.4 focus Bench Movie 37... FAILED	5.98	2	ok	0	-			0
+2026-12-08T21:56:37Z	maestro	en	S04	2	break-B2	FAIL	1	0.2	21.3	21.7	602.6	8.15	0.18	11.17	430080	S04.4 focus Bench Movie 37	S04.4 focus Bench Movie 37... FAILED	6.46	2	ok	0	-			0
+2026-12-08T21:57:06Z	maestro	en	S04	3	break-B2	FAIL	1	0.2	20.4	20.8	412.3	7.77	0.17	10.91	421888	S04.4 focus Bench Movie 37	S04.4 focus Bench Movie 37... FAILED	6.43	2	ok	0	-			0
+2026-12-08T21:57:34Z	maestro	en	S01	2	recover	PASS	0	0.1	9.3	9.6	426.6	6.93	0.12	5.19	86016	-	-	6.23	2	ok	0	-			0
+2026-12-08T21:57:50Z	espresso	en	S04	1	break-B2	FAIL	0	0.1	13.5	13.9	9.9	0.00	0.01	5.71	4096	s04	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus	5.37	3	ok	0	-			0
+2026-12-08T21:58:12Z	espresso	en	S04	2	break-B2	FAIL	0	0.2	8.4	8.8	9.9	0.00	0.01	5.17	4096	s04	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus	10.17	3	ok	0	-			0
+2026-12-08T21:58:28Z	espresso	en	S04	3	break-B2	FAIL	0	0.1	12.8	13.2	9.9	0.00	0.00	4.50	4096	s04	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus	10.23	3	ok	0	-			0
+2026-12-08T21:58:48Z	espresso	en	S01	2	recover	PASS	0	0.1	6.9	7.2	9.9	0.00	0.00	3.14	4096	-	-	8.16	3	ok	0	-			0
+2026-12-08T21:59:02Z	fahis	en	S04	1	break-B2	FAIL	1	0.2	17.0	17.5	32.0	0.58	0.05	10.82	327680	s04-4	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	7.37	4	ok	0	-			1
+2026-12-08T21:59:27Z	fahis	en	S04	2	break-B2	FAIL	1	0.1	16.9	17.3	31.5	0.55	0.04	10.84	327680	s04-4	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	7.49	4	ok	0	-			0
+2026-12-08T21:59:50Z	fahis	en	S04	3	break-B2	FAIL	1	0.1	17.1	17.5	31.7	0.56	0.04	10.88	323584	s04-4	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	6.15	4	ok	0	-			0
+2026-12-08T22:00:15Z	fahis	en	S01	2	recover	PASS	0	0.1	4.5	4.9	27.1	0.37	0.01	4.24	20480	-	-	5.28	4	ok	0	-			0
+2026-12-08T22:00:33Z	maestro	en	S02	1	break-B3	FAIL	1	0.1	16.3	16.7	418.3	7.54	0.14	8.60	401408	S02.2 focus Bench Movie 39	S02.2 focus Bench Movie 39... FAILED	6.12	1	ok	0	-			0
+2026-12-08T22:00:56Z	maestro	en	S02	2	break-B3	FAIL	1	0.2	16.2	16.6	422.0	7.49	0.15	8.68	397312	S02.2 focus Bench Movie 39	S02.2 focus Bench Movie 39... FAILED	5.19	1	ok	0	-			0
+2026-12-08T22:01:18Z	maestro	en	S02	3	break-B3	FAIL	1	0.2	16.4	16.8	380.2	7.74	0.15	9.06	397312	S02.2 focus Bench Movie 39	S02.2 focus Bench Movie 39... FAILED	6.00	1	ok	0	-			0
+2026-12-08T22:01:42Z	maestro	en	S01	3	recover	PASS	0	0.1	8.6	9.0	407.0	6.81	0.03	4.43	73728	-	-	4.83	1	ok	0	-			0
+2026-12-08T22:01:58Z	espresso	en	S02	1	break-B3	FAIL	0	0.1	12.5	12.8	9.9	0.00	0.01	3.95	4096	s02	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus	4.03	2	ok	0	-			0
+2026-12-08T22:02:17Z	espresso	en	S02	2	break-B3	FAIL	0	0.2	12.2	12.6	9.9	0.00	0.01	3.91	4096	s02	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus	3.85	2	ok	0	-			0
+2026-12-08T22:02:35Z	espresso	en	S02	3	break-B3	FAIL	0	0.1	7.2	7.6	9.9	0.00	0.00	3.74	4096	s02	java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus	3.01	2	ok	0	-			0
+2026-12-08T22:02:50Z	espresso	en	S01	3	recover	PASS	0	0.1	2.1	2.4	9.9	0.00	0.00	2.93	4096	-	-	3.74	2	ok	0	-			0
+2026-12-08T22:03:00Z	fahis	en	S02	1	break-B3	FAIL	1	0.1	11.7	12.1	30.1	0.48	0.04	8.27	327680	s02-2	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	4.64	3	ok	0	-			0
+2026-12-08T22:03:18Z	fahis	en	S02	2	break-B3	FAIL	1	0.1	11.6	12.0	30.5	0.48	0.04	8.04	327680	s02-2	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	4.05	3	ok	0	-			0
+2026-12-08T22:03:36Z	fahis	en	S02	3	break-B3	FAIL	1	0.1	12.0	12.4	30.5	0.50	0.04	8.31	327680	s02-2	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch	4.83	3	ok	0	-			0
+2026-12-08T22:03:56Z	fahis	en	S01	3	recover	PASS	0	0.1	4.5	4.9	27.3	0.37	0.02	4.32	20480	-	-	4.37	3	ok	0	-			0
+2026-12-08T22:04:07Z	appium	en	S02	1	break-B3	FAIL	1	0.2	10.8	11.2	38.7	0.23	0.05	5.31	69632	test_s02	selenium.common.exceptions.TimeoutException: Message:	5.50	4	ok	0	-	139.2	0.16	1
+2026-12-08T22:04:25Z	appium	en	S02	2	break-B3	FAIL	1	0.1	10.7	11.1	38.8	0.21	0.05	5.08	69632	test_s02	selenium.common.exceptions.TimeoutException: Message:	5.84	4	ok	0	-	142.2	0.15	0
+2026-12-08T22:04:42Z	appium	en	S02	3	break-B3	FAIL	1	0.1	10.6	11.0	38.8	0.20	0.05	5.11	69632	test_s02	selenium.common.exceptions.TimeoutException: Message:	6.18	4	ok	0	-	143.5	0.15	0
+2026-12-08T22:05:00Z	appium	en	S01	3	recover	PASS	0	0.1	4.7	5.1	38.0	0.18	0.05	4.09	45056	-	-	6.14	4	ok	0	-	147.1	0.12	0
+2026-12-08T22:05:18Z	espresso	en	S03	1	break-B4	PASS	0	0.1	7.8	8.2	9.9	0.00	0.00	3.88	4096	-	-	7.09	1	ok	0	-			0
+2026-12-08T22:05:33Z	espresso	en	S03	2	break-B4	PASS	0	0.2	7.7	8.1	9.9	0.00	0.01	3.66	4096	-	-	6.62	1	ok	0	-			0
+2026-12-08T22:05:47Z	espresso	en	S03	3	break-B4	PASS	0	0.1	7.3	7.7	9.9	0.00	0.00	3.49	4096	-	-	5.38	1	ok	0	-			0
+2026-12-08T22:06:02Z	espresso	en	S01	4	recover	PASS	0	0.1	7.0	7.3	9.9	0.00	0.01	2.91	4096	-	-	5.79	1	ok	0	-			0
+2026-12-08T22:06:16Z	fahis	en	S03	1	break-B4	FAIL	1	0.2	16.1	16.6	31.9	0.56	0.05	10.11	286720	s03-5	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S	6.23	2	ok	0	-			1
+2026-12-08T22:06:40Z	fahis	en	S03	2	break-B4	FAIL	1	0.1	15.9	16.3	31.4	0.55	0.04	9.66	286720	s03-5	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S	6.54	2	ok	0	-			0
+2026-12-08T22:07:02Z	fahis	en	S03	3	break-B4	FAIL	1	0.1	16.1	16.5	31.6	0.53	0.05	10.34	282624	s03-5	WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S	5.47	2	ok	0	-			0
+2026-12-08T22:07:26Z	fahis	en	S01	4	recover	PASS	0	0.1	4.5	4.9	27.5	0.37	0.02	4.22	20480	-	-	4.78	2	ok	0	-			0
+2026-12-08T22:07:38Z	appium	en	S03	1	break-B4	FAIL	1	0.2	14.5	14.9	38.8	0.21	0.06	6.72	90112	test_s03	selenium.common.exceptions.TimeoutException: Message: 	5.99	3	ok	0	-	133.8	0.22	1
+2026-12-08T22:07:59Z	appium	en	S03	2	break-B4	FAIL	1	0.1	14.4	14.8	38.8	0.21	0.06	6.60	94208	test_s03	selenium.common.exceptions.TimeoutException: Message: 	5.56	3	ok	0	-	148.7	0.21	0
+2026-12-08T22:08:20Z	appium	en	S03	3	break-B4	FAIL	1	0.1	14.4	14.8	38.8	0.21	0.06	6.80	94208	test_s03	selenium.common.exceptions.TimeoutException: Message: 	4.46	3	ok	0	-	160.4	0.22	0
+2026-12-08T22:08:42Z	appium	en	S01	4	recover	PASS	0	0.1	4.7	5.1	37.9	0.18	0.04	3.94	40960	-	-	6.11	3	ok	0	-	153.6	0.13	0
+2026-12-08T22:08:55Z	maestro	en	S03	1	break-B4	FAIL	1	0.1	18.8	19.2	416.6	7.49	0.08	9.53	446464	S03.5 focus Play	S03.5 focus Play... FAILED	6.20	4	ok	0	-			0
+2026-12-08T22:09:20Z	maestro	en	S03	2	break-B4	FAIL	1	0.1	18.9	19.3	365.4	7.30	0.09	9.70	454656	S03.5 focus Play	S03.5 focus Play... FAILED	5.50	4	ok	0	-			0
+2026-12-08T22:09:45Z	maestro	en	S03	3	break-B4	FAIL	1	0.1	19.5	19.9	397.7	7.25	0.08	9.58	434176	S03.5 focus Play	S03.5 focus Play... FAILED	4.40	4	ok	0	-			0
+2026-12-08T22:10:12Z	maestro	en	S01	4	recover	PASS	0	0.1	9.0	9.4	364.8	6.71	0.11	5.17	77824	-	-	5.04	4	ok	0	-			0
+2026-12-08T22:10:34Z	fahis	en	S05	1	break-B5	FAIL	1	0.1	7.5	7.9	30.8	0.43	0.03	7.18	294912	s05-2	ASSERTION_FAILED assertion not satisfied: not_found	5.34	1	ok	0	-			1
+2026-12-08T22:10:49Z	fahis	en	S05	2	break-B5	FAIL	1	0.1	7.4	7.8	30.3	0.43	0.02	7.41	294912	s05-2	ASSERTION_FAILED assertion not satisfied: not_found	4.66	1	ok	0	-			0
+2026-12-08T22:11:03Z	fahis	en	S05	3	break-B5	FAIL	1	0.1	7.4	7.8	30.7	0.43	0.03	7.22	294912	s05-2	ASSERTION_FAILED assertion not satisfied: not_found	4.32	1	ok	0	-			0
+2026-12-08T22:11:18Z	fahis	en	S01	5	recover	PASS	0	0.1	4.4	4.8	27.6	0.36	0.02	4.21	20480	-	-	3.80	1	ok	0	-			0
+2026-12-08T22:11:30Z	appium	en	S05	1	break-B5	FAIL	1	0.2	6.3	6.7	38.7	0.20	0.04	5.07	40960	test_s05	IndexError: list index out of range	4.36	2	ok	0	-	160.3	0.11	1
+2026-12-08T22:11:43Z	appium	en	S05	2	break-B5	FAIL	1	0.1	6.2	6.6	38.7	0.19	0.04	5.10	40960	test_s05	IndexError: list index out of range	5.20	2	ok	0	-	145.5	0.11	0
+2026-12-08T22:11:56Z	appium	en	S05	3	break-B5	FAIL	1	0.1	6.2	6.7	38.8	0.20	0.04	5.02	40960	test_s05	IndexError: list index out of range	5.77	2	ok	0	-	140.8	0.12	0
+2026-12-08T22:12:10Z	appium	en	S01	5	recover	PASS	0	0.1	4.7	5.0	37.9	0.18	0.04	3.96	40960	-	-	5.22	2	ok	0	-	144.5	0.11	0
+2026-12-08T22:12:21Z	maestro	en	S05	1	break-B5	FAIL	1	0.1	27.9	28.3	424.2	7.82	0.23	19.53	606208	S05.2 status text	S05.2 status text... FAILED	5.08	3	ok	0	-			0
+2026-12-08T22:12:56Z	maestro	en	S05	2	break-B5	FAIL	1	0.1	27.5	27.9	410.7	7.80	0.23	19.60	606208	S05.2 status text	S05.2 status text... FAILED	4.28	3	ok	0	-			0
+2026-12-08T22:13:30Z	maestro	en	S05	3	break-B5	FAIL	1	0.1	27.7	28.1	367.5	7.88	0.24	19.81	606208	S05.2 status text	S05.2 status text... FAILED	4.07	3	ok	0	-			0
+2026-12-08T22:14:05Z	maestro	en	S01	5	recover	PASS	0	0.1	8.5	8.8	385.8	6.74	0.03	4.25	86016	-	-	4.02	3	ok	0	-			0
+2026-12-08T22:14:21Z	espresso	en	S05	1	break-B5	FAIL	0	0.1	15.4	15.7	9.9	0.00	0.01	7.55	245760	s05	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>	3.99	4	ok	0	-			0
+2026-12-08T22:14:43Z	espresso	en	S05	2	break-B5	FAIL	0	0.2	15.1	15.5	9.9	0.00	0.00	7.25	200704	s05	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>	3.51	4	ok	0	-			0
+2026-12-08T22:15:04Z	espresso	en	S05	3	break-B5	FAIL	0	0.2	14.8	15.2	9.9	0.00	0.00	7.27	200704	s05	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>	4.26	4	ok	0	-			0
+2026-12-08T22:15:27Z	espresso	en	S01	5	recover	PASS	0	0.2	6.6	7.0	9.9	0.00	0.01	2.84	4096	-	-	3.85	4	ok	0	-			0
+2026-12-08T22:15:47Z	appium	en	S06	1	break-B6	FAIL	1	0.1	15.7	16.1	38.8	0.22	0.06	5.83	90112	test_s06	selenium.common.exceptions.TimeoutException: Message:	4.28	1	ok	0	-	130.9	0.19	0
+2026-12-08T22:16:09Z	appium	en	S06	2	break-B6	FAIL	1	0.2	15.1	15.5	38.8	0.23	0.06	5.67	90112	test_s06	selenium.common.exceptions.TimeoutException: Message:	4.98	1	ok	0	-	139.3	0.18	0
+2026-12-08T22:16:30Z	appium	en	S06	3	break-B6	FAIL	1	0.1	15.1	15.5	38.8	0.21	0.06	5.70	90112	test_s06	selenium.common.exceptions.TimeoutException: Message:	4.39	1	ok	0	-	144.0	0.19	0
+2026-12-08T22:16:53Z	appium	en	S01	6	recover	PASS	0	0.1	4.7	5.1	37.9	0.18	0.04	4.04	40960	-	-	3.81	1	ok	0	-	148.8	0.11	0
+2026-12-08T22:17:05Z	maestro	en	S06	1	break-B6	FAIL	1	0.1	22.8	23.1	413.5	7.63	0.21	12.49	430080	S-wait results	S-wait results... FAILED	3.10	2	ok	0	-			0
+2026-12-08T22:17:34Z	maestro	en	S06	2	break-B6	FAIL	1	0.1	21.5	21.9	424.2	7.60	0.18	11.88	434176	S-wait results	S-wait results... FAILED	2.75	2	ok	0	-			0
+2026-12-08T22:18:02Z	maestro	en	S06	3	break-B6	FAIL	1	0.1	21.8	22.2	430.3	7.60	0.20	12.10	434176	S-wait results	S-wait results... FAILED	3.00	2	ok	0	-			0
+2026-12-08T22:18:31Z	maestro	en	S01	6	recover	PASS	0	0.1	8.4	8.8	412.6	6.64	0.03	4.37	86016	-	-	3.65	2	ok	0	-			0
+2026-12-08T22:18:47Z	espresso	en	S06	1	break-B6	FAIL	0	0.1	16.7	17.0	9.9	0.00	0.00	6.59	4096	s06	androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms	3.96	3	ok	0	-			0
+2026-12-08T22:19:10Z	espresso	en	S06	2	break-B6	FAIL	0	0.1	16.4	16.7	9.9	0.00	0.00	6.49	4096	s06	androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms	3.17	3	ok	0	-			0
+2026-12-08T22:19:34Z	espresso	en	S06	3	break-B6	FAIL	0	0.1	16.7	17.0	9.9	0.00	0.01	6.46	4096	s06	androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms	2.56	3	ok	0	-			0
+2026-12-08T22:19:58Z	espresso	en	S01	6	recover	PASS	0	0.1	6.7	7.0	9.9	0.00	0.00	2.81	4096	-	-	2.54	3	ok	0	-			0
+2026-12-08T22:20:12Z	fahis	en	S06	1	break-B6	FAIL	1	0.1	10.9	11.3	28.5	0.45	0.03	6.72	135168	a3	INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback	3.60	4	ok	0	-			1
+2026-12-08T22:20:30Z	fahis	en	S06	2	break-B6	FAIL	1	0.1	11.1	11.5	28.1	0.44	0.03	6.92	135168	a3	INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback	3.39	4	ok	0	-			0
+2026-12-08T22:20:48Z	fahis	en	S06	3	break-B6	FAIL	1	0.1	11.0	11.4	28.0	0.44	0.04	6.64	135168	a3	INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback	3.79	4	ok	0	-			0
+2026-12-08T22:21:07Z	fahis	en	S01	6	recover	PASS	0	0.1	4.5	4.9	27.8	0.37	0.02	4.31	20480	-	-	3.22	4	ok	0	-			0
+2026-12-08T22:21:24Z	maestro	en	S03	1	break-B7	FAIL	1	0.1	22.7	23.1	389.4	7.31	0.12	10.68	1990656	S-wait ENTER to details	S-wait ENTER to details... FAILED	5.57	1	ok	0	-			0
+2026-12-08T22:21:53Z	maestro	en	S03	2	break-B7	FAIL	1	0.2	22.6	23.0	402.9	7.44	0.12	10.62	1998848	S-wait ENTER to details	S-wait ENTER to details... FAILED	5.45	1	ok	0	-			0
+2026-12-08T22:22:23Z	maestro	en	S03	3	break-B7	FAIL	1	0.2	22.6	23.0	392.2	7.46	0.12	10.72	2007040	S-wait ENTER to details	S-wait ENTER to details... FAILED	4.95	1	ok	0	-			0
+2026-12-08T22:22:53Z	maestro	en	S01	7	recover	PASS	0	0.1	8.8	9.1	362.8	6.72	0.09	4.76	86016	-	-	4.85	1	ok	0	-			0
+2026-12-08T22:23:10Z	espresso	en	S03	1	break-B7	FAIL	0	0.1	2.6	2.9	9.9	0.00	0.01	3.44	28672	s03	java.lang.RuntimeException: java.lang.reflect.InvocationTargetException	5.37	2	ok	0	-			0
+2026-12-08T22:23:18Z	espresso	en	S03	2	break-B7	FAIL	0	0.1	7.5	7.9	9.9	0.00	0.00	3.65	28672	s03	java.lang.RuntimeException: java.lang.reflect.InvocationTargetException	5.34	2	ok	0	-			0
+2026-12-08T22:23:32Z	espresso	en	S03	3	break-B7	FAIL	0	0.1	7.5	7.8	9.9	0.00	0.01	3.30	28672	s03	java.lang.RuntimeException: java.lang.reflect.InvocationTargetException	4.67	2	ok	0	-			0
+2026-12-08T22:23:47Z	espresso	en	S01	7	recover	PASS	0	0.1	2.0	2.3	9.9	0.00	0.00	2.92	4096	-	-	4.24	2	ok	0	-			0
+2026-12-08T22:23:56Z	fahis	en	S03	1	break-B7	FAIL	1	0.1	13.2	13.6	43.9	0.48	0.04	8.48	4399104	w3	PRECONDITION_FAILED the app under test crashed (process 20538 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected	4.55	3	ok	1	-			0
+2026-12-08T22:24:16Z	fahis	en	S03	2	break-B7	FAIL	1	0.1	13.2	13.6	47.2	0.48	0.03	8.61	4399104	w3	PRECONDITION_FAILED the app under test crashed (process 21198 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected	4.22	3	ok	1	-			0
+2026-12-08T22:24:35Z	fahis	en	S03	3	break-B7	FAIL	1	0.1	13.3	13.6	46.7	0.46	0.03	8.37	4399104	w3	PRECONDITION_FAILED the app under test crashed (process 21831 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected	3.61	3	ok	1	-			0
+2026-12-08T22:24:56Z	fahis	en	S01	7	recover	PASS	0	0.1	4.6	5.0	27.1	0.37	0.02	4.39	20480	-	-	3.30	3	ok	1	-			0
+2026-12-08T22:25:08Z	appium	en	S03	1	break-B7	FAIL	1	0.2	18.0	18.5	38.8	0.23	0.06	7.28	61440	test_s03	selenium.common.exceptions.TimeoutException: Message:	3.96	4	ok	0	-	139.1	0.19	1
+2026-12-08T22:25:33Z	appium	en	S03	2	break-B7	FAIL	1	0.1	17.8	18.2	38.8	0.22	0.06	7.08	61440	test_s03	selenium.common.exceptions.TimeoutException: Message:	3.44	4	ok	0	-	146.2	0.18	0
+2026-12-08T22:25:57Z	appium	en	S03	3	break-B7	FAIL	1	0.1	17.8	18.2	38.8	0.23	0.06	6.98	65536	test_s03	selenium.common.exceptions.TimeoutException: Message:	3.97	4	ok	0	-	125.5	0.34	0
+2026-12-08T22:26:23Z	appium	en	S01	7	recover	PASS	0	0.1	4.7	5.1	37.9	0.18	0.05	4.04	40960	-	-	2.92	4	ok	0	-	142.5	0.12	0
