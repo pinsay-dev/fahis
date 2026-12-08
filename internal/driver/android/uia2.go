@@ -519,6 +519,9 @@ func (c *UIA2) FindElements(ctx context.Context, using, value string) ([]string,
 		"selector": value,
 		"context":  "",
 	}
+	if c.Remote != nil {
+		body = map[string]any{"using": using, "value": value} // the hub takes the W3C form
+	}
 	env, err := c.do(ctx, http.MethodPost, "/session/"+sid+"/elements", body, false, uia2MaxResponseBytes)
 	if err != nil {
 		return nil, err

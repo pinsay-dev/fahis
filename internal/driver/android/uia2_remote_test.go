@@ -269,3 +269,25 @@ func TestDriver_CapOverridesAndFocusHook(t *testing.T) {
 		t.Errorf("AppID = %q, want com.remote.app", obs.AppID)
 	}
 }
+
+func TestUIA2Remote_FindElementsBody(t *testing.T) {
+	for _, remote := range []bool{true, false} {
+		var body string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			body = string(b)
+			_, _ = io.WriteString(w, `{"value":[]}`)
+		}))
+		if _, err := remoteClient(srv, remote).FindElements(context.Background(), "xpath", "//a"); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if remote {
+			if body != `{"using":"xpath","value":"//a"}` {
+				t.Errorf("remote body = %s", body)
+			}
+		} else if body != `{"context":"","selector":"//a","strategy":"xpath"}` {
+			t.Errorf("local body = %s", body)
+		}
+	}
+}
