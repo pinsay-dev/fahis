@@ -416,6 +416,9 @@ var aiNumericCols = []string{
 	"lines", "code_lines",
 }
 
+// aiArmsHeader is the header of data/ai/arms.tsv, as the data contract fixes it.
+var aiArmsHeader = []string{"tool", "agent", "agent_version", "model", "mcp", "started_at", "ended_at", "wall_min", "end_reason", "agent_runs", "turns", "tool_calls", "mcp_calls", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "tokens_uncached", "tokens_cache", "tokens_total", "attempts", "infra_attempts", "failed_attempts", "fix_iterations", "first_pass", "en_pass", "ar_pass", "scenarios", "workarounds", "files", "helper_files", "lines", "code_lines", "other_models"}
+
 // loadAuthoringMetrics reads data/ai/arms.tsv of an authoring round into ai.<tool>.<col> metrics.
 func loadAuthoringMetrics(r Round) (*Metrics, error) {
 	const rel = "data/ai/arms.tsv"
@@ -439,6 +442,9 @@ func loadAuthoringMetrics(r Round) (*Metrics, error) {
 		return nil, fmt.Errorf("benchsite: round %s: %s: no header row", r.ID, rel)
 	}
 	header := rows[0]
+	if !slices.Equal(header, aiArmsHeader) {
+		return nil, fmt.Errorf("benchsite: round %s: %s: header is not the data contract's (want %s)", r.ID, rel, strings.Join(aiArmsHeader, " "))
+	}
 	idx := map[string]int{}
 	for _, c := range append([]string{"tool", "mcp"}, aiNumericCols...) {
 		i := slices.Index(header, c)
