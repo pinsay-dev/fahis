@@ -11,12 +11,14 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
 	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/testingbot"
 )
 
 type devicesReport struct {
@@ -29,6 +31,8 @@ func (a *app) newDevicesCmd() *cobra.Command {
 		rawPlatforms []string
 		worker       string
 		all          bool
+		tbCloud      bool
+		tbAvailable  bool
 	)
 
 	cmd := &cobra.Command{
@@ -36,6 +40,15 @@ func (a *app) newDevicesCmd() *cobra.Command {
 		Short: "Discover connected devices and emulators",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if tbAvailable && !tbCloud {
+				return errcode.New(errcode.InvalidInput, "--available applies only with --testingbot")
+			}
+			if tbCloud {
+				if cmd.Flags().Changed("worker") || worker != "" {
+					return errcode.New(errcode.InvalidInput, "--testingbot and --worker exclude each other")
+				}
+				return a.testingBotDevices(cmd.Context(), rawPlatforms, tbAvailable)
+			}
 			platforms, err := parsePlatforms(rawPlatforms)
 			if err != nil {
 				return err
@@ -131,7 +144,89 @@ func (a *app) newDevicesCmd() *cobra.Command {
 	f.StringArrayVar(&rawPlatforms, "platform", nil, "Filter by platform (repeatable)")
 	f.StringVar(&worker, "worker", "", "Remote worker name")
 	f.BoolVar(&all, "all", false, "Include offline and unauthorized devices")
+	f.BoolVar(&tbCloud, "testingbot", false, "List the TestingBot real-device catalog")
+	f.BoolVar(&tbAvailable, "available", false, "With --testingbot: list only devices free now")
 	return cmd
+}
+
+type testingBotDevice struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	ModelNumber string `json:"modelNumber"`
+	Platform    string `json:"platform"`
+	Version     string `json:"version"`
+	Resolution  string `json:"resolution"`
+	Available   bool   `json:"available"`
+}
+
+type testingBotDevicesReport struct {
+	Provider string             `json:"provider"`
+	Devices  []testingBotDevice `json:"devices"`
+}
+
+// testingBotDevices lists the TestingBot catalog (GET /v1/devices[/available]); it needs no SDK and starts no session.
+func (a *app) testingBotDevices(ctx context.Context, rawPlatforms []string, available bool) error {
+	platform := "android"
+	switch {
+	case len(rawPlatforms) > 1:
+		return errcode.New(errcode.InvalidInput, "--testingbot takes one --platform: android or ios")
+	case len(rawPlatforms) == 1:
+		switch rawPlatforms[0] {
+		case "android", "ios":
+			platform = rawPlatforms[0]
+		default:
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported platform %q for --testingbot (android or ios)", rawPlatforms[0]))
+		}
+	}
+	creds, err := testingbot.LoadCredentials(a.deps.getenv)
+	if err != nil {
+		return err
+	}
+	api := &testingbot.API{BaseURL: a.firstTestingBotAPIURL(), Creds: creds}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	devs, err := api.Devices(ctx, platform, available)
+	if err != nil {
+		return err
+	}
+	rep := testingBotDevicesReport{Provider: "testingbot", Devices: make([]testingBotDevice, 0, len(devs))}
+	for _, d := range devs {
+		rep.Devices = append(rep.Devices, testingBotDevice{
+			ID: d.ID, Name: d.Name, ModelNumber: d.ModelNumber, Platform: strings.ToLower(d.PlatformName),
+			Version: d.Version, Resolution: d.Resolution, Available: d.Available,
+		})
+	}
+	if a.jsonOut {
+		return writeJSON(a.stdout, rep)
+	}
+	_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "devices.testingbot.header", platform, len(rep.Devices)))
+	for _, d := range rep.Devices {
+		state := i18n.T(a.lang, "devices.testingbot.busy")
+		if d.Available {
+			state = i18n.T(a.lang, "devices.testingbot.available")
+		}
+		_, _ = fmt.Fprintf(a.stdout, "%d  %s  %s  %s %s  %s\n", d.ID, d.Name, d.ModelNumber, d.Platform, d.Version, state)
+	}
+	return nil
+}
+
+// firstTestingBotAPIURL is the apiUrl of the first TestingBot target (by name) in the loaded config, or "" for the default.
+func (a *app) firstTestingBotAPIURL() string {
+	for _, name := range sortedTargetNames(a.loaded.Config) {
+		if tb := a.loaded.Config.Targets[name].TestingBot; tb != nil {
+			return tb.APIURL
+		}
+	}
+	return ""
+}
+
+func sortedTargetNames(c config.Config) []string {
+	names := make([]string, 0, len(c.Targets))
+	for n := range c.Targets {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names
 }
 
 func (a *app) newDeviceCmd() *cobra.Command {

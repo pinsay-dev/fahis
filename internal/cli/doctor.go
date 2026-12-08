@@ -9,6 +9,7 @@ import (
 
 	"github.com/pinsay-dev/fahis"
 	"github.com/pinsay-dev/fahis/internal/buildinfo"
+	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/doctor"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -39,6 +40,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 		image          string
 		avd            string
 		offline        bool
+		testingBot     bool
 	)
 
 	cmd := &cobra.Command{
@@ -69,16 +71,29 @@ func (a *app) newDoctorCmd() *cobra.Command {
 			} else if yes || len(acceptLicenses) > 0 {
 				return errcode.New(errcode.InvalidInput, "--yes and --accept-license apply only with --fix")
 			}
+			var tbEnv *doctor.TestingBotEnv
+			if testingBot || hasTestingBotTarget(a.loaded.Config) {
+				tbEnv = &doctor.TestingBotEnv{Targets: map[string]config.TestingBot{}}
+				for _, n := range sortedTargetNames(a.loaded.Config) {
+					if tb := a.loaded.Config.Targets[n].TestingBot; tb != nil {
+						if len(tbEnv.Targets) == 0 {
+							tbEnv.APIURL = tb.APIURL
+						}
+						tbEnv.Targets[n] = *tb
+					}
+				}
+			}
 			results := doctor.Run(cmd.Context(), doctor.Env{
-				Lang:      a.lang,
-				Home:      a.loaded.Home,
-				SDKRoot:   sdkRoot,
-				Device:    device,
-				Platforms: platforms,
-				Lock:      lock,
-				Run:       a.deps.runner,
-				Getenv:    a.deps.getenv,
-				GOOS:      a.deps.goos,
+				TestingBot: tbEnv,
+				Lang:       a.lang,
+				Home:       a.loaded.Home,
+				SDKRoot:    sdkRoot,
+				Device:     device,
+				Platforms:  platforms,
+				Lock:       lock,
+				Run:        a.deps.runner,
+				Getenv:     a.deps.getenv,
+				GOOS:       a.deps.goos,
 			})
 
 			var summary doctorSummary
@@ -135,6 +150,7 @@ func (a *app) newDoctorCmd() *cobra.Command {
 	f.StringVar(&image, "image", "", "Locked Android system image package for doctor --fix (default: the AVD's image)")
 	f.StringVar(&avd, "avd", "fahis-api-35", "Locked AVD name for doctor --fix (fahis-api-35 or fahis-tv-34)")
 	f.BoolVar(&offline, "offline", false, "Run without network access")
+	f.BoolVar(&testingBot, "testingbot", false, "Also check the TestingBot account and device catalog")
 
 	return cmd
 }
@@ -222,4 +238,13 @@ func parsePlatforms(raw []string) ([]driver.Platform, error) {
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+func hasTestingBotTarget(c config.Config) bool {
+	for _, t := range c.Targets {
+		if t.TestingBot != nil {
+			return true
+		}
+	}
+	return false
 }
