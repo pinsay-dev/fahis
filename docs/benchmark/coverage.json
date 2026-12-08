@@ -57,8 +57,8 @@
         },
         "android": {
           "value": "yes",
-          "text_en": "Qualified on emulator and on TestingBot real devices; phones on a local USB port not yet qualified",
-          "text_ar": "مُختبَر على المحاكي وعلى أجهزة TestingBot الفعلية؛ الهواتف الموصولة محلياً عبر USB غير مُختبَرة بعد",
+          "text_en": "Qualified on emulator; physical devices not yet qualified",
+          "text_ar": "مُختبَر على المحاكي؛ الأجهزة الفعلية غير مُختبَرة بعد",
           "source": "",
           "matrix": [
             [
