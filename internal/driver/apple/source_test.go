@@ -282,3 +282,25 @@ func TestParseSourceErrorsHideContent(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestParseAppiumAUT(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "appium_source_ios26.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, n, err := ParseSource(b, SourceOptions{Scale: 3, Platform: driver.IOS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Class != "XCUIElementTypeApplication" || n != 29 {
+		t.Fatalf("root %s, %d nodes; want XCUIElementTypeApplication, 29", root.Class, n)
+	}
+	for _, bad := range []string{`<AppiumAUT/>`, `<AppiumAUT><XCUIElementTypeA/><XCUIElementTypeB/></AppiumAUT>`, `<AppiumAUT>x<XCUIElementTypeA/></AppiumAUT>`} {
+		if _, _, err := ParseSource([]byte(bad), SourceOptions{Scale: 1, Platform: driver.IOS}); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%s: want INVALID_INPUT, got %v", bad, err)
+		}
+	}
+	if _, _, err := ParseSource([]byte(`<AppiumAUT><XCUIElementTypeA><AppiumAUT/></XCUIElementTypeA></AppiumAUT>`), SourceOptions{Scale: 1, Platform: driver.IOS}); err == nil {
+		t.Error("nested AppiumAUT accepted")
+	}
+}
