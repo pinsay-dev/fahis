@@ -229,10 +229,13 @@
   // Charts: readout with a comparison, roving focus, metric switch, tool highlight.
   $$('article.round').forEach(function (round) {
     var ds = round.dataset;
-    var vs = { ratio: ds.vsRatio || '', more: ds.vsMore || '', less: ds.vsLess || '', same: ds.vsSame || '' };
+    var vs = { ratio: ds.vsRatio || '', more: ds.vsMore || '', less: ds.vsLess || '', same: ds.vsSame || '', part: ds.vsPart || '' };
     var na = ds.na || '';
     function fmt(x) {
-      return x.toLocaleString(root.lang === 'ar' ? 'ar-u-nu-latn' : root.lang, { maximumFractionDigits: 1 });
+      var loc = root.lang === 'ar' ? 'ar-u-nu-latn' : root.lang;
+      var s = x.toLocaleString(loc, { maximumFractionDigits: x < 1 ? 2 : 1 });
+      if (x > 0 && parseFloat(s.replace(/[^0-9.]/g, '')) === 0) s = Number(x.toPrecision(1)).toLocaleString(loc, { maximumSignificantDigits: 1 });
+      return s;
     }
     function read(bar) {
       var d = bar.querySelectorAll('.bar-value data');
@@ -243,7 +246,7 @@
       return { x: +v, of: null };
     }
     function score(b) { var r = read(b); return !r ? NaN : (r.of ? r.x / r.of : r.x); }
-    function nameOf(bar) { return bar.querySelector('.bar-label').textContent.trim(); }
+    function nameOf(bar) { var l = bar.querySelector('.bar-label'); return l ? l.textContent.trim() : (bar.dataset.tool || ''); }
     function fill(t, x, ref) {
       return t.replace(/\{x\}/g, function () { return x; }).replace(/\{tool\}/g, function () { return nameOf(ref); });
     }
@@ -257,6 +260,8 @@
         var higher = chart.dataset.better === 'higher', best = NaN;
         $$('button.bar', chart).forEach(function (b) {
           if (b === bar || b.dataset.na) return;
+          var mine = read(bar), rb = read(b);
+          if (mine && mine.of && (!rb || rb.of !== mine.of)) return;
           var s = score(b);
           if (isNaN(s)) return;
           if (!ref || (higher ? s > best : s < best)) { ref = b; best = s; }
@@ -271,9 +276,9 @@
         return fill(diff > 0 ? vs.more : vs.less, fmt(Math.abs(diff)), ref);
       }
       if (a.of === null && r.of === null && r.x > 0) {
+        if (a.x === r.x) return fill(vs.same, '', ref);
         var ratio = a.x / r.x;
-        if (fmt(ratio) === fmt(1)) return fill(vs.same, '', ref);
-        return fill(vs.ratio, fmt(ratio), ref);
+        return fill(ratio < 1 && vs.part ? vs.part : vs.ratio, fmt(ratio), ref);
       }
       return '';
     }
@@ -286,17 +291,32 @@
     function showReadout(bar) {
       var chart = bar.closest('.chart'), out = chart && readoutOf(chart);
       if (!out) return;
-      var strong = document.createElement('strong');
-      strong.textContent = nameOf(bar);
-      var val = bar.querySelector('.bar-value'), cmp = compare(bar, chart);
-      out.textContent = '';
-      out.appendChild(strong);
-      out.appendChild(document.createTextNode(' · ' + (val ? val.textContent.trim() : '') + (cmp ? ' · ' + cmp : '')));
+      var cmp = compare(bar, chart);
+      var val = bar.querySelector('.bar-value'), v = '';
+      if (val) {
+        val = val.cloneNode(true);
+        var n = val.querySelector('.bar-na');
+        if (n) n.parentNode.removeChild(n);
+        v = val.textContent.trim();
+      }
+      var text = ' · ' + v + (cmp ? ' · ' + cmp : '');
+      var wasHidden = out.hidden;
+      clearTimeout(out._t);
       out.hidden = false;
+      out.textContent = '';
+      var put = function () {
+        if (out.hidden) return;
+        var strong = document.createElement('strong');
+        strong.textContent = nameOf(bar);
+        out.appendChild(strong);
+        out.appendChild(document.createTextNode(text));
+      };
+      if (wasHidden) out._t = setTimeout(put, 30); else put();
     }
     function hideReadout(bar) {
       var chart = bar.closest('.chart'), out = chart && readoutOf(chart);
       if (!out) return;
+      clearTimeout(out._t);
       out.hidden = true;
       out.textContent = '';
     }
@@ -350,7 +370,7 @@
       $$('.chart', sw.parentNode).forEach(function (c) {
         if (c.parentNode === sw.parentNode) c.hidden = c.getAttribute('data-series') !== series;
       });
-      $$('.readout', sw.parentNode).forEach(function (o) { o.hidden = true; o.textContent = ''; });
+      $$('.readout', sw.parentNode).forEach(function (o) { clearTimeout(o._t); o.hidden = true; o.textContent = ''; });
     }
     $$('.readout', round).forEach(function (o) { o.hidden = true; });
     var switches = $$('.metric-switch', round);
