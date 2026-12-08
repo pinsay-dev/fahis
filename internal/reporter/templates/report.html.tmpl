@@ -31,7 +31,7 @@
 <dt>{{t "target"}}</dt><dd><bdi>{{.T.Target}}</bdi></dd>
 <dt>{{t "platform"}}</dt><dd><bdi>{{.T.Platform}}</bdi></dd>
 <dt>{{t "device"}}</dt><dd>{{if .T.Device}}<bdi>{{.T.Device.Model}}</bdi> <bdi>{{.T.Device.OS}}</bdi> <bdi>{{.T.Device.Serial}}</bdi>{{end}}</dd>
-<dt>{{t "app"}}</dt><dd><bdi>{{.T.App.ID}}</bdi></dd>
+{{if and .T.Device (eq .T.Device.Provider "testingbot")}}<dt>{{t "cloud"}}</dt><dd>TestingBot: <bdi>{{.T.Device.Name}}</bdi> (<bdi>{{.T.Device.OS}}</bdi>) · <bdi>{{.T.Device.SessionID}}</bdi>{{if .T.Device.DashboardURL}} · <a href="{{.T.Device.DashboardURL}}" rel="noreferrer">{{t "cloud_dashboard"}}</a>{{end}}</dd>{{end}}<dt>{{t "app"}}</dt><dd><bdi>{{.T.App.ID}}</bdi></dd>
 <dt>{{t "exit_code"}}</dt><dd>{{.T.ExitCode}}</dd>
 <dt>{{t "required_assertions"}}</dt><dd>{{.T.RequiredAssertionsExecuted}}</dd>
 <dt>{{t "categories"}}</dt><dd>{{range .Cats}}<span class="badge cat">{{.}}</span>{{else}}-{{end}}</dd>

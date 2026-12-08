@@ -481,6 +481,9 @@ func (o Options) requestFor(lt loadedTest, name string) orchestrator.Request {
 	if t.Worker != "" {
 		dev = t.Worker + "/" + t.Device
 	}
+	if t.TestingBot != nil {
+		dev = "testingbot/" + name // one busy key per TestingBot target: its tests run one at a time
+	}
 	return orchestrator.Request{Unit: filepath.ToSlash(lt.path) + "@" + name, Device: dev, Kind: orchestrator.KindExistingDevice}
 }
 
@@ -596,7 +599,7 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 		attempts = 1 // an expected failure is never retried
 	}
 	for n := 1; n <= attempts; n++ {
-		out := r.attempt(ctx, t, tr.Target, tr.Platform, n)
+		out := r.attempt(ctx, t, tr.Target, tr.Platform, tr.Path, n)
 		tr.Attempts = append(tr.Attempts, out.Attempt)
 		tr.Artifacts = append(tr.Artifacts, out.artifacts...)
 		final = out
@@ -614,7 +617,9 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	tr.RequiredAssertionsExecuted = final.required
 	tr.CleanupError = final.cleanupErr
 	tr.Capabilities = final.caps
-	if final.serial != "" {
+	if c := final.cloud; c != nil {
+		tr.Device = &Device{Serial: c.Serial, OS: c.OSVersion, Model: c.Model, Name: c.DeviceName, Provider: c.Provider, SessionID: c.SessionID, DashboardURL: c.DashboardURL}
+	} else if final.serial != "" {
 		tr.Device = &Device{Serial: final.serial}
 	}
 	if final.appID != "" {
@@ -686,6 +691,7 @@ type attemptOut struct {
 	caps       []string
 	appID      string
 	serial     string
+	cloud      *target.CloudInfo
 	unknown    bool // a mutation had an uncertain outcome: never retry
 	cancelled  bool
 	artifacts  []Artifact
@@ -736,7 +742,7 @@ func classify(code string, outcome string) Result {
 	return InfrastructureError
 }
 
-func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, n int) *attemptOut {
+func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, path string, n int) *attemptOut {
 	started := r.o.Now().UTC()
 	out := &attemptOut{Attempt: Attempt{Number: n, Started: started, Steps: []StepResult{}}}
 	finish := func(res Result, code string) *attemptOut {
@@ -799,6 +805,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		SessionID: fmt.Sprintf("sess_%s_%d", strings.TrimPrefix(r.runID, "run_"), n64),
 		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData && t.Setup.Locale == "",
 		Home:      r.o.Home, SDKRoot: r.o.SDKRoot, Lock: r.o.Lock,
+		TestName: path,
 	}
 	op, err := r.o.Opener.Open(ctx, opts)
 	if err != nil {
@@ -808,6 +815,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	out.caps = capabilityNames(op.Capabilities)
 	out.appID = string(op.AppID)
 	out.serial = op.Serial
+	out.cloud = op.Cloud
 	out.Warnings = append([]string(nil), op.Warnings...)
 
 	stepper := op.Stepper
@@ -850,6 +858,20 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		} else {
 			out.artifacts = append(out.artifacts, a)
 		}
+	}
+	if op.Report != nil {
+		// The cloud verdict follows the test's own result: a failure the test expects (`expect`) and got is a pass,
+		// and an expected failure that did not happen is a failure (the same mapping as the run's result).
+		passed, msg := res.Result == Passed, res.ErrorCode
+		if t.Expect != nil {
+			xr, xc, _, _ := applyExpect(t.Expect, res)
+			passed, msg = xr == Passed, xc
+		}
+		// A failed finally step makes a passing test an infrastructure error (promoteCleanup); the cloud verdict follows.
+		if passed && len(cleanupErrs) > 0 {
+			passed, msg = false, string(errcode.DriverError)
+		}
+		op.Report(cctx, target.CloudOutcome{TestName: path, Passed: passed, Message: msg})
 	}
 	// Teardown restores the device (IME, UIA2) even when the finally steps used up the cleanup budget.
 	closeCtx := cctx
@@ -1279,10 +1301,21 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	var after *snapshot.Snapshot
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
-	if isOD && (awaited != nil || swipeSettles) {
+	terminates := s.Action.Op == action.OpTerminate && isOD
+	if isOD && (awaited != nil || swipeSettles || terminates) {
 		o := session.DoOptions{Fresh: awaited}
 		if swipeSettles {
 			o.After = driver.ObserveOptions{NoIdleWait: true}
+		}
+		if terminates {
+			// The app under test leaves: nothing reads the screen it leaves behind, and terminate resolves only its own
+			// appId. On a slow cloud iPhone each tree read takes seconds, and two of them overran the cleanup budget (T23).
+			o.SkipAfter = true
+			if lo, ok := e.sess.(target.LatestObserver); ok {
+				if snap, valid := lo.Latest(); valid && snap != nil {
+					o.Fresh = snap
+				}
+			}
 		}
 		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
 	} else {

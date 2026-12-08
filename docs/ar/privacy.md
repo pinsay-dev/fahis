@@ -40,6 +40,12 @@ title: الخصوصية والتنقيح
 
 الفيديو (`privacy.video`) قيمته الافتراضية `false` ويتطلب تفعيلاً صريحاً (الفيديو الاختياري المُختبَر مخطط له في المرحلة 6)، ولا يُوصف أبداً بأنه منقّح بشكل موثوق.
 
+## TestingBot (أجهزة السحابة)
+
+على هدف [TestingBot](testingbot.md) يبقى كل ما يسجّله TestingBot في سحابته، خارج تنقيح فاحِص. يرسل فاحِص افتراضياً `public: false` و`screenrecorder: false` و`screenshot: false` و`recordLogs: false`. والاشتراكات الاختيارية هي `testingbot.cloudVideo` و`testingbot.cloudScreenshots` و`testingbot.cloudLogs` (`strip-parameters` أو `full`؛ و`strip-parameters` يترك سجلات Appium التي تحمل النص المكتوب). ويطبع كل منها تحذيراً: `TestingBot cloud <video|screenshots|logs> is on: what TestingBot records is outside Fahis's redaction`. أما لقطات فاحِص نفسه ولقطات الفشل والفيديو فتتبع `privacy.*` كما على جهاز محلي.
+
+بيانات الاعتماد هي `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` (وبديلاهما `TB_KEY` و`TB_SECRET`) وتُقرأ من البيئة فقط. ويُرفض أي تكوين يحتويهما، وتُنقّح القيمتان من كل المخرجات.
+
 ## الاحتفاظ بالملفات
 
 `privacy.retentionDays` عدد صحيح من 1 إلى 365، والافتراضي 7. وهو يحدد العمر الذي تنتهي بعده صلاحية الملف المُدار. وتعرض التقارير الملف المنتهي على أنه منتهٍ ([التقارير](reports.md)). ولا يحذف فاحِص الملف المنتهي إلا عندما تشغّل أمر التقليم (prune).

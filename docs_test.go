@@ -10,7 +10,7 @@ import (
 
 func TestEmbeddedDocsHaveCoreTopics(t *testing.T) {
 	for _, lang := range []string{"en", "ar"} {
-		for _, name := range []string{"yaml-tests", "mcp", "quick-start", "fahis-planner", "fahis-generator", "fahis-healer"} {
+		for _, name := range []string{"yaml-tests", "mcp", "quick-start", "testingbot", "fahis-planner", "fahis-generator", "fahis-healer"} {
 			text, err := docs.Get(fahis.Docs, name, lang)
 			if err != nil || strings.TrimSpace(text) == "" {
 				t.Errorf("%s/%s: %v", lang, name, err)

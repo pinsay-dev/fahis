@@ -104,6 +104,11 @@ type Device struct {
 	Serial string `json:"serial,omitempty"`
 	OS     string `json:"os,omitempty"`
 	Model  string `json:"model,omitempty"`
+
+	Name         string `json:"name,omitempty"`         // cloud catalog name, e.g. "Galaxy S23"
+	Provider     string `json:"provider,omitempty"`     // "testingbot"; "" for local and worker devices
+	SessionID    string `json:"sessionId,omitempty"`    // the provider's session id
+	DashboardURL string `json:"dashboardUrl,omitempty"` // the provider's page for the session
 }
 
 // Artifact is a stored file of a test (screenshot, video, ...), identified by hash.

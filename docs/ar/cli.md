@@ -31,7 +31,9 @@ title: مرجع سطر الأوامر CLI
 | `fahis docs [TOPIC]` | متاح؛ يطبع التوثيق ومهارات الوكيل (أدناه) | `--lang` (عام) |
 | `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--platform`, `--force` |
 | `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
+| `fahis doctor --testingbot` | متاح؛ يفحص أيضاً بيانات اعتماد TestingBot ودقائق الحساب ومطابقة كل هدف TestingBot لجهاز في الكتالوج؛ للقراءة فقط ودون جلسة ([أجهزة TestingBot الحقيقية](testingbot.md#3-البدء-السريع)) | `--testingbot` (ويعمل أيضاً إذا كان في التكوين هدف TestingBot) |
 | `fahis devices` | متاح | `--platform`, `--all`، و`--worker NAME` ([العمّال عن بُعد](workers.md)) |
+| `fahis devices --testingbot` | متاح؛ يسرد أجهزة TestingBot الحقيقية دون SDK ودون جلسة ([أجهزة TestingBot الحقيقية](testingbot.md#3-البدء-السريع)) | `--platform android\|ios`, `--available` (الأجهزة الحرة الآن فقط), `--json` |
 | `fahis device start NAME` | متاح | `--platform` (مطلوب), `--headed`, `--timeout` (`--worker`: غير متوفر في هذا الإصدار) |
 | `fahis device stop ID` | متاح | `--platform`, `--force` (إيقاف محاكٍ لم يشغّله فاحِص) (`--worker`: غير متوفر في هذا الإصدار) |
 | `fahis app install PATH` | متاح | `--target` (مطلوب), `--replace` |

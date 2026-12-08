@@ -71,6 +71,9 @@ type Env struct {
 	Getenv    func(string) string
 	GOOS      string
 
+	// TestingBot enables the TestingBot checks (nil: not listed).
+	TestingBot *TestingBotEnv
+
 	// Optional unexported test seams; zero values use real host queries.
 	goarch   string
 	memTotal func(context.Context) (uint64, error)
@@ -127,6 +130,7 @@ func Run(ctx context.Context, env Env) []Result {
 		{run: checkTizen, timeout: tvTimeout},
 		{run: checkWebOS, timeout: tvTimeout},
 		one(checkWorkerTLS),
+		{run: checkTestingBot, timeout: testingBotTimeout},
 	}
 
 	results := make([]Result, 0, len(groups))
