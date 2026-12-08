@@ -378,13 +378,17 @@ func TestQABenchsite(t *testing.T) {
 		if i := strings.Index(what, `class="headlines"`); i > 0 {
 			intro = what[:i]
 		}
-		if n := strings.Count(intro, "<p"); n == 0 || n > 3 {
-			t.Errorf("#what has %d positioning lines before the headline cards, want 1..3", n)
+		lines := intro
+		if i := strings.Index(intro, `class="caps"`); i > 0 {
+			lines = intro[:i]
+		}
+		if n := strings.Count(lines, "<p"); n == 0 || n > 3 {
+			t.Errorf("#what has %d positioning lines before the capabilities list, want 1..3", n)
 		}
 		low := strings.ToLower(text(intro))
 		for _, w := range []string{"source code", "android", "ios", "smart", "tv", "ai agent", "yaml", "mcp", "arabic"} {
 			if !strings.Contains(low, w) {
-				t.Errorf("positioning lines do not mention %q: %q", w, text(intro))
+				t.Errorf("positioning lines and capabilities do not mention %q: %q", w, text(intro))
 			}
 		}
 		if strings.Contains(low, "web") && !strings.Contains(low, "webview") {
