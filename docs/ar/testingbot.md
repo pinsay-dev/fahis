@@ -154,6 +154,7 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 | الإمكانية | على أجهزة TestingBot الحقيقية |
 |---|---|
 | إدخال Unicode | `set_text` مع التحقق بالقراءة الراجعة؛ ولا يمكن تثبيت لوحة إدخال فاحِص (IME). يُكتب النص العربي ويُتحقق منه بدقة. يُعرض على أنه محدود (limited). |
+| لوحة المفاتيح على الشاشة | تبقى لوحة مفاتيح الجهاز ظاهرة بعد `fill`. يُرفض `tap` أو `long_press` تقع نقطته تحتها بالخطأ `PRECONDITION_FAILED` (ولا يُرسَل شيء). أخفِها أولاً بـ `press_key: {key: back}`. |
 | الفيديو | لا فيديو محلي. و`cloudVideo` يسجّل في سحابة TestingBot (انظر [القسم 7](#7-الخصوصية)). |
 | `app_install` | غير مدعوم: يثبّت TestingBot التطبيق عند بدء الجلسة. |
 | `media_push` | غير مدعوم: `adb push` غير متاح. |
@@ -223,4 +224,4 @@ jobs:
 
 ## 12. حالة الاختبار والتأهيل
 
-انظر [مصفوفة الدعم](support-matrix.md).
+هواتف Android على TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية`: اجتازت مجموعة اختبارات حية على هاتف Pixel 8 فعلي (Android 17) في 2026-12-08 ([الأدلة](../../qualification/testingbot-real-devices.md)). لم تُشغَّل طرازات أو إصدارات أخرى، ولا يشمل ذلك الهواتف الموصولة محلياً عبر USB. انظر [مصفوفة الدعم](support-matrix.md).

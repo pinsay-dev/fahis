@@ -56,7 +56,7 @@
 <li><strong>Espresso أسرع:</strong> وسيط الزمن لكل اختبار <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية مقابل <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية (التشغيلات بالإنجليزية). يعمل داخل عملية التطبيق، ويحتاج إلى شيفرة التطبيق المصدرية، ويعمل على Android فقط.</li>
 <li><strong>كتابة الاختبارات استغرقت مع Fahis وقتاً أطول في المجموع:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> دقيقة على مدى <data value="3" data-metric="authoring.fahis.runs">3</data> من تشغيلات وكيل ذكاء اصطناعي برمجي، مقابل <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> دقيقة على مدى <data value="2" data-metric="authoring.maestro.runs">2</data> من التشغيلات مع Maestro.</li>
 <li><strong>ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso:</strong> يعمل Espresso على الجهاز، فأرقامه على المضيف تخص عملية adb فقط. المقياس المشترك هو زمن معالج الجهاز: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> ثانية، وFahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> ثانية، وMaestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> ثانية.</li>
-<li><strong>لا جهاز فعلياً بعد:</strong> الهواتف والتلفازات الفعلية غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
+<li><strong>الأجهزة الفعلية:</strong> هواتف Android مُختبَرة على أجهزة TestingBot الفعلية في السحابة فقط؛ الهواتف الموصولة محلياً عبر USB وأجهزة iPhone والتلفازات غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
 </ul>
 </section>
 <section id="coverage">
@@ -77,7 +77,7 @@
 <tbody>
 <tr data-entry="fahis" data-needs="no_source smart_tv ai_mcp arabic_rtl ios"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
 <td data-value="no">لا</td>
-<td data-value="yes">نعم <span class="note">مُختبَر على المحاكي؛ الأجهزة الفعلية غير مُختبَرة بعد</span> <span class="level">مُختبَر (محاكي)</span></td>
+<td data-value="yes">نعم <span class="note">مُختبَر على المحاكي وعلى أجهزة TestingBot الفعلية؛ الهواتف الموصولة محلياً عبر USB غير مُختبَرة بعد</span> <span class="level">مُختبَر (محاكي)</span></td>
 <td data-value="yes">نعم <span class="note">مُختبَر على المحاكي؛ iPhone الفعلي غير مُختبَر بعد</span> <span class="level">مُختبَر (محاكي)</span></td>
 <td data-value="partial">جزئي <span class="note">محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم</span> <span class="level">مُختبَر (محاكي) / مُختبَر (Chrome بلا واجهة) / غير مدعوم</span></td>
 <td data-value="partial">جزئي <span class="note">WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات</span> <span class="level">مُختبَر (محاكي) / مُختبَر (Chrome بلا واجهة)</span></td>

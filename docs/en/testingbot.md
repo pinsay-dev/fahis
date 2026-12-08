@@ -154,6 +154,7 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 | Capability | On TestingBot real devices |
 |---|---|
 | Unicode input | `set_text` with read-back verification; the Fahis IME cannot be installed. Arabic text is typed and checked exactly. Reported as limited. |
+| On-screen keyboard | The device's own keyboard stays up after a `fill`. A `tap` or `long_press` whose point is under it is refused with `PRECONDITION_FAILED` (nothing is dispatched). Hide it first with `press_key: {key: back}`. |
 | Video | No local video. `cloudVideo` records in TestingBot's cloud (see [section 7](#7-privacy)). |
 | `app_install` | Unsupported: TestingBot installs the app at session start. |
 | `media_push` | Unsupported: `adb push` is not available. |
@@ -223,4 +224,4 @@ Replace `0.1.0` with the Fahis release you install. Pull requests from forks get
 
 ## 12. Qualification Status
 
-See the [Support Matrix](support-matrix.md).
+Android phones on TestingBot are `qualified on TestingBot real devices`: a live suite passed on a physical Pixel 8 (Android 17) on 2026-12-08 ([evidence](../../qualification/testingbot-real-devices.md)). Other models and versions have not been run, and this does not cover phones on a local USB port. See the [Support Matrix](support-matrix.md).
