@@ -225,3 +225,56 @@ Replace `0.1.0` with the Fahis release you install. Pull requests from forks get
 ## 12. Qualification Status
 
 Android phones on TestingBot are `qualified on TestingBot real devices`: a live suite passed on a physical Pixel 8 (Android 17) on 2026-12-08 ([evidence](../../qualification/testingbot-real-devices.md)). Other models and versions have not been run, and this does not cover phones on a local USB port. See the [Support Matrix](support-matrix.md).
+
+## 13. iOS Real Devices
+
+Fahis can also drive a real iPhone on TestingBot (XCUITest through TestingBot's hub). You need no Apple Developer account and no Mac in CI beyond the build.
+
+**Build an unsigned `.ipa`.** Build for a device without signing, then zip the `.app` into a `Payload` folder:
+
+```sh
+xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+  -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr app.ipa Payload
+```
+
+**Re-signing.** TestingBot re-signs the `.ipa` when you upload it. Entitlements such as push notifications, associated domains (universal links), app groups and iCloud stop working. Custom URL schemes keep working.
+
+**Configuration.** Use `platform: "ios"`, put the bundle id in `app`, and point `testingbot.appFile` at the `.ipa`:
+
+```json fahis-config
+{
+  "schemaVersion": 1,
+  "language": "en",
+  "targets": {
+    "tb-ios": {
+      "platform": "ios",
+      "app": "dev.pinsay.fahis.demo",
+      "testingbot": {
+        "appFile": "app.ipa",
+        "device": "iPhone*",
+        "version": "26*"
+      }
+    }
+  },
+  "artifactsDir": ".fahis/artifacts",
+  "allowedApps": ["dev.pinsay.fahis.demo"]
+}
+```
+
+**Capability differences.** iOS on TestingBot matches the iOS simulator except for these:
+
+| Capability | On TestingBot real iPhones |
+|---|---|
+| Deep links | Supported (`mobile: deepLink`). |
+| `app_reset` | Supported (`removeApp` + `installApp` with the session's app URL). |
+| `key_press` | Limited: home does not leave the app on TestingBot real iPhones. |
+| Unicode input | Limited: set_value with read-back verification; qualified only after a live pass on a device. |
+| `app_install` | Unsupported: TestingBot installs the app at session start; no installs during a session. |
+| `media_push` | Unsupported: pushing files is not available on TestingBot real iPhones. |
+| `permissions` | Unsupported: permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones. |
+| Video | Unsupported: local screen recording is not available on TestingBot; `testingbot.cloudVideo` records in TestingBot's cloud. |
+
+**Busy devices.** When the exact device you named is in use, TestingBot gives up after about 390 seconds with "device is currently in use". Prefer a `device` pattern (`iPhone*`) over one exact name. Fahis reports the failure as `RESOURCE_LIMIT`.
+
+**Status.** iOS on TestingBot is implemented and not yet qualified on a live device.
