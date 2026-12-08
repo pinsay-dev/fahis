@@ -171,8 +171,8 @@ func validateTestingBot(name string, t Target) error {
 	p := "targets." + name + ".testingbot"
 	bad := func(msg string) error { return errcode.New(errcode.InvalidInput, msg) }
 	tb := t.TestingBot
-	if t.Platform != "android" {
-		return bad(p + ": only platform android is supported on TestingBot in this version")
+	if t.Platform != "android" && t.Platform != "ios" {
+		return bad(p + ": only platforms android and ios are supported on TestingBot")
 	}
 	unused := []struct {
 		field string
@@ -193,8 +193,15 @@ func validateTestingBot(name string, t Target) error {
 	if (tb.AppFile == "") == (tb.AppURL == "") {
 		return bad(p + ": set exactly one of appFile or appUrl")
 	}
-	if tb.AppFile != "" && !strings.HasSuffix(strings.ToLower(tb.AppFile), ".apk") {
-		return bad(p + ".appFile: must be an .apk file")
+	if tb.AppFile != "" {
+		lower := strings.ToLower(tb.AppFile)
+		if t.Platform == "ios" {
+			if !strings.HasSuffix(lower, ".ipa") {
+				return bad(p + ".appFile: an iOS target needs an .ipa built for iphoneos")
+			}
+		} else if !strings.HasSuffix(lower, ".apk") {
+			return bad(p + ".appFile: must be an .apk file")
+		}
 	}
 	if tb.AppURL != "" {
 		if rest, ok := strings.CutPrefix(tb.AppURL, "tb://"); ok {

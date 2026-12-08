@@ -9,7 +9,7 @@ import (
 
 // CapsInput is everything the capability map depends on.
 type CapsInput struct {
-	Platform string // "android"
+	Platform string // "android" | "ios"
 	TB       config.TestingBot
 	Sel      Selection
 	AppURL   string // tb://… or https://…
@@ -19,10 +19,15 @@ type CapsInput struct {
 
 // Caps returns the W3C firstMatch capability map for POST /session (PLAN D1, D8). It never contains credentials.
 func Caps(in CapsInput) map[string]any {
+	ios := in.Platform == "ios"
 	caps := map[string]any{
 		"platformName":          "Android",
 		"appium:automationName": "UiAutomator2",
 		"appium:app":            in.AppURL,
+	}
+	if ios {
+		caps["platformName"] = "iOS"
+		caps["appium:automationName"] = "XCUITest"
 	}
 	// deviceId: the resolved device's exact name and version; otherwise the user's patterns as given.
 	if in.TB.DeviceID > 0 {
@@ -34,7 +39,8 @@ func Caps(in CapsInput) map[string]any {
 			caps["appium:platformVersion"] = in.TB.Version
 		}
 	}
-	if l := in.TB.Locale; l != "" {
+	// iOS: language/locale are simulator-only in XCUITest; the locale goes into launch arguments instead.
+	if l := in.TB.Locale; l != "" && !ios {
 		lang, region, _ := strings.Cut(l, "-")
 		caps["appium:language"] = lang
 		if region != "" {

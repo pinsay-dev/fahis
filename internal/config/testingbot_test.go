@@ -18,6 +18,20 @@ func tbTarget(extra, tb string) string {
 	return `{"platform":"android","app":"` + tbApp + `"` + extra + `,"testingbot":` + tb + `}`
 }
 
+func iosConfig(extra, tb string) string {
+	return `{"allowedApps":["` + tbApp + `"],"targets":{"cloud":{"platform":"ios","app":"` + tbApp + `"` + extra + `,"testingbot":` + tb + `}}}`
+}
+
+func TestTestingBotIOSValid(t *testing.T) {
+	l, dir, err := loadTB(t, iosConfig("", `{"appFile":"build/Demo.IPA","device":"iPhone*"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "build", "Demo.IPA"); l.Config.Targets["cloud"].TestingBot.AppFile != want {
+		t.Fatalf("appFile = %q, want %q", l.Config.Targets["cloud"].TestingBot.AppFile, want)
+	}
+}
+
 func loadTB(t *testing.T, content string) (Loaded, string, error) {
 	t.Helper()
 	dir := t.TempDir()
@@ -62,8 +76,11 @@ func TestTestingBotRefusals(t *testing.T) {
 	cases := []struct {
 		name, content, want string
 	}{
-		{"platform", `{"allowedApps":["` + tbApp + `"],"targets":{"cloud":{"platform":"ios","app":"` + tbApp + `","testingbot":{` + ok + `}}}}`,
-			"targets.cloud.testingbot: only platform android is supported on TestingBot in this version"},
+		{"platform", `{"allowedApps":["` + tbApp + `"],"targets":{"cloud":{"platform":"android-tv","app":"` + tbApp + `","testingbot":{` + ok + `}}}}`,
+			"targets.cloud.testingbot: only platforms android and ios are supported on TestingBot"},
+		{"ios apk", iosConfig("", `{"appFile":"a.apk","device":"iPhone*"}`), "testingbot.appFile: an iOS target needs an .ipa built for iphoneos"},
+		{"ios apple", iosConfig(`,"apple":{"teamId":"T"}`, `{"appUrl":"tb://x","device":"iPhone*"}`), "targets.cloud.apple: not used with testingbot"},
+		{"ios device", iosConfig(`,"device":"x"`, `{"appUrl":"tb://x","device":"iPhone*"}`), "targets.cloud.device: not used with testingbot"},
 		{"device", tbConfig(tbTarget(`,"device":"x"`, `{`+ok+`}`)), "targets.cloud.device: not used with testingbot"},
 		{"avd", tbConfig(tbTarget(`,"avd":"x"`, `{`+ok+`}`)), "targets.cloud.avd: not used with testingbot"},
 		{"start", tbConfig(tbTarget(`,"start":true`, `{`+ok+`}`)), "targets.cloud.start: not used with testingbot"},
