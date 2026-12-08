@@ -6,6 +6,7 @@ import (
 	"html"
 	"html/template"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,7 +18,7 @@ import (
 	"unicode"
 )
 
-var pageFiles = []string{"docs/index.html", "docs/ar/index.html"}
+var v1Files = []string{"docs/v1/index.html", "docs/ar/v1/index.html"}
 
 var (
 	renderOnce  sync.Once
@@ -37,7 +38,7 @@ func rendered(t *testing.T) map[string][]byte {
 func TestSiteUpToDate(t *testing.T) {
 	pages := rendered(t)
 	root := repoRoot(t)
-	for _, name := range pageFiles {
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
 		if err != nil {
 			t.Errorf("%s is stale: run go run ./internal/benchsite/gen (%v)", name, err)
@@ -167,11 +168,14 @@ func TestCoverageUnknownCellsSayWhy(t *testing.T) {
 	}
 }
 
+var sampleRe = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+
 func TestRenderedDigitsAreData(t *testing.T) {
 	pages := rendered(t)
 	fromData := dataStrings(t)
-	for _, name := range pageFiles {
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
+		s = sampleRe.ReplaceAllString(s, " ")
 		s = dataElementRe.ReplaceAllString(s, " ")
 		s = scriptRe.ReplaceAllString(s, " ")
 		s = tagRe.ReplaceAllString(s, " ")
@@ -213,7 +217,7 @@ func TestDataMetricsMatch(t *testing.T) {
 			headline = r.ID
 		}
 	}
-	for _, name := range pageFiles {
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		roundAt := func(pos int) string {
 			for _, loc := range articleRe.FindAllStringSubmatchIndex(s, -1) {
@@ -237,7 +241,7 @@ func TestDataMetricsMatch(t *testing.T) {
 				t.Errorf("%s: %s: value %q, text %q, data says %q", name, id, v, text, want)
 			}
 		}
-		if name == "docs/index.html" && len(all) < 60 {
+		if name == "docs/v1/index.html" && len(all) < 60 {
 			t.Errorf("%s: %d data elements, want at least 60", name, len(all))
 		}
 		if got := strings.Count(s, "<data "); got != len(all) {
@@ -324,9 +328,9 @@ func TestRoundNotesCaptionsReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range pageFiles {
+	for _, name := range v1Files {
 		file := "copy.en.json"
-		if name == "docs/ar/index.html" {
+		if name == "docs/ar/v1/index.html" {
 			file = "copy.ar.json"
 		}
 		c, err := loadCopy(filepath.Join(root, "docs", "benchmark", file))
@@ -373,7 +377,7 @@ func TestRoundNotesCaptionsReports(t *testing.T) {
 					t.Errorf("%s: round %s: an empty paragraph %s", name, r.ID, empty)
 				}
 			}
-			if name != "docs/index.html" {
+			if name != "docs/v1/index.html" {
 				continue
 			}
 			switch r.ID {
@@ -454,19 +458,19 @@ func TestBlankCopyFallsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	article := roundArticle(string(pages["docs/index.html"]), "2026-12-07-antennapod-appium")
+	article := roundArticle(string(pages["docs/v1/index.html"]), "2026-12-07-antennapod-appium")
 	if article == "" {
-		t.Fatal("docs/index.html: no article for round 2026-12-07-antennapod-appium")
+		t.Fatal("docs/v1/index.html: no article for round 2026-12-07-antennapod-appium")
 	}
 	if strings.Contains(article, `class="round-note"`) {
-		t.Error("docs/index.html: the Appium round has a round-note paragraph although its note is blank")
+		t.Error("docs/v1/index.html: the Appium round has a round-note paragraph although its note is blank")
 	}
 	marker := template.HTMLEscapeString("The Appium server runs for the whole batch, outside both times.")
 	if strings.Contains(article, marker) {
-		t.Error("docs/index.html: the Appium round's time caption uses the blanked override, want the res.time.caption fallback")
+		t.Error("docs/v1/index.html: the Appium round's time caption uses the blanked override, want the res.time.caption fallback")
 	}
 	if want := firstSentence(c["res.time.caption"]); !strings.Contains(article, `<p class="caption">`+want) {
-		t.Errorf("docs/index.html: the Appium round's time caption does not start with res.time.caption: %q", want)
+		t.Errorf("docs/v1/index.html: the Appium round's time caption does not start with res.time.caption: %q", want)
 	}
 }
 
@@ -497,7 +501,7 @@ func TestFahisCellsMatchSupportMatrix(t *testing.T) {
 	if fahis == nil {
 		t.Fatal("no fahis entry")
 	}
-	page := string(rendered(t)["docs/index.html"])
+	page := string(rendered(t)["docs/v1/index.html"])
 	checked := 0
 	for attr, cell := range fahis.Cells {
 		if len(cell.Matrix) == 0 {
@@ -550,7 +554,7 @@ func TestCoverageEntries(t *testing.T) {
 		t.Fatalf("coverage entries %v, want %v", ids, want)
 	}
 	pages := rendered(t)
-	for _, name := range pageFiles {
+	for _, name := range v1Files {
 		s := string(pages[name])
 		for _, e := range cov.Entries {
 			re := regexp.MustCompile(`(?s)<tr data-entry="` + e.ID + `"[^>]*>(.*?)</tr>`)
@@ -577,7 +581,7 @@ func TestCoverageEntries(t *testing.T) {
 func TestCoverageMeasuredOnly(t *testing.T) {
 	sec := regexp.MustCompile(`(?s)<section id="coverage">.*?</section>`)
 	pages := rendered(t)
-	for _, name := range pageFiles {
+	for _, name := range v1Files {
 		s := sec.FindString(string(pages[name]))
 		if s == "" {
 			t.Fatalf("%s: no #coverage section", name)
@@ -591,18 +595,44 @@ func TestCoverageMeasuredOnly(t *testing.T) {
 	}
 }
 
+func TestV1Head(t *testing.T) {
+	pages := rendered(t)
+	want := map[string][]string{
+		"docs/v1/index.html": {
+			`<link rel="canonical" href="https://pinsay-dev.github.io/fahis/v1/">`,
+			`id="lang-switch" href="../ar/v1/"`,
+		},
+		"docs/ar/v1/index.html": {
+			`<link rel="canonical" href="https://pinsay-dev.github.io/fahis/ar/v1/">`,
+			`id="lang-switch" href="../../v1/?lang=en"`,
+		},
+	}
+	for _, name := range v1Files {
+		s := string(pages[name])
+		for _, w := range append([]string{`<meta name="robots" content="noindex">`}, want[name]...) {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s: missing %s", name, w)
+			}
+		}
+	}
+}
+
 func TestOnlyOwnScript(t *testing.T) {
 	srcHTTP := regexp.MustCompile(`\bsrc="https?:`)
 	cssHTTP := regexp.MustCompile(`<link[^>]*rel="stylesheet"[^>]*href="https?:`)
 	scriptSrc := regexp.MustCompile(`<script[^>]*\bsrc="([^"]*)"`)
 	for name, page := range rendered(t) {
 		s := string(page)
-		if n := strings.Count(s, "<script"); n != 1 {
-			t.Errorf("%s: %d <script elements, want 1", name, n)
-		}
-		m := scriptSrc.FindStringSubmatch(s)
-		if m == nil || !strings.HasSuffix(m[1], "site/site.js") {
-			t.Errorf("%s: the script is not site/site.js: %v", name, m)
+		if slices.Contains(v1Files, name) {
+			if n := strings.Count(s, "<script"); n != 1 {
+				t.Errorf("%s: %d <script elements, want 1", name, n)
+			}
+			m := scriptSrc.FindStringSubmatch(s)
+			if m == nil || !strings.HasSuffix(m[1], "site/site.js") {
+				t.Errorf("%s: the script is not site/site.js: %v", name, m)
+			}
+		} else if strings.Contains(s, "<script") {
+			t.Errorf("%s: a v2 page has a <script element", name)
 		}
 		if strings.Contains(s, "<style") {
 			t.Errorf("%s: has a <style element", name)
@@ -714,12 +744,12 @@ func TestCoverageArabicNotes(t *testing.T) {
 }
 
 func TestArabicPageShell(t *testing.T) {
-	s := string(rendered(t)["docs/ar/index.html"])
+	s := string(rendered(t)["docs/ar/v1/index.html"])
 	if !strings.HasPrefix(s, "<!doctype html>") {
-		t.Errorf("docs/ar/index.html does not start with <!doctype html>")
+		t.Errorf("docs/ar/v1/index.html does not start with <!doctype html>")
 	}
 	if !strings.Contains(s, `<html lang="ar" dir="rtl"`) {
-		t.Errorf("docs/ar/index.html has no <html lang=\"ar\" dir=\"rtl\"")
+		t.Errorf("docs/ar/v1/index.html has no <html lang=\"ar\" dir=\"rtl\"")
 	}
 }
 
@@ -732,7 +762,7 @@ func TestArabicCoverageLabels(t *testing.T) {
 	for _, a := range cov.Attributes {
 		kinds[a.ID] = a.Kind
 	}
-	page := string(rendered(t)["docs/ar/index.html"])
+	page := string(rendered(t)["docs/ar/v1/index.html"])
 	for _, e := range cov.Entries {
 		for id, c := range e.Cells {
 			if kinds[id] != "text" || slices.Contains([]string{"unknown", "YAML", "Apache-2.0", "MIT"}, c.Value) {
@@ -743,12 +773,12 @@ func TestArabicCoverageLabels(t *testing.T) {
 				continue
 			}
 			if e.Measured && !strings.Contains(page, html.EscapeString(c.ValueAR)) {
-				t.Errorf("docs/ar/index.html: missing value_ar %q", c.ValueAR)
+				t.Errorf("docs/ar/v1/index.html: missing value_ar %q", c.ValueAR)
 			}
 		}
 	}
 	if regexp.MustCompile(`class="level">[A-Za-z]`).MatchString(page) {
-		t.Errorf("docs/ar/index.html: a coverage level is still in English")
+		t.Errorf("docs/ar/v1/index.html: a coverage level is still in English")
 	}
 }
 
@@ -771,8 +801,8 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 		}
 	}
 	btnRe := regexp.MustCompile(`<button type="button" class="info-btn" popovertarget="([^"]+)" aria-describedby="([^"]+)" aria-label="([^"]+)"></button><span class="tip" id="([^"]+)" popover(?:="auto")?>`)
-	labelPrefix := map[string]string{"docs/index.html": "Details: ", "docs/ar/index.html": "تفاصيل: "}
-	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
+	labelPrefix := map[string]string{"docs/v1/index.html": "Details: ", "docs/ar/v1/index.html": "تفاصيل: "}
+	for _, page := range []string{"docs/v1/index.html", "docs/ar/v1/index.html"} {
 		b, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatal(err)
@@ -808,7 +838,7 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 func TestStrengthsSection(t *testing.T) {
 	root := repoRoot(t)
 	methodLink := regexp.MustCompile(`<a href="#m-[a-z]+">`)
-	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
+	for _, page := range []string{"docs/v1/index.html", "docs/ar/v1/index.html"} {
 		b, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatal(err)
@@ -850,8 +880,8 @@ func TestGlanceSections(t *testing.T) {
 	dataRe := regexp.MustCompile(`<data [^>]*>[^<]*</data>`)
 	useRe := regexp.MustCompile(`<use href="([^"]*)"`)
 	for _, c := range []struct{ page, prefix, words string }{
-		{"docs/index.html", "site/icons.svg#i-", "vs of s min MB"},
-		{"docs/ar/index.html", "../site/icons.svg#i-", "مقابل من ثانية دقيقة ميغابايت"},
+		{"docs/v1/index.html", "../site/icons.svg#i-", "vs of s min MB"},
+		{"docs/ar/v1/index.html", "../../site/icons.svg#i-", "مقابل من ثانية دقيقة ميغابايت"},
 	} {
 		b, err := os.ReadFile(filepath.Join(root, c.page))
 		if err != nil {
@@ -976,7 +1006,7 @@ func TestChartsAccessible(t *testing.T) {
 		return rest[:j+len(closeTag)]
 	}
 
-	for _, name := range pageFiles {
+	for _, name := range v1Files {
 		s := string(pages[name])
 		if strings.Contains(s, `class="chart" aria-hidden`) {
 			t.Errorf("%s: still contains class=\"chart\" aria-hidden", name)

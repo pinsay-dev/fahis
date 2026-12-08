@@ -2,7 +2,7 @@
   "name": "fahis-qa-benchsite-browser",
   "private": true,
   "type": "module",
-  "description": "qa's browser checks of the benchmark site (docs/index.html, docs/ar/index.html); see playwright.config.mjs",
+  "description": "qa's browser checks of the benchmark site (v2: docs/index.html, results, compare; v1 backup: docs/v1/); see playwright.config.mjs",
   "scripts": {
     "test": "playwright test",
     "lighthouse": "sh lighthouse.sh"
