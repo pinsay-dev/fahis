@@ -608,8 +608,8 @@ func TestQABenchsite(t *testing.T) {
 					t.Errorf("%s: %s has no chart", p.name, id)
 				}
 				tables := elements(pn, `<table\b`)
-				if len(tables) < len(charts) {
-					t.Errorf("%s: %s has %d charts but %d tables", p.name, id, len(charts), len(tables))
+				if len(tables) == 0 {
+					t.Errorf("%s: %s has %d charts but no table", p.name, id, len(charts))
 				}
 				tableNums := map[string]bool{}
 				for _, tb := range tables {
@@ -618,8 +618,8 @@ func TestQABenchsite(t *testing.T) {
 					}
 				}
 				for _, ch := range charts {
-					if openTagAttrs(ch)["aria-hidden"] != "true" {
-						t.Errorf("%s: %s chart is not aria-hidden (its table is the accessible copy)", p.name, id)
+					if a := openTagAttrs(ch); a["role"] != "group" || strings.TrimSpace(a["aria-label"]) == "" {
+						t.Errorf("%s: %s chart is not an accessible group with a label", p.name, id)
 					}
 					for _, m := range metrics(ch) {
 						if !tableNums[m.value] {
