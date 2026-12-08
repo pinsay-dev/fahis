@@ -208,24 +208,27 @@ for (const p of PAGES) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
     const visibleLinks = await page.locator('a[href]').evaluateAll((as) => as.filter((a) => a.checkVisibility()).length);
-    const seen = new Set();
+    // One stop per element: the walk ends when focus comes back to an element it already visited (by identity, not
+    // by text or position: the compare page's text-less ⓘ buttons share a row and would otherwise collide).
+    let reachedLinks = 0;
     const bad = [];
     for (let i = 0; i < 600; i++) {
       await page.keyboard.press('Tab');
       const f = await page.evaluate(() => {
         const el = document.activeElement;
         if (!el || el === document.body) return null;
+        window.__qaTabSeen ||= new WeakSet();
+        if (window.__qaTabSeen.has(el)) return { again: true };
+        window.__qaTabSeen.add(el);
         const cs = getComputedStyle(el);
         const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2) || (cs.boxShadow && cs.boxShadow !== 'none');
-        const key = el.tagName + '|' + (el.getAttribute('href') || '') + '|' + el.textContent.trim().slice(0, 40) + '|' + Math.round(el.getBoundingClientRect().top + scrollY);
-        return { key, ring, tag: el.tagName, label: el.textContent.trim().slice(0, 40) };
+        return { ring, link: el.tagName === 'A' && el.hasAttribute('href'), tag: el.tagName, label: (el.textContent.trim() || el.getAttribute('aria-label') || '').slice(0, 40) };
       });
-      if (!f || seen.has(f.key)) break;
-      seen.add(f.key);
+      if (!f || f.again) break;
+      if (f.link) reachedLinks++;
       if (!f.ring) bad.push(`${f.tag} "${f.label}"`);
     }
     expect(bad, 'focused without a visible ring').toEqual([]);
-    const reachedLinks = [...seen].filter((k) => k.startsWith('A|')).length;
     expect(reachedLinks, 'links reached by Tab').toBe(visibleLinks);
   });
 
