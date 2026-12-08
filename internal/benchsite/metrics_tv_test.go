@@ -64,7 +64,7 @@ func TestTVRoundLoads(t *testing.T) {
 	}
 	for id, want := range map[string]string{
 		"focus.checks": "20", "breaks.count": "7", "breaks.reps": "3", "methods": "10", "iterations": "10",
-		"common.en.scenarios": "9", "common.en.left_out": "S07",
+		"common.en.scenarios": "9", "common.en.left_out": "S07", "focus.S01.3.id": "S01.3",
 	} {
 		if got, err := m.Lookup(id); err != nil || got != want {
 			t.Errorf("%s = %q (%v), want %q", id, got, err, want)
@@ -284,4 +284,21 @@ func TestLoadRoundRefusesUnknownKind(t *testing.T) {
 	})
 	_, err := LoadRounds(dir)
 	wantErr(t, err, `kind "phone" is not`)
+}
+
+func TestTVRoundAfterPhoneRounds(t *testing.T) {
+	rounds, err := LoadRounds(filepath.Join(repoRoot(t), "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"2026-12-04-antennapod", "2026-12-07-antennapod-appium", "2026-12-06-jellyfin-androidtv"}
+	var got []string
+	for _, r := range rounds {
+		if r.Status == "measured" && slices.Contains(want, r.ID) {
+			got = append(got, r.ID)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("measured order = %v, want %v", got, want)
+	}
 }

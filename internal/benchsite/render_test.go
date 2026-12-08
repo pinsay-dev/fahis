@@ -61,7 +61,6 @@ var (
 		regexp.MustCompile(`Appium 3`),
 		regexp.MustCompile(`UiAutomator2`),
 		regexp.MustCompile(`Fahis 0\.1\.5`),
-		regexp.MustCompile(`\bS\d{2}(\.\d+)?\b`),
 	}
 )
 

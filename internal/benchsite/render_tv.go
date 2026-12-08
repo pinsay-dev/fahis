@@ -64,7 +64,7 @@ func buildTVRound(r Round, m *Metrics, rv roundView) (roundView, error) {
 		for _, cs := range []struct{ series, label, id, of, prefix string }{
 			{"can", "tbl.can", "can", "focus_checks", "focus."},
 			{"native", "tbl.native", "native", "focus_checks", "focus."},
-			{"focus_caught", "tbl.focus_caught", "caught", "runs", "focusbreaks."},
+			{"caught", "tbl.focus_caught", "caught", "runs", "focusbreaks."},
 		} {
 			cv, err := b.chart(cs.series, cs.label, "higher", "", "", series(cs.prefix, cs.id, cs.of), r.Tools...)
 			if err != nil {
@@ -82,7 +82,7 @@ func buildTVRound(r Round, m *Metrics, rv roundView) (roundView, error) {
 			perCheck.Head = append(perCheck.Head, textCell(t.Name))
 		}
 		for _, check := range focusCheckIDs(m, r.Tools) {
-			row := rowView{Cells: []cell{textCell(check)}}
+			row := rowView{Cells: []cell{metricCell("focus." + check + ".id")}}
 			for _, t := range r.Tools {
 				id := "focus." + check + "." + t.ID
 				if err := b.need(id); err != nil {

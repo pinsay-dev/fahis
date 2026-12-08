@@ -76,6 +76,14 @@ func LoadRounds(roundsDir string) ([]Round, error) {
 			}
 			return 1
 		}
+		if a.Kind != b.Kind {
+			if a.Kind == "" {
+				return -1
+			}
+			if b.Kind == "" {
+				return 1
+			}
+		}
 		return strings.Compare(a.ID, b.ID)
 	})
 	return rounds, nil

@@ -302,6 +302,9 @@ func (l tvLoader) loadFocus(m *Metrics) error {
 			m.values["focus."+row[0]+"."+tool.ID] = v
 		}
 	}
+	for _, row := range checks.Rows {
+		m.values["focus."+row[0]+".id"] = row[0]
+	}
 	m.values["focus.checks"] = strconv.Itoa(len(checks.Rows))
 	perTool, err := l.find(rel, ts, "Per tool: focus checks by kind of support", "tool")
 	if err != nil {
