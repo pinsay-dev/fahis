@@ -773,6 +773,9 @@ func (d *Driver) execTap(ctx context.Context, a driver.ResolvedAction) (driver.A
 	if err != nil {
 		return driver.ActionResult{}, err
 	}
+	if err := d.requireKeyboardClear(ctx, "tap", a.Point); err != nil {
+		return driver.ActionResult{}, err
+	}
 	dispatchedAt := time.Now().UTC()
 	var usedCoords bool
 	if ok {
@@ -818,6 +821,9 @@ func (d *Driver) execLongPress(ctx context.Context, a driver.ResolvedAction) (dr
 	} else {
 		x, y = a.Point[0], a.Point[1]
 		usedCoords = true
+	}
+	if err := d.requireKeyboardClear(ctx, "long-press", [2]int{x, y}); err != nil {
+		return driver.ActionResult{}, err
 	}
 	durMs := a.DurationMs
 	if durMs <= 0 {

@@ -72,7 +72,7 @@ func (s *Shell) Run(ctx context.Context, _ string, args []string, stdin io.Reade
 func (s *Shell) dispatch(ctx context.Context, w []string) (out []byte, handled bool, err error) {
 	n := len(w)
 	switch {
-	case n == 3 && w[0] == "dumpsys" && w[1] == "window" && (w[2] == "windows" || w[2] == "displays"):
+	case n == 3 && w[0] == "dumpsys" && w[1] == "window" && (w[2] == "windows" || w[2] == "displays" || w[2] == "InputMethod"):
 		out, err = s.shell(ctx, "dumpsys", w[1:], false)
 		return out, true, err
 	case n == 2 && w[0] == "getprop":
