@@ -1,0 +1,160 @@
+{
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "ncpu": 18,
+    "memsize_bytes": 51539607552,
+    "macos": "27.2.1",
+    "macos_build": "26B131",
+    "java_home": "~/tmp/oss-bench/jdk21-dl/jdk-21.0.13.1+2/Contents/Home",
+    "java_version_line": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+    "android_home": "~/Library/Android/sdk",
+    "adb_version_line": "Android Debug Bridge version 1.0.41",
+    "emulator_version_line": "Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)",
+    "system_image_revision": "3",
+    "avd_config_pinned": [
+      "hw.ramSize = 2048",
+      "disk.dataPartition.size = 6442450944",
+      "image.sysdir.1 = system-images/android-34/android-tv/arm64-v8a/",
+      "abi.type = arm64-v8a",
+      "hw.lcd.width = 1920",
+      "hw.lcd.height = 1080",
+      "hw.lcd.density = 320",
+      "hw.dPad = yes",
+      "tag.id = android-tv"
+    ],
+    "packages_third_party": [
+      "package:org.jellyfin.androidtv.debug",
+      "package:org.jellyfin.androidtv.debug.test",
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings"
+    ],
+    "packages_helpers_optional": [
+      "package:org.jellyfin.androidtv.debug.test",
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings",
+      "package:dev.mobile.maestro",
+      "package:dev.mobile.maestro.test"
+    ],
+    "power_source_line": "Now drawing from 'AC Power'",
+    "low_power_mode_line": "",
+    "maestro_env": "JAVA_HOME set to host.java_home, JAVA_OPTS and MAESTRO_OPTS unset by run.sh"
+  },
+  "jdk": {
+    "version": "Temurin 21.0.13.1+2 (OpenJDK 21.0.13.1 2026-11-17 LTS)",
+    "java_home": "~/tmp/oss-bench/jdk21-dl/jdk-21.0.13.1+2/Contents/Home"
+  },
+  "gradle": "9.9.2",
+  "clone": {
+    "path": "private clone",
+    "commit": "ddd51d00b290b8d3ba16662e42a55120a3ad0aab",
+    "tag": "v0.20.1",
+    "branch": "private benchmark branch",
+    "push_url": "DISABLED"
+  },
+  "build_cmd": "./gradlew :app:assembleDebug",
+  "apks": {
+    "app": {
+      "path": "app/build/outputs/apk/debug/jellyfin-androidtv-v0.0.0-dev.1-debug.apk",
+      "sha256": "694f451edcfccbed588b92c13c3376885ef6b5ad3e22c54aff503ea6cb627fdf",
+      "package": "org.jellyfin.androidtv.debug",
+      "versionName": "0.0.0-dev.1",
+      "versionCode": 1,
+      "launcher_activity": "org.jellyfin.androidtv.ui.startup.StartupActivity"
+    },
+    "test": {
+      "path": "~/tmp/tv-bench/apk/test-v1.apk",
+      "sha256": "3eea66ff2e1f1352d44d64689badde8886d13013c3c5e7e13a62652aa13f7d26",
+      "package": "org.jellyfin.androidtv.debug.test",
+      "note": "built by the Espresso suite (:app:assembleDebugAndroidTest); preflight checks this sha256 against the installed test APK (check active; a break run uses bench/breaks/BUILDS.tsv)"
+    }
+  },
+  "instrumentation": {
+    "runner": "androidx.test.runner.AndroidJUnitRunner",
+    "target": "org.jellyfin.androidtv.debug",
+    "component": "org.jellyfin.androidtv.debug.test/androidx.test.runner.AndroidJUnitRunner",
+    "map": "bench/espresso/MAP.tsv"
+  },
+  "avd": {
+    "name": "fahis-tv-34",
+    "sdk_root": "~/.fahis/android-sdk",
+    "emulator_version": "37.3.10.0 (build_id 16970787)"
+  },
+  "emulator_command": "emulator -avd fahis-tv-34 -port 5584 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none",
+  "device": "emulator-5584",
+  "device_settings": {
+    "window_animation_scale": "0",
+    "transition_animation_scale": "0",
+    "animator_duration_scale": "0",
+    "stay_on_while_plugged_in": "15",
+    "screen_off_timeout": "2147483647",
+    "screensaver_enabled": "0",
+    "system_locale": "en-US",
+    "default_input_method": "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME",
+    "arabic_method": "per-app locale: cmd locale set-app-locales org.jellyfin.androidtv.debug --locales ar (reset: en-US)"
+  },
+  "fingerprint": "google/sdk_google_atv64_arm64/emu64a:14/UTT1.240131.001.F1/11825476:user/dev-keys",
+  "fahis": {
+    "path": "~/tmp/tv-bench/bin/fahis-0.1.6/fahis",
+    "version": "fahis 0.1.6 (darwin/arm64, go1.27.4)",
+    "binary_sha256": "9273c18719f0857acd45a50337b0b61d4431ecaf94a8c72f64e8206f7e8d6cae"
+  },
+  "helpers": {
+    "uia2": {
+      "note": "Per tool: run.sh installs the tool's own pair before a fahis or appium attempt, outside timing, when the device has another versionCode; runs.tsv column helper_swap. Package io.appium.uiautomator2.server(.test).",
+      "fahis": {
+        "versionCode": 278,
+        "server_apk": "~/.fahis/cache/uia2/v10.6.6/appium-uiautomator2-server-v10.6.6.apk",
+        "server_sha256": "8ff760a2a86b487f53090fbdcd5b0360e67d02bb811887d527a9557b0d59c80d",
+        "test_apk": "~/.fahis/cache/uia2/v10.6.6/appium-uiautomator2-server-debug-androidTest.apk",
+        "test_sha256": "e6f729287d72351388fd66597c35b69988b9091a7011954bf92a55d416cb1e1c"
+      },
+      "appium": {
+        "versionCode": 285,
+        "server_apk": "~/tmp/tv-bench/appium/home/node_modules/appium-uiautomator2-driver/node_modules/appium-uiautomator2-server/apks/appium-uiautomator2-server-v10.7.6.apk",
+        "server_sha256": "b0dea678506e4a1d98bd003a3c8842ae2ff119e3d17f63c9d657c2d61d9f198d",
+        "test_apk": "~/tmp/tv-bench/appium/home/node_modules/appium-uiautomator2-driver/node_modules/appium-uiautomator2-server/apks/appium-uiautomator2-server-debug-androidTest.apk",
+        "test_sha256": "f18ce4e6fc9ca7606875bca4f9739b2e1d3f0bf3544c432e071ff2d24f43ed31"
+      }
+    }
+  },
+  "maestro": "2.13.0",
+  "maestro_path": "~/.maestro/bin/maestro",
+  "appium": "3.9.1",
+  "appium_uiautomator2_driver": "8.7.3",
+  "appium_python_client": "5.3.1",
+  "pytest": "8.4.2",
+  "appium_paths": {
+    "bin": "~/tmp/tv-bench/appium/prefix/bin/appium",
+    "home": "~/tmp/tv-bench/appium/home",
+    "venv": "~/tmp/tv-bench/venv",
+    "server_log": "~/tmp/tv-bench/appium/server.log"
+  },
+  "server": {
+    "name": "Jellyfin Server",
+    "version": "12.4.0",
+    "tag": "v12.4",
+    "commit": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
+    "url_host": "http://127.0.0.1:8096",
+    "url_device": "http://10.0.2.2:8096",
+    "movie_count": 40,
+    "episode_count": 8,
+    "golden_dir": "~/tmp/tv-bench/golden",
+    "golden_sha256": {
+      "app-home.tar": "79714b887adce526924b86fc0070bc107a77a6c9ce5bf90d2b345d994b4aa235",
+      "app-login.tar": "26632cb86c81cc6a7b87da5056e49ba5e28cf0fb7aa514824f7f3eab9af19837",
+      "server.tar": "ea27b15693eff78be052b154549001c372029b22ca20c6cffd7be7a8d46d0d06",
+      "server-pre-login.tar": "63bebebd7c4d9ea277674176a3ef17eea13e59d6d5d671f004c5d6c48ad62687"
+    }
+  },
+  "load_gate": {
+    "load_max": 18,
+    "wait_max_s": 1200,
+    "poll_s": 15,
+    "rule": "Before each scenario's four-tool group (and before each INFRA group re-run), order.sh waits until the 1-minute load average is below 18, checking every 15 s, for at most 20 min; on timeout the group runs anyway and its rows get load_gate=timeout (kept, reported apart)."
+  },
+  "disk_min_gib": 20
+}
