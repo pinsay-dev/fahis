@@ -56,7 +56,7 @@
 <li><strong>Espresso is faster:</strong> <data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s against <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s median per test (English runs). It runs inside the app&#39;s process, needs the app&#39;s source code and runs on Android only.</li>
 <li><strong>Writing the tests took longer with Fahis in total:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min in <data value="3" data-metric="authoring.fahis.runs">3</data> runs of an AI coding agent, against <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min in <data value="2" data-metric="authoring.maestro.runs">2</data> runs for Maestro.</li>
 <li><strong>Host memory and host CPU are not comparable with Espresso:</strong> Espresso works on the device, so its host numbers cover only the adb process. The shared measure is device CPU time: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s, Fahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s, Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s.</li>
-<li><strong>No physical device yet:</strong> physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
+<li><strong>Physical devices:</strong> Android phones are qualified only on TestingBot&#39;s real devices in the cloud; phones on a local USB port, iPhones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
 </ul>
 </section>
 <section id="coverage">
@@ -77,7 +77,7 @@
 <tbody>
 <tr data-entry="fahis" data-needs="no_source smart_tv ai_mcp arabic_rtl ios"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
 <td data-value="no">no</td>
-<td data-value="yes">yes <span class="note">Qualified on emulator; physical devices not yet qualified</span> <span class="level">qualified (emulator/simulator)</span></td>
+<td data-value="yes">yes <span class="note">Qualified on emulator and on TestingBot real devices; phones on a local USB port not yet qualified</span> <span class="level">qualified (emulator/simulator)</span></td>
 <td data-value="yes">yes <span class="note">Qualified on simulator; physical iPhone not yet qualified</span> <span class="level">qualified (emulator/simulator)</span></td>
 <td data-value="partial">partial <span class="note">Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome) / unsupported</span></td>
 <td data-value="partial">partial <span class="note">WebView in apps and TV web apps; not a browser test tool</span> <span class="level">qualified (emulator/simulator) / qualified (headless Chrome)</span></td>

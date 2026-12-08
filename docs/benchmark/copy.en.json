@@ -63,7 +63,7 @@
   "hero.title": "UI tests for Android, iOS and smart-TV apps, without the app's source code",
   "lang.switch": "العربية",
   "limits.authoring": "**Writing the tests took longer with Fahis in total:** {{authoring.fahis.wall}} min in {{authoring.fahis.runs}} runs of an AI coding agent, against {{authoring.maestro.wall}} min in {{authoring.maestro.runs}} runs for Maestro.",
-  "limits.devices": "**No physical device yet:** physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only ([support matrix](https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md)).",
+  "limits.devices": "**Physical devices:** Android phones are qualified only on TestingBot's real devices in the cloud; phones on a local USB port, iPhones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only ([support matrix](https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md)).",
   "limits.resources": "**Host memory and host CPU are not comparable with Espresso:** Espresso works on the device, so its host numbers cover only the adb process. The shared measure is device CPU time: Espresso {{clean.en.espresso.dev_cpu_s_med}} s, Fahis {{clean.en.fahis.dev_cpu_s_med}} s, Maestro {{clean.en.maestro.dev_cpu_s_med}} s.",
   "limits.speed": "**Espresso is faster:** {{clean.en.espresso.total_med}} s against {{clean.en.fahis.total_med}} s median per test (English runs). It runs inside the app's process, needs the app's source code and runs on Android only.",
   "limits.title": "Where Fahis is not ahead",

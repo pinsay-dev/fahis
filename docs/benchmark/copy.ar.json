@@ -63,7 +63,7 @@
   "hero.title": "اختبارات واجهة لتطبيقات Android وiOS والتلفاز الذكي، دون شيفرة التطبيق المصدرية",
   "lang.switch": "English",
   "limits.authoring": "**كتابة الاختبارات استغرقت مع Fahis وقتاً أطول في المجموع:** {{authoring.fahis.wall}} دقيقة على مدى {{authoring.fahis.runs}} من تشغيلات وكيل ذكاء اصطناعي برمجي، مقابل {{authoring.maestro.wall}} دقيقة على مدى {{authoring.maestro.runs}} من التشغيلات مع Maestro.",
-  "limits.devices": "**لا جهاز فعلياً بعد:** الهواتف والتلفازات الفعلية غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط ([مصفوفة الدعم](https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md)).",
+  "limits.devices": "**الأجهزة الفعلية:** هواتف Android مُختبَرة على أجهزة TestingBot الفعلية في السحابة فقط؛ الهواتف الموصولة محلياً عبر USB وأجهزة iPhone والتلفازات غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط ([مصفوفة الدعم](https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md)).",
   "limits.resources": "**ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso:** يعمل Espresso على الجهاز، فأرقامه على المضيف تخص عملية adb فقط. المقياس المشترك هو زمن معالج الجهاز: Espresso {{clean.en.espresso.dev_cpu_s_med}} ثانية، وFahis {{clean.en.fahis.dev_cpu_s_med}} ثانية، وMaestro {{clean.en.maestro.dev_cpu_s_med}} ثانية.",
   "limits.speed": "**Espresso أسرع:** وسيط الزمن لكل اختبار {{clean.en.espresso.total_med}} ثانية مقابل {{clean.en.fahis.total_med}} ثانية (التشغيلات بالإنجليزية). يعمل داخل عملية التطبيق، ويحتاج إلى شيفرة التطبيق المصدرية، ويعمل على Android فقط.",
   "limits.title": "حيث لا يتقدّم Fahis",

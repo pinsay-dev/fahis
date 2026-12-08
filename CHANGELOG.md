@@ -6,6 +6,10 @@
 
 ### أُضيف
 - **أجهزة TestingBot الحقيقية (Android، سحابية):** يستطيع `fahis run` و`fahis mcp` تشغيل هاتف Android فعلي في سحابة TestingBot، دون Android SDK محلي أو `adb` أو Appium. يحصل الهدف على الكائن `testingbot` (`targets.<name>.testingbot`، إضافة إلى Schema 1)؛ وبيانات الاعتماد هي `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` (أو `TB_KEY` و`TB_SECRET`) في البيئة فقط، ويُرفض أي تكوين يحتويهما. الجديد: `fahis devices --testingbot [--platform android] [--available] [--json]` و`fahis doctor --testingbot`. وإعدادات خصوصية آمنة افتراضياً (لا صفحة جلسة عامة ولا فيديو أو لقطات أو سجلات سحابية؛ ويطبع كل اشتراك اختياري تحذيراً)، وجلسة واحدة معاد استعمالها لكل هدف، وإرسال النتيجة إلى TestingBot، وعرض الجلسة ورابط اللوحة في `run.json` والتقارير ([أجهزة TestingBot الحقيقية](docs/ar/testingbot.md)).
+- **مصفوفة الدعم:** صارت هواتف Android في سحابة TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية` (Pixel 8 بنظام Android 17؛ [الأدلة](qualification/testingbot-real-devices.md)). وتبقى الهواتف الموصولة محلياً عبر USB بمستوى `غير مُختبَر على العتاد الفعلي`.
+
+### أُصلح
+- أندرويد: صار فاحِص يرفض `tap` أو `long_press` تقع نقطته تحت لوحة المفاتيح الظاهرة على الشاشة، بالخطأ `PRECONDITION_FAILED` («مغطّى بلوحة المفاتيح»؛ ولا يُرسَل شيء). كانت اللمسة تذهب قبل ذلك إلى لوحة المفاتيح ويُبلَّغ عن الخطوة بأنها `confirmed` (منذ 0.1.0). لا تُظهر المحاكيات التي تعمل بمحرّك فاحِص لوحةَ مفاتيح، فلم تتأثر. أخفِ لوحة المفاتيح أولاً (`press_key: {key: back}`).
 
 ## 0.1.7 (2026-12-08)
 
