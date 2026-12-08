@@ -32,6 +32,7 @@ var en = map[string]string{
 	"cli.done":                        "Done.",
 	"run.report.path":                 "report: %s",
 	"run.report.summary":              "summary: %s",
+	"run.cloud.testingbot":            "  testingbot: %s (%s) session %s %s",
 	"docs.list.footer":                "Read one with: fahis docs <topic>",
 	"init.mcp.invalid":                "warning: %s is not valid JSON; add the fahis MCP server yourself: command %s %s",
 	"init.mcp.approve":                "Connected the fahis MCP server for: %s. Approve it when your agent asks.",

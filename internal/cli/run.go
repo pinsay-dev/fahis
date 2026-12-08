@@ -195,6 +195,9 @@ func (a *app) printRun(rec *reporter.Record, path string, written ...string) {
 				_, _ = fmt.Fprintf(a.stdout, "    warning: %s\n", w)
 			}
 		}
+		if d := t.Device; d != nil && d.Provider == "testingbot" {
+			_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "run.cloud.testingbot", d.Name, d.OS, d.SessionID, d.DashboardURL))
+		}
 		if t.Result == runner.Passed || t.Result == runner.Skipped {
 			continue
 		}

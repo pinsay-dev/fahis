@@ -481,6 +481,9 @@ func (o Options) requestFor(lt loadedTest, name string) orchestrator.Request {
 	if t.Worker != "" {
 		dev = t.Worker + "/" + t.Device
 	}
+	if t.TestingBot != nil {
+		dev = "testingbot/" + name // one busy key per TestingBot target: its tests run one at a time
+	}
 	return orchestrator.Request{Unit: filepath.ToSlash(lt.path) + "@" + name, Device: dev, Kind: orchestrator.KindExistingDevice}
 }
 
@@ -596,7 +599,7 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 		attempts = 1 // an expected failure is never retried
 	}
 	for n := 1; n <= attempts; n++ {
-		out := r.attempt(ctx, t, tr.Target, tr.Platform, n)
+		out := r.attempt(ctx, t, tr.Target, tr.Platform, tr.Path, n)
 		tr.Attempts = append(tr.Attempts, out.Attempt)
 		tr.Artifacts = append(tr.Artifacts, out.artifacts...)
 		final = out
@@ -614,7 +617,9 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	tr.RequiredAssertionsExecuted = final.required
 	tr.CleanupError = final.cleanupErr
 	tr.Capabilities = final.caps
-	if final.serial != "" {
+	if c := final.cloud; c != nil {
+		tr.Device = &Device{Serial: c.Serial, OS: c.OSVersion, Model: c.Model, Name: c.DeviceName, Provider: c.Provider, SessionID: c.SessionID, DashboardURL: c.DashboardURL}
+	} else if final.serial != "" {
 		tr.Device = &Device{Serial: final.serial}
 	}
 	if final.appID != "" {
@@ -686,6 +691,7 @@ type attemptOut struct {
 	caps       []string
 	appID      string
 	serial     string
+	cloud      *target.CloudInfo
 	unknown    bool // a mutation had an uncertain outcome: never retry
 	cancelled  bool
 	artifacts  []Artifact
@@ -736,7 +742,7 @@ func classify(code string, outcome string) Result {
 	return InfrastructureError
 }
 
-func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, n int) *attemptOut {
+func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, path string, n int) *attemptOut {
 	started := r.o.Now().UTC()
 	out := &attemptOut{Attempt: Attempt{Number: n, Started: started, Steps: []StepResult{}}}
 	finish := func(res Result, code string) *attemptOut {
@@ -799,6 +805,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		SessionID: fmt.Sprintf("sess_%s_%d", strings.TrimPrefix(r.runID, "run_"), n64),
 		Launch:    t.Setup.Launch && t.Setup.Reset != testspec.ResetClearData && t.Setup.Locale == "",
 		Home:      r.o.Home, SDKRoot: r.o.SDKRoot, Lock: r.o.Lock,
+		TestName: path,
 	}
 	op, err := r.o.Opener.Open(ctx, opts)
 	if err != nil {
@@ -808,6 +815,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	out.caps = capabilityNames(op.Capabilities)
 	out.appID = string(op.AppID)
 	out.serial = op.Serial
+	out.cloud = op.Cloud
 	out.Warnings = append([]string(nil), op.Warnings...)
 
 	stepper := op.Stepper
@@ -850,6 +858,9 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		} else {
 			out.artifacts = append(out.artifacts, a)
 		}
+	}
+	if op.Report != nil {
+		op.Report(cctx, target.CloudOutcome{TestName: path, Passed: res.Result == Passed, Message: res.ErrorCode})
 	}
 	// Teardown restores the device (IME, UIA2) even when the finally steps used up the cleanup budget.
 	closeCtx := cctx
