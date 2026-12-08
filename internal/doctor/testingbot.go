@@ -22,7 +22,9 @@ const (
 type TestingBotEnv struct {
 	APIURL  string                       // "" -> default
 	Targets map[string]config.TestingBot // targets to check against the catalog (may be empty)
-	HTTP    *http.Client                 // nil -> default; tests inject
+	// Platforms is each target's platform ("android" or "ios"); a target not listed is android.
+	Platforms map[string]string
+	HTTP      *http.Client // nil -> default; tests inject
 }
 
 // checkTestingBot runs the read-only TestingBot checks (GET /v1/user, GET /v1/devices). It starts no session.
@@ -55,7 +57,7 @@ func checkTestingBot(ctx context.Context, env Env) []Result {
 	return []Result{
 		{ID: "testingbot.credentials", Status: Pass, Summary: i18n.T(lang, "doctor.testingbot.credentials.summary")},
 		testingBotAccount(ctx, lang, api),
-		testingBotDevices(ctx, lang, api, tbe.Targets),
+		testingBotDevices(ctx, lang, api, tbe.Targets, tbe.Platforms),
 	}
 }
 
@@ -91,7 +93,7 @@ func testingBotAccount(ctx context.Context, lang i18n.Lang, api *testingbot.API)
 	return Result{ID: id, Status: Pass, Summary: i18n.T(lang, "doctor.testingbot.account.summary"), Evidence: evidence}
 }
 
-func testingBotDevices(ctx context.Context, lang i18n.Lang, api *testingbot.API, targets map[string]config.TestingBot) Result {
+func testingBotDevices(ctx context.Context, lang i18n.Lang, api *testingbot.API, targets map[string]config.TestingBot, platforms map[string]string) Result {
 	const id = "testingbot.devices"
 	if len(targets) == 0 {
 		devs, err := api.Devices(ctx, "android", false)
@@ -111,7 +113,11 @@ func testingBotDevices(ctx context.Context, lang i18n.Lang, api *testingbot.API,
 	sort.Strings(names)
 	evidence := ""
 	for _, n := range names {
-		sel, err := testingbot.Resolve(ctx, api, "android", targets[n])
+		platform := "android"
+		if platforms[n] == "ios" {
+			platform = "ios"
+		}
+		sel, err := testingbot.Resolve(ctx, api, platform, targets[n])
 		if err != nil {
 			msg := apiMessage(err)
 			return Result{ID: id, Status: Fail, Summary: msg, Evidence: n + ": " + msg, Fix: i18n.T(lang, "doctor.testingbot.devices.fix")}
