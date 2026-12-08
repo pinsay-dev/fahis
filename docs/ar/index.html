@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fahis: اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي</title>
+<meta name="description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<link rel="icon" type="image/png" sizes="32x32" href="../brand/fahis-app-icon-32.png">
+<link rel="apple-touch-icon" href="../brand/fahis-app-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fahis: اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي">
+<meta property="og:description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:url" content="https://pinsay-dev.github.io/fahis/ar/">
+<link rel="canonical" href="https://pinsay-dev.github.io/fahis/ar/">
+<link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/">
+<link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/">
+<link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/">
+<link rel="stylesheet" href="../site/v2.css">
+</head>
+<body>
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+<header class="top"><div class="wrap top-in">
+<a class="logo" href="./"><picture>
+<source srcset="../brand/fahis-logo-gold-transparent-white.svg" media="(prefers-color-scheme: dark)">
+<img src="../brand/fahis-logo-gold-transparent.svg" alt="Fahis" width="73" height="40">
+</picture></a>
+<nav aria-label="الموقع"><ul>
+<li><a href="results/">القياس</a></li>
+<li><a href="compare/">المقارنة</a></li>
+<li><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">التوثيق</a></li>
+<li><a href="https://github.com/pinsay-dev/fahis">GitHub</a></li>
+</ul></nav>
+<a class="lang-switch" href="../" hreflang="en" lang="en">English</a>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap hero-in">
+<div class="hero-text">
+<h1>اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي</h1>
+<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد Fahis تشغيله في CI دون LLM، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
+<p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">ابدأ الآن</a> <a class="btn" href="#numbers">اطّلع على القياس</a></p>
+</div>
+<figure class="sample-card">
+<figcaption><span dir="ltr">search.fahis.yaml</span></figcaption>
+<pre class="sample" dir="ltr" tabindex="0"><code><span class="c"># Saved by fahis save, replayed by fahis run.</span>
+<span class="k">schemaVersion</span>: 1
+<span class="k">name</span>: Search for a hospital
+<span class="k">status</span>: validated
+<span class="k">platforms</span>: [android]
+<span class="k">app</span>:
+  <span class="k">android</span>: dev.pinsay.fahis.demo
+<span class="k">steps</span>:
+  - <span class="k">id</span>: open
+    <span class="k">launch</span>:
+      <span class="k">appId</span>: $app
+  - <span class="k">id</span>: query
+    <span class="k">fill</span>:
+      <span class="k">target</span>:
+        <span class="k">selector</span>: {role: input, accessibilityId: search}
+      <span class="k">text</span>: &#34;مستشفى الامل&#34;
+  - <span class="k">id</span>: found
+    <span class="k">assert</span>:
+      <span class="k">predicate</span>:
+        <span class="k">kind</span>: visible
+        <span class="c"># The screen shows «مُستشفى الأمل»:</span>
+        <span class="c"># the default ar profile matches it.</span>
+        <span class="k">selector</span>:
+          <span class="k">text</span>: {value: &#34;مستشفى الامل&#34;}</code></pre>
+<p class="sample-note">اختبار محفوظ يعيد fahis run تشغيله. يُطابَق النص العربي بالتشكيل أو دونه وبأشكال الألف المختلفة، افتراضياً.</p>
+</figure>
+</div></section>
+<section id="numbers" class="band" aria-labelledby="numbers-title"><div class="wrap">
+<h2 id="numbers-title">أرقام مقيسة، لا وعود</h2>
+<p class="section-lede">الاختبارات نفسها في Fahis وEspresso وMaestro على تطبيق Android واحد، <data value="10" data-metric="iterations">10</data> تشغيلات لكل اختبار. البيانات الخام والمنهج منشوران.</p>
+<div class="numbers-grid">
+<figure class="chart">
+<figcaption class="chart-title">فحوص النص العربي الناجحة</figcaption>
+<ul class="bars">
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="39/39" data-metric="arabic.fahis.total">39/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro بتعبير نمطي مكتوب يدوياً</span><span class="bar-value"><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="20/39" data-metric="arabic.espresso.total">20/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.513"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="19/39" data-metric="arabic.maestro.total">19/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.487"></span></span></li>
+</ul>
+<p class="chart-note">Fahis دون عمل إضافي. لم يطابقها Maestro كلها إلا بتعبير نمطي مكتوب يدوياً استغرق <data value="45" data-metric="authoring.regex.wall">45</data> دقيقة.</p>
+</figure>
+<ul class="stats">
+<li class="stat"><h3>التطبيق بالعربية</h3><p class="stat-figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> من <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p class="stat-text">تشغيلات ناجحة لـFahis؛ وMaestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>، وEspresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>، وإخفاقاتهما ناتجة عن طريقة كتابة الاختبارات.</p><a href="results/#m-reliability">كيف جرى هذا القياس</a></li>
+<li class="stat"><h3>الأعطال المزروعة المكتشفة</h3><p class="stat-figure"><data value="21" data-metric="breaks.fahis.caught">21</data> من <data value="24" data-metric="breaks.fahis.runs">24</data></p><p class="stat-text">تشغيلات كشف فيها Fahis العطل؛ الإنذارات الكاذبة: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>، وMaestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="results/#m-breaks">كيف جرى هذا القياس</a></li>
+<li class="stat"><h3>Espresso هو الأسرع</h3><p class="stat-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية</p><p class="stat-text">وسيط الزمن لكل اختبار (التشغيلات بالإنجليزية)؛ Fahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية، وMaestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> ثانية.</p><a href="results/#m-time">كيف جرى هذا القياس</a></li>
+</ul>
+</div>
+<p class="round-line">الجولة المعروضة: <data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>، <data value="2026-12-05" data-metric="round.date">2026-12-05</data>. <a href="results/">كل النتائج وكيف قيست</a></p>
+</div></section>
+<section id="why" aria-labelledby="why-title"><div class="wrap">
+<h2 id="why-title">لماذا Fahis</h2>
+<ul class="features">
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><h3>من الخارج، دون شيفرة مصدرية</h3><p>يكفي التطبيق المبني: ملف APK أو إصدار iOS أو تطبيق ويب.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-devices"></use></svg><h3>Android وiOS والتلفاز الذكي</h3><p>مُختبَرة حتى الآن على المحاكيات وفي Chrome بلا واجهة.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-agent"></use></svg><h3>وكيل الذكاء الاصطناعي يكتبها، وYAML يعيد تشغيلها</h3><p>يكتب وكيل الذكاء الاصطناعي الاختبارات عبر MCP، ثم يُعاد تشغيلها دون LLM.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><h3>العربية وRTL أولاً</h3><p>مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p></li>
+</ul>
+</div></section>
+<section id="how" class="band" aria-labelledby="how-title"><div class="wrap">
+<h2 id="how-title">كيف يعمل Fahis</h2>
+<ol class="steps">
+<li><h3>الاتصال بالتطبيق المبني</h3><p>من الخارج: دون شيفرة مصدرية ودون نسخة بناء للاختبار؛ Android وiOS والتلفاز الذكي على المحاكيات وفي Chrome بلا واجهة.</p></li>
+<li><h3>وكيل ذكاء اصطناعي يستكشف عبر MCP</h3><p>يتصل بـ fahis mcp، ويقرأ شجرة واجهة مختصرة، وينفّذ الإجراءات على الشاشات، ويفحص العربية وRTL.</p></li>
+<li><h3>حفظ اختبار YAML حتمي</h3><p>يكتب fahis save ملف ‎.fahis.yaml مقروءاً، ويتحقق منه fahis validate.</p></li>
+<li><h3>إعادة التشغيل دون LLM</h3><p>يعيد fahis run تشغيله في CI بسرعة وبالنتيجة نفسها كل مرة، مع تقارير HTML وJSON وJUnit.</p></li>
+</ol>
+</div></section>
+<section id="not-ahead" aria-labelledby="not-ahead-title"><div class="wrap">
+<h2 id="not-ahead-title">حيث لا يتقدّم Fahis</h2>
+<p class="section-lede">حيث أدّت أداة أخرى أفضل في الجولة نفسها.</p>
+<ul class="limits">
+<li><h3>Espresso أسرع</h3><p class="limit-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية مقابل <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> ثانية</p><p>وسيط الزمن لكل اختبار في التشغيلات بالإنجليزية؛ يعمل Espresso داخل عملية التطبيق، ويحتاج إلى شيفرته المصدرية، ويعمل على Android فقط.</p><a href="results/#m-time">كيف جرى هذا القياس</a></li>
+<li><h3>كتابة الاختبارات استغرقت وقتاً أطول</h3><p class="limit-figure"><data value="108.7" data-metric="authoring.fahis.wall">108.7</data> دقيقة مقابل <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> دقيقة</p><p>زمن وكيل ذكاء اصطناعي برمجي: Fahis في <data value="3" data-metric="authoring.fahis.runs">3</data> من التشغيلات، وMaestro في <data value="2" data-metric="authoring.maestro.runs">2</data> من التشغيلات.</p><a href="results/#m-authoring">كيف جرى هذا القياس</a></li>
+<li><h3>Espresso أقل استهلاكاً لمعالج الجهاز</h3><p class="limit-figure"><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> ثانية مقابل <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> ثانية</p><p>زمن معالج الجهاز لكل محاولة، وهو المقياس المشترك (Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> ثانية)؛ أما أرقام المضيف فلا تصلح للمقارنة مع Espresso.</p><a href="results/#m-resources">كيف جرى هذا القياس</a></li>
+<li><h3>لا جهاز فعلياً بعد</h3><p>الهواتف والتلفازات الفعلية غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</p></li>
+</ul>
+<p class="more"><a href="results/#verdict">الجانبان كاملين</a></p>
+</div></section>
+<section id="compare" class="band" aria-labelledby="compare-title"><div class="wrap">
+<h2 id="compare-title">كيف يقارن</h2>
+<p class="section-lede">من توثيق كل أداة وتقارير جولاتنا؛ الجدول الكامل يربط كل مصدر.</p>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="compare-title">
+<table class="matrix">
+<thead><tr><th scope="col">الأداة</th><th scope="col">يحتاج شيفرة التطبيق المصدرية</th><th scope="col">نظام iOS</th><th scope="col">التلفاز الذكي</th><th scope="col">العربية / RTL</th><th scope="col">وكيل ذكاء اصطناعي / MCP</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fahis</th><td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>لا</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td></tr>
+<tr><th scope="row">Espresso</th><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td><td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>لا</td><td data-value="unknown"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-unknown"></use></svg>غير معروف</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="unknown"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-unknown"></use></svg>غير معروف</td></tr>
+<tr><th scope="row">Maestro</th><td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>لا</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td></tr>
+<tr><th scope="row">Appium 3</th><td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>لا</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>جزئي</td><td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>نعم</td></tr>
+</tbody>
+</table>
+</div>
+<p class="more"><a href="compare/">المقارنة الكاملة مع المصادر</a></p>
+</div></section>
+<section class="cta" aria-labelledby="cta-title"><div class="wrap">
+<h2 id="cta-title">جرّبه على تطبيقك</h2>
+<p>ثبّت Fahis، ودعه يفحص جهازك، ثم اربط وكيل الذكاء الاصطناعي عبر MCP.</p>
+<p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">ابدأ الآن</a> <a class="btn" href="https://github.com/pinsay-dev/fahis">Fahis على GitHub</a></p>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap">
+<p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod">البيانات الخام والتقرير الكامل</a> · <a href="https://github.com/pinsay-dev/fahis">Fahis على GitHub</a> · <a href="v1/">التصميم السابق للصفحة</a></p>
+<p>Fahis مفتوح المصدر. من أجروا هذا القياس هم من يصنعون Fahis.</p>
+</div></footer>
+</body>
+</html>

@@ -41,7 +41,7 @@ var (
 	linkRe        = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 )
 
-// Render builds the two pages from the data under repoRoot. Keys are repo-relative paths.
+// Render builds the v2 pages and the v1 backup from the data under repoRoot. Keys are repo-relative paths.
 func Render(repoRoot string) (map[string][]byte, error) {
 	rounds, err := LoadRounds(filepath.Join(repoRoot, "docs", "benchmark", "rounds"))
 	if err != nil {
@@ -93,6 +93,8 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	}
 
 	out := map[string][]byte{}
+	copies := map[string]map[string]string{"en": en, "ar": ar}
+	covViews := map[string]coverageView{}
 	for _, lang := range []struct {
 		code, dir, base, other, otherCode, canonical, file string
 		copy                                               map[string]string
@@ -158,6 +160,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		covViews[lang.code] = p.Coverage
 		tpl, err := pageCtx.parse()
 		if err != nil {
 			return nil, err
@@ -167,6 +170,20 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("benchsite: %s: %w", lang.file, err)
 		}
 		out[lang.file] = tidy(buf.String())
+	}
+	attrIDs := make([]string, 0, len(cov.Attributes))
+	for _, a := range cov.Attributes {
+		attrIDs = append(attrIDs, a.ID)
+	}
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, metrics[headline.ID], headline.ID, logoW, logoH)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range v2 {
+		if _, dup := out[k]; dup {
+			return nil, fmt.Errorf("benchsite: v2 page %s collides with an existing page", k)
+		}
+		out[k] = v
 	}
 	return out, nil
 }
@@ -243,15 +260,20 @@ type ctx struct {
 	copy map[string]string
 	m    *Metrics
 	base string
+	tpl  string // template source; empty means the v1 page template
 }
 
 func (c *ctx) parse() (*template.Template, error) {
+	src := c.tpl
+	if src == "" {
+		src = pageTemplate
+	}
 	return template.New("root").Funcs(template.FuncMap{
 		"t":    c.t,
 		"tx":   c.tx,
 		"m":    c.metric,
 		"frac": c.frac,
-	}).Parse(pageTemplate)
+	}).Parse(src)
 }
 
 func dataElement(id, v string) string {
