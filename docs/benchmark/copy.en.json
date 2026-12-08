@@ -48,6 +48,7 @@
   "cov.legend.arabic_rtl": "**Arabic / RTL:** yes = Arabic text matched in its written forms (diacritics, alef forms, tatweel, digits) without hand-written patterns; partial = tests run on an app in Arabic or right-to-left, with exact text only (measured), or its documentation covers running the app in another language but not such matching.",
   "cov.level.qualified-emulator-simulator": "qualified (emulator/simulator)",
   "cov.level.qualified-headless-chrome": "qualified (headless Chrome)",
+  "cov.level.qualified-on-testingbot-real-devices": "qualified on TestingBot real devices",
   "cov.level.unsupported": "unsupported",
   "cov.need.ai_mcp": "AI agent / MCP",
   "cov.need.arabic_rtl": "Arabic / RTL",
