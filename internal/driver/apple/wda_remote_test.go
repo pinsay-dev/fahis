@@ -149,6 +149,11 @@ func TestRemoteErrors(t *testing.T) {
 	_, err = c.Source(ctx)
 	wantCode(t, err, errcode.PrerequisiteMissing)
 	errs = append(errs, err)
+	// TestingBot's real 401 carries a W3C error value (PLAN spike #1); it is still a credentials problem.
+	h.set(401, `{"message":"Please include your client_key and client_secret","value":{"error":"session not created","message":"auth"}}`)
+	_, err = c.Source(ctx)
+	wantCode(t, err, errcode.PrerequisiteMissing)
+	errs = append(errs, err)
 	h.set(502, `<html>Bad Gateway</html>`)
 	_, err = c.Source(ctx)
 	wantCode(t, err, errcode.DriverError)
