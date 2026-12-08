@@ -258,8 +258,12 @@ func (a *app) initRuntime(cmd *cobra.Command) error {
 			}
 		}
 		for _, envName := range testingbot.EnvNames {
-			if val := a.deps.getenv(envName); val != "" && !slices.Contains(secrets, val) {
-				secrets = append(secrets, val)
+			val := a.deps.getenv(envName)
+			// LoadCredentials trims the value, so the trimmed form is what authenticates.
+			for _, v := range []string{val, strings.TrimSpace(val)} {
+				if v != "" && !slices.Contains(secrets, v) {
+					secrets = append(secrets, v)
+				}
 			}
 		}
 		a.setRedactionPolicy(redact.Policy{

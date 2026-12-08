@@ -56,6 +56,9 @@ type TestUpdate struct {
 	Groups                     []string
 }
 
+// sharedHTTP is the one default client, so requests share one Transport.
+var sharedHTTP = defaultHTTP()
+
 func defaultHTTP() *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{
@@ -95,7 +98,7 @@ func (a *API) send(ctx context.Context, method, path string, body io.Reader, con
 	}
 	client := a.HTTP
 	if client == nil {
-		client = defaultHTTP()
+		client = sharedHTTP
 	}
 	resp, err := client.Do(req)
 	if err != nil {

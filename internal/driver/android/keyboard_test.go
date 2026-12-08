@@ -28,6 +28,7 @@ func TestParseKeyboardRects(t *testing.T) {
 		{"fahis ime api34", readADBFixture(t, "dumpsys_window_windows_suggestions_api34.txt"), nil},
 		{"dumpsys_window", readADBFixture(t, "dumpsys_window.txt"), nil},
 		{"not visible", strings.Replace(g, "isVisible=true", "isVisible=false", 1), nil},
+		{"isVisible with trailing fields", strings.Replace(g, "isVisible=true", "isVisible=true mSomething=1", 1), full},
 		{"insets 1 uses content insets", strings.Replace(g, "mTouchableInsets=3", "mTouchableInsets=1", 1), full},
 		{"old dump hidden view", noVisLine, nil},
 		{"two rects", strings.Replace(g, "touchable region=SkRegion((0,1496,1080,2400))", "touchable region=SkRegion((0,1496,540,2400)(540,1600,1080,2400))", 1),

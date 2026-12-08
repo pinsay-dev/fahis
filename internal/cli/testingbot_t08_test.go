@@ -163,7 +163,7 @@ func TestRunOnTestingBotOpensReportsAndDeletes(t *testing.T) {
 func TestDevicesTestingBotIOS(t *testing.T) {
 	isolateEnv(t)
 	srv := tbtest.New(t)
-	srv.Devices = append(srv.Devices, testingbot.Device{ID: 77, Name: "iPhone 17 Pro", ModelNumber: "A3101", PlatformName: "iOS", Version: "26.5", Available: true})
+	srv.Devices = append(srv.Devices, testingbot.Device{ID: 77, Name: "iPhone 17 Pro", ModelNumber: "A3101", PlatformName: "iOS", Version: "26.5", Resolution: "1206x2622", Available: true})
 	cfg := tbCLIConfig(t, srv)
 	var stdout, stderr bytes.Buffer
 	code := execute(context.Background(), []string{"--config", cfg, "devices", "--testingbot", "--platform", "ios"}, &stdout, &stderr, deps{getenv: tbEnv(srv)})
@@ -171,7 +171,7 @@ func TestDevicesTestingBotIOS(t *testing.T) {
 		t.Fatalf("exit=%d stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
-	if !strings.Contains(out, "TestingBot ios devices (1)") || !strings.Contains(out, "77  iPhone 17 Pro  A3101  ios 26.5  available") || strings.Contains(out, "Galaxy") {
+	if !strings.Contains(out, "TestingBot ios devices (1)") || !strings.Contains(out, "77  iPhone 17 Pro  A3101  ios 26.5  1206x2622  available") || strings.Contains(out, "Galaxy") {
 		t.Fatalf("output: %q", out)
 	}
 }

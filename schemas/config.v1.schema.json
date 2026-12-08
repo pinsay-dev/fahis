@@ -146,6 +146,7 @@
         "cloudVideo": { "type": "boolean" },
         "cloudScreenshots": { "type": "boolean" },
         "cloudLogs": { "enum": ["off", "strip-parameters", "full"] },
+        "resigningEnabled": { "type": "boolean" },
         "hubUrl": { "type": "string" },
         "apiUrl": { "type": "string" }
       }

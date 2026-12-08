@@ -190,6 +190,7 @@ type TestingBot struct {
 	AppiumVersion        string `json:"appiumVersion,omitempty"` // "" = "latest"
 	Locale               string `json:"locale,omitempty"`        // BCP-47 "ar-SA" -> appium:language "ar", appium:locale "SA"
 	TunnelIdentifier     string `json:"tunnelIdentifier,omitempty"`
+	ResigningEnabled     *bool  `json:"resigningEnabled,omitempty"` // iOS only; nil = TestingBot's default (re-sign); false for Enterprise-signed .ipa
 	Build                string `json:"build,omitempty"`
 	Name                 string `json:"name,omitempty"`
 	SessionPerTest       bool   `json:"sessionPerTest,omitempty"`

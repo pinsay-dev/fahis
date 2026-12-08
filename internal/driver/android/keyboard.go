@@ -77,7 +77,7 @@ func imeBlockRects(lines []string) []driver.Bounds {
 	for _, l := range lines {
 		switch {
 		case strings.HasPrefix(l, "isVisible="):
-			sawVisible, visible = true, l == "isVisible=true"
+			sawVisible, visible = true, l == "isVisible=true" || strings.HasPrefix(l, "isVisible=true ")
 		case strings.HasPrefix(l, "mViewVisibility="):
 			viewVisible = l == "mViewVisibility=0x0" || strings.HasPrefix(l, "mViewVisibility=0x0 ")
 		case strings.HasPrefix(l, "mHasSurface="):

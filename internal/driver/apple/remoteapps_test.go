@@ -307,7 +307,7 @@ func TestRemoteCapabilityTable(t *testing.T) {
 	want[driver.CapDeepLink] = driver.Supported()
 	want[driver.CapAppReset] = driver.Supported()
 	want[driver.CapKeyPress] = driver.Limited("home does not leave the app on TestingBot real iPhones")
-	want[driver.CapUnicodeInput] = driver.Limited("set_value with read-back verification; qualified only after the T19 live pass")
+	want[driver.CapUnicodeInput] = driver.Limited("set_value with read-back verification; qualified only after a live pass on a device")
 	want[driver.CapAppInstall] = driver.Unsupported("TestingBot installs the app at session start; no installs during a session")
 	want[driver.CapMediaPush] = driver.Unsupported("pushing files is not available on TestingBot real iPhones")
 	want[driver.CapPermissions] = driver.Unsupported("permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones")
