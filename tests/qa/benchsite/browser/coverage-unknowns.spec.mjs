@@ -337,7 +337,14 @@ for (const p of PAGES) {
     expect(await items.count()).toBeGreaterThanOrEqual(4);
     for (const it of await items.all()) await expect(it).toBeVisible();
     const [l, s, c] = [await lim.boundingBox(), await str.boundingBox(), await page.locator('#coverage').boundingBox()];
-    expect(l.y).toBeLessThan(s.y);
+    // Since 2026-12-08 (SPEC 2026-12-08-fahis-site-readable AC5) the two sit side by side from 960 px, not-ahead at
+    // the inline start; stacked below that, not-ahead first.
+    if (Math.abs(l.y - s.y) <= 2) {
+      if (p.lang === 'ar') expect(l.x).toBeGreaterThan(s.x);
+      else expect(l.x).toBeLessThan(s.x);
+    } else {
+      expect(l.y).toBeLessThan(s.y);
+    }
     expect(s.y).toBeLessThan(c.y);
     const link = page.locator('header.site nav a[href="#strengths"]');
     await expect(link).toBeVisible();
