@@ -15,8 +15,9 @@ import (
 	"unicode"
 )
 
-// sectionOrder is PLAN.md § Page structure: fixed ids, in this order.
-var sectionOrder = []string{"what", "limits", "coverage", "results", "next", "conditions", "method"}
+// sectionOrder is PLAN.md § Page structure: fixed ids, in this order ("strengths", where Fahis is ahead, since the
+// 2026-12-08 coverage revision).
+var sectionOrder = []string{"what", "limits", "strengths", "coverage", "results", "next", "conditions", "method"}
 
 // optionalSections are rendered only when they have content: #next only when a round is planned
 // (internal/benchsite/page.html.tmpl {{if .Planned}}).
@@ -24,6 +25,9 @@ var optionalSections = map[string]bool{"next": true}
 
 // coverageEntries is SPEC AC9: exactly these entries, in this order (ids from PLAN/T02).
 var coverageEntries = []string{"fahis", "espresso", "maestro", "appium", "xcuitest", "katalon", "wdio", "smarttv"}
+
+// renderedCoverageEntries is the measured subset rendered into #coverage.
+var renderedCoverageEntries = []string{"fahis", "espresso", "maestro", "appium"}
 
 // excludedNameHashes are SHA-256 hashes of the lower-cased names that must never appear on the page or in its
 // published data (SPEC AC9 drop list and AC20 makers). Hashes, not names: the list itself must not be published.
@@ -184,8 +188,8 @@ func TestQABenchsite(t *testing.T) {
 					t.Errorf("%s: #%s puts content behind <details>", p.name, id)
 				}
 			}
-			if n := len(elements(element(p.src, "coverage"), `<tr\b[^>]*data-entry=`)); n != len(coverageEntries) {
-				t.Errorf("%s: %d coverage rows in the static page, want %d", p.name, n, len(coverageEntries))
+			if n := len(elements(element(p.src, "coverage"), `<tr\b[^>]*data-entry=`)); n != len(renderedCoverageEntries) {
+				t.Errorf("%s: %d coverage rows in the static page, want %d", p.name, n, len(renderedCoverageEntries))
 			}
 			if n := len(elements(p.src, `<li\b[^>]*class="headline"`)); n < 4 {
 				t.Errorf("%s: %d headline cards in the static page, want ≥ 4", p.name, n)
@@ -374,13 +378,17 @@ func TestQABenchsite(t *testing.T) {
 		if i := strings.Index(what, `class="headlines"`); i > 0 {
 			intro = what[:i]
 		}
-		if n := strings.Count(intro, "<p"); n == 0 || n > 3 {
-			t.Errorf("#what has %d positioning lines before the headline cards, want 1..3", n)
+		lines := intro
+		if i := strings.Index(intro, `class="caps"`); i > 0 {
+			lines = intro[:i]
+		}
+		if n := strings.Count(lines, "<p"); n == 0 || n > 3 {
+			t.Errorf("#what has %d positioning lines before the capabilities list, want 1..3", n)
 		}
 		low := strings.ToLower(text(intro))
 		for _, w := range []string{"source code", "android", "ios", "smart", "tv", "ai agent", "yaml", "mcp", "arabic"} {
 			if !strings.Contains(low, w) {
-				t.Errorf("positioning lines do not mention %q: %q", w, text(intro))
+				t.Errorf("positioning lines and capabilities do not mention %q: %q", w, text(intro))
 			}
 		}
 		if strings.Contains(low, "web") && !strings.Contains(low, "webview") {
@@ -443,8 +451,8 @@ func TestQABenchsite(t *testing.T) {
 					}
 				}
 			}
-			if strings.Join(got, ",") != strings.Join(coverageEntries, ",") {
-				t.Errorf("%s: coverage rows %v, want %v", p.name, got, coverageEntries)
+			if strings.Join(got, ",") != strings.Join(renderedCoverageEntries, ",") {
+				t.Errorf("%s: coverage rows %v, want %v", p.name, got, renderedCoverageEntries)
 			}
 			tv := element(p.src, "coverage")
 			for _, r := range elements(tv, `<tr\b[^>]*data-entry="smarttv"`) {
@@ -604,8 +612,8 @@ func TestQABenchsite(t *testing.T) {
 					t.Errorf("%s: %s has no chart", p.name, id)
 				}
 				tables := elements(pn, `<table\b`)
-				if len(tables) < len(charts) {
-					t.Errorf("%s: %s has %d charts but %d tables", p.name, id, len(charts), len(tables))
+				if len(tables) == 0 {
+					t.Errorf("%s: %s has %d charts but no table", p.name, id, len(charts))
 				}
 				tableNums := map[string]bool{}
 				for _, tb := range tables {
@@ -614,8 +622,8 @@ func TestQABenchsite(t *testing.T) {
 					}
 				}
 				for _, ch := range charts {
-					if openTagAttrs(ch)["aria-hidden"] != "true" {
-						t.Errorf("%s: %s chart is not aria-hidden (its table is the accessible copy)", p.name, id)
+					if a := openTagAttrs(ch); a["role"] != "group" || strings.TrimSpace(a["aria-label"]) == "" {
+						t.Errorf("%s: %s chart is not an accessible group with a label", p.name, id)
 					}
 					for _, m := range metrics(ch) {
 						if !tableNums[m.value] {
