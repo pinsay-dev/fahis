@@ -46,6 +46,8 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	}
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	var stack []*driver.RawNode
+	// Appium's source wraps the app in <AppiumAUT>: it is neither a node nor a depth level and has one child.
+	wrapper, first := false, true
 	for {
 		tok, terr := dec.Token()
 		if terr == io.EOF {
@@ -67,6 +69,11 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 				return nil, 0, errcode.New(errcode.InvalidInput, "source has text outside the root element")
 			}
 		case xml.StartElement:
+			if first && t.Name.Local == "AppiumAUT" {
+				first, wrapper = false, true
+				continue
+			}
+			first = false
 			if len(stack) == 0 && root != nil {
 				return nil, 0, errcode.New(errcode.InvalidInput, "source has more than one root element")
 			}
@@ -99,6 +106,9 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			}
 			stack = append(stack, n)
 		case xml.EndElement:
+			if wrapper && len(stack) == 0 {
+				continue // the AppiumAUT wrapper closes
+			}
 			stack = stack[:len(stack)-1]
 		}
 	}
