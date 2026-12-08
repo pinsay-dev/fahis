@@ -14,7 +14,7 @@
 
 {{define "round"}}
 {{$round := .ID}}
-<article class="round" id="round-{{.ID}}" data-vs-ratio="{{tx "chart.cmp.ratio"}}" data-vs-more="{{tx "chart.cmp.more"}}" data-vs-less="{{tx "chart.cmp.less"}}" data-vs-same="{{tx "chart.cmp.same"}}" data-na="{{tx "chart.na"}}">
+<article class="round" id="round-{{.ID}}" data-vs-ratio="{{tx "chart.cmp.ratio"}}" data-vs-more="{{tx "chart.cmp.more"}}" data-vs-part="{{tx "chart.cmp.part"}}" data-vs-less="{{tx "chart.cmp.less"}}" data-vs-same="{{tx "chart.cmp.same"}}" data-na="{{tx "chart.na"}}">
 <h3>{{t "res.round"}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}

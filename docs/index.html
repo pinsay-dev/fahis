@@ -42,7 +42,7 @@
 <h1 id="top">UI tests for Android, iOS and smart-TV apps, without the app&#39;s source code</h1>
 <p class="lede">Fahis tests the app from outside (black-box): no source code, no test build.</p>
 <ul class="caps">
-<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-box"></use></svg><p><strong>Black-box, no source code</strong> Tests the built app; no test build.</p></li>
+<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-box"></use></svg><p><strong>Black-box, no source code</strong> Needs only the built app: an APK, an iOS build or a web app.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-devices"></use></svg><p><strong>Android, iOS, smart TV</strong> Qualified on emulators, simulators and headless Chrome so far.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-agent"></use></svg><p><strong>AI writes, YAML replays</strong> An AI agent writes the tests through MCP; they replay without an LLM.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-arabic"></use></svg><p><strong>Arabic and RTL first</strong> Arabic text matching, Unicode input, RTL checks.</p></li>
@@ -158,7 +158,7 @@
 <section id="results">
 <h2>Measured results</h2>
 <p><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>: <data value="22" data-metric="methods">22</data> of the app&#39;s own UI tests, <data value="10" data-metric="iterations">10</data> runs per test and tool, with the app in English and in Arabic. Every number comes from the published data files.</p>
-<article class="round" id="round-2026-12-04-antennapod" data-vs-ratio="{x}× {tool}" data-vs-more="{x} more than {tool}" data-vs-less="{x} fewer than {tool}" data-vs-same="same as {tool}" data-na="not comparable">
+<article class="round" id="round-2026-12-04-antennapod" data-vs-ratio="{x}× {tool}" data-vs-more="{x} more than {tool}" data-vs-part="{x}× {tool}" data-vs-less="{x} fewer than {tool}" data-vs-same="same as {tool}" data-na="not comparable">
 <h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-05" data-metric="round.date">2026-12-05</data></h3>
 <p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md" rel="noopener">Full report of this round</a></p>
@@ -565,7 +565,7 @@
 </div>
 </section>
 </article>
-<article class="round" id="round-2026-12-07-antennapod-appium" data-vs-ratio="{x}× {tool}" data-vs-more="{x} more than {tool}" data-vs-less="{x} fewer than {tool}" data-vs-same="same as {tool}" data-na="not comparable">
+<article class="round" id="round-2026-12-07-antennapod-appium" data-vs-ratio="{x}× {tool}" data-vs-more="{x} more than {tool}" data-vs-part="{x}× {tool}" data-vs-less="{x} fewer than {tool}" data-vs-same="same as {tool}" data-na="not comparable">
 <h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-08" data-metric="round.date">2026-12-08</data></h3>
 <p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-note"><strong>New in this round: Appium.</strong> Espresso, Fahis and Maestro ran again on the same profile, in one rotation with Appium. An AI coding agent ported the Appium tests from the Espresso source on different models than the Fahis and Maestro ports, so authoring time is not compared between tools. The Appium server runs outside the measured tool time, as in CI. Fahis and Appium each install their own version of the same helper app, so in this rotation each installs its own inside its timed command on nearly every attempt; the report measures the cost of that switch separately.</p>
