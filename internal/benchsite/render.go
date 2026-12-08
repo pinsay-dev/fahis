@@ -113,6 +113,17 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			rv.ReportURL = reportBase + r.ID + "/" + r.Report
+			if _, ok := lang.copy["round."+r.ID+".note"]; ok {
+				rv.NoteKey = "round." + r.ID + ".note"
+			}
+			for i := range rv.Panels {
+				k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
+				if _, ok := lang.copy[k]; !ok {
+					k = "res." + rv.Panels[i].ID + ".caption"
+				}
+				rv.Panels[i].CaptionKey = k
+			}
 			roundCtx := &ctx{copy: lang.copy, m: metrics[r.ID], base: lang.base}
 			tpl, err := roundCtx.parse()
 			if err != nil {
@@ -381,15 +392,18 @@ type methodView struct {
 }
 
 type roundView struct {
-	ID       string
-	Versions []RoundTool
-	Panels   []panelView
-	Body     template.HTML
+	ID        string
+	Versions  []RoundTool
+	Panels    []panelView
+	Body      template.HTML
+	NoteKey   string
+	ReportURL string
 }
 
 type panelView struct {
-	ID     string
-	Blocks []blockView
+	ID         string
+	Blocks     []blockView
+	CaptionKey string
 }
 
 type blockView struct {
