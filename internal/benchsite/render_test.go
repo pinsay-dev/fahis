@@ -1,8 +1,11 @@
 package benchsite
 
 import (
+	"bytes"
+	"encoding/json"
 	"html"
 	"html/template"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -165,7 +168,10 @@ func TestRenderedDigitsAreData(t *testing.T) {
 	}
 }
 
-var dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
+var (
+	dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
+	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)">.*?</article>`)
+)
 
 func TestDataMetricsMatch(t *testing.T) {
 	pages := rendered(t)
@@ -185,11 +191,10 @@ func TestDataMetricsMatch(t *testing.T) {
 			t.Fatal(err)
 		}
 		metrics[r.ID] = m
-		if headline == "" {
+		if r.Headline {
 			headline = r.ID
 		}
 	}
-	articleRe := regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)">.*?</article>`)
 	for _, name := range pageFiles {
 		s := string(pages[name])
 		roundAt := func(pos int) string {
@@ -224,7 +229,17 @@ func TestDataMetricsMatch(t *testing.T) {
 }
 
 func TestCopyHasNoTypedNumbers(t *testing.T) {
-	_, m := realRound(t)
+	type bound struct {
+		id string
+		m  *Metrics
+	}
+	rounds := measuredRounds(t)
+	headline := bound{}
+	for _, rr := range rounds {
+		if rr.r.Headline {
+			headline = bound{rr.r.ID, rr.m}
+		}
+	}
 	root := repoRoot(t)
 	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
 	for _, file := range []string{"copy.en.json", "copy.ar.json"} {
@@ -238,9 +253,28 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
+			against := []bound{headline}
+			if rest, ok := strings.CutPrefix(k, "round."); ok {
+				for _, rr := range rounds {
+					if strings.HasPrefix(rest, rr.r.ID+".") {
+						against = []bound{{rr.r.ID, rr.m}}
+					}
+				}
+			} else if rest, ok := strings.CutPrefix(k, "res."); ok {
+				if panel, ok := strings.CutSuffix(rest, ".caption"); ok {
+					for _, rr := range rounds {
+						_, override := c["round."+rr.r.ID+"."+panel+".caption"]
+						if !rr.r.Headline && !override {
+							against = append(against, bound{rr.r.ID, rr.m})
+						}
+					}
+				}
+			}
 			for _, p := range placeholder.FindAllStringSubmatch(c[k], -1) {
-				if _, err := m.Lookup(strings.TrimSpace(p[1])); err != nil {
-					t.Errorf("%s: %s: %v", file, k, err)
+				for _, a := range against {
+					if _, err := a.m.Lookup(strings.TrimSpace(p[1])); err != nil {
+						t.Errorf("%s: %s (round %s): %v", file, k, a.id, err)
+					}
 				}
 			}
 			s := removeAllowlist(placeholder.ReplaceAllString(c[k], " "))
@@ -248,6 +282,173 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 				t.Errorf("%s: %s: a typed digit: ...%s...", file, k, context(s, i))
 			}
 		}
+	}
+}
+
+func firstSentence(s string) string {
+	s, _, _ = strings.Cut(s, ".")
+	return template.HTMLEscapeString(s)
+}
+
+func roundArticle(s, id string) string {
+	for _, m := range articleRe.FindAllStringSubmatch(s, -1) {
+		if m[1] == id {
+			return m[0]
+		}
+	}
+	return ""
+}
+
+func TestRoundNotesCaptionsReports(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range pageFiles {
+		file := "copy.en.json"
+		if name == "docs/ar/index.html" {
+			file = "copy.ar.json"
+		}
+		c, err := loadCopy(filepath.Join(root, "docs", "benchmark", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(pages[name])
+		if strings.Contains(s, `id="next"`) {
+			t.Errorf("%s: has a #next section, but no round is planned", name)
+		}
+		marker := template.HTMLEscapeString("The Appium server runs for the whole batch, outside both times.")
+		for _, r := range rounds {
+			if r.Status != "measured" {
+				continue
+			}
+			article := roundArticle(s, r.ID)
+			if article == "" {
+				t.Errorf("%s: no article for round %s", name, r.ID)
+				continue
+			}
+			wantNote := 0
+			if strings.TrimSpace(c["round."+r.ID+".note"]) != "" {
+				wantNote = 1
+			}
+			if got := strings.Count(article, `<p class="round-note">`); got != wantNote {
+				t.Errorf("%s: round %s: %d round-note paragraphs, want %d", name, r.ID, got, wantNote)
+			}
+			switch r.ID {
+			case "2026-12-07-antennapod-appium":
+				if got := strings.Count(article, `<p class="round-note">`); got != 1 {
+					t.Errorf("%s: round %s: %d round-note paragraphs, want 1", name, r.ID, got)
+				}
+			case "2026-12-04-antennapod":
+				if got := strings.Count(article, `<p class="round-note">`); got != 0 {
+					t.Errorf("%s: round %s: %d round-note paragraphs, want 0", name, r.ID, got)
+				}
+			}
+			reportRe := regexp.MustCompile(`<p class="round-report"><a href="[^"]*/` + regexp.QuoteMeta(r.ID+"/"+r.Report) + `"`)
+			if got := len(reportRe.FindAllString(article, -1)); got != 1 {
+				t.Errorf("%s: round %s: %d report paragraphs linking to .../%s/%s, want 1", name, r.ID, got, r.ID, r.Report)
+			}
+			for _, empty := range []string{`<p class="caption"></p>`, `<p class="round-note"></p>`} {
+				if strings.Contains(article, empty) {
+					t.Errorf("%s: round %s: an empty paragraph %s", name, r.ID, empty)
+				}
+			}
+			if name != "docs/index.html" {
+				continue
+			}
+			switch r.ID {
+			case "2026-12-07-antennapod-appium":
+				if !strings.Contains(article, marker) {
+					t.Errorf("%s: round %s: the article lacks the last sentence of the round's own time caption: %q", name, r.ID, marker)
+				}
+			case "2026-12-04-antennapod":
+				if strings.Contains(article, marker) {
+					t.Errorf("%s: round %s: the article has the Appium time caption's last sentence, but this round renders res.time.caption: %q", name, r.ID, marker)
+				}
+			}
+		}
+	}
+}
+
+func copyTree(src, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		b, err := os.ReadFile(src)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(dst, b, 0o644)
+	}
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, b, 0o644)
+	})
+}
+
+func TestBlankCopyFallsBack(t *testing.T) {
+	root := repoRoot(t)
+	tmp := t.TempDir()
+	for _, rel := range []string{filepath.Join("docs", "benchmark"), filepath.Join("docs", "brand", "fahis-logo-gold-transparent.svg")} {
+		if err := copyTree(filepath.Join(root, rel), filepath.Join(tmp, rel)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cp := filepath.Join(tmp, "docs", "benchmark", "copy.en.json")
+	c, err := loadCopy(cp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c["round.2026-12-07-antennapod-appium.note"] = "  "
+	c["round.2026-12-07-antennapod-appium.time.caption"] = "  "
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(c); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cp, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pages, err := Render(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	article := roundArticle(string(pages["docs/index.html"]), "2026-12-07-antennapod-appium")
+	if article == "" {
+		t.Fatal("docs/index.html: no article for round 2026-12-07-antennapod-appium")
+	}
+	if strings.Contains(article, `class="round-note"`) {
+		t.Error("docs/index.html: the Appium round has a round-note paragraph although its note is blank")
+	}
+	marker := template.HTMLEscapeString("The Appium server runs for the whole batch, outside both times.")
+	if strings.Contains(article, marker) {
+		t.Error("docs/index.html: the Appium round's time caption uses the blanked override, want the res.time.caption fallback")
+	}
+	if want := firstSentence(c["res.time.caption"]); !strings.Contains(article, `<p class="caption">`+want) {
+		t.Errorf("docs/index.html: the Appium round's time caption does not start with res.time.caption: %q", want)
 	}
 }
 

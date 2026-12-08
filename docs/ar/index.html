@@ -443,7 +443,7 @@
 <article class="round" id="round-2026-12-07-antennapod-appium">
 <h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>، <data value="2026-12-08" data-metric="round.date">2026-12-08</data></h3>
 <p class="versions">إصدارات الأدوات: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
-<p class="round-note"><strong>الجديد في هذه الجولة: Appium.</strong> أُعيد تشغيل Espresso وFahis وMaestro على التهيئة نفسها، في دورة واحدة مع Appium. نقل وكيل برمجة بالذكاء الاصطناعي اختبارات Appium من شيفرة Espresso على نموذج غير الذي نقل اختبارات Fahis وMaestro، لذلك لا يُقارَن زمن كتابة الاختبارات بين الأدوات. يعمل خادم Appium خارج زمن الأداة المقيس، كما في التكامل المستمر. يثبّت كلٌّ من Fahis وAppium نسخته الخاصة من التطبيق المساعد نفسه، فيستبدل كلٌّ منهما نسخة الآخر قبل معظم المحاولات في هذه الدورة، ويقيس التقرير كلفة هذا التبديل على حدة.</p>
+<p class="round-note"><strong>الجديد في هذه الجولة: Appium.</strong> أُعيد تشغيل Espresso وFahis وMaestro على التهيئة نفسها، في دورة واحدة مع Appium. نقل وكيل برمجة بالذكاء الاصطناعي اختبارات Appium من شيفرة Espresso على نماذج غير التي نقلت اختبارات Fahis وMaestro، لذلك لا يُقارَن زمن كتابة الاختبارات بين الأدوات. يعمل خادم Appium خارج زمن الأداة المقيس، كما في التكامل المستمر. يثبّت كلٌّ من Fahis وAppium نسخته الخاصة من التطبيق المساعد نفسه، فيثبّت كلٌّ منهما نسخته داخل زمن أمره المقيس في كل محاولة تقريباً في هذه الدورة، ويقيس التقرير كلفة هذا التبديل على حدة.</p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md" rel="noopener">التقرير الكامل لهذه الجولة</a></p>
 <div class="runs" role="group" aria-label="تشغيلات التطبيق بلغة">
 <span class="runs-label">تشغيلات التطبيق بلغة</span>
@@ -637,7 +637,7 @@
 <section role="tabpanel" id="panel-2026-12-07-antennapod-appium-resources" aria-labelledby="tab-2026-12-07-antennapod-appium-resources" data-panel="resources">
 <div data-runs="en">
 <h4>الإنجليزية</h4>
-<p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك. في Appium تخص ذاكرة المضيف ومعالجه عميل الاختبار وحده؛ وذاكرة خادم Appium في التقرير الكامل.</p>
+<p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك. في Appium تخص ذاكرة المضيف ومعالجه عميل الاختبار وحده؛ وذاكرة خادم Appium وزمن معالجه في التقرير الكامل.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.292"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.55" data-metric="clean.en.espresso.dev_cpu_s_med">2.55</data> ثانية</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.741"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.47" data-metric="clean.en.fahis.dev_cpu_s_med">6.47</data> ثانية</span></div>
@@ -659,7 +659,7 @@
 </div>
 <div data-runs="ar">
 <h4>العربية</h4>
-<p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك. في Appium تخص ذاكرة المضيف ومعالجه عميل الاختبار وحده؛ وذاكرة خادم Appium في التقرير الكامل.</p>
+<p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك. في Appium تخص ذاكرة المضيف ومعالجه عميل الاختبار وحده؛ وذاكرة خادم Appium وزمن معالجه في التقرير الكامل.</p>
 <div class="chart" aria-hidden="true">
 <div class="bar" data-tool="espresso" style="--v:0.284"><span class="bar-label">Espresso</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="2.49" data-metric="clean.ar.espresso.dev_cpu_s_med">2.49</data> ثانية</span></div>
 <div class="bar" data-tool="fahis" style="--v:0.747"><span class="bar-label">Fahis</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.54" data-metric="clean.ar.fahis.dev_cpu_s_med">6.54</data> ثانية</span></div>

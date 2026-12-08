@@ -114,12 +114,12 @@ func Render(repoRoot string) (map[string][]byte, error) {
 				return nil, err
 			}
 			rv.ReportURL = reportBase + r.ID + "/" + r.Report
-			if _, ok := lang.copy["round."+r.ID+".note"]; ok {
+			if v, ok := lang.copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
 				rv.NoteKey = "round." + r.ID + ".note"
 			}
 			for i := range rv.Panels {
 				k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
-				if _, ok := lang.copy[k]; !ok {
+				if v, ok := lang.copy[k]; !ok || strings.TrimSpace(v) == "" {
 					k = "res." + rv.Panels[i].ID + ".caption"
 				}
 				rv.Panels[i].CaptionKey = k
