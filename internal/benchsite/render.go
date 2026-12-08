@@ -393,6 +393,7 @@ type methodView struct {
 
 type roundView struct {
 	ID        string
+	Tools     []RoundTool
 	Versions  []RoundTool
 	Panels    []panelView
 	Body      template.HTML
@@ -407,9 +408,18 @@ type panelView struct {
 }
 
 type blockView struct {
-	Runs   string // "en", "ar" or ""
-	Chart  []barView
+	Runs   string      // "en", "ar" or ""
+	Charts []chartView // the first is shown by default; more than one => a metric switch
 	Tables []tableView
+}
+
+// chartView is one metric of a block: its bars scale to the largest bar of this chart.
+type chartView struct {
+	Series   string // metric key inside the panel; "" when the block has one chart
+	LabelKey string // copy key of the switch button; "" when the block has one chart
+	Better   string // "higher" or "lower"
+	NoteKey  string // copy key of a note shown under this chart, or ""
+	Bars     []barView
 }
 
 type barView struct {
@@ -418,12 +428,18 @@ type barView struct {
 	ID, Of     string
 	Peers      []string
 	Unit       string // copy key of the unit, or ""
+	NA         bool   // not comparable with the other bars (Espresso's host-only numbers)
+}
+
+type rowView struct {
+	Tool  string // tool or mode id of the row; "" when the row is not one tool
+	Cells []cell
 }
 
 type tableView struct {
 	CaptionKey string
 	Head       []cell
-	Rows       [][]cell
+	Rows       []rowView
 }
 
 // cell Kind: "metric" (ID), "key" (copy Key), "verdicts" (Words), "text" (Text).
@@ -437,7 +453,7 @@ func keyCell(key string) cell   { return cell{Kind: "key", Key: key} }
 func textCell(s string) cell    { return cell{Kind: "text", Text: s} }
 
 func buildRound(r Round, m *Metrics) (roundView, error) {
-	rv := roundView{ID: r.ID}
+	rv := roundView{ID: r.ID, Tools: r.Tools}
 	for _, t := range r.Tools {
 		if t.Version != "" {
 			rv.Versions = append(rv.Versions, t)
@@ -451,65 +467,117 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 		}
 		return nil
 	}
-	// perTool builds one block: a bar per tool and a table with one row per tool.
-	perTool := func(runs string, barID, barOf string, unit string, cols []string, idf func(tool, col string) string) (blockView, error) {
-		b := blockView{Runs: runs}
+	chart := func(series, label, better, unit, note string, ids func(tool string) (id, of string), tools ...RoundTool) (chartView, error) {
+		cv := chartView{Series: series, LabelKey: label, Better: better, NoteKey: note}
 		var peers []string
-		for _, t := range r.Tools {
-			peers = append(peers, idf(t.ID, barID))
+		for _, t := range tools {
+			id, _ := ids(t.ID)
+			peers = append(peers, id)
 		}
-		tbl := tableView{Head: []cell{keyCell("tbl.tool")}}
+		for _, t := range tools {
+			id, of := ids(t.ID)
+			if err := need(id); err != nil {
+				return cv, err
+			}
+			cv.Bars = append(cv.Bars, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
+		}
+		return cv, nil
+	}
+	perToolTable := func(captionKey string, cols []string, idf func(tool, col string) string) (tableView, error) {
+		tbl := tableView{CaptionKey: captionKey, Head: []cell{keyCell("tbl.tool")}}
 		for _, col := range cols {
 			tbl.Head = append(tbl.Head, keyCell("tbl."+strings.ReplaceAll(col, " ", "_")))
 		}
 		for _, t := range r.Tools {
-			id := idf(t.ID, barID)
-			of := ""
-			if barOf != "" {
-				of = idf(t.ID, barOf)
-			}
-			if err := need(id); err != nil {
-				return b, err
-			}
-			b.Chart = append(b.Chart, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
-			row := []cell{textCell(t.Name)}
+			row := rowView{Tool: t.ID, Cells: []cell{textCell(t.Name)}}
 			for _, col := range cols {
 				cid := idf(t.ID, col)
 				if err := need(cid); err != nil {
-					return b, err
+					return tbl, err
 				}
-				row = append(row, metricCell(cid))
+				row.Cells = append(row.Cells, metricCell(cid))
 			}
 			tbl.Rows = append(tbl.Rows, row)
 		}
-		b.Tables = []tableView{tbl}
-		return b, nil
+		return tbl, nil
 	}
 	clean := func(loc string) func(tool, col string) string {
 		return func(tool, col string) string { return "clean." + loc + "." + tool + "." + col }
 	}
-	withCaption := func(b blockView, key string) blockView {
-		b.Tables[0].CaptionKey = key
-		return b
+	cleanID := func(loc, series, ofCol string) func(string) (string, string) {
+		return func(tool string) (string, string) {
+			id := "clean." + loc + "." + tool + "." + series
+			if ofCol == "" {
+				return id, ""
+			}
+			return id, "clean." + loc + "." + tool + "." + ofCol
+		}
+	}
+	markNA := func(cv *chartView, toolID string) {
+		for i := range cv.Bars {
+			if cv.Bars[i].Tool == toolID {
+				cv.Bars[i].NA = true
+			}
+		}
 	}
 
 	var panels []panelView
+	type chartSpec struct {
+		series, label, better, unit, note, of string
+		naTool                                string
+	}
 	// reliability, time, resources: one block per run language.
 	for _, spec := range []struct {
-		id, bar, of, unit string
-		cols              []string
+		id     string
+		charts []chartSpec
+		cols   []string
 	}{
-		{"reliability", "pass", "n", "", []string{"n", "pass", "fail"}},
-		{"time", "total_med", "", "unit.s", []string{"total_med", "tool_med"}},
-		{"resources", "dev_cpu_s_med", "", "unit.s", []string{"rss_mb_med", "host_cpu_s_med", "adb_cpu_s_med", "dev_cpu_s_med"}},
+		{
+			id:     "reliability",
+			charts: []chartSpec{{better: "higher", of: "n"}},
+			cols:   []string{"n", "pass", "fail"},
+		},
+		{
+			id: "time",
+			charts: []chartSpec{
+				{series: "total_med", label: "tbl.total_med", better: "lower", unit: "unit.s"},
+				{series: "tool_med", label: "tbl.tool_med", better: "lower", unit: "unit.s", note: "chart.note.tool_time"},
+			},
+			cols: []string{"total_med", "tool_med"},
+		},
+		{
+			id: "resources",
+			charts: []chartSpec{
+				{series: "dev_cpu_s_med", label: "tbl.dev_cpu_s_med", better: "lower", unit: "unit.s"},
+				{series: "rss_mb_med", label: "tbl.rss_mb_med", better: "lower", unit: "unit.mb", note: "chart.note.adb", naTool: "espresso"},
+				{series: "host_cpu_s_med", label: "tbl.host_cpu_s_med", better: "lower", unit: "unit.s", note: "chart.note.adb", naTool: "espresso"},
+			},
+			cols: []string{"rss_mb_med", "host_cpu_s_med", "adb_cpu_s_med", "dev_cpu_s_med"},
+		},
 	} {
 		p := panelView{ID: spec.id}
 		for _, loc := range []string{"en", "ar"} {
-			b, err := perTool(loc, spec.bar, spec.of, spec.unit, spec.cols, clean(loc))
+			b := blockView{Runs: loc}
+			for _, cs := range spec.charts {
+				col := cs.series
+				if col == "" {
+					col = "pass"
+				}
+				cv, err := chart(cs.series, cs.label, cs.better, cs.unit, cs.note, cleanID(loc, col, cs.of), r.Tools...)
+				if err != nil {
+					return rv, err
+				}
+				if cs.naTool != "" {
+					markNA(&cv, cs.naTool)
+				}
+				b.Charts = append(b.Charts, cv)
+			}
+			tbl, err := perToolTable("res."+spec.id+".title", spec.cols, clean(loc))
 			if err != nil {
 				return rv, err
 			}
-			p.Blocks = append(p.Blocks, withCaption(b, "res."+spec.id+".title"))
+			b.Tables = []tableView{tbl}
+			p.Blocks = append(p.Blocks, b)
 		}
 		panels = append(panels, p)
 	}
@@ -525,31 +593,54 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 				names[mode] = keyCell("mode." + mode)
 			}
 		}
+		arabicChart := func(series, label string, idFor func(mode string) string) (chartView, error) {
+			cv := chartView{Series: series, LabelKey: label, Better: "higher"}
+			var peers []string
+			for _, mode := range modes {
+				peers = append(peers, idFor(mode))
+			}
+			for _, mode := range modes {
+				id := idFor(mode)
+				if err := need(id); err != nil {
+					return cv, err
+				}
+				cv.Bars = append(cv.Bars, barView{Tool: mode, Name: names[mode].Text, NameKey: names[mode].Key, ID: id, Peers: peers})
+			}
+			return cv, nil
+		}
 		b := blockView{}
-		var peers []string
-		for _, mode := range modes {
-			peers = append(peers, "arabic."+mode+".total")
+		totalChart, err := arabicChart("total", "tbl.total", func(mode string) string { return "arabic." + mode + ".total" })
+		if err != nil {
+			return rv, err
+		}
+		b.Charts = append(b.Charts, totalChart)
+		forms := arabicForms(m)
+		for _, f := range forms {
+			fc, err := arabicChart("form-"+f, "form."+f, func(mode string) string { return "arabic.form." + f + "." + mode })
+			if err != nil {
+				return rv, err
+			}
+			b.Charts = append(b.Charts, fc)
 		}
 		score := tableView{CaptionKey: "res.arabic.title",
 			Head: []cell{keyCell("tbl.mode"), keyCell("tbl.correct_accepts"), keyCell("tbl.correct_rejects"), keyCell("tbl.total")}}
 		for _, mode := range modes {
 			id := "arabic." + mode + ".total"
-			b.Chart = append(b.Chart, barView{Tool: mode, Name: names[mode].Text, NameKey: names[mode].Key, ID: id, Peers: peers})
-			score.Rows = append(score.Rows, []cell{names[mode],
-				metricCell("arabic." + mode + ".correct accepts"), metricCell("arabic." + mode + ".correct rejects"), metricCell(id)})
+			score.Rows = append(score.Rows, rowView{Tool: mode, Cells: []cell{names[mode],
+				metricCell("arabic." + mode + ".correct accepts"), metricCell("arabic." + mode + ".correct rejects"), metricCell(id)}})
 		}
 		form := tableView{CaptionKey: "res.arabic.form", Head: []cell{keyCell("tbl.form")}}
 		for _, mode := range modes {
 			form.Head = append(form.Head, names[mode])
 		}
-		for _, f := range arabicForms(m) {
-			row := []cell{keyCell("form." + f)}
+		for _, f := range forms {
+			row := rowView{Cells: []cell{keyCell("form." + f)}}
 			for _, mode := range modes {
 				id := "arabic.form." + f + "." + mode
 				if err := need(id); err != nil {
 					return rv, err
 				}
-				row = append(row, metricCell(id))
+				row.Cells = append(row.Cells, metricCell(id))
 			}
 			form.Rows = append(form.Rows, row)
 		}
@@ -559,41 +650,61 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 	// breaks
 	{
 		cols := []string{"runs", "caught", "false-pass", "false-alarm", "ok-pass", "n/a-resource-bound", "ttr_total_s_med", "recovery passes"}
-		b, err := perTool("", "caught", "runs", "", cols, func(tool, col string) string { return "breaks." + tool + "." + col })
+		b := blockView{}
+		for _, cs := range []struct {
+			series, better string
+		}{
+			{"caught", "higher"},
+			{"false-alarm", "lower"},
+			{"false-pass", "lower"},
+		} {
+			cv, err := chart(cs.series, "tbl."+cs.series, cs.better, "", "", func(tool string) (string, string) {
+				return "breaks." + tool + "." + cs.series, "breaks." + tool + ".runs"
+			}, r.Tools...)
+			if err != nil {
+				return rv, err
+			}
+			b.Charts = append(b.Charts, cv)
+		}
+		tbl, err := perToolTable("res.breaks.title", cols, func(tool, col string) string { return "breaks." + tool + "." + col })
 		if err != nil {
 			return rv, err
 		}
-		b.Tables[0].CaptionKey = "res.breaks.title"
 		matrix := tableView{CaptionKey: "res.breaks.matrix", Head: []cell{keyCell("tbl.break")}}
 		for _, t := range r.Tools {
 			matrix.Head = append(matrix.Head, textCell(t.Name))
 		}
 		for _, br := range breakIDs(m, r.Tools) {
-			row := []cell{textCell(br)}
+			row := rowView{Cells: []cell{textCell(br)}}
 			for _, t := range r.Tools {
 				id := "breaks." + br + "." + t.ID
 				v, err := m.Lookup(id)
 				if err != nil {
 					return rv, err
 				}
-				row = append(row, cell{Kind: "verdicts", ID: id, Words: strings.Split(v, ", ")})
+				row.Cells = append(row.Cells, cell{Kind: "verdicts", ID: id, Words: strings.Split(v, ", ")})
 			}
 			matrix.Rows = append(matrix.Rows, row)
 		}
-		b.Tables = append(b.Tables, matrix)
+		b.Tables = []tableView{tbl, matrix}
 		panels = append(panels, panelView{ID: "breaks", Blocks: []blockView{b}})
 	}
 	// authoring: only tools that have authoring numbers
 	{
 		b := blockView{}
-		var peers []string
 		var tools []RoundTool
 		for _, t := range r.Tools {
 			if m.has("authoring." + t.ID + ".wall") {
 				tools = append(tools, t)
-				peers = append(peers, "authoring."+t.ID+".wall")
 			}
 		}
+		cv, err := chart("", "", "lower", "unit.min", "", func(tool string) (string, string) {
+			return "authoring." + tool + ".wall", ""
+		}, tools...)
+		if err != nil {
+			return rv, err
+		}
+		b.Charts = []chartView{cv}
 		tbl := tableView{CaptionKey: "res.authoring.title", Head: []cell{keyCell("tbl.tool"), keyCell("tbl.runs"), keyCell("tbl.minutes")}}
 		for _, t := range tools {
 			wall := "authoring." + t.ID + ".wall"
@@ -601,19 +712,26 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 			if err := need(runs); err != nil {
 				return rv, err
 			}
-			b.Chart = append(b.Chart, barView{Tool: t.ID, Name: t.Name, ID: wall, Peers: peers, Unit: "unit.min"})
-			tbl.Rows = append(tbl.Rows, []cell{textCell(t.Name), metricCell(runs), metricCell(wall)})
+			tbl.Rows = append(tbl.Rows, rowView{Tool: t.ID, Cells: []cell{textCell(t.Name), metricCell(runs), metricCell(wall)}})
 		}
 		b.Tables = []tableView{tbl}
 		panels = append(panels, panelView{ID: "authoring", Blocks: []blockView{b}})
 	}
 	// errors
 	{
-		b, err := perTool("", "pass", "n", "", []string{"n", "pass"}, func(tool, col string) string { return "negative." + tool + "." + col })
+		b := blockView{}
+		cv, err := chart("", "", "higher", "", "", func(tool string) (string, string) {
+			return "negative." + tool + ".pass", "negative." + tool + ".n"
+		}, r.Tools...)
 		if err != nil {
 			return rv, err
 		}
-		b.Tables[0].CaptionKey = "res.errors.title"
+		b.Charts = []chartView{cv}
+		tbl, err := perToolTable("res.errors.title", []string{"n", "pass"}, func(tool, col string) string { return "negative." + tool + "." + col })
+		if err != nil {
+			return rv, err
+		}
+		b.Tables = []tableView{tbl}
 		panels = append(panels, panelView{ID: "errors", Blocks: []blockView{b}})
 	}
 	rv.Panels = orderPanels(panels)

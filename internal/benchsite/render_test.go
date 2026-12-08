@@ -188,7 +188,7 @@ func TestRenderedDigitsAreData(t *testing.T) {
 
 var (
 	dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
-	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)">.*?</article>`)
+	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)"[^>]*>.*?</article>`)
 )
 
 func TestDataMetricsMatch(t *testing.T) {
@@ -829,6 +829,161 @@ func TestStrengthsSection(t *testing.T) {
 			}
 			if !regexp.MustCompile(`<a href="#m-[a-z]+">`).MatchString(it) {
 				t.Errorf("%s: #strengths item %d links no method section", page, i+1)
+			}
+		}
+	}
+}
+
+func TestChartsAccessible(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var measured []Round
+	metricsByRound := map[string]*Metrics{}
+	for _, r := range rounds {
+		if r.Status != "measured" {
+			continue
+		}
+		m, err := LoadMetrics(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		measured = append(measured, r)
+		metricsByRound[r.ID] = m
+	}
+	barBtnRe := regexp.MustCompile(`<button type="button" class="bar"([^>]*)>`)
+	dataToolRe := regexp.MustCompile(`data-tool="([^"]*)"`)
+	pickRe := regexp.MustCompile(`data-pick="([^"]*)"`)
+	hiddenAttrRe := regexp.MustCompile(`\shidden(?:=|\s|>)`)
+	chartOpenRe := regexp.MustCompile(`<div class="chart"[^>]*>`)
+	rowRe := regexp.MustCompile(`(?s)<tbody>\s*(.*?)\s*</tbody>`)
+	trRe := regexp.MustCompile(`<tr([^>]*)>`)
+
+	sectionSlice := func(src, openTag, closeTag string) string {
+		i := strings.Index(src, openTag)
+		if i < 0 {
+			return ""
+		}
+		rest := src[i:]
+		j := strings.Index(rest, closeTag)
+		if j < 0 {
+			return rest
+		}
+		return rest[:j+len(closeTag)]
+	}
+
+	for _, name := range pageFiles {
+		s := string(pages[name])
+		if strings.Contains(s, `class="chart" aria-hidden`) {
+			t.Errorf("%s: still contains class=\"chart\" aria-hidden", name)
+		}
+		barMatches := barBtnRe.FindAllStringSubmatch(s, -1)
+		if len(barMatches) == 0 {
+			t.Errorf("%s: no <button type=\"button\" class=\"bar\" found", name)
+		}
+		for _, bm := range barMatches {
+			tm := dataToolRe.FindStringSubmatch(bm[1])
+			if tm == nil || tm[1] == "" {
+				t.Errorf("%s: bar button missing non-empty data-tool: %q", name, bm[0])
+			}
+		}
+
+		resStart := strings.Index(s, `<section id="results"`)
+		if resStart < 0 {
+			t.Fatalf("%s: missing #results section", name)
+		}
+		resSec := s[resStart:]
+		if end := strings.Index(resSec, "\n</section>"); end >= 0 {
+			resSec = resSec[:end]
+		}
+		if hiddenAttrRe.MatchString(resSec) {
+			t.Errorf("%s: element in #results carries a hidden attribute", name)
+		}
+
+		for _, r := range measured {
+			art := sectionSlice(s, `<article class="round" id="round-`+r.ID+`"`, `</article>`)
+			if art == "" {
+				t.Errorf("%s: missing article for round %s", name, r.ID)
+				continue
+			}
+			tp := sectionSlice(art, `<div class="tool-pick"`, `</div>`)
+			if tp == "" {
+				t.Errorf("%s: round %s missing .tool-pick", name, r.ID)
+			} else {
+				picks := pickRe.FindAllStringSubmatch(tp, -1)
+				if len(picks) != len(r.Tools) {
+					t.Errorf("%s: round %s has %d data-pick buttons, want %d", name, r.ID, len(picks), len(r.Tools))
+				}
+				for i, tool := range r.Tools {
+					if i < len(picks) && picks[i][1] != tool.ID {
+						t.Errorf("%s: round %s pick[%d] = %q, want %q", name, r.ID, i, picks[i][1], tool.ID)
+					}
+				}
+			}
+
+			checkPanelSeries := func(panelID string, wantSeries []string) {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+panelID+`"`, `</section>`)
+				if p == "" {
+					t.Errorf("%s: round %s missing panel %s", name, r.ID, panelID)
+					return
+				}
+				for _, ser := range wantSeries {
+					needle := `data-series="` + ser + `"`
+					if !strings.Contains(p, needle) {
+						t.Errorf("%s: round %s panel %s missing %s", name, r.ID, panelID, needle)
+					}
+					idx := strings.Index(p, `<div class="chart"`)
+					_ = idx
+				}
+				if len(wantSeries) > 1 {
+					locs := chartOpenRe.FindAllStringIndex(p, -1)
+					for _, loc := range locs {
+						after := p[loc[1]:]
+						after = strings.TrimLeft(after, "\r\n")
+						if !strings.HasPrefix(after, `<p class="chart-cap">`) {
+							t.Errorf("%s: round %s panel %s multi-chart block chart does not start with <p class=\"chart-cap\">", name, r.ID, panelID)
+						}
+					}
+				}
+			}
+
+			checkPanelSeries("time", []string{"total_med", "tool_med"})
+			checkPanelSeries("resources", []string{"dev_cpu_s_med", "rss_mb_med", "host_cpu_s_med"})
+			checkPanelSeries("breaks", []string{"caught", "false-alarm", "false-pass"})
+
+			arabicWant := []string{"total"}
+			for _, f := range arabicForms(metricsByRound[r.ID]) {
+				arabicWant = append(arabicWant, "form-"+f)
+			}
+			checkPanelSeries("arabic", arabicWant)
+
+			// Check every per-tool table row has data-tool.
+			for _, pid := range []string{"reliability", "time", "resources", "authoring", "errors"} {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+pid+`"`, `</section>`)
+				for _, bm := range rowRe.FindAllStringSubmatch(p, -1) {
+					for _, tm := range trRe.FindAllStringSubmatch(bm[1], -1) {
+						if !strings.Contains(tm[1], `data-tool="`) {
+							t.Errorf("%s: round %s panel %s table row missing data-tool: %s", name, r.ID, pid, tm[0])
+						}
+					}
+				}
+			}
+			// Arabic first table (score) and breaks first table (per-tool) have data-tool on rows.
+			for _, pid := range []string{"arabic", "breaks"} {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+pid+`"`, `</section>`)
+				bm := rowRe.FindStringSubmatch(p)
+				if bm == nil {
+					t.Errorf("%s: round %s panel %s missing tbody", name, r.ID, pid)
+					continue
+				}
+				for _, tm := range trRe.FindAllStringSubmatch(bm[1], -1) {
+					if !strings.Contains(tm[1], `data-tool="`) {
+						t.Errorf("%s: round %s panel %s first table row missing data-tool: %s", name, r.ID, pid, tm[0])
+					}
+				}
 			}
 		}
 	}
