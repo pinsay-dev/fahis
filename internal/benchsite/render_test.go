@@ -188,7 +188,7 @@ func TestRenderedDigitsAreData(t *testing.T) {
 
 var (
 	dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
-	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)">.*?</article>`)
+	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)"[^>]*>.*?</article>`)
 )
 
 func TestDataMetricsMatch(t *testing.T) {
@@ -555,14 +555,38 @@ func TestCoverageEntries(t *testing.T) {
 		for _, e := range cov.Entries {
 			re := regexp.MustCompile(`(?s)<tr data-entry="` + e.ID + `"[^>]*>(.*?)</tr>`)
 			m := re.FindStringSubmatch(s)
+			if !e.Measured {
+				if m != nil {
+					t.Errorf("%s: unmeasured %s should not have a row", name, e.ID)
+				}
+				continue
+			}
 			if m == nil {
 				t.Errorf("%s: no row for %s", name, e.ID)
 				continue
 			}
 			head := m[1][:strings.Index(m[1], "</th>")]
-			if hasBadge := strings.Contains(head, `class="badge"`); hasBadge == e.Measured {
-				t.Errorf("%s: entry %s: measured=%v but badge=%v", name, e.ID, e.Measured, hasBadge)
+			if strings.Contains(head, `class="badge"`) {
+				t.Errorf("%s: entry %s header has a badge", name, e.ID)
 			}
+		}
+	}
+}
+
+// TestCoverageMeasuredOnly: AC2: nothing inside #coverage says "not measured", in either language.
+func TestCoverageMeasuredOnly(t *testing.T) {
+	sec := regexp.MustCompile(`(?s)<section id="coverage">.*?</section>`)
+	pages := rendered(t)
+	for _, name := range pageFiles {
+		s := sec.FindString(string(pages[name]))
+		if s == "" {
+			t.Fatalf("%s: no #coverage section", name)
+		}
+		if strings.Contains(strings.ToLower(s), "not measured") || strings.Contains(s, "لم يُقَس") {
+			t.Errorf("%s: #coverage says not measured", name)
+		}
+		if strings.Contains(s, `class="badge"`) {
+			t.Errorf("%s: #coverage has a badge", name)
 		}
 	}
 }
@@ -620,6 +644,9 @@ func TestArabicCopyComplete(t *testing.T) {
 		}
 		if k == "lang.switch" {
 			continue
+		}
+		if strings.IndexFunc(placeholder.ReplaceAllString(e, ""), unicode.IsLetter) < 0 && a == e {
+			continue // placeholders only (a bare figure): nothing to translate
 		}
 		if !hasArabicRune(a) {
 			t.Errorf("copy.ar.json: %s has no Arabic letter: %q", k, a)
@@ -715,7 +742,7 @@ func TestArabicCoverageLabels(t *testing.T) {
 				t.Errorf("coverage.json: %s/%s: value %q has no Arabic value_ar (%q)", e.ID, id, c.Value, c.ValueAR)
 				continue
 			}
-			if !strings.Contains(page, html.EscapeString(c.ValueAR)) {
+			if e.Measured && !strings.Contains(page, html.EscapeString(c.ValueAR)) {
 				t.Errorf("docs/ar/index.html: missing value_ar %q", c.ValueAR)
 			}
 		}
@@ -734,6 +761,9 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 	}
 	want := 0
 	for _, e := range cov.Entries {
+		if !e.Measured {
+			continue
+		}
 		for _, c := range e.Cells {
 			if c.TextEN != "" || c.Level != "" {
 				want++
@@ -777,31 +807,282 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 // "Where Fahis is ahead" follows "Where Fahis is not ahead" and every point carries a measured number and a method link.
 func TestStrengthsSection(t *testing.T) {
 	root := repoRoot(t)
+	methodLink := regexp.MustCompile(`<a href="#m-[a-z]+">`)
 	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
 		b, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatal(err)
 		}
 		src := string(b)
-		lim, str, cov := strings.Index(src, `<section id="limits">`), strings.Index(src, `<section id="strengths">`), strings.Index(src, `<section id="coverage">`)
+		lim, str, cov := strings.Index(src, `<section id="limits"`), strings.Index(src, `<section id="strengths"`), strings.Index(src, `<section id="coverage">`)
 		if lim < 0 || str < 0 || cov < 0 || !(lim < str && str < cov) {
 			t.Fatalf("%s: want #limits < #strengths < #coverage, got offsets %d %d %d", page, lim, str, cov)
 		}
 		if !strings.Contains(src, `<a href="#strengths">`) {
 			t.Errorf("%s: nav has no link to #strengths", page)
 		}
-		sec := src[str:]
-		sec = sec[:strings.Index(sec, "</section>")]
-		items := strings.Split(sec, "<li>")[1:]
-		if len(items) < 4 {
-			t.Errorf("%s: #strengths has %d items, want ≥ 4", page, len(items))
-		}
-		for i, it := range items {
-			if !strings.Contains(it, "data-metric=") {
-				t.Errorf("%s: #strengths item %d shows no measured number", page, i+1)
+		for _, id := range []string{"limits", "strengths"} {
+			sec := src[strings.Index(src, `<section id="`+id+`"`):]
+			sec = sec[:strings.Index(sec, "</section>")]
+			items := strings.Split(sec, `<li class="point">`)[1:]
+			if len(items) != 4 {
+				t.Errorf("%s: #%s has %d items, want 4", page, id, len(items))
 			}
-			if !regexp.MustCompile(`<a href="#m-[a-z]+">`).MatchString(it) {
-				t.Errorf("%s: #strengths item %d links no method section", page, i+1)
+			for i, it := range items {
+				if id == "strengths" && !strings.Contains(it, "data-metric=") {
+					t.Errorf("%s: #strengths item %d shows no measured number", page, i+1)
+				}
+				if !methodLink.MatchString(it) && !strings.Contains(it, "support-matrix.md") {
+					t.Errorf("%s: #%s item %d links no method section or support matrix", page, id, i+1)
+				}
+			}
+		}
+	}
+}
+
+func TestGlanceSections(t *testing.T) {
+	root := repoRoot(t)
+	sprite, err := os.ReadFile(filepath.Join(root, "docs", "site", "icons.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	figureRe := regexp.MustCompile(`<p class="figure">(.*?)</p>`)
+	dataRe := regexp.MustCompile(`<data [^>]*>[^<]*</data>`)
+	useRe := regexp.MustCompile(`<use href="([^"]*)"`)
+	for _, c := range []struct{ page, prefix, words string }{
+		{"docs/index.html", "site/icons.svg#i-", "vs of s min MB"},
+		{"docs/ar/index.html", "../site/icons.svg#i-", "مقابل من ثانية دقيقة ميغابايت"},
+	} {
+		b, err := os.ReadFile(filepath.Join(root, c.page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		verdict := strings.Index(src, `<div class="verdict">`)
+		lim, str := strings.Index(src, `<section id="limits"`), strings.Index(src, `<section id="strengths"`)
+		what, how := strings.Index(src, `<section id="what">`), strings.Index(src, `<section id="how"`)
+		if verdict < 0 || !(verdict < lim && lim < str) {
+			t.Fatalf("%s: want .verdict < #limits < #strengths, got %d %d %d", c.page, verdict, lim, str)
+		}
+		if end := strings.Index(src[verdict:], "</div>"); end < 0 || str > verdict+end {
+			t.Errorf("%s: #limits and #strengths are not both inside .verdict", c.page)
+		}
+		if !(what >= 0 && what < how && how < verdict) {
+			t.Fatalf("%s: want #what < #how < .verdict, got %d %d %d", c.page, what, how, verdict)
+		}
+		howSec := src[how:]
+		howSec = howSec[:strings.Index(howSec, "</section>")]
+		if n := strings.Count(howSec, `<li class="how-step"`); n != 4 {
+			t.Errorf("%s: %d li.how-step, want 4", c.page, n)
+		}
+		if n := strings.Count(howSec, `<button type="button" class="how-go"`); n != 4 {
+			t.Errorf("%s: %d button.how-go, want 4", c.page, n)
+		}
+		whatSec := src[what:how]
+		if n := strings.Count(whatSec, `<li class="cap">`); n != 4 {
+			t.Errorf("%s: %d li.cap, want 4", c.page, n)
+		}
+		for i, card := range strings.Split(whatSec, `<li class="headline">`)[1:] {
+			m := figureRe.FindStringSubmatch(card)
+			if m == nil {
+				t.Errorf("%s: headline card %d has no p.figure", c.page, i+1)
+				continue
+			}
+			rest := strings.TrimSpace(dataRe.ReplaceAllString(m[1], " "))
+			for _, w := range strings.Fields(rest) {
+				if !strings.Contains(" "+c.words+" ", " "+w+" ") {
+					t.Errorf("%s: headline card %d figure has %q besides numbers: %q", c.page, i+1, w, m[1])
+				}
+			}
+		}
+		for _, id := range []string{"limits", "strengths"} {
+			sec := src[strings.Index(src, `<section id="`+id+`"`):]
+			sec = sec[:strings.Index(sec, "</section>")]
+			items := strings.Split(sec, `<li class="point">`)[1:]
+			for i, it := range items {
+				if !strings.Contains(it, `<svg class="icon"`) || !strings.Contains(it, "<h3>") {
+					t.Errorf("%s: #%s item %d lacks an icon or an h3", c.page, id, i+1)
+				}
+				m := figureRe.FindStringSubmatch(it)
+				if m == nil {
+					if !(id == "limits" && i == 3) {
+						t.Errorf("%s: #%s item %d has no p.figure", c.page, id, i+1)
+					}
+					continue
+				}
+				rest := strings.TrimSpace(dataRe.ReplaceAllString(m[1], " "))
+				for _, w := range strings.Fields(rest) {
+					if !strings.Contains(" "+c.words+" ", " "+w+" ") {
+						t.Errorf("%s: #%s item %d figure has %q besides numbers: %q", c.page, id, i+1, w, m[1])
+					}
+				}
+			}
+		}
+		uses := useRe.FindAllStringSubmatch(src, -1)
+		if len(uses) == 0 {
+			t.Errorf("%s: no icons", c.page)
+		}
+		for _, u := range uses {
+			id, ok := strings.CutPrefix(u[1], c.prefix)
+			if !ok {
+				t.Errorf("%s: <use href=%q> does not start with %q", c.page, u[1], c.prefix)
+				continue
+			}
+			if !strings.Contains(string(sprite), `<symbol id="i-`+id+`"`) {
+				t.Errorf("%s: icon i-%s is not in docs/site/icons.svg", c.page, id)
+			}
+		}
+	}
+}
+
+func TestChartsAccessible(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	rounds, err := LoadRounds(filepath.Join(root, "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var measured []Round
+	metricsByRound := map[string]*Metrics{}
+	for _, r := range rounds {
+		if r.Status != "measured" {
+			continue
+		}
+		m, err := LoadMetrics(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		measured = append(measured, r)
+		metricsByRound[r.ID] = m
+	}
+	barBtnRe := regexp.MustCompile(`<button type="button" class="bar"([^>]*)>`)
+	dataToolRe := regexp.MustCompile(`data-tool="([^"]*)"`)
+	pickRe := regexp.MustCompile(`data-pick="([^"]*)"`)
+	hiddenAttrRe := regexp.MustCompile(`\shidden(?:=|\s|>)`)
+	chartOpenRe := regexp.MustCompile(`<div class="chart"[^>]*>`)
+	rowRe := regexp.MustCompile(`(?s)<tbody>\s*(.*?)\s*</tbody>`)
+	trRe := regexp.MustCompile(`<tr([^>]*)>`)
+
+	sectionSlice := func(src, openTag, closeTag string) string {
+		i := strings.Index(src, openTag)
+		if i < 0 {
+			return ""
+		}
+		rest := src[i:]
+		j := strings.Index(rest, closeTag)
+		if j < 0 {
+			return rest
+		}
+		return rest[:j+len(closeTag)]
+	}
+
+	for _, name := range pageFiles {
+		s := string(pages[name])
+		if strings.Contains(s, `class="chart" aria-hidden`) {
+			t.Errorf("%s: still contains class=\"chart\" aria-hidden", name)
+		}
+		barMatches := barBtnRe.FindAllStringSubmatch(s, -1)
+		if len(barMatches) == 0 {
+			t.Errorf("%s: no <button type=\"button\" class=\"bar\" found", name)
+		}
+		for _, bm := range barMatches {
+			tm := dataToolRe.FindStringSubmatch(bm[1])
+			if tm == nil || tm[1] == "" {
+				t.Errorf("%s: bar button missing non-empty data-tool: %q", name, bm[0])
+			}
+		}
+
+		resStart := strings.Index(s, `<section id="results"`)
+		if resStart < 0 {
+			t.Fatalf("%s: missing #results section", name)
+		}
+		resSec := s[resStart:]
+		if end := strings.Index(resSec, "\n</section>"); end >= 0 {
+			resSec = resSec[:end]
+		}
+		if hiddenAttrRe.MatchString(resSec) {
+			t.Errorf("%s: element in #results carries a hidden attribute", name)
+		}
+
+		for _, r := range measured {
+			art := sectionSlice(s, `<article class="round" id="round-`+r.ID+`"`, `</article>`)
+			if art == "" {
+				t.Errorf("%s: missing article for round %s", name, r.ID)
+				continue
+			}
+			tp := sectionSlice(art, `<div class="tool-pick"`, `</div>`)
+			if tp == "" {
+				t.Errorf("%s: round %s missing .tool-pick", name, r.ID)
+			} else {
+				picks := pickRe.FindAllStringSubmatch(tp, -1)
+				if len(picks) != len(r.Tools) {
+					t.Errorf("%s: round %s has %d data-pick buttons, want %d", name, r.ID, len(picks), len(r.Tools))
+				}
+				for i, tool := range r.Tools {
+					if i < len(picks) && picks[i][1] != tool.ID {
+						t.Errorf("%s: round %s pick[%d] = %q, want %q", name, r.ID, i, picks[i][1], tool.ID)
+					}
+				}
+			}
+
+			checkPanelSeries := func(panelID string, wantSeries []string) {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+panelID+`"`, `</section>`)
+				if p == "" {
+					t.Errorf("%s: round %s missing panel %s", name, r.ID, panelID)
+					return
+				}
+				for _, ser := range wantSeries {
+					needle := `data-series="` + ser + `"`
+					if !strings.Contains(p, needle) {
+						t.Errorf("%s: round %s panel %s missing %s", name, r.ID, panelID, needle)
+					}
+				}
+				if len(wantSeries) > 1 {
+					locs := chartOpenRe.FindAllStringIndex(p, -1)
+					for _, loc := range locs {
+						after := p[loc[1]:]
+						after = strings.TrimLeft(after, "\r\n")
+						if !strings.HasPrefix(after, `<p class="chart-cap">`) {
+							t.Errorf("%s: round %s panel %s multi-chart block chart does not start with <p class=\"chart-cap\">", name, r.ID, panelID)
+						}
+					}
+				}
+			}
+
+			checkPanelSeries("time", []string{"total_med", "tool_med"})
+			checkPanelSeries("resources", []string{"dev_cpu_s_med", "rss_mb_med", "host_cpu_s_med"})
+			checkPanelSeries("breaks", []string{"caught", "false-alarm", "false-pass"})
+
+			arabicWant := []string{"total"}
+			for _, f := range arabicForms(metricsByRound[r.ID]) {
+				arabicWant = append(arabicWant, "form-"+f)
+			}
+			checkPanelSeries("arabic", arabicWant)
+
+			// Check every per-tool table row has data-tool.
+			for _, pid := range []string{"reliability", "time", "resources", "authoring", "errors"} {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+pid+`"`, `</section>`)
+				for _, bm := range rowRe.FindAllStringSubmatch(p, -1) {
+					for _, tm := range trRe.FindAllStringSubmatch(bm[1], -1) {
+						if !strings.Contains(tm[1], `data-tool="`) {
+							t.Errorf("%s: round %s panel %s table row missing data-tool: %s", name, r.ID, pid, tm[0])
+						}
+					}
+				}
+			}
+			// Arabic first table (score) and breaks first table (per-tool) have data-tool on rows.
+			for _, pid := range []string{"arabic", "breaks"} {
+				p := sectionSlice(art, `id="panel-`+r.ID+`-`+pid+`"`, `</section>`)
+				bm := rowRe.FindStringSubmatch(p)
+				if bm == nil {
+					t.Errorf("%s: round %s panel %s missing tbody", name, r.ID, pid)
+					continue
+				}
+				for _, tm := range trRe.FindAllStringSubmatch(bm[1], -1) {
+					if !strings.Contains(tm[1], `data-tool="`) {
+						t.Errorf("%s: round %s panel %s first table row missing data-tool: %s", name, r.ID, pid, tm[0])
+					}
+				}
 			}
 		}
 	}

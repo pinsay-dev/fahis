@@ -555,7 +555,7 @@ func TestQACoverageUnknowns(t *testing.T) {
 		}
 	})
 
-	t.Run("coverage-unknowns AC6 — where Fahis is ahead: after not-ahead, linked, measured points only, not-ahead unchanged", func(t *testing.T) {
+	t.Run("coverage-unknowns AC6 — where Fahis is ahead: after not-ahead, linked, measured points only", func(t *testing.T) {
 		measured := map[string]bool{}
 		for _, r := range rs {
 			if r.Status == "measured" {
@@ -566,7 +566,7 @@ func TestQACoverageUnknowns(t *testing.T) {
 		}
 		cov := loadCoverage(t, root)
 		for _, p := range ps {
-			lim, str, cv := strings.Index(p.src, `<section id="limits">`), strings.Index(p.src, `<section id="strengths">`), strings.Index(p.src, `<section id="coverage">`)
+			lim, str, cv := strings.Index(p.src, `<section id="limits"`), strings.Index(p.src, `<section id="strengths"`), strings.Index(p.src, `<section id="coverage">`)
 			if str < 0 {
 				t.Errorf("%s: no section#strengths", p.name)
 				continue
@@ -608,6 +608,16 @@ func TestQACoverageUnknowns(t *testing.T) {
 					t.Errorf("%s: #strengths item %d: %s (%q)", p.name, i+1, why, text(it))
 				}
 			}
+			// #limits: every point with numbers shows a column where another tool is ahead of Fahis.
+			for i, it := range elements(element(p.src, "limits"), `<li\b`) {
+				ms := metrics(it)
+				if len(ms) == 0 {
+					continue
+				}
+				if why := behindInData(ms); why != "" {
+					t.Errorf("%s: #limits item %d: %s (%q)", p.name, i+1, why, text(it))
+				}
+			}
 			// Only measured tools are named.
 			st := text(sec)
 			for _, e := range cov.Entries {
@@ -633,33 +643,14 @@ func TestQACoverageUnknowns(t *testing.T) {
 		if !revision {
 			return
 		}
-		var base struct {
-			Copy map[string]map[string]string `json:"copy"`
-			HTML map[string]string            `json:"html"`
-		}
-		if err := json.Unmarshal([]byte(readFile(t, root, "tests/qa/benchsite/testdata/limits-2026-12-06.json")), &base); err != nil {
-			t.Fatal(err)
-		}
-		for _, p := range ps {
-			for k, v := range base.Copy[p.lang] {
-				if copyOf[p.lang][k] != v {
-					t.Errorf("copy.%s.json %s changed: %q, was %q (#limits stays as it is)", p.lang, k, copyOf[p.lang][k], v)
-				}
-			}
-			if got := element(p.src, "limits"); got != base.HTML[p.lang] {
-				t.Errorf("%s: #limits changed:\n now    %s\n before %s", p.name, got, base.HTML[p.lang])
-			}
-		}
-		// #limits keeps its look: every rule that styled it keeps its declarations (the browser test compares the
-		// rendered boxes of #limits and #strengths).
+		// #limits and #strengths share one box (the verdict pair, fahis-site-readable): only the accent colour differs.
 		css := readFile(t, root, "docs/site/site.css")
 		decl := cssRules(css)
 		for _, r := range []struct{ sel, body string }{
-			{"#limits ul", "list-style:none;margin:0;padding:0"},
-			{"#limits", "background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:.75rem;padding:1.25rem 1.1rem;margin-block-start:.5rem"},
-			{"main>section#limits", "border-block-start:1px solid var(--line);padding-block:1.25rem"},
-			{"#limits li", "padding-inline-start:1.2rem;position:relative;margin-block:.5rem"},
-			{`#limits li::before`, `content:"";position:absolute;inset-inline-start:0;inset-block-start:.75em;inline-size:.5rem;block-size:.5rem;border-radius:50%;background:var(--accent)`},
+			{".verdict", "display:grid;gap:1rem;grid-template-columns:1fr;margin-block-start:1rem"},
+			{"#limits", "background:var(--surface);border:1px solid var(--line);border-block-start:4px solid var(--part);border-radius:.75rem;padding:1.25rem 1.1rem;min-inline-size:0"},
+			{"#strengths", "border-block-start-color:var(--yes)"},
+			{".points", "list-style:none;margin:0;padding:0"},
 		} {
 			if got, ok := decl[r.sel]; !ok || got != cssBody(r.body) {
 				t.Errorf("site.css %s {%s}, was {%s}", r.sel, got, r.body)
@@ -765,7 +756,7 @@ func cssRules(css string) map[string]string {
 var higherIsBetter = map[string]bool{
 	"pass": true, "total": true, "ok-pass": true, "caught": true, "correct accepts": true, "correct rejects": true,
 	"false-alarm": false, "rss_mb_med": false, "host_cpu_s_med": false, "dev_cpu_s_med": false, "total_med": false,
-	"fail": false, "missed": false,
+	"fail": false, "missed": false, "wall": false,
 }
 
 // aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
@@ -821,6 +812,45 @@ func aheadInData(ms []metric) string {
 		return "no number in it shows Fahis ahead of another measured tool"
 	}
 	return ""
+}
+
+// behindInData says why a #limits claim does not hold in the data: it must show at least one column in which
+// another measured tool is strictly ahead of Fahis (a third tool may sit behind Fahis there). "" when it holds.
+func behindInData(ms []metric) string {
+	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
+	type key struct{ group, col string }
+	vals := map[key]map[string]float64{}
+	for _, m := range ms {
+		s := re.FindStringSubmatch(m.id)
+		if s == nil {
+			continue
+		}
+		v, ok := ratio(m.value)
+		if !ok {
+			continue
+		}
+		k := key{s[1], s[3]}
+		if vals[k] == nil {
+			vals[k] = map[string]float64{}
+		}
+		vals[k][s[2]] = v
+	}
+	for k, tools := range vals {
+		hb, known := higherIsBetter[k.col]
+		f, hasF := tools["fahis"]
+		if !known || !hasF {
+			continue
+		}
+		for tool, v := range tools {
+			if tool == "fahis" {
+				continue
+			}
+			if (hb && v > f) || (!hb && v < f) {
+				return ""
+			}
+		}
+	}
+	return "no number in it shows another measured tool ahead of Fahis"
 }
 
 func ratio(v string) (float64, bool) {
