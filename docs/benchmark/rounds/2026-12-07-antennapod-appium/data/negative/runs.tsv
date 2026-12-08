@@ -1,0 +1,321 @@
+started_at	tool	locale	test	iter	kind	result	exit	fixture_s	tool_s	total_s	host_rss_peak_mb	host_cpu_s	adb_server_cpu_s	device_cpu_s	artifact_bytes	fail_step	fail_msg	load1	order	load_gate	load_wait_s	infra_cause	ready_wait_s	release_wait_s	helper_before	appium_server_rss_mb	appium_server_cpu_s
+2026-12-07T21:05:32Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	1	negative-en	PASS	0	1.5	4.9	6.8	28.2	0.40	0.03	6.64	12288	-	-	1.93	1	ok	0	-	1.4	0.2	none		
+2026-12-07T21:05:39Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	1	negative-en	PASS	0	1.5	4.3	6.4	36.0	0.14	0.05	5.59	53248	-	-	1.93	2	ok	0	-	1.4	0.2	278	165.5	0.14
+2026-12-07T21:05:46Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	1	negative-en	PASS	0	1.5	17.2	19.2	472.1	7.64	0.07	12.08	155648	-	-	1.86	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:06:05Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	1	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.01	3.04	4096	-	-	1.91	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:06:08Z	fahis	en	BenchErrorPathsTest#testN2Feed404	1	negative-en	PASS	0	1.0	6.0	7.4	25.7	0.60	0.03	5.14	12288	-	-	2.00	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:06:16Z	appium	en	BenchErrorPathsTest#testN2Feed404	1	negative-en	PASS	0	1.0	1.9	3.5	35.9	0.14	0.04	3.75	40960	-	-	1.92	2	ok	0	-	0.9	0.2	278	129.8	0.08
+2026-12-07T21:06:20Z	maestro	en	BenchErrorPathsTest#testN2Feed404	1	negative-en	PASS	0	1.0	6.3	7.6	414.6	6.80	0.05	6.04	28672	-	-	1.84	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:06:28Z	espresso	en	BenchErrorPathsTest#testN2Feed404	1	negative-en	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.69	4096	-	-	2.03	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:06:30Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-en	PASS	0	1.2	2.7	4.6	26.4	0.41	0.02	4.89	12288	-	-	2.03	1	ok	0	-	1.2	0.4	none		
+2026-12-07T21:06:35Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-en	PASS	0	1.5	2.5	4.8	35.9	0.14	0.04	4.57	40960	-	-	2.11	2	ok	0	-	1.4	0.4	278	134.8	0.11
+2026-12-07T21:06:40Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-en	PASS	0	1.5	9.0	10.9	404.4	7.00	0.06	7.32	49152	-	-	2.02	3	ok	0	-	1.4	0.2	285		
+2026-12-07T21:06:51Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.28	4096	-	-	2.08	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:06:53Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	1	negative-en	PASS	0	1.5	5.3	7.3	27.5	0.42	0.03	6.04	12288	-	-	2.00	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:07:01Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	1	negative-en	PASS	0	1.3	3.9	5.7	35.9	0.14	0.04	4.98	45056	-	-	2.00	2	ok	0	-	1.2	0.2	278	138.5	0.12
+2026-12-07T21:07:07Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	1	negative-en	PASS	0	1.2	14.5	16.1	378.9	7.02	0.06	9.28	163840	-	-	1.92	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:07:24Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	1	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.01	2.47	4096	-	-	2.24	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:07:31Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	2	negative-en	PASS	0	1.5	4.0	6.3	35.9	0.14	0.03	4.83	49152	-	-	2.22	1	ok	0	-	1.4	0.4	285	141.0	0.08
+2026-12-07T21:07:37Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	2	negative-en	PASS	0	1.4	17.6	19.5	415.0	7.87	0.08	11.17	114688	-	-	2.35	2	ok	0	-	1.4	0.2	285		
+2026-12-07T21:07:57Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	2	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.86	4096	-	-	2.14	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:08:00Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	2	negative-en	PASS	0	1.5	4.9	6.7	27.6	0.41	0.04	6.56	12288	-	-	2.14	4	ok	0	-	1.4	0.2	none		
+2026-12-07T21:08:07Z	appium	en	BenchErrorPathsTest#testN2Feed404	2	negative-en	PASS	0	1.0	1.9	3.5	36.1	0.14	0.04	3.79	40960	-	-	3.48	1	ok	0	-	0.9	0.2	278	140.6	0.10
+2026-12-07T21:08:11Z	maestro	en	BenchErrorPathsTest#testN2Feed404	2	negative-en	PASS	0	1.0	5.9	7.3	435.9	7.01	0.05	5.76	24576	-	-	3.48	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:08:19Z	espresso	en	BenchErrorPathsTest#testN2Feed404	2	negative-en	PASS	0	0.0	1.2	1.2	9.9	0.00	0.00	1.69	4096	-	-	4.46	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:08:20Z	fahis	en	BenchErrorPathsTest#testN2Feed404	2	negative-en	PASS	0	1.0	6.0	7.4	25.9	0.60	0.02	5.07	12288	-	-	4.46	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:08:28Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-en	PASS	0	1.5	2.5	4.8	36.0	0.14	0.04	4.48	40960	-	-	4.67	1	ok	0	-	1.4	0.4	278	139.7	0.10
+2026-12-07T21:08:34Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-en	PASS	0	1.2	9.0	10.8	396.9	6.86	0.06	7.34	45056	-	-	4.69	2	ok	0	-	1.2	0.4	285		
+2026-12-07T21:08:45Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.34	4096	-	-	4.50	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:08:47Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-en	PASS	0	1.5	2.7	4.8	26.6	0.39	0.03	5.03	12288	-	-	4.22	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:08:52Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	2	negative-en	PASS	0	1.2	4.4	6.3	36.2	0.14	0.05	5.12	45056	-	-	4.68	1	ok	0	-	1.2	0.2	278	137.3	0.10
+2026-12-07T21:08:59Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	2	negative-en	PASS	0	1.2	14.6	16.4	369.9	7.17	0.07	9.07	163840	-	-	4.47	2	ok	0	-	1.2	0.4	285		
+2026-12-07T21:09:16Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	2	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.35	4096	-	-	3.76	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:09:18Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	2	negative-en	PASS	0	1.2	5.3	6.9	28.8	0.44	0.04	6.14	12288	-	-	3.70	4	ok	0	-	1.2	0.2	none		
+2026-12-07T21:09:30Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	3	negative-en	PASS	0	1.5	16.6	18.4	483.3	7.90	0.07	10.64	118784	-	-	4.09	1	ok	0	-	1.4	0.2	278		
+2026-12-07T21:09:49Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	3	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	3.02	4096	-	-	4.65	2	ok	0	-	0.0	0.0	278		
+2026-12-07T21:09:52Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	3	negative-en	PASS	0	1.5	4.9	6.7	27.8	0.35	0.02	5.87	12288	-	-	4.65	3	ok	0	-	1.4	0.2	278		
+2026-12-07T21:09:59Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	3	negative-en	PASS	0	1.5	3.8	6.1	35.9	0.14	0.04	5.57	53248	-	-	4.80	4	ok	0	-	1.4	0.4	278	137.0	0.10
+2026-12-07T21:10:05Z	maestro	en	BenchErrorPathsTest#testN2Feed404	3	negative-en	PASS	0	1.0	6.2	7.6	405.4	6.81	0.05	5.71	24576	-	-	4.49	1	ok	0	-	0.9	0.2	285		
+2026-12-07T21:10:13Z	espresso	en	BenchErrorPathsTest#testN2Feed404	3	negative-en	PASS	0	0.0	1.3	1.4	9.9	0.00	0.00	1.77	4096	-	-	4.52	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:10:15Z	fahis	en	BenchErrorPathsTest#testN2Feed404	3	negative-en	PASS	0	1.0	6.0	7.4	25.5	0.57	0.03	5.09	12288	-	-	4.52	3	ok	0	-	0.9	0.2	none		
+2026-12-07T21:10:23Z	appium	en	BenchErrorPathsTest#testN2Feed404	3	negative-en	PASS	0	1.0	1.9	3.5	36.1	0.14	0.04	3.79	40960	-	-	4.50	4	ok	0	-	0.9	0.2	278	137.2	0.09
+2026-12-07T21:10:27Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-en	PASS	0	1.2	9.6	11.4	390.1	6.72	0.06	7.28	45056	-	-	4.50	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:10:38Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.31	4096	-	-	5.15	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:10:41Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-en	PASS	0	1.5	2.7	4.8	26.8	0.40	0.03	5.06	12288	-	-	5.15	3	ok	0	-	1.4	0.4	none		
+2026-12-07T21:10:46Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-en	PASS	0	1.2	2.5	4.6	35.9	0.14	0.04	4.60	40960	-	-	4.82	4	ok	0	-	1.2	0.4	278	136.7	0.06
+2026-12-07T21:10:51Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	3	negative-en	PASS	0	1.2	15.0	16.8	384.4	7.17	0.07	9.47	180224	-	-	5.87	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:11:08Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	3	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.44	4096	-	-	5.47	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:11:11Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	3	negative-en	PASS	0	1.2	5.3	6.9	27.1	0.42	0.03	6.12	12288	-	-	5.47	3	ok	0	-	1.2	0.2	none		
+2026-12-07T21:11:18Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	3	negative-en	PASS	0	1.2	3.9	5.7	35.9	0.14	0.05	4.85	45056	-	-	4.93	4	ok	0	-	1.2	0.2	278	138.0	0.10
+2026-12-07T21:11:29Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	4	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	3.01	4096	-	-	4.24	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:11:31Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	4	negative-en	PASS	0	1.5	4.9	6.8	27.6	0.40	0.04	6.79	12288	-	-	4.24	2	ok	0	-	1.4	0.2	none		
+2026-12-07T21:11:39Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	4	negative-en	PASS	0	1.5	4.3	6.6	36.0	0.14	0.05	5.80	53248	-	-	4.54	3	ok	0	-	1.4	0.4	278	144.8	0.11
+2026-12-07T21:11:46Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	4	negative-en	PASS	0	1.5	16.9	18.9	401.2	7.96	0.07	11.47	118784	-	-	4.33	4	ok	0	-	1.4	0.4	285		
+2026-12-07T21:12:05Z	espresso	en	BenchErrorPathsTest#testN2Feed404	4	negative-en	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.69	4096	-	-	4.87	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:12:07Z	fahis	en	BenchErrorPathsTest#testN2Feed404	4	negative-en	PASS	0	1.2	5.9	7.8	26.3	0.57	0.02	5.03	12288	-	-	4.87	2	ok	0	-	1.2	0.4	none		
+2026-12-07T21:12:15Z	appium	en	BenchErrorPathsTest#testN2Feed404	4	negative-en	PASS	0	1.0	1.9	3.7	36.2	0.14	0.03	3.76	40960	-	-	4.51	3	ok	0	-	0.9	0.4	278	133.6	0.07
+2026-12-07T21:12:19Z	maestro	en	BenchErrorPathsTest#testN2Feed404	4	negative-en	PASS	0	1.0	6.0	7.3	392.6	6.56	0.05	5.87	24576	-	-	4.23	4	ok	0	-	0.9	0.2	285		
+2026-12-07T21:12:27Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-en	PASS	0	0.0	1.7	1.8	9.9	0.00	0.00	2.37	4096	-	-	5.25	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:12:29Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-en	PASS	0	1.5	2.7	4.8	26.9	0.39	0.03	4.95	12288	-	-	4.83	2	ok	0	-	1.4	0.4	none		
+2026-12-07T21:12:34Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-en	PASS	0	1.5	2.6	4.8	35.9	0.14	0.04	4.47	40960	-	-	4.52	3	ok	0	-	1.4	0.4	278	135.6	0.09
+2026-12-07T21:12:39Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-en	PASS	0	1.5	9.1	10.9	378.6	6.85	0.06	7.27	45056	-	-	4.24	4	ok	0	-	1.4	0.2	285		
+2026-12-07T21:12:51Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	4	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.55	4096	-	-	3.98	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:12:53Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	4	negative-en	PASS	0	1.2	5.5	7.1	27.1	0.42	0.03	6.07	12288	-	-	3.74	2	ok	0	-	1.2	0.2	none		
+2026-12-07T21:13:01Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	4	negative-en	PASS	0	1.2	3.8	5.6	36.0	0.14	0.05	4.81	45056	-	-	3.60	3	ok	0	-	1.2	0.2	278	136.9	0.11
+2026-12-07T21:13:07Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	4	negative-en	PASS	0	1.2	14.8	16.6	366.1	6.95	0.07	9.35	159744	-	-	3.87	4	ok	0	-	1.2	0.4	285		
+2026-12-07T21:13:28Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	5	negative-en	PASS	0	1.5	4.9	6.7	27.3	0.40	0.03	6.54	12288	-	-	4.08	1	ok	0	-	1.4	0.2	none		
+2026-12-07T21:13:36Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	5	negative-en	PASS	0	1.5	3.8	6.1	35.9	0.14	0.05	5.60	53248	-	-	3.92	2	ok	0	-	1.4	0.4	278	135.3	0.10
+2026-12-07T21:13:42Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	5	negative-en	PASS	0	1.5	17.4	19.4	477.2	7.94	0.07	11.24	118784	-	-	3.69	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:14:02Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	5	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.82	4096	-	-	3.18	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:14:05Z	fahis	en	BenchErrorPathsTest#testN2Feed404	5	negative-en	PASS	0	1.0	6.0	7.4	25.5	0.57	0.02	4.84	12288	-	-	3.41	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:14:13Z	appium	en	BenchErrorPathsTest#testN2Feed404	5	negative-en	PASS	0	1.0	1.9	3.5	36.1	0.14	0.03	3.70	40960	-	-	4.47	2	ok	0	-	0.9	0.2	278	134.5	0.06
+2026-12-07T21:14:16Z	maestro	en	BenchErrorPathsTest#testN2Feed404	5	negative-en	PASS	0	1.0	6.4	7.8	393.0	6.73	0.05	5.84	28672	-	-	4.47	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:14:25Z	espresso	en	BenchErrorPathsTest#testN2Feed404	5	negative-en	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.69	4096	-	-	4.01	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:14:26Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-en	PASS	0	1.5	2.7	4.8	26.2	0.39	0.03	4.87	12288	-	-	4.01	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:14:32Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-en	PASS	0	1.5	2.5	4.8	36.0	0.14	0.04	4.51	40960	-	-	4.17	2	ok	0	-	1.4	0.4	278	135.8	0.09
+2026-12-07T21:14:37Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-en	PASS	0	1.2	9.0	10.8	408.0	7.01	0.06	7.47	45056	-	-	3.91	3	ok	0	-	1.2	0.4	285		
+2026-12-07T21:14:48Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.34	4096	-	-	3.47	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:14:50Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	5	negative-en	PASS	0	1.2	5.4	7.0	27.6	0.42	0.03	5.87	12288	-	-	3.47	1	ok	0	-	1.2	0.2	none		
+2026-12-07T21:14:58Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	5	negative-en	PASS	0	1.3	3.8	5.7	36.0	0.14	0.05	4.91	45056	-	-	3.17	2	ok	0	-	1.2	0.2	278	136.7	0.10
+2026-12-07T21:15:04Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	5	negative-en	PASS	0	1.2	14.5	16.1	430.8	6.94	0.06	8.99	163840	-	-	2.91	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:15:20Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	5	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.01	2.55	4096	-	-	2.71	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:15:27Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	6	negative-en	PASS	0	1.5	4.1	6.1	36.0	0.14	0.04	4.85	49152	-	-	3.86	1	ok	0	-	1.4	0.2	285	135.5	0.07
+2026-12-07T21:15:34Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	6	negative-en	PASS	0	1.5	17.0	18.8	409.5	7.81	0.06	10.80	114688	-	-	3.87	2	ok	0	-	1.4	0.2	285		
+2026-12-07T21:15:53Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	6	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	3.00	4096	-	-	3.27	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:15:56Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	6	negative-en	PASS	0	1.5	4.9	6.8	27.5	0.41	0.03	6.63	12288	-	-	3.27	4	ok	0	-	1.4	0.2	none		
+2026-12-07T21:16:03Z	appium	en	BenchErrorPathsTest#testN2Feed404	6	negative-en	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.96	40960	-	-	3.07	1	ok	0	-	0.9	0.2	278	137.7	0.09
+2026-12-07T21:16:07Z	maestro	en	BenchErrorPathsTest#testN2Feed404	6	negative-en	PASS	0	1.0	6.2	7.6	432.5	6.85	0.05	5.99	24576	-	-	3.07	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:16:15Z	espresso	en	BenchErrorPathsTest#testN2Feed404	6	negative-en	PASS	0	0.0	1.4	1.5	9.9	0.00	0.00	1.76	4096	-	-	2.97	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:16:17Z	fahis	en	BenchErrorPathsTest#testN2Feed404	6	negative-en	PASS	0	1.0	6.0	7.4	25.7	0.57	0.03	5.39	12288	-	-	2.97	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:16:25Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-en	PASS	0	1.5	2.5	4.8	35.9	0.14	0.05	4.59	40960	-	-	2.73	1	ok	0	-	1.4	0.4	278	137.4	0.09
+2026-12-07T21:16:30Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-en	PASS	0	1.5	9.1	11.1	389.3	6.87	0.06	7.47	45056	-	-	2.92	2	ok	0	-	1.4	0.4	285		
+2026-12-07T21:16:41Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-en	PASS	0	0.0	1.7	1.8	9.9	0.00	0.00	2.27	4096	-	-	2.77	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:16:43Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-en	PASS	0	1.5	2.8	4.8	26.6	0.41	0.03	5.06	12288	-	-	4.07	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:16:49Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	6	negative-en	PASS	0	1.3	3.8	5.7	35.9	0.14	0.05	4.98	45056	-	-	3.91	1	ok	0	-	1.2	0.2	278	136.5	0.10
+2026-12-07T21:16:55Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	6	negative-en	PASS	0	1.2	14.7	16.3	438.0	6.82	0.07	8.96	167936	-	-	3.83	2	ok	0	-	1.2	0.2	285		
+2026-12-07T21:17:11Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	6	negative-en	PASS	0	0.0	2.1	2.1	9.9	0.00	0.00	2.41	4096	-	-	3.05	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:17:14Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	6	negative-en	PASS	0	1.3	4.7	6.3	27.0	0.44	0.04	5.82	12288	-	-	3.05	4	ok	0	-	1.2	0.2	none		
+2026-12-07T21:17:26Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	7	negative-en	PASS	0	1.5	17.4	19.2	388.4	7.69	0.08	11.09	122880	-	-	3.13	1	ok	0	-	1.4	0.2	278		
+2026-12-07T21:17:45Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	7	negative-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.86	4096	-	-	2.79	2	ok	0	-	0.0	0.0	278		
+2026-12-07T21:17:48Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	7	negative-en	PASS	0	1.5	4.9	6.7	27.3	0.35	0.03	5.87	12288	-	-	2.97	3	ok	0	-	1.4	0.2	278		
+2026-12-07T21:17:55Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	7	negative-en	PASS	0	1.5	4.3	6.4	36.0	0.14	0.04	5.71	53248	-	-	3.21	4	ok	0	-	1.4	0.2	278	135.9	0.12
+2026-12-07T21:18:02Z	maestro	en	BenchErrorPathsTest#testN2Feed404	7	negative-en	PASS	0	1.0	5.9	7.3	428.5	6.66	0.05	5.63	24576	-	-	3.19	1	ok	0	-	0.9	0.2	285		
+2026-12-07T21:18:09Z	espresso	en	BenchErrorPathsTest#testN2Feed404	7	negative-en	PASS	0	0.0	1.3	1.4	9.9	0.00	0.00	1.76	4096	-	-	3.86	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:18:11Z	fahis	en	BenchErrorPathsTest#testN2Feed404	7	negative-en	PASS	0	1.0	6.0	7.4	25.6	0.58	0.03	5.12	12288	-	-	3.86	3	ok	0	-	0.9	0.2	none		
+2026-12-07T21:18:19Z	appium	en	BenchErrorPathsTest#testN2Feed404	7	negative-en	PASS	0	1.0	1.9	3.7	35.9	0.14	0.04	3.90	40960	-	-	3.56	4	ok	0	-	0.9	0.4	278	136.4	0.06
+2026-12-07T21:18:23Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-en	PASS	0	1.2	9.0	10.8	369.4	6.65	0.06	7.18	45056	-	-	5.20	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:18:34Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-en	PASS	0	0.0	1.8	1.8	9.9	0.00	0.00	2.26	4096	-	-	5.11	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:18:36Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-en	PASS	0	1.5	2.7	4.5	26.5	0.40	0.02	4.70	12288	-	-	5.11	3	ok	0	-	1.4	0.2	none		
+2026-12-07T21:18:41Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-en	PASS	0	1.5	2.5	4.8	35.9	0.14	0.03	4.67	40960	-	-	6.14	4	ok	0	-	1.4	0.4	278	137.6	0.09
+2026-12-07T21:18:47Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	7	negative-en	PASS	0	1.2	14.9	16.7	457.5	7.32	0.06	9.37	180224	-	-	5.81	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:19:04Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	7	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.49	4096	-	-	5.15	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:19:06Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	7	negative-en	PASS	0	1.2	5.3	6.9	27.5	0.43	0.03	5.95	12288	-	-	5.15	3	ok	0	-	1.2	0.2	none		
+2026-12-07T21:19:14Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	7	negative-en	PASS	0	1.3	3.9	5.7	36.0	0.14	0.05	4.79	45056	-	-	4.82	4	ok	0	-	1.2	0.2	278	139.5	0.09
+2026-12-07T21:19:25Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	8	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.99	4096	-	-	4.38	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:19:27Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	8	negative-en	PASS	0	1.5	4.9	6.7	27.3	0.41	0.03	6.55	12288	-	-	4.38	2	ok	0	-	1.4	0.2	none		
+2026-12-07T21:19:34Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	8	negative-en	PASS	0	1.5	3.8	6.0	36.0	0.14	0.05	5.50	53248	-	-	4.17	3	ok	0	-	1.4	0.4	278	144.5	0.13
+2026-12-07T21:19:41Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	8	negative-en	PASS	0	1.5	16.7	18.7	431.3	7.99	0.07	11.06	114688	-	-	4.16	4	ok	0	-	1.4	0.4	285		
+2026-12-07T21:20:00Z	espresso	en	BenchErrorPathsTest#testN2Feed404	8	negative-en	FAIL	0	0.0	12.1	12.1	9.9	0.00	0.01	4.83	8192	testN2Feed404	androidx.test.espresso.base.RootViewPicker$RootViewWithoutFocusException: Waited for the root of the view hierarchy to have window focus and not request layout for 10 seconds. If you specified a non default root matcher, it may be picking a root that never takes focus. Root:	4.12	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:20:12Z	fahis	en	BenchErrorPathsTest#testN2Feed404	8	negative-en	PASS	0	1.0	6.0	7.4	26.7	0.60	0.03	4.91	12288	-	-	5.29	2	ok	0	-	1.0	0.2	none		
+2026-12-07T21:20:20Z	appium	en	BenchErrorPathsTest#testN2Feed404	8	negative-en	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.74	40960	-	-	4.87	3	ok	0	-	0.9	0.2	278	144.7	0.09
+2026-12-07T21:20:24Z	maestro	en	BenchErrorPathsTest#testN2Feed404	8	negative-en	PASS	0	1.0	5.9	7.5	398.8	6.46	0.05	5.71	24576	-	-	4.80	4	ok	0	-	0.9	0.4	285		
+2026-12-07T21:20:32Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.01	2.37	4096	-	-	5.45	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:20:34Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-en	PASS	0	1.4	2.8	4.8	27.3	0.40	0.03	4.89	12288	-	-	5.10	2	ok	0	-	1.4	0.4	none		
+2026-12-07T21:20:40Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-en	PASS	0	1.5	2.5	4.8	36.0	0.14	0.04	4.56	40960	-	-	4.77	3	ok	0	-	1.4	0.4	278	142.0	0.10
+2026-12-07T21:20:45Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-en	PASS	0	1.5	9.1	11.0	397.4	7.10	0.06	7.21	49152	-	-	4.47	4	ok	0	-	1.4	0.2	285		
+2026-12-07T21:20:56Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	8	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.49	4096	-	-	3.93	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:20:59Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	8	negative-en	PASS	0	1.2	5.3	7.1	27.4	0.42	0.03	5.92	12288	-	-	3.62	2	ok	0	-	1.2	0.4	none		
+2026-12-07T21:21:06Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	8	negative-en	PASS	0	1.3	3.9	5.9	35.9	0.14	0.05	4.97	45056	-	-	3.41	3	ok	0	-	1.2	0.4	278	137.7	0.11
+2026-12-07T21:21:13Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	8	negative-en	PASS	0	1.2	15.1	16.7	381.9	7.25	0.07	9.64	172032	-	-	3.21	4	ok	0	-	1.2	0.2	285		
+2026-12-07T21:21:34Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	9	negative-en	PASS	0	1.5	4.9	6.7	27.5	0.41	0.04	6.59	12288	-	-	2.57	1	ok	0	-	1.4	0.2	none		
+2026-12-07T21:21:41Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	9	negative-en	PASS	0	1.5	4.3	6.4	36.0	0.14	0.04	5.81	53248	-	-	2.44	2	ok	0	-	1.4	0.2	278	138.3	0.07
+2026-12-07T21:21:48Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	9	negative-en	PASS	0	1.4	17.3	19.4	403.6	7.68	0.07	11.34	118784	-	-	3.78	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:22:08Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	9	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.98	4096	-	-	3.39	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:22:10Z	fahis	en	BenchErrorPathsTest#testN2Feed404	9	negative-en	PASS	0	1.0	6.0	7.4	25.5	0.58	0.03	5.09	12288	-	-	3.20	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:22:18Z	appium	en	BenchErrorPathsTest#testN2Feed404	9	negative-en	PASS	0	1.0	1.9	3.5	35.9	0.14	0.04	3.74	40960	-	-	2.87	2	ok	0	-	0.9	0.2	278	138.8	0.09
+2026-12-07T21:22:22Z	maestro	en	BenchErrorPathsTest#testN2Feed404	9	negative-en	PASS	0	1.0	6.2	7.6	441.9	6.62	0.05	5.91	28672	-	-	2.87	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:22:30Z	espresso	en	BenchErrorPathsTest#testN2Feed404	9	negative-en	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.73	4096	-	-	2.73	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:22:32Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-en	PASS	0	1.5	2.8	4.8	26.9	0.40	0.03	4.85	12288	-	-	2.73	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:22:37Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-en	PASS	0	1.5	2.5	4.6	35.9	0.14	0.04	4.45	40960	-	-	2.60	2	ok	0	-	1.4	0.2	278	139.0	0.09
+2026-12-07T21:22:42Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-en	PASS	0	1.5	9.1	10.9	363.7	6.66	0.06	7.07	45056	-	-	2.47	3	ok	0	-	1.4	0.2	285		
+2026-12-07T21:22:54Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-en	PASS	0	0.0	1.7	1.8	9.9	0.00	0.00	2.27	4096	-	-	2.84	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:22:56Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	9	negative-en	PASS	0	1.2	5.3	6.9	27.6	0.44	0.03	5.79	12288	-	-	2.84	1	ok	0	-	1.2	0.2	none		
+2026-12-07T21:23:03Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	9	negative-en	PASS	0	1.5	3.9	5.9	35.9	0.14	0.05	4.90	45056	-	-	2.78	2	ok	0	-	1.4	0.2	278	139.5	0.08
+2026-12-07T21:23:09Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	9	negative-en	PASS	0	1.2	14.5	16.1	385.8	7.02	0.06	8.84	159744	-	-	2.72	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:23:26Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	9	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.45	4096	-	-	2.49	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:23:33Z	appium	en	BenchErrorPathsTest#testN1InvalidUrl	10	negative-en	PASS	0	1.5	4.2	6.5	36.0	0.14	0.04	4.98	49152	-	-	3.61	1	ok	0	-	1.4	0.4	285	139.6	0.09
+2026-12-07T21:23:40Z	maestro	en	BenchErrorPathsTest#testN1InvalidUrl	10	negative-en	PASS	0	1.5	17.2	19.1	397.0	7.67	0.07	11.04	110592	-	-	3.40	2	ok	0	-	1.4	0.2	285		
+2026-12-07T21:23:59Z	espresso	en	BenchErrorPathsTest#testN1InvalidUrl	10	negative-en	PASS	0	0.0	2.2	2.2	9.9	0.00	0.00	2.88	4096	-	-	3.67	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:24:02Z	fahis	en	BenchErrorPathsTest#testN1InvalidUrl	10	negative-en	PASS	0	1.5	4.8	6.7	26.8	0.41	0.04	6.52	12288	-	-	3.67	4	ok	0	-	1.4	0.2	none		
+2026-12-07T21:24:09Z	appium	en	BenchErrorPathsTest#testN2Feed404	10	negative-en	PASS	0	1.0	1.9	3.5	36.1	0.14	0.04	3.79	40960	-	-	3.49	1	ok	0	-	0.9	0.2	278	139.7	0.09
+2026-12-07T21:24:13Z	maestro	en	BenchErrorPathsTest#testN2Feed404	10	negative-en	PASS	0	1.0	5.8	7.2	410.0	6.42	0.05	5.80	24576	-	-	3.49	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:24:21Z	espresso	en	BenchErrorPathsTest#testN2Feed404	10	negative-en	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.64	4096	-	-	3.41	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:24:22Z	fahis	en	BenchErrorPathsTest#testN2Feed404	10	negative-en	PASS	0	1.0	6.0	7.4	26.3	0.59	0.03	4.92	12288	-	-	3.41	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:24:30Z	appium	en	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-en	PASS	0	1.2	2.5	4.5	36.0	0.14	0.04	4.31	40960	-	-	3.20	1	ok	0	-	1.1	0.4	278	138.6	0.07
+2026-12-07T21:24:35Z	maestro	en	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-en	PASS	0	1.5	8.9	10.7	397.1	7.00	0.06	7.17	45056	-	-	3.10	2	ok	0	-	1.4	0.2	285		
+2026-12-07T21:24:46Z	espresso	en	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-en	PASS	0	0.0	1.8	1.8	9.9	0.00	0.00	2.28	4096	-	-	2.79	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:24:48Z	fahis	en	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-en	PASS	0	1.5	2.8	4.8	26.3	0.40	0.03	5.09	12288	-	-	4.25	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:24:54Z	appium	en	BenchErrorPathsTest#testN4SearchNoResults	10	negative-en	PASS	0	1.3	3.8	5.7	36.1	0.14	0.05	4.95	45056	-	-	4.15	1	ok	0	-	1.2	0.2	278	140.4	0.10
+2026-12-07T21:25:00Z	maestro	en	BenchErrorPathsTest#testN4SearchNoResults	10	negative-en	PASS	0	1.2	14.6	16.4	366.0	7.19	0.06	9.40	167936	-	-	4.05	2	ok	0	-	1.2	0.4	285		
+2026-12-07T21:25:17Z	espresso	en	BenchErrorPathsTest#testN4SearchNoResults	10	negative-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.48	4096	-	-	3.88	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:25:19Z	fahis	en	BenchErrorPathsTest#testN4SearchNoResults	10	negative-en	PASS	0	1.2	5.4	7.2	27.5	0.42	0.03	6.15	12288	-	-	3.73	4	ok	0	-	1.2	0.4	none		
+2026-12-07T21:25:33Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	1	negative-ar	PASS	0	1.4	4.9	6.9	27.4	0.35	0.02	5.90	12288	-	-	3.35	1	ok	0	-	1.4	0.4	278		
+2026-12-07T21:25:40Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	1	negative-ar	PASS	0	1.5	4.1	6.2	36.0	0.14	0.04	5.51	53248	-	-	3.40	2	ok	0	-	1.4	0.2	278	173.7	0.14
+2026-12-07T21:25:47Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	1	negative-ar	PASS	0	1.5	17.1	18.9	392.1	7.69	0.07	11.32	135168	-	-	4.01	3	ok	0	-	1.4	0.2	285		
+2026-12-07T21:26:06Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	1	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.93	4096	-	-	3.84	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:26:09Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	1	negative-ar	PASS	0	1.0	6.0	7.4	25.9	0.58	0.03	5.17	12288	-	-	3.69	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:26:17Z	appium	ar	BenchErrorPathsTest#testN2Feed404	1	negative-ar	PASS	0	1.0	1.9	3.5	36.2	0.14	0.04	4.02	40960	-	-	3.40	2	ok	0	-	0.9	0.2	278	130.6	0.12
+2026-12-07T21:26:21Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	1	negative-ar	PASS	0	1.0	5.8	7.2	426.2	6.71	0.05	5.79	28672	-	-	3.36	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:26:28Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	1	negative-ar	PASS	0	0.0	1.3	1.4	9.9	0.00	0.00	1.69	4096	-	-	4.05	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:26:30Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-ar	PASS	0	1.5	2.7	4.8	27.0	0.40	0.02	5.12	12288	-	-	4.05	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:26:35Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-ar	PASS	0	1.5	2.6	4.8	36.1	0.14	0.05	4.62	40960	-	-	3.89	2	ok	0	-	1.4	0.4	278	135.2	0.11
+2026-12-07T21:26:41Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-ar	PASS	0	1.5	9.1	10.9	394.9	6.83	0.05	7.40	49152	-	-	3.73	3	ok	0	-	1.4	0.2	285		
+2026-12-07T21:26:52Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	1	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.36	4096	-	-	3.39	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:26:54Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	1	negative-ar	PASS	0	1.2	5.3	7.1	28.4	0.44	0.03	5.91	12288	-	-	4.16	1	ok	0	-	1.2	0.4	none		
+2026-12-07T21:27:02Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	1	negative-ar	PASS	0	1.3	4.5	6.3	36.0	0.14	0.05	5.14	45056	-	-	4.38	2	ok	0	-	1.2	0.2	278	139.2	0.12
+2026-12-07T21:27:08Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	1	negative-ar	PASS	0	1.2	14.5	16.1	387.2	7.20	0.07	9.07	159744	-	-	4.02	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:27:25Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	1	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.45	4096	-	-	3.79	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:27:32Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	2	negative-ar	PASS	0	1.5	4.3	6.5	36.0	0.14	0.03	4.90	49152	-	-	3.57	1	ok	0	-	1.4	0.4	285	137.7	0.10
+2026-12-07T21:27:39Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	2	negative-ar	PASS	0	1.5	18.0	20.0	454.9	7.83	0.07	11.52	122880	-	-	5.14	2	ok	0	-	1.4	0.4	285		
+2026-12-07T21:27:59Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	2	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.95	4096	-	-	4.41	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:28:02Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	2	negative-ar	PASS	0	1.5	4.9	6.7	27.6	0.41	0.04	6.75	12288	-	-	4.41	4	ok	0	-	1.4	0.2	none		
+2026-12-07T21:28:09Z	appium	ar	BenchErrorPathsTest#testN2Feed404	2	negative-ar	PASS	0	1.0	1.9	3.5	35.9	0.14	0.04	3.95	40960	-	-	4.56	1	ok	0	-	0.9	0.2	278	137.2	0.11
+2026-12-07T21:28:13Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	2	negative-ar	PASS	0	1.0	6.1	7.5	435.8	6.77	0.05	5.50	24576	-	-	4.56	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:28:21Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	2	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.61	4096	-	-	4.01	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:28:23Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	2	negative-ar	PASS	0	1.0	6.0	7.4	26.0	0.58	0.03	5.07	12288	-	-	4.01	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:28:31Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-ar	PASS	0	1.5	2.5	4.8	35.9	0.14	0.04	4.62	40960	-	-	3.70	1	ok	1	-	1.4	0.4	278	137.2	0.09
+2026-12-07T21:28:36Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-ar	PASS	0	1.2	9.1	10.7	395.5	6.62	0.05	7.01	45056	-	-	3.56	2	ok	1	-	1.2	0.2	285		
+2026-12-07T21:28:47Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.33	4096	-	-	3.09	3	ok	1	-	0.0	0.0	285		
+2026-12-07T21:28:49Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	2	negative-ar	PASS	0	1.5	2.7	4.8	26.6	0.40	0.03	4.98	12288	-	-	2.92	4	ok	1	-	1.4	0.4	none		
+2026-12-07T21:28:54Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	2	negative-ar	PASS	0	1.2	5.2	7.0	36.0	0.14	0.05	5.40	45056	-	-	4.21	1	ok	0	-	1.2	0.2	278	136.6	0.10
+2026-12-07T21:29:02Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	2	negative-ar	PASS	0	1.2	14.6	16.2	415.2	7.50	0.06	9.18	167936	-	-	3.87	2	ok	0	-	1.2	0.2	285		
+2026-12-07T21:29:18Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	2	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.45	4096	-	-	3.36	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:29:21Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	2	negative-ar	PASS	0	1.2	4.7	6.5	28.1	0.42	0.03	5.85	12288	-	-	3.41	4	ok	0	-	1.2	0.4	none		
+2026-12-07T21:29:32Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	3	negative-ar	PASS	0	1.5	16.8	18.8	408.7	8.02	0.07	10.91	118784	-	-	3.58	1	ok	0	-	1.4	0.4	278		
+2026-12-07T21:29:52Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	3	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.99	4096	-	-	3.10	2	ok	0	-	0.0	0.0	278		
+2026-12-07T21:29:54Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	3	negative-ar	PASS	0	1.5	5.3	7.2	28.2	0.35	0.03	5.95	12288	-	-	2.85	3	ok	0	-	1.4	0.2	278		
+2026-12-07T21:30:02Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	3	negative-ar	PASS	0	1.5	4.3	6.4	36.0	0.14	0.05	5.63	53248	-	-	2.70	4	ok	0	-	1.4	0.2	278	138.8	0.11
+2026-12-07T21:30:08Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	3	negative-ar	PASS	0	1.0	5.9	7.5	419.7	6.74	0.05	5.85	24576	-	-	2.52	1	ok	0	-	0.9	0.4	285		
+2026-12-07T21:30:16Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	3	negative-ar	FAIL	0	0.0	12.1	12.2	9.9	0.00	0.00	4.80	8192	testN2Feed404	androidx.test.espresso.base.RootViewPicker$RootViewWithoutFocusException: Waited for the root of the view hierarchy to have window focus and not request layout for 10 seconds. If you specified a non default root matcher, it may be picking a root that never takes focus. Root:	2.64	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:30:29Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	3	negative-ar	PASS	0	1.0	6.0	7.4	25.5	0.57	0.02	5.06	12288	-	-	3.10	3	ok	0	-	0.9	0.2	none		
+2026-12-07T21:30:37Z	appium	ar	BenchErrorPathsTest#testN2Feed404	3	negative-ar	PASS	0	1.0	1.9	3.5	35.9	0.14	0.03	3.77	40960	-	-	2.94	4	ok	0	-	0.9	0.2	278	141.7	0.10
+2026-12-07T21:30:41Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-ar	PASS	0	1.2	9.1	10.9	388.5	7.01	0.06	7.07	45056	-	-	3.02	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:30:52Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.34	4096	-	-	3.19	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:30:54Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-ar	PASS	0	1.5	2.7	4.8	26.4	0.40	0.03	5.00	12288	-	-	3.17	3	ok	0	-	1.4	0.4	none		
+2026-12-07T21:31:00Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	3	negative-ar	PASS	0	1.5	2.5	4.8	35.9	0.14	0.04	4.59	40960	-	-	3.32	4	ok	0	-	1.4	0.4	278	137.6	0.09
+2026-12-07T21:31:05Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	3	negative-ar	PASS	0	1.2	14.9	16.7	366.6	6.87	0.06	9.53	180224	-	-	3.21	1	ok	0	-	1.2	0.4	285		
+2026-12-07T21:31:22Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	3	negative-ar	PASS	0	0.0	2.1	2.1	9.9	0.00	0.01	2.42	4096	-	-	3.01	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:31:24Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	3	negative-ar	PASS	0	1.5	5.3	7.1	27.1	0.43	0.03	6.11	12288	-	-	2.76	3	ok	0	-	1.4	0.2	none		
+2026-12-07T21:31:32Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	3	negative-ar	PASS	0	1.2	3.9	5.7	36.0	0.14	0.05	4.89	45056	-	-	2.62	4	ok	0	-	1.2	0.2	278	139.1	0.11
+2026-12-07T21:31:43Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	4	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.96	4096	-	-	2.45	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:31:45Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	4	negative-ar	PASS	0	1.5	4.9	6.9	27.6	0.41	0.04	6.74	12288	-	-	2.33	2	ok	0	-	1.4	0.4	none		
+2026-12-07T21:31:53Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	4	negative-ar	PASS	0	1.5	4.3	6.4	36.0	0.14	0.05	5.84	53248	-	-	3.42	3	ok	0	-	1.4	0.2	278	144.1	0.13
+2026-12-07T21:32:00Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	4	negative-ar	PASS	0	1.5	17.9	20.0	393.1	7.78	0.07	11.67	126976	-	-	3.27	4	ok	0	-	1.4	0.4	285		
+2026-12-07T21:32:20Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	4	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.81	4096	-	-	3.22	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:32:22Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	4	negative-ar	PASS	0	1.0	6.0	7.4	25.8	0.58	0.02	5.02	12288	-	-	3.22	2	ok	0	-	0.9	0.2	none		
+2026-12-07T21:32:30Z	appium	ar	BenchErrorPathsTest#testN2Feed404	4	negative-ar	PASS	0	1.0	1.9	3.5	35.9	0.14	0.03	3.78	40960	-	-	2.87	3	ok	0	-	0.9	0.2	278	144.2	0.09
+2026-12-07T21:32:34Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	4	negative-ar	PASS	0	1.0	5.8	7.2	390.1	6.41	0.05	5.63	24576	-	-	2.87	4	ok	0	-	0.9	0.2	285		
+2026-12-07T21:32:41Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.01	2.31	4096	-	-	3.05	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:32:43Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-ar	PASS	0	1.5	2.8	4.8	26.7	0.40	0.03	4.90	12288	-	-	3.05	2	ok	0	-	1.4	0.4	none		
+2026-12-07T21:32:49Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-ar	PASS	0	1.5	2.6	4.8	35.9	0.14	0.04	4.58	40960	-	-	3.05	3	ok	0	-	1.4	0.4	278	142.5	0.10
+2026-12-07T21:32:54Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	4	negative-ar	PASS	0	1.5	9.0	11.1	362.3	6.78	0.05	7.25	45056	-	-	3.33	4	ok	0	-	1.4	0.4	285		
+2026-12-07T21:33:05Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	4	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.52	4096	-	-	3.27	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:33:08Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	4	negative-ar	PASS	0	1.2	5.3	7.2	27.6	0.42	0.03	6.07	12288	-	-	3.27	2	ok	0	-	1.2	0.4	none		
+2026-12-07T21:33:16Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	4	negative-ar	PASS	0	1.2	3.9	5.7	35.9	0.14	0.05	4.73	45056	-	-	2.99	3	ok	0	-	1.2	0.2	278	139.7	0.12
+2026-12-07T21:33:22Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	4	negative-ar	PASS	0	1.2	14.6	16.1	389.6	7.19	0.07	8.73	163840	-	-	3.31	4	ok	0	-	1.2	0.2	285		
+2026-12-07T21:33:43Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	5	negative-ar	PASS	0	1.5	4.9	6.9	27.6	0.41	0.03	6.77	12288	-	-	2.87	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:33:50Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	5	negative-ar	PASS	0	1.5	4.3	6.5	36.0	0.14	0.05	5.57	53248	-	-	2.72	2	ok	0	-	1.4	0.4	278	140.8	0.11
+2026-12-07T21:33:57Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	5	negative-ar	PASS	0	1.4	17.1	18.9	432.2	7.95	0.07	10.95	126976	-	-	2.50	3	ok	0	-	1.4	0.2	285		
+2026-12-07T21:34:16Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	5	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.85	4096	-	-	2.65	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:34:19Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	5	negative-ar	PASS	0	1.0	6.0	7.4	25.9	0.58	0.03	5.07	12288	-	-	2.76	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:34:27Z	appium	ar	BenchErrorPathsTest#testN2Feed404	5	negative-ar	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.88	40960	-	-	2.54	2	ok	0	-	0.9	0.2	278	140.1	0.10
+2026-12-07T21:34:31Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	5	negative-ar	PASS	0	1.0	5.9	7.2	385.6	6.63	0.05	5.73	28672	-	-	2.42	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:34:38Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	5	negative-ar	PASS	0	0.0	1.3	1.3	9.9	0.00	0.00	1.71	4096	-	-	2.30	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:34:40Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-ar	PASS	0	1.5	2.8	4.9	26.8	0.39	0.02	5.12	12288	-	-	2.28	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:34:45Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-ar	PASS	0	1.5	2.6	4.8	36.0	0.14	0.04	4.62	40960	-	-	2.18	2	ok	0	-	1.4	0.4	278	138.9	0.10
+2026-12-07T21:34:51Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-ar	PASS	0	1.5	9.3	11.3	382.4	6.86	0.05	7.32	45056	-	-	3.36	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:35:02Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	5	negative-ar	PASS	0	0.0	1.8	1.8	9.9	0.00	0.01	2.28	4096	-	-	4.26	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:35:04Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	5	negative-ar	PASS	0	1.2	5.1	6.7	27.8	0.43	0.03	5.83	12288	-	-	5.36	1	ok	0	-	1.2	0.2	none		
+2026-12-07T21:35:12Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	5	negative-ar	PASS	0	1.3	3.9	5.9	36.0	0.14	0.05	5.08	45056	-	-	5.09	2	ok	0	-	1.2	0.5	278	141.9	0.10
+2026-12-07T21:35:18Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	5	negative-ar	PASS	0	1.2	14.6	16.2	390.0	7.24	0.07	8.88	159744	-	-	4.76	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:35:34Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	5	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.48	4096	-	-	4.39	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:35:42Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	6	negative-ar	PASS	0	1.5	4.1	6.1	35.9	0.14	0.03	4.82	49152	-	-	4.04	1	ok	0	-	1.4	0.2	285	142.8	0.07
+2026-12-07T21:35:48Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	6	negative-ar	PASS	0	1.5	17.7	19.8	391.5	7.79	0.07	11.31	114688	-	-	3.80	2	ok	0	-	1.4	0.4	285		
+2026-12-07T21:36:08Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	6	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.95	4096	-	-	3.87	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:36:11Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	6	negative-ar	PASS	0	1.5	4.9	6.9	27.8	0.41	0.03	6.76	12288	-	-	5.41	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:36:18Z	appium	ar	BenchErrorPathsTest#testN2Feed404	6	negative-ar	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.86	40960	-	-	5.05	1	ok	0	-	0.9	0.2	278	142.1	0.09
+2026-12-07T21:36:22Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	6	negative-ar	PASS	0	1.0	6.1	7.5	406.7	6.83	0.05	5.96	24576	-	-	4.81	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:36:30Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	6	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.01	1.68	4096	-	-	5.43	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:36:32Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	6	negative-ar	PASS	0	1.0	6.0	7.4	25.8	0.59	0.03	5.19	12288	-	-	5.43	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:36:40Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-ar	PASS	0	1.5	2.5	4.8	35.9	0.14	0.04	4.55	40960	-	-	4.67	1	ok	0	-	1.4	0.4	278	144.0	0.09
+2026-12-07T21:36:45Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-ar	PASS	0	1.5	9.1	11.1	395.0	6.90	0.06	7.34	45056	-	-	4.38	2	ok	0	-	1.4	0.4	285		
+2026-12-07T21:36:56Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-ar	PASS	0	0.0	1.8	1.8	9.9	0.00	0.00	2.39	4096	-	-	4.18	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:36:58Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	6	negative-ar	PASS	0	1.5	2.7	4.8	26.6	0.40	0.03	5.09	12288	-	-	4.18	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:37:04Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	6	negative-ar	PASS	0	1.3	4.5	6.3	36.0	0.14	0.05	5.24	45056	-	-	4.08	1	ok	0	-	1.2	0.2	278	140.0	0.09
+2026-12-07T21:37:10Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	6	negative-ar	PASS	0	1.2	14.4	16.2	397.3	7.34	0.07	9.23	163840	-	-	4.07	2	ok	0	-	1.2	0.4	285		
+2026-12-07T21:37:27Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	6	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.47	4096	-	-	3.40	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:37:30Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	6	negative-ar	PASS	0	1.5	5.3	7.4	28.3	0.43	0.03	6.06	12288	-	-	4.08	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:37:42Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	7	negative-ar	PASS	0	1.5	16.7	18.8	401.6	7.88	0.07	10.79	118784	-	-	3.91	1	ok	0	-	1.4	0.4	278		
+2026-12-07T21:38:01Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	7	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	3.03	4096	-	-	3.35	2	ok	0	-	0.0	0.0	278		
+2026-12-07T21:38:04Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	7	negative-ar	PASS	0	1.5	4.9	6.9	28.1	0.35	0.03	6.01	12288	-	-	3.35	3	ok	0	-	1.4	0.4	278		
+2026-12-07T21:38:11Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	7	negative-ar	PASS	0	1.5	4.3	6.6	36.0	0.14	0.04	5.65	53248	-	-	3.82	4	ok	0	-	1.4	0.4	278	141.6	0.11
+2026-12-07T21:38:18Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	7	negative-ar	PASS	0	1.0	6.2	7.6	402.9	6.86	0.05	5.60	24576	-	-	3.59	1	ok	0	-	0.9	0.2	285		
+2026-12-07T21:38:26Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	7	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.65	4096	-	-	3.70	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:38:27Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	7	negative-ar	PASS	0	1.0	6.0	7.4	25.6	0.58	0.03	5.19	12288	-	-	3.70	3	ok	0	-	0.9	0.2	none		
+2026-12-07T21:38:35Z	appium	ar	BenchErrorPathsTest#testN2Feed404	7	negative-ar	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.68	40960	-	-	3.21	4	ok	0	-	0.9	0.2	278	143.6	0.09
+2026-12-07T21:38:39Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-ar	PASS	0	1.5	9.1	11.0	422.0	6.81	0.06	7.09	53248	-	-	3.27	1	ok	0	-	1.4	0.2	285		
+2026-12-07T21:38:51Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-ar	PASS	0	0.0	1.8	1.8	9.9	0.00	0.00	2.35	4096	-	-	3.07	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:38:53Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-ar	PASS	0	1.5	2.7	4.8	26.4	0.39	0.03	4.95	12288	-	-	3.07	3	ok	0	-	1.4	0.4	none		
+2026-12-07T21:38:58Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	7	negative-ar	PASS	0	1.3	2.5	4.6	35.9	0.14	0.04	4.45	40960	-	-	4.35	4	ok	0	-	1.2	0.4	278	139.8	0.09
+2026-12-07T21:39:03Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	7	negative-ar	PASS	0	1.2	14.7	16.3	393.3	7.34	0.06	9.19	172032	-	-	4.24	1	ok	0	-	1.2	0.2	285		
+2026-12-07T21:39:20Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	7	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.36	4096	-	-	5.69	2	ok	0	-	0.0	0.0	285		
+2026-12-07T21:39:22Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	7	negative-ar	PASS	0	1.2	5.4	7.2	28.4	0.44	0.03	5.92	12288	-	-	5.69	3	ok	0	-	1.2	0.4	none		
+2026-12-07T21:39:30Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	7	negative-ar	PASS	0	1.3	3.9	5.7	36.1	0.14	0.05	4.85	45056	-	-	5.04	4	ok	0	-	1.2	0.2	278	141.9	0.11
+2026-12-07T21:39:41Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	8	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	3.03	4096	-	-	4.51	1	ok	1	-	0.0	0.0	285		
+2026-12-07T21:39:43Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	8	negative-ar	PASS	0	1.5	4.9	7.0	27.4	0.41	0.04	6.80	12288	-	-	4.51	2	ok	1	-	1.4	0.4	none		
+2026-12-07T21:39:51Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	8	negative-ar	PASS	0	1.5	4.3	6.6	36.0	0.14	0.05	5.71	53248	-	-	4.64	3	ok	1	-	1.4	0.4	278	147.8	0.13
+2026-12-07T21:39:58Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	8	negative-ar	PASS	0	1.5	17.2	19.2	385.0	7.80	0.07	11.26	131072	-	-	5.47	4	ok	1	-	1.4	0.4	285		
+2026-12-07T21:40:17Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	8	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.67	4096	-	-	5.14	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:40:19Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	8	negative-ar	PASS	0	1.0	6.0	7.4	26.3	0.57	0.03	4.97	12288	-	-	5.14	2	ok	0	-	0.9	0.2	none		
+2026-12-07T21:40:27Z	appium	ar	BenchErrorPathsTest#testN2Feed404	8	negative-ar	PASS	0	1.0	1.9	3.5	35.9	0.14	0.04	3.74	40960	-	-	4.67	3	ok	0	-	0.9	0.2	278	136.4	0.07
+2026-12-07T21:40:31Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	8	negative-ar	PASS	0	1.0	6.2	7.7	381.4	6.53	0.05	5.72	24576	-	-	4.61	4	ok	0	-	0.9	0.4	285		
+2026-12-07T21:40:39Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.29	4096	-	-	4.48	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:40:41Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-ar	PASS	0	1.5	2.8	4.8	26.4	0.40	0.02	5.05	12288	-	-	4.20	2	ok	0	-	1.4	0.4	none		
+2026-12-07T21:40:46Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-ar	PASS	0	1.5	2.5	4.8	36.0	0.14	0.05	4.55	40960	-	-	3.87	3	ok	0	-	1.4	0.4	278	138.8	0.09
+2026-12-07T21:40:52Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	8	negative-ar	PASS	0	1.5	9.9	12.0	397.5	7.00	0.05	7.76	61440	-	-	3.88	4	ok	0	-	1.4	0.4	285		
+2026-12-07T21:41:04Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	8	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.46	4096	-	-	3.35	1	ok	0	-	0.0	0.0	285		
+2026-12-07T21:41:07Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	8	negative-ar	PASS	0	1.2	5.3	7.2	27.5	0.44	0.03	6.17	12288	-	-	3.49	2	ok	0	-	1.2	0.4	none		
+2026-12-07T21:41:14Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	8	negative-ar	PASS	0	1.2	3.9	5.7	35.9	0.14	0.05	5.13	45056	-	-	3.29	3	ok	0	-	1.2	0.2	278	142.6	0.10
+2026-12-07T21:41:20Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	8	negative-ar	PASS	0	1.2	14.4	16.0	378.7	7.17	0.07	9.20	163840	-	-	3.25	4	ok	0	-	1.2	0.2	285		
+2026-12-07T21:41:41Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	9	negative-ar	PASS	0	1.5	4.9	7.0	27.4	0.41	0.03	6.69	12288	-	-	2.75	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:41:49Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	9	negative-ar	PASS	0	1.5	3.8	5.8	36.2	0.14	0.05	5.41	53248	-	-	2.61	2	ok	0	-	1.4	0.2	278	139.5	0.11
+2026-12-07T21:41:55Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	9	negative-ar	PASS	0	1.5	17.1	19.2	406.8	7.82	0.07	11.47	118784	-	-	2.68	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:42:14Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	9	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.01	3.12	4096	-	-	2.97	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:42:17Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	9	negative-ar	PASS	0	1.0	6.1	7.5	26.1	0.57	0.03	5.06	12288	-	-	3.13	1	ok	0	-	0.9	0.2	none		
+2026-12-07T21:42:25Z	appium	ar	BenchErrorPathsTest#testN2Feed404	9	negative-ar	PASS	0	1.1	1.9	3.6	36.0	0.14	0.04	3.84	40960	-	-	4.08	2	ok	0	-	1.0	0.2	278	138.2	0.10
+2026-12-07T21:42:29Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	9	negative-ar	PASS	0	1.0	6.2	7.5	384.8	6.42	0.05	5.92	28672	-	-	4.08	3	ok	0	-	0.9	0.2	285		
+2026-12-07T21:42:37Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	9	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.00	1.68	4096	-	-	4.00	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:42:38Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-ar	PASS	0	1.5	2.7	4.8	27.0	0.39	0.02	4.98	12288	-	-	4.00	1	ok	0	-	1.4	0.4	none		
+2026-12-07T21:42:44Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-ar	PASS	0	1.5	2.5	4.8	35.9	0.14	0.03	4.60	40960	-	-	3.92	2	ok	0	-	1.4	0.4	278	137.1	0.07
+2026-12-07T21:42:49Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-ar	PASS	0	1.5	9.0	11.1	424.8	6.90	0.05	7.36	45056	-	-	3.68	3	ok	0	-	1.4	0.4	285		
+2026-12-07T21:43:00Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	9	negative-ar	PASS	0	0.0	1.8	1.8	9.9	0.00	0.01	2.30	4096	-	-	3.54	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:43:03Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	9	negative-ar	PASS	0	1.5	5.1	6.9	27.7	0.42	0.03	5.74	12288	-	-	3.54	1	ok	0	-	1.4	0.2	none		
+2026-12-07T21:43:10Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	9	negative-ar	PASS	0	1.3	3.9	5.7	35.9	0.14	0.05	4.99	45056	-	-	3.67	2	ok	0	-	1.2	0.2	278	140.8	0.09
+2026-12-07T21:43:16Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	9	negative-ar	PASS	0	1.2	14.5	16.1	397.5	7.28	0.07	8.98	163840	-	-	3.62	3	ok	0	-	1.2	0.2	285		
+2026-12-07T21:43:32Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	9	negative-ar	PASS	0	0.0	2.2	2.2	9.9	0.00	0.00	2.49	4096	-	-	3.14	4	ok	0	-	0.0	0.0	285		
+2026-12-07T21:43:40Z	appium	ar	BenchErrorPathsTest#testN1InvalidUrl	10	negative-ar	PASS	0	1.5	4.2	6.5	36.0	0.14	0.03	4.99	49152	-	-	4.25	1	ok	0	-	1.4	0.4	285	144.4	0.10
+2026-12-07T21:43:46Z	maestro	ar	BenchErrorPathsTest#testN1InvalidUrl	10	negative-ar	PASS	0	1.5	17.1	18.9	485.0	8.11	0.07	11.03	114688	-	-	4.06	2	ok	0	-	1.4	0.2	285		
+2026-12-07T21:44:06Z	espresso	ar	BenchErrorPathsTest#testN1InvalidUrl	10	negative-ar	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	3.09	4096	-	-	4.04	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:44:08Z	fahis	ar	BenchErrorPathsTest#testN1InvalidUrl	10	negative-ar	PASS	0	1.5	4.9	6.9	27.8	0.41	0.03	6.61	12288	-	-	4.04	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:44:16Z	appium	ar	BenchErrorPathsTest#testN2Feed404	10	negative-ar	PASS	0	1.0	1.9	3.5	36.0	0.14	0.04	3.82	40960	-	-	4.19	1	ok	0	-	0.9	0.2	278	139.2	0.10
+2026-12-07T21:44:20Z	maestro	ar	BenchErrorPathsTest#testN2Feed404	10	negative-ar	PASS	0	1.0	6.3	7.7	399.9	6.72	0.05	5.85	24576	-	-	4.26	2	ok	0	-	0.9	0.2	285		
+2026-12-07T21:44:28Z	espresso	ar	BenchErrorPathsTest#testN2Feed404	10	negative-ar	PASS	0	0.0	1.2	1.3	9.9	0.00	0.01	1.68	4096	-	-	4.31	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:44:29Z	fahis	ar	BenchErrorPathsTest#testN2Feed404	10	negative-ar	PASS	0	1.0	6.0	7.4	25.9	0.57	0.03	5.25	12288	-	-	4.31	4	ok	0	-	0.9	0.2	none		
+2026-12-07T21:44:37Z	appium	ar	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-ar	PASS	0	1.3	2.6	4.6	35.9	0.14	0.04	4.51	40960	-	-	3.72	1	ok	0	-	1.2	0.4	278	141.7	0.07
+2026-12-07T21:44:42Z	maestro	ar	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-ar	PASS	0	1.2	8.9	10.5	395.8	6.61	0.05	6.99	45056	-	-	3.67	2	ok	0	-	1.2	0.2	285		
+2026-12-07T21:44:53Z	espresso	ar	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-ar	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.34	4096	-	-	3.26	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:44:55Z	fahis	ar	BenchErrorPathsTest#testN3FailedDownloadReason	10	negative-ar	PASS	0	1.5	3.2	5.2	26.7	0.39	0.03	5.18	12288	-	-	3.24	4	ok	0	-	1.4	0.4	none		
+2026-12-07T21:45:01Z	appium	ar	BenchErrorPathsTest#testN4SearchNoResults	10	negative-ar	PASS	0	1.5	4.5	6.5	35.9	0.14	0.05	5.29	45056	-	-	2.98	1	ok	0	-	1.4	0.2	278	141.7	0.10
+2026-12-07T21:45:08Z	maestro	ar	BenchErrorPathsTest#testN4SearchNoResults	10	negative-ar	PASS	0	1.2	14.7	16.6	377.5	7.18	0.06	9.29	163840	-	-	4.42	2	ok	0	-	1.2	0.4	285		
+2026-12-07T21:45:25Z	espresso	ar	BenchErrorPathsTest#testN4SearchNoResults	10	negative-ar	PASS	0	0.0	2.1	2.2	9.9	0.00	0.00	2.43	4096	-	-	4.21	3	ok	0	-	0.0	0.0	285		
+2026-12-07T21:45:27Z	fahis	ar	BenchErrorPathsTest#testN4SearchNoResults	10	negative-ar	PASS	0	1.2	5.3	7.1	28.0	0.43	0.03	6.05	12288	-	-	4.21	4	ok	0	-	1.2	0.4	none		
