@@ -495,7 +495,7 @@ func TestQASiteReadable(t *testing.T) {
 			symbols[m[1]] = true
 		}
 		for _, p := range ps {
-			base := map[string]string{"en": "site/icons.svg#", "ar": "../site/icons.svg#"}[p.lang]
+			base := map[string]string{"en": "../site/icons.svg#", "ar": "../../site/icons.svg#"}[p.lang]
 			for _, ic := range elements(p.src, `<svg\b[^>]*class="icon`) {
 				a := openTagAttrs(ic)
 				if a["aria-hidden"] != "true" || a["focusable"] != "false" {

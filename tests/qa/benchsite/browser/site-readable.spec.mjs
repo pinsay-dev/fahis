@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PAGES = [
-  { lang: 'en', url: './' },
-  { lang: 'ar', url: './ar/' },
+  { lang: 'en', url: './v1/' },
+  { lang: 'ar', url: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -278,7 +278,7 @@ test('site-readable AC9 — ar: Arabic text uses the self-hosted Thmanyah Sans',
   page.on('response', (r) => {
     if (/\.woff2?($|\?)/.test(r.url())) fonts.push(r.url());
   });
-  await page.goto('./ar/');
+  await page.goto('./ar/v1/');
   await page.evaluate(() => document.fonts.ready);
   expect(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily.toLowerCase())).toContain('thmanyah');
   expect(await page.evaluate(() => document.fonts.check('16px "thmanyah sans"', 'عربي'))).toBe(true);
@@ -839,7 +839,7 @@ for (const p of PAGES) {
 test('site-readable AC16 — ar 360 px: the readout and charts fit a phone in RTL', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const page = await ctx.newPage();
-  await page.goto('./ar/');
+  await page.goto('./ar/v1/');
   const art = page.locator('article.round').first();
   const bar = art.locator('[role="tabpanel"]:visible .chart:visible button.bar').first();
   await bar.focus();
@@ -853,8 +853,8 @@ test('site-readable AC16 — ar 360 px: the readout and charts fit a phone in RT
 // AC18: published site (after devops publishes; the whole spec also runs against it with QA_BASE_URL)
 test.describe('published site', () => {
   test.skip(!process.env.QA_LIVE, 'production check: qa runs it with QA_LIVE=1 after devops publishes');
-  test('site-readable AC18 — both live pages return 200 with the Part A site', async ({ request }) => {
-    for (const u of ['https://pinsay-dev.github.io/fahis/', 'https://pinsay-dev.github.io/fahis/ar/']) {
+  test('site-readable AC18 — both live v1 pages return 200 with the Part A site', async ({ request }) => {
+    for (const u of ['https://pinsay-dev.github.io/fahis/v1/', 'https://pinsay-dev.github.io/fahis/ar/v1/']) {
       const r = await request.get(u);
       expect(r.status(), u).toBe(200);
       const html = await r.text();

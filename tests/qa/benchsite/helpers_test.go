@@ -1,4 +1,6 @@
-// Package benchsite_test holds qa's acceptance tests for the benchmark site (docs/index.html, docs/ar/index.html).
+// Package benchsite_test holds qa's acceptance tests for the benchmark site. The 2026-12-05, coverage-unknowns and
+// site-readable tests check the v1 page, kept as a backup at docs/v1/index.html and docs/ar/v1/index.html since
+// 2026-12-09-fahis-site-v2; site_v2_test.go checks the v2 pages (docs/index.html, docs/ar/index.html, results, compare).
 // They read the committed pages and data as files, so they need no browser, no device and no network, and they
 // import nothing from internal/benchsite: they check the pages against the SPEC, not against the generator's own code.
 // Browser behaviour (JavaScript on/off, widths, keyboard, colour schemes) is in ./browser (Playwright).
@@ -52,16 +54,23 @@ func readFile(t *testing.T, root, rel string) string {
 
 // page is one generated page.
 type page struct {
-	name string // "docs/index.html" or "docs/ar/index.html"
+	name string // "docs/v1/index.html" or "docs/ar/v1/index.html"
 	lang string
 	src  string
 }
 
+// The v1 page (the benchmark page before 2026-12-09-fahis-site-v2), kept as a backup.
+const (
+	v1EN = "docs/v1/index.html"
+	v1AR = "docs/ar/v1/index.html"
+)
+
+// pages returns the two v1 pages.
 func pages(t *testing.T, root string) []page {
 	t.Helper()
 	return []page{
-		{"docs/index.html", "en", readFile(t, root, "docs/index.html")},
-		{"docs/ar/index.html", "ar", readFile(t, root, "docs/ar/index.html")},
+		{v1EN, "en", readFile(t, root, v1EN)},
+		{v1AR, "ar", readFile(t, root, v1AR)},
 	}
 }
 
@@ -388,6 +397,28 @@ func sortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// generatedPages lists every docs/**/index.html (the pages the generator writes: v1, v2 home, results, compare),
+// relative to the repo root with forward slashes, sorted.
+func generatedPages(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "index.html" {
+			rel, _ := filepath.Rel(root, path)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	sort.Strings(out)
 	return out
