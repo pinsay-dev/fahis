@@ -148,6 +148,19 @@ func TestTestingBotAllocationTimeout(t *testing.T) {
 	}
 }
 
+func TestTestingBotAllocationCutByTestDeadline(t *testing.T) {
+	srv, x := tbSetup(t)
+	srv.CreateDelay = 5 * time.Second
+	x.allocOverride = 300 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	_, err := x.Open(ctx, tbOpts(t, tbConfig(srv, nil), "s1", ""))
+	wantCode(t, err, errcode.ResourceLimit)
+	if !strings.Contains(err.Error(), "the test's timeout ended first") || strings.Contains(err.Error(), "UIA2") {
+		t.Fatalf("message: %v", err)
+	}
+}
+
 func TestTestingBotPoolReusesSession(t *testing.T) {
 	srv, x := tbSetup(t)
 	var warns []string
