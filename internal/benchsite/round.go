@@ -13,6 +13,7 @@ import (
 type Round struct {
 	ID       string      `json:"id"`
 	Status   string      `json:"status"` // "measured" or "planned"
+	Kind     string      `json:"kind"`   // "" = the phone-round layout, "tv" = the Android TV layout
 	Headline bool        `json:"headline"`
 	Date     string      `json:"date"`
 	App      App         `json:"app"`
@@ -104,6 +105,9 @@ func loadRound(path string) (Round, error) {
 	}
 	if r.Status != "measured" && r.Status != "planned" {
 		return Round{}, fmt.Errorf("%s: status %q is not \"measured\" or \"planned\"", path, r.Status)
+	}
+	if r.Kind != "" && r.Kind != "tv" {
+		return Round{}, fmt.Errorf("%s: kind %q is not \"\" or \"tv\"", path, r.Kind)
 	}
 	seen := make(map[string]bool, len(r.Tools))
 	for _, t := range r.Tools {
