@@ -136,7 +136,8 @@ func (s *Server) serveHub(w http.ResponseWriter, r *http.Request, body []byte) {
 	h := s.Hub[r.Method+" /"+cmd]
 	s.mu.Unlock()
 	if h == nil {
-		writeJSON(w, 200, `{"value":null}`)
+		status, resp := defaultHub(r.Method, cmd, body)
+		writeJSON(w, status, resp)
 		return
 	}
 	status, resp := h(body)
@@ -190,4 +191,41 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, body []byte) {
 	default:
 		writeJSON(w, 404, `{"error":"not found"}`)
 	}
+}
+
+// defaultHub answers the hub commands the device shell adapter uses when no Hub override matches.
+func defaultHub(method, cmd string, body []byte) (int, string) {
+	switch {
+	case method == http.MethodGet && cmd == "appium/device/current_package":
+		return 200, `{"value":"dev.pinsay.fahis.demo.nativeapp"}`
+	case method == http.MethodGet && cmd == "appium/device/current_activity":
+		return 200, `{"value":".MainActivity"}`
+	case method == http.MethodPost && cmd == "execute/sync":
+		var req struct {
+			Script string            `json:"script"`
+			Args   []json.RawMessage `json:"args"`
+		}
+		_ = json.Unmarshal(body, &req)
+		switch req.Script {
+		case "mobile: deviceInfo":
+			return 200, `{"value":{"locale":"ar_SA","apiVersion":"33","model":"SM-S911B","manufacturer":"samsung","platformVersion":"13"}}`
+		case "mobile: shell":
+			var a struct {
+				Command string   `json:"command"`
+				Args    []string `json:"args"`
+			}
+			if len(req.Args) > 0 {
+				_ = json.Unmarshal(req.Args[0], &a)
+			}
+			switch {
+			case a.Command == "dumpsys" || a.Command == "input":
+				return 200, `{"value":""}`
+			case a.Command == "pm" && len(a.Args) > 0 && a.Args[0] == "clear":
+				return 200, `{"value":"Success\n"}`
+			}
+			msg, _ := json.Marshal(fmt.Sprintf("Command %q is not allowed", a.Command))
+			return 403, `{"status":13,"value":{"error":"invalid argument","message":` + string(msg) + `}}`
+		}
+	}
+	return 200, `{"value":null}`
 }
