@@ -97,12 +97,13 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		code, dir, base, other, otherCode, canonical, file string
 		copy                                               map[string]string
 	}{
-		{"en", "ltr", "", "ar/", "ar", siteURL, "docs/index.html", en},
-		{"ar", "rtl", "../", "../?lang=en", "en", siteURL + "ar/", "docs/ar/index.html", ar},
+		{"en", "ltr", "../", "../ar/v1/", "ar", siteURL + "v1/", "docs/v1/index.html", en},
+		{"ar", "rtl", "../../", "../../v1/?lang=en", "en", siteURL + "ar/v1/", "docs/ar/v1/index.html", ar},
 	} {
 		p := pageData{
 			Lang: lang.code, Dir: lang.dir, Base: lang.base, Other: lang.other, OtherLang: lang.otherCode,
 			Canonical: lang.canonical, SiteURL: siteURL, RepoURL: repoURL,
+			AltEN: siteURL + "v1/", AltAR: siteURL + "ar/v1/",
 			LogoW: logoW, LogoH: logoH,
 			Caps: capsList, Cards: cardsList, Limits: limitsList, Strengths: strengthsList, Steps: stepsList,
 			Headline: headline.ID,
@@ -377,6 +378,7 @@ func (m *Metrics) has(id string) bool {
 type pageData struct {
 	Lang, Dir, Base, Other, OtherLang string
 	Canonical, SiteURL, RepoURL       string
+	AltEN, AltAR                      string
 	LogoW, LogoH                      int
 	Headline, RawURL                  string
 	Rounds                            []roundView

@@ -12,7 +12,7 @@
   var isEn = root.lang === 'en';
   if (isEn && !/[?&]lang=en(&|$)/.test(location.search) && store.get('fahis-lang') === null) {
     var first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-    if (/^ar/i.test(first)) { location.replace('ar/' + location.hash); return; }
+    if (/^ar/i.test(first)) { var sw = document.getElementById('lang-switch'); if (sw) { location.replace(sw.getAttribute('href') + location.hash); return; } }
   }
   $$('.lang-switch').forEach(function (a) {
     a.addEventListener('click', function () { store.set('fahis-lang', isEn ? 'ar' : 'en'); });

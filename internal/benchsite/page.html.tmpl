@@ -60,6 +60,7 @@
 <meta name="color-scheme" content="light dark">
 <title>{{tx "page.title"}}</title>
 <meta name="description" content="{{tx "page.description"}}">
+<meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="{{.Base}}brand/fahis-app-icon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="{{.Base}}brand/fahis-app-icon-16.png">
 <link rel="apple-touch-icon" href="{{.Base}}brand/fahis-app-icon-180.png">
@@ -69,9 +70,9 @@
 <meta property="og:image" content="{{.SiteURL}}brand/social-preview-1280x640.png">
 <meta property="og:url" content="{{.Canonical}}">
 <link rel="canonical" href="{{.Canonical}}">
-<link rel="alternate" hreflang="en" href="{{.SiteURL}}">
-<link rel="alternate" hreflang="ar" href="{{.SiteURL}}ar/">
-<link rel="alternate" hreflang="x-default" href="{{.SiteURL}}">
+<link rel="alternate" hreflang="en" href="{{.AltEN}}">
+<link rel="alternate" hreflang="ar" href="{{.AltAR}}">
+<link rel="alternate" hreflang="x-default" href="{{.AltEN}}">
 <link rel="stylesheet" href="{{.Base}}site/site.css">
 <script src="{{.Base}}site/site.js" defer></script>
 </head>
