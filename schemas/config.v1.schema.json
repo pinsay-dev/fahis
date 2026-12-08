@@ -116,7 +116,38 @@
         },
         "vendorDevice": {
           "type": "string"
+        },
+        "testingbot": {
+          "$ref": "#/$defs/testingbot"
         }
+      }
+    },
+    "testingbot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "appFile": { "type": "string" },
+        "appUrl": { "type": "string" },
+        "device": { "type": "string" },
+        "version": { "type": "string" },
+        "deviceId": { "type": "integer", "minimum": 1 },
+        "realDevice": { "type": "boolean" },
+        "phoneOnly": { "type": "boolean" },
+        "tabletOnly": { "type": "boolean" },
+        "appiumVersion": { "type": "string" },
+        "locale": { "type": "string" },
+        "tunnelIdentifier": { "type": "string" },
+        "build": { "type": "string" },
+        "name": { "type": "string" },
+        "sessionPerTest": { "type": "boolean" },
+        "allocationTimeoutSec": { "type": "integer", "minimum": 30, "maximum": 3600 },
+        "idleTimeoutSec": { "type": "integer", "minimum": 60, "maximum": 7200 },
+        "maxDurationSec": { "type": "integer", "minimum": 300, "maximum": 10800 },
+        "cloudVideo": { "type": "boolean" },
+        "cloudScreenshots": { "type": "boolean" },
+        "cloudLogs": { "enum": ["off", "strip-parameters", "full"] },
+        "hubUrl": { "type": "string" },
+        "apiUrl": { "type": "string" }
       }
     },
     "worker": {

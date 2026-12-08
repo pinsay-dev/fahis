@@ -30,6 +30,10 @@ type configFixtureCase struct {
 
 var configFixtureCases = []configFixtureCase{
 	{name: "full example", path: "full.json", loadOK: true, schemaOK: true, reason: "SPEC section 6 example"},
+	{name: "testingbot valid", path: "testingbot-valid.json", loadOK: true, schemaOK: true,
+		reason: "a TestingBot target with appFile and device"},
+	{name: "testingbot unknown field", path: "testingbot-unknown-field.json", shape: true,
+		reason: "unknown member inside testingbot"},
 	{name: "empty layer", content: `{}`, loadOK: true, schemaOK: true, reason: "every field is optional in a layer"},
 	{name: "workers integer", content: `{"resources":{"workers":4}}`, loadOK: true, schemaOK: true,
 		reason: "resources.workers may be an integer 1..64"},

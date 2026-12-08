@@ -65,6 +65,7 @@ func Load(opts Options) (Loaded, error) {
 
 	var artifactsDirBase, baselinesDirBase string
 	workerBase := map[string]string{}
+	targetBase := map[string]string{}
 
 	applyFile := func(path string) error {
 		data, err := readConfigFile(path)
@@ -80,7 +81,7 @@ func Load(opts Options) (Loaded, error) {
 			return errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("decode config layer %s", path), err)
 		}
 		dir := filepath.Dir(path)
-		if err := mergeLayer(merged, layer, dir, &artifactsDirBase, &baselinesDirBase, workerBase); err != nil {
+		if err := mergeLayer(merged, layer, dir, &artifactsDirBase, &baselinesDirBase, workerBase, targetBase); err != nil {
 			return err
 		}
 		return nil
@@ -145,6 +146,12 @@ func Load(opts Options) (Loaded, error) {
 		cfg.Workers[name] = w
 	}
 
+	for name, t := range cfg.Targets {
+		if t.TestingBot != nil {
+			t.TestingBot.AppFile = resolveRelative(targetBase[name], t.TestingBot.AppFile)
+		}
+	}
+
 	if lang := env("FAHIS_LANG"); lang != "" {
 		cfg.Language = lang
 	}
@@ -200,7 +207,7 @@ func mergeLayer(
 	dst, src map[string]json.RawMessage,
 	dir string,
 	artifactsDirBase, baselinesDirBase *string,
-	workerBase map[string]string,
+	workerBase, targetBase map[string]string,
 ) error {
 	for k, raw := range src {
 		switch k {
@@ -210,6 +217,18 @@ func mergeLayer(
 				return err
 			}
 			dst[k] = mergedObj
+			if k == "targets" {
+				trimmed := bytes.TrimSpace(raw)
+				if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+					var ts map[string]json.RawMessage
+					if err := json.Unmarshal(trimmed, &ts); err != nil {
+						return errcode.Wrap(errcode.InvalidInput, "decode targets layer", err)
+					}
+					for name := range ts {
+						targetBase[name] = dir
+					}
+				}
+			}
 			if k == "workers" {
 				trimmed := bytes.TrimSpace(raw)
 				if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {

@@ -1,0 +1,10 @@
+{
+  "allowedApps": ["dev.pinsay.fahis.demo.nativeapp"],
+  "targets": {
+    "cloud": {
+      "platform": "android",
+      "app": "dev.pinsay.fahis.demo.nativeapp",
+      "testingbot": {"appUrl": "tb://x", "device": "Pixel 8", "colour": "red"}
+    }
+  }
+}
