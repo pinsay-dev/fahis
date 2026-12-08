@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fahis compared with other UI test tools</title>
+<meta name="description" content="An AI agent writes readable YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens correctly. Measured against Espresso, Maestro and Appium.">
+<link rel="icon" type="image/png" sizes="32x32" href="../brand/fahis-app-icon-32.png">
+<link rel="apple-touch-icon" href="../brand/fahis-app-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fahis compared with other UI test tools">
+<meta property="og:description" content="An AI agent writes readable YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens correctly. Measured against Espresso, Maestro and Appium.">
+<meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:url" content="https://pinsay-dev.github.io/fahis/compare/">
+<link rel="canonical" href="https://pinsay-dev.github.io/fahis/compare/">
+<link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/compare/">
+<link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/compare/">
+<link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/compare/">
+<link rel="stylesheet" href="../site/v2.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap top-in">
+<a class="logo" href="../"><picture>
+<source srcset="../brand/fahis-logo-gold-transparent-white.svg" media="(prefers-color-scheme: dark)">
+<img src="../brand/fahis-logo-gold-transparent.svg" alt="Fahis" width="73" height="40">
+</picture></a>
+<nav aria-label="Site"><ul>
+<li><a href="../results/">Benchmark</a></li>
+<li><a href="../compare/" aria-current="page">Compare</a></li>
+<li><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/quick-start.md">Docs</a></li>
+<li><a href="https://github.com/pinsay-dev/fahis">GitHub</a></li>
+</ul></nav>
+<a class="lang-switch" href="../ar/compare/" hreflang="ar" lang="ar">العربية</a>
+</div></header>
+<main id="main"><div class="wrap page">
+<header class="page-head">
+<h1>What each tool covers</h1>
+<p class="section-lede">Only the tools we measured are listed. Cells come from each tool&#39;s own documentation and license and from our round reports (each filled cell of another tool links its source); Fahis&#39;s cells come from its support matrix. &#34;unknown&#34; means no primary source says it; the ⓘ next to a value says why.</p>
+</header>
+<section id="coverage" aria-label="What each tool covers">
+<div class="scroll" tabindex="0" role="region" aria-label="What each tool covers">
+<table class="coverage">
+<caption>What each tool covers</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Needs app source</th><th scope="col">Android</th><th scope="col">iOS</th><th scope="col">Smart TV</th><th scope="col">Web</th><th scope="col">Test format</th><th scope="col">AI agent / MCP</th><th scope="col">Arabic / RTL</th><th scope="col">License</th><th scope="col">Deterministic or LLM in the loop</th></tr></thead>
+<tbody>
+<tr data-entry="fahis"><th scope="row"><a href="https://github.com/pinsay-dev/fahis" rel="noopener">Fahis</a></th>
+<td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>no</td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <button type="button" class="info-btn" popovertarget="tip-fahis-android" aria-describedby="tip-fahis-android" aria-label="Details: Fahis, Android"></button><span class="tip" id="tip-fahis-android" popover><span class="note">Qualified on emulator; physical devices not yet qualified</span><span class="level">qualified (emulator/simulator)</span></span></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <button type="button" class="info-btn" popovertarget="tip-fahis-ios" aria-describedby="tip-fahis-ios" aria-label="Details: Fahis, iOS"></button><span class="tip" id="tip-fahis-ios" popover><span class="note">Qualified on simulator; physical iPhone not yet qualified</span><span class="level">qualified (emulator/simulator)</span></span></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-fahis-smart_tv" aria-describedby="tip-fahis-smart_tv" aria-label="Details: Fahis, Smart TV"></button><span class="tip" id="tip-fahis-smart_tv" popover><span class="note">Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported</span><span class="level">qualified (emulator/simulator) / qualified (headless Chrome) / unsupported</span></span></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-fahis-web" aria-describedby="tip-fahis-web" aria-label="Details: Fahis, Web"></button><span class="tip" id="tip-fahis-web" popover><span class="note">WebView in apps and TV web apps; not a browser test tool</span><span class="level">qualified (emulator/simulator) / qualified (headless Chrome)</span></span></td>
+<td>YAML</td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes</td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes</td>
+<td>Apache-2.0</td>
+<td>deterministic <button type="button" class="info-btn" popovertarget="tip-fahis-determinism" aria-describedby="tip-fahis-determinism" aria-label="Details: Fahis, Deterministic or LLM in the loop"></button><span class="tip" id="tip-fahis-determinism" popover><span class="note">AI writes the tests via MCP; runs replay without an LLM</span></span></td>
+</tr>
+<tr data-entry="espresso"><th scope="row"><a href="https://developer.android.com/training/testing/espresso" rel="noopener">Espresso</a></th>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <button type="button" class="info-btn" popovertarget="tip-espresso-needs_source" aria-describedby="tip-espresso-needs_source" aria-label="Details: Espresso, Needs app source"></button><span class="tip" id="tip-espresso-needs_source" popover><span class="note">Dependency added to the app&#39;s own build.gradle</span></span> <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Needs app source">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Android">source</a></td>
+<td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>no <button type="button" class="info-btn" popovertarget="tip-espresso-ios" aria-describedby="tip-espresso-ios" aria-label="Details: Espresso, iOS"></button><span class="tip" id="tip-espresso-ios" popover><span class="note">Android UI testing framework</span></span> <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, iOS">source</a></td>
+<td data-value="unknown"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-unknown"></use></svg>unknown <button type="button" class="info-btn" popovertarget="tip-espresso-smart_tv" aria-describedby="tip-espresso-smart_tv" aria-label="Details: Espresso, Smart TV"></button><span class="tip" id="tip-espresso-smart_tv" popover><span class="note">Not mentioned in its documentation</span></span></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-espresso-web" aria-describedby="tip-espresso-web" aria-label="Details: Espresso, Web"></button><span class="tip" id="tip-espresso-web" popover><span class="note">Android WebView only (Espresso-Web)</span></span> <a class="source" href="https://developer.android.com/training/testing/espresso/web" rel="noopener" aria-label="source: Espresso, Web">source</a></td>
+<td>Kotlin / Java code <a class="source" href="https://developer.android.com/training/testing/espresso/setup" rel="noopener" aria-label="source: Espresso, Test format">source</a></td>
+<td data-value="unknown"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-unknown"></use></svg>unknown <button type="button" class="info-btn" popovertarget="tip-espresso-ai_mcp" aria-describedby="tip-espresso-ai_mcp" aria-label="Details: Espresso, AI agent / MCP"></button><span class="tip" id="tip-espresso-ai_mcp" popover><span class="note">Not mentioned in its documentation</span></span></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-espresso-arabic_rtl" aria-describedby="tip-espresso-arabic_rtl" aria-label="Details: Espresso, Arabic / RTL"></button><span class="tip" id="tip-espresso-arabic_rtl" popover><span class="note">Exact text only in our measured round: diacritic and alef variants did not match</span></span> <a class="source" href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching" rel="noopener" aria-label="source: Espresso, Arabic / RTL">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/android/android-test/blob/main/LICENSE" rel="noopener" aria-label="source: Espresso, License">source</a></td>
+<td>deterministic <a class="source" href="https://developer.android.com/training/testing/espresso" rel="noopener" aria-label="source: Espresso, Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="maestro"><th scope="row"><a href="https://docs.maestro.dev/" rel="noopener">Maestro</a></th>
+<td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>no <button type="button" class="info-btn" popovertarget="tip-maestro-needs_source" aria-describedby="tip-maestro-needs_source" aria-label="Details: Maestro, Needs app source"></button><span class="tip" id="tip-maestro-needs_source" popover><span class="note">UI-layer automation, not code instrumentation</span></span> <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Needs app source">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Android">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, iOS">source</a></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-maestro-smart_tv" aria-describedby="tip-maestro-smart_tv" aria-label="Details: Maestro, Smart TV"></button><span class="tip" id="tip-maestro-smart_tv" popover><span class="note">Android TV remote keys in its docs</span></span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/presskey" rel="noopener" aria-label="source: Maestro, Smart TV">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://docs.maestro.dev/get-started/supported-platform" rel="noopener" aria-label="source: Maestro, Web">source</a></td>
+<td>YAML <a class="source" href="https://docs.maestro.dev/" rel="noopener" aria-label="source: Maestro, Test format">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://docs.maestro.dev/get-started/maestro-mcp" rel="noopener" aria-label="source: Maestro, AI agent / MCP">source</a></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-maestro-arabic_rtl" aria-describedby="tip-maestro-arabic_rtl" aria-label="Details: Maestro, Arabic / RTL"></button><span class="tip" id="tip-maestro-arabic_rtl" popover><span class="note">Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)</span></span> <a class="source" href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching" rel="noopener" aria-label="source: Maestro, Arabic / RTL">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/mobile-dev-inc/Maestro/blob/main/LICENSE" rel="noopener" aria-label="source: Maestro, License">source</a></td>
+<td>both <button type="button" class="info-btn" popovertarget="tip-maestro-determinism" aria-describedby="tip-maestro-determinism" aria-label="Details: Maestro, Deterministic or LLM in the loop"></button><span class="tip" id="tip-maestro-determinism" popover><span class="note">assertWithAI command uses an LLM at run time</span></span> <a class="source" href="https://docs.maestro.dev/reference/commands-available/assertwithai" rel="noopener" aria-label="source: Maestro, Deterministic or LLM in the loop">source</a></td>
+</tr>
+<tr data-entry="appium"><th scope="row"><a href="https://appium.io/docs/en/latest/" rel="noopener">Appium 3</a></th>
+<td data-value="no"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-no"></use></svg>no <button type="button" class="info-btn" popovertarget="tip-appium-needs_source" aria-describedby="tip-appium-needs_source" aria-label="Details: Appium 3, Needs app source"></button><span class="tip" id="tip-appium-needs_source" popover><span class="note">Automates unmodified apps</span></span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Needs app source">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Android">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, iOS">source</a></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-appium-smart_tv" aria-describedby="tip-appium-smart_tv" aria-label="Details: Appium 3, Smart TV"></button><span class="tip" id="tip-appium-smart_tv" popover><span class="note">Docs list tvOS, Android TV and Samsung</span></span> <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Smart TV">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <a class="source" href="https://appium.io/docs/en/latest/" rel="noopener" aria-label="source: Appium 3, Web">source</a></td>
+<td>Code in any language <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Test format">source</a></td>
+<td data-value="yes"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-yes"></use></svg>yes <button type="button" class="info-btn" popovertarget="tip-appium-ai_mcp" aria-describedby="tip-appium-ai_mcp" aria-label="Details: Appium 3, AI agent / MCP"></button><span class="tip" id="tip-appium-ai_mcp" popover><span class="note">AI agents through an MCP server from the Appium project</span></span> <a class="source" href="https://appium.io/docs/en/latest/ecosystem/tools/" rel="noopener" aria-label="source: Appium 3, AI agent / MCP">source</a></td>
+<td data-value="partial"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-partial"></use></svg>partial <button type="button" class="info-btn" popovertarget="tip-appium-arabic_rtl" aria-describedby="tip-appium-arabic_rtl" aria-label="Details: Appium 3, Arabic / RTL"></button><span class="tip" id="tip-appium-arabic_rtl" popover><span class="note">Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)</span></span> <a class="source" href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md#arabic-text-matching" rel="noopener" aria-label="source: Appium 3, Arabic / RTL">source</a></td>
+<td>Apache-2.0 <a class="source" href="https://github.com/appium/appium/blob/master/LICENSE" rel="noopener" aria-label="source: Appium 3, License">source</a></td>
+<td>deterministic <button type="button" class="info-btn" popovertarget="tip-appium-determinism" aria-describedby="tip-appium-determinism" aria-label="Details: Appium 3, Deterministic or LLM in the loop"></button><span class="tip" id="tip-appium-determinism" popover><span class="note">Tests are client code sending WebDriver commands</span></span> <a class="source" href="https://appium.io/docs/en/latest/intro/appium/" rel="noopener" aria-label="source: Appium 3, Deterministic or LLM in the loop">source</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="cov-legend"><strong>Arabic / RTL:</strong> yes = Arabic text matched in its written forms (diacritics, alef forms, tatweel, digits) without hand-written patterns; partial = tests run on an app in Arabic or right-to-left, with exact text only (measured), or its documentation covers running the app in another language but not such matching.</p>
+</section>
+</div></main>
+<footer class="foot"><div class="wrap">
+<p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod">Raw data and full report</a> · <a href="https://github.com/pinsay-dev/fahis">Fahis on GitHub</a> · <a href="../v1/">Previous page design</a></p>
+<p>Fahis is open source. The people who ran this benchmark make Fahis.</p>
+</div></footer>
+</body>
+</html>

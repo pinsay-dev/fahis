@@ -28,6 +28,22 @@ type v2Page struct {
 	V1Href, DocsURL, RepoURL, RawURL   string
 	LogoW, LogoH                       int
 	Home                               *v2Home
+	Results                            *v2Results
+	Coverage                           coverageView
+}
+
+type v2Results struct {
+	Rounds            []roundView // Body = the v2round HTML, executed with that round's own Metrics
+	Planned           []plannedView
+	Methods           []methodView
+	Strengths, Limits []pointView
+}
+
+// v2Rounds is the measured data the v2 pages draw on.
+type v2Rounds struct {
+	Measured, Planned []Round
+	Metrics           map[string]*Metrics
+	Headline          Round
 }
 
 type v2Home struct {
@@ -141,15 +157,31 @@ func v2Hrefs(lang, page string) v2Page {
 	return p
 }
 
-// renderV2 builds the v2 home pages, one per language. Keys are repo-relative paths.
+// renderV2 builds the v2 pages (home, results, compare), one per language. Keys are repo-relative paths.
 func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[string]coverageView, attrIDs []string,
-	m *Metrics, headlineID string, logoW, logoH int) (map[string][]byte, error) {
+	rd v2Rounds, logoW, logoH int) (map[string][]byte, error) {
 	sample, err := os.ReadFile(filepath.Join(repoRoot, "docs", "benchmark", "sample.fahis.yaml"))
 	if err != nil {
 		return nil, err
 	}
+	headlineID := rd.Headline.ID
 	out := map[string][]byte{}
-	for _, l := range []struct{ lang, file string }{{"en", "docs/index.html"}, {"ar", "docs/ar/index.html"}} {
+	run := func(file, name string, c *ctx, p v2Page) error {
+		tpl, err := c.parse()
+		if err != nil {
+			return err
+		}
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, name, p); err != nil {
+			return fmt.Errorf("benchsite: %s: %w", file, err)
+		}
+		out[file] = tidy(buf.String())
+		return nil
+	}
+	for _, l := range []struct{ lang, home, results, compare string }{
+		{"en", "docs/index.html", "docs/results/index.html", "docs/compare/index.html"},
+		{"ar", "docs/ar/index.html", "docs/ar/results/index.html", "docs/ar/compare/index.html"},
+	} {
 		p := v2Hrefs(l.lang, "home")
 		p.TitleKey = "v2.page.title"
 		p.LogoW, p.LogoH = logoW, logoH
@@ -162,16 +194,53 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: cardsList[1:],
 			Caps: capsList, Steps: stepsList, Limits: limitsList, Matrix: mx,
 		}
-		c := &ctx{copy: copies[l.lang], m: m, base: p.Base, tpl: v2Template}
-		tpl, err := c.parse()
+		hc := &ctx{copy: copies[l.lang], m: rd.Metrics[headlineID], base: p.Base, tpl: v2Template}
+		if err := run(l.home, "home", hc, p); err != nil {
+			return nil, err
+		}
+
+		rp := v2Hrefs(l.lang, "results")
+		rp.TitleKey = "v2.results.page_title"
+		rp.LogoW, rp.LogoH = logoW, logoH
+		rp.RawURL = treeBase + headlineID
+		views, err := prepareRounds(rd.Measured, rd.Metrics, copies[l.lang], rp.Base)
 		if err != nil {
 			return nil, err
 		}
-		var buf bytes.Buffer
-		if err := tpl.ExecuteTemplate(&buf, "home", p); err != nil {
-			return nil, fmt.Errorf("benchsite: %s: %w", l.file, err)
+		for i := range views {
+			rc := &ctx{copy: copies[l.lang], m: rd.Metrics[views[i].ID], base: rp.Base, tpl: v2Template}
+			tpl, err := rc.parse()
+			if err != nil {
+				return nil, err
+			}
+			var buf bytes.Buffer
+			if err := tpl.ExecuteTemplate(&buf, "v2round", views[i]); err != nil {
+				return nil, fmt.Errorf("benchsite: %s: round %s: %w", l.results, views[i].ID, err)
+			}
+			views[i].Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
 		}
-		out[l.file] = tidy(buf.String())
+		rp.Results = &v2Results{
+			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline),
+			Strengths: strengthsList, Limits: limitsList,
+		}
+		if err := run(l.results, "results", hc.with(rp.Base), rp); err != nil {
+			return nil, err
+		}
+
+		cp := v2Hrefs(l.lang, "compare")
+		cp.TitleKey = "v2.compare.page_title"
+		cp.LogoW, cp.LogoH = logoW, logoH
+		cp.RawURL = treeBase + headlineID
+		cp.Coverage = cvs[l.lang]
+		if err := run(l.compare, "compare", hc.with(cp.Base), cp); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+func (c *ctx) with(base string) *ctx {
+	n := *c
+	n.base = base
+	return &n
 }
