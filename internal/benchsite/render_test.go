@@ -724,3 +724,51 @@ func TestArabicCoverageLabels(t *testing.T) {
 		t.Errorf("docs/ar/index.html: a coverage level is still in English")
 	}
 }
+
+// Coverage notes and levels sit in a popover behind a labelled ⓘ button; the cell itself shows no note.
+func TestCoverageNotesBehindInfoButton(t *testing.T) {
+	root := repoRoot(t)
+	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 0
+	for _, e := range cov.Entries {
+		for _, c := range e.Cells {
+			if c.TextEN != "" || c.Level != "" {
+				want++
+			}
+		}
+	}
+	btnRe := regexp.MustCompile(`<button type="button" class="info-btn" popovertarget="([^"]+)" aria-describedby="([^"]+)" aria-label="([^"]+)"></button><span class="tip" id="([^"]+)" popover(?:="auto")?>`)
+	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
+		b, err := os.ReadFile(filepath.Join(root, page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		ms := btnRe.FindAllStringSubmatch(src, -1)
+		if len(ms) != want {
+			t.Errorf("%s: %d info buttons, want %d (one per cell with a note or level)", page, len(ms), want)
+		}
+		seen := map[string]bool{}
+		for _, m := range ms {
+			if m[1] != m[2] || m[1] != m[4] {
+				t.Errorf("%s: info button targets %q, describedby %q, popover id %q: must be the same", page, m[1], m[2], m[4])
+			}
+			if seen[m[1]] {
+				t.Errorf("%s: popover id %q used twice", page, m[1])
+			}
+			seen[m[1]] = true
+			if !strings.Contains(m[3], ": ") {
+				t.Errorf("%s: info button label %q does not name the tool and column", page, m[3])
+			}
+		}
+		notes := strings.Count(src, `<span class="note">`) + strings.Count(src, `<span class="level">`)
+		inside := len(regexp.MustCompile(`popover(?:="auto")?><span class="note">`).FindAllString(src, -1)) +
+			len(regexp.MustCompile(`(?:popover(?:="auto")?>|</span>)<span class="level">`).FindAllString(src, -1))
+		if inside != notes {
+			t.Errorf("%s: %d note/level spans, only %d inside a popover: a note still sits inline in a cell", page, notes, inside)
+		}
+	}
+}
