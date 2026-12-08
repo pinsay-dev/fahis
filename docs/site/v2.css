@@ -153,6 +153,6 @@ td[data-value=unknown]{color:var(--muted)}
 .planned{margin-block-start:1.25rem}
 .planned h3{font-size:1.0625rem}
 .planned p{color:var(--muted);margin-block-start:.25rem}
-.links{margin-block-start:.5rem;font-size:.875rem}
+.links{margin-block-start:.5rem;font-size:.875rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem}
 #method p{max-inline-size:48rem}
 #method h3{font-size:1.0625rem;margin-block-end:.375rem}

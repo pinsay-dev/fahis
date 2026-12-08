@@ -141,8 +141,8 @@ func TestV2SubPages(t *testing.T) {
 		file, lang, dir, self, sw string
 		max                       int
 	}{
-		{"docs/results/index.html", "en", "ltr", `href="../results/" aria-current="page"`, `href="../ar/results/"`, 190000},
-		{"docs/ar/results/index.html", "ar", "rtl", `href="../results/" aria-current="page"`, `href="../../results/"`, 190000},
+		{"docs/results/index.html", "en", "ltr", `href="../results/" aria-current="page"`, `href="../ar/results/"`, 0},
+		{"docs/ar/results/index.html", "ar", "rtl", `href="../results/" aria-current="page"`, `href="../../results/"`, 0},
 		{"docs/compare/index.html", "en", "ltr", `href="../compare/" aria-current="page"`, `href="../ar/compare/"`, 80000},
 		{"docs/ar/compare/index.html", "ar", "rtl", `href="../compare/" aria-current="page"`, `href="../../compare/"`, 80000},
 	} {
@@ -163,8 +163,16 @@ func TestV2SubPages(t *testing.T) {
 		if strings.Contains(s, "<script") || strings.Contains(s, "<style") {
 			t.Errorf("%s: has <script or <style", c.file)
 		}
-		if len(b) > c.max {
-			t.Errorf("%s: %d bytes, over %d", c.file, len(b), c.max)
+		max := c.max
+		if max == 0 {
+			rounds := strings.Count(s, `<article class="round" id="round-`)
+			if rounds < 1 {
+				t.Errorf("%s: no measured round", c.file)
+			}
+			max = 60000 + 70000*rounds
+		}
+		if len(b) > max {
+			t.Errorf("%s: %d bytes, over %d", c.file, len(b), max)
 		}
 		for _, want := range []string{c.self, c.sw} {
 			if !strings.Contains(s, want) {

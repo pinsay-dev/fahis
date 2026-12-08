@@ -907,37 +907,37 @@
 <section id="m-reliability" aria-labelledby="m-reliability-t">
 <h3 id="m-reliability-t">How reliability was counted</h3>
 <p>A run is one test run once by one tool on the emulator. For each test the three tools ran back to back in rotated order, <data value="10" data-metric="iterations">10</data> times, with the app&#39;s language set to English and then to Arabic (the system language stayed English). Runs that did not start for harness reasons are counted apart, never as tool failures. In the Arabic runs some methods cannot pass by the tests&#39; own design: the app&#39;s own tests hard-code English text, and one word appears in two spellings. The report lists them (BY_DESIGN) and gives the runs without them next to the raw ones.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-arabic" aria-labelledby="m-arabic-t">
 <h3 id="m-arabic-t">How Arabic matching was checked</h3>
 <p>Every mode checks the same cases against the app&#39;s Arabic screens. Espresso compares text by equality. Fahis folds diacritics, alef forms, teh marbuta, digits and whitespace before comparing. Maestro reads its text as a regular expression. A tool that scores lower is not wrong in every use: an author may want an exact match. One Maestro result is not a matching result: its driver did not start in time on one case; it stays in the score as measured.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-breaks" aria-labelledby="m-breaks-t">
 <h3 id="m-breaks-t">How seeded breaks were judged</h3>
 <p>Patched builds of the same app commit, each installed only for its break run. The verdict words come from the break harness: caught, false pass (the run passed on a break that should fail it), false alarm (the run failed where passing is right), correct pass, and cannot judge (Espresso reads the expected text from the app&#39;s own resources, so a changed string changes the expectation too). Maestro&#39;s false passes on the break that delays the list follow the harness definition: its flow waits longer than the test&#39;s declared wait, and they are reported as the harness defined it.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-time" aria-labelledby="m-time-t">
 <h3 id="m-time-t">How time was measured</h3>
 <p>Median over passing attempts. Total = fixture + tool + release: the time from the start of an attempt to its end, the figure comparable across the three tools. Tool time is the wall time of the tool command; for Espresso it includes the test&#39;s own setup and launch, for Fahis and Maestro only the UI steps. Launching the app is not measured for any tool. The tools ran back to back in rotated order, behind a load gate on the host.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-resources" aria-labelledby="m-resources-t">
 <h3 id="m-resources-t">How resources were measured</h3>
 <p>Medians over passing attempts. Host memory and host CPU are measured on the tool&#39;s host process tree; for Espresso that is only the host adb process, because its work happens on the device, so these two columns are not comparable with Espresso. Device CPU time and adb server CPU time are measured the same way for all three tools.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-authoring" aria-labelledby="m-authoring-t">
 <h3 id="m-authoring-t">How writing cost was counted</h3>
 <p>Wall minutes and runs of the AI coding agent that wrote the ports, the same model for Fahis and Maestro. The Fahis total includes a short second pass that re-ported some tests after labels and black-box checks were added. These numbers come from the agent&#39;s run log, not from the test data. The Maestro tolerant regular expression is separate work.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#authoring-cost">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#authoring-cost">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 <section id="m-errors" aria-labelledby="m-errors-t">
 <h3 id="m-errors-t">How error paths were tested</h3>
 <p>Four tests of the app&#39;s own error messages (an invalid feed address, a feed that answers not found, a failed download shown in the download log, a search with no results), in English and in Arabic. The Espresso versions are new tests written for this benchmark. One Maestro result row was lost by a harness edit made while the run was in progress, so its count is one lower.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths">Read the full section in the report</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">raw data</a></p>
 </section>
 </section>
 </div></main>
