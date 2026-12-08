@@ -759,11 +759,11 @@ var higherIsBetter = map[string]bool{
 	"fail": false, "missed": false, "wall": false,
 }
 
-// aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
-// Fahis must not be behind, and in at least one it must be strictly ahead. It returns "" when the point holds.
-func aheadInData(ms []metric) string {
+// key names one metric column of one group; columns collects the measured value of each tool in every column.
+type key struct{ group, col string }
+
+func columns(ms []metric) map[key]map[string]float64 {
 	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
-	type key struct{ group, col string }
 	vals := map[key]map[string]float64{}
 	for _, m := range ms {
 		s := re.FindStringSubmatch(m.id)
@@ -780,6 +780,13 @@ func aheadInData(ms []metric) string {
 		}
 		vals[k][s[2]] = v
 	}
+	return vals
+}
+
+// aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
+// Fahis must not be behind, and in at least one it must be strictly ahead. It returns "" when the point holds.
+func aheadInData(ms []metric) string {
+	vals := columns(ms)
 	ahead := false
 	var keys []key
 	for k := range vals {
@@ -817,24 +824,7 @@ func aheadInData(ms []metric) string {
 // behindInData says why a #limits claim does not hold in the data: it must show at least one column in which
 // another measured tool is strictly ahead of Fahis (a third tool may sit behind Fahis there). "" when it holds.
 func behindInData(ms []metric) string {
-	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
-	type key struct{ group, col string }
-	vals := map[key]map[string]float64{}
-	for _, m := range ms {
-		s := re.FindStringSubmatch(m.id)
-		if s == nil {
-			continue
-		}
-		v, ok := ratio(m.value)
-		if !ok {
-			continue
-		}
-		k := key{s[1], s[3]}
-		if vals[k] == nil {
-			vals[k] = map[string]float64{}
-		}
-		vals[k][s[2]] = v
-	}
+	vals := columns(ms)
 	for k, tools := range vals {
 		hb, known := higherIsBetter[k.col]
 		f, hasF := tools["fahis"]

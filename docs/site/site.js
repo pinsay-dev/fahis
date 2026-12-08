@@ -277,8 +277,8 @@
       }
       if (a.of === null && r.of === null && r.x > 0) {
         if (a.x === r.x) return fill(vs.same, '', ref);
-        var ratio = a.x / r.x;
-        return fill(ratio < 1 && vs.part ? vs.part : vs.ratio, fmt(ratio), ref);
+        var num = fmt(a.x / r.x);
+        return fill(parseFloat(num) < 1 && vs.part ? vs.part : vs.ratio, num, ref);
       }
       return '';
     }
