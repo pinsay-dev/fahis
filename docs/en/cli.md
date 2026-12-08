@@ -33,7 +33,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
 | `fahis doctor --testingbot` | Available; also checks the TestingBot credentials, the account's minutes and that each TestingBot target matches a catalog device; read-only, no session ([TestingBot Real Devices](testingbot.md#3-quickstart)) | `--testingbot` (also runs when the config has a TestingBot target) |
 | `fahis devices` | Available | `--platform`, `--all`, `--worker NAME` ([Remote Workers](workers.md)) |
-| `fahis devices --testingbot` | Available; lists TestingBot's real devices, no SDK and no session ([TestingBot Real Devices](testingbot.md#3-quickstart)) | `--platform android`, `--available` (only devices free now), `--json` |
+| `fahis devices --testingbot` | Available; lists TestingBot's real devices, no SDK and no session ([TestingBot Real Devices](testingbot.md#3-quickstart)) | `--platform android\|ios`, `--available` (only devices free now), `--json` |
 | `fahis device start NAME` | Available | `--platform` (required), `--headed`, `--timeout` (`--worker`: Not in this version) |
 | `fahis device stop ID` | Available | `--platform`, `--force` (stop an emulator Fahis did not start) (`--worker`: Not in this version) |
 | `fahis app install PATH` | Available | `--target` (required), `--replace` |

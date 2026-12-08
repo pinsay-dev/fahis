@@ -9,9 +9,9 @@ title: Running on TestingBot Real Devices
 
 ## 1. What It Is
 
-Fahis can drive a physical Android phone in TestingBot's EU cloud. It talks to TestingBot's Appium hub over HTTPS, so you need no local Android SDK, `adb`, Appium or Java. The `fahis` binary is all you install.
+Fahis can drive a physical Android phone or iPhone in TestingBot's EU cloud. It talks to TestingBot's Appium hub over HTTPS, so you need no local Android SDK, `adb`, Appium or Java. The `fahis` binary is all you install.
 
-Android is available. iOS on TestingBot is planned (a later phase) and is not available yet: a target with `testingbot` and `platform` other than `android` is refused at config validation.
+Android is available and qualified on TestingBot's real devices ([Qualification Status](#12-qualification-status)). iOS (`platform: "ios"`, an `.ipa`) is implemented and not yet qualified: see [iOS Real Devices](#13-ios-real-devices).
 
 ## 2. Account and Credentials
 
@@ -78,7 +78,7 @@ All fields are optional unless noted, and live under `targets.NAME.testingbot` (
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `appFile` | string | none | Local `.apk`. A relative path resolves against the config file's folder. |
+| `appFile` | string | none | Local `.apk` (Android) or `.ipa` (iOS). A relative path resolves against the config file's folder. |
 | `appUrl` | string | none | `tb://<appkey>` from a TestingBot upload, or an `https://` URL. |
 | `device` | string | none | Device name or `*` pattern, for example `Pixel 8` or `Galaxy S2*`. |
 | `version` | string | any | OS version or `*` pattern, for example `14` or `1*`. |
@@ -89,6 +89,7 @@ All fields are optional unless noted, and live under `targets.NAME.testingbot` (
 | `appiumVersion` | string | `latest` | The Appium version TestingBot runs. |
 | `locale` | string | device's | `ar` or `ar-SA`: sets the app language (and region) for the session. |
 | `tunnelIdentifier` | string | none | A TestingBot Tunnel to reach apps behind a firewall. |
+| `resigningEnabled` | boolean | TestingBot's default (re-sign) | iOS only. `false` for an Enterprise-signed `.ipa` that TestingBot must not re-sign. Refused on Android. |
 | `build` | string | automatic | Build name in the TestingBot dashboard ([section 8](#8-sessions-minutes-and-verdicts)). |
 | `name` | string | automatic | Test name in the dashboard. |
 | `sessionPerTest` | boolean | `false` | One session per test instead of one per target. |
@@ -238,7 +239,7 @@ xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphone
 mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr app.ipa Payload
 ```
 
-**Re-signing.** TestingBot re-signs the `.ipa` when you upload it. Entitlements such as push notifications, associated domains (universal links), app groups and iCloud stop working. Custom URL schemes keep working.
+**Re-signing.** TestingBot re-signs the `.ipa` when you upload it. Entitlements such as push notifications, associated domains (universal links), app groups and iCloud stop working. Custom URL schemes keep working. An Enterprise-signed build can keep its own signature with `"resigningEnabled": false`.
 
 **Configuration.** Use `platform: "ios"`, put the bundle id in `app`, and point `testingbot.appFile` at the `.ipa`:
 

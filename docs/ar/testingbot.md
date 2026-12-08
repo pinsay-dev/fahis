@@ -9,9 +9,9 @@ title: التشغيل على أجهزة TestingBot الحقيقية
 
 ## 1. ما هو
 
-يستطيع فاحِص (Fahis) تشغيل هاتف Android فعلي في سحابة TestingBot الأوروبية. يتصل بمحور Appium الخاص بـ TestingBot عبر HTTPS، فلا تحتاج إلى Android SDK محلي ولا `adb` ولا Appium ولا Java. الملف التنفيذي `fahis` هو كل ما تثبّته.
+يستطيع فاحِص (Fahis) تشغيل هاتف Android فعلي أو iPhone في سحابة TestingBot الأوروبية. يتصل بمحور Appium الخاص بـ TestingBot عبر HTTPS، فلا تحتاج إلى Android SDK محلي ولا `adb` ولا Appium ولا Java. الملف التنفيذي `fahis` هو كل ما تثبّته.
 
-Android متاح. أما iOS على TestingBot فمخطط له (مرحلة لاحقة) وغير متاح بعد: الهدف الذي فيه `testingbot` مع `platform` غير `android` يُرفض عند التحقق من التكوين.
+Android متاح ومُختبَر على أجهزة TestingBot الفعلية ([حالة التأهيل](#12-حالة-الاختبار-والتأهيل)). أما iOS (`platform: "ios"`، وملف `.ipa`) فمُنفَّذ وغير مُختبَر بعد: انظر [أجهزة iOS الحقيقية](#13-أجهزة-ios-الحقيقية).
 
 ## 2. الحساب وبيانات الاعتماد
 
@@ -78,7 +78,7 @@ fahis mcp --target tb                          # وكيل يستكشف التط�
 
 | الحقل | النوع | الافتراضي | المعنى |
 |---|---|---|---|
-| `appFile` | نص | لا يوجد | ملف `.apk` محلي. المسار النسبي يُحلّ بالنسبة إلى مجلد ملف التكوين. |
+| `appFile` | نص | لا يوجد | ملف `.apk` محلي (Android) أو `.ipa` (iOS). المسار النسبي يُحلّ بالنسبة إلى مجلد ملف التكوين. |
 | `appUrl` | نص | لا يوجد | `tb://<appkey>` من رفع سابق إلى TestingBot، أو عنوان `https://`. |
 | `device` | نص | لا يوجد | اسم الجهاز أو نمط فيه `*`، مثل `Pixel 8` أو `Galaxy S2*`. |
 | `version` | نص | أي إصدار | إصدار النظام أو نمط فيه `*`، مثل `14` أو `1*`. |
@@ -89,6 +89,7 @@ fahis mcp --target tb                          # وكيل يستكشف التط�
 | `appiumVersion` | نص | `latest` | إصدار Appium الذي يشغّله TestingBot. |
 | `locale` | نص | لغة الجهاز | `ar` أو `ar-SA`: يضبط لغة التطبيق (والمنطقة) للجلسة. |
 | `tunnelIdentifier` | نص | لا يوجد | نفق (Tunnel) TestingBot للوصول إلى تطبيقات خلف جدار ناري. |
+| `resigningEnabled` | منطقي | افتراض TestingBot (إعادة التوقيع) | iOS فقط. `false` لملف `.ipa` موقَّع بتوقيع Enterprise ولا يجب أن يعيد TestingBot توقيعه. يُرفض على Android. |
 | `build` | نص | تلقائي | اسم البناء في لوحة TestingBot ([القسم 8](#8-الجلسات-والدقائق-والنتائج)). |
 | `name` | نص | تلقائي | اسم الاختبار في اللوحة. |
 | `sessionPerTest` | منطقي | `false` | جلسة لكل اختبار بدل جلسة لكل هدف. |
@@ -238,7 +239,7 @@ xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphone
 mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr app.ipa Payload
 ```
 
-**إعادة التوقيع.** يعيد TestingBot توقيع ملف `.ipa` عند رفعه. تتوقف صلاحيات (entitlements) مثل الإشعارات الفورية والنطاقات المرتبطة (الروابط العالمية) ومجموعات التطبيقات وiCloud عن العمل. وتبقى مخططات الروابط المخصصة (custom URL schemes) تعمل.
+**إعادة التوقيع.** يعيد TestingBot توقيع ملف `.ipa` عند رفعه. تتوقف صلاحيات (entitlements) مثل الإشعارات الفورية والنطاقات المرتبطة (الروابط العالمية) ومجموعات التطبيقات وiCloud عن العمل. وتبقى مخططات الروابط المخصصة (custom URL schemes) تعمل. يمكن لبناء موقَّع بتوقيع Enterprise الاحتفاظ بتوقيعه بضبط `"resigningEnabled": false`.
 
 **التكوين.** استعمل `platform: "ios"`، وضع معرّف الحزمة (bundle id) في `app`، ووجّه `testingbot.appFile` إلى ملف `.ipa`:
 
