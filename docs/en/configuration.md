@@ -91,6 +91,10 @@ Each entry of `targets` names one device and app. `fahis target add` writes it (
 
 Set `device` or `avd`, not both. Point one emulator at one target only: a target with `avd` and another with that emulator's `device` serial are run at the same time and one fails on the lease. The MCP server re-reads `fahis.config.json` at every `start_session`, so a change to a target or to `allowedApps` applies to the next session without restarting the server.
 
+### TestingBot
+
+A target with a `testingbot` object runs on a physical Android phone (or, with `platform: "ios"`, an iPhone) in TestingBot's cloud instead of a local device. Credentials are never in the config: set `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` in the environment. `appFile` is an `.apk` for Android and an `.ipa` for iOS. Fields: `appFile`, `appUrl`, `device`, `version`, `deviceId`, `realDevice`, `phoneOnly`, `tabletOnly`, `appiumVersion`, `locale`, `tunnelIdentifier`, `resigningEnabled`, `build`, `name`, `sessionPerTest`, `allocationTimeoutSec`, `idleTimeoutSec`, `maxDurationSec`, `cloudVideo`, `cloudScreenshots`, `cloudLogs`, `hubUrl`, `apiUrl`. Types, defaults and ranges: [TestingBot Real Devices](testingbot.md#4-configuration-reference).
+
 ## Workers
 
 A `workers` entry describes one remote worker. A target refers to it with its `worker` field. See [Remote Workers](workers.md).

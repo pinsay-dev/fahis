@@ -46,6 +46,8 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	}
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	var stack []*driver.RawNode
+	// Appium's source wraps the app in <AppiumAUT>: it is neither a node nor a depth level and has one child.
+	wrapper, first := false, true
 	for {
 		tok, terr := dec.Token()
 		if terr == io.EOF {
@@ -67,6 +69,11 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 				return nil, 0, errcode.New(errcode.InvalidInput, "source has text outside the root element")
 			}
 		case xml.StartElement:
+			if first && t.Name.Local == "AppiumAUT" {
+				first, wrapper = false, true
+				continue
+			}
+			first = false
 			if len(stack) == 0 && root != nil {
 				return nil, 0, errcode.New(errcode.InvalidInput, "source has more than one root element")
 			}
@@ -99,13 +106,47 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			}
 			stack = append(stack, n)
 		case xml.EndElement:
+			if wrapper && len(stack) == 0 {
+				continue // the AppiumAUT wrapper closes
+			}
 			stack = stack[:len(stack)-1]
 		}
+	}
+	// A parent whose only child repeats its identity and bounds carries none of its own (SwiftUI wraps controls in an
+	// Other, or on iOS 26.2 a labelled container, with the control's name, label and frame): selectors match the child.
+	// A control keeps its identity over a child of another type (a Button over its own StaticText label).
+	var clearWrappers func(n *driver.RawNode)
+	clearWrappers = func(n *driver.RawNode) {
+		if len(n.Children) == 1 {
+			c := n.Children[0]
+			if (n.ResourceID != "" || n.AccessibilityLabel != "") &&
+				c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&
+				(!controlClass(n.Class) || n.Class == c.Class) {
+				n.ResourceID, n.AccessibilityLabel = "", ""
+			}
+		}
+		for _, c := range n.Children {
+			clearWrappers(c)
+		}
+	}
+	if root != nil {
+		clearWrappers(root)
 	}
 	if root == nil {
 		return nil, 0, errcode.New(errcode.InvalidInput, "source has no root element")
 	}
 	return root, nodes, nil
+}
+
+// controlClass reports whether an XCUIElementType is a control a selector means by itself (it keeps its identity over a
+// child of another type that repeats it).
+func controlClass(class string) bool {
+	switch strings.TrimPrefix(class, typeNS) {
+	case "Button", "Key", "Tab", "MenuItem", "Link", "TextField", "SecureTextField", "SearchField", "TextView",
+		"Switch", "Toggle", "CheckBox", "RadioButton", "Cell", "Slider", "Stepper", "SegmentedControl", "Picker", "PickerWheel":
+		return true
+	}
+	return false
 }
 
 func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, error) {

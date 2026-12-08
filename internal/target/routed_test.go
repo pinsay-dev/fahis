@@ -71,3 +71,16 @@ func TestRoutedEmptyNameRoutesTheOnlyTarget(t *testing.T) {
 		t.Fatalf("several targets: %+v %v", got, err)
 	}
 }
+
+func TestRoutedSendsTestingBotTargetsToCloud(t *testing.T) {
+	tbt := androidTarget()
+	tbt.TestingBot = &config.TestingBot{AppURL: "tb://x"}
+	c := cfg(map[string]config.Target{"cloud": tbt, "local": androidTarget()}, demoApp)
+	local, cloud := &markOpener{name: "local"}, &markOpener{name: "cloud"}
+	got, err := Routed{Local: local, Cloud: cloud}.Open(context.Background(), Options{Config: c, TargetName: "cloud"})
+	if err != nil || got.Serial != "cloud" || len(local.calls) != 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	_, err = Routed{Local: local}.Open(context.Background(), Options{Config: c, TargetName: "cloud"})
+	wantCode(t, err, errcode.UnavailableFeature)
+}

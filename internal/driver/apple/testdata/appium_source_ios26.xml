@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AppiumAUT>
+  <XCUIElementTypeApplication type="XCUIElementTypeApplication" name="DemoNativeIOS" label="DemoNativeIOS" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="" processId="15204" bundleId="dev.pinsay.fahis.demo.nativeios">
+    <XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+      <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+        <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+          <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+            <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+              <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+                <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+                  <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+                    <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+                      <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0" traits="">
+                        <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="تسجيل الدخول" name="title" label="تسجيل الدخول" enabled="true" visible="true" accessible="true" x="249" y="75" width="128" height="27" index="0" traits="Header, StaticText"/>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="lang_toggle" label="English" enabled="true" visible="true" accessible="true" x="298" y="109" width="79" height="35" index="1" traits="Button"/>
+                        <XCUIElementTypeTextField type="XCUIElementTypeTextField" value="اسم المستخدم" name="user" label="" enabled="true" visible="true" accessible="true" x="16" y="151" width="361" height="35" index="2" placeholderValue="اسم المستخدم" traits=""/>
+                        <XCUIElementTypeSecureTextField type="XCUIElementTypeSecureTextField" value="كلمة المرور" name="password" label="" enabled="true" visible="true" accessible="true" x="16" y="193" width="361" height="35" index="3" placeholderValue="كلمة المرور" traits=""/>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="login" label="دخول" enabled="true" visible="true" accessible="true" x="314" y="235" width="63" height="35" index="4" traits="Button"/>
+                        <XCUIElementTypeOther type="XCUIElementTypeOther" name="echo" enabled="true" visible="true" accessible="true" x="16" y="278" width="361" height="22" index="5" traits="">
+                          <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" enabled="true" visible="false" accessible="false" x="377" y="282" width="0" height="14" index="0" traits="StaticText"/>
+                        </XCUIElementTypeOther>
+                        <XCUIElementTypeOther type="XCUIElementTypeOther" name="error" enabled="true" visible="true" accessible="true" x="16" y="308" width="361" height="22" index="6" traits="">
+                          <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" enabled="true" visible="false" accessible="false" x="377" y="312" width="0" height="14" index="0" traits="StaticText"/>
+                        </XCUIElementTypeOther>
+                        <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="رقم الطلب: ORD-2026-42" name="mixed" label="رقم الطلب: ORD-2026-42" enabled="true" visible="true" accessible="true" x="185" y="338" width="192" height="21" index="7" traits="StaticText"/>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="delay_start" label="بدء التأخير" enabled="true" visible="true" accessible="true" x="283" y="366" width="94" height="35" index="8" traits="Button"/>
+                        <XCUIElementTypeOther type="XCUIElementTypeOther" name="delayed" enabled="true" visible="true" accessible="true" x="16" y="408" width="361" height="23" index="9" traits="">
+                          <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" enabled="true" visible="false" accessible="false" x="377" y="412" width="0" height="15" index="0" traits="StaticText"/>
+                        </XCUIElementTypeOther>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="open_list" label="فتح القائمة" enabled="true" visible="true" accessible="true" x="279" y="438" width="98" height="35" index="10" traits="Button"/>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="open_parity" label="Parity" enabled="true" visible="true" accessible="true" x="309" y="481" width="68" height="35" index="11" traits="Button"/>
+                        <XCUIElementTypeButton type="XCUIElementTypeButton" name="open_picker" label="Picker" enabled="true" visible="true" accessible="true" x="306" y="523" width="71" height="35" index="12" traits="Button"/>
+                      </XCUIElementTypeOther>
+                    </XCUIElementTypeOther>
+                  </XCUIElementTypeOther>
+                </XCUIElementTypeOther>
+                <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="false" accessible="false" x="0" y="0" width="393" height="852" index="1" traits="">
+                  <XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="false" accessible="false" x="0" y="0" width="393" height="852" index="0" traits=""/>
+                </XCUIElementTypeOther>
+              </XCUIElementTypeOther>
+            </XCUIElementTypeOther>
+          </XCUIElementTypeOther>
+        </XCUIElementTypeOther>
+      </XCUIElementTypeOther>
+    </XCUIElementTypeWindow>
+  </XCUIElementTypeApplication>
+</AppiumAUT>
