@@ -409,8 +409,8 @@
         },
         "arabic_rtl": {
           "value": "partial",
-          "text_en": "Test plans can run the app in another language or right-to-left",
-          "text_ar": "تشغّل خطط الاختبار التطبيق بلغة أخرى أو من اليمين إلى اليسار",
+          "text_en": "Test plans can run the app in another language",
+          "text_ar": "تشغّل خطط الاختبار التطبيق بلغة أخرى",
           "source": "https://developer.apple.com/documentation/xcode/organizing-tests-to-improve-feedback"
         },
         "license": {
