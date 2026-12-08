@@ -149,6 +149,24 @@ func TestCoverageNotesHaveNoDigits(t *testing.T) {
 	}
 }
 
+// Every cell that stays unknown says why, in both languages (no silent unknowns).
+func TestCoverageUnknownCellsSayWhy(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join(repoRoot(t), "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cov.Entries {
+		for id, c := range e.Cells {
+			if c.Value != "unknown" {
+				continue
+			}
+			if strings.TrimSpace(c.TextEN) == "" || strings.TrimSpace(c.TextAR) == "" {
+				t.Errorf("coverage.json: %s/%s is unknown without a note in both languages", e.ID, id)
+			}
+		}
+	}
+}
+
 func TestRenderedDigitsAreData(t *testing.T) {
 	pages := rendered(t)
 	fromData := dataStrings(t)

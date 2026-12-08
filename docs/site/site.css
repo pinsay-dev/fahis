@@ -72,6 +72,7 @@ tbody tr:last-child>*{border-block-end:0}
 .level{display:block;margin-block-start:.25rem;color:var(--muted);font-size:.78rem}
 .note{color:var(--muted);font-size:.85rem}
 .source{font-size:.8rem}
+.cov-legend{color:var(--muted);font-size:.85rem;max-inline-size:70ch;margin-block:.5rem 0}
 td[data-value]::before{font-weight:700;margin-inline-end:.3em}
 td[data-value=yes]::before{content:"✓";content:"✓"/"";color:var(--yes)}
 td[data-value=no]::before{content:"✕";content:"✕"/"";color:var(--no)}

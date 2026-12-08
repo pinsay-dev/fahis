@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-06",
+  "checked": "2026-12-08",
   "attributes": [
     {
       "id": "needs_source",
@@ -186,7 +186,8 @@
         },
         "smart_tv": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not mentioned in its documentation",
+          "text_ar": "لا يذكره توثيقها",
           "source": ""
         },
         "web": {
@@ -203,13 +204,15 @@
         },
         "ai_mcp": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not mentioned in its documentation",
+          "text_ar": "لا يذكره توثيقها",
           "source": ""
         },
         "arabic_rtl": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Exact text only in our measured round: diacritic and alef variants did not match",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف",
+          "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching"
         },
         "license": {
           "value": "Apache-2.0",
@@ -248,9 +251,10 @@
           "source": "https://docs.maestro.dev/get-started/supported-platform"
         },
         "smart_tv": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Android TV remote keys in its docs",
+          "text_ar": "مفاتيح تحكم Android TV في توثيقه",
+          "source": "https://docs.maestro.dev/reference/commands-available/presskey"
         },
         "web": {
           "value": "yes",
@@ -268,9 +272,10 @@
           "source": "https://docs.maestro.dev/get-started/maestro-mcp"
         },
         "arabic_rtl": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
+          "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching"
         },
         "license": {
           "value": "Apache-2.0",
@@ -328,14 +333,16 @@
           "source": "https://appium.io/docs/en/latest/intro/appium/"
         },
         "ai_mcp": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "yes",
+          "text_en": "AI agents through an MCP server from the Appium project",
+          "text_ar": "وكلاء الذكاء الاصطناعي عبر خادم MCP من مشروع Appium",
+          "source": "https://appium.io/docs/en/latest/ecosystem/tools/"
         },
         "arabic_rtl": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
+          "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md#arabic-text-matching"
         },
         "license": {
           "value": "Apache-2.0",
@@ -343,9 +350,11 @@
           "source": "https://github.com/appium/appium/blob/master/LICENSE"
         },
         "determinism": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "deterministic",
+          "value_ar": "حتمي",
+          "text_en": "Tests are client code sending WebDriver commands",
+          "text_ar": "الاختبارات شيفرة عميل ترسل أوامر WebDriver",
+          "source": "https://appium.io/docs/en/latest/intro/appium/"
         }
       }
     },
@@ -381,9 +390,10 @@
           "source": "https://developer.apple.com/documentation/xcuiautomation/xcuiremote"
         },
         "web": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Web views inside apps; not a browser test tool",
+          "text_ar": "WebView داخل التطبيقات؛ ليس أداة اختبار متصفحات",
+          "source": "https://developer.apple.com/documentation/xcuiautomation/xcuielement/elementtype/webview"
         },
         "format": {
           "value": "Swift / Objective-C code",
@@ -393,18 +403,21 @@
         },
         "ai_mcp": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Xcode's agent tools do not mention UI tests",
+          "text_ar": "لا تذكر أدوات الوكلاء في Xcode اختبارات الواجهة",
           "source": ""
         },
         "arabic_rtl": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "partial",
+          "text_en": "Test plans can run the app in another language or right-to-left",
+          "text_ar": "تشغّل خطط الاختبار التطبيق بلغة أخرى أو من اليمين إلى اليسار",
+          "source": "https://developer.apple.com/documentation/xcode/organizing-tests-to-improve-feedback"
         },
         "license": {
-          "value": "unknown",
+          "value": "Proprietary (Xcode license)",
+          "value_ar": "مغلق المصدر (رخصة Xcode)",
           "text_en": "",
-          "source": ""
+          "source": "https://www.apple.com/legal/sla/docs/xcode.pdf"
         },
         "determinism": {
           "value": "deterministic",
@@ -422,9 +435,10 @@
       "maker": "Katalon, Inc.",
       "cells": {
         "needs_source": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "no",
+          "text_en": "Tests the built app file",
+          "text_ar": "يختبر ملف التطبيق المبني",
+          "source": "https://docs.katalon.com/katalon-studio/get-started/quick-start-guide-for-mobile-testing"
         },
         "android": {
           "value": "yes",
@@ -438,7 +452,8 @@
         },
         "smart_tv": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not mentioned in its documentation",
+          "text_ar": "لا يذكره توثيقها",
           "source": ""
         },
         "web": {
@@ -453,13 +468,14 @@
           "source": "https://katalon.com/katalon-studio"
         },
         "ai_mcp": {
-          "value": "unknown",
+          "value": "yes",
           "text_en": "",
-          "source": ""
+          "source": "https://docs.katalon.com/katalon-studio/studioassist/mcp-servers/host-katalon-studio-mcp-server"
         },
         "arabic_rtl": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not in its documentation; not measured",
+          "text_ar": "ليس في توثيقها؛ ولم يُقَس",
           "source": ""
         },
         "license": {
@@ -469,9 +485,11 @@
           "source": "https://katalon.com/terms"
         },
         "determinism": {
-          "value": "unknown",
-          "text_en": "",
-          "source": ""
+          "value": "both",
+          "value_ar": "كلاهما",
+          "text_en": "LLM keywords call an AI service while a test runs",
+          "text_ar": "كلمات LLM المفتاحية تستدعي خدمة ذكاء اصطناعي أثناء تشغيل الاختبار",
+          "source": "https://docs.katalon.com/katalon-studio/keywords/using-keywords-in-katalon-studio/ai-testing/use-ai-in-test-scripts-with-llm-keywords"
         }
       }
     },
@@ -484,7 +502,8 @@
       "cells": {
         "needs_source": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not stated in its documentation",
+          "text_ar": "لا ينص عليه توثيقها",
           "source": ""
         },
         "android": {
@@ -521,7 +540,8 @@
         },
         "arabic_rtl": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "Not in its documentation; not measured",
+          "text_ar": "ليس في توثيقها؛ ولم يُقَس",
           "source": ""
         },
         "license": {
@@ -547,17 +567,20 @@
       "cells": {
         "needs_source": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "android": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "ios": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "smart_tv": {
@@ -568,32 +591,38 @@
         },
         "web": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "format": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "ai_mcp": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "arabic_rtl": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "license": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         },
         "determinism": {
           "value": "unknown",
-          "text_en": "",
+          "text_en": "This row groups several makers' emulators and tools; they differ here",
+          "text_ar": "يجمع هذا الصف محاكيات وأدوات عدة صانعين؛ وتختلف هنا",
           "source": ""
         }
       }
