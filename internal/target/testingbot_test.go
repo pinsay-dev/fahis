@@ -1,9 +1,15 @@
 package target
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +18,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/testingbot"
 	"github.com/pinsay-dev/fahis/internal/testingbot/tbtest"
 )
 
@@ -314,5 +321,171 @@ func TestTestingBotDroppedSessionStillGetsItsVerdict(t *testing.T) {
 	}
 	if count(srv)("DELETE", "/wd/hub/session/tbtest-session-1") != 0 {
 		t.Fatal("deleted the ended session")
+	}
+}
+
+const iosApp = "dev.pinsay.fahis.demo.nativeios"
+
+// iosHub scripts the XCUITest answers the Apple driver needs on srv: a 100x200 screen, the front app's bundle id
+// (frontApp, may change between calls) and the recorded Appium source.
+func iosHub(t *testing.T, srv *tbtest.Server, frontApp *string) {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 100, 200))); err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join("..", "driver", "apple", "testdata", "appium_source_ios26.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	quoted := func(b []byte) string { j, _ := json.Marshal(string(b)); return `{"value":` + string(j) + `}` }
+	srv.Hub["GET /screenshot"] = func([]byte) (int, string) { return 200, quoted([]byte(base64.StdEncoding.EncodeToString(buf.Bytes()))) }
+	srv.Hub["GET /window/rect"] = func([]byte) (int, string) { return 200, `{"value":{"x":0,"y":0,"width":100,"height":200}}` }
+	srv.Hub["GET /source"] = func([]byte) (int, string) { return 200, quoted(src) }
+	srv.Hub["POST /execute/sync"] = func(body []byte) (int, string) {
+		if strings.Contains(string(body), "mobile: activeAppInfo") {
+			return 200, `{"value":{"bundleId":"` + *frontApp + `"}}`
+		}
+		if strings.Contains(string(body), "mobile: queryAppState") {
+			return 200, `{"value":1}`
+		}
+		return 200, `{"value":null}`
+	}
+	srv.CreateCaps = `{"platformName":"iOS","deviceName":"iPhone 17 Pro","platformVersion":"26.5","udid":"00008150-001234567890401C"}`
+	srv.Devices = append(srv.Devices, testingbot.Device{ID: 77, Name: "iPhone 17 Pro", ModelNumber: "A3101", PlatformName: "iOS", Version: "26.5", Available: true})
+}
+
+func tbIOSConfig(srv *tbtest.Server) config.Config {
+	c := tbConfig(srv, func(tb *config.TestingBot) { tb.Device = "iPhone 17 Pro"; tb.Locale = "ar-SA" })
+	t := c.Targets["cloud"]
+	t.Platform, t.App = "ios", iosApp
+	c.Targets["cloud"] = t
+	c.AllowedApps = []string{iosApp}
+	return c
+}
+
+func TestTestingBotIOS(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := iosApp
+	iosHub(t, srv, &front)
+	got, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci := got.Cloud
+	if ci == nil || ci.OSVersion != "iOS 26.5" || ci.DeviceName != "iPhone 17 Pro" || ci.Model != "iPhone 17 Pro" || ci.Serial != "00008150-001234567890401C" {
+		t.Fatalf("cloud: %+v", ci)
+	}
+	if got.Platform != driver.IOS || got.ClearData == nil || got.SetLocale != nil {
+		t.Fatalf("platform %s, clear data %v, set locale %v", got.Platform, got.ClearData != nil, got.SetLocale != nil)
+	}
+	var create string
+	for _, r := range srv.Requests {
+		if r.Method == "POST" && r.Path == "/wd/hub/session" {
+			create = string(r.Body)
+		}
+		if r.Path == "/wd/hub/session/tbtest-session-1/appium/device/current_package" || strings.Contains(string(r.Body), "mobile: shell") || strings.Contains(string(r.Body), "mobile: deviceInfo") {
+			t.Errorf("android request on an ios session: %s %s", r.Method, r.Path)
+		}
+	}
+	for _, want := range []string{`"platformName":"iOS"`, `"appium:automationName":"XCUITest"`} {
+		if !strings.Contains(create, want) {
+			t.Errorf("create body lacks %s: %s", want, create)
+		}
+	}
+	if strings.Contains(create, "appium:language") || strings.Contains(create, "appium:locale") {
+		t.Errorf("ios caps carry a language: %s", create)
+	}
+	snap, err := got.Session.Observe(context.Background())
+	if err != nil || snap == nil {
+		t.Fatalf("observe: %v", err)
+	}
+	if n := count(srv)("GET", "/wd/hub/session/tbtest-session-1/source"); n != 1 {
+		t.Errorf("GET source calls = %d", n)
+	}
+	if err := got.Launch(context.Background()); err != nil {
+		t.Fatalf("launch: %v", err)
+	}
+	var launched bool
+	for _, r := range srv.Requests {
+		if strings.Contains(string(r.Body), "mobile: launchApp") && strings.Contains(string(r.Body), "-AppleLanguages") {
+			launched = true
+		}
+	}
+	if !launched {
+		t.Error("launch did not carry the locale arguments")
+	}
+	if err := got.ClearData(context.Background()); err != nil {
+		t.Fatalf("clear data: %v", err)
+	}
+	var scripts []string
+	for _, r := range srv.Requests {
+		b := string(r.Body)
+		switch {
+		case strings.Contains(b, "mobile: removeApp"):
+			scripts = append(scripts, "removeApp")
+			if !strings.Contains(b, iosApp) {
+				t.Errorf("removeApp body: %s", b)
+			}
+		case strings.Contains(b, "mobile: installApp"):
+			scripts = append(scripts, "installApp")
+			if !strings.Contains(b, `"app":"tb://app"`) {
+				t.Errorf("installApp body: %s", b)
+			}
+		}
+	}
+	if strings.Join(scripts, ",") != "removeApp,installApp" {
+		t.Errorf("clear data scripts: %v", scripts)
+	}
+	if err := got.Session.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Errorf("DELETE session calls = %d", n)
+	}
+}
+
+func TestTestingBotIOSBundleMismatch(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := "com.example.other"
+	iosHub(t, srv, &front)
+	_, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", ""))
+	if errcode.CodeOf(err) != errcode.PolicyDenied || !strings.Contains(err.Error(), "targets.cloud.testingbot.appFile runs bundle com.example.other, not the target app "+iosApp) {
+		t.Fatalf("error: %v", err)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Errorf("DELETE session calls = %d", n)
+	}
+	if len(srv.Updates) != 1 || srv.Updates[0].Get("test[success]") != "0" || srv.Updates[0].Get("test[status_message]") != "app bundle mismatch" {
+		t.Errorf("verdict: %v", srv.Updates)
+	}
+}
+
+func TestTestingBotIOSBusyDevice(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := iosApp
+	iosHub(t, srv, &front)
+	srv.CreateBody = `{"message":"TestingBot was unable to fulfill your request, most likely the device is currently in use"}`
+	_, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", ""))
+	if errcode.CodeOf(err) != errcode.ResourceLimit || !strings.Contains(err.Error(), "no TestingBot device was allocated within") {
+		t.Fatalf("error: %v", err)
+	}
+}
+
+func TestTestingBotIOSNoSecretInErrors(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := iosApp
+	iosHub(t, srv, &front)
+	srv.Hub["GET /source"] = func([]byte) (int, string) {
+		return 500, `{"value":{"error":"unknown error","message":"boom ` + srv.Secret + ` ` + base64.StdEncoding.EncodeToString([]byte(srv.Key+":"+srv.Secret)) + `"}}`
+	}
+	got, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = got.Session.Observe(context.Background())
+	basic := base64.StdEncoding.EncodeToString([]byte(srv.Key + ":" + srv.Secret))
+	if err == nil || strings.Contains(err.Error(), srv.Secret) || strings.Contains(err.Error(), basic) {
+		t.Fatalf("error: %v", err)
 	}
 }

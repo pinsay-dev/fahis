@@ -73,13 +73,14 @@ func (a *app) newDoctorCmd() *cobra.Command {
 			}
 			var tbEnv *doctor.TestingBotEnv
 			if testingBot || hasTestingBotTarget(a.loaded.Config) {
-				tbEnv = &doctor.TestingBotEnv{Targets: map[string]config.TestingBot{}}
+				tbEnv = &doctor.TestingBotEnv{Targets: map[string]config.TestingBot{}, Platforms: map[string]string{}}
 				for _, n := range sortedTargetNames(a.loaded.Config) {
 					if tb := a.loaded.Config.Targets[n].TestingBot; tb != nil {
 						if len(tbEnv.Targets) == 0 {
 							tbEnv.APIURL = tb.APIURL
 						}
 						tbEnv.Targets[n] = *tb
+						tbEnv.Platforms[n] = a.loaded.Config.Targets[n].Platform
 					}
 				}
 			}

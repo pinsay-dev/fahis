@@ -17,6 +17,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/driver/apple"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/session"
@@ -37,8 +38,10 @@ var _ Opener = (*TestingBot)(nil)
 
 // tbSession is one TestingBot device session, shared by the Opens of a pool.
 type tbSession struct {
-	hub     *android.UIA2
+	hub     *android.UIA2 // session create/delete on both platforms; the Android driver's client
 	shell   *testingbot.Shell
+	ios     *apple.Client // ios targets: the Apple driver's remote client; nil on android
+	appURL  string
 	info    CloudInfo
 	created time.Time
 	api     *testingbot.API
@@ -169,7 +172,7 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 			}
 			continue
 		}
-		if _, err := s.hub.CurrentPackage(ctx); err != nil && errcode.CodeOf(err) == errcode.SessionNotFound {
+		if err := s.probe(ctx); err != nil && errcode.CodeOf(err) == errcode.SessionNotFound {
 			p.drop(name, s)
 			if s.api != nil {
 				if err := s.api.UpdateTest(ctx, s.info.SessionID, s.verdict()); err != nil {
@@ -180,6 +183,16 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 		}
 		return s, nil
 	}
+}
+
+// probe asks the device something cheap, to learn whether the hub still knows the session.
+func (s *tbSession) probe(ctx context.Context) error {
+	if s.ios != nil {
+		_, err := s.ios.ActiveBundleID(ctx)
+		return err
+	}
+	_, err := s.hub.CurrentPackage(ctx)
+	return err
 }
 
 func (p *TestingBotPool) drop(name string, s *tbSession) {
@@ -316,6 +329,7 @@ func (x *TestingBot) Open(ctx context.Context, o Options) (*Opened, error) {
 // wrap builds this Open's lease, driver and session on tbs.
 func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *tbSession, pooled bool, policy redact.Policy) (*Opened, error) {
 	hub, shell, info := tbs.hub, tbs.shell, tbs.info
+	ios := tbs.ios != nil
 
 	release := func(ctx context.Context) error {
 		if pooled {
@@ -336,16 +350,35 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		freeOnFail()
 		return nil, err
 	}
-	drv := android.New(android.Config{
-		ADB:          android.NewADB("testingbot", shell),
-		Serial:       info.Serial,
-		Platform:     driver.Android,
-		UIA2:         hub,
-		StopUIA2:     release,
-		Focus:        testingbot.Focus(hub),
-		CapOverrides: testingbot.CapOverrides(),
-		AppID:        driver.AppID(t.App),
-	})
+	var drv driver.Driver
+	var launch func(context.Context) error
+	var remoteApps *apple.RemoteApps
+	platform := driver.Android
+	if ios {
+		platform = driver.IOS
+		apps := &apple.RemoteApps{C: tbs.ios, AppURL: tbs.appURL, Locale: tbs.tb.Locale}
+		remoteApps = apps
+		ad, err := apple.New(ctx, tbs.ios, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps, Remote: true})
+		if err != nil {
+			_ = lease.Release()
+			freeOnFail()
+			return nil, err
+		}
+		drv = tbAppleDriver{Driver: ad, release: release}
+		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
+	} else {
+		drv = android.New(android.Config{
+			ADB:          android.NewADB("testingbot", shell),
+			Serial:       info.Serial,
+			Platform:     driver.Android,
+			UIA2:         hub,
+			StopUIA2:     release,
+			Focus:        testingbot.Focus(hub),
+			CapOverrides: testingbot.CapOverrides(),
+			AppID:        driver.AppID(t.App),
+		})
+		launch = func(ctx context.Context) error { return launchTB(ctx, hub, t.App) }
+	}
 	sess, err := session.Open(o.SessionID, lease, drv, policy, session.DefaultIdleTimeout)
 	if err != nil {
 		_ = lease.Release()
@@ -359,7 +392,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		return nil, err
 	}
 	if o.Launch {
-		if err := launchTB(ctx, hub, t.App); err != nil {
+		if err := launch(ctx); err != nil {
 			return fail(err)
 		}
 	}
@@ -368,23 +401,39 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		return fail(err)
 	}
 	cloud := info
-	return &Opened{
+	opened := &Opened{
 		Session:      sess,
 		Stepper:      sess,
 		Capabilities: caps,
-		Platform:     driver.Android,
+		Platform:     platform,
 		AppID:        driver.AppID(t.App),
 		Serial:       info.Serial,
 		Warnings:     slices.Clone(tbs.warnings),
-		ClearData: func(ctx context.Context) error {
+		Launch:       func(ctx context.Context) error { return scrubErr(launch(ctx), policy) },
+		Cloud:        &cloud,
+		Report:       func(ctx context.Context, oc CloudOutcome) { tbs.record(oc) },
+	}
+	if ios {
+		opened.ClearData = func(ctx context.Context) error {
+			return scrubErr(remoteApps.Reset(ctx, driver.AppID(t.App)), policy)
+		}
+	} else {
+		opened.ClearData = func(ctx context.Context) error {
 			_, _, err := shell.Run(ctx, "testingbot", []string{"-s", info.Serial, "shell", "pm clear " + t.App}, nil)
 			return scrubErr(err, policy)
-		},
-		Launch: func(ctx context.Context) error { return scrubErr(launchTB(ctx, hub, t.App), policy) },
-		Cloud:  &cloud,
-		Report: func(ctx context.Context, oc CloudOutcome) { tbs.record(oc) },
-	}, nil
+		}
+	}
+	return opened, nil
 }
+
+// tbAppleDriver closes a TestingBot iPhone session: the hub session is deleted by the lease's release (the Apple
+// client cannot delete a remote session itself).
+type tbAppleDriver struct {
+	*apple.Driver
+	release func(context.Context) error
+}
+
+func (d tbAppleDriver) Close(ctx context.Context) error { return d.release(ctx) }
 
 // create allocates a new TestingBot device session.
 func (x *TestingBot) create(ctx context.Context, o Options, name string, t config.Target, creds testingbot.Credentials, api *testingbot.API, hubURL string, policy redact.Policy, getenv func(string) string) (*tbSession, error) {
@@ -408,7 +457,8 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		return nil, errcode.New(errcode.PrerequisiteMissing, "the TestingBot account has no minutes left")
 	}
 
-	sel, err := testingbot.Resolve(ctx, api, "android", tb)
+	platform := t.Platform
+	sel, err := testingbot.Resolve(ctx, api, platform, tb)
 	if err != nil {
 		return nil, err
 	}
@@ -448,12 +498,15 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 	hub := &android.UIA2{BaseURL: hubURL, Remote: &android.RemoteHub{Authorization: creds.Authorization()}, Transport: transportOf(x.HTTP)}
 	allocCtx, cancel := context.WithTimeout(ctx, alloc)
 	defer cancel()
-	err = hub.CreateSession(allocCtx, testingbot.Caps(testingbot.CapsInput{Platform: "android", TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build}))
+	err = hub.CreateSession(allocCtx, testingbot.Caps(testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build}))
 	if err != nil {
-		if errors.Is(allocCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		if (errors.Is(allocCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil) || testingbot.IsDeviceBusy(err) {
 			return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", int(alloc.Seconds()), user.MaxConcurrentMobile))
 		}
 		return nil, err
+	}
+	if platform == "ios" {
+		return x.createIOS(ctx, name, t, hub, api, hubURL, creds, sel, appURL, sname, build, now(), policy, tb, warnings)
 	}
 
 	var sc struct {
@@ -494,6 +547,56 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		warnings: warnings,
 		outcomes: map[string]CloudOutcome{},
 	}, nil
+}
+
+// createIOS finishes a session on a TestingBot iPhone: the Apple driver's remote client, the device facts from the
+// session's capabilities, and the check that the app the hub installed is the target's app.
+func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target, hub *android.UIA2, api *testingbot.API, hubURL string, creds testingbot.Credentials, sel testingbot.Selection, appURL, sname, build string, created time.Time, policy redact.Policy, tb config.TestingBot, warnings []string) (*tbSession, error) {
+	var sc struct {
+		DeviceName      string `json:"deviceName"`
+		PlatformVersion string `json:"platformVersion"`
+		UDID            string `json:"udid"`
+	}
+	_ = json.Unmarshal(hub.SessionCapabilities, &sc)
+	serial := sc.UDID
+	if serial == "" {
+		serial = "testingbot"
+	}
+	ts := &tbSession{hub: hub, api: api, build: build, name: sname, policy: policy, tb: tb}
+	client, err := apple.NewRemoteClient(hubURL, apple.RemoteHub{Authorization: creds.Authorization()}, hub.SessionID, x.HTTP)
+	if err != nil {
+		_ = ts.finish(ctx)
+		return nil, err
+	}
+	ts.ios = client
+	front, err := client.ActiveBundleID(ctx)
+	if err != nil {
+		_ = ts.finish(ctx)
+		return nil, err
+	}
+	if front != t.App {
+		ok := false
+		u := testingbot.TestUpdate{Name: sname, Build: build, Groups: []string{"fahis"}, Success: &ok, StatusMessage: "app bundle mismatch"}
+		_ = api.UpdateTest(ctx, hub.SessionID, u)
+		_ = hub.DeleteSession(ctx)
+		return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("targets.%s.testingbot.appFile runs bundle %s, not the target app %s", name, front, t.App))
+	}
+	dash := ""
+	if id, err := api.TestID(ctx, hub.SessionID); err == nil {
+		dash = testingbot.DashboardBase + strconv.Itoa(id)
+	} else {
+		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", err))
+	}
+	warnings = append(warnings, testingbot.PrivacyWarnings(tb)...)
+	ts.info = CloudInfo{
+		Provider: "testingbot", SessionID: hub.SessionID, DeviceName: sc.DeviceName,
+		OSVersion: "iOS " + sc.PlatformVersion, Model: sel.Device.Name, Serial: serial, DashboardURL: dash,
+	}
+	ts.appURL = appURL
+	ts.created = created
+	ts.warnings = warnings
+	ts.outcomes = map[string]CloudOutcome{}
+	return ts, nil
 }
 
 // runID is <run> of a runner session id sess_<run>_<n>; any other id is returned as is.

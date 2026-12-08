@@ -7,6 +7,7 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/i18n"
+	"github.com/pinsay-dev/fahis/internal/testingbot"
 	"github.com/pinsay-dev/fahis/internal/testingbot/tbtest"
 )
 
@@ -117,5 +118,29 @@ func TestTestingBotNilEnvListsNothing(t *testing.T) {
 		if strings.HasPrefix(r.ID, "testingbot.") {
 			t.Errorf("unexpected %s", r.ID)
 		}
+	}
+}
+
+func TestTestingBotDevicesUseTheTargetsPlatform(t *testing.T) {
+	srv := tbtest.New(t)
+	srv.Devices = append(srv.Devices, testingbot.Device{ID: 77, Name: "iPhone 17 Pro", ModelNumber: "A3101", PlatformName: "iOS", Version: "26.5", Available: true})
+	getenv := func(k string) string {
+		return map[string]string{"TESTINGBOT_KEY": srv.Key, "TESTINGBOT_SECRET": srv.Secret}[k]
+	}
+	run := func(device string) Result {
+		for _, r := range checkTestingBot(context.Background(), Env{Lang: i18n.EN, Getenv: getenv, TestingBot: &TestingBotEnv{
+			APIURL: srv.APIURL(), Targets: map[string]config.TestingBot{"phone": {Device: device}}, Platforms: map[string]string{"phone": "ios"}}}) {
+			if r.ID == "testingbot.devices" {
+				return r
+			}
+		}
+		t.Fatal("no devices check")
+		return Result{}
+	}
+	if r := run("iPhone 17 Pro"); r.Status != Pass || r.Evidence != "phone: 1 match(es), e.g. iPhone 17 Pro 26.5" {
+		t.Errorf("%+v", r)
+	}
+	if r := run("Galaxy S23"); r.Status != Fail || !strings.Contains(r.Summary, "no TestingBot ios device matches") {
+		t.Errorf("%+v", r)
 	}
 }

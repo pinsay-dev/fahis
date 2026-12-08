@@ -70,7 +70,7 @@ func plistBundleID(data []byte) (string, error) {
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return "", fmt.Errorf("Info.plist has no CFBundleIdentifier")
+			return "", errors.New("no CFBundleIdentifier in Info.plist")
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -102,7 +102,7 @@ func plistBundleID(data []byte) (string, error) {
 		case xml.EndElement:
 			depth--
 			if t.Name.Local == "dict" && depth == 1 {
-				return "", fmt.Errorf("Info.plist has no CFBundleIdentifier")
+				return "", errors.New("no CFBundleIdentifier in Info.plist")
 			}
 		}
 	}

@@ -41,6 +41,9 @@ type Server struct {
 	CreateStatus int           // 0 -> 200
 	CreateDelay  time.Duration // delays POST /wd/hub/session (allocation queue)
 	SessionID    string        // "" -> "tbtest-session-1"
+	CreateCaps   string        // value.capabilities of the create response (JSON object); "" -> an Android device's
+	CreateBody   string        // the whole create response body, when set (e.g. an error); overrides CreateCaps
+	CreateCode   int           // status for CreateBody; 0 -> 400
 }
 
 // New starts the server and registers Close in t.Cleanup.
@@ -115,11 +118,22 @@ func (s *Server) serveHub(w http.ResponseWriter, r *http.Request, body []byte) {
 		if sid == "" {
 			sid = "tbtest-session-1"
 		}
+		if cb, code := s.CreateBody, s.CreateCode; cb != "" {
+			if code == 0 {
+				code = 400
+			}
+			writeJSON(w, code, cb)
+			return
+		}
 		if status != 0 && status != 200 {
 			writeJSON(w, status, `{"value":{"error":"session not created","message":"tbtest: create failed"}}`)
 			return
 		}
-		writeJSON(w, 200, fmt.Sprintf(`{"value":{"sessionId":%q,"capabilities":{"platformName":"Android","deviceName":"RFCTC0W0B6L","platformVersion":"13"}},"state":"success","hCode":1}`, sid))
+		caps := `{"platformName":"Android","deviceName":"RFCTC0W0B6L","platformVersion":"13"}`
+		if s.CreateCaps != "" {
+			caps = s.CreateCaps
+		}
+		writeJSON(w, 200, fmt.Sprintf(`{"value":{"sessionId":%q,"capabilities":%s},"state":"success","hCode":1}`, sid, caps))
 		return
 	}
 	suffix, ok := strings.CutPrefix(rest, "/session/")
