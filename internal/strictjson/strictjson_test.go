@@ -209,3 +209,39 @@ func TestAllowUnknownFields(t *testing.T) {
 		}
 	}
 }
+
+type refusing struct{}
+
+func (*refusing) UnmarshalJSON([]byte) error {
+	return errcode.New(errcode.InvalidInput, "refusing.field: a dedicated message")
+}
+
+type plainRefusing struct{}
+
+func (*plainRefusing) UnmarshalJSON([]byte) error { return errTest }
+
+var errTest = &testErr{}
+
+type testErr struct{}
+
+func (*testErr) Error() string { return "plain error" }
+
+func TestUnmarshalerCodedErrorKeepsItsMessage(t *testing.T) {
+	var v struct {
+		R refusing `json:"r"`
+	}
+	err := Decode([]byte(`{"r":{"k":"v"}}`), &v, Options{})
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.InvalidInput || e.Message != "refusing.field: a dedicated message" {
+		t.Fatalf("err = %v, want the unmarshaler's own INVALID_INPUT message", err)
+	}
+
+	var p struct {
+		R plainRefusing `json:"r"`
+	}
+	err = Decode([]byte(`{"r":{}}`), &p, Options{})
+	e, ok = errcode.As(err)
+	if !ok || e.Code != errcode.InvalidInput || e.Message != "JSON does not match the schema" {
+		t.Fatalf("err = %v, want the generic schema message for an uncoded error", err)
+	}
+}

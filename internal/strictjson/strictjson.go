@@ -58,6 +58,12 @@ func Decode(data []byte, v any, opts Options) error {
 		dec.DisallowUnknownFields()
 	}
 	if err := dec.Decode(v); err != nil {
+		// A custom UnmarshalJSON that refused the input with its own coded error (for example a credential
+		// member in a TestingBot target) already says what is wrong: keep its message instead of hiding it
+		// behind the generic one.
+		if e, ok := errcode.As(err); ok {
+			return e
+		}
 		return invalid("JSON does not match the schema", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
