@@ -1,0 +1,14 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  Window #0 Window{b291e20 u0 InputMethod}:
+    mDisplayId=0 mSession=Session{c14d33 20834:u0a10210} mClient=android.os.BinderProxy@777e923
+    mOwnerUid=10210 showForAllUsers=false package=com.google.android.inputmethod.latin appop=NONE
+    mIsImWindow=true mIsWallpaper=false mIsFloatingLayer=true
+    mViewVisibility=0x0 mHaveFrame=true mObscured=false
+    mGivenContentInsets=[0,1364][0,0] mGivenVisibleInsets=[0,1364][0,0]
+    mTouchableInsets=3 mGivenInsetsPending=false
+    touchable region=SkRegion((0,1496,1080,2400))
+    mHasSurface=true isReadyForDisplay()=true mWindowRemovalAllowed=false
+    Frames: parent=[0,132][1080,2400] display=[0,132][1080,2400] frame=[0,132][1080,2400] last=[0,132][1080,2400] insetsChanged=false
+    isOnScreen=true
+    isVisible=true
+  4 visible windows: [3056df1 Taskbar, frame=[Rect(0, 2274 - 1080, 2400)], touchableRegion=SkRegion((0,2274,1080,2400))]

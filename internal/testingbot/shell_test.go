@@ -71,6 +71,7 @@ func TestShellTable(t *testing.T) {
 	}{
 		{"dumpsys window windows", "", `{"script":"mobile: shell","args":[{"args":["window","windows"],"command":"dumpsys"}]}`},
 		{"dumpsys window displays", "", `{"script":"mobile: shell","args":[{"args":["window","displays"],"command":"dumpsys"}]}`},
+		{"dumpsys window InputMethod", "", `{"script":"mobile: shell","args":[{"args":["window","InputMethod"],"command":"dumpsys"}]}`},
 		{"getprop persist.sys.locale", "ar-SA\n", `{"script":"mobile: deviceInfo","args":[{}]}`},
 		{"getprop ro.product.locale", "ar-SA\n", `{"script":"mobile: deviceInfo","args":[{}]}`},
 		{"getprop ro.build.version.sdk", "33\n", `{"script":"mobile: deviceInfo","args":[{}]}`},
