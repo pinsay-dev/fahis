@@ -38,6 +38,7 @@ type Options struct {
 	SDKRoot    string // as cli.discoverAndroidSDKRoot found it
 	Lock       buildinfo.Lock
 	IMEAPK     string // path of the Unicode IME APK; "" -> Home/cache/ime/fahis-ime.apk; missing file -> no IME
+	TestName   string // test path for cloud session names; "" for MCP
 }
 
 // Opened is a ready session and what the caller needs to describe it.
@@ -59,6 +60,21 @@ type Opened struct {
 	Launch func(ctx context.Context) error
 	// Video records the screen for one attempt (privacy.video); nil when the target cannot record.
 	Video driver.VideoRecorder
+
+	// Cloud describes the cloud device session (TestingBot); nil for local and worker targets.
+	Cloud *CloudInfo
+	// Report records an attempt's outcome for the cloud provider's verdict; nil when the target has none.
+	Report func(ctx context.Context, o CloudOutcome)
+}
+
+// CloudInfo describes a cloud device session.
+type CloudInfo struct{ Provider, SessionID, DeviceName, OSVersion, Model, Serial, DashboardURL string }
+
+// CloudOutcome is one test attempt's result, sent to the cloud provider as a verdict.
+type CloudOutcome struct {
+	TestName string
+	Passed   bool
+	Message  string
 }
 
 // Android is the production Opener for android and android-tv targets.

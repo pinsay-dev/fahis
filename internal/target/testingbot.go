@@ -1,0 +1,565 @@
+package target
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/android"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/testingbot"
+)
+
+// TestingBot opens sessions on TestingBot's device cloud (PLAN D7). Pool nil = one cloud session per Open (MCP).
+type TestingBot struct {
+	Pool   *TestingBotPool
+	Getenv func(string) string // nil -> os.Getenv
+	HTTP   *http.Client        // nil -> package defaults (tests inject)
+	Now    func() time.Time    // nil -> time.Now
+
+	allocOverride time.Duration // tests only: replaces the configured allocation timeout
+}
+
+var _ Opener = (*TestingBot)(nil)
+
+// tbSession is one TestingBot device session, shared by the Opens of a pool.
+type tbSession struct {
+	hub     *android.UIA2
+	shell   *testingbot.Shell
+	info    CloudInfo
+	created time.Time
+	api     *testingbot.API
+	build   string
+	name    string
+	policy  redact.Policy
+	tb      config.TestingBot
+
+	warnings []string
+
+	mu       sync.Mutex
+	busy     bool
+	outcomes map[string]CloudOutcome
+}
+
+func (s *tbSession) record(o CloudOutcome) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.outcomes == nil {
+		s.outcomes = map[string]CloudOutcome{}
+	}
+	s.outcomes[o.TestName] = o
+}
+
+// TestingBotPool keeps one TestingBot session per target across the tests of one fahis run (PLAN D7).
+type TestingBotPool struct {
+	mu       sync.Mutex
+	sessions map[string]*tbSession // by target name
+	apps     *testingbot.Apps      // created lazily with the first API
+	user     *testingbot.User      // preflight result, once
+	Warn     func(msg string)      // nil -> discard; the CLI prints to stderr
+}
+
+// NewTestingBotPool returns an empty pool; warn receives non-fatal problems (nil discards them).
+func NewTestingBotPool(warn func(string)) *TestingBotPool {
+	return &TestingBotPool{sessions: map[string]*tbSession{}, Warn: warn}
+}
+
+func (p *TestingBotPool) warn(msg string) {
+	if p.Warn != nil {
+		p.Warn(msg)
+	}
+}
+
+// Shutdown sends each pooled session's verdict and deletes it. Errors are passed to Warn; it never fails the run.
+func (p *TestingBotPool) Shutdown(ctx context.Context) {
+	p.mu.Lock()
+	all := make([]*tbSession, 0, len(p.sessions))
+	names := make([]string, 0, len(p.sessions))
+	for n := range p.sessions {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if s := p.sessions[n]; s.hub != nil {
+			all = append(all, s)
+		}
+	}
+	p.sessions = map[string]*tbSession{}
+	p.mu.Unlock()
+	for _, s := range all {
+		if err := s.finish(ctx); err != nil {
+			p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
+		}
+	}
+}
+
+func (p *TestingBotPool) preflight(ctx context.Context, api *testingbot.API) (testingbot.User, error) {
+	p.mu.Lock()
+	if p.user != nil {
+		u := *p.user
+		p.mu.Unlock()
+		return u, nil
+	}
+	p.mu.Unlock()
+	u, err := api.User(ctx)
+	if err != nil {
+		return u, err
+	}
+	p.mu.Lock()
+	p.user = &u
+	p.mu.Unlock()
+	return u, nil
+}
+
+func (p *TestingBotPool) appsFor(api *testingbot.API) *testingbot.Apps {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.apps == nil {
+		p.apps = &testingbot.Apps{API: api}
+	}
+	return p.apps
+}
+
+// acquire returns the target's idle session (marked busy), or creates one. A session too old to fit another test is
+// retired first; one the hub no longer knows is dropped.
+func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.TestingBot, create func() (*tbSession, error), testTimeout time.Duration) (*tbSession, error) {
+	for {
+		p.mu.Lock()
+		s := p.sessions[name]
+		if s == nil {
+			placeholder := &tbSession{busy: true}
+			p.sessions[name] = placeholder
+			p.mu.Unlock()
+			ns, err := create()
+			p.mu.Lock()
+			if err != nil {
+				delete(p.sessions, name)
+				p.mu.Unlock()
+				return nil, err
+			}
+			ns.busy = true
+			p.sessions[name] = ns
+			p.mu.Unlock()
+			return ns, nil
+		}
+		if s.busy {
+			p.mu.Unlock()
+			return nil, errcode.New(errcode.SessionBusy, fmt.Sprintf("TestingBot session for target %s is in use", name))
+		}
+		s.busy = true
+		p.mu.Unlock()
+
+		if time.Since(s.created)+testTimeout > tb.MaxDuration()-time.Minute {
+			p.drop(name, s)
+			if err := s.finish(ctx); err != nil {
+				p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
+			}
+			continue
+		}
+		if _, err := s.hub.CurrentPackage(ctx); err != nil && errcode.CodeOf(err) == errcode.SessionNotFound {
+			p.drop(name, s)
+			continue
+		}
+		return s, nil
+	}
+}
+
+func (p *TestingBotPool) drop(name string, s *tbSession) {
+	p.mu.Lock()
+	if p.sessions[name] == s {
+		delete(p.sessions, name)
+	}
+	p.mu.Unlock()
+}
+
+func (p *TestingBotPool) idle(s *tbSession) {
+	p.mu.Lock()
+	s.busy = false
+	p.mu.Unlock()
+}
+
+// finish sends the verdict, then deletes the session. Best effort: the errors of both steps are joined.
+func (s *tbSession) finish(ctx context.Context) error {
+	var errs []error
+	if s.api != nil {
+		if err := s.api.UpdateTest(ctx, s.info.SessionID, s.verdict()); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if s.hub != nil && s.hub.SessionID != "" {
+		if err := s.hub.DeleteSession(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *tbSession) verdict() testingbot.TestUpdate {
+	u := testingbot.TestUpdate{Name: s.name, Build: s.build, Groups: []string{"fahis"}}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.outcomes) == 0 {
+		return u
+	}
+	var passed, failed int
+	var failedNames []string
+	for n, o := range s.outcomes {
+		if o.Passed {
+			passed++
+		} else {
+			failed++
+			failedNames = append(failedNames, n)
+		}
+	}
+	ok := failed == 0
+	u.Success = &ok
+	msg := fmt.Sprintf("%d passed, %d failed", passed, failed)
+	if failed > 0 {
+		sort.Strings(failedNames)
+		msg += "; first failure: " + failedNames[0]
+	}
+	u.StatusMessage = redact.Text(msg, s.policy)
+	return u
+}
+
+// Open opens a Fahis session on a TestingBot real device.
+func (x *TestingBot) Open(ctx context.Context, o Options) (*Opened, error) {
+	getenv := x.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	name := o.TargetName
+	if name == "" {
+		n, err := DefaultTarget(o.Config, "name one")
+		if err != nil {
+			return nil, err
+		}
+		name = n
+	}
+	t, ok := o.Config.Targets[name]
+	if !ok {
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown target %q", name))
+	}
+	if t.TestingBot == nil {
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("target %s has no testingbot object", name))
+	}
+	tb := t.TestingBot
+	if !slices.Contains(o.Config.AllowedApps, t.App) {
+		return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("app %q is not in allowedApps", t.App))
+	}
+	if o.ReadOnly {
+		return nil, errcode.New(errcode.UnsupportedCapability, "read-only sessions are not available on TestingBot targets: TestingBot installs the app at session start")
+	}
+	if strings.TrimSpace(o.Home) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "FAHIS_HOME is required")
+	}
+
+	creds, err := testingbot.LoadCredentials(getenv)
+	if err != nil {
+		return nil, err
+	}
+	policy := sessionPolicy(o.Config)
+	policy.SecretValues = append(policy.SecretValues, creds.Values()...)
+
+	hubURL := tb.HubURL
+	if hubURL == "" {
+		hubURL = testingbot.DefaultHubURL
+	}
+	if err := testingbot.CheckEndpoint(hubURL, "testingbot.hubUrl"); err != nil {
+		return nil, err
+	}
+	if tb.APIURL != "" {
+		if err := testingbot.CheckEndpoint(tb.APIURL, "testingbot.apiUrl"); err != nil {
+			return nil, err
+		}
+	}
+	api := &testingbot.API{BaseURL: tb.APIURL, Creds: creds, HTTP: x.HTTP}
+
+	testTimeout := time.Duration(o.Config.Timeouts.TestMs) * time.Millisecond
+	pooled := x.Pool != nil && !tb.SessionPerTest
+	create := func() (*tbSession, error) { return x.create(ctx, o, name, t, creds, api, hubURL, policy, getenv) }
+	var tbs *tbSession
+	if pooled {
+		tbs, err = x.Pool.acquire(ctx, name, *tb, create, testTimeout)
+	} else {
+		tbs, err = create()
+	}
+	if err != nil {
+		return nil, scrubErr(err, policy)
+	}
+
+	opened, err := x.wrap(ctx, o, t, tbs, pooled, policy)
+	if err != nil {
+		return nil, scrubErr(err, policy)
+	}
+	return opened, nil
+}
+
+// wrap builds this Open's lease, driver and session on tbs.
+func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *tbSession, pooled bool, policy redact.Policy) (*Opened, error) {
+	hub, shell, info := tbs.hub, tbs.shell, tbs.info
+
+	release := func(ctx context.Context) error {
+		if pooled {
+			x.Pool.idle(tbs)
+			return nil
+		}
+		return tbs.finish(ctx)
+	}
+	// Until session.Open owns the session, a failure frees it: back to the pool, or deleted when unpooled.
+	freeOnFail := func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = release(closeCtx)
+	}
+
+	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire("testingbot-"+info.SessionID, o.SessionID)
+	if err != nil {
+		freeOnFail()
+		return nil, err
+	}
+	drv := android.New(android.Config{
+		ADB:          android.NewADB("testingbot", shell),
+		Serial:       info.Serial,
+		Platform:     driver.Android,
+		UIA2:         hub,
+		StopUIA2:     release,
+		Focus:        testingbot.Focus(hub),
+		CapOverrides: testingbot.CapOverrides(),
+		AppID:        driver.AppID(t.App),
+	})
+	sess, err := session.Open(o.SessionID, lease, drv, policy, session.DefaultIdleTimeout)
+	if err != nil {
+		_ = lease.Release()
+		freeOnFail()
+		return nil, err
+	}
+	fail := func(err error) (*Opened, error) {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = sess.Close(closeCtx)
+		return nil, err
+	}
+	if o.Launch {
+		if err := launchTB(ctx, hub, t.App); err != nil {
+			return fail(err)
+		}
+	}
+	caps, err := drv.Capabilities(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	cloud := info
+	return &Opened{
+		Session:      sess,
+		Stepper:      sess,
+		Capabilities: caps,
+		Platform:     driver.Android,
+		AppID:        driver.AppID(t.App),
+		Serial:       info.Serial,
+		Warnings:     slices.Clone(tbs.warnings),
+		ClearData: func(ctx context.Context) error {
+			_, _, err := shell.Run(ctx, "testingbot", []string{"-s", info.Serial, "shell", "pm clear " + t.App}, nil)
+			return scrubErr(err, policy)
+		},
+		Launch: func(ctx context.Context) error { return scrubErr(launchTB(ctx, hub, t.App), policy) },
+		Cloud:  &cloud,
+		Report: func(ctx context.Context, oc CloudOutcome) { tbs.record(oc) },
+	}, nil
+}
+
+// create allocates a new TestingBot device session.
+func (x *TestingBot) create(ctx context.Context, o Options, name string, t config.Target, creds testingbot.Credentials, api *testingbot.API, hubURL string, policy redact.Policy, getenv func(string) string) (*tbSession, error) {
+	tb := *t.TestingBot
+	now := x.Now
+	if now == nil {
+		now = time.Now
+	}
+
+	var user testingbot.User
+	var err error
+	if x.Pool != nil {
+		user, err = x.Pool.preflight(ctx, api)
+	} else {
+		user, err = api.User(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if user.OutOfMinutes {
+		return nil, errcode.New(errcode.PrerequisiteMissing, "the TestingBot account has no minutes left")
+	}
+
+	sel, err := testingbot.Resolve(ctx, api, "android", tb)
+	if err != nil {
+		return nil, err
+	}
+	var warnings []string
+	alloc := tb.Allocation()
+	if x.allocOverride > 0 {
+		alloc = x.allocOverride
+	}
+	if sel.AllBusy {
+		warnings = append(warnings, fmt.Sprintf("all matching TestingBot devices are busy; TestingBot queues the session (up to %d s)", int(alloc.Seconds())))
+	}
+
+	var apps *testingbot.Apps
+	if x.Pool != nil {
+		apps = x.Pool.appsFor(api)
+	} else {
+		apps = &testingbot.Apps{API: api}
+	}
+	appURL, err := apps.Resolve(ctx, tb, t.App)
+	if err != nil {
+		return nil, err
+	}
+
+	sname := tb.Name
+	if sname == "" {
+		switch {
+		case x.Pool == nil && o.TestName == "":
+			sname = "fahis mcp " + o.SessionID
+		case tb.SessionPerTest || x.Pool == nil:
+			sname = o.TestName
+		default:
+			sname = "fahis run " + runID(o.SessionID)
+		}
+	}
+	build := testingbot.BuildName(tb, getenv, now())
+
+	hub := &android.UIA2{BaseURL: hubURL, Remote: &android.RemoteHub{Authorization: creds.Authorization()}, Transport: transportOf(x.HTTP)}
+	allocCtx, cancel := context.WithTimeout(ctx, alloc)
+	defer cancel()
+	err = hub.CreateSession(allocCtx, testingbot.Caps(testingbot.CapsInput{Platform: "android", TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build}))
+	if err != nil {
+		if errors.Is(allocCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", int(alloc.Seconds()), user.MaxConcurrentMobile))
+		}
+		return nil, err
+	}
+
+	var sc struct {
+		DeviceName      string `json:"deviceName"`
+		PlatformVersion string `json:"platformVersion"`
+	}
+	_ = json.Unmarshal(hub.SessionCapabilities, &sc)
+	serial := sc.DeviceName
+	if serial == "" {
+		serial = "testingbot"
+	}
+	shell := &testingbot.Shell{Hub: hub}
+	model, _, _, derr := shell.DeviceInfo(ctx)
+	if derr != nil {
+		warnings = append(warnings, fmt.Sprintf("TestingBot device model unavailable: %v", derr))
+	}
+	dash := ""
+	if id, err := api.TestID(ctx, hub.SessionID); err == nil {
+		dash = testingbot.DashboardBase + strconv.Itoa(id)
+	} else {
+		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", err))
+	}
+	warnings = append(warnings, testingbot.PrivacyWarnings(tb)...)
+
+	return &tbSession{
+		hub:   hub,
+		shell: shell,
+		info: CloudInfo{
+			Provider: "testingbot", SessionID: hub.SessionID, DeviceName: sel.Device.Name,
+			OSVersion: "Android " + sc.PlatformVersion, Model: model, Serial: serial, DashboardURL: dash,
+		},
+		created:  now(),
+		api:      api,
+		build:    build,
+		name:     sname,
+		policy:   policy,
+		tb:       tb,
+		warnings: warnings,
+		outcomes: map[string]CloudOutcome{},
+	}, nil
+}
+
+// runID is <run> of a runner session id sess_<run>_<n>; any other id is returned as is.
+func runID(sessionID string) string {
+	rest, ok := strings.CutPrefix(sessionID, "sess_")
+	if !ok {
+		return sessionID
+	}
+	i := strings.LastIndex(rest, "_")
+	if i <= 0 {
+		return sessionID
+	}
+	return rest[:i]
+}
+
+func transportOf(c *http.Client) http.RoundTripper {
+	if c == nil {
+		return nil
+	}
+	return c.Transport
+}
+
+// scrubErr removes the policy's secret values from err's message, keeping its code.
+func scrubErr(err error, p redact.Policy) error {
+	if err == nil {
+		return nil
+	}
+	only := redact.Policy{SecretValues: p.SecretValues}
+	msg := err.Error()
+	clean := redact.Text(msg, only)
+	if clean == msg {
+		return err
+	}
+	if e, ok := errcode.As(err); ok {
+		return errcode.New(e.Code, redact.Text(e.Message, only))
+	}
+	return errors.New(clean)
+}
+
+const (
+	launchTimeout = 15 * time.Second
+	launchPoll    = 250 * time.Millisecond
+)
+
+// launchTB starts app on the cloud device and waits until it is the foreground package.
+func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
+	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(launchTimeout)
+	last := ""
+	for {
+		pkg, err := hub.CurrentPackage(ctx)
+		if err != nil {
+			return err
+		}
+		if pkg == app {
+			return nil
+		}
+		last = pkg
+		if time.Now().After(deadline) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(launchPoll):
+		}
+	}
+	if last == "" {
+		last = "none"
+	}
+	return errcode.New(errcode.DriverError, fmt.Sprintf("app %s did not reach the foreground within %s (focus: %s)", app, launchTimeout, last))
+}
