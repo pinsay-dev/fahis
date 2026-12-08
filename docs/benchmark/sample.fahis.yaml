@@ -1,0 +1,24 @@
+# Saved by fahis save, replayed by fahis run.
+schemaVersion: 1
+name: Search for a hospital
+status: validated
+platforms: [android]
+app:
+  android: dev.pinsay.fahis.demo
+steps:
+  - id: open
+    launch:
+      appId: $app
+  - id: query
+    fill:
+      target:
+        selector: {role: input, accessibilityId: search}
+      text: "مستشفى الامل"
+  - id: found
+    assert:
+      predicate:
+        kind: visible
+        # The screen shows «مُستشفى الأمل»:
+        # the default ar profile matches it.
+        selector:
+          text: {value: "مستشفى الامل"}

@@ -168,11 +168,14 @@ func TestCoverageUnknownCellsSayWhy(t *testing.T) {
 	}
 }
 
+var sampleRe = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+
 func TestRenderedDigitsAreData(t *testing.T) {
 	pages := rendered(t)
 	fromData := dataStrings(t)
-	for _, name := range v1Files {
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
+		s = sampleRe.ReplaceAllString(s, " ")
 		s = dataElementRe.ReplaceAllString(s, " ")
 		s = scriptRe.ReplaceAllString(s, " ")
 		s = tagRe.ReplaceAllString(s, " ")
