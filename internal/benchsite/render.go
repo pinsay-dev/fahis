@@ -724,6 +724,7 @@ type covEntryView struct {
 }
 
 type covCellView struct {
+	Attr                                                string // attribute id, for the popover's element id
 	DataValue, ValueKey, ValueText, Note, Level, Source string
 }
 
@@ -772,7 +773,7 @@ func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageVie
 		var needs []string
 		for _, a := range c.Attributes {
 			cl := e.Cells[a.ID]
-			cv := covCellView{Source: cl.Source}
+			cv := covCellView{Attr: a.ID, Source: cl.Source}
 			if cl.Level != "" {
 				var parts []string
 				for _, part := range strings.Split(cl.Level, " / ") {

@@ -82,4 +82,91 @@
       else { count.textContent = ''; }
     });
   });
+
+  // Coverage cell details: each ⓘ button opens its popover. Without this script the browser does it on click,
+  // tap, Enter and Space (popovertarget, which also toggles it closed) and closes it on Escape or a tap elsewhere.
+  // With it: also on hover and keyboard focus, placed next to the button and kept next to it on scroll. A click,
+  // tap, Enter or Space on a button whose tip it already opened by click closes it again. A tip stays open while
+  // its button has keyboard focus (a focused button scrolled into view keeps its tip); otherwise it closes once
+  // the button has been outside the viewport for 150 ms after scrolling, and on resize.
+  var infoBtns = $$('#coverage .info-btn[popovertarget]');
+  if (infoBtns.length && typeof HTMLElement.prototype.showPopover === 'function') {
+    var closeTimer = 0, followTimer = 0, current = null;
+    var tipOf = function (b) { return document.getElementById(b.getAttribute('popovertarget')); };
+    var isOpen = function (tip) { try { return tip.matches(':popover-open'); } catch (e) { return false; } };
+    var place = function (b, tip) {
+      var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 6, pad = 8;
+      var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var x = rtl ? r.right - w : r.left;
+      x = Math.max(pad, Math.min(x, vw - w - pad));
+      var y = r.bottom + gap;
+      if (y + h > vh - pad && r.top - gap - h >= pad) y = r.top - gap - h;
+      tip.style.left = Math.round(x) + 'px';
+      tip.style.top = Math.round(y) + 'px';
+    };
+    // how: 'hover', 'focus' or 'click'; kept only when this call opens the tip (a later hover does not undo a click).
+    var open = function (b, how) {
+      clearTimeout(closeTimer);
+      var tip = tipOf(b);
+      if (!tip) return;
+      if (!isOpen(tip)) {
+        try { tip.showPopover(); } catch (e) { return; }
+        b.setAttribute('data-opened-by', how);
+      }
+      current = b;
+      place(b, tip);
+    };
+    var close = function (tip) { if (isOpen(tip)) tip.hidePopover(); };
+    var focused = function (b) { return document.activeElement === b && b.matches(':focus-visible'); };
+    var closeSoon = function (b, tip) {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(function () { if (!tip.matches(':hover') && !focused(b)) close(tip); }, 200);
+    };
+    infoBtns.forEach(function (b) {
+      var tip = tipOf(b);
+      if (!tip) return;
+      tip.classList.add('placed');
+      tip.addEventListener('toggle', function (e) {
+        var on = e.newState === 'open';
+        b.classList.toggle('open', on);
+        if (on) current = b;
+        else {
+          b.removeAttribute('data-opened-by');
+          if (current === b) current = null;
+        }
+      });
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (isOpen(tip) && b.getAttribute('data-opened-by') === 'click') { close(tip); return; }
+        open(b, 'click');
+        b.setAttribute('data-opened-by', 'click');
+      });
+      b.addEventListener('mouseenter', function () { open(b, 'hover'); });
+      b.addEventListener('mouseleave', function () { closeSoon(b, tip); });
+      b.addEventListener('focus', function () { if (b.matches(':focus-visible')) open(b, 'focus'); });
+      b.addEventListener('blur', function () { if (!tip.matches(':hover')) close(tip); });
+      tip.addEventListener('mouseenter', function () { clearTimeout(closeTimer); });
+      tip.addEventListener('mouseleave', function () { closeSoon(b, tip); });
+    });
+    // On scroll the open popover follows its button. It closes only when, 150 ms after the last scroll event, its
+    // button is outside the viewport and has no keyboard focus (focus scrolls a button into view smoothly, and the
+    // first scroll events still find it below the fold).
+    var outside = function (b) {
+      var r = b.getBoundingClientRect(), vh = window.innerHeight, vw = document.documentElement.clientWidth;
+      return r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw;
+    };
+    var follow = function () {
+      var b = current, t = b && tipOf(b);
+      if (!t || !isOpen(t)) { current = null; return; }
+      place(b, t);
+      clearTimeout(followTimer);
+      followTimer = setTimeout(function () {
+        if (isOpen(t) && document.activeElement !== b && outside(b)) close(t);
+      }, 150);
+    };
+    var closeAll = function () { infoBtns.forEach(function (b) { var t = tipOf(b); if (t) close(t); }); };
+    window.addEventListener('scroll', follow, { passive: true });
+    window.addEventListener('resize', closeAll);
+    $$('#coverage .scroll').forEach(function (s) { s.addEventListener('scroll', follow, { passive: true }); });
+  }
 })();
