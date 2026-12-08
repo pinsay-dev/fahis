@@ -565,6 +565,9 @@ func (a *ADB) run(ctx context.Context, subcmd string, args []string, stdin io.Re
 	}
 	stdout, stderr, err := r.Run(ctx, a.Path, args, stdin)
 	if err != nil {
+		if e, ok := errcode.As(err); ok && e.Code != errcode.DriverError {
+			return nil, err
+		}
 		return nil, wrapADBErr(ctx, subcmd, stderr, err)
 	}
 	return stdout, nil
