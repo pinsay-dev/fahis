@@ -907,37 +907,37 @@
 <section id="m-reliability" aria-labelledby="m-reliability-t">
 <h3 id="m-reliability-t">كيف حُسبت الموثوقية</h3>
 <p>التشغيل هو اختبار واحد شغّلته أداة واحدة مرة واحدة على المحاكي. شغّلت الأدوات الثلاث كل اختبار واحدة بعد الأخرى بترتيب متناوب، وعدد التكرارات <data value="10" data-metric="iterations">10</data>، مع ضبط لغة التطبيق على الإنجليزية ثم على العربية (وبقيت لغة النظام الإنجليزية). التشغيلات التي لم تبدأ لأسباب تخص أداة القياس تُحسب على حدة، ولا تُعدّ إخفاقاً للأداة أبداً. في التشغيلات بالعربية لا يمكن لبعض الاختبارات النجاح بحكم تصميمها نفسه: اختبارات التطبيق نفسها تكتب نصوصاً إنجليزية نصاً حرفياً، وكلمة واحدة مكتوبة بصيغتين. يسردها التقرير (BY_DESIGN) ويعرض التشغيلات دونها إلى جانب التشغيلات الخام.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-arabic" aria-labelledby="m-arabic-t">
 <h3 id="m-arabic-t">كيف فُحصت مطابقة النص العربي</h3>
 <p>يفحص كل وضع الحالات نفسها على شاشات التطبيق العربية. يقارن Espresso النص بالمساواة. ويوحّد Fahis التشكيل وأشكال الألف والتاء المربوطة والأرقام والمسافات قبل المقارنة. ويقرأ Maestro نصه تعبيراً نمطياً. لا تكون الأداة ذات النتيجة الأقل خاطئة في كل استخدام: فقد يريد المؤلف مطابقة تامة. نتيجة واحدة لـ Maestro ليست نتيجة مطابقة: لم يبدأ مشغّله في الوقت المناسب في إحدى الحالات؛ وتبقى في الحصيلة كما قيست.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-breaks" aria-labelledby="m-breaks-t">
 <h3 id="m-breaks-t">كيف حُكم على الأعطال المزروعة</h3>
 <p>نسخ مبنية مرقَّعة من التزام التطبيق نفسه، تُثبَّت كل منها لتشغيل عطلها فقط. كلمات الأحكام من أداة قياس الأعطال: كُشف، ونجاح كاذب (نجح التشغيل على عطل كان ينبغي أن يُفشله)، وإنذار كاذب (فشل التشغيل حيث النجاح هو الصواب)، ونجاح صحيح، وتعذّر الحكم (يقرأ Espresso النص المتوقع من موارد التطبيق نفسه، فيتغير التوقع مع تغيّر النص). نجاحا Maestro الكاذبان في عطل تأخير القائمة يتبعان تعريف أداة القياس: ينتظر اختباره أطول من الانتظار المعلن في الاختبار، ويُبلَّغ عنهما كما عرّفته.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#seeded-breaks">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-time" aria-labelledby="m-time-t">
 <h3 id="m-time-t">كيف قيس الزمن</h3>
 <p>وسيط المحاولات الناجحة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release: الزمن من بداية المحاولة إلى نهايتها، وهو الرقم القابل للمقارنة بين الأدوات الثلاث. زمن الأداة هو الزمن الفعلي لأمر الأداة؛ ويشمل عند Espresso إعداد الاختبار نفسه وتشغيله، وعند Fahis وMaestro خطوات الواجهة فقط. لا يُقاس تشغيل التطبيق لأي أداة. شُغّلت الأدوات واحدة بعد الأخرى بترتيب متناوب خلف بوابة حمل على المضيف.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-resources" aria-labelledby="m-resources-t">
 <h3 id="m-resources-t">كيف قيست الموارد</h3>
 <p>وسيط المحاولات الناجحة. تُقاس ذاكرة المضيف ومعالجه على شجرة عمليات الأداة في المضيف؛ وهي لـ Espresso عملية adb على المضيف فقط، لأن عمله يجري على الجهاز، فلا يصلح هذان العمودان للمقارنة مع Espresso. أما زمن معالج الجهاز وزمن معالج خادم adb فيُقاسان بالطريقة نفسها للأدوات الثلاث.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#clean-runs-english">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-authoring" aria-labelledby="m-authoring-t">
 <h3 id="m-authoring-t">كيف حُسبت كلفة الكتابة</h3>
 <p>الدقائق الفعلية المنقضية وعدد تشغيلات وكيل الذكاء الاصطناعي البرمجي الذي كتب النسختين المحوَّلتين، والنموذج نفسه لـ Fahis وMaestro. يشمل إجمالي Fahis جولة ثانية قصيرة أعادت تحويل بعض الاختبارات بعد إضافة التسميات وفحوص black-box. هذه الأرقام من سجل تشغيل الوكيل لا من بيانات الاختبارات. والتعبير النمطي المتسامح لـ Maestro عمل منفصل.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#authoring-cost">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#authoring-cost">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 <section id="m-errors" aria-labelledby="m-errors-t">
 <h3 id="m-errors-t">كيف اختُبرت مسارات الخطأ</h3>
 <p>أربعة اختبارات لرسائل الخطأ الخاصة بالتطبيق (عنوان تغذية feed غير صالح، وتغذية تجيب بأن الصفحة غير موجودة، وتنزيل فاشل يظهر في سجل التنزيل، وبحث بلا نتائج)، بالإنجليزية وبالعربية. نسخ Espresso اختبارات جديدة كُتبت لهذا القياس. ضاع صف نتيجة واحد لـ Maestro بسبب تعديل في أداة القياس أُجري أثناء التشغيل، فعدده أقل بواحد.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths">اقرأ القسم كاملاً في التقرير</a> · <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths">اقرأ القسم كاملاً في التقرير</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data">البيانات الخام</a></p>
 </section>
 </section>
 </div></main>
