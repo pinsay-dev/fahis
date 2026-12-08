@@ -199,7 +199,7 @@ func TestDataMetricsMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	metrics := map[string]*Metrics{}
-	var headline string
+	var headline, newestAuthoring string
 	for _, r := range rounds {
 		if r.Status != "measured" {
 			continue
@@ -212,6 +212,18 @@ func TestDataMetricsMatch(t *testing.T) {
 		if r.Headline {
 			headline = r.ID
 		}
+		if r.Kind == "authoring" && r.ID > newestAuthoring {
+			newestAuthoring = r.ID
+		}
+	}
+	// the page's own items see the headline metrics merged with the newest authoring round's
+	pageMetrics := metrics[headline]
+	if newestAuthoring != "" {
+		merged, err := pageMetrics.Merge(metrics[newestAuthoring])
+		if err != nil {
+			t.Fatal(err)
+		}
+		pageMetrics = merged
 	}
 	for _, name := range pageFiles {
 		s := string(pages[name])
@@ -221,14 +233,18 @@ func TestDataMetricsMatch(t *testing.T) {
 					return s[loc[2]:loc[3]]
 				}
 			}
-			return headline
+			return ""
 		}
 		all := dataMetricRe.FindAllStringSubmatchIndex(s, -1)
 		for _, loc := range all {
 			v := html.UnescapeString(s[loc[2]:loc[3]])
 			id := html.UnescapeString(s[loc[4]:loc[5]])
 			text := html.UnescapeString(s[loc[6]:loc[7]])
-			want, err := metrics[roundAt(loc[0])].Lookup(id)
+			src := pageMetrics
+			if rid := roundAt(loc[0]); rid != "" {
+				src = metrics[rid]
+			}
+			want, err := src.Lookup(id)
 			if err != nil {
 				t.Errorf("%s: %v", name, err)
 				continue

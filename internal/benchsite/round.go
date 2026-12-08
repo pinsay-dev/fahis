@@ -19,7 +19,10 @@ type Round struct {
 	Device   Device      `json:"device"`
 	Tools    []RoundTool `json:"tools"`
 	Report   string      `json:"report"`
-	Dir      string      `json:"-"` // absolute folder of round.json
+	Kind     string      `json:"kind"`            // "" = the full round, "authoring" = one AI-authoring round
+	Agent    *RoundAgent `json:"agent,omitempty"` // the agent that authored the tests (authoring rounds)
+	Sample   string      `json:"sample"`          // the scenario shown in the sample viewer (authoring rounds)
+	Dir      string      `json:"-"`               // absolute folder of round.json
 }
 
 type App struct {
@@ -40,6 +43,12 @@ type RoundTool struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version string `json:"version"`
+}
+
+type RoundAgent struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Model   string `json:"model"`
 }
 
 func LoadRounds(roundsDir string) ([]Round, error) {

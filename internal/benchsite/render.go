@@ -86,10 +86,25 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("benchsite: no measured round under docs/benchmark/rounds")
 	}
 	var headline Round
-	for _, r := range measured {
+	var newestAuthoring *Round
+	for i, r := range measured {
 		if r.Headline {
+			if r.Kind == "authoring" {
+				return nil, fmt.Errorf("benchsite: round %s: an authoring round cannot be the headline", r.ID)
+			}
 			headline = r
 		}
+		if r.Kind == "authoring" && (newestAuthoring == nil || r.ID > newestAuthoring.ID) {
+			newestAuthoring = &measured[i]
+		}
+	}
+	pageMetrics := metrics[headline.ID]
+	if newestAuthoring != nil {
+		merged, err := pageMetrics.Merge(metrics[newestAuthoring.ID])
+		if err != nil {
+			return nil, err
+		}
+		pageMetrics = merged
 	}
 
 	out := map[string][]byte{}
@@ -108,7 +123,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			Headline: headline.ID,
 			RawURL:   treeBase + headline.ID,
 		}
-		pageCtx := &ctx{copy: lang.copy, m: metrics[headline.ID], base: lang.base}
+		pageCtx := &ctx{copy: lang.copy, m: pageMetrics, base: lang.base}
 		for _, r := range measured {
 			rv, err := buildRound(r, metrics[r.ID])
 			if err != nil {
@@ -451,7 +466,13 @@ type roundView struct {
 	Body      template.HTML
 	NoteKey   string
 	ReportURL string
+	Kind      string
+	Agent     *RoundAgent
+	Samples   []sampleView
 }
+
+// sampleView is one tool's sample file of an authoring round, for the side-by-side viewer.
+type sampleView struct{ Tool, Name, Lang, File, URL, Code string }
 
 type panelView struct {
 	ID         string
@@ -505,7 +526,7 @@ func keyCell(key string) cell   { return cell{Kind: "key", Key: key} }
 func textCell(s string) cell    { return cell{Kind: "text", Text: s} }
 
 func buildRound(r Round, m *Metrics) (roundView, error) {
-	rv := roundView{ID: r.ID, Tools: r.Tools}
+	rv := roundView{ID: r.ID, Tools: r.Tools, Kind: r.Kind, Agent: r.Agent}
 	for _, t := range r.Tools {
 		if t.Version != "" {
 			rv.Versions = append(rv.Versions, t)
@@ -571,6 +592,16 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 				cv.Bars[i].NA = true
 			}
 		}
+	}
+
+	if r.Kind == "authoring" {
+		panel, samples, err := buildAuthoringPanel(r, chart, need)
+		if err != nil {
+			return rv, err
+		}
+		rv.Panels = []panelView{panel}
+		rv.Samples = samples
+		return rv, nil
 	}
 
 	var panels []panelView
@@ -992,4 +1023,96 @@ func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageVie
 		v.Entries = append(v.Entries, ev)
 	}
 	return v, nil
+}
+
+// buildAuthoringPanel builds the one panel of an authoring round and its sample files.
+func buildAuthoringPanel(r Round, chart func(series, label, better, unit, note string, ids func(tool string) (id, of string), tools ...RoundTool) (chartView, error), need func(ids ...string) error) (panelView, []sampleView, error) {
+	b := blockView{}
+	for _, cs := range []struct{ col, label, better, unit, note, of string }{
+		{"tokens_total", "ai.m.tokens_total", "lower", "", "chart.note.ai_tokens", ""},
+		{"tokens_uncached", "ai.m.tokens_uncached", "lower", "", "", ""},
+		{"tokens_cache", "ai.m.tokens_cache", "lower", "", "", ""},
+		{"wall_min", "ai.m.wall", "lower", "unit.min", "", ""},
+		{"attempts", "ai.m.attempts", "lower", "", "", ""},
+		{"fix_iterations", "ai.m.fix", "lower", "", "", ""},
+		{"first_pass", "ai.m.first_pass", "higher", "", "", "scenarios"},
+		{"en_pass", "ai.m.en_pass", "higher", "", "", "scenarios"},
+		{"ar_pass", "ai.m.ar_pass", "higher", "", "", "scenarios"},
+		{"code_lines", "ai.m.code_lines", "lower", "", "", ""},
+	} {
+		cv, err := chart(cs.col, cs.label, cs.better, cs.unit, cs.note, func(tool string) (string, string) {
+			if cs.of == "" {
+				return "ai." + tool + "." + cs.col, ""
+			}
+			return "ai." + tool + "." + cs.col, "ai." + tool + "." + cs.of
+		}, r.Tools...)
+		if err != nil {
+			return panelView{}, nil, err
+		}
+		b.Charts = append(b.Charts, cv)
+	}
+	cols := []string{"wall_min", "tokens_uncached", "tokens_cache", "turns", "attempts", "fix_iterations", "first_pass", "en_pass", "ar_pass", "workarounds", "files", "code_lines"}
+	heads := []string{"ai.col.mcp", "ai.col.wall", "ai.col.tokens_uncached", "ai.col.tokens_cache", "ai.col.turns", "ai.col.attempts", "ai.col.fix", "ai.col.first_pass", "ai.col.en_pass", "ai.col.ar_pass", "ai.col.workarounds", "ai.col.files", "ai.col.code_lines"}
+	tbl := tableView{CaptionKey: "res.authoring.title", Head: []cell{keyCell("tbl.tool")}}
+	for _, h := range heads {
+		tbl.Head = append(tbl.Head, keyCell(h))
+	}
+	for _, t := range r.Tools {
+		mcp := "ai." + t.ID + ".mcp"
+		if err := need(mcp); err != nil {
+			return panelView{}, nil, err
+		}
+		row := rowView{Tool: t.ID, Cells: []cell{textCell(t.Name), metricCell(mcp)}}
+		for _, c := range cols {
+			id := "ai." + t.ID + "." + c
+			if err := need(id); err != nil {
+				return panelView{}, nil, err
+			}
+			row.Cells = append(row.Cells, metricCell(id))
+		}
+		tbl.Rows = append(tbl.Rows, row)
+	}
+	b.Tables = []tableView{tbl}
+
+	var samples []sampleView
+	for _, t := range r.Tools {
+		dir := filepath.Join(r.Dir, "data", "ai", "sample", t.ID)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return panelView{}, nil, fmt.Errorf("benchsite: round %s: sample folder of %s: %w", r.ID, t.ID, err)
+		}
+		n := 0
+		for _, e := range entries { // os.ReadDir sorts by name
+			if e.IsDir() {
+				continue
+			}
+			code, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				return panelView{}, nil, fmt.Errorf("benchsite: round %s: %w", r.ID, err)
+			}
+			samples = append(samples, sampleView{
+				Tool: t.ID, Name: t.Name, Lang: sampleLang(e.Name()), File: e.Name(),
+				URL: treeBase + r.ID + "/data/ai/sample/" + t.ID + "/" + e.Name(), Code: string(code),
+			})
+			n++
+		}
+		if n == 0 {
+			return panelView{}, nil, fmt.Errorf("benchsite: round %s: sample folder of %s has no file", r.ID, t.ID)
+		}
+	}
+	return panelView{ID: "authoring", Blocks: []blockView{b}}, samples, nil
+}
+
+func sampleLang(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".yaml", ".yml":
+		return "yaml"
+	case ".py":
+		return "python"
+	case ".java":
+		return "java"
+	case ".kt":
+		return "kotlin"
+	}
+	return "text"
 }
