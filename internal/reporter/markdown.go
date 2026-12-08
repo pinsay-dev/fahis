@@ -44,6 +44,30 @@ func RenderMarkdown(rec *Record, o RenderOptions) ([]byte, error) {
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", mdCell(mdTestName(t)), mdCell(val(string(t.Result))), mdDuration(ms))
 	}
+	cloudLabel := "Cloud"
+	if lang == i18n.AR {
+		cloudLabel = "السحابة"
+	}
+	sessionLabel := "session"
+	if lang == i18n.AR {
+		sessionLabel = "الجلسة"
+	}
+	first := true
+	for _, t := range rec.Tests {
+		d := t.Device
+		if d == nil || d.Provider != "testingbot" {
+			continue
+		}
+		if first {
+			b.WriteString("\n")
+			first = false
+		}
+		line := fmt.Sprintf("- %s: TestingBot — %s (%s) · %s %s", cloudLabel, mdLine(d.Name), mdLine(d.OS), sessionLabel, mdLine(d.SessionID))
+		if d.DashboardURL != "" {
+			line += " · " + mdLine(d.DashboardURL)
+		}
+		b.WriteString(line + "\n")
+	}
 	for _, t := range rec.Tests {
 		if t.Result != runner.Failed && t.Result != runner.InfrastructureError {
 			continue

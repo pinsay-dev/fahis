@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -74,6 +75,7 @@ func (a *app) newRunCmd() *cobra.Command {
 				w = workers
 			}
 			defer shutdownApple(cmd.ErrOrStderr())
+			defer a.shutdownTestingBot()
 			res, err := runner.Run(cmd.Context(), files, runner.Options{
 				Config: a.loaded.Config, Opener: a.opener(), Targets: targets, Timeout: timeout,
 				Retries: retries, AllowOptional: allowOptional, FailFast: failFast, Tags: tags, Vars: vars, Workers: w, Healing: healing,
@@ -195,6 +197,9 @@ func (a *app) printRun(rec *reporter.Record, path string, written ...string) {
 				_, _ = fmt.Fprintf(a.stdout, "    warning: %s\n", w)
 			}
 		}
+		if d := t.Device; d != nil && d.Provider == "testingbot" {
+			_, _ = fmt.Fprintln(a.stdout, i18n.T(a.lang, "run.cloud.testingbot", d.Name, d.OS, d.SessionID, d.DashboardURL))
+		}
 		if t.Result == runner.Passed || t.Result == runner.Skipped {
 			continue
 		}
@@ -231,7 +236,31 @@ func (a *app) opener() fahistarget.Opener {
 	if a.deps.opener != nil {
 		return a.deps.opener
 	}
-	return fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, Remote: worker.Opener{}}
+	return fahistarget.Routed{
+		Local:  fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}},
+		Remote: worker.Opener{},
+		Cloud:  &fahistarget.TestingBot{Pool: a.tbPool(), Getenv: a.deps.getenv},
+	}
+}
+
+// tbPool is the run's one TestingBot session pool, created on first use. Its warnings go to stderr through the redactor.
+func (a *app) tbPool() *fahistarget.TestingBotPool {
+	if a.tbPoolV == nil {
+		a.tbPoolV = fahistarget.NewTestingBotPool(func(msg string) {
+			_, _ = fmt.Fprintln(a.redactWriter, "warning: "+msg)
+		})
+	}
+	return a.tbPoolV
+}
+
+// shutdownTestingBot sends the verdicts of the pooled TestingBot sessions and deletes them. A failure is a warning.
+func (a *app) shutdownTestingBot() {
+	if a.tbPoolV == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	a.tbPoolV.Shutdown(ctx)
 }
 
 // varFlag collects repeatable --var name=value flags.

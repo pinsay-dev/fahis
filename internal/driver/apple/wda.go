@@ -41,6 +41,9 @@ type Client struct {
 	base *url.URL
 	hc   *http.Client
 
+	remote   *RemoteHub // nil for a local WDA
+	basePath string     // the hub path (e.g. "/wd/hub"); "" locally
+
 	mu        sync.Mutex
 	sessionID string
 }
@@ -66,6 +69,77 @@ func NewClient(baseURL string, hc *http.Client) (*Client, error) {
 	}
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &Client{base: &url.URL{Scheme: "http", Host: u.Host}, hc: &c}, nil
+}
+
+// RemoteHub configures a remote Appium XCUITest hub (TestingBot). Authorization is a full header value ("Basic …");
+// it is a secret and never appears in an error or log.
+type RemoteHub struct{ Authorization string }
+
+// Remote reports whether the client drives a session on a remote hub (TestingBot).
+func (c *Client) Remote() bool { return c.remote != nil }
+
+// NewRemoteClient returns a client for an existing session on a remote Appium XCUITest hub at baseURL: https
+// (any host), or http only for a loopback host, with no user info, query or fragment. The URL's path is kept as
+// the hub path. hc nil uses a client with a 120 second timeout. Redirects are never followed.
+func NewRemoteClient(baseURL string, hub RemoteHub, sessionID string, hc *http.Client) (*Client, error) {
+	deny := errcode.New(errcode.PolicyDenied, "remote hub URL must be https:// (http only for loopback), with no user info, query or fragment")
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return nil, deny
+	}
+	host := u.Hostname()
+	loopback := host == "127.0.0.1" || host == "::1" || host == "localhost"
+	if host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" ||
+		!(u.Scheme == "https" || (u.Scheme == "http" && loopback)) {
+		return nil, deny
+	}
+	if hub.Authorization == "" {
+		return nil, errcode.New(errcode.InvalidInput, "remote hub authorization is empty")
+	}
+	if sessionID == "" || strings.ContainsAny(sessionID, "/?#") || strings.IndexFunc(sessionID, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+		return nil, errcode.New(errcode.InvalidInput, "remote session id is not valid")
+	}
+	var c http.Client
+	if hc == nil {
+		c = http.Client{Timeout: 120 * time.Second, Transport: &http.Transport{
+			Proxy:               http.ProxyFromEnvironment,
+			DialContext:         (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+			TLSHandshakeTimeout: 10 * time.Second,
+		}}
+	} else {
+		c = *hc
+	}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Client{
+		base:      &url.URL{Scheme: u.Scheme, Host: u.Host},
+		hc:        &c,
+		remote:    &hub,
+		basePath:  strings.TrimRight(u.Path, "/"),
+		sessionID: sessionID,
+	}, nil
+}
+
+var errNotOnHub = errcode.New(errcode.UnsupportedCapability, "not available on a remote hub session")
+
+// hubMessage returns the first line of the body's top-level "message", at most 200 bytes ("" when there is none).
+func hubMessage(raw []byte) string {
+	var body struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return ""
+	}
+	m := body.Message
+	if i := strings.IndexAny(m, "\r\n"); i >= 0 {
+		m = m[:i]
+	}
+	m = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, m)
+	return clip(m, 200)
 }
 
 // SessionID returns the current WDA session id, or "" when there is none.
@@ -155,14 +229,17 @@ func (c *Client) call(ctx context.Context, rq request) (reply, error) {
 		rd = bytes.NewReader(b)
 	}
 	u := *c.base
-	u.Path = decoded
-	u.RawPath = escaped
+	u.Path = c.basePath + decoded
+	u.RawPath = c.basePath + escaped
 	u.RawQuery = rq.query
 	req, err := http.NewRequestWithContext(ctx, rq.method, u.String(), rd)
 	if err != nil {
 		return rp, errcode.New(errcode.InvalidInput, label+": cannot build request")
 	}
 	req.Header.Set("Accept", "application/json")
+	if c.remote != nil {
+		req.Header.Set("Authorization", c.remote.Authorization)
+	}
 	if rq.body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -187,6 +264,27 @@ func (c *Client) call(ctx context.Context, rq request) (reply, error) {
 
 	httpFail := func() error { return badResponse(label, mutating, fmt.Sprintf("HTTP %d", resp.StatusCode)) }
 	ok2xx := resp.StatusCode >= 200 && resp.StatusCode <= 299
+
+	if c.remote != nil && resp.StatusCode == http.StatusUnauthorized {
+		e := errcode.New(errcode.PrerequisiteMissing, "TestingBot rejected the credentials (HTTP 401)")
+		if mutating {
+			e = e.WithOutcome(errcode.NotStarted) // a 401 means the command never ran
+		}
+		return rp, e
+	}
+	if c.remote != nil && !ok2xx && !hasW3CError(data, rq.limit) {
+		msg := fmt.Sprintf("testingbot hub HTTP %d", resp.StatusCode)
+		if m := hubMessage(data); m != "" {
+			msg += ": " + m
+		}
+		switch resp.StatusCode {
+		case http.StatusNotFound:
+			return rp, errcode.Wrap(errcode.SessionNotFound, msg, driver.ErrDeviceGone)
+		case http.StatusForbidden:
+			return rp, errcode.New(errcode.PrerequisiteMissing, msg)
+		}
+		return rp, uncertainIf(mutating, errcode.New(errcode.DriverError, msg))
+	}
 
 	var env struct {
 		Value     json.RawMessage `json:"value"`
@@ -219,6 +317,18 @@ func (c *Client) call(ctx context.Context, rq request) (reply, error) {
 	}
 	rp.value = env.Value
 	return rp, nil
+}
+
+// hasW3CError reports whether data is an envelope whose value is a W3C error object.
+func hasW3CError(data []byte, limit int64) bool {
+	var env struct {
+		Value json.RawMessage `json:"value"`
+	}
+	if strictjson.Decode(data, &env, strictjson.Options{MaxBytes: limit, MaxDepth: 64, AllowUnknownFields: true}) != nil || len(env.Value) == 0 {
+		return false
+	}
+	isErr, err := w3cError("", false, env.Value)
+	return isErr && err != nil
 }
 
 // transportError classifies err (timeout or not) and returns a fixed-text error with no cause: Go's HTTP
@@ -327,6 +437,9 @@ type Status struct {
 
 // Status calls GET /status (no session needed).
 func (c *Client) Status(ctx context.Context) (Status, error) {
+	if c.remote != nil {
+		return Status{}, errNotOnHub
+	}
 	r, err := c.call(ctx, request{method: http.MethodGet, route: "/status", limit: smallResponseLimit})
 	if err != nil {
 		return Status{}, err
@@ -346,6 +459,9 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 
 // CreateSession calls POST /session for bundleID and keeps the returned session id.
 func (c *Client) CreateSession(ctx context.Context, bundleID string) (string, error) {
+	if c.remote != nil {
+		return "", errNotOnHub
+	}
 	if bundleID == "" {
 		return "", errcode.New(errcode.InvalidInput, "bundle ID is required")
 	}
@@ -371,6 +487,9 @@ func (c *Client) SetSnapshotMaxDepth(ctx context.Context, n int) error {
 }
 
 func (c *Client) createSession(ctx context.Context, alwaysMatch map[string]any) (string, error) {
+	if c.remote != nil {
+		return "", errNotOnHub
+	}
 	body := map[string]any{"capabilities": map[string]any{"alwaysMatch": alwaysMatch}}
 	r, err := c.call(ctx, request{method: http.MethodPost, route: "/session", body: body, limit: smallResponseLimit, legacySession: true})
 	if err != nil {
@@ -393,6 +512,9 @@ func (c *Client) createSession(ctx context.Context, alwaysMatch map[string]any) 
 
 // DeleteSession calls DELETE /session/{id} and forgets the session id on success.
 func (c *Client) DeleteSession(ctx context.Context) error {
+	if c.remote != nil {
+		return errNotOnHub
+	}
 	id, err := c.session()
 	if err != nil {
 		return err
@@ -422,6 +544,9 @@ func (c *Client) stringValue(ctx context.Context, rq request) (string, error) {
 
 // Source calls GET /session/{id}/source?format=xml and returns the XML.
 func (c *Client) Source(ctx context.Context) ([]byte, error) {
+	if c.remote != nil {
+		return c.hubSource(ctx)
+	}
 	s, err := c.stringValue(ctx, request{method: http.MethodGet, route: "/source", query: "format=xml", session: true, limit: bigResponseLimit})
 	if err != nil {
 		return nil, err
@@ -429,9 +554,34 @@ func (c *Client) Source(ctx context.Context) ([]byte, error) {
 	return []byte(s), nil
 }
 
+func (c *Client) hubSource(ctx context.Context) ([]byte, error) {
+	s, err := c.stringValue(ctx, request{method: http.MethodGet, route: "/source", session: true, limit: bigResponseLimit})
+	if err != nil {
+		return nil, err
+	}
+	return []byte(s), nil
+}
+
+// Execute calls POST /session/{id}/execute/sync {"script": script, "args": [arg]} and decodes value into out
+// (out may be nil). arg may be a secret and is never put in an error.
+func (c *Client) Execute(ctx context.Context, script string, arg any, out any) error {
+	body := map[string]any{"script": script, "args": []any{arg}}
+	r, err := c.call(ctx, request{method: http.MethodPost, route: "/execute/sync", body: body, session: true, limit: smallResponseLimit})
+	if err != nil {
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	return r.decode(out, "value of "+script+" is not the expected shape")
+}
+
 // FrontSource calls the session-less GET /source?format=xml: the tree of whichever app is in front (SpringBoard
 // after a terminate or home, a system dialog, another app), not of the session's app.
 func (c *Client) FrontSource(ctx context.Context) ([]byte, error) {
+	if c.remote != nil {
+		return c.hubSource(ctx) // the hub has no session-less source
+	}
 	s, err := c.stringValue(ctx, request{method: http.MethodGet, route: "/source", query: "format=xml", session: false, limit: bigResponseLimit})
 	if err != nil {
 		return nil, err
@@ -441,6 +591,15 @@ func (c *Client) FrontSource(ctx context.Context) ([]byte, error) {
 
 // ActiveBundleID calls the session-less GET /wda/activeAppInfo and returns the bundle id of the app in front.
 func (c *Client) ActiveBundleID(ctx context.Context) (string, error) {
+	if c.remote != nil {
+		var v struct {
+			BundleID string `json:"bundleId"`
+		}
+		if err := c.Execute(ctx, "mobile: activeAppInfo", map[string]any{}, &v); err != nil {
+			return "", err
+		}
+		return v.BundleID, nil
+	}
 	r, err := c.call(ctx, request{method: http.MethodGet, route: "/wda/activeAppInfo", session: false, limit: smallResponseLimit})
 	if err != nil {
 		return "", err
@@ -722,6 +881,9 @@ func (c *Client) PressButton(ctx context.Context, platform driver.Platform, name
 	if _, err := c.session(); err != nil {
 		return err
 	}
+	if c.remote != nil {
+		return c.Execute(ctx, "mobile: pressButton", map[string]any{"name": name}, nil)
+	}
 	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/pressButton", body: map[string]string{"name": name}, session: true, limit: smallResponseLimit})
 	return err
 }
@@ -730,6 +892,9 @@ func (c *Client) PressButton(ctx context.Context, platform driver.Platform, name
 func (c *Client) Homescreen(ctx context.Context) error {
 	if _, err := c.session(); err != nil {
 		return err
+	}
+	if c.remote != nil {
+		return c.Execute(ctx, "mobile: pressButton", map[string]any{"name": "home"}, nil)
 	}
 	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/homescreen", body: struct{}{}, session: false, limit: smallResponseLimit})
 	return err
@@ -743,13 +908,16 @@ func (c *Client) Keys(ctx context.Context, keys []string) error {
 	if len(keys) == 0 {
 		return errcode.New(errcode.InvalidInput, "no keys to send")
 	}
+	if c.remote != nil {
+		return c.Execute(ctx, "mobile: keys", map[string]any{"keys": keys}, nil)
+	}
 	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keys", body: map[string][]string{"value": keys}, session: true, limit: smallResponseLimit})
 	return err
 }
 
 // Screenshot calls GET /screenshot and returns the decoded PNG (no session needed).
 func (c *Client) Screenshot(ctx context.Context) ([]byte, error) {
-	r, err := c.call(ctx, request{method: http.MethodGet, route: "/screenshot", limit: bigResponseLimit})
+	r, err := c.call(ctx, request{method: http.MethodGet, route: "/screenshot", session: c.remote != nil, limit: bigResponseLimit})
 	if err != nil {
 		return nil, err
 	}
@@ -772,7 +940,11 @@ func (c *Client) Screenshot(ctx context.Context) ([]byte, error) {
 
 // WindowSize calls GET /session/{id}/window/size (points).
 func (c *Client) WindowSize(ctx context.Context) (width, height float64, err error) {
-	r, err := c.call(ctx, request{method: http.MethodGet, route: "/window/size", session: true, limit: smallResponseLimit})
+	route := "/window/size"
+	if c.remote != nil {
+		route = "/window/rect"
+	}
+	r, err := c.call(ctx, request{method: http.MethodGet, route: route, session: true, limit: smallResponseLimit})
 	if err != nil {
 		return 0, 0, err
 	}

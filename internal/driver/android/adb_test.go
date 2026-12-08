@@ -468,3 +468,15 @@ func TestADBUninstall(t *testing.T) {
 		}
 	})
 }
+
+func TestRunKeepsCodedRunnerError(t *testing.T) {
+	coded := errcode.Wrap(errcode.UnsupportedCapability, "x", ErrNotStarted)
+	adb := NewADB("adb", &fakeRunner{results: []scriptedResult{{err: coded}}})
+	_, err := adb.Shell(context.Background(), "S", "pm", "grant")
+	if got := errcode.CodeOf(err); got != errcode.UnsupportedCapability {
+		t.Fatalf("code = %s, want UNSUPPORTED_CAPABILITY (err %v)", got, err)
+	}
+	if !errors.Is(err, ErrNotStarted) {
+		t.Fatalf("err does not wrap ErrNotStarted: %v", err)
+	}
+}

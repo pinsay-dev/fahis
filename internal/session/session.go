@@ -248,6 +248,10 @@ type DoOptions struct {
 	Fresh *snapshot.Snapshot
 	// After is how the post-action observation is taken (NoIdleWait for callers that settle themselves).
 	After driver.ObserveOptions
+	// SkipAfter returns the action's result with no post-action observation (a nil snapshot). The store stays
+	// invalidated by the action, so the next caller observes anew. For callers that never read the screen the
+	// action leaves (the runner's terminate).
+	SkipAfter bool
 }
 
 // Latest returns a copy of this session's newest capture and whether it is still valid (no action since).
@@ -313,6 +317,9 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	s.Store.Invalidate("action " + a.Op)
 	if execErr != nil {
 		return res, nil, subject, s.scrubErr(executeErr(res, execErr))
+	}
+	if o.SkipAfter {
+		return res, nil, subject, nil
 	}
 
 	after, err := s.observeLocked(ctx, o.After)

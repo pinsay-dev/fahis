@@ -105,3 +105,45 @@ func TestDoWithAfterNoIdle(t *testing.T) {
 		t.Fatalf("observe options = %+v, want [zero, NoIdleWait] (pre-action usual, post-action no idle wait)", got)
 	}
 }
+
+func terminateApp() action.Action {
+	return action.Action{Op: action.OpTerminate, AppID: "com.example.app"}
+}
+
+func TestDoWithSkipAfterDoesNotObserve(t *testing.T) {
+	s, d, n := countingSession(t)
+	if _, err := s.Observe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	that, _ := s.Latest()
+	_, after, err := s.DoWith(context.Background(), terminateApp(), allowExample, DoOptions{Fresh: that, SkipAfter: true})
+	if err != nil {
+		t.Fatalf("DoWith: %v", err)
+	}
+	if after != nil {
+		t.Fatalf("snapshot = %+v, want nil", after)
+	}
+	if got := n.Load(); got != 1 {
+		t.Fatalf("observes = %d, want 1 (none during DoWith)", got)
+	}
+	if d.executeCount() != 1 || d.executed[0].Kind != driver.KindTerminate {
+		t.Fatalf("executed = %+v, want one terminate", d.executed)
+	}
+	if _, valid := s.Latest(); valid {
+		t.Fatal("the action must invalidate the capture")
+	}
+
+	// Without SkipAfter the post-action observation is taken.
+	s2, _, n2 := countingSession(t)
+	that2, err := s2.Observe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after2, err := s2.DoWith(context.Background(), terminateApp(), allowExample, DoOptions{Fresh: that2})
+	if err != nil || after2 == nil {
+		t.Fatalf("DoWith: snapshot=%v err=%v", after2, err)
+	}
+	if got := n2.Load(); got != 2 {
+		t.Fatalf("observes = %d, want 2", got)
+	}
+}

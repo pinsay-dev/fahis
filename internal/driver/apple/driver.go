@@ -3,6 +3,7 @@ package apple
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
@@ -33,8 +34,19 @@ const (
 type Options struct {
 	Platform driver.Platform // driver.IOS or driver.TVOS
 	BundleID string          // foreground app expected; RawObservation.AppID and .Window
-	Apps     *Apps           // may be nil: launch and terminate are then unsupported
+	Apps     AppOps          // may be nil: launch and terminate are then unsupported
+	Remote   bool            // true: the device is a TestingBot iPhone (the remote capability table)
 	Now      func() time.Time
+}
+
+// AppOps is what the driver needs to manage the app under test: simctl on a simulator (*Apps), Appium mobile:
+// scripts on a TestingBot iPhone (*RemoteApps).
+type AppOps interface {
+	Launch(ctx context.Context, id driver.AppID) error
+	LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error
+	Terminate(ctx context.Context, id driver.AppID) error
+	OpenURL(ctx context.Context, bundleID, url string) error
+	Reset(ctx context.Context, id driver.AppID) error
 }
 
 // Driver implements driver.Driver for an iOS or tvOS simulator through WebDriverAgent.
@@ -66,6 +78,12 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if c == nil || c.SessionID() == "" {
 		return nil, errcode.New(errcode.SessionNotFound, "no WDA session; call CreateSession first")
 	}
+	if opts.Remote && opts.Platform != driver.IOS {
+		return nil, errcode.New(errcode.InvalidInput, "TestingBot supports iOS only")
+	}
+	if a, ok := opts.Apps.(*Apps); ok && a == nil {
+		opts.Apps = nil // a nil *Apps is "no app manager", not a non-nil interface
+	}
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
@@ -88,7 +106,7 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if !(scale > 0 && scale <= 4) || math.IsNaN(scale) {
 		return nil, errcode.New(errcode.DriverError, "WDA screenshot and window sizes give an invalid pixel scale")
 	}
-	caps := capabilitiesFor(opts.Platform, opts.Apps != nil)
+	caps := capabilitiesFor(opts.Platform, opts.Apps != nil, opts.Remote)
 	if err := caps.Validate(); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "invalid capability table", err)
 	}
@@ -99,8 +117,9 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 func (d *Driver) Scale() float64 { return d.scale }
 
 // capabilitiesFor builds the table. simulator is true when the driver has a simctl app manager (Options.Apps): the
-// simctl-based operations need a simulator, key presses and clearing need only WDA.
-func capabilitiesFor(p driver.Platform, simulator bool) driver.Capabilities {
+// simctl-based operations need a simulator, key presses and clearing need only WDA. remote is true for a TestingBot
+// iPhone (iOS only): the simulator table with the overrides of remoteCapabilities.
+func capabilitiesFor(p driver.Platform, simulator, remote bool) driver.Capabilities {
 	if p == driver.TVOS {
 		touch := driver.Unsupported("touch is not available on tvOS")
 		return driver.Capabilities{
@@ -125,7 +144,7 @@ func capabilitiesFor(p driver.Platform, simulator bool) driver.Capabilities {
 			driver.CapPermissions:       driver.Unsupported("not implemented for Apple yet"),
 		}
 	}
-	return driver.Capabilities{
+	caps := driver.Capabilities{
 		driver.CapTree:              driver.Supported(),
 		driver.CapTap:               driver.Supported(),
 		driver.CapLongPress:         driver.Supported(),
@@ -146,6 +165,22 @@ func capabilitiesFor(p driver.Platform, simulator bool) driver.Capabilities {
 		driver.CapMediaPush:         simOnly(simulator),
 		driver.CapPermissions:       simOnly(simulator),
 	}
+	if remote {
+		remoteCapabilities(caps)
+	}
+	return caps
+}
+
+// remoteCapabilities overrides the iOS simulator table for a TestingBot real iPhone (PLAN § B2).
+func remoteCapabilities(caps driver.Capabilities) {
+	caps[driver.CapDeepLink] = driver.Supported()
+	caps[driver.CapAppReset] = driver.Supported()
+	caps[driver.CapKeyPress] = driver.Limited("home does not leave the app on TestingBot real iPhones")
+	caps[driver.CapUnicodeInput] = driver.Limited("set_value with read-back verification; qualified only after a live pass on a device")
+	caps[driver.CapAppInstall] = driver.Unsupported("TestingBot installs the app at session start; no installs during a session")
+	caps[driver.CapMediaPush] = driver.Unsupported("pushing files is not available on TestingBot real iPhones")
+	caps[driver.CapPermissions] = driver.Unsupported("permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones")
+	caps[driver.CapVideo] = driver.Unsupported("local screen recording is not available on TestingBot; testingbot.cloudVideo records in TestingBot's cloud")
 }
 
 func simOnly(simulator bool) driver.Capability {
@@ -297,7 +332,7 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 	case driver.KindEraseText:
 		err = d.eraseText(ctx, a)
 	case driver.KindClearState:
-		err = unsupported(clearStateMsg)
+		err = d.clearState(ctx, a)
 	case driver.KindAddMedia:
 		err = d.addMedia(ctx, a)
 	default:
@@ -666,8 +701,14 @@ func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction, res *dri
 	if a.URL == "" || strings.HasPrefix(a.URL, "-") || strings.ContainsRune(a.URL, 0) {
 		return errcode.New(errcode.InvalidInput, "open_link needs a URL")
 	}
+	if _, ok := d.opts.Apps.(*Apps); !ok {
+		if d.opts.Apps == nil {
+			return unsupported("no app manager is configured for open_link")
+		}
+		return simctlFailure(d.opts.Apps.OpenURL(ctx, d.opts.BundleID, a.URL)) // no scheme pre-approval: no "Open in" alert
+	}
 	d.approveLinkScheme(ctx, a.URL, res)
-	return simctlFailure(d.opts.Apps.Sim.OpenURL(ctx, d.opts.Apps.UDID, a.URL))
+	return simctlFailure(d.opts.Apps.OpenURL(ctx, d.opts.BundleID, a.URL))
 }
 
 // approveLinkScheme pre-approves the link's scheme for the app under test when that app declares it, so a new
@@ -676,7 +717,8 @@ func (d *Driver) openLink(ctx context.Context, a driver.ResolvedAction, res *dri
 // failure is a warning: the link still opens, and the prompt (if any) shows as before.
 func (d *Driver) approveLinkScheme(ctx context.Context, link string, res *driver.ActionResult) {
 	u, err := url.Parse(link)
-	if err != nil || d.opts.BundleID == "" || d.opts.Apps == nil {
+	apps, ok := d.opts.Apps.(*Apps)
+	if err != nil || d.opts.BundleID == "" || !ok {
 		return
 	}
 	scheme := strings.ToLower(u.Scheme)
@@ -689,7 +731,7 @@ func (d *Driver) approveLinkScheme(ctx context.Context, link string, res *driver
 	if done {
 		return
 	}
-	sim, udid := d.opts.Apps.Sim, d.opts.Apps.UDID
+	sim, udid := apps.Sim, apps.UDID
 	schemes, err := sim.AppURLSchemes(ctx, udid, d.opts.BundleID)
 	if err == nil && !slices.Contains(schemes, scheme) {
 		return // not the app under test's scheme: never approved for another app
@@ -714,6 +756,10 @@ func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
 	if err := d.require(driver.CapMediaPush); err != nil {
 		return err
 	}
+	apps, ok := d.opts.Apps.(*Apps)
+	if !ok {
+		return unsupported("pushing files is not available on TestingBot real iPhones")
+	}
 	if len(a.Files) == 0 || len(a.Files) > 10 {
 		return errcode.New(errcode.InvalidInput, "add_media needs 1 to 10 files")
 	}
@@ -722,7 +768,7 @@ func (d *Driver) addMedia(ctx context.Context, a driver.ResolvedAction) error {
 	if err != nil {
 		return err
 	}
-	return simctlFailure(d.opts.Apps.Sim.AddMedia(ctx, d.opts.Apps.UDID, staged))
+	return simctlFailure(apps.Sim.AddMedia(ctx, apps.UDID, staged))
 }
 
 // eraseText clears the target field (Chars 0) or taps it and sends Chars backspaces in one keys request.
@@ -751,15 +797,37 @@ func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
 		var p progress
 		return p.mutate(func() error { return d.c.Clear(ctx, id) })
 	}
-	var p progress
-	if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+	before, _, err := d.c.Attribute(ctx, id, "value")
+	if err != nil {
 		return err
 	}
-	keys := make([]string, a.Chars)
-	for i := range keys {
-		keys[i] = "\b"
+	placeholder, _, _ := d.c.Attribute(ctx, id, "placeholderValue")
+	var p progress
+	if d.c.Remote() {
+		// TestingBot real iPhones: mobile: keys ignores delete keys; the element's value endpoint types them (T21 probe).
+		if err := p.mutate(func() error { return d.c.SetValue(ctx, id, strings.Repeat("\b", a.Chars)) }); err != nil {
+			return err
+		}
+	} else {
+		if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+			return err
+		}
+		keys := make([]string, a.Chars)
+		for i := range keys {
+			keys[i] = "\b"
+		}
+		if err := p.mutate(func() error { return d.c.Keys(ctx, keys) }); err != nil {
+			return err
+		}
 	}
-	return p.mutate(func() error { return d.c.Keys(ctx, keys) })
+	after, _, err := d.c.Attribute(ctx, id, "value")
+	if err != nil {
+		return p.after(err)
+	}
+	if before != "" && before != placeholder && after == before {
+		return errcode.New(errcode.DriverError, fmt.Sprintf("erase_text sent %d deletes but the field's text did not change", a.Chars))
+	}
+	return nil
 }
 
 // privacyServices maps a launch permission to its simctl privacy service.
@@ -771,6 +839,10 @@ var privacyServices = map[string]string{"location": "location", "camera": "camer
 func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms map[string]string) error {
 	if err := d.require(driver.CapPermissions); err != nil {
 		return err
+	}
+	apps, ok := d.opts.Apps.(*Apps)
+	if !ok {
+		return unsupported("permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones")
 	}
 	names := slices.Sorted(maps.Keys(perms))
 	for _, n := range names {
@@ -796,7 +868,7 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 		case "unset":
 			action = "reset"
 		}
-		err := d.opts.Apps.Sim.Privacy(ctx, d.opts.Apps.UDID, action, privacyServices[n], bundleID)
+		err := apps.Sim.Privacy(ctx, apps.UDID, action, privacyServices[n], bundleID)
 		if err != nil {
 			if dispatched {
 				return (&progress{dispatched: true}).after(err)
@@ -808,8 +880,29 @@ func (d *Driver) applyPermissions(ctx context.Context, bundleID string, perms ma
 	return nil
 }
 
+// clearState is the clear_state action: refused unless the capability table supports app_reset (TestingBot), then
+// the app is removed and reinstalled by Apps.Reset.
+func (d *Driver) clearState(ctx context.Context, a driver.ResolvedAction) error {
+	if d.caps.Get(driver.CapAppReset).Status == driver.StatusUnsupported || d.opts.Apps == nil {
+		return unsupported(clearStateMsg)
+	}
+	id := a.TargetApp
+	if id == "" {
+		id = driver.AppID(d.opts.BundleID)
+	}
+	return resetFailure(d.opts.Apps.Reset(ctx, id))
+}
+
+func resetFailure(err error) error {
+	switch errcode.CodeOf(err) {
+	case errcode.InvalidInput, errcode.PolicyDenied, errcode.UnsupportedCapability:
+		return err
+	}
+	return (&progress{dispatched: true}).after(err)
+}
+
 func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
-	if a.Kind == driver.KindLaunch && a.ClearState {
+	if a.Kind == driver.KindLaunch && a.ClearState && d.caps.Get(driver.CapAppReset).Status == driver.StatusUnsupported {
 		return unsupported(clearStateMsg)
 	}
 	if d.opts.Apps == nil {
@@ -818,6 +911,11 @@ func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
 	id := a.TargetApp
 	if id == "" {
 		id = driver.AppID(d.opts.BundleID)
+	}
+	if a.Kind == driver.KindLaunch && a.ClearState {
+		if err := resetFailure(d.opts.Apps.Reset(ctx, id)); err != nil {
+			return err
+		}
 	}
 	if a.Kind == driver.KindLaunch && len(a.Permissions) > 0 {
 		if err := d.applyPermissions(ctx, string(id), a.Permissions); err != nil {
