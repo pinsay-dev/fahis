@@ -30,6 +30,7 @@
 </picture></a>
 <nav aria-label="الأقسام">
 <a href="#limits">أين لا يتقدّم</a>
+<a href="#strengths">أين يتقدّم</a>
 <a href="#coverage">التغطية</a>
 <a href="#results">النتائج</a>
 <a href="#method">المنهج</a>
@@ -57,6 +58,15 @@
 <li><strong>كتابة الاختبارات استغرقت مع Fahis وقتاً أطول في المجموع:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> دقيقة على مدى <data value="3" data-metric="authoring.fahis.runs">3</data> من تشغيلات وكيل ذكاء اصطناعي برمجي، مقابل <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> دقيقة على مدى <data value="2" data-metric="authoring.maestro.runs">2</data> من التشغيلات مع Maestro.</li>
 <li><strong>ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso:</strong> يعمل Espresso على الجهاز، فأرقامه على المضيف تخص عملية adb فقط. المقياس المشترك هو زمن معالج الجهاز: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> ثانية، وFahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> ثانية، وMaestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> ثانية.</li>
 <li><strong>لا جهاز فعلياً بعد:</strong> الهواتف والتلفازات الفعلية غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</li>
+</ul>
+</section>
+<section id="strengths">
+<h2>حيث يتقدّم Fahis</h2>
+<ul>
+<li><strong>مطابقة النص العربي:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data> دون أي عمل إضافي؛ وEspresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data> وMaestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> بالنص العادي. ولم يبلغ Maestro <data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> إلا بتعبير نمطي مكتوب يدوياً استغرقت كتابته <data value="45" data-metric="authoring.regex.wall">45</data> دقيقة. <a href="#m-arabic">كيف جرى هذا القياس</a></li>
+<li><strong>التطبيق بالعربية:</strong> نجح Fahis في <data value="220" data-metric="clean.ar.fahis.pass">220</data> من <data value="220" data-metric="clean.ar.fahis.n">220</data> تشغيلاً، وMaestro في <data value="210" data-metric="clean.ar.maestro.pass">210</data>، وEspresso في <data value="170" data-metric="clean.ar.espresso.pass">170</data>. إخفاقات Maestro وEspresso ناتجة عن طريقة كتابة هذه الاختبارات نفسها، لا عن الأداتين. <a href="#m-reliability">كيف جرى هذا القياس</a></li>
+<li><strong>تغيير التشكيل وحده ليس عطلاً:</strong> حين غيّر عطل مزروع نصاً عربياً بالتشكيل وحده، أعطى Fahis نجاحاً صحيحاً <data value="3" data-metric="breaks.fahis.ok-pass">3</data> مرات؛ والإنذارات الكاذبة في كل تشغيلات الأعطال: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>، وMaestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>. ولا يستطيع Espresso الحكم على نص تغيّر. <a href="#m-breaks">كيف جرى هذا القياس</a></li>
+<li><strong>أخف على المضيف من Maestro:</strong> وسيط ذاكرة المضيف <data value="28.2" data-metric="clean.en.fahis.rss_mb_med">28.2</data> ميغابايت مقابل <data value="403.0" data-metric="clean.en.maestro.rss_mb_med">403.0</data> ميغابايت، وزمن معالج المضيف <data value="0.36" data-metric="clean.en.fahis.host_cpu_s_med">0.36</data> ثانية مقابل <data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data> ثانية لكل محاولة (التشغيلات بالإنجليزية). لا يدخل Espresso في هذه المقارنة: أرقامه على المضيف تخص عملية adb فقط. <a href="#m-resources">كيف جرى هذا القياس</a></li>
 </ul>
 </section>
 <section id="coverage">

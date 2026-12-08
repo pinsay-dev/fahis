@@ -30,6 +30,7 @@
 </picture></a>
 <nav aria-label="Sections">
 <a href="#limits">Not ahead</a>
+<a href="#strengths">Ahead</a>
 <a href="#coverage">Coverage</a>
 <a href="#results">Results</a>
 <a href="#method">Method</a>
@@ -57,6 +58,15 @@
 <li><strong>Writing the tests took longer with Fahis in total:</strong> <data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min in <data value="3" data-metric="authoring.fahis.runs">3</data> runs of an AI coding agent, against <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min in <data value="2" data-metric="authoring.maestro.runs">2</data> runs for Maestro.</li>
 <li><strong>Host memory and host CPU are not comparable with Espresso:</strong> Espresso works on the device, so its host numbers cover only the adb process. The shared measure is device CPU time: Espresso <data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s, Fahis <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s, Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s.</li>
 <li><strong>No physical device yet:</strong> physical phones and TVs are not yet qualified, LG webOS is unsupported, and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</li>
+</ul>
+</section>
+<section id="strengths">
+<h2>Where Fahis is ahead</h2>
+<ul>
+<li><strong>Arabic text matching:</strong> Fahis <data value="39/39" data-metric="arabic.fahis.total">39/39</data> with no extra work; Espresso <data value="20/39" data-metric="arabic.espresso.total">20/39</data> and Maestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data> with plain text. Maestro reached <data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> only with a hand-written regular expression that took <data value="45" data-metric="authoring.regex.wall">45</data> min to write. <a href="#m-arabic">How this was measured</a></li>
+<li><strong>App in Arabic:</strong> Fahis passed <data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data> runs, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>. The Maestro and Espresso failures come from how these tests are written, not from the tools. <a href="#m-reliability">How this was measured</a></li>
+<li><strong>A diacritic-only change is not a failure:</strong> when a seeded break changed an Arabic string only by a diacritic, Fahis passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times; false alarms over all break runs: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>, Maestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>. Espresso cannot judge a changed string. <a href="#m-breaks">How this was measured</a></li>
+<li><strong>Lighter on the host than Maestro:</strong> median host memory <data value="28.2" data-metric="clean.en.fahis.rss_mb_med">28.2</data> MB against <data value="403.0" data-metric="clean.en.maestro.rss_mb_med">403.0</data> MB, and host CPU <data value="0.36" data-metric="clean.en.fahis.host_cpu_s_med">0.36</data> s against <data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data> s per attempt (English runs). Espresso is left out: its host numbers cover only adb. <a href="#m-resources">How this was measured</a></li>
 </ul>
 </section>
 <section id="coverage">
