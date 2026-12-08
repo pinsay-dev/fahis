@@ -266,13 +266,13 @@ func TestQABenchsite(t *testing.T) {
 
 	t.Run("benchsite AC6 — English and Arabic pages, a switch on each, Arabic is rtl and translated", func(t *testing.T) {
 		if !regexp.MustCompile(`<html\b[^>]*lang="en"[^>]*dir="ltr"`).MatchString(en.src) {
-			t.Error(`docs/index.html: <html> is not lang="en" dir="ltr"`)
+			t.Error(v1EN + `: <html> is not lang="en" dir="ltr"`)
 		}
 		if !regexp.MustCompile(`<html\b[^>]*lang="ar"[^>]*dir="rtl"`).MatchString(ar.src) {
-			t.Error(`docs/ar/index.html: <html> is not lang="ar" dir="rtl"`)
+			t.Error(v1AR + `: <html> is not lang="ar" dir="rtl"`)
 		}
 		for _, p := range ps {
-			want := map[string]string{"en": "ar/", "ar": "../?lang=en"}[p.lang]
+			want := map[string]string{"en": "../ar/v1/", "ar": "../../v1/?lang=en"}[p.lang]
 			other := map[string]string{"en": "ar", "ar": "en"}[p.lang]
 			sw := elements(p.src, `<a\b[^>]*class="[^"]*lang-switch`)
 			if len(sw) == 0 {
@@ -313,12 +313,12 @@ func TestQABenchsite(t *testing.T) {
 			}
 			if sentence && !seen[run] {
 				seen[run] = true
-				t.Errorf("docs/ar/index.html: English left untranslated: %q", run)
+				t.Errorf("%s: English left untranslated: %q", v1AR, run)
 			}
 		}
 		title := regexp.MustCompile(`(?s)<title>(.*?)</title>`).FindStringSubmatch(ar.src)
 		if title == nil || !hasArabic(title[1]) {
-			t.Error("docs/ar/index.html: <title> is not Arabic")
+			t.Error(v1AR + ": <title> is not Arabic")
 		}
 	})
 
@@ -969,7 +969,7 @@ func TestQABenchsite(t *testing.T) {
 	})
 
 	t.Run("benchsite AC20 — no excluded tool or maker is named on the page or in the published data", func(t *testing.T) {
-		files := []string{"docs/index.html", "docs/ar/index.html"}
+		files := generatedPages(t, root) // every page the generator writes: v1 and v2
 		_ = filepath.WalkDir(filepath.Join(root, "docs", "benchmark"), func(path string, d os.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
 				switch filepath.Ext(path) {
