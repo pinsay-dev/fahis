@@ -64,7 +64,7 @@ func (a *app) newMCPCmd() *cobra.Command {
 					})
 					return l.Config, err
 				},
-				Opener:      fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, RemoteRefusal: "MCP sessions on worker targets are not available in this version: run fahis mcp on the worker host"},
+				Opener:      fahistarget.Routed{Local: fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}}, Cloud: &fahistarget.TestingBot{Getenv: a.deps.getenv}, RemoteRefusal: "MCP sessions on worker targets are not available in this version: run fahis mcp on the worker host"},
 				Home:        a.loaded.Home,
 				SDKRoot:     sdkRoot,
 				Lock:        lock,

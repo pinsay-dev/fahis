@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -39,14 +41,15 @@ func (c Config) MatchProfile() arabic.Profile {
 
 // Target configures a named device/app automation target.
 type Target struct {
-	Platform     string `json:"platform"`
-	Device       string `json:"device"`
-	AVD          string `json:"avd,omitempty"`
-	App          string `json:"app"`
-	Worker       string `json:"worker,omitempty"`
-	Start        bool   `json:"start,omitempty"`
-	Apple        *Apple `json:"apple,omitempty"`
-	VendorDevice string `json:"vendorDevice,omitempty"`
+	Platform     string      `json:"platform"`
+	Device       string      `json:"device"`
+	AVD          string      `json:"avd,omitempty"`
+	App          string      `json:"app"`
+	Worker       string      `json:"worker,omitempty"`
+	Start        bool        `json:"start,omitempty"`
+	Apple        *Apple      `json:"apple,omitempty"`
+	VendorDevice string      `json:"vendorDevice,omitempty"`
+	TestingBot   *TestingBot `json:"testingbot,omitempty"`
 }
 
 // Apple holds optional Apple signing and WebDriverAgent settings for a target.
@@ -171,5 +174,108 @@ func (r *Resources) UnmarshalJSON(data []byte) error {
 	r.AndroidEmulatorMiB = raw.AndroidEmulatorMiB
 	r.AppleSimulatorMiB = raw.AppleSimulatorMiB
 	r.ExistingSessionMiB = raw.ExistingSessionMiB
+	return nil
+}
+
+// TestingBot runs a target on TestingBot's device cloud. Credentials never live here (TESTINGBOT_KEY / TESTINGBOT_SECRET).
+type TestingBot struct {
+	AppFile              string `json:"appFile,omitempty"`    // local .apk; relative = against the config file's folder (resolved at load)
+	AppURL               string `json:"appUrl,omitempty"`     // tb://<appkey> or https://…
+	Device               string `json:"device,omitempty"`     // device name or * pattern ("Pixel 8", "Galaxy S2*")
+	Version              string `json:"version,omitempty"`    // OS version or * pattern ("14", "1*")
+	DeviceID             int    `json:"deviceId,omitempty"`   // exact id from GET /v1/devices
+	RealDevice           *bool  `json:"realDevice,omitempty"` // nil = true
+	PhoneOnly            bool   `json:"phoneOnly,omitempty"`
+	TabletOnly           bool   `json:"tabletOnly,omitempty"`
+	AppiumVersion        string `json:"appiumVersion,omitempty"` // "" = "latest"
+	Locale               string `json:"locale,omitempty"`        // BCP-47 "ar-SA" -> appium:language "ar", appium:locale "SA"
+	TunnelIdentifier     string `json:"tunnelIdentifier,omitempty"`
+	ResigningEnabled     *bool  `json:"resigningEnabled,omitempty"` // iOS only; nil = TestingBot's default (re-sign); false for Enterprise-signed .ipa
+	Build                string `json:"build,omitempty"`
+	Name                 string `json:"name,omitempty"`
+	SessionPerTest       bool   `json:"sessionPerTest,omitempty"`
+	AllocationTimeoutSec int    `json:"allocationTimeoutSec,omitempty"` // 0 = 300; 30..3600
+	IdleTimeoutSec       int    `json:"idleTimeoutSec,omitempty"`       // 0 = 300; 60..7200
+	MaxDurationSec       int    `json:"maxDurationSec,omitempty"`       // 0 = 1800; 300..10800
+	CloudVideo           bool   `json:"cloudVideo,omitempty"`           // opt-in TestingBot screen recording
+	CloudScreenshots     bool   `json:"cloudScreenshots,omitempty"`     // opt-in TestingBot step screenshots
+	CloudLogs            string `json:"cloudLogs,omitempty"`            // "" = "off"; "off" | "strip-parameters" | "full"
+	HubURL               string `json:"hubUrl,omitempty"`               // "" = https://hub.testingbot.com/wd/hub
+	APIURL               string `json:"apiUrl,omitempty"`               // "" = https://api.testingbot.com/v1
+}
+
+// TestingBot defaults (PLAN D1).
+const (
+	TestingBotDefaultAllocationSec  = 300
+	TestingBotDefaultIdleSec        = 300
+	TestingBotDefaultMaxDurationSec = 1800
+)
+
+// Allocation returns the device allocation timeout.
+func (t TestingBot) Allocation() time.Duration {
+	return secondsOrDefault(t.AllocationTimeoutSec, TestingBotDefaultAllocationSec)
+}
+
+// Idle returns the session idle timeout.
+func (t TestingBot) Idle() time.Duration {
+	return secondsOrDefault(t.IdleTimeoutSec, TestingBotDefaultIdleSec)
+}
+
+// MaxDuration returns the maximum session duration.
+func (t TestingBot) MaxDuration() time.Duration {
+	return secondsOrDefault(t.MaxDurationSec, TestingBotDefaultMaxDurationSec)
+}
+
+func secondsOrDefault(n, def int) time.Duration {
+	if n == 0 {
+		n = def
+	}
+	return time.Duration(n) * time.Second
+}
+
+// IsRealDevice reports whether a real device is requested (default true).
+func (t TestingBot) IsRealDevice() bool {
+	return t.RealDevice == nil || *t.RealDevice
+}
+
+// LogsMode returns the cloudLogs mode ("" = "off").
+func (t TestingBot) LogsMode() string {
+	if t.CloudLogs == "" {
+		return "off"
+	}
+	return t.CloudLogs
+}
+
+// Appium returns the Appium version ("" = "latest").
+func (t TestingBot) Appium() string {
+	if t.AppiumVersion == "" {
+		return "latest"
+	}
+	return t.AppiumVersion
+}
+
+var testingBotCredentialKeys = map[string]bool{
+	"key": true, "secret": true, "apikey": true, "apisecret": true, "accesskey": true, "username": true,
+	"password": true, "token": true, "user": true, "clientkey": true, "clientsecret": true,
+}
+
+type testingBotAlias TestingBot
+
+// UnmarshalJSON decodes strictly and refuses credential-looking members with a dedicated message.
+func (t *TestingBot) UnmarshalJSON(data []byte) error {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(data, &members); err != nil {
+		return errcode.Wrap(errcode.InvalidInput, "testingbot: must be an object", err)
+	}
+	for k := range members {
+		if testingBotCredentialKeys[strings.ToLower(k)] {
+			return errcode.New(errcode.InvalidInput, "testingbot."+k+": credentials are never read from fahis.config.json; set TESTINGBOT_KEY and TESTINGBOT_SECRET in the environment")
+		}
+	}
+	var alias testingBotAlias
+	if err := strictjson.Decode(data, &alias, strictjson.Options{}); err != nil {
+		return err
+	}
+	*t = TestingBot(alias)
 	return nil
 }

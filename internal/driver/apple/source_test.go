@@ -282,3 +282,82 @@ func TestParseSourceErrorsHideContent(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestParseAppiumAUT(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "appium_source_ios26.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, n, err := ParseSource(b, SourceOptions{Scale: 3, Platform: driver.IOS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Class != "XCUIElementTypeApplication" || n != 29 {
+		t.Fatalf("root %s, %d nodes; want XCUIElementTypeApplication, 29", root.Class, n)
+	}
+	for _, bad := range []string{`<AppiumAUT/>`, `<AppiumAUT><XCUIElementTypeA/><XCUIElementTypeB/></AppiumAUT>`, `<AppiumAUT>x<XCUIElementTypeA/></AppiumAUT>`} {
+		if _, _, err := ParseSource([]byte(bad), SourceOptions{Scale: 1, Platform: driver.IOS}); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%s: want INVALID_INPUT, got %v", bad, err)
+		}
+	}
+	if _, _, err := ParseSource([]byte(`<AppiumAUT><XCUIElementTypeA><AppiumAUT/></XCUIElementTypeA></AppiumAUT>`), SourceOptions{Scale: 1, Platform: driver.IOS}); err == nil {
+		t.Error("nested AppiumAUT accepted")
+	}
+}
+
+func swiftUIWrapperXML(wrapperAccessible, buttonRect string, extra string) []byte {
+	acc := ` accessible="` + wrapperAccessible + `"`
+	if wrapperAccessible == "" {
+		acc = ""
+	}
+	return wrapperXML("Other", "back", "رجوع", acc, "Button", "back", "رجوع", buttonRect, extra)
+}
+
+// wrapperXML is a parent of class pc around one child of class cc (plus extra siblings inside the parent).
+func wrapperXML(pc, pname, plabel, pacc, cc, cname, clabel, childRect, extra string) []byte {
+	return []byte(`<AppiumAUT><XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" label="App" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">` +
+		`<XCUIElementType` + pc + ` type="XCUIElementType` + pc + `" name="` + pname + `" label="` + plabel + `" enabled="true" visible="true"` + pacc + ` x="313" y="63" width="60" height="36" index="0" traits="">` +
+		`<XCUIElementType` + cc + ` type="XCUIElementType` + cc + `" name="` + cname + `" label="` + clabel + `" enabled="true" visible="true" accessible="true" ` + childRect + ` index="0" traits=""/>` +
+		extra + `</XCUIElementType` + pc + `></XCUIElementTypeApplication></AppiumAUT>`)
+}
+
+func TestParseSourceSwiftUIWrapperKeepsOnlyChildIdentity(t *testing.T) {
+	const same = `x="313" y="63" width="60" height="36"`
+	const sibling = `<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" name="x" label="x" enabled="true" visible="true" accessible="true" x="1" y="1" width="1" height="1" index="1"/>`
+	cases := []struct {
+		name                  string
+		xml                   []byte
+		parent, child         string
+		parentKept, childKept bool
+		id, label             string
+	}{
+		{"wrapper not accessible, same bounds", swiftUIWrapperXML("false", same, ""), "Other", "Button", false, true, "back", "رجوع"},
+		{"wrapper accessible", swiftUIWrapperXML("true", same, ""), "Other", "Button", false, true, "back", "رجوع"},
+		{"iOS 26.2 wrapper with no accessible attribute", swiftUIWrapperXML("", same, ""), "Other", "Button", false, true, "back", "رجوع"},
+		{"StaticText wrapper", wrapperXML("StaticText", "back", "رجوع", "", "Button", "back", "رجوع", same, ""), "StaticText", "Button", false, true, "back", "رجوع"},
+		{"Button over its own StaticText label", wrapperXML("Button", "login", "Login", ` accessible="true"`, "StaticText", "login", "Login", same, ""), "Button", "StaticText", true, true, "login", "Login"},
+		{"Button inside Button", wrapperXML("Button", "back", "رجوع", ` accessible="true"`, "Button", "back", "رجوع", same, ""), "Button", "Button", false, true, "back", "رجوع"},
+		{"different bounds", swiftUIWrapperXML("false", `x="313" y="63" width="50" height="36"`, ""), "Other", "Button", true, true, "back", "رجوع"},
+		{"two children", swiftUIWrapperXML("false", same, sibling), "Other", "Button", true, true, "back", "رجوع"},
+	}
+	for _, c := range cases {
+		root, _, err := ParseSource(c.xml, SourceOptions{Scale: 2})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		w, b := find(root, c.parent)[0], find(root, c.child)[0]
+		if c.parent == c.child {
+			b = find(w, c.child)[1]
+		}
+		for _, e := range []struct {
+			who  string
+			n    *driver.RawNode
+			kept bool
+		}{{"parent", w, c.parentKept}, {"child", b, c.childKept}} {
+			kept := e.n.ResourceID == c.id && e.n.AccessibilityLabel == c.label
+			if kept != e.kept || (!kept && (e.n.ResourceID != "" || e.n.AccessibilityLabel != "")) {
+				t.Errorf("%s: %s = %q %q, want kept=%v", c.name, e.who, e.n.ResourceID, e.n.AccessibilityLabel, e.kept)
+			}
+		}
+	}
+}

@@ -2,6 +2,20 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Added
+- **TestingBot real devices (Android, cloud):** `fahis run` and `fahis mcp` can drive a physical Android phone in TestingBot's cloud, with no local Android SDK, `adb` or Appium. A target gets a `testingbot` object (`targets.<name>.testingbot`, a Schema 1 addition); credentials are only `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` (or `TB_KEY`, `TB_SECRET`) in the environment, and a config that holds them is refused. New: `fahis devices --testingbot [--platform android|ios] [--available] [--json]` and `fahis doctor --testingbot`. Privacy-safe defaults (no public session page, no cloud video, screenshots or logs; each opt-in prints a warning), one reused session per target, the verdict sent to TestingBot, and the session and dashboard link in `run.json` and the reports ([TestingBot Real Devices](docs/en/testingbot.md)).
+- **Support matrix:** Android phones in TestingBot's cloud are now `qualified on TestingBot real devices` (Pixel 8, Android 17; [evidence](qualification/testingbot-real-devices.md)). Phones on a local USB port stay `unqualified on hardware`.
+- **TestingBot: iOS real devices** (XCUITest through TestingBot's hub), not yet qualified ([TestingBot Real Devices](docs/en/testingbot.md#13-ios-real-devices)).
+
+### Fixed
+- TestingBot: a `device`/`version` pattern now asks for a free matching device by its exact name (patterns were sent unchanged and never got a device), and an allocation cut short by the test's timeout is reported as `RESOURCE_LIMIT`.
+- TestingBot iOS: `erase_text` deletes through the element (it reported success and erased nothing) and fails when the text did not change; `clear_state` leaves the session usable; a pooled session that stops answering is replaced; a SwiftUI wrapper no longer makes an `accessibilityId` selector match twice.
+- `terminate` no longer reads the screen tree before and after it (on a slow cloud iPhone it overran the cleanup time); on iOS a wrapper of any type that repeats its only child's identifier, label and frame no longer makes a selector match twice.
+- TestingBot: the verdict sent to TestingBot is a failure when a `finally` step fails; a session that fails right after allocation on iOS is closed; `resigningEnabled` (iOS) keeps an Enterprise signature; `fahis devices --testingbot` shows the resolution.
+- Android: a `tap` or `long_press` whose point is under the on-screen keyboard is now refused with `PRECONDITION_FAILED` ("covered by the on-screen keyboard"; nothing is dispatched). Before, the touch went to the keyboard and the step was reported `confirmed` (since 0.1.0). Emulators with the Fahis IME show no keyboard, so they were not affected. Hide the keyboard first (`press_key: {key: back}`).
+
 ## 0.1.7 (2026-12-08)
 
 ### Fixed

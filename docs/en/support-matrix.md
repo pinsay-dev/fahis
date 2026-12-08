@@ -15,6 +15,7 @@ Levels:
 
 - `qualified (emulator/simulator)`: a live suite passed on an Android emulator or an Apple simulator.
 - `qualified (headless Chrome)`: the TV web driver passed live tests against the demo web app in headless Chrome.
+- `qualified on TestingBot real devices`: a live suite passed on physical devices in TestingBot's cloud; does not qualify local USB hardware.
 - `unqualified on hardware`: no run on a physical device of this class. Emulators and simulators do not substitute.
 - `not benchmarked`: not measured, so Fahis makes no claim.
 - `unsupported`: refused or not available in this version.
@@ -25,7 +26,8 @@ Levels:
 | Android phone (emulator) | Flutter | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | Flutter demo app; UIA2 semantics with the Fahis Unicode IME |
 | Android phone (emulator) | WebView | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | The native demo's WebView screen |
 | Android phone (emulator) | React Native | not benchmarked | [Benchmarks](../../qualification/benchmarks.md) | No React Native app was measured |
-| Android phone (physical) | All surfaces | unqualified on hardware | none | Requires the physical hardware suite before any stable claim |
+| Android phone (physical, TestingBot cloud) | Native views | qualified on TestingBot real devices | [TestingBot real devices](../../qualification/testingbot-real-devices.md) | Pixel 8, Android 17, through `testingbot` targets ([TestingBot](testingbot.md)); other models and versions are not qualified |
+| Android phone (physical, local USB) | All surfaces | unqualified on hardware | none | Requires the physical hardware suite before any stable claim; TestingBot evidence does not cover local USB phones |
 | Android TV (emulator) | Native, DPAD and focus | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | API 34 TV image (`fahis-tv-34`); run on 2026-12-03, not re-run on the final commit ([Android TV](android-tv.md)) |
 | Android TV (physical) | All surfaces | unqualified on hardware | none | Requires physical Android TV qualification |
 | iOS (simulator) | Native | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | `fahis run`, replay and MCP sessions on `fahis-*` simulators (macOS only); prepare once with `fahis doctor --fix --platform ios` ([Apple Setup](apple-setup.md)) |
