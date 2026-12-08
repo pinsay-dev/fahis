@@ -37,6 +37,10 @@ type Config struct {
 	StopUIA2 func(context.Context) error
 	IME      *IME // may be nil: unicode IME fallback then unsupported
 	AppID    driver.AppID
+	// Focus, when set, reads the foreground app and window instead of dumpsys (remote devices). nil = dumpsys.
+	Focus func(ctx context.Context) (appID, window string, err error)
+	// CapOverrides replaces entries of the computed capability table (remote devices that cannot do everything).
+	CapOverrides driver.Capabilities
 }
 
 // Driver implements driver.Driver on top of adb, UIA2 and the Fahis Unicode IME.
@@ -95,6 +99,9 @@ func New(cfg Config) *Driver {
 	}
 	if cfg.Platform == driver.AndroidTV {
 		applyTVCapabilities(caps)
+	}
+	for k, v := range cfg.CapOverrides {
+		caps[k] = v
 	}
 	d := &Driver{
 		cfg:  cfg,
@@ -202,6 +209,9 @@ func (d *Driver) ensureIdleTimeout(ctx context.Context, noIdle bool) error {
 }
 
 func (d *Driver) currentFocus(ctx context.Context) (appID, window string, err error) {
+	if d.cfg.Focus != nil {
+		return d.cfg.Focus(ctx)
+	}
 	return CurrentFocus(ctx, d.cfg.ADB, d.cfg.Serial)
 }
 
