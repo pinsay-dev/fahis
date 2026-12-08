@@ -772,3 +772,36 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 		}
 	}
 }
+
+// "Where Fahis is ahead" follows "Where Fahis is not ahead" and every point carries a measured number and a method link.
+func TestStrengthsSection(t *testing.T) {
+	root := repoRoot(t)
+	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
+		b, err := os.ReadFile(filepath.Join(root, page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		lim, str, cov := strings.Index(src, `<section id="limits">`), strings.Index(src, `<section id="strengths">`), strings.Index(src, `<section id="coverage">`)
+		if lim < 0 || str < 0 || cov < 0 || !(lim < str && str < cov) {
+			t.Fatalf("%s: want #limits < #strengths < #coverage, got offsets %d %d %d", page, lim, str, cov)
+		}
+		if !strings.Contains(src, `<a href="#strengths">`) {
+			t.Errorf("%s: nav has no link to #strengths", page)
+		}
+		sec := src[str:]
+		sec = sec[:strings.Index(sec, "</section>")]
+		items := strings.Split(sec, "<li>")[1:]
+		if len(items) < 4 {
+			t.Errorf("%s: #strengths has %d items, want ≥ 4", page, len(items))
+		}
+		for i, it := range items {
+			if !strings.Contains(it, "data-metric=") {
+				t.Errorf("%s: #strengths item %d shows no measured number", page, i+1)
+			}
+			if !regexp.MustCompile(`<a href="#m-[a-z]+">`).MatchString(it) {
+				t.Errorf("%s: #strengths item %d links no method section", page, i+1)
+			}
+		}
+	}
+}
