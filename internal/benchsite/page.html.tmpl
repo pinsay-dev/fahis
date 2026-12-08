@@ -6,7 +6,7 @@
 <caption>{{t .CaptionKey}}</caption>
 <thead><tr>{{range .Head}}<th scope="col">{{template "cell" .}}</th>{{end}}</tr></thead>
 <tbody>
-{{range .Rows}}<tr>{{range $i, $c := .}}{{if eq $i 0}}<th scope="row">{{template "cell" $c}}</th>{{else}}<td>{{template "cell" $c}}</td>{{end}}{{end}}</tr>
+{{range .Rows}}<tr{{if .Tool}} data-tool="{{.Tool}}"{{end}}>{{range $i, $c := .Cells}}{{if eq $i 0}}<th scope="row">{{template "cell" $c}}</th>{{else}}<td>{{template "cell" $c}}</td>{{end}}{{end}}</tr>
 {{end}}</tbody>
 </table>
 </div>
@@ -14,7 +14,7 @@
 
 {{define "round"}}
 {{$round := .ID}}
-<article class="round" id="round-{{.ID}}">
+<article class="round" id="round-{{.ID}}" data-vs-ratio="{{tx "chart.cmp.ratio"}}" data-vs-more="{{tx "chart.cmp.more"}}" data-vs-part="{{tx "chart.cmp.part"}}" data-vs-less="{{tx "chart.cmp.less"}}" data-vs-same="{{tx "chart.cmp.same"}}" data-na="{{tx "chart.na"}}">
 <h3>{{t "res.round"}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
@@ -24,8 +24,12 @@
 <button type="button" data-runs="en" aria-pressed="true">{{t "res.runs.en"}}</button>
 <button type="button" data-runs="ar" aria-pressed="false">{{t "res.runs.ar"}}</button>
 </div>
+<div class="tool-pick" role="group" aria-label="{{tx "chart.highlight"}}">
+<span class="tool-pick-label">{{t "chart.highlight"}}</span>
+{{range .Tools}}<button type="button" data-pick="{{.ID}}" aria-pressed="false">{{.Name}}</button>
+{{end}}</div>
 <div role="tablist" aria-label="{{tx "res.tablist"}}">
-{{range $i, $p := .Panels}}<button type="button" role="tab" id="tab-{{$round}}-{{$p.ID}}" aria-controls="panel-{{$round}}-{{$p.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{t (printf "res.%s.title" $p.ID)}}</button>
+{{range $i, $p := .Panels}}<button type="button" role="tab" id="tab-{{$round}}-{{$p.ID}}" aria-controls="panel-{{$round}}-{{$p.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{index $.TabIcons $p.ID}}"></use></svg>{{t (printf "res.%s.title" $p.ID)}}</button>
 {{end}}</div>
 {{range $p := .Panels}}
 <section role="tabpanel" id="panel-{{$round}}-{{$p.ID}}" aria-labelledby="tab-{{$round}}-{{$p.ID}}" data-panel="{{$p.ID}}">
@@ -33,9 +37,13 @@
 <div{{if $b.Runs}} data-runs="{{$b.Runs}}"{{end}}>
 {{if $b.Runs}}<h4>{{t (printf "res.runs.%s" $b.Runs)}}</h4>{{end}}
 <p class="caption">{{t $p.CaptionKey}}</p>
-<div class="chart" aria-hidden="true">
-{{range $b.Chart}}<div class="bar" data-tool="{{.Tool}}" style="--v:{{frac .ID .Of .Peers}}"><span class="bar-label">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}</span></div>
-{{end}}</div>
+{{if gt (len $b.Charts) 1}}<div class="metric-switch" role="group" aria-label="{{tx "chart.metric"}}">
+{{range $i, $c := $b.Charts}}<button type="button" data-series="{{$c.Series}}" aria-pressed="{{if eq $i 0}}true{{else}}false{{end}}">{{t $c.LabelKey}}</button>
+{{end}}</div>{{end}}
+{{range $i, $c := $b.Charts}}<div class="chart" role="group" aria-label="{{if $c.LabelKey}}{{tx $c.LabelKey}}{{else}}{{tx (printf "res.%s.title" $p.ID)}}{{end}}" data-series="{{$c.Series}}" data-better="{{$c.Better}}">
+{{if $c.LabelKey}}<p class="chart-cap">{{t $c.LabelKey}}</p>{{end}}{{range $c.Bars}}<button type="button" class="bar" data-tool="{{.Tool}}"{{if .NA}} data-na="true"{{end}} aria-pressed="false" style="--v:{{frac .ID .Of .Peers}}"><span class="bar-label">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}{{if .NA}} <span class="bar-na">{{t "chart.na"}}</span>{{end}}</span></button>
+{{end}}{{if $c.NoteKey}}<p class="chart-note">{{t $c.NoteKey}}</p>{{end}}</div>
+{{end}}<p class="readout" aria-live="polite"></p>
 {{range $b.Tables}}{{template "table" .}}{{end}}
 </div>
 {{end}}
@@ -86,37 +94,40 @@
 <main id="main">
 <section id="what">
 <h1 id="top">{{t "hero.title"}}</h1>
-<p>{{t "hero.line1"}}</p>
-<p>{{t "hero.line2"}}</p>
-<p>{{t "hero.line3"}}</p>
+<p class="lede">{{t "hero.line1"}}</p>
+<ul class="caps">
+{{range .Caps}}<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{.Icon}}"></use></svg><p><strong>{{t (printf "%s.title" .Key)}}</strong> {{t (printf "%s.text" .Key)}}</p></li>
+{{end}}</ul>
 <ul class="headlines">
-<li class="headline"><p>{{t "card.arabic"}}</p><a href="#m-arabic">{{t "card.more"}}</a></li>
-<li class="headline"><p>{{t "card.reliability"}}</p><a href="#m-reliability">{{t "card.more"}}</a></li>
-<li class="headline"><p>{{t "card.breaks"}}</p><a href="#m-breaks">{{t "card.more"}}</a></li>
-<li class="headline"><p>{{t "card.time"}}</p><a href="#m-time">{{t "card.more"}}</a></li>
-</ul>
+{{range .Cards}}<li class="headline"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{.Icon}}"></use></svg><h2 class="card-title">{{t (printf "%s.title" .Key)}}</h2><p class="figure">{{t (printf "%s.figure" .Key)}}</p><p>{{t (printf "%s.text" .Key)}}</p><a href="#m-{{.Method}}">{{t "card.more"}}</a></li>
+{{end}}</ul>
 <p class="headline-round">{{t "card.round"}}</p>
 </section>
 
-<section id="limits">
-<h2>{{t "limits.title"}}</h2>
-<ul>
-<li>{{t "limits.speed"}}</li>
-<li>{{t "limits.authoring"}}</li>
-<li>{{t "limits.resources"}}</li>
-<li>{{t "limits.devices"}}</li>
-</ul>
+<section id="how" aria-labelledby="how-title">
+<h2 id="how-title">{{t "how.title"}}</h2>
+<div class="how-controls" role="group" aria-label="{{tx "how.steps"}}" data-play="{{tx "how.play"}}" data-pause="{{tx "how.pause"}}">
+<button type="button" class="how-play"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-play"></use></svg><span>{{t "how.play"}}</span></button>
+{{range $i, $s := .Steps}}<button type="button" class="how-go" data-step="{{$i}}" aria-label="{{tx (printf "%s.title" $s.Key)}}"></button>
+{{end}}</div>
+<ol class="how-steps">
+{{range $i, $s := .Steps}}<li class="how-step" data-step="{{$i}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{$s.Icon}}"></use></svg><h3>{{t (printf "%s.title" $s.Key)}}</h3><p>{{t (printf "%s.text" $s.Key)}}</p></li>
+{{if lt $i 3}}<li class="how-arrow" aria-hidden="true"><svg class="icon icon-dir" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-arrow"></use></svg></li>
+{{end}}{{end}}</ol>
 </section>
 
-<section id="strengths">
-<h2>{{t "strengths.title"}}</h2>
-<ul>
-<li>{{t "strengths.arabic"}}</li>
-<li>{{t "strengths.reliability"}}</li>
-<li>{{t "strengths.breaks"}}</li>
-<li>{{t "strengths.host"}}</li>
-</ul>
+<div class="verdict">
+<section id="limits" aria-labelledby="limits-title">
+<h2 id="limits-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-down"></use></svg>{{t "limits.title"}}</h2>
+<ul class="points">
+{{range .Limits}}<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{.Icon}}"></use></svg><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>{{end}}</ul>
 </section>
+<section id="strengths" aria-labelledby="strengths-title">
+<h2 id="strengths-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-up"></use></svg>{{t "strengths.title"}}</h2>
+<ul class="points">
+{{range .Strengths}}<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{.Icon}}"></use></svg><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>{{end}}</ul>
+</section>
+</div>
 
 <section id="coverage">
 <h2>{{t "cov.title"}}</h2>
@@ -130,8 +141,8 @@
 <caption>{{t "cov.title"}}</caption>
 <thead><tr><th scope="col">{{t "cov.tool"}}</th>{{range .Coverage.Head}}<th scope="col">{{t .}}</th>{{end}}</tr></thead>
 <tbody>
-{{range .Coverage.Entries}}{{$e := .}}<tr data-entry="{{.ID}}" data-needs="{{.Needs}}"><th scope="row"><a href="{{.URL}}" rel="noopener">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</a>{{if .Badge}} <span class="badge">{{t .Badge}}</span>{{end}}</th>
-{{range $i, $c := .Cells}}{{with $c}}<td{{if .DataValue}} data-value="{{.DataValue}}"{{end}}>{{if .ValueKey}}{{t .ValueKey}}{{else}}{{.ValueText}}{{end}}{{if or .Note .Level}} <button type="button" class="info-btn" popovertarget="tip-{{$e.ID}}-{{.Attr}}" aria-describedby="tip-{{$e.ID}}-{{.Attr}}" aria-label="{{tx "cov.details"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}{{if eq $.Lang "ar"}}، {{else}}, {{end}}{{tx (index $.Coverage.Head $i)}}"></button><span class="tip" id="tip-{{$e.ID}}-{{.Attr}}" popover>{{if .Note}}<span class="note">{{.Note}}</span>{{end}}{{if .Level}}<span class="level">{{.Level}}</span>{{end}}</span>{{end}}{{if .Source}} <a class="source" href="{{.Source}}" rel="noopener" aria-label="{{tx "cov.source"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}{{if eq $.Lang "ar"}}، {{else}}, {{end}}{{tx (index $.Coverage.Head $i)}}">{{t "cov.source"}}</a>{{end}}</td>{{end}}
+{{range .Coverage.Entries}}{{$e := .}}<tr data-entry="{{.ID}}" data-needs="{{.Needs}}"><th scope="row"><a href="{{.URL}}" rel="noopener">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</a></th>
+{{range $i, $c := .Cells}}{{with $c}}<td{{if .DataValue}} data-value="{{.DataValue}}"{{end}}>{{if .DataValue}}<svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{.DataValue}}"></use></svg>{{end}}{{if .ValueKey}}{{t .ValueKey}}{{else}}{{.ValueText}}{{end}}{{if or .Note .Level}} <button type="button" class="info-btn" popovertarget="tip-{{$e.ID}}-{{.Attr}}" aria-describedby="tip-{{$e.ID}}-{{.Attr}}" aria-label="{{tx "cov.details"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}{{if eq $.Lang "ar"}}، {{else}}, {{end}}{{tx (index $.Coverage.Head $i)}}"></button><span class="tip" id="tip-{{$e.ID}}-{{.Attr}}" popover>{{if .Note}}<span class="note">{{.Note}}</span>{{end}}{{if .Level}}<span class="level">{{.Level}}</span>{{end}}</span>{{end}}{{if .Source}} <a class="source" href="{{.Source}}" rel="noopener" aria-label="{{tx "cov.source"}}: {{if $e.NameKey}}{{tx $e.NameKey}}{{else}}{{$e.Name}}{{end}}{{if eq $.Lang "ar"}}، {{else}}, {{end}}{{tx (index $.Coverage.Head $i)}}">{{t "cov.source"}}</a>{{end}}</td>{{end}}
 {{end}}</tr>
 {{end}}</tbody>
 </table>
