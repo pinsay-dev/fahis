@@ -41,7 +41,9 @@ test.describe('JavaScript off', () => {
       await expect(page.locator('#limits')).toBeVisible();
       await expect(page.locator('#limits li').first()).toBeVisible();
       const rows = page.locator('#coverage tr[data-entry]');
-      await expect(rows).toHaveCount(8);
+      // The measured tools only since 2026-12-08 (SPEC 2026-12-08-fahis-site-readable AC1; was 8 rows).
+      const measured = JSON.parse(fs.readFileSync(new URL('../../../../docs/benchmark/coverage.json', import.meta.url), 'utf8')).entries.filter((e) => e.measured);
+      await expect(rows).toHaveCount(measured.length);
       for (const r of await rows.all()) await expect(r).toBeVisible();
       const cards = page.locator('.headline');
       expect(await cards.count()).toBeGreaterThanOrEqual(4);
