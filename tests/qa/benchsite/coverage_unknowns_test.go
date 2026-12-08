@@ -608,6 +608,16 @@ func TestQACoverageUnknowns(t *testing.T) {
 					t.Errorf("%s: #strengths item %d: %s (%q)", p.name, i+1, why, text(it))
 				}
 			}
+			// #limits: every point with numbers shows a column where another tool is ahead of Fahis.
+			for i, it := range elements(element(p.src, "limits"), `<li\b`) {
+				ms := metrics(it)
+				if len(ms) == 0 {
+					continue
+				}
+				if why := behindInData(ms); why != "" {
+					t.Errorf("%s: #limits item %d: %s (%q)", p.name, i+1, why, text(it))
+				}
+			}
 			// Only measured tools are named.
 			st := text(sec)
 			for _, e := range cov.Entries {
@@ -746,7 +756,7 @@ func cssRules(css string) map[string]string {
 var higherIsBetter = map[string]bool{
 	"pass": true, "total": true, "ok-pass": true, "caught": true, "correct accepts": true, "correct rejects": true,
 	"false-alarm": false, "rss_mb_med": false, "host_cpu_s_med": false, "dev_cpu_s_med": false, "total_med": false,
-	"fail": false, "missed": false,
+	"fail": false, "missed": false, "wall": false,
 }
 
 // aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
@@ -802,6 +812,45 @@ func aheadInData(ms []metric) string {
 		return "no number in it shows Fahis ahead of another measured tool"
 	}
 	return ""
+}
+
+// behindInData says why a #limits claim does not hold in the data: it must show at least one column in which
+// another measured tool is strictly ahead of Fahis (a third tool may sit behind Fahis there). "" when it holds.
+func behindInData(ms []metric) string {
+	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
+	type key struct{ group, col string }
+	vals := map[key]map[string]float64{}
+	for _, m := range ms {
+		s := re.FindStringSubmatch(m.id)
+		if s == nil {
+			continue
+		}
+		v, ok := ratio(m.value)
+		if !ok {
+			continue
+		}
+		k := key{s[1], s[3]}
+		if vals[k] == nil {
+			vals[k] = map[string]float64{}
+		}
+		vals[k][s[2]] = v
+	}
+	for k, tools := range vals {
+		hb, known := higherIsBetter[k.col]
+		f, hasF := tools["fahis"]
+		if !known || !hasF {
+			continue
+		}
+		for tool, v := range tools {
+			if tool == "fahis" {
+				continue
+			}
+			if (hb && v > f) || (!hb && v < f) {
+				return ""
+			}
+		}
+	}
+	return "no number in it shows another measured tool ahead of Fahis"
 }
 
 func ratio(v string) (float64, bool) {

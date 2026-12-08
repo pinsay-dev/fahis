@@ -882,6 +882,19 @@ func TestGlanceSections(t *testing.T) {
 		if n := strings.Count(whatSec, `<li class="cap">`); n != 4 {
 			t.Errorf("%s: %d li.cap, want 4", c.page, n)
 		}
+		for i, card := range strings.Split(whatSec, `<li class="headline">`)[1:] {
+			m := figureRe.FindStringSubmatch(card)
+			if m == nil {
+				t.Errorf("%s: headline card %d has no p.figure", c.page, i+1)
+				continue
+			}
+			rest := strings.TrimSpace(dataRe.ReplaceAllString(m[1], " "))
+			for _, w := range strings.Fields(rest) {
+				if !strings.Contains(" "+c.words+" ", " "+w+" ") {
+					t.Errorf("%s: headline card %d figure has %q besides numbers: %q", c.page, i+1, w, m[1])
+				}
+			}
+		}
 		for _, id := range []string{"limits", "strengths"} {
 			sec := src[strings.Index(src, `<section id="`+id+`"`):]
 			sec = sec[:strings.Index(sec, "</section>")]
@@ -1023,8 +1036,6 @@ func TestChartsAccessible(t *testing.T) {
 					if !strings.Contains(p, needle) {
 						t.Errorf("%s: round %s panel %s missing %s", name, r.ID, panelID, needle)
 					}
-					idx := strings.Index(p, `<div class="chart"`)
-					_ = idx
 				}
 				if len(wantSeries) > 1 {
 					locs := chartOpenRe.FindAllStringIndex(p, -1)
