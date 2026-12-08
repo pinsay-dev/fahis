@@ -193,6 +193,9 @@ func validateTestingBot(name string, t Target) error {
 	if (tb.AppFile == "") == (tb.AppURL == "") {
 		return bad(p + ": set exactly one of appFile or appUrl")
 	}
+	if tb.ResigningEnabled != nil && t.Platform != "ios" {
+		return bad(p + ".resigningEnabled: only for platform ios")
+	}
 	if tb.AppFile != "" {
 		lower := strings.ToLower(tb.AppFile)
 		if t.Platform == "ios" {
@@ -210,11 +213,14 @@ func validateTestingBot(name string, t Target) error {
 			}
 		} else {
 			u, err := url.Parse(tb.AppURL)
-			if err != nil || u.Scheme != "https" || u.Host == "" {
+			if err != nil {
 				return bad(p + ".appUrl: must be tb://<appkey> or an https:// URL")
 			}
 			if u.User != nil {
 				return bad(p + ".appUrl" + testingBotCredentialsMsg)
+			}
+			if u.Scheme != "https" || u.Host == "" {
+				return bad(p + ".appUrl: must be tb://<appkey> or an https:// URL")
 			}
 		}
 	}

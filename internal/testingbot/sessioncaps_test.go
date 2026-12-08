@@ -159,3 +159,15 @@ func TestBuildName(t *testing.T) {
 		t.Errorf("utc: %q", got)
 	}
 }
+
+func TestCapsResigningEnabled(t *testing.T) {
+	f := false
+	in := testingbot.CapsInput{Platform: "ios", TB: config.TestingBot{Device: "iPhone*", ResigningEnabled: &f}, AppURL: "tb://abc"}
+	if v, ok := tbo(t, testingbot.Caps(in))["resigningEnabled"]; !ok || v != false {
+		t.Fatalf("resigningEnabled = %v, %v; want false", v, ok)
+	}
+	in.TB.ResigningEnabled = nil
+	if _, ok := tbo(t, testingbot.Caps(in))["resigningEnabled"]; ok {
+		t.Fatal("resigningEnabled set when nil")
+	}
+}

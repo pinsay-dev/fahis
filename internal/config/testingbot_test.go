@@ -90,6 +90,8 @@ func TestTestingBotRefusals(t *testing.T) {
 		{"not apk", tbConfig(tbTarget("", `{"appFile":"a.zip","device":"x"}`)), "testingbot.appFile: must be an .apk file"},
 		{"appUrl http", tbConfig(tbTarget("", `{"appUrl":"http://x.com/a.apk","device":"x"}`)), "testingbot.appUrl: must be tb://<appkey> or an https:// URL"},
 		{"appUrl empty tb", tbConfig(tbTarget("", `{"appUrl":"tb://","device":"x"}`)), "testingbot.appUrl: must be tb://<appkey>"},
+		{"appUrl http creds", tbConfig(tbTarget("", `{"appUrl":"http://u:p@example.com/a.apk","device":"x"}`)), "testingbot.appUrl: " + credMsg},
+		{"resigning on android", tbConfig(tbTarget("", `{`+ok+`,"resigningEnabled":false}`)), "testingbot.resigningEnabled: only for platform ios"},
 		{"appUrl creds", tbConfig(tbTarget("", `{"appUrl":"https://k:s@x.com/a.apk","device":"x"}`)), "testingbot.appUrl: " + credMsg},
 		{"deviceId negative", tbConfig(tbTarget("", `{"appUrl":"tb://x","deviceId":-1}`)), "testingbot.deviceId: must be a positive id from fahis devices --testingbot"},
 		{"deviceId with device", tbConfig(tbTarget("", `{"appUrl":"tb://x","deviceId":5,"device":"x"}`)), "testingbot.deviceId: set deviceId alone"},
@@ -148,5 +150,15 @@ func TestTestingBotLoopbackHubAccepted(t *testing.T) {
 	_, _, err := loadTB(t, tbConfig(tbTarget("", `{"appUrl":"tb://x","device":"x","hubUrl":"http://127.0.0.1:9/wd/hub","apiUrl":"http://[::1]:9/v1"}`)))
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTestingBotResigningEnabledIOS(t *testing.T) {
+	l, _, err := loadTB(t, iosConfig("", `{"appUrl":"tb://x","device":"iPhone*","resigningEnabled":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := l.Config.Targets["cloud"].TestingBot.ResigningEnabled; r == nil || *r {
+		t.Fatalf("resigningEnabled = %v, want false", r)
 	}
 }

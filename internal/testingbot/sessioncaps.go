@@ -71,6 +71,9 @@ func Caps(in CapsInput) map[string]any {
 	if in.TB.TunnelIdentifier != "" {
 		tbo["tunnelIdentifier"] = in.TB.TunnelIdentifier
 	}
+	if ios && in.TB.ResigningEnabled != nil {
+		tbo["resigningEnabled"] = *in.TB.ResigningEnabled
+	}
 	caps["tb:options"] = tbo
 	return caps
 }

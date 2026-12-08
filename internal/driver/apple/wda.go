@@ -265,6 +265,13 @@ func (c *Client) call(ctx context.Context, rq request) (reply, error) {
 	httpFail := func() error { return badResponse(label, mutating, fmt.Sprintf("HTTP %d", resp.StatusCode)) }
 	ok2xx := resp.StatusCode >= 200 && resp.StatusCode <= 299
 
+	if c.remote != nil && resp.StatusCode == http.StatusUnauthorized {
+		e := errcode.New(errcode.PrerequisiteMissing, "TestingBot rejected the credentials (HTTP 401)")
+		if mutating {
+			e = e.WithOutcome(errcode.NotStarted) // a 401 means the command never ran
+		}
+		return rp, e
+	}
 	if c.remote != nil && !ok2xx && !hasW3CError(data, rq.limit) {
 		msg := fmt.Sprintf("testingbot hub HTTP %d", resp.StatusCode)
 		if m := hubMessage(data); m != "" {
@@ -273,7 +280,7 @@ func (c *Client) call(ctx context.Context, rq request) (reply, error) {
 		switch resp.StatusCode {
 		case http.StatusNotFound:
 			return rp, errcode.Wrap(errcode.SessionNotFound, msg, driver.ErrDeviceGone)
-		case http.StatusUnauthorized, http.StatusForbidden:
+		case http.StatusForbidden:
 			return rp, errcode.New(errcode.PrerequisiteMissing, msg)
 		}
 		return rp, uncertainIf(mutating, errcode.New(errcode.DriverError, msg))

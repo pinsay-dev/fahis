@@ -205,7 +205,11 @@ func (a *app) testingBotDevices(ctx context.Context, rawPlatforms []string, avai
 		if d.Available {
 			state = i18n.T(a.lang, "devices.testingbot.available")
 		}
-		_, _ = fmt.Fprintf(a.stdout, "%d  %s  %s  %s %s  %s\n", d.ID, d.Name, d.ModelNumber, d.Platform, d.Version, state)
+		line := fmt.Sprintf("%d  %s  %s  %s %s", d.ID, d.Name, d.ModelNumber, d.Platform, d.Version)
+		if d.Resolution != "" {
+			line += "  " + d.Resolution
+		}
+		_, _ = fmt.Fprintf(a.stdout, "%s  %s\n", line, state)
 	}
 	return nil
 }
