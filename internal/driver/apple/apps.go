@@ -20,7 +20,10 @@ type Apps struct {
 	Locale string
 }
 
-var _ driver.AppManager = (*Apps)(nil)
+var (
+	_ driver.AppManager = (*Apps)(nil)
+	_ AppOps            = (*Apps)(nil)
+)
 
 // Install installs the .app directory art.Path after checking that its CFBundleIdentifier equals art.ID.
 func (a *Apps) Install(ctx context.Context, art driver.AppArtifact) error {
@@ -63,20 +66,25 @@ func (a *Apps) Install(ctx context.Context, art driver.AppArtifact) error {
 
 // Launch launches the app.
 func (a *Apps) Launch(ctx context.Context, id driver.AppID) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id), a.localeArgs()...)
+	return a.Sim.Launch(ctx, a.UDID, string(id), localeArgs(a.Locale)...)
 }
 
 // localeArgs is the launch arguments that set the app's language: "-AppleLanguages (ar-SA) -AppleLocale ar_SA".
-func (a *Apps) localeArgs() []string {
-	if a.Locale == "" {
+func localeArgs(locale string) []string {
+	if locale == "" {
 		return nil
 	}
-	return []string{"-AppleLanguages", "(" + a.Locale + ")", "-AppleLocale", strings.ReplaceAll(a.Locale, "-", "_")}
+	return []string{"-AppleLanguages", "(" + locale + ")", "-AppleLocale", strings.ReplaceAll(locale, "-", "_")}
 }
 
 // LaunchWithArguments launches the app with process arguments; a running copy is terminated first.
 func (a *Apps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id), append(a.localeArgs(), args...)...)
+	return a.Sim.Launch(ctx, a.UDID, string(id), append(localeArgs(a.Locale), args...)...)
+}
+
+// OpenURL opens url on the simulator.
+func (a *Apps) OpenURL(ctx context.Context, _, url string) error {
+	return a.Sim.OpenURL(ctx, a.UDID, url)
 }
 
 // Terminate terminates the app; one that is not running is fine.
