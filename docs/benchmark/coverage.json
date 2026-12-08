@@ -290,9 +290,9 @@
       "id": "appium",
       "name": "Appium 3",
       "url": "https://appium.io/docs/en/latest/",
-      "measured": false,
+      "measured": true,
       "maker": "OpenJS Foundation",
-      "planned": true,
+      "planned": false,
       "cells": {
         "needs_source": {
           "value": "no",

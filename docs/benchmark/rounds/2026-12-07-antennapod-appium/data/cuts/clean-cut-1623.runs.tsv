@@ -1,0 +1,89 @@
+started_at	tool	locale	test	iter	kind	result	exit	fixture_s	tool_s	total_s	host_rss_peak_mb	host_cpu_s	adb_server_cpu_s	device_cpu_s	artifact_bytes	fail_step	fail_msg	load1	order	load_gate	load_wait_s	infra_cause	ready_wait_s	release_wait_s	helper_before	appium_server_rss_mb	appium_server_cpu_s
+2026-12-07T12:58:33Z	fahis	en	SubscriptionFragmentTagsTest#testTagsShown	1	clean-en	PASS	0	1.5	1.7	3.8	26.8	0.40	0.02	4.81	8192	-	-	2.72	1	ok	0	-	1.4	0.4	none		
+2026-12-07T12:58:38Z	appium	en	SubscriptionFragmentTagsTest#testTagsShown	1	clean-en	PASS	0	1.5	2.4	4.7	37.0	0.16	0.05	4.82	36864	-	-	2.74	2	ok	0	-	1.4	0.4	278	176.9	0.15
+2026-12-07T12:58:43Z	maestro	en	SubscriptionFragmentTagsTest#testTagsShown	1	clean-en	PASS	0	1.4	6.1	7.9	304.4	5.13	0.06	6.04	28672	-	-	2.92	3	ok	0	-	1.4	0.2	285		
+2026-12-07T12:58:51Z	espresso	en	SubscriptionFragmentTagsTest#testTagsShown	1	clean-en	PASS	0	0.0	1.4	1.5	9.9	0.00	0.00	1.97	4096	-	-	3.16	4	ok	0	-	0.0	0.0	285		
+2026-12-07T12:58:53Z	fahis	en	SubscriptionFragmentTagsTest#testTagAll	1	clean-en	PASS	0	1.5	3.5	5.4	28.5	0.45	0.04	5.84	12288	-	-	3.16	1	ok	0	-	1.4	0.2	none		
+2026-12-07T12:58:59Z	appium	en	SubscriptionFragmentTagsTest#testTagAll	1	clean-en	PASS	0	1.5	2.7	4.8	37.0	0.17	0.04	4.46	49152	-	-	3.07	2	ok	0	-	1.4	0.2	278	130.9	0.13
+2026-12-07T12:59:04Z	maestro	en	SubscriptionFragmentTagsTest#testTagAll	1	clean-en	PASS	0	1.5	10.1	11.9	430.5	7.23	0.06	7.63	94208	-	-	2.98	3	ok	0	-	1.4	0.2	285		
+2026-12-07T12:59:16Z	espresso	en	SubscriptionFragmentTagsTest#testTagAll	1	clean-en	PASS	0	0.0	1.8	1.9	9.9	0.00	0.00	2.27	4096	-	-	3.96	4	ok	0	-	0.0	0.0	285		
+2026-12-07T12:59:19Z	fahis	en	SubscriptionFragmentTagsTest#testTagUntagged	1	clean-en	PASS	0	1.5	3.5	5.3	28.5	0.43	0.03	5.84	12288	-	-	3.96	1	ok	1	-	1.4	0.2	none		
+2026-12-07T12:59:24Z	appium	en	SubscriptionFragmentTagsTest#testTagUntagged	1	clean-en	PASS	0	1.5	2.7	4.8	37.0	0.16	0.05	4.76	49152	-	-	3.88	2	ok	1	-	1.4	0.2	278	135.0	0.13
+2026-12-07T12:59:30Z	maestro	en	SubscriptionFragmentTagsTest#testTagUntagged	1	clean-en	PASS	0	1.5	10.4	12.2	358.7	7.02	0.06	7.73	118784	-	-	3.81	3	ok	1	-	1.4	0.2	285		
+2026-12-07T12:59:42Z	espresso	en	SubscriptionFragmentTagsTest#testTagUntagged	1	clean-en	PASS	0	0.0	1.9	1.9	9.9	0.00	0.01	2.43	4096	-	-	3.75	4	ok	1	-	0.0	0.0	285		
+2026-12-07T12:59:45Z	fahis	en	SubscriptionFragmentTagsTest#testTagAbc	1	clean-en	PASS	0	1.5	3.4	5.2	28.5	0.44	0.03	5.73	12288	-	-	3.75	1	ok	0	-	1.4	0.2	none		
+2026-12-07T12:59:50Z	appium	en	SubscriptionFragmentTagsTest#testTagAbc	1	clean-en	PASS	0	1.5	2.7	4.8	37.0	0.17	0.05	4.70	45056	-	-	3.48	2	ok	0	-	1.4	0.2	278	135.9	0.08
+2026-12-07T12:59:55Z	maestro	en	SubscriptionFragmentTagsTest#testTagAbc	1	clean-en	PASS	0	1.5	11.8	13.7	357.5	6.65	0.07	8.58	155648	-	-	3.93	3	ok	0	-	1.4	0.2	285		
+2026-12-07T13:00:10Z	espresso	en	SubscriptionFragmentTagsTest#testTagAbc	1	clean-en	PASS	0	0.0	1.9	2.0	9.9	0.00	0.00	2.53	4096	-	-	3.70	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:00:12Z	fahis	en	SubscriptionFragmentTagsTest#testTagDef	1	clean-en	PASS	0	1.5	3.4	5.5	28.3	0.44	0.04	5.84	12288	-	-	3.65	1	ok	0	-	1.4	0.4	none		
+2026-12-07T13:00:18Z	appium	en	SubscriptionFragmentTagsTest#testTagDef	1	clean-en	PASS	0	1.5	2.7	4.8	37.0	0.15	0.04	4.38	49152	-	-	3.59	2	ok	0	-	1.4	0.2	278	135.6	0.10
+2026-12-07T13:00:23Z	maestro	en	SubscriptionFragmentTagsTest#testTagDef	1	clean-en	PASS	0	1.5	12.7	14.6	365.5	7.21	0.07	8.81	176128	-	-	3.63	3	ok	0	-	1.4	0.2	285		
+2026-12-07T13:00:38Z	espresso	en	SubscriptionFragmentTagsTest#testTagDef	1	clean-en	PASS	0	0.0	2.0	2.0	9.9	0.00	0.00	2.41	4096	-	-	3.99	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:00:41Z	fahis	en	QueueFragmentTest#testLockEmptyQueue	1	clean-en	PASS	0	1.2	6.8	8.4	27.8	0.44	0.04	7.33	12288	-	-	4.15	1	ok	0	-	1.2	0.2	none		
+2026-12-07T13:00:49Z	appium	en	QueueFragmentTest#testLockEmptyQueue	1	clean-en	PASS	0	1.2	5.2	7.0	35.9	0.15	0.05	5.44	57344	-	-	3.90	2	ok	0	-	1.2	0.2	278	141.4	0.14
+2026-12-07T13:00:57Z	maestro	en	QueueFragmentTest#testLockEmptyQueue	1	clean-en	PASS	0	1.2	18.1	19.7	355.5	6.76	0.07	9.71	126976	-	-	3.98	3	ok	0	-	1.2	0.2	285		
+2026-12-07T13:01:17Z	espresso	en	QueueFragmentTest#testLockEmptyQueue	1	clean-en	PASS	0	0.0	3.1	3.1	9.9	0.00	0.00	2.82	4096	-	-	4.18	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:01:21Z	fahis	en	QueueFragmentTest#testSortEmptyQueue	1	clean-en	PASS	0	1.2	4.8	6.5	26.3	0.42	0.04	6.08	12288	-	-	4.32	1	ok	0	-	1.2	0.2	none		
+2026-12-07T13:01:28Z	appium	en	QueueFragmentTest#testSortEmptyQueue	1	clean-en	PASS	0	1.5	4.0	6.2	35.9	0.15	0.05	5.17	49152	-	-	3.98	2	ok	0	-	1.4	0.4	278	141.9	0.12
+2026-12-07T13:01:34Z	maestro	en	QueueFragmentTest#testSortEmptyQueue	1	clean-en	PASS	0	1.5	13.3	15.1	345.6	5.94	0.06	8.31	65536	-	-	3.82	3	ok	0	-	1.4	0.2	285		
+2026-12-07T13:01:50Z	espresso	en	QueueFragmentTest#testSortEmptyQueue	1	clean-en	PASS	0	0.0	2.4	2.5	9.9	0.00	0.01	2.55	4096	-	-	3.87	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:01:53Z	fahis	en	QueueFragmentTest#testKeepEmptyQueueSorted	1	clean-en	PASS	0	1.2	3.9	5.7	27.2	0.42	0.03	5.60	12288	-	-	3.80	1	ok	0	-	1.2	0.4	none		
+2026-12-07T13:01:59Z	appium	en	QueueFragmentTest#testKeepEmptyQueueSorted	1	clean-en	PASS	0	1.2	3.3	5.4	35.9	0.15	0.05	4.80	49152	-	-	3.81	2	ok	0	-	1.2	0.4	278	136.7	0.11
+2026-12-07T13:02:05Z	maestro	en	QueueFragmentTest#testKeepEmptyQueueSorted	1	clean-en	PASS	0	1.2	15.4	17.3	396.1	6.73	0.06	9.23	69632	-	-	3.75	3	ok	0	-	1.2	0.4	285		
+2026-12-07T13:02:22Z	espresso	en	QueueFragmentTest#testKeepEmptyQueueSorted	1	clean-en	PASS	0	0.0	2.5	2.5	9.9	0.00	0.01	2.82	4096	-	-	4.66	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:02:26Z	fahis	en	DownloadLogTest#testExistingSubscribedFeed	1	clean-en	PASS	0	1.5	5.2	7.0	27.9	0.45	0.03	8.03	12288	-	-	5.16	1	ok	0	-	1.4	0.2	none		
+2026-12-07T13:02:33Z	appium	en	DownloadLogTest#testExistingSubscribedFeed	1	clean-en	PASS	0	1.5	4.2	6.4	35.9	0.17	0.04	5.47	49152	-	-	4.91	2	ok	0	-	1.4	0.4	278	124.3	0.11
+2026-12-07T13:02:40Z	maestro	en	DownloadLogTest#testExistingSubscribedFeed	1	clean-en	PASS	0	1.4	14.2	15.9	412.6	6.92	0.06	9.48	98304	-	-	5.27	3	ok	0	-	1.4	0.2	285		
+2026-12-07T13:02:56Z	espresso	en	DownloadLogTest#testExistingSubscribedFeed	1	clean-en	PASS	0	0.0	2.5	2.6	9.9	0.00	0.00	2.95	4096	-	-	4.82	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:03:00Z	fahis	en	DownloadLogTest#testNonExistingFeed	1	clean-en	PASS	0	1.5	3.9	6.0	27.3	0.43	0.03	6.80	12288	-	-	5.08	1	ok	0	-	1.4	0.4	none		
+2026-12-07T13:03:06Z	appium	en	DownloadLogTest#testNonExistingFeed	1	clean-en	PASS	0	1.5	3.5	5.5	35.8	0.16	0.04	5.21	45056	-	-	4.75	2	ok	0	-	1.4	0.2	278	127.6	0.11
+2026-12-07T13:03:12Z	maestro	en	DownloadLogTest#testNonExistingFeed	1	clean-en	PASS	0	1.4	12.1	14.1	357.9	6.75	0.06	8.97	57344	-	-	4.61	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:03:26Z	espresso	en	DownloadLogTest#testNonExistingFeed	1	clean-en	PASS	0	0.0	2.2	2.3	9.9	0.00	0.00	2.78	4096	-	-	4.69	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:03:29Z	fahis	en	DownloadLogTest#testExistingMedia	1	clean-en	PASS	0	1.5	5.1	6.9	28.5	0.44	0.03	6.78	12288	-	-	5.75	1	ok	0	-	1.4	0.2	none		
+2026-12-07T13:03:37Z	appium	en	DownloadLogTest#testExistingMedia	1	clean-en	PASS	0	1.4	4.1	6.1	36.1	0.15	0.05	5.55	49152	-	-	5.53	2	ok	0	-	1.4	0.2	278	127.9	0.12
+2026-12-07T13:03:43Z	maestro	en	DownloadLogTest#testExistingMedia	1	clean-en	PASS	0	1.4	13.6	15.7	386.8	6.13	0.07	9.55	90112	-	-	5.33	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:03:59Z	espresso	en	DownloadLogTest#testExistingMedia	1	clean-en	PASS	0	0.0	2.5	2.6	9.9	0.00	0.00	2.91	4096	-	-	4.81	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:04:02Z	fahis	en	DownloadLogTest#testNonExistingMedia	1	clean-en	PASS	0	1.5	3.8	5.7	27.1	0.42	0.03	5.70	12288	-	-	4.81	1	ok	0	-	1.4	0.2	none		
+2026-12-07T13:04:08Z	appium	en	DownloadLogTest#testNonExistingMedia	1	clean-en	PASS	0	1.5	3.4	5.6	35.8	0.16	0.05	4.92	45056	-	-	4.74	2	ok	0	-	1.4	0.4	278	126.3	0.10
+2026-12-07T13:04:14Z	maestro	en	DownloadLogTest#testNonExistingMedia	1	clean-en	PASS	0	1.4	12.1	14.1	374.0	5.99	0.06	8.80	57344	-	-	4.55	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:04:29Z	espresso	en	DownloadLogTest#testNonExistingMedia	1	clean-en	PASS	0	0.0	2.0	2.1	9.9	0.00	0.00	2.69	4096	-	-	3.85	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:04:31Z	fahis	en	BottomNavigationTest#testClickBottomNavigation	1	clean-en	PASS	0	1.5	17.9	20.0	32.5	0.60	0.06	16.40	16384	-	-	3.85	1	ok	0	-	1.4	0.4	none		
+2026-12-07T13:04:52Z	appium	en	BottomNavigationTest#testClickBottomNavigation	1	clean-en	PASS	0	1.5	12.6	14.6	36.2	0.17	0.08	9.72	118784	-	-	3.41	2	ok	0	-	1.4	0.2	278	129.2	0.20
+2026-12-07T13:05:07Z	maestro	en	BottomNavigationTest#testClickBottomNavigation	1	clean-en	PASS	0	1.5	40.4	42.5	379.4	6.87	0.11	19.25	610304	-	-	3.63	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:05:50Z	espresso	en	BottomNavigationTest#testClickBottomNavigation	1	clean-en	PASS	0	0.0	5.8	5.9	9.9	0.00	0.00	5.13	4096	-	-	3.62	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:05:56Z	fahis	en	AboutFragmentTest#testAboutNavigation	1	clean-en	PASS	0	1.2	5.5	7.1	29.0	0.48	0.03	7.16	12288	-	-	3.49	1	ok	0	-	1.2	0.2	none		
+2026-12-07T13:06:04Z	appium	en	AboutFragmentTest#testAboutNavigation	1	clean-en	PASS	0	1.3	4.8	6.7	35.9	0.17	0.05	5.75	45056	-	-	3.18	2	ok	0	-	1.2	0.2	278	128.4	0.11
+2026-12-07T13:06:11Z	maestro	en	AboutFragmentTest#testAboutNavigation	1	clean-en	PASS	0	1.2	11.7	13.3	369.5	6.94	0.07	8.22	69632	-	-	2.92	3	ok	0	-	1.2	0.2	285		
+2026-12-07T13:06:24Z	espresso	en	AboutFragmentTest#testAboutNavigation	1	clean-en	PASS	0	0.0	1.6	1.6	9.9	0.00	0.00	1.91	4096	-	-	4.63	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:06:27Z	fahis	en	AboutFragmentTest#testContributors	1	clean-en	PASS	0	1.2	7.6	9.4	28.5	0.46	0.04	8.66	12288	-	-	4.63	1	ok	0	-	1.2	0.4	none		
+2026-12-07T13:06:36Z	appium	en	AboutFragmentTest#testContributors	1	clean-en	PASS	0	1.2	6.0	8.1	35.9	0.15	0.04	7.25	40960	-	-	4.91	2	ok	0	-	1.2	0.4	278	126.4	0.08
+2026-12-07T13:06:45Z	maestro	en	AboutFragmentTest#testContributors	1	clean-en	PASS	0	1.2	14.2	15.8	353.8	6.81	0.07	10.54	114688	-	-	5.33	3	ok	0	-	1.1	0.2	285		
+2026-12-07T13:07:01Z	espresso	en	AboutFragmentTest#testContributors	1	clean-en	PASS	0	0.0	2.5	2.5	9.9	0.00	0.00	2.86	4096	-	-	5.69	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:07:04Z	fahis	en	AboutFragmentTest#testLicenses	1	clean-en	PASS	0	1.2	7.0	8.8	29.2	0.49	0.04	8.87	12288	-	-	5.48	1	ok	0	-	1.2	0.4	none		
+2026-12-07T13:07:14Z	appium	en	AboutFragmentTest#testLicenses	1	clean-en	PASS	0	1.3	5.5	7.3	35.9	0.16	0.05	6.26	40960	-	-	7.04	2	ok	0	-	1.2	0.2	278	125.1	0.10
+2026-12-07T13:07:21Z	maestro	en	AboutFragmentTest#testLicenses	1	clean-en	PASS	0	1.2	13.7	15.4	421.5	6.85	0.06	9.23	86016	-	-	6.98	3	ok	0	-	1.1	0.4	285		
+2026-12-07T13:07:37Z	espresso	en	AboutFragmentTest#testLicenses	1	clean-en	PASS	0	0.0	2.4	2.4	9.9	0.00	0.01	2.32	4096	-	-	6.15	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:07:40Z	fahis	en	AboutFragmentTest#testPrivacyPolicy	1	clean-en	PASS	0	1.2	5.4	7.2	28.2	0.44	0.04	7.34	12288	-	-	6.62	1	ok	0	-	1.2	0.4	none		
+2026-12-07T13:07:48Z	appium	en	AboutFragmentTest#testPrivacyPolicy	1	clean-en	PASS	0	1.2	4.7	6.5	35.9	0.16	0.04	5.35	40960	-	-	6.57	2	ok	0	-	1.2	0.2	278	126.3	0.09
+2026-12-07T13:07:55Z	maestro	en	AboutFragmentTest#testPrivacyPolicy	1	clean-en	PASS	0	1.2	11.3	12.9	399.3	7.07	0.06	8.36	65536	-	-	5.71	3	ok	0	-	1.2	0.2	285		
+2026-12-07T13:08:08Z	espresso	en	AboutFragmentTest#testPrivacyPolicy	1	clean-en	PASS	0	0.0	1.6	1.6	9.9	0.00	0.00	2.00	4096	-	-	5.30	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:08:10Z	fahis	en	NavigationDrawerTest#testClickNavDrawer	1	clean-en	PASS	0	1.5	43.3	45.4	37.4	0.97	0.13	35.83	24576	-	-	5.36	1	ok	0	-	1.4	0.4	none		
+2026-12-07T13:08:56Z	appium	en	NavigationDrawerTest#testClickNavDrawer	1	clean-en	PASS	0	1.5	28.8	30.8	36.0	0.19	0.11	19.84	163840	-	-	5.52	2	ok	0	-	1.4	0.2	278	132.5	0.27
+2026-12-07T13:09:27Z	maestro	en	NavigationDrawerTest#testClickNavDrawer	1	clean-en	PASS	0	1.5	86.9	88.7	370.4	8.57	0.20	40.05	2850816	-	-	4.45	3	ok	0	-	1.4	0.2	285		
+2026-12-07T13:10:56Z	espresso	en	NavigationDrawerTest#testClickNavDrawer	1	clean-en	PASS	0	0.0	16.5	16.5	9.9	0.00	0.00	12.33	4096	-	-	3.82	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:11:13Z	fahis	en	NavigationDrawerTest#testGoToPreferences	1	clean-en	PASS	0	1.5	4.5	6.3	27.0	0.47	0.04	6.96	12288	-	-	5.60	1	ok	0	-	1.4	0.2	none		
+2026-12-07T13:11:20Z	appium	en	NavigationDrawerTest#testGoToPreferences	1	clean-en	PASS	0	1.3	3.7	5.8	36.0	0.16	0.05	5.04	45056	-	-	4.97	2	ok	0	-	1.1	0.4	278	133.1	0.14
+2026-12-07T13:11:26Z	maestro	en	NavigationDrawerTest#testGoToPreferences	1	clean-en	PASS	0	1.5	13.0	15.0	382.7	6.99	0.07	9.04	110592	-	-	5.05	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:11:42Z	espresso	en	NavigationDrawerTest#testGoToPreferences	1	clean-en	PASS	0	0.0	2.1	2.2	9.9	0.00	0.01	2.36	4096	-	-	4.64	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:11:44Z	fahis	en	TextOnlyFeedsTest#testMarkAsPlayedList	1	clean-en	PASS	0	1.4	4.6	6.4	28.2	0.44	0.03	7.00	12288	-	-	4.43	1	ok	0	-	1.4	0.2	none		
+2026-12-07T13:11:51Z	appium	en	TextOnlyFeedsTest#testMarkAsPlayedList	1	clean-en	PASS	0	1.4	2.8	4.8	35.7	0.14	0.05	4.88	40960	-	-	4.87	2	ok	0	-	1.4	0.2	278	136.2	0.10
+2026-12-07T13:11:56Z	maestro	en	TextOnlyFeedsTest#testMarkAsPlayedList	1	clean-en	PASS	0	1.4	13.1	15.1	412.9	6.95	0.07	9.56	225280	-	-	4.56	3	ok	0	-	1.4	0.4	285		
+2026-12-07T13:12:12Z	espresso	en	TextOnlyFeedsTest#testMarkAsPlayedList	1	clean-en	PASS	0	0.0	2.7	2.7	9.9	0.00	0.00	3.25	4096	-	-	3.92	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:12:15Z	fahis	en	FeedSettingsTest#testClickFeedSettings	1	clean-en	PASS	0	1.7	24.5	26.8	32.7	0.77	0.09	24.84	12288	-	-	3.85	1	ok	0	-	1.6	0.4	none		
+2026-12-07T13:12:42Z	appium	en	FeedSettingsTest#testClickFeedSettings	1	clean-en	PASS	0	1.5	19.5	21.6	35.8	0.18	0.08	16.80	94208	-	-	4.54	2	ok	0	-	1.4	0.2	278	134.7	0.19
+2026-12-07T13:13:04Z	maestro	en	FeedSettingsTest#testClickFeedSettings	1	clean-en	PASS	0	1.7	46.5	48.6	409.2	7.10	0.13	25.62	503808	-	-	4.47	3	ok	0	-	1.6	0.2	285		
+2026-12-07T13:13:53Z	espresso	en	FeedSettingsTest#testClickFeedSettings	1	clean-en	PASS	0	0.0	6.2	6.3	9.9	0.00	0.01	5.00	4096	-	-	7.31	4	ok	0	-	0.0	0.0	285		
+2026-12-07T13:14:00Z	fahis	en	ShareDialogTest#testShareDialogDisplayed	1	clean-en	PASS	0	1.5	6.1	8.2	29.3	0.47	0.04	8.00	12288	-	-	6.57	1	ok	0	-	1.4	0.4	none		
+2026-12-07T13:14:09Z	appium	en	ShareDialogTest#testShareDialogDisplayed	1	clean-en	PASS	0	1.7	4.3	6.8	35.8	0.16	0.05	6.11	53248	-	-	7.00	2	ok	0	-	1.6	0.4	278	129.7	0.12
+2026-12-07T13:14:16Z	maestro	en	ShareDialogTest#testShareDialogDisplayed	1	clean-en	PASS	0	1.7	14.9	17.1	342.2	5.73	0.06	9.55	192512	-	-	6.55	3	ok	0	-	1.6	0.4	285		
+2026-12-07T13:14:33Z	espresso	en	ShareDialogTest#testShareDialogDisplayed	1	clean-en	PASS	0	0.0	2.9	3.0	9.9	0.00	0.01	3.46	4096	-	-	5.47	4	ok	0	-	0.0	0.0	285		
