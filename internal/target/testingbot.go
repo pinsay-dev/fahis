@@ -138,7 +138,7 @@ func (p *TestingBotPool) appsFor(api *testingbot.API) *testingbot.Apps {
 
 // acquire returns the target's idle session (marked busy), or creates one. A session too old to fit another test is
 // retired first; one the hub no longer knows is dropped.
-func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.TestingBot, create func() (*tbSession, error), testTimeout time.Duration) (*tbSession, error) {
+func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.TestingBot, create func() (*tbSession, error), testTimeout time.Duration, now func() time.Time) (*tbSession, error) {
 	for {
 		p.mu.Lock()
 		s := p.sessions[name]
@@ -165,7 +165,7 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 		s.busy = true
 		p.mu.Unlock()
 
-		if time.Since(s.created)+testTimeout > tb.MaxDuration()-time.Minute {
+		if now().Sub(s.created)+testTimeout > tb.MaxDuration()-time.Minute {
 			p.drop(name, s)
 			if err := s.finish(ctx); err != nil {
 				p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
@@ -316,10 +316,14 @@ func (x *TestingBot) Open(ctx context.Context, o Options) (*Opened, error) {
 
 	testTimeout := time.Duration(o.Config.Timeouts.TestMs) * time.Millisecond
 	pooled := x.Pool != nil && !tb.SessionPerTest
+	now := x.Now
+	if now == nil {
+		now = time.Now
+	}
 	create := func() (*tbSession, error) { return x.create(ctx, o, name, t, creds, api, hubURL, policy, getenv) }
 	var tbs *tbSession
 	if pooled {
-		tbs, err = x.Pool.acquire(ctx, name, *tb, create, testTimeout)
+		tbs, err = x.Pool.acquire(ctx, name, *tb, create, testTimeout, now)
 	} else {
 		tbs, err = create()
 	}
@@ -533,16 +537,20 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 	if serial == "" {
 		serial = "testingbot"
 	}
+	osVersion := sc.PlatformVersion
+	if osVersion == "" {
+		osVersion = sel.Device.Version
+	}
 	shell := &testingbot.Shell{Hub: hub}
 	model, _, _, derr := shell.DeviceInfo(ctx)
 	if derr != nil {
-		warnings = append(warnings, fmt.Sprintf("TestingBot device model unavailable: %v", derr))
+		warnings = append(warnings, fmt.Sprintf("TestingBot device model unavailable: %v", scrubErr(derr, policy)))
 	}
 	dash := ""
 	if id, err := api.TestID(ctx, hub.SessionID); err == nil {
 		dash = testingbot.DashboardBase + strconv.Itoa(id)
 	} else {
-		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", err))
+		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", scrubErr(err, policy)))
 	}
 	warnings = append(warnings, testingbot.PrivacyWarnings(tb)...)
 
@@ -551,7 +559,7 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		shell: shell,
 		info: CloudInfo{
 			Provider: "testingbot", SessionID: hub.SessionID, DeviceName: sel.Device.Name,
-			OSVersion: "Android " + sc.PlatformVersion, Model: model, Serial: serial, DashboardURL: dash,
+			OSVersion: "Android " + osVersion, Model: model, Serial: serial, DashboardURL: dash,
 		},
 		created:  now(),
 		api:      api,
@@ -577,35 +585,48 @@ func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target
 	if serial == "" {
 		serial = "testingbot"
 	}
-	ts := &tbSession{hub: hub, api: api, build: build, name: sname, policy: policy, tb: tb}
+	ts := &tbSession{hub: hub, api: api, build: build, name: sname, policy: policy, tb: tb,
+		info: CloudInfo{Provider: "testingbot", SessionID: hub.SessionID}}
+	// The caller's ctx may already be cancelled (often why a step failed); cleanup gets its own budget.
+	cleanup := func(do func(ctx context.Context)) {
+		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		do(cctx)
+	}
 	client, err := apple.NewRemoteClient(hubURL, apple.RemoteHub{Authorization: creds.Authorization()}, hub.SessionID, x.HTTP)
 	if err != nil {
-		_ = ts.finish(ctx)
+		cleanup(func(c context.Context) { _ = ts.finish(c) })
 		return nil, err
 	}
 	ts.ios = client
 	front, err := client.ActiveBundleID(ctx)
 	if err != nil {
-		_ = ts.finish(ctx)
+		cleanup(func(c context.Context) { _ = ts.finish(c) })
 		return nil, err
 	}
 	if front != t.App {
 		ok := false
 		u := testingbot.TestUpdate{Name: sname, Build: build, Groups: []string{"fahis"}, Success: &ok, StatusMessage: "app bundle mismatch"}
-		_ = api.UpdateTest(ctx, hub.SessionID, u)
-		_ = hub.DeleteSession(ctx)
+		cleanup(func(c context.Context) { _ = api.UpdateTest(c, hub.SessionID, u); _ = hub.DeleteSession(c) })
 		return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("targets.%s.testingbot.appFile runs bundle %s, not the target app %s", name, front, t.App))
 	}
 	dash := ""
 	if id, err := api.TestID(ctx, hub.SessionID); err == nil {
 		dash = testingbot.DashboardBase + strconv.Itoa(id)
 	} else {
-		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", err))
+		warnings = append(warnings, fmt.Sprintf("TestingBot dashboard link unavailable: %v", scrubErr(err, policy)))
 	}
 	warnings = append(warnings, testingbot.PrivacyWarnings(tb)...)
+	devName, osVersion := sc.DeviceName, sc.PlatformVersion
+	if devName == "" {
+		devName = sel.Device.Name
+	}
+	if osVersion == "" {
+		osVersion = sel.Device.Version
+	}
 	ts.info = CloudInfo{
-		Provider: "testingbot", SessionID: hub.SessionID, DeviceName: sc.DeviceName,
-		OSVersion: "iOS " + sc.PlatformVersion, Model: sel.Device.Name, Serial: serial, DashboardURL: dash,
+		Provider: "testingbot", SessionID: hub.SessionID, DeviceName: devName,
+		OSVersion: "iOS " + osVersion, Model: sel.Device.Name, Serial: serial, DashboardURL: dash,
 	}
 	ts.appURL = appURL
 	ts.created = created

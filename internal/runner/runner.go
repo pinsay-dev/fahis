@@ -867,6 +867,10 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 			xr, xc, _, _ := applyExpect(t.Expect, res)
 			passed, msg = xr == Passed, xc
 		}
+		// A failed finally step makes a passing test an infrastructure error (promoteCleanup); the cloud verdict follows.
+		if passed && len(cleanupErrs) > 0 {
+			passed, msg = false, string(errcode.DriverError)
+		}
 		op.Report(cctx, target.CloudOutcome{TestName: path, Passed: passed, Message: msg})
 	}
 	// Teardown restores the device (IME, UIA2) even when the finally steps used up the cleanup budget.
