@@ -245,3 +245,20 @@ func TestUnmarshalerCodedErrorKeepsItsMessage(t *testing.T) {
 		t.Fatalf("err = %v, want the generic schema message for an uncoded error", err)
 	}
 }
+
+type otherCoded struct{}
+
+func (*otherCoded) UnmarshalJSON([]byte) error {
+	return errcode.New(errcode.PreconditionFailed, "not an input error")
+}
+
+func TestUnmarshalerOtherCodeStaysInvalidInput(t *testing.T) {
+	var v struct {
+		R otherCoded `json:"r"`
+	}
+	err := Decode([]byte(`{"r":{}}`), &v, Options{})
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.InvalidInput || e.Message != "JSON does not match the schema" {
+		t.Fatalf("err = %v, want INVALID_INPUT with the generic message", err)
+	}
+}
