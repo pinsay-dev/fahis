@@ -1,0 +1,211 @@
+{
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "ncpu": 18,
+    "memsize_bytes": 51539607552,
+    "macos": "27.2.1",
+    "macos_build": "26B131",
+    "java_home": "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home",
+    "java_version_line": "openjdk version \"17.0.21.1\" 2026-11-17 LTS",
+    "adb_version_line": "Android Debug Bridge version 1.0.41",
+    "emulator_version_line": "Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)",
+    "system_image_revision": "14",
+    "avd_config_pinned": [
+      "hw.ramSize=4096",
+      "hw.cpu.ncore=4",
+      "disk.dataPartition.size=6G",
+      "image.sysdir.1=system-images/android-34/google_apis_playstore/arm64-v8a/",
+      "hw.gpu.mode=swiftshader_indirect",
+      "abi.type=arm64-v8a",
+      "hw.lcd.width=1080",
+      "hw.lcd.height=2400",
+      "hw.lcd.density=420"
+    ],
+    "packages_third_party": [
+      "package:de.danoeh.antennapod.core.tests",
+      "package:de.danoeh.antennapod.debug",
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings"
+    ],
+    "packages_helpers_optional": [
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings"
+    ],
+    "power_source_line": "Now drawing from 'AC Power'",
+    "low_power_mode_line": "",
+    "maestro_env": "JAVA_HOME set to host.java_home, JAVA_OPTS and MAESTRO_OPTS unset by run.sh"
+  },
+  "jdk": {
+    "version": "Temurin 21.0.13.1+2 (OpenJDK 21.0.13.1 2026-11-17 LTS)",
+    "java_home": "~/tmp/oss-bench/jdk21-dl/jdk-21.0.13.1+2/Contents/Home",
+    "note": "Homebrew cask temurin@21 needs sudo (not available); the same Temurin 21.0.13.1 tarball from api.adoptium.net was unpacked to a user folder. Build env also set ANDROID_HOME=~/Library/Android/sdk (no local.properties, no file edits)."
+  },
+  "gradle": "9.3.1",
+  "clone": {
+    "path": "~/antennapod-bench",
+    "commit": "08d5fba29907fdbe2f39e27afaa5b7b5873604a9",
+    "push_url": "private"
+  },
+  "build_cmd": "./gradlew :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest -PtestBuildType=debug",
+  "apks": {
+    "app": {
+      "path": "app/build/outputs/apk/play/debug/app-play-debug.apk",
+      "sha256": "7bc4d5ebef1bd2668e0662b04203902de63cca5ce9f2f121eca9dcbc48963061",
+      "package": "de.danoeh.antennapod.debug",
+      "versionName": "3.13.0-beta1",
+      "versionCode": 3130001
+    },
+    "test": {
+      "path": "app/build/outputs/apk/androidTest/play/debug/app-play-debug-androidTest.apk",
+      "sha256": "10ab82cb08593bfc12fe40bdecf0a8bd53ea72b1991b98e6456a954c353454c6",
+      "package": "de.danoeh.antennapod.core.tests",
+      "versionName": ""
+    },
+    "test_v2": {
+      "abs_path": "~/tmp/oss-bench/apk/test-v2.apk",
+      "sha256": "511286d395eb873804afadcbd5e0978054a406be8283e5dc04177e97d6229380",
+      "built_at": "2026-12-05T09:10+03:00",
+      "commit": "7d844a3826b33b4470d40abeace97107b015c4a5",
+      "reason": "adds BenchErrorPathsTest"
+    },
+    "test_v3": {
+      "abs_path": "~/tmp/oss-bench/apk/test-v3.apk",
+      "sha256": "05173053c7ca43c5bfee10203a9f596b24a7cd94b5e0303f043272d5c92314a5",
+      "built_at": "2026-12-05T10:12+03:00",
+      "commit": "7e574cfaab8385ad05c96a2d7a96adc4eee18bed",
+      "reason": "v2 + BenchArabicMatchTest"
+    }
+  },
+  "instrumentation": {
+    "runner": "androidx.test.runner.AndroidJUnitRunner",
+    "target": "de.danoeh.antennapod.debug",
+    "component": "de.danoeh.antennapod.core.tests/androidx.test.runner.AndroidJUnitRunner",
+    "am_instrument": "adb -s emulator-5582 shell am instrument -w -e class de.test.antennapod.<pkg>.<Class>#<method> de.danoeh.antennapod.core.tests/androidx.test.runner.AndroidJUnitRunner"
+  },
+  "avd": {
+    "name": "fahis-oss-34",
+    "config_ini_lines": [
+      "AvdId=fahis-oss-34",
+      "avd.ini.displayname=Fahis OSS bench API 34",
+      "avd.ini.encoding=UTF-8",
+      "PlayStore.enabled=true",
+      "abi.type=arm64-v8a",
+      "hw.cpu.arch=arm64",
+      "hw.cpu.ncore=4",
+      "hw.ramSize=4096",
+      "vm.heapSize=228",
+      "disk.dataPartition.size=6G",
+      "hw.device.manufacturer=Google",
+      "hw.device.name=pixel_6",
+      "hw.lcd.width=1080",
+      "hw.lcd.height=2400",
+      "hw.lcd.density=420",
+      "hw.initialOrientation=portrait",
+      "hw.keyboard=yes",
+      "hw.mainKeys=no",
+      "hw.dPad=no",
+      "hw.trackBall=no",
+      "hw.battery=yes",
+      "hw.sdCard=no",
+      "hw.audioInput=no",
+      "hw.camera.back=none",
+      "hw.camera.front=none",
+      "hw.gps=yes",
+      "hw.accelerometer=yes",
+      "hw.gyroscope=yes",
+      "hw.gpu.enabled=yes",
+      "hw.gpu.mode=swiftshader_indirect",
+      "image.sysdir.1=system-images/android-34/google_apis_playstore/arm64-v8a/",
+      "tag.id=google_apis_playstore",
+      "tag.display=Google Play",
+      "tag.ids=google_apis_playstore",
+      "tag.displaynames=Google Play",
+      "target=android-34",
+      "runtime.network.latency=none",
+      "runtime.network.speed=full",
+      "showDeviceFrame=no"
+    ],
+    "emulator_version": "37.3.10.0 (build_id 16970787)"
+  },
+  "emulator_command": "emulator -avd fahis-oss-34 -port 5582 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none",
+  "device_settings": {
+    "window_animation_scale": "0",
+    "transition_animation_scale": "0",
+    "animator_duration_scale": "0",
+    "stay_on_while_plugged_in": "15",
+    "screen_off_timeout": "2147483647",
+    "battery": [
+      "AC powered: false",
+      "USB powered: false",
+      "status: 2",
+      "level: 100"
+    ],
+    "system_locale": "en-US",
+    "default_input_method": "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+  },
+  "fingerprint": "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036.A4/12096271:user/release-keys",
+  "maestro": "2.13.0",
+  "fahis": {
+    "path": "~/tmp/oss-bench/bin/fahis-0.1.4/fahis",
+    "version": "fahis 0.1.4 (darwin/arm64, go1.27.4)",
+    "binary_sha256": "4d0887625530bb9f1e32117f7c4bb0cb2d9e9ba075a12c674ba79d10aab241a2",
+    "tarball": "fahis/dist/fahis_0.1.4_darwin_arm64.tar.gz",
+    "tarball_sha256": "9f777cf778ea3c02f80fb59e6c9eddac6d0be6ec41a65b1fbf7017a6038e924c",
+    "checksums_txt_match": true,
+    "note": "released 0.1.4; the F6 fix is not in it. IME apk ~/.fahis/cache/ime/fahis-ime.apk exists."
+  },
+  "load_gate": {
+    "load_max": 18,
+    "wait_max_s": 1200,
+    "poll_s": 15,
+    "rule": "Before each method's four-tool group (and before each INFRA group re-run), order.sh waits until the 1-minute load average is below 18 (the core count), checking every 15 s, for at most 20 min; the wait and the load are recorded; on timeout the group runs anyway and its rows get load_gate=timeout (kept, and reported apart)."
+  },
+  "harness": {
+    "poll_interval_s": 0.2,
+    "note": "ready_wait_s and release_wait_s are wall time of the host's polling loops; the part of ready_wait_s spent after bench-ready appeared and before the next poll is unknown (at most the poll interval)."
+  },
+  "round": {
+    "id": "2026-12-07-antennapod-appium",
+    "tools": [
+      "espresso",
+      "fahis",
+      "appium",
+      "maestro"
+    ],
+    "measured_round": "2026-12-04-antennapod",
+    "base_commit": "b4f56b789"
+  },
+  "appium": {
+    "version": "3.9.1",
+    "driver": "appium-uiautomator2-driver 8.7.3",
+    "client": "Appium-Python-Client 5.3.1",
+    "pytest": "8.4.2",
+    "node": "v26.14.0",
+    "prefix": "~/tmp/oss-bench/appium/prefix",
+    "appium_home": "~/tmp/oss-bench/appium/home",
+    "venv": "~/tmp/oss-bench/venv",
+    "server": "127.0.0.1:4725",
+    "server_env": {
+      "ANDROID_HOME": "~/Library/Android/sdk",
+      "ANDROID_SDK_ROOT": "~/Library/Android/sdk",
+      "JAVA_HOME": "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home",
+      "APPIUM_HOME": "~/tmp/oss-bench/appium/home"
+    },
+    "capabilities": {
+      "platformName": "Android",
+      "appium:automationName": "UiAutomator2",
+      "appium:udid": "emulator-5582",
+      "appium:noReset": true,
+      "appium:autoGrantPermissions": false,
+      "appium:newCommandTimeout": 120
+    },
+    "uia2_server_shipped": "v10.7.6",
+    "uia2_server_installed_after_session": "10.7.6 / 285",
+    "fahis_0_1_4_pinned_uia2_server": "v10.6.6 (drivers.lock.json has no versionCode)",
+    "fahis_pinned_uia2_version_code": 278
+  }
+}

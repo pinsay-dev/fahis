@@ -1,0 +1,112 @@
+Seconds are medians over PASS attempts; max (per method, n < 20) and nearest-rank p95 (ALL rows) are over PASS attempts; worst_total_s is over all results including FAIL; fail_total_med is the median total_s of FAIL attempts; load1_med, ready_wait_med and release_wait_med are over all results; total_adj_med is total_s minus ready_wait_s and release_wait_s, over PASS attempts. ALL rows also print the p95 of the per-method medians (total_p95_of_med, tool_p95_of_med). Resource columns are medians over PASS attempts (host_cpu_s and rss_mb: the tool's host process tree; adb_cpu_s: adb server delta; dev_cpu_s: whole device busy delta; artifact_kb: du -sk of the tool's output). Runs with INFRA are re-run as whole groups: the first re-run group with no INFRA replaces the original.
+
+## Locale ar: overall per tool, raw (4 methods)
+
+| tool | locale | test | n | pass | fail | infra | flaky | total_med | total_p95 | total_p95_of_med | tool_med | tool_p95 | tool_p95_of_med | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | ar | ALL | 40 | 39 | 1 | 0 | 1 (attempt FAILs 1) | 2.1 | 2.3 | 2.3 | 2.1 | 2.2 | 2.2 | 12.2 | 12.2 | 3.5 | 0.0 | 0.0 | 2.1 | 9.9 | 0.00 | 0.00 | 2.39 | 4 |
+| fahis | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 7.0 | 7.4 | 7.4 | 5.0 | 6.0 | 6.0 | 7.5 | - | 3.5 | 1.4 | 0.4 | 5.2 | 27.1 | 0.41 | 0.03 | 5.50 | 12 |
+| appium | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 5.2 | 6.6 | 6.5 | 3.2 | 4.5 | 4.3 | 7.0 | - | 3.7 | 1.2 | 0.2 | 3.6 | 36.0 | 0.14 | 0.04 | 4.68 | 42 |
+| maestro | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 14.0 | 19.8 | 19.0 | 12.2 | 17.7 | 17.1 | 20.0 | - | 3.7 | 1.2 | 0.2 | 12.4 | 395.2 | 7.00 | 0.06 | 8.25 | 86 |
+
+## Locale ar: overall per tool, by-design subset (4 methods no tool has in BY_DESIGN.tsv)
+
+| tool | locale | test | n | pass | fail | infra | flaky | total_med | total_p95 | total_p95_of_med | tool_med | tool_p95 | tool_p95_of_med | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | ar | ALL | 40 | 39 | 1 | 0 | 1 (attempt FAILs 1) | 2.1 | 2.3 | 2.3 | 2.1 | 2.2 | 2.2 | 12.2 | 12.2 | 3.5 | 0.0 | 0.0 | 2.1 | 9.9 | 0.00 | 0.00 | 2.39 | 4 |
+| fahis | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 7.0 | 7.4 | 7.4 | 5.0 | 6.0 | 6.0 | 7.5 | - | 3.5 | 1.4 | 0.4 | 5.2 | 27.1 | 0.41 | 0.03 | 5.50 | 12 |
+| appium | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 5.2 | 6.6 | 6.5 | 3.2 | 4.5 | 4.3 | 7.0 | - | 3.7 | 1.2 | 0.2 | 3.6 | 36.0 | 0.14 | 0.04 | 4.68 | 42 |
+| maestro | ar | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 14.0 | 19.8 | 19.0 | 12.2 | 17.7 | 17.1 | 20.0 | - | 3.7 | 1.2 | 0.2 | 12.4 | 395.2 | 7.00 | 0.06 | 8.25 | 86 |
+
+Rows with load_gate=timeout: espresso 0, fahis 0, appium 0, maestro 0
+
+## Locale ar: per method
+
+| tool | locale | test | by_design | n | pass | fail | infra | flaky | total_med | total_max | tool_med | tool_max | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | ar | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 2.3 | 2.3 | 2.2 | 2.2 | 2.3 | - | 3.6 | 0.0 | 0.0 | 2.3 | 9.9 | 0.00 | 0.00 | 2.98 | 4 |
+| espresso | ar | BenchErrorPathsTest#testN2Feed404 | - | 10 | 9 | 1 | 0 | FLAKY | 1.3 | 1.4 | 1.2 | 1.3 | 12.2 | 12.2 | 4.0 | 0.0 | 0.0 | 1.3 | 9.9 | 0.00 | 0.00 | 1.68 | 4 |
+| espresso | ar | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 1.9 | 1.9 | 1.8 | 1.8 | 1.9 | - | 3.3 | 0.0 | 0.0 | 1.9 | 9.9 | 0.00 | 0.00 | 2.33 | 4 |
+| espresso | ar | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 2.2 | 2.2 | 2.1 | 2.2 | 2.2 | - | 3.4 | 0.0 | 0.0 | 2.2 | 9.9 | 0.00 | 0.00 | 2.46 | 4 |
+| fahis | ar | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 6.9 | 7.2 | 4.9 | 5.3 | 7.2 | - | 3.4 | 1.4 | 0.4 | 5.1 | 27.6 | 0.41 | 0.03 | 6.71 | 12 |
+| fahis | ar | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 7.4 | 7.5 | 6.0 | 6.1 | 7.5 | - | 3.7 | 0.9 | 0.2 | 6.3 | 25.9 | 0.58 | 0.03 | 5.07 | 12 |
+| fahis | ar | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 4.8 | 5.2 | 2.7 | 3.2 | 5.2 | - | 3.2 | 1.4 | 0.4 | 3.0 | 26.6 | 0.40 | 0.03 | 5.03 | 12 |
+| fahis | ar | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 7.1 | 7.4 | 5.3 | 5.4 | 7.4 | - | 3.8 | 1.2 | 0.4 | 5.5 | 27.9 | 0.43 | 0.03 | 5.98 | 12 |
+| appium | ar | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 6.5 | 6.6 | 4.3 | 4.3 | 6.6 | - | 3.5 | 1.4 | 0.3 | 4.7 | 36.0 | 0.14 | 0.04 | 5.54 | 52 |
+| appium | ar | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 3.5 | 3.6 | 1.9 | 1.9 | 3.6 | - | 3.7 | 0.9 | 0.2 | 2.4 | 36.0 | 0.14 | 0.04 | 3.83 | 40 |
+| appium | ar | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 4.8 | 4.8 | 2.5 | 2.6 | 4.8 | - | 3.8 | 1.4 | 0.4 | 3.0 | 35.9 | 0.14 | 0.04 | 4.58 | 40 |
+| appium | ar | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 5.8 | 7.0 | 3.9 | 5.2 | 7.0 | - | 3.9 | 1.2 | 0.2 | 4.3 | 36.0 | 0.14 | 0.05 | 5.11 | 44 |
+| maestro | ar | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 19.0 | 20.0 | 17.1 | 18.0 | 20.0 | - | 3.9 | 1.4 | 0.4 | 17.4 | 404.2 | 7.83 | 0.07 | 11.29 | 118 |
+| maestro | ar | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 7.5 | 7.7 | 6.1 | 6.3 | 7.7 | - | 3.8 | 0.9 | 0.2 | 6.4 | 401.4 | 6.71 | 0.05 | 5.76 | 24 |
+| maestro | ar | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 11.1 | 12.0 | 9.1 | 9.9 | 12.0 | - | 3.6 | 1.4 | 0.4 | 9.3 | 395.2 | 6.85 | 0.05 | 7.29 | 44 |
+| maestro | ar | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 16.2 | 16.7 | 14.6 | 14.9 | 16.7 | - | 3.9 | 1.2 | 0.2 | 14.8 | 389.8 | 7.22 | 0.07 | 9.18 | 160 |
+
+INFRA attempts by infra_cause (every attempt, locale ar):
+  espresso: none
+  fahis: none
+  appium: none
+  maestro: none
+
+FAIL attempts by fail_step (every attempt, locale ar):
+  espresso: testN2Feed404 1
+  fahis: none
+  appium: none
+  maestro: none
+
+flaky = a method with both a PASS and a FAIL; n = 10 per method: a noisy count. The ALL rows print it with the attempt-level FAIL count beside it.
+
+## Locale en: overall per tool, raw (4 methods)
+
+| tool | locale | test | n | pass | fail | infra | flaky | total_med | total_p95 | total_p95_of_med | tool_med | tool_p95 | tool_p95_of_med | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | en | ALL | 40 | 39 | 1 | 0 | 1 (attempt FAILs 1) | 2.1 | 2.3 | 2.3 | 2.1 | 2.2 | 2.2 | 12.1 | 12.1 | 3.7 | 0.0 | 0.0 | 2.1 | 9.9 | 0.00 | 0.00 | 2.37 | 4 |
+| fahis | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 6.8 | 7.4 | 7.4 | 4.9 | 6.0 | 6.0 | 7.8 | - | 3.7 | 1.3 | 0.2 | 5.2 | 26.9 | 0.41 | 0.03 | 5.59 | 12 |
+| appium | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 5.2 | 6.4 | 6.3 | 3.2 | 4.3 | 4.2 | 6.6 | - | 3.7 | 1.2 | 0.2 | 3.6 | 36.0 | 0.14 | 0.04 | 4.73 | 42 |
+| maestro | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 13.8 | 19.4 | 19.1 | 12.1 | 17.4 | 17.2 | 19.5 | - | 3.8 | 1.2 | 0.2 | 12.3 | 400.0 | 7.00 | 0.06 | 8.15 | 78 |
+
+## Locale en: overall per tool, by-design subset (4 methods no tool has in BY_DESIGN.tsv)
+
+| tool | locale | test | n | pass | fail | infra | flaky | total_med | total_p95 | total_p95_of_med | tool_med | tool_p95 | tool_p95_of_med | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | en | ALL | 40 | 39 | 1 | 0 | 1 (attempt FAILs 1) | 2.1 | 2.3 | 2.3 | 2.1 | 2.2 | 2.2 | 12.1 | 12.1 | 3.7 | 0.0 | 0.0 | 2.1 | 9.9 | 0.00 | 0.00 | 2.37 | 4 |
+| fahis | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 6.8 | 7.4 | 7.4 | 4.9 | 6.0 | 6.0 | 7.8 | - | 3.7 | 1.3 | 0.2 | 5.2 | 26.9 | 0.41 | 0.03 | 5.59 | 12 |
+| appium | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 5.2 | 6.4 | 6.3 | 3.2 | 4.3 | 4.2 | 6.6 | - | 3.7 | 1.2 | 0.2 | 3.6 | 36.0 | 0.14 | 0.04 | 4.73 | 42 |
+| maestro | en | ALL | 40 | 40 | 0 | 0 | 0 (attempt FAILs 0) | 13.8 | 19.4 | 19.1 | 12.1 | 17.4 | 17.2 | 19.5 | - | 3.8 | 1.2 | 0.2 | 12.3 | 400.0 | 7.00 | 0.06 | 8.15 | 78 |
+
+Rows with load_gate=timeout: espresso 0, fahis 0, appium 0, maestro 0
+
+## Locale en: per method
+
+| tool | locale | test | by_design | n | pass | fail | infra | flaky | total_med | total_max | tool_med | tool_max | worst_total_s | fail_total_med | load1_med | ready_wait_med | release_wait_med | total_adj_med | rss_mb_med | host_cpu_s_med | adb_cpu_s_med | dev_cpu_s_med | artifact_kb_med |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| espresso | en | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 2.3 | 2.3 | 2.2 | 2.2 | 2.3 | - | 3.3 | 0.0 | 0.0 | 2.3 | 9.9 | 0.00 | 0.00 | 2.99 | 4 |
+| espresso | en | BenchErrorPathsTest#testN2Feed404 | - | 10 | 9 | 1 | 0 | FLAKY | 1.3 | 1.5 | 1.2 | 1.4 | 12.1 | 12.1 | 3.9 | 0.0 | 0.0 | 1.3 | 9.9 | 0.00 | 0.00 | 1.69 | 4 |
+| espresso | en | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 1.9 | 1.9 | 1.8 | 1.8 | 1.9 | - | 4.0 | 0.0 | 0.0 | 1.9 | 9.9 | 0.00 | 0.00 | 2.29 | 4 |
+| espresso | en | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 2.2 | 2.3 | 2.1 | 2.2 | 2.3 | - | 3.8 | 0.0 | 0.0 | 2.2 | 9.9 | 0.00 | 0.01 | 2.48 | 4 |
+| fahis | en | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 6.7 | 6.8 | 4.9 | 4.9 | 6.8 | - | 3.5 | 1.4 | 0.2 | 5.1 | 27.5 | 0.41 | 0.03 | 6.55 | 12 |
+| fahis | en | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 7.4 | 7.8 | 6.0 | 6.0 | 7.8 | - | 3.6 | 0.9 | 0.2 | 6.3 | 25.7 | 0.58 | 0.03 | 5.08 | 12 |
+| fahis | en | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 4.8 | 4.8 | 2.7 | 2.8 | 4.8 | - | 4.2 | 1.4 | 0.4 | 3.0 | 26.6 | 0.40 | 0.03 | 4.92 | 12 |
+| fahis | en | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 7.0 | 7.3 | 5.3 | 5.5 | 7.3 | - | 3.7 | 1.2 | 0.2 | 5.5 | 27.5 | 0.42 | 0.03 | 6.00 | 12 |
+| appium | en | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 6.3 | 6.6 | 4.2 | 4.3 | 6.6 | - | 3.7 | 1.4 | 0.4 | 4.6 | 36.0 | 0.14 | 0.04 | 5.58 | 52 |
+| appium | en | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 3.5 | 3.7 | 1.9 | 1.9 | 3.7 | - | 3.5 | 0.9 | 0.2 | 2.4 | 36.0 | 0.14 | 0.04 | 3.77 | 40 |
+| appium | en | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 4.8 | 4.8 | 2.5 | 2.6 | 4.8 | - | 4.3 | 1.4 | 0.4 | 3.0 | 35.9 | 0.14 | 0.04 | 4.54 | 40 |
+| appium | en | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 5.7 | 6.3 | 3.9 | 4.4 | 6.3 | - | 3.8 | 1.2 | 0.2 | 4.3 | 36.0 | 0.14 | 0.05 | 4.93 | 44 |
+| maestro | en | BenchErrorPathsTest#testN1InvalidUrl | - | 10 | 10 | 0 | 0 | - | 19.1 | 19.5 | 17.2 | 17.6 | 19.5 | - | 3.7 | 1.4 | 0.3 | 17.5 | 412.2 | 7.84 | 0.07 | 11.13 | 116 |
+| maestro | en | BenchErrorPathsTest#testN2Feed404 | - | 10 | 10 | 0 | 0 | - | 7.5 | 7.8 | 6.1 | 6.4 | 7.8 | - | 3.5 | 0.9 | 0.2 | 6.3 | 412.3 | 6.70 | 0.05 | 5.82 | 24 |
+| maestro | en | BenchErrorPathsTest#testN3FailedDownloadReason | - | 10 | 10 | 0 | 0 | - | 10.9 | 11.4 | 9.1 | 9.6 | 11.4 | - | 4.1 | 1.4 | 0.3 | 9.3 | 393.5 | 6.87 | 0.06 | 7.28 | 44 |
+| maestro | en | BenchErrorPathsTest#testN4SearchNoResults | - | 10 | 10 | 0 | 0 | - | 16.4 | 16.8 | 14.6 | 15.1 | 16.8 | - | 3.9 | 1.2 | 0.3 | 14.9 | 383.1 | 7.09 | 0.07 | 9.31 | 162 |
+
+INFRA attempts by infra_cause (every attempt, locale en):
+  espresso: none
+  fahis: none
+  appium: none
+  maestro: none
+
+FAIL attempts by fail_step (every attempt, locale en):
+  espresso: testN2Feed404 1
+  fahis: none
+  appium: none
+  maestro: none
+
+flaky = a method with both a PASS and a FAIL; n = 10 per method: a noisy count. The ALL rows print it with the attempt-level FAIL count beside it.
+
