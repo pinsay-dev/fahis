@@ -860,7 +860,14 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		}
 	}
 	if op.Report != nil {
-		op.Report(cctx, target.CloudOutcome{TestName: path, Passed: res.Result == Passed, Message: res.ErrorCode})
+		// The cloud verdict follows the test's own result: a failure the test expects (`expect`) and got is a pass,
+		// and an expected failure that did not happen is a failure (the same mapping as the run's result).
+		passed, msg := res.Result == Passed, res.ErrorCode
+		if t.Expect != nil {
+			xr, xc, _, _ := applyExpect(t.Expect, res)
+			passed, msg = xr == Passed, xc
+		}
+		op.Report(cctx, target.CloudOutcome{TestName: path, Passed: passed, Message: msg})
 	}
 	// Teardown restores the device (IME, UIA2) even when the finally steps used up the cleanup budget.
 	closeCtx := cctx

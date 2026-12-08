@@ -150,3 +150,20 @@ func TestTestingBotTargetRunsOneTestAtATime(t *testing.T) {
 		t.Fatalf("tests %d, max open at once %d", len(res.Tests), op.max.Load())
 	}
 }
+
+func TestCloudReportsExpectedFailureAsPassed(t *testing.T) {
+	dir := t.TempDir()
+	x := writeTest(t, dir, "a_expect.fahis.yaml", "expect:\n  result: failed\n  step: check\n  errorCode: ASSERTION_FAILED\n", failTitle)
+	y := writeTest(t, dir, "b_expect_missed.fahis.yaml", "expect:\n  result: failed\n  step: check\n", assertTitle)
+	op := &cloudOpener{}
+	res, err := Run(context.Background(), []string{x, y}, cloudOptions(op))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Tests) != 2 || res.Tests[0].Result != Passed || res.Tests[1].Result != Failed {
+		t.Fatalf("results: %+v", res.Tests)
+	}
+	if len(op.outcomes) != 2 || !op.outcomes[0].Passed || op.outcomes[1].Passed || op.outcomes[0].Message != "" {
+		t.Fatalf("outcomes: %+v", op.outcomes)
+	}
+}
