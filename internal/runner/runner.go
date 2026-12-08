@@ -1297,10 +1297,21 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	var after *snapshot.Snapshot
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
-	if isOD && (awaited != nil || swipeSettles) {
+	terminates := s.Action.Op == action.OpTerminate && isOD
+	if isOD && (awaited != nil || swipeSettles || terminates) {
 		o := session.DoOptions{Fresh: awaited}
 		if swipeSettles {
 			o.After = driver.ObserveOptions{NoIdleWait: true}
+		}
+		if terminates {
+			// The app under test leaves: nothing reads the screen it leaves behind, and terminate resolves only its own
+			// appId. On a slow cloud iPhone each tree read takes seconds, and two of them overran the cleanup budget (T23).
+			o.SkipAfter = true
+			if lo, ok := e.sess.(target.LatestObserver); ok {
+				if snap, valid := lo.Latest(); valid && snap != nil {
+					o.Fresh = snap
+				}
+			}
 		}
 		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
 	} else {
