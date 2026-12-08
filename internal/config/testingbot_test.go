@@ -134,13 +134,19 @@ func TestTestingBotRefusals(t *testing.T) {
 func TestTestingBotCredentialMembers(t *testing.T) {
 	for _, k := range []string{"secret", "apiKey", "Password", "TOKEN", "clientSecret"} {
 		t.Run(k, func(t *testing.T) {
-			_, _, err := loadTB(t, tbConfig(tbTarget("", `{"appUrl":"tb://x","device":"x","`+k+`":"x"}`)))
-			if err == nil || errcode.CodeOf(err) != errcode.InvalidInput {
+			_, _, err := loadTB(t, tbConfig(tbTarget("", `{"appUrl":"tb://x","device":"x","`+k+`":"in-file-value-7c1e"}`)))
+			e, ok := errcode.As(err)
+			if !ok || e.Code != errcode.InvalidInput {
 				t.Fatalf("err = %v", err)
 			}
+			// The CLI shows the message, not the cause: the dedicated text must be the message itself, not hidden
+			// behind strictjson's generic "JSON does not match the schema".
 			want := "testingbot." + k + ": credentials are never read from fahis.config.json; set TESTINGBOT_KEY and TESTINGBOT_SECRET in the environment"
-			if !strings.Contains(err.Error(), want) {
-				t.Fatalf("error %q does not contain %q", err.Error(), want)
+			if e.Message != want {
+				t.Fatalf("message %q, want %q", e.Message, want)
+			}
+			if strings.Contains(err.Error(), "in-file-value-7c1e") {
+				t.Fatalf("error echoes the refused value: %q", err.Error())
 			}
 		})
 	}
