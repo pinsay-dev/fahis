@@ -391,8 +391,8 @@
         },
         "web": {
           "value": "partial",
-          "text_en": "Web views inside apps; not a browser test tool",
-          "text_ar": "WebView داخل التطبيقات؛ ليس أداة اختبار متصفحات",
+          "text_en": "Web views inside apps",
+          "text_ar": "WebView داخل التطبيقات",
           "source": "https://developer.apple.com/documentation/xcuiautomation/xcuielement/elementtype/webview"
         },
         "format": {
@@ -469,7 +469,8 @@
         },
         "ai_mcp": {
           "value": "yes",
-          "text_en": "",
+          "text_en": "MCP server for its Enterprise and trial editions only",
+          "text_ar": "خادم MCP لإصداري Enterprise والتجربة فقط",
           "source": "https://docs.katalon.com/katalon-studio/studioassist/mcp-servers/host-katalon-studio-mcp-server"
         },
         "arabic_rtl": {

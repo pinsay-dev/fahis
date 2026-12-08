@@ -741,6 +741,7 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 		}
 	}
 	btnRe := regexp.MustCompile(`<button type="button" class="info-btn" popovertarget="([^"]+)" aria-describedby="([^"]+)" aria-label="([^"]+)"></button><span class="tip" id="([^"]+)" popover(?:="auto")?>`)
+	labelPrefix := map[string]string{"docs/index.html": "Details: ", "docs/ar/index.html": "تفاصيل: "}
 	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
 		b, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
@@ -760,8 +761,8 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 				t.Errorf("%s: popover id %q used twice", page, m[1])
 			}
 			seen[m[1]] = true
-			if !strings.Contains(m[3], ": ") {
-				t.Errorf("%s: info button label %q does not name the tool and column", page, m[3])
+			if !strings.HasPrefix(m[3], labelPrefix[page]) || len(m[3]) <= len(labelPrefix[page]) {
+				t.Errorf("%s: info button label %q does not start with %q and name the tool and column", page, m[3], labelPrefix[page])
 			}
 		}
 		notes := strings.Count(src, `<span class="note">`) + strings.Count(src, `<span class="level">`)
