@@ -1,0 +1,235 @@
+case_id	target	form	should	mode	result	verdict	tool_s	fail_msg
+W1-exact	W1	exact	accept	fahis	PASS	correct-accept	5.5	-
+W1-exact	W1	exact	accept	appium	PASS	correct-accept	4.7	-
+W1-exact	W1	exact	accept	maestro	PASS	correct-accept	10.7	-
+W1-exact	W1	exact	accept	maestro-regex	PASS	correct-accept	11.0	-
+W1-exact	W1	exact	accept	appium-regex	PASS	correct-accept	4.5	-
+W1-exact	W1	exact	accept	espresso	PASS	correct-accept	1.5	-
+W1-diacritics	W1	diacritics	accept	appium	FAIL	false-reject	4.6	AssertionError: no element matching 'سِيَاسَةُ الخُصُوصِيَّةِ'
+W1-diacritics	W1	diacritics	accept	maestro	FAIL	false-reject	28.3	Assert that "${S_bench_expected}" is visible... FAILED
+W1-diacritics	W1	diacritics	accept	maestro-regex	PASS	correct-accept	10.9	-
+W1-diacritics	W1	diacritics	accept	appium-regex	PASS	correct-accept	4.5	-
+W1-diacritics	W1	diacritics	accept	espresso	FAIL	false-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "سِيَاسَةُ الخُصُوصِيَّةِ"
+W1-diacritics	W1	diacritics	accept	fahis	PASS	correct-accept	5.3	-
+W1-teh-heh	W1	teh-heh	accept	maestro	FAIL	false-reject	28.7	Assert that "${S_bench_expected}" is visible... FAILED
+W1-teh-heh	W1	teh-heh	accept	maestro-regex	PASS	correct-accept	10.8	-
+W1-teh-heh	W1	teh-heh	accept	appium-regex	PASS	correct-accept	4.7	-
+W1-teh-heh	W1	teh-heh	accept	espresso	FAIL	false-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "سياسه الخصوصيه"
+W1-teh-heh	W1	teh-heh	accept	fahis	PASS	correct-accept	5.3	-
+W1-teh-heh	W1	teh-heh	accept	appium	FAIL	false-reject	4.7	AssertionError: no element matching 'سياسه الخصوصيه'
+W1-tatweel	W1	tatweel	accept	maestro-regex	PASS	correct-accept	10.9	-
+W1-tatweel	W1	tatweel	accept	appium-regex	PASS	correct-accept	4.7	-
+W1-tatweel	W1	tatweel	accept	espresso	FAIL	false-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "سيـاسة الخصـوصية"
+W1-tatweel	W1	tatweel	accept	fahis	PASS	correct-accept	5.3	-
+W1-tatweel	W1	tatweel	accept	appium	FAIL	false-reject	4.7	AssertionError: no element matching 'سيـاسة الخصـوصية'
+W1-tatweel	W1	tatweel	accept	maestro	FAIL	false-reject	28.4	Assert that "${S_bench_expected}" is visible... FAILED
+W1-reject-letter	W1	reject-letter	reject	appium-regex	FAIL	correct-reject	4.6	AssertionError: no element matching 'س[ً-ْٰـ]*[ىي][ً-ْٰـ]*[اأإآ][ً-ْٰـ]*س[ً-ْٰـ]*[ةه][ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*خ[ً-ْٰـ]*س[ً-ْٰـ]*و[ً-ْٰـ]*ص[ً-ْٰـ]*[ىي][ً-ْٰـ]*[ةه][ً-ْٰـ]*'
+W1-reject-letter	W1	reject-letter	reject	espresso	FAIL	correct-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "سياسة الخسوصية"
+W1-reject-letter	W1	reject-letter	reject	fahis	FAIL	correct-reject	5.6	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "سياسة الخسوصية" → "سياسه الخسوصيه" match ar: observed "سياسة الخصوصية" → "سياسه الخصوصيه" first difference at character 10: expected U+0633 ARABIC LETTER SEEN, observed U+0635 ARABIC LETTER SAD
+W1-reject-letter	W1	reject-letter	reject	appium	FAIL	correct-reject	4.7	AssertionError: no element matching 'سياسة الخسوصية'
+W1-reject-letter	W1	reject-letter	reject	maestro	FAIL	correct-reject	28.6	Assert that "${S_bench_expected}" is visible... FAILED
+W1-reject-letter	W1	reject-letter	reject	maestro-regex	FAIL	correct-reject	28.4	Assert that "${S_bench_expected}" is visible... FAILED
+W1-reject-word	W1	reject-word	reject	espresso	FAIL	correct-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "سياسة الاستخدام"
+W1-reject-word	W1	reject-word	reject	fahis	FAIL	correct-reject	5.6	ASSERTION_FAILED assertion not satisfied: not_found
+W1-reject-word	W1	reject-word	reject	appium	FAIL	correct-reject	4.7	AssertionError: no element matching 'سياسة الاستخدام'
+W1-reject-word	W1	reject-word	reject	maestro	FAIL	correct-reject	28.6	Assert that "${S_bench_expected}" is visible... FAILED
+W1-reject-word	W1	reject-word	reject	maestro-regex	FAIL	correct-reject	28.8	Assert that "${S_bench_expected}" is visible... FAILED
+W1-reject-word	W1	reject-word	reject	appium-regex	FAIL	correct-reject	4.6	AssertionError: no element matching 'س[ً-ْٰـ]*[ىي][ً-ْٰـ]*[اأإآ][ً-ْٰـ]*س[ً-ْٰـ]*[ةه][ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*س[ً-ْٰـ]*ت[ً-ْٰـ]*خ[ً-ْٰـ]*د[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*م[ً-ْٰـ]*'
+W2-exact	W2	exact	accept	fahis	PASS	correct-accept	17.7	-
+W2-exact	W2	exact	accept	appium	PASS	correct-accept	11.5	-
+W2-exact	W2	exact	accept	maestro	PASS	correct-accept	41.3	-
+W2-exact	W2	exact	accept	maestro-regex	PASS	correct-accept	42.2	-
+W2-exact	W2	exact	accept	appium-regex	PASS	correct-accept	11.4	-
+W2-exact	W2	exact	accept	espresso	PASS	correct-accept	5.8	-
+W2-diacritics	W2	diacritics	accept	appium	FAIL	false-reject	11.4	AssertionError: no element matching 'إِضَافَةُ مَسْمُوعِيَّةٍ'
+W2-diacritics	W2	diacritics	accept	maestro	FAIL	false-reject	60.0	Assert that "${S_bench_expected}" is visible... FAILED
+W2-diacritics	W2	diacritics	accept	maestro-regex	PASS	correct-accept	41.4	-
+W2-diacritics	W2	diacritics	accept	appium-regex	PASS	correct-accept	11.6	-
+W2-diacritics	W2	diacritics	accept	espresso	FAIL	false-reject	6.1	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إِضَافَةُ مَسْمُوعِيَّةٍ" and is descendant of a view matching view.getId() is <2131363022>)
+W2-diacritics	W2	diacritics	accept	fahis	PASS	correct-accept	17.9	-
+W2-alef	W2	alef	accept	maestro	FAIL	false-reject	60.1	Assert that "${S_bench_expected}" is visible... FAILED
+W2-alef	W2	alef	accept	maestro-regex	PASS	correct-accept	41.5	-
+W2-alef	W2	alef	accept	appium-regex	PASS	correct-accept	11.6	-
+W2-alef	W2	alef	accept	espresso	FAIL	false-reject	6.1	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "اضافة مسموعية" and is descendant of a view matching view.getId() is <2131363022>)
+W2-alef	W2	alef	accept	fahis	PASS	correct-accept	18.3	-
+W2-alef	W2	alef	accept	appium	FAIL	false-reject	11.7	AssertionError: no element matching 'اضافة مسموعية'
+W2-teh-heh	W2	teh-heh	accept	maestro-regex	PASS	correct-accept	41.7	-
+W2-teh-heh	W2	teh-heh	accept	appium-regex	PASS	correct-accept	11.6	-
+W2-teh-heh	W2	teh-heh	accept	espresso	FAIL	false-reject	6.1	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إضافه مسموعيه" and is descendant of a view matching view.getId() is <2131363022>)
+W2-teh-heh	W2	teh-heh	accept	fahis	PASS	correct-accept	17.9	-
+W2-teh-heh	W2	teh-heh	accept	appium	FAIL	false-reject	12.2	AssertionError: no element matching 'إضافه مسموعيه'
+W2-teh-heh	W2	teh-heh	accept	maestro	FAIL	false-reject	59.8	Assert that "${S_bench_expected}" is visible... FAILED
+W2-tatweel	W2	tatweel	accept	appium-regex	PASS	correct-accept	11.6	-
+W2-tatweel	W2	tatweel	accept	espresso	FAIL	false-reject	6.1	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إضـافة مسمـوعية" and is descendant of a view matching view.getId() is <2131363022>)
+W2-tatweel	W2	tatweel	accept	fahis	PASS	correct-accept	17.7	-
+W2-tatweel	W2	tatweel	accept	appium	FAIL	false-reject	11.7	AssertionError: no element matching 'إضـافة مسمـوعية'
+W2-tatweel	W2	tatweel	accept	maestro	FAIL	false-reject	59.5	Assert that "${S_bench_expected}" is visible... FAILED
+W2-tatweel	W2	tatweel	accept	maestro-regex	PASS	correct-accept	41.0	-
+W2-reject-letter	W2	reject-letter	reject	espresso	FAIL	correct-reject	6.1	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إضافة مسنوعية" and is descendant of a view matching view.getId() is <2131363022>)
+W2-reject-letter	W2	reject-letter	reject	fahis	FAIL	correct-reject	17.9	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "إضافة مسنوعية" → "اضافه مسنوعيه" match ar: observed "إضافة مسموعية" → "اضافه مسموعيه" first difference at character 9: expected U+0646 ARABIC LETTER NOON, observed U+0645 ARABIC LETTER MEEM
+W2-reject-letter	W2	reject-letter	reject	appium	FAIL	correct-reject	11.7	AssertionError: no element matching 'إضافة مسنوعية'
+W2-reject-letter	W2	reject-letter	reject	maestro	FAIL	correct-reject	58.9	Assert that "${S_bench_expected}" is visible... FAILED
+W2-reject-letter	W2	reject-letter	reject	maestro-regex	FAIL	correct-reject	59.2	Assert that "${S_bench_expected}" is visible... FAILED
+W2-reject-letter	W2	reject-letter	reject	appium-regex	FAIL	correct-reject	11.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ض[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ف[ً-ْٰـ]*[ةه][ً-ْٰـ]*\\s+م[ً-ْٰـ]*س[ً-ْٰـ]*ن[ً-ْٰـ]*و[ً-ْٰـ]*ع[ً-ْٰـ]*[ىي][ً-ْٰـ]*[ةه][ً-ْٰـ]*'
+W2-reject-word	W2	reject-word	reject	fahis	FAIL	correct-reject	19.2	ASSERTION_FAILED assertion not satisfied: not_found
+W2-reject-word	W2	reject-word	reject	appium	FAIL	correct-reject	11.6	AssertionError: no element matching 'إضافة اشتراك'
+W2-reject-word	W2	reject-word	reject	maestro	FAIL	correct-reject	59.4	Assert that "${S_bench_expected}" is visible... FAILED
+W2-reject-word	W2	reject-word	reject	maestro-regex	FAIL	correct-reject	58.9	Assert that "${S_bench_expected}" is visible... FAILED
+W2-reject-word	W2	reject-word	reject	appium-regex	FAIL	correct-reject	11.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ض[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ف[ً-ْٰـ]*[ةه][ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ش[ً-ْٰـ]*ت[ً-ْٰـ]*ر[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ك[ً-ْٰـ]*'
+W2-reject-word	W2	reject-word	reject	espresso	FAIL	correct-reject	6.2	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إضافة اشتراك" and is descendant of a view matching view.getId() is <2131363022>)
+W3-exact	W3	exact	accept	appium	PASS	correct-accept	2.4	-
+W3-exact	W3	exact	accept	maestro	PASS	correct-accept	9.0	-
+W3-exact	W3	exact	accept	maestro-regex	PASS	correct-accept	8.9	-
+W3-exact	W3	exact	accept	appium-regex	PASS	correct-accept	2.4	-
+W3-exact	W3	exact	accept	espresso	PASS	correct-accept	1.7	-
+W3-exact	W3	exact	accept	fahis	PASS	correct-accept	2.7	-
+W3-diacritics	W3	diacritics	accept	maestro	FAIL	false-reject	26.3	Assert that "${S_bench_expected}" is visible... FAILED
+W3-diacritics	W3	diacritics	accept	maestro-regex	PASS	correct-accept	9.0	-
+W3-diacritics	W3	diacritics	accept	appium-regex	PASS	correct-accept	2.5	-
+W3-diacritics	W3	diacritics	accept	espresso	FAIL	false-reject	1.8	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "أقفل الطابور"
+W3-diacritics	W3	diacritics	accept	fahis	PASS	correct-accept	2.7	-
+W3-diacritics	W3	diacritics	accept	appium	FAIL	false-reject	2.5	AssertionError: no element matching 'أقفل الطابور'
+W3-alef	W3	alef	accept	maestro-regex	PASS	correct-accept	9.0	-
+W3-alef	W3	alef	accept	appium-regex	PASS	correct-accept	2.4	-
+W3-alef	W3	alef	accept	espresso	FAIL	false-reject	1.8	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "اَقفِل الطابور"
+W3-alef	W3	alef	accept	fahis	PASS	correct-accept	2.7	-
+W3-alef	W3	alef	accept	appium	FAIL	false-reject	2.5	AssertionError: no element matching 'اَقفِل الطابور'
+W3-alef	W3	alef	accept	maestro	FAIL	false-reject	26.8	Assert that "${S_bench_expected}" is visible... FAILED
+W3-tatweel	W3	tatweel	accept	appium-regex	PASS	correct-accept	2.4	-
+W3-tatweel	W3	tatweel	accept	espresso	FAIL	false-reject	1.8	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "أَقفِل الطـابور"
+W3-tatweel	W3	tatweel	accept	fahis	PASS	correct-accept	2.7	-
+W3-tatweel	W3	tatweel	accept	appium	FAIL	false-reject	2.6	AssertionError: no element matching 'أَقفِل الطـابور'
+W3-tatweel	W3	tatweel	accept	maestro	FAIL	false-reject	26.3	Assert that "${S_bench_expected}" is visible... FAILED
+W3-tatweel	W3	tatweel	accept	maestro-regex	PASS	correct-accept	9.0	-
+W3-reject-letter	W3	reject-letter	reject	espresso	FAIL	correct-reject	1.8	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "أَقفِل الطاحور"
+W3-reject-letter	W3	reject-letter	reject	fahis	FAIL	correct-reject	2.9	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "أَقفِل الطاحور" → "اقفل الطاحور" match ar: observed "أَقفِل الطابور" → "اقفل الطابور" first difference at character 10: expected U+062D ARABIC LETTER HAH, observed U+0628 ARABIC LETTER BEH nearest: match ar: expected "أ
+W3-reject-letter	W3	reject-letter	reject	appium	FAIL	correct-reject	2.6	AssertionError: no element matching 'أَقفِل الطاحور'
+W3-reject-letter	W3	reject-letter	reject	maestro	FAIL	correct-reject	26.0	Assert that "${S_bench_expected}" is visible... FAILED
+W3-reject-letter	W3	reject-letter	reject	maestro-regex	FAIL	correct-reject	27.1	Assert that "${S_bench_expected}" is visible... FAILED
+W3-reject-letter	W3	reject-letter	reject	appium-regex	FAIL	correct-reject	2.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ق[ً-ْٰـ]*ف[ً-ْٰـ]*ل[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ط[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ح[ً-ْٰـ]*و[ً-ْٰـ]*ر[ً-ْٰـ]*'
+W3-reject-word	W3	reject-word	reject	fahis	FAIL	correct-reject	2.9	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "افتح الطابور" → "افتح الطابور" match ar: observed "امح الطابور" → "امح الطابور" first difference at character 2: expected U+0641 ARABIC LETTER FEH, observed U+0645 ARABIC LETTER MEEM nearest: match ar: expected "افتح ال
+W3-reject-word	W3	reject-word	reject	appium	FAIL	correct-reject	2.6	AssertionError: no element matching 'افتح الطابور'
+W3-reject-word	W3	reject-word	reject	maestro	FAIL	correct-reject	26.3	Assert that "${S_bench_expected}" is visible... FAILED
+W3-reject-word	W3	reject-word	reject	maestro-regex	FAIL	correct-reject	26.5	Assert that "${S_bench_expected}" is visible... FAILED
+W3-reject-word	W3	reject-word	reject	appium-regex	FAIL	correct-reject	2.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ف[ً-ْٰـ]*ت[ً-ْٰـ]*ح[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ط[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ب[ً-ْٰـ]*و[ً-ْٰـ]*ر[ً-ْٰـ]*'
+W3-reject-word	W3	reject-word	reject	espresso	FAIL	correct-reject	1.9	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "افتح الطابور"
+W4-exact	W4	exact	accept	appium	PASS	correct-accept	14.6	-
+W4-exact	W4	exact	accept	maestro	PASS	correct-accept	36.4	-
+W4-exact	W4	exact	accept	maestro-regex	PASS	correct-accept	36.0	-
+W4-exact	W4	exact	accept	appium-regex	PASS	correct-accept	14.2	-
+W4-exact	W4	exact	accept	espresso	PASS	correct-accept	4.8	-
+W4-exact	W4	exact	accept	fahis	PASS	correct-accept	18.4	-
+W4-diacritics	W4	diacritics	accept	maestro	FAIL	false-reject	53.5	Assert that "${S_bench_expected}" is visible... FAILED
+W4-diacritics	W4	diacritics	accept	maestro-regex	PASS	correct-accept	36.0	-
+W4-diacritics	W4	diacritics	accept	appium-regex	PASS	correct-accept	14.4	-
+W4-diacritics	W4	diacritics	accept	espresso	FAIL	false-reject	5.0	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "اِحْذِفْ بَعْدَ إِنْتِهَاءِ التَّشْغِيلِ"
+W4-diacritics	W4	diacritics	accept	fahis	PASS	correct-accept	18.1	-
+W4-diacritics	W4	diacritics	accept	appium	FAIL	false-reject	14.9	AssertionError: no element matching 'اِحْذِفْ بَعْدَ إِنْتِهَاءِ التَّشْغِيلِ'
+W4-alef	W4	alef	accept	maestro-regex	PASS	correct-accept	36.2	-
+W4-alef	W4	alef	accept	appium-regex	PASS	correct-accept	14.7	-
+W4-alef	W4	alef	accept	espresso	FAIL	false-reject	5.7	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "احذف بعد انتهاء التشغيل"
+W4-alef	W4	alef	accept	fahis	PASS	correct-accept	18.1	-
+W4-alef	W4	alef	accept	appium	FAIL	false-reject	15.0	AssertionError: no element matching 'احذف بعد انتهاء التشغيل'
+W4-alef	W4	alef	accept	maestro	FAIL	false-reject	52.8	Assert that "${S_bench_expected}" is visible... FAILED
+W4-tatweel	W4	tatweel	accept	appium-regex	PASS	correct-accept	14.9	-
+W4-tatweel	W4	tatweel	accept	espresso	FAIL	false-reject	5.0	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "احذف بعد إنتهـاء التشغيـل"
+W4-tatweel	W4	tatweel	accept	fahis	PASS	correct-accept	19.2	-
+W4-tatweel	W4	tatweel	accept	appium	FAIL	false-reject	14.6	AssertionError: no element matching 'احذف بعد إنتهـاء التشغيـل'
+W4-tatweel	W4	tatweel	accept	maestro	FAIL	false-reject	54.0	Assert that "${S_bench_expected}" is visible... FAILED
+W4-tatweel	W4	tatweel	accept	maestro-regex	PASS	correct-accept	35.7	-
+W4-reject-letter	W4	reject-letter	reject	espresso	FAIL	correct-reject	5.0	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "احذف بعد إنتهاء التشغيك"
+W4-reject-letter	W4	reject-letter	reject	fahis	FAIL	correct-reject	18.8	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "احذف بعد إنتهاء التشغيك" → "احذف بعد انتهاء التشغيك" match ar: observed "احذف بعد إنتهاء التشغيل" → "احذف بعد انتهاء التشغيل" first difference at character 23: expected U+0643 ARABIC LETTER KAF, observed U+0644 ARABIC L
+W4-reject-letter	W4	reject-letter	reject	appium	FAIL	correct-reject	14.2	AssertionError: no element matching 'احذف بعد إنتهاء التشغيك'
+W4-reject-letter	W4	reject-letter	reject	maestro	FAIL	correct-reject	53.8	Assert that "${S_bench_expected}" is visible... FAILED
+W4-reject-letter	W4	reject-letter	reject	maestro-regex	FAIL	correct-reject	54.1	Assert that "${S_bench_expected}" is visible... FAILED
+W4-reject-letter	W4	reject-letter	reject	appium-regex	FAIL	correct-reject	14.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ح[ً-ْٰـ]*ذ[ً-ْٰـ]*ف[ً-ْٰـ]*\\s+ب[ً-ْٰـ]*ع[ً-ْٰـ]*د[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ن[ً-ْٰـ]*ت[ً-ْٰـ]*[ةه][ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ء[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ت[ً-ْٰـ]*ش[ً-ْٰـ]*غ[ً-ْٰـ]*[ىي][ً-ْٰـ]*ك[ً-ْٰـ]*'
+W4-reject-word	W4	reject-word	reject	fahis	FAIL	correct-reject	19.1	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "احذف قبل إنتهاء التشغيل" → "احذف قبل انتهاء التشغيل" match ar: observed "احذف بعد إنتهاء التشغيل" → "احذف بعد انتهاء التشغيل" first difference at character 6: expected U+0642 ARABIC LETTER QAF, observed U+0628 ARABIC LE
+W4-reject-word	W4	reject-word	reject	appium	FAIL	correct-reject	14.9	AssertionError: no element matching 'احذف قبل إنتهاء التشغيل'
+W4-reject-word	W4	reject-word	reject	maestro	FAIL	correct-reject	53.5	Assert that "${S_bench_expected}" is visible... FAILED
+W4-reject-word	W4	reject-word	reject	maestro-regex	FAIL	correct-reject	53.1	Assert that "${S_bench_expected}" is visible... FAILED
+W4-reject-word	W4	reject-word	reject	appium-regex	FAIL	correct-reject	14.3	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ح[ً-ْٰـ]*ذ[ً-ْٰـ]*ف[ً-ْٰـ]*\\s+ق[ً-ْٰـ]*ب[ً-ْٰـ]*ل[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ن[ً-ْٰـ]*ت[ً-ْٰـ]*[ةه][ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ء[ً-ْٰـ]*\\s+[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ت[ً-ْٰـ]*ش[ً-ْٰـ]*غ[ً-ْٰـ]*[ىي][ً-ْٰـ]*ل[ً-ْٰـ]*'
+W4-reject-word	W4	reject-word	reject	espresso	FAIL	correct-reject	5.3	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "احذف قبل إنتهاء التشغيل"
+W5-exact	W5	exact	accept	appium	PASS	correct-accept	3.5	-
+W5-exact	W5	exact	accept	maestro	PASS	correct-accept	12.9	-
+W5-exact	W5	exact	accept	maestro-regex	PASS	correct-accept	12.7	-
+W5-exact	W5	exact	accept	appium-regex	PASS	correct-accept	3.5	-
+W5-exact	W5	exact	accept	espresso	PASS	correct-accept	2.3	-
+W5-exact	W5	exact	accept	fahis	PASS	correct-accept	4.7	-
+W5-diacritics	W5	diacritics	accept	maestro	FAIL	false-reject	29.8	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-diacritics	W5	diacritics	accept	maestro-regex	PASS	correct-accept	12.6	-
+W5-diacritics	W5	diacritics	accept	appium-regex	PASS	correct-accept	3.6	-
+W5-diacritics	W5	diacritics	accept	espresso	FAIL	false-reject	2.5	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "الطَّابُورُ" and is descendant of a view matching view.getId() is <2131363022>)
+W5-diacritics	W5	diacritics	accept	fahis	PASS	correct-accept	4.6	-
+W5-diacritics	W5	diacritics	accept	appium	FAIL	false-reject	3.9	AssertionError: no element matching 'الطَّابُورُ'
+W5-tatweel	W5	tatweel	accept	maestro-regex	PASS	correct-accept	12.5	-
+W5-tatweel	W5	tatweel	accept	appium-regex	PASS	correct-accept	3.5	-
+W5-tatweel	W5	tatweel	accept	espresso	FAIL	false-reject	2.5	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "الطـابور" and is descendant of a view matching view.getId() is <2131363022>)
+W5-tatweel	W5	tatweel	accept	fahis	PASS	correct-accept	4.5	-
+W5-tatweel	W5	tatweel	accept	appium	FAIL	false-reject	3.6	AssertionError: no element matching 'الطـابور'
+W5-tatweel	W5	tatweel	accept	maestro	FAIL	false-reject	30.2	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-reject-letter	W5	reject-letter	reject	appium-regex	FAIL	correct-reject	3.5	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ط[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ح[ً-ْٰـ]*و[ً-ْٰـ]*ر[ً-ْٰـ]*'
+W5-reject-letter	W5	reject-letter	reject	espresso	FAIL	correct-reject	2.5	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "الطاحور" and is descendant of a view matching view.getId() is <2131363022>)
+W5-reject-letter	W5	reject-letter	reject	fahis	FAIL	correct-reject	5.4	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "الطاحور" → "الطاحور" match ar: observed "الطابور" → "الطابور" first difference at character 5: expected U+062D ARABIC LETTER HAH, observed U+0628 ARABIC LETTER BEH nearest: match ar: expected "الطاحور" → "الطاحور" match
+W5-reject-letter	W5	reject-letter	reject	appium	FAIL	correct-reject	3.6	AssertionError: no element matching 'الطاحور'
+W5-reject-letter	W5	reject-letter	reject	maestro	FAIL	correct-reject	29.8	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-reject-letter	W5	reject-letter	reject	maestro-regex	FAIL	correct-reject	29.9	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-reject-word	W5	reject-word	reject	espresso	FAIL	correct-reject	2.5	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: (an instance of android.widget.TextView and view.getText() with or without transformation to match: is "المفضلة" and is descendant of a view matching view.getId() is <2131363022>)
+W5-reject-word	W5	reject-word	reject	fahis	FAIL	correct-reject	5.0	ASSERTION_FAILED assertion not satisfied: not_found
+W5-reject-word	W5	reject-word	reject	appium	FAIL	correct-reject	3.6	AssertionError: no element matching 'المفضلة'
+W5-reject-word	W5	reject-word	reject	maestro	FAIL	correct-reject	29.8	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-reject-word	W5	reject-word	reject	maestro-regex	FAIL	correct-reject	30.0	Assert that "${S_bench_expected}", Child of: id: toolbar is visible... FAILED
+W5-reject-word	W5	reject-word	reject	appium-regex	FAIL	correct-reject	3.5	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*م[ً-ْٰـ]*ف[ً-ْٰـ]*ض[ً-ْٰـ]*ل[ً-ْٰـ]*[ةه][ً-ْٰـ]*'
+W6-exact	W6	exact	accept	fahis	PASS	correct-accept	18.8	-
+W6-exact	W6	exact	accept	appium	PASS	correct-accept	15.5	-
+W6-exact	W6	exact	accept	maestro	PASS	correct-accept	38.7	-
+W6-exact	W6	exact	accept	maestro-regex	PASS	correct-accept	38.2	-
+W6-exact	W6	exact	accept	appium-regex	PASS	correct-accept	15.7	-
+W6-exact	W6	exact	accept	espresso	PASS	correct-accept	5.4	-
+W6-alef	W6	alef	accept	appium	FAIL	false-reject	15.5	AssertionError: no element matching 'الغاء'
+W6-alef	W6	alef	accept	maestro	FAIL	false-reject	55.8	Assert that "${S_bench_expected}" is visible... FAILED
+W6-alef	W6	alef	accept	maestro-regex	PASS	correct-accept	39.3	-
+W6-alef	W6	alef	accept	appium-regex	PASS	correct-accept	15.5	-
+W6-alef	W6	alef	accept	espresso	FAIL	false-reject	5.5	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "الغاء"
+W6-alef	W6	alef	accept	fahis	PASS	correct-accept	18.8	-
+W6-diacritics	W6	diacritics	accept	maestro	FAIL	false-reject	56.3	Assert that "${S_bench_expected}" is visible... FAILED
+W6-diacritics	W6	diacritics	accept	maestro-regex	PASS	correct-accept	39.9	-
+W6-diacritics	W6	diacritics	accept	appium-regex	PASS	correct-accept	15.6	-
+W6-diacritics	W6	diacritics	accept	espresso	FAIL	false-reject	5.3	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إِلْغَاء"
+W6-diacritics	W6	diacritics	accept	fahis	PASS	correct-accept	18.7	-
+W6-diacritics	W6	diacritics	accept	appium	FAIL	false-reject	15.3	AssertionError: no element matching 'إِلْغَاء'
+W6-tatweel	W6	tatweel	accept	maestro-regex	PASS	correct-accept	38.8	-
+W6-tatweel	W6	tatweel	accept	appium-regex	PASS	correct-accept	15.5	-
+W6-tatweel	W6	tatweel	accept	espresso	FAIL	false-reject	5.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إلغـاء"
+W6-tatweel	W6	tatweel	accept	fahis	PASS	correct-accept	18.9	-
+W6-tatweel	W6	tatweel	accept	appium	FAIL	false-reject	15.1	AssertionError: no element matching 'إلغـاء'
+W6-tatweel	W6	tatweel	accept	maestro	FAIL	false-reject	56.5	Assert that "${S_bench_expected}" is visible... FAILED
+W6-reject-letter	W6	reject-letter	reject	appium-regex	FAIL	correct-reject	15.4	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*ل[ً-ْٰـ]*ف[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ء[ً-ْٰـ]*'
+W6-reject-letter	W6	reject-letter	reject	espresso	FAIL	correct-reject	5.4	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إلفاء"
+W6-reject-letter	W6	reject-letter	reject	fahis	FAIL	correct-reject	19.7	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "إلفاء" → "الفاء" match ar: observed "إلغاء" → "الغاء" first difference at character 3: expected U+0641 ARABIC LETTER FEH, observed U+063A ARABIC LETTER GHAIN
+W6-reject-letter	W6	reject-letter	reject	appium	FAIL	correct-reject	15.5	AssertionError: no element matching 'إلفاء'
+W6-reject-letter	W6	reject-letter	reject	maestro	FAIL	correct-reject	56.0	Assert that "${S_bench_expected}" is visible... FAILED
+W6-reject-letter	W6	reject-letter	reject	maestro-regex	FAIL	correct-reject	57.9	Assert that "${S_bench_expected}" is visible... FAILED
+W6-reject-word	W6	reject-word	reject	espresso	FAIL	correct-reject	5.2	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "إغلاق"
+W6-reject-word	W6	reject-word	reject	fahis	FAIL	correct-reject	18.9	ASSERTION_FAILED assertion not satisfied: not_found
+W6-reject-word	W6	reject-word	reject	appium	FAIL	correct-reject	15.6	AssertionError: no element matching 'إغلاق'
+W6-reject-word	W6	reject-word	reject	maestro	FAIL	correct-reject	56.6	Assert that "${S_bench_expected}" is visible... FAILED
+W6-reject-word	W6	reject-word	reject	maestro-regex	FAIL	correct-reject	56.1	Assert that "${S_bench_expected}" is visible... FAILED
+W6-reject-word	W6	reject-word	reject	appium-regex	FAIL	correct-reject	15.1	AssertionError: no element matching '[اأإآ][ً-ْٰـ]*غ[ً-ْٰـ]*ل[ً-ْٰـ]*[اأإآ][ً-ْٰـ]*ق[ً-ْٰـ]*'
+N-exact	N	exact	accept	fahis	PASS	correct-accept	5.2	-
+N-exact	N	exact	accept	appium	PASS	correct-accept	4.6	-
+N-exact	N	exact	accept	maestro	PASS	correct-accept	11.0	-
+N-exact	N	exact	accept	maestro-regex	PASS	correct-accept	10.7	-
+N-exact	N	exact	accept	appium-regex	PASS	correct-accept	4.5	-
+N-exact	N	exact	accept	espresso	PASS	correct-accept	1.5	-
+N-digits	N	digits	accept	appium	FAIL	false-reject	4.6	AssertionError: no element matching '٣.١٣.٠-beta١ (٠٨d٥fba٢٩)'
+N-digits	N	digits	accept	maestro	FAIL	false-reject	28.4	Assert that "${S_bench_expected}" is visible... FAILED
+N-digits	N	digits	accept	maestro-regex	PASS	correct-accept	11.2	-
+N-digits	N	digits	accept	appium-regex	PASS	correct-accept	4.6	-
+N-digits	N	digits	accept	espresso	FAIL	false-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "٣.١٣.٠-beta١ (٠٨d٥fba٢٩)"
+N-digits	N	digits	accept	fahis	PASS	correct-accept	5.5	-
+N-reject	N	reject-number	reject	maestro	FAIL	correct-reject	28.6	Assert that "${S_bench_expected}" is visible... FAILED
+N-reject	N	reject-number	reject	maestro-regex	FAIL	correct-reject	29.1	Assert that "${S_bench_expected}" is visible... FAILED
+N-reject	N	reject-number	reject	appium-regex	FAIL	correct-reject	4.7	AssertionError: no element matching '[4٤]\\.[1١][3٣]\\.[0٠]\\-beta[1١]\\s+\\([0٠][8٨]d[5٥]fba[2٢][9٩]\\)'
+N-reject	N	reject-number	reject	espresso	FAIL	correct-reject	1.6	androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: an instance of android.widget.TextView and view.getText() with or without transformation to match: is "4.13.0-beta1 (08d5fba29)"
+N-reject	N	reject-number	reject	fahis	FAIL	correct-reject	5.6	ASSERTION_FAILED assertion not satisfied: not_found nearest: match ar: expected "4.13.0-beta1 (08d5fba29)" → "4.13.0-beta1 (08d5fba29)" match ar: observed "3.13.0-beta1 (08d5fba29)" → "3.13.0-beta1 (08d5fba29)" first difference at character 1: expected U+0034 DIGIT FOUR, observed U+0033 DIGIT THREE
+N-reject	N	reject-number	reject	appium	FAIL	correct-reject	4.7	AssertionError: no element matching '4.13.0-beta1 (08d5fba29)'
