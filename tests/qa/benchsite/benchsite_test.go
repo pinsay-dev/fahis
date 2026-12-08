@@ -18,6 +18,10 @@ import (
 // sectionOrder is PLAN.md § Page structure: fixed ids, in this order.
 var sectionOrder = []string{"what", "limits", "coverage", "results", "next", "conditions", "method"}
 
+// optionalSections are rendered only when they have content: #next only when a round is planned
+// (internal/benchsite/page.html.tmpl {{if .Planned}}).
+var optionalSections = map[string]bool{"next": true}
+
 // coverageEntries is SPEC AC9: exactly these entries, in this order (ids from PLAN/T02).
 var coverageEntries = []string{"fahis", "espresso", "maestro", "appium", "xcuitest", "katalon", "wdio", "smarttv"}
 
@@ -165,7 +169,9 @@ func TestQABenchsite(t *testing.T) {
 			for _, id := range sectionOrder {
 				el := element(p.src, id)
 				if el == "" {
-					t.Errorf("%s: section #%s missing", p.name, id)
+					if !optionalSections[id] {
+						t.Errorf("%s: section #%s missing", p.name, id)
+					}
 					continue
 				}
 				for _, tag := range reOpenTag.FindAllStringSubmatch(el, -1) {
@@ -678,7 +684,11 @@ func TestQABenchsite(t *testing.T) {
 		for _, p := range ps {
 			idx := []int{}
 			for _, id := range sectionOrder {
-				idx = append(idx, strings.Index(p.src, ` id="`+id+`"`))
+				i := strings.Index(p.src, ` id="`+id+`"`)
+				if i < 0 && optionalSections[id] {
+					continue
+				}
+				idx = append(idx, i)
 			}
 			if !sort.IntsAreSorted(idx) || idx[0] < 0 {
 				t.Errorf("%s: sections not in the order %v (offsets %v)", p.name, sectionOrder, idx)
