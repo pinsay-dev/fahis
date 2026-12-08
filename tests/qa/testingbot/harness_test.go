@@ -253,12 +253,6 @@ func loginTest(name, text string) string {
 		"  - id: greeted\n    assert:\n      predicate:\n        kind: text\n        selector: {resourceId: \"" + rid("echo") + "\"}\n        expected: \"أهلا " + text + "\"\n"
 }
 
-// failingTest asserts a text the fake app never shows.
-func failingTest(name string) string {
-	return head(name) + "steps:\n" +
-		"  - id: never\n    assert:\n      predicate:\n        kind: text\n        selector: {resourceId: \"" + rid("echo") + "\"}\n        expected: \"لن يظهر أبدا\"\n"
-}
-
 // runRecord reads the run.json the run wrote under dir/.fahis/runs/<id>/run.json (the newest one).
 func runRecord(t *testing.T, dir string) (map[string]any, string) {
 	t.Helper()
