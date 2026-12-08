@@ -80,7 +80,7 @@
 <h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-05" data-metric="round.date">2026-12-05</data></h3>
 <p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md">Full report of this round</a></p>
-<section class="panel" id="r-2026-12-04-antennapod-reliability" aria-labelledby="r-2026-12-04-antennapod-reliability-t">
+<section class="panel" id="r-2026-12-04-antennapod-reliability">
 <h4 id="r-2026-12-04-antennapod-reliability-t">Reliability</h4>
 <p class="caption">Runs that passed out of all runs, per tool: <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. A longer bar is better.</p>
 <div class="block">
@@ -92,7 +92,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -113,7 +113,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -126,7 +126,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-arabic" aria-labelledby="r-2026-12-04-antennapod-arabic-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-arabic">
 <h4 id="r-2026-12-04-antennapod-arabic-t">Arabic text matching</h4>
 <p class="caption">Cases matched correctly out of all cases, per mode: <data value="39" data-metric="arabic.cases">39</data> cases per mode, made of strings the app shows, checked in several forms (diacritics, alef variants, tatweel, digits) plus cases that must be rejected. Maestro appears twice: with plain text and with a hand-written regular expression.</p>
 <div class="block">
@@ -201,8 +201,8 @@
 <li class="bar"><span class="bar-name">Maestro, hand-written regular expression</span><span class="bar-value"><data value="2/2" data-metric="arabic.form.teh-heh.maestro-regex">2/2</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Arabic text matching">
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Arabic text matching">
 <table>
 <caption>Arabic text matching</caption>
 <thead><tr><th scope="col">Mode</th><th scope="col">Correct matches</th><th scope="col">Correct rejections</th><th scope="col">Total</th></tr></thead>
@@ -214,7 +214,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="Correct cases by form of the text, per mode">
+<div class="scroll" tabindex="0" role="group" aria-label="Correct cases by form of the text, per mode">
 <table>
 <caption>Correct cases by form of the text, per mode</caption>
 <thead><tr><th scope="col">Form of the text</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th><th scope="col">Maestro, hand-written regular expression</th></tr></thead>
@@ -233,7 +233,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-breaks" aria-labelledby="r-2026-12-04-antennapod-breaks-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-breaks">
 <h4 id="r-2026-12-04-antennapod-breaks-t">Seeded breaks</h4>
 <p class="caption">Each tool ran each of the <data value="8" data-metric="breaks.count">8</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times, <data value="24" data-metric="breaks.fahis.runs">24</data> runs per tool. The bars show runs caught out of all runs. Espresso cannot judge a break that changes a string (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> of its <data value="24" data-metric="breaks.espresso.runs">24</data> runs), because its tests read the expected text from the app&#39;s resources. One break changes an Arabic string only by a diacritic: passing is the right result there.</p>
 <div class="block">
@@ -256,8 +256,8 @@
 <li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="2" data-metric="breaks.maestro.false-pass">2</data> of <data value="24" data-metric="breaks.maestro.runs">24</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.083"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Seeded breaks">
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Seeded breaks">
 <table>
 <caption>Seeded breaks</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Missed (false pass)</th><th scope="col">False alarm</th><th scope="col">Correct pass</th><th scope="col">Cannot judge</th><th scope="col">Median time to report (s)</th><th scope="col">Recovery passes</th></tr></thead>
@@ -268,7 +268,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="Result of each repetition, per seeded break and tool">
+<div class="scroll" tabindex="0" role="group" aria-label="Result of each repetition, per seeded break and tool">
 <table>
 <caption>Result of each repetition, per seeded break and tool</caption>
 <thead><tr><th scope="col">Break</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th></tr></thead>
@@ -286,7 +286,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-time" aria-labelledby="r-2026-12-04-antennapod-time-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-time">
 <h4 id="r-2026-12-04-antennapod-time-t">Time per test</h4>
 <p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso and only the UI steps for Fahis and Maestro, so it is not a like-for-like figure.</p>
 <div class="block">
@@ -305,7 +305,7 @@
 </ul><p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="group" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -333,7 +333,7 @@
 </ul><p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="group" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -346,7 +346,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-resources" aria-labelledby="r-2026-12-04-antennapod-resources-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-resources">
 <h4 id="r-2026-12-04-antennapod-resources-t">Device and host resources</h4>
 <p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb process, because its work happens on the device. Device CPU time is the shared measure.</p>
 <div class="block">
@@ -371,7 +371,7 @@
 </ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -405,7 +405,7 @@
 </ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -418,7 +418,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-authoring" aria-labelledby="r-2026-12-04-antennapod-authoring-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-authoring">
 <h4 id="r-2026-12-04-antennapod-authoring-t">Writing the tests</h4>
 <p class="caption">Wall minutes of an AI coding agent writing the tests, summed over its runs, per tool. The hand-written tolerant regular expression for Maestro took <data value="45" data-metric="authoring.regex.wall">45</data> min on top; it is not in the bars.</p>
 <div class="block">
@@ -428,7 +428,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Writing the tests">
+<div class="scroll" tabindex="0" role="group" aria-label="Writing the tests">
 <table>
 <caption>Writing the tests</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Wall minutes</th></tr></thead>
@@ -440,7 +440,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-errors" aria-labelledby="r-2026-12-04-antennapod-errors-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-errors">
 <h4 id="r-2026-12-04-antennapod-errors-t">Error paths</h4>
 <p class="caption">Tests of the app&#39;s own error messages, both app languages together: runs that passed out of all runs, per tool. Maestro has one run fewer because one result row was lost during the benchmark.</p>
 <div class="block">
@@ -451,7 +451,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Error paths">
+<div class="scroll" tabindex="0" role="group" aria-label="Error paths">
 <table>
 <caption>Error paths</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th></tr></thead>
@@ -471,7 +471,7 @@
 <p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-note"><strong>New in this round: Appium.</strong> Espresso, Fahis and Maestro ran again on the same profile, in one rotation with Appium. An AI coding agent ported the Appium tests from the Espresso source on different models than the Fahis and Maestro ports, so authoring time is not compared between tools. The Appium server runs outside the measured tool time, as in CI. Fahis and Appium each install their own version of the same helper app, so in this rotation each installs its own inside its timed command on nearly every attempt; the report measures the cost of that switch separately.</p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md">Full report of this round</a></p>
-<section class="panel" id="r-2026-12-07-antennapod-appium-reliability" aria-labelledby="r-2026-12-07-antennapod-appium-reliability-t">
+<section class="panel" id="r-2026-12-07-antennapod-appium-reliability">
 <h4 id="r-2026-12-07-antennapod-appium-reliability-t">Reliability</h4>
 <p class="caption">Runs that passed out of all runs, per tool: <data value="22" data-metric="methods">22</data> tests, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. A longer bar is better.</p>
 <div class="block">
@@ -484,7 +484,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -507,7 +507,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -521,7 +521,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-arabic" aria-labelledby="r-2026-12-07-antennapod-appium-arabic-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-arabic">
 <h4 id="r-2026-12-07-antennapod-appium-arabic-t">Arabic text matching</h4>
 <p class="caption">Cases matched correctly out of all cases, per mode: <data value="39" data-metric="arabic.cases">39</data> cases per mode, made of strings the app shows, checked in several forms (diacritics, alef variants, tatweel, digits) plus cases that must be rejected. Maestro and Appium appear twice: with plain text and with a hand-written regular expression (Appium reuses Maestro&#39;s expressions).</p>
 <div class="block">
@@ -616,8 +616,8 @@
 <li class="bar"><span class="bar-name">Maestro, hand-written regular expression</span><span class="bar-value"><data value="2/2" data-metric="arabic.form.teh-heh.maestro-regex">2/2</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Arabic text matching">
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Arabic text matching">
 <table>
 <caption>Arabic text matching</caption>
 <thead><tr><th scope="col">Mode</th><th scope="col">Correct matches</th><th scope="col">Correct rejections</th><th scope="col">Total</th></tr></thead>
@@ -631,7 +631,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="Correct cases by form of the text, per mode">
+<div class="scroll" tabindex="0" role="group" aria-label="Correct cases by form of the text, per mode">
 <table>
 <caption>Correct cases by form of the text, per mode</caption>
 <thead><tr><th scope="col">Form of the text</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th><th scope="col">Appium, hand-written regular expression</th><th scope="col">Maestro, hand-written regular expression</th></tr></thead>
@@ -650,7 +650,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-breaks" aria-labelledby="r-2026-12-07-antennapod-appium-breaks-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-breaks">
 <h4 id="r-2026-12-07-antennapod-appium-breaks-t">Seeded breaks</h4>
 <p class="caption">Each tool ran each of the <data value="8" data-metric="breaks.count">8</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times, <data value="24" data-metric="breaks.fahis.runs">24</data> runs per tool. The bars show runs caught out of all runs. Espresso cannot judge a break that changes a string (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> of its <data value="24" data-metric="breaks.espresso.runs">24</data> runs), because its tests read the expected text from the app&#39;s resources. One break changes an Arabic string only by a diacritic: passing is the right result there.</p>
 <div class="block">
@@ -676,8 +676,8 @@
 <li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="0" data-metric="breaks.maestro.false-pass">0</data> of <data value="24" data-metric="breaks.maestro.runs">24</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Seeded breaks">
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Seeded breaks">
 <table>
 <caption>Seeded breaks</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Missed (false pass)</th><th scope="col">False alarm</th><th scope="col">Correct pass</th><th scope="col">Cannot judge</th><th scope="col">Median time to report (s)</th><th scope="col">Recovery passes</th></tr></thead>
@@ -689,7 +689,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="Result of each repetition, per seeded break and tool">
+<div class="scroll" tabindex="0" role="group" aria-label="Result of each repetition, per seeded break and tool">
 <table>
 <caption>Result of each repetition, per seeded break and tool</caption>
 <thead><tr><th scope="col">Break</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th></tr></thead>
@@ -707,7 +707,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-time" aria-labelledby="r-2026-12-07-antennapod-appium-time-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-time">
 <h4 id="r-2026-12-07-antennapod-appium-time-t">Time per test</h4>
 <p class="caption">Median total time per test in seconds, over passing attempts, with the app in the language shown. Total = fixture + tool + release. A shorter bar is faster. Tool time covers the test&#39;s own setup and launch for Espresso; for Fahis, Appium and Maestro it covers the tool command without the fixture, so it is not a like-for-like figure. The Appium server runs for the whole batch, outside both times.</p>
 <div class="block">
@@ -728,7 +728,7 @@
 </ul><p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="group" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -759,7 +759,7 @@
 </ul><p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="group" aria-label="Time per test">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -773,7 +773,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-resources" aria-labelledby="r-2026-12-07-antennapod-appium-resources-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-resources">
 <h4 id="r-2026-12-07-antennapod-appium-resources-t">Device and host resources</h4>
 <p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb process, because its work happens on the device. Device CPU time is the shared measure. For Appium, host memory and host CPU cover the test client only; the Appium server&#39;s memory and CPU time are in the full report.</p>
 <div class="block">
@@ -801,7 +801,7 @@
 </ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -839,7 +839,7 @@
 </ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -853,7 +853,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-authoring" aria-labelledby="r-2026-12-07-antennapod-appium-authoring-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-authoring">
 <h4 id="r-2026-12-07-antennapod-appium-authoring-t">Writing the tests</h4>
 <p class="caption">Wall minutes of an AI coding agent writing the Appium tests, summed over its runs. Only Appium is shown: the Fahis and Maestro ports were written for the earlier round on another model, and Espresso&#39;s tests are the app&#39;s own, so authoring is not compared between tools. Appium&#39;s regular expressions reuse the earlier round&#39;s hand-written ones, so no time is added for them.</p>
 <div class="block">
@@ -862,7 +862,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Writing the tests">
+<div class="scroll" tabindex="0" role="group" aria-label="Writing the tests">
 <table>
 <caption>Writing the tests</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Wall minutes</th></tr></thead>
@@ -873,7 +873,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-errors" aria-labelledby="r-2026-12-07-antennapod-appium-errors-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-errors">
 <h4 id="r-2026-12-07-antennapod-appium-errors-t">Error paths</h4>
 <p class="caption">Tests of the app&#39;s own error messages, both app languages together: runs that passed out of all runs, per tool.</p>
 <div class="block">
@@ -885,7 +885,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>Show the table</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="Error paths">
+<div class="scroll" tabindex="0" role="group" aria-label="Error paths">
 <table>
 <caption>Error paths</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th></tr></thead>

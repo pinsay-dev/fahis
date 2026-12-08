@@ -60,9 +60,6 @@ func TestV2Home(t *testing.T) {
 		}
 		for _, id := range []string{"numbers", "why", "how", "not-ahead", "compare"} {
 			i := strings.Index(s, `<section id="`+id+`"`)
-			if i < 0 {
-				i = strings.Index(s, `<section id="`+id+`" `)
-			}
 			if i < 0 || i < pos {
 				t.Errorf("%s: section %s missing or out of order", c.file, id)
 				continue
@@ -125,7 +122,7 @@ func TestV2CSS(t *testing.T) {
 		t.Errorf("v2.css is %d bytes, over 16000", len(b))
 	}
 	s := string(b)
-	for _, bad := range []string{"@import", "animation", "transition", "url(http"} {
+	for _, bad := range []string{"@import", "animation", "transition", "url(http", "url(\"http", "url('http"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("v2.css contains %s", bad)
 		}
@@ -299,6 +296,10 @@ func TestV2Links(t *testing.T) {
 				rel := path.Join(path.Dir(f), p)
 				if strings.HasSuffix(p, "/") {
 					rel = path.Join(rel, "index.html")
+				}
+				if !strings.HasPrefix(rel, "docs/") {
+					t.Errorf("%s: %q leaves docs/ (%s)", f, ref, rel)
+					continue
 				}
 				var ok bool
 				if body, ok = target(rel); !ok {
