@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/pinsay-dev/fahis/internal/config"
@@ -31,13 +32,24 @@ func (a *Apps) Resolve(ctx context.Context, tb config.TestingBot, wantPkg string
 	if st, serr := os.Stat(path); serr != nil || !st.Mode().IsRegular() {
 		return "", errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("testingbot.appFile %s not found", path))
 	}
-	info, err := android.ReadAPKInfo(path)
-	if err != nil {
-		return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("testingbot.appFile %s is not a readable APK: %v", path, err))
-	}
-	if info.Package != wantPkg {
-		return "", errcode.New(errcode.PolicyDenied,
-			fmt.Sprintf("testingbot.appFile %s is package %s, not the target app %s", path, info.Package, wantPkg))
+	if strings.EqualFold(filepath.Ext(path), ".ipa") {
+		id, known, err := ReadIPABundleID(path)
+		if err != nil {
+			return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("testingbot.appFile %s is not a readable .ipa: %v", path, err))
+		}
+		if known && id != wantPkg {
+			return "", errcode.New(errcode.PolicyDenied,
+				fmt.Sprintf("testingbot.appFile %s is bundle %s, not the target app %s", path, id, wantPkg))
+		}
+	} else {
+		info, err := android.ReadAPKInfo(path)
+		if err != nil {
+			return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("testingbot.appFile %s is not a readable APK: %v", path, err))
+		}
+		if info.Package != wantPkg {
+			return "", errcode.New(errcode.PolicyDenied,
+				fmt.Sprintf("testingbot.appFile %s is package %s, not the target app %s", path, info.Package, wantPkg))
+		}
 	}
 	sum, err := fileSHA256(path)
 	if err != nil {

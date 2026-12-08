@@ -86,3 +86,13 @@ func scrubError(err error, c Credentials) error {
 	}
 	return errcode.New(errcode.DriverError, scrub(err.Error(), c))
 }
+
+// IsDeviceBusy reports whether err is the hub's "device is in use" answer to a session create:
+// HTTP 400 "TestingBot was unable to fulfill your request, most likely the device is currently in use…".
+func IsDeviceBusy(err error) bool {
+	e, ok := errcode.As(err)
+	if !ok {
+		return false
+	}
+	return strings.HasPrefix(e.Message, "testingbot hub HTTP 400:") && strings.Contains(e.Message, "unable to fulfill your request")
+}
