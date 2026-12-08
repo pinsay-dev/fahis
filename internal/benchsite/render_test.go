@@ -645,6 +645,9 @@ func TestArabicCopyComplete(t *testing.T) {
 		if k == "lang.switch" {
 			continue
 		}
+		if strings.IndexFunc(placeholder.ReplaceAllString(e, ""), unicode.IsLetter) < 0 && a == e {
+			continue // placeholders only (a bare figure): nothing to translate
+		}
 		if !hasArabicRune(a) {
 			t.Errorf("copy.ar.json: %s has no Arabic letter: %q", k, a)
 		}
@@ -804,31 +807,116 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 // "Where Fahis is ahead" follows "Where Fahis is not ahead" and every point carries a measured number and a method link.
 func TestStrengthsSection(t *testing.T) {
 	root := repoRoot(t)
+	methodLink := regexp.MustCompile(`<a href="#m-[a-z]+">`)
 	for _, page := range []string{"docs/index.html", "docs/ar/index.html"} {
 		b, err := os.ReadFile(filepath.Join(root, page))
 		if err != nil {
 			t.Fatal(err)
 		}
 		src := string(b)
-		lim, str, cov := strings.Index(src, `<section id="limits">`), strings.Index(src, `<section id="strengths">`), strings.Index(src, `<section id="coverage">`)
+		lim, str, cov := strings.Index(src, `<section id="limits"`), strings.Index(src, `<section id="strengths"`), strings.Index(src, `<section id="coverage">`)
 		if lim < 0 || str < 0 || cov < 0 || !(lim < str && str < cov) {
 			t.Fatalf("%s: want #limits < #strengths < #coverage, got offsets %d %d %d", page, lim, str, cov)
 		}
 		if !strings.Contains(src, `<a href="#strengths">`) {
 			t.Errorf("%s: nav has no link to #strengths", page)
 		}
-		sec := src[str:]
-		sec = sec[:strings.Index(sec, "</section>")]
-		items := strings.Split(sec, "<li>")[1:]
-		if len(items) < 4 {
-			t.Errorf("%s: #strengths has %d items, want ≥ 4", page, len(items))
-		}
-		for i, it := range items {
-			if !strings.Contains(it, "data-metric=") {
-				t.Errorf("%s: #strengths item %d shows no measured number", page, i+1)
+		for _, id := range []string{"limits", "strengths"} {
+			sec := src[strings.Index(src, `<section id="`+id+`"`):]
+			sec = sec[:strings.Index(sec, "</section>")]
+			items := strings.Split(sec, `<li class="point">`)[1:]
+			if len(items) != 4 {
+				t.Errorf("%s: #%s has %d items, want 4", page, id, len(items))
 			}
-			if !regexp.MustCompile(`<a href="#m-[a-z]+">`).MatchString(it) {
-				t.Errorf("%s: #strengths item %d links no method section", page, i+1)
+			for i, it := range items {
+				if id == "strengths" && !strings.Contains(it, "data-metric=") {
+					t.Errorf("%s: #strengths item %d shows no measured number", page, i+1)
+				}
+				if !methodLink.MatchString(it) && !strings.Contains(it, "support-matrix.md") {
+					t.Errorf("%s: #%s item %d links no method section or support matrix", page, id, i+1)
+				}
+			}
+		}
+	}
+}
+
+func TestGlanceSections(t *testing.T) {
+	root := repoRoot(t)
+	sprite, err := os.ReadFile(filepath.Join(root, "docs", "site", "icons.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	figureRe := regexp.MustCompile(`<p class="figure">(.*?)</p>`)
+	dataRe := regexp.MustCompile(`<data [^>]*>[^<]*</data>`)
+	useRe := regexp.MustCompile(`<use href="([^"]*)"`)
+	for _, c := range []struct{ page, prefix, words string }{
+		{"docs/index.html", "site/icons.svg#i-", "vs of s min MB"},
+		{"docs/ar/index.html", "../site/icons.svg#i-", "مقابل من ثانية دقيقة ميغابايت"},
+	} {
+		b, err := os.ReadFile(filepath.Join(root, c.page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		verdict := strings.Index(src, `<div class="verdict">`)
+		lim, str := strings.Index(src, `<section id="limits"`), strings.Index(src, `<section id="strengths"`)
+		what, how := strings.Index(src, `<section id="what">`), strings.Index(src, `<section id="how"`)
+		if verdict < 0 || !(verdict < lim && lim < str) {
+			t.Fatalf("%s: want .verdict < #limits < #strengths, got %d %d %d", c.page, verdict, lim, str)
+		}
+		if end := strings.Index(src[verdict:], "</div>"); end < 0 || str > verdict+end {
+			t.Errorf("%s: #limits and #strengths are not both inside .verdict", c.page)
+		}
+		if !(what >= 0 && what < how && how < verdict) {
+			t.Fatalf("%s: want #what < #how < .verdict, got %d %d %d", c.page, what, how, verdict)
+		}
+		howSec := src[how:]
+		howSec = howSec[:strings.Index(howSec, "</section>")]
+		if n := strings.Count(howSec, `<li class="how-step"`); n != 4 {
+			t.Errorf("%s: %d li.how-step, want 4", c.page, n)
+		}
+		if n := strings.Count(howSec, `<button type="button" class="how-go"`); n != 4 {
+			t.Errorf("%s: %d button.how-go, want 4", c.page, n)
+		}
+		whatSec := src[what:how]
+		if n := strings.Count(whatSec, `<li class="cap">`); n != 4 {
+			t.Errorf("%s: %d li.cap, want 4", c.page, n)
+		}
+		for _, id := range []string{"limits", "strengths"} {
+			sec := src[strings.Index(src, `<section id="`+id+`"`):]
+			sec = sec[:strings.Index(sec, "</section>")]
+			items := strings.Split(sec, `<li class="point">`)[1:]
+			for i, it := range items {
+				if !strings.Contains(it, `<svg class="icon"`) || !strings.Contains(it, "<h3>") {
+					t.Errorf("%s: #%s item %d lacks an icon or an h3", c.page, id, i+1)
+				}
+				m := figureRe.FindStringSubmatch(it)
+				if m == nil {
+					if !(id == "limits" && i == 3) {
+						t.Errorf("%s: #%s item %d has no p.figure", c.page, id, i+1)
+					}
+					continue
+				}
+				rest := strings.TrimSpace(dataRe.ReplaceAllString(m[1], " "))
+				for _, w := range strings.Fields(rest) {
+					if !strings.Contains(" "+c.words+" ", " "+w+" ") {
+						t.Errorf("%s: #%s item %d figure has %q besides numbers: %q", c.page, id, i+1, w, m[1])
+					}
+				}
+			}
+		}
+		uses := useRe.FindAllStringSubmatch(src, -1)
+		if len(uses) == 0 {
+			t.Errorf("%s: no icons", c.page)
+		}
+		for _, u := range uses {
+			id, ok := strings.CutPrefix(u[1], c.prefix)
+			if !ok {
+				t.Errorf("%s: <use href=%q> does not start with %q", c.page, u[1], c.prefix)
+				continue
+			}
+			if !strings.Contains(string(sprite), `<symbol id="i-`+id+`"`) {
+				t.Errorf("%s: icon i-%s is not in docs/site/icons.svg", c.page, id)
 			}
 		}
 	}

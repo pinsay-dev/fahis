@@ -104,6 +104,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			Lang: lang.code, Dir: lang.dir, Base: lang.base, Other: lang.other, OtherLang: lang.otherCode,
 			Canonical: lang.canonical, SiteURL: siteURL, RepoURL: repoURL,
 			LogoW: logoW, LogoH: logoH,
+			Caps: capsList, Cards: cardsList, Limits: limitsList, Strengths: strengthsList, Steps: stepsList,
 			Headline: headline.ID,
 			RawURL:   treeBase + headline.ID,
 		}
@@ -113,6 +114,8 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			rv.Base = lang.base
+			rv.TabIcons = tabIcons
 			rv.ReportURL = reportBase + r.ID + "/" + r.Report
 			if v, ok := lang.copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
 				rv.NoteKey = "round." + r.ID + ".note"
@@ -380,7 +383,54 @@ type pageData struct {
 	Planned                           []plannedView
 	Methods                           []methodView
 	Coverage                          coverageView
+	Caps, Cards, Limits, Strengths    []pointView
+	Steps                             []pointView
 }
+
+// pointView is one item of the hero capabilities, the headline cards, #limits or #strengths.
+type pointView struct {
+	Key    string // copy key prefix: Key+".title", Key+".text", and Key+".figure" when Figure
+	Icon   string // sprite id without "i-"
+	Figure bool
+	Method string // "#m-<Method>" link with card.more; "" for none
+}
+
+var (
+	capsList = []pointView{
+		{Key: "hero.cap.source", Icon: "box"},
+		{Key: "hero.cap.platforms", Icon: "devices"},
+		{Key: "hero.cap.ai", Icon: "agent"},
+		{Key: "hero.cap.arabic", Icon: "arabic"},
+	}
+	cardsList = []pointView{
+		{"card.arabic", "arabic", true, "arabic"},
+		{"card.reliability", "check", true, "reliability"},
+		{"card.breaks", "shield", true, "breaks"},
+		{"card.time", "time", true, "time"},
+	}
+	limitsList = []pointView{
+		{"limits.speed", "time", true, "time"},
+		{"limits.authoring", "pen", true, "authoring"},
+		{"limits.resources", "cpu", true, "resources"},
+		{"limits.devices", "phone", false, ""},
+	}
+	strengthsList = []pointView{
+		{"strengths.arabic", "arabic", true, "arabic"},
+		{"strengths.reliability", "check", true, "reliability"},
+		{"strengths.breaks", "shield", true, "breaks"},
+		{"strengths.host", "memory", true, "resources"},
+	}
+	stepsList = []pointView{
+		{Key: "how.connect", Icon: "plug"},
+		{Key: "how.explore", Icon: "agent"},
+		{Key: "how.save", Icon: "file"},
+		{Key: "how.replay", Icon: "replay"},
+	}
+	tabIcons = map[string]string{
+		"reliability": "check", "arabic": "arabic", "breaks": "bug", "time": "time",
+		"resources": "cpu", "authoring": "pen", "errors": "alert",
+	}
+)
 
 type plannedView struct {
 	ID    string
@@ -393,6 +443,8 @@ type methodView struct {
 
 type roundView struct {
 	ID        string
+	Base      string
+	TabIcons  map[string]string
 	Tools     []RoundTool
 	Versions  []RoundTool
 	Panels    []panelView
