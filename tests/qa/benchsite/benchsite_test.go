@@ -15,8 +15,9 @@ import (
 	"unicode"
 )
 
-// sectionOrder is PLAN.md § Page structure: fixed ids, in this order.
-var sectionOrder = []string{"what", "limits", "coverage", "results", "next", "conditions", "method"}
+// sectionOrder is PLAN.md § Page structure: fixed ids, in this order ("strengths", where Fahis is ahead, since the
+// 2026-12-08 coverage revision).
+var sectionOrder = []string{"what", "limits", "strengths", "coverage", "results", "next", "conditions", "method"}
 
 // optionalSections are rendered only when they have content: #next only when a round is planned
 // (internal/benchsite/page.html.tmpl {{if .Planned}}).
