@@ -52,6 +52,39 @@ func realRound(t *testing.T) (Round, *Metrics) {
 	return r, m
 }
 
+// measuredRounds returns every measured round with its metrics, in LoadRounds order.
+func measuredRounds(t *testing.T) []struct {
+	r Round
+	m *Metrics
+} {
+	t.Helper()
+	rounds, err := LoadRounds(filepath.Join(repoRoot(t), "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []struct {
+		r Round
+		m *Metrics
+	}
+	for _, r := range rounds {
+		if r.Status != "measured" {
+			continue
+		}
+		m, err := LoadMetrics(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, struct {
+			r Round
+			m *Metrics
+		}{r, m})
+	}
+	if len(out) < 2 {
+		t.Fatalf("%d measured rounds, want at least 2", len(out))
+	}
+	return out
+}
+
 func TestLoadMetricsRealRound(t *testing.T) {
 	_, m := realRound(t)
 	want := []struct{ id, want string }{
@@ -109,147 +142,155 @@ func median(v []float64) float64 {
 }
 
 func TestReportMatchesRawRuns(t *testing.T) {
-	r, m := realRound(t)
-	data, err := os.ReadFile(filepath.Join(r.Dir, "data", "clean", "runs.tsv"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(string(data), "\n")
-	header := strings.Split(lines[0], "\t")
-	col := map[string]int{}
-	for i, h := range header {
-		col[h] = i
-	}
-	type key struct{ locale, tool string }
-	type agg struct {
-		n, pass, fail int
-		total, tool   []float64
-		res           map[string][]float64
-		load1         []float64
-	}
-	resCols := map[string]string{
-		"rss_mb_med": "host_rss_peak_mb", "host_cpu_s_med": "host_cpu_s", "adb_cpu_s_med": "adb_server_cpu_s",
-		"dev_cpu_s_med": "device_cpu_s",
-	}
-	aggs := map[key]*agg{}
-	for n, line := range lines[1:] {
-		if line == "" {
-			continue
-		}
-		cells := strings.Split(line, "\t")
-		if len(cells) != len(header) {
-			t.Fatalf("clean/runs.tsv:%d: %d cells, the header has %d", n+2, len(cells), len(header))
-		}
-		k := key{cells[col["locale"]], cells[col["tool"]]}
-		a := aggs[k]
-		if a == nil {
-			a = &agg{res: map[string][]float64{}}
-			aggs[k] = a
-		}
-		a.n++
-		load1, err := strconv.ParseFloat(cells[col["load1"]], 64)
-		if err != nil {
-			t.Fatalf("clean/runs.tsv:%d: load1: %v", n+2, err)
-		}
-		a.load1 = append(a.load1, load1)
-		switch cells[col["result"]] {
-		case "PASS":
-			a.pass++
-		case "FAIL":
-			a.fail++
-		}
-		if cells[col["result"]] != "PASS" {
-			continue
-		}
-		total, err := strconv.ParseFloat(cells[col["total_s"]], 64)
-		if err != nil {
-			t.Fatalf("clean/runs.tsv:%d: total_s: %v", n+2, err)
-		}
-		tool, err := strconv.ParseFloat(cells[col["tool_s"]], 64)
-		if err != nil {
-			t.Fatalf("clean/runs.tsv:%d: tool_s: %v", n+2, err)
-		}
-		a.total = append(a.total, total)
-		a.tool = append(a.tool, tool)
-		for id, name := range resCols {
-			v, err := strconv.ParseFloat(cells[col[name]], 64)
+	for _, rr := range measuredRounds(t) {
+		t.Run(rr.r.ID, func(t *testing.T) {
+			r, m := rr.r, rr.m
+			data, err := os.ReadFile(filepath.Join(r.Dir, "data", "clean", "runs.tsv"))
 			if err != nil {
-				t.Fatalf("clean/runs.tsv:%d: %s: %v", n+2, name, err)
+				t.Fatal(err)
 			}
-			a.res[id] = append(a.res[id], v)
-		}
-	}
-	for _, loc := range []string{"en", "ar"} {
-		for _, tool := range r.Tools {
-			a := aggs[key{loc, tool.ID}]
-			if a == nil {
-				t.Fatalf("clean/runs.tsv has no %s row for %s", loc, tool.ID)
+			lines := strings.Split(string(data), "\n")
+			header := strings.Split(lines[0], "\t")
+			col := map[string]int{}
+			for i, h := range header {
+				col[h] = i
 			}
-			want := map[string]string{
-				"n":         strconv.Itoa(a.n),
-				"pass":      strconv.Itoa(a.pass),
-				"fail":      strconv.Itoa(a.fail),
-				"total_med": strconv.FormatFloat(median(a.total), 'f', 1, 64),
-				"tool_med":  strconv.FormatFloat(median(a.tool), 'f', 1, 64),
+			type key struct{ locale, tool string }
+			type agg struct {
+				n, pass, fail int
+				total, tool   []float64
+				res           map[string][]float64
+				load1         []float64
 			}
-			for _, c := range []string{"n", "pass", "fail", "total_med", "tool_med"} {
-				id := "clean." + loc + "." + tool.ID + "." + c
-				got, err := m.Lookup(id)
-				if err != nil {
-					t.Errorf("%s: %v", id, err)
+			resCols := map[string]string{
+				"rss_mb_med": "host_rss_peak_mb", "host_cpu_s_med": "host_cpu_s", "adb_cpu_s_med": "adb_server_cpu_s",
+				"dev_cpu_s_med": "device_cpu_s",
+			}
+			aggs := map[key]*agg{}
+			for n, line := range lines[1:] {
+				if line == "" {
 					continue
 				}
-				if got != want[c] {
-					t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want[c])
+				cells := strings.Split(line, "\t")
+				if len(cells) != len(header) {
+					t.Fatalf("clean/runs.tsv:%d: %d cells, the header has %d", n+2, len(cells), len(header))
 				}
-			}
-			resWant := map[string][]float64{"load1_med": a.load1}
-			for c := range resCols {
-				resWant[c] = a.res[c]
-			}
-			for c, vals := range resWant {
-				id := "clean." + loc + "." + tool.ID + "." + c
-				got, err := m.Lookup(id)
+				k := key{cells[col["locale"]], cells[col["tool"]]}
+				a := aggs[k]
+				if a == nil {
+					a = &agg{res: map[string][]float64{}}
+					aggs[k] = a
+				}
+				a.n++
+				load1, err := strconv.ParseFloat(cells[col["load1"]], 64)
 				if err != nil {
-					t.Errorf("%s: %v", id, err)
+					t.Fatalf("clean/runs.tsv:%d: load1: %v", n+2, err)
+				}
+				a.load1 = append(a.load1, load1)
+				switch cells[col["result"]] {
+				case "PASS":
+					a.pass++
+				case "FAIL":
+					a.fail++
+				}
+				if cells[col["result"]] != "PASS" {
 					continue
 				}
-				_, frac, _ := strings.Cut(got, ".")
-				if want := strconv.FormatFloat(median(vals), 'f', len(frac), 64); got != want {
-					t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want)
+				total, err := strconv.ParseFloat(cells[col["total_s"]], 64)
+				if err != nil {
+					t.Fatalf("clean/runs.tsv:%d: total_s: %v", n+2, err)
+				}
+				tool, err := strconv.ParseFloat(cells[col["tool_s"]], 64)
+				if err != nil {
+					t.Fatalf("clean/runs.tsv:%d: tool_s: %v", n+2, err)
+				}
+				a.total = append(a.total, total)
+				a.tool = append(a.tool, tool)
+				for id, name := range resCols {
+					v, err := strconv.ParseFloat(cells[col[name]], 64)
+					if err != nil {
+						t.Fatalf("clean/runs.tsv:%d: %s: %v", n+2, name, err)
+					}
+					a.res[id] = append(a.res[id], v)
 				}
 			}
-		}
+			for _, loc := range []string{"en", "ar"} {
+				for _, tool := range r.Tools {
+					a := aggs[key{loc, tool.ID}]
+					if a == nil {
+						t.Fatalf("clean/runs.tsv has no %s row for %s", loc, tool.ID)
+					}
+					want := map[string]string{
+						"n":         strconv.Itoa(a.n),
+						"pass":      strconv.Itoa(a.pass),
+						"fail":      strconv.Itoa(a.fail),
+						"total_med": strconv.FormatFloat(median(a.total), 'f', 1, 64),
+						"tool_med":  strconv.FormatFloat(median(a.tool), 'f', 1, 64),
+					}
+					for _, c := range []string{"n", "pass", "fail", "total_med", "tool_med"} {
+						id := "clean." + loc + "." + tool.ID + "." + c
+						got, err := m.Lookup(id)
+						if err != nil {
+							t.Errorf("%s: %v", id, err)
+							continue
+						}
+						if got != want[c] {
+							t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want[c])
+						}
+					}
+					resWant := map[string][]float64{"load1_med": a.load1}
+					for c := range resCols {
+						resWant[c] = a.res[c]
+					}
+					for c, vals := range resWant {
+						id := "clean." + loc + "." + tool.ID + "." + c
+						got, err := m.Lookup(id)
+						if err != nil {
+							t.Errorf("%s: %v", id, err)
+							continue
+						}
+						_, frac, _ := strings.Cut(got, ".")
+						if want := strconv.FormatFloat(median(vals), 'f', len(frac), 64); got != want {
+							t.Errorf("%s = %q, clean/runs.tsv gives %q", id, got, want)
+						}
+					}
+				}
+			}
+		})
 	}
 }
 
 func TestArabicScoreMatchesTable(t *testing.T) {
-	r, m := realRound(t)
-	data, err := os.ReadFile(filepath.Join(r.Dir, "data", "arabic", "score.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for n, line := range strings.Split(string(data), "\n") {
-		if line == "" {
-			continue
-		}
-		mode, rest, ok := strings.Cut(line, ": ")
-		if !ok {
-			t.Errorf("arabic/score.txt:%d: no \": \" in %q", n+1, line)
-			continue
-		}
-		for i, label := range []string{"correct accepts ", "correct rejects ", "total "} {
-			if !strings.HasPrefix(rest, label) {
-				t.Errorf("arabic/score.txt:%d: %s: expected %q before %q", n+1, mode, label, rest)
-				break
+	for _, rr := range measuredRounds(t) {
+		t.Run(rr.r.ID, func(t *testing.T) {
+			r, m := rr.r, rr.m
+			data, err := os.ReadFile(filepath.Join(r.Dir, "data", "arabic", "score.txt"))
+			if err != nil {
+				t.Fatal(err)
 			}
-			v, after, _ := strings.Cut(strings.TrimPrefix(rest, label), ", ")
-			want, err := m.Lookup("arabic." + mode + "." + scoreCols[i])
-			if err != nil || v != want {
-				t.Errorf("arabic/score.txt:%d: %s: %s= %q, the table gives %q (%v)", n+1, mode, scoreCols[i], v, want, err)
+			for n, line := range strings.Split(string(data), "\n") {
+				if line == "" {
+					continue
+				}
+				mode, rest, ok := strings.Cut(line, ": ")
+				if !ok {
+					t.Errorf("arabic/score.txt:%d: no \": \" in %q", n+1, line)
+					continue
+				}
+				for i, label := range []string{"correct accepts ", "correct rejects ", "total "} {
+					if !strings.HasPrefix(rest, label) {
+						t.Errorf("arabic/score.txt:%d: %s: expected %q before %q", n+1, mode, label, rest)
+						break
+					}
+					v, after, _ := strings.Cut(strings.TrimPrefix(rest, label), ", ")
+					want, err := m.Lookup("arabic." + mode + "." + scoreCols[i])
+					if err != nil || v != want {
+						t.Errorf("arabic/score.txt:%d: %s: %s= %q, the table gives %q (%v)", n+1, mode, scoreCols[i], v, want, err)
+					}
+					rest = after
+				}
 			}
-			rest = after
-		}
+		})
 	}
 }
 
