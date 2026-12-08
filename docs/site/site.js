@@ -169,4 +169,202 @@
     window.addEventListener('resize', closeAll);
     $$('#coverage .scroll').forEach(function (s) { s.addEventListener('scroll', follow, { passive: true }); });
   }
+
+  // How Fahis works: the four steps light up in turn; Play / Pause and the step dots take over.
+  (function () {
+    var how = document.getElementById('how');
+    if (!how) return;
+    var steps = $$('.how-step', how), gos = $$('.how-go', how);
+    var play = how.querySelector('.how-play'), list = how.querySelector('.how-steps');
+    var controls = how.querySelector('.how-controls');
+    if (!steps.length || !play || !list) return;
+    var label = play.querySelector('span'), use = play.querySelector('use');
+    var idx = 0, wanted = false, onScreen = true, timer = 0;
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function show(i) {
+      idx = i;
+      steps.forEach(function (s, j) { s.classList.toggle('is-active', j === i); });
+      gos.forEach(function (g, j) {
+        if (j === i) g.setAttribute('aria-current', 'step'); else g.removeAttribute('aria-current');
+      });
+    }
+    function sync() {
+      var run = wanted && onScreen && !document.hidden;
+      if (run && !timer) timer = setInterval(function () { show((idx + 1) % steps.length); }, 2800);
+      if (!run && timer) { clearInterval(timer); timer = 0; }
+    }
+    function setPlaying(on) {
+      wanted = on;
+      play.removeAttribute('aria-pressed');
+      if (label && controls) label.textContent = controls.getAttribute(on ? 'data-pause' : 'data-play') || label.textContent;
+      if (use) {
+        var href = use.getAttribute('href') || '';
+        use.setAttribute('href', href.split('#')[0] + (on ? '#i-pause' : '#i-play'));
+      }
+      list.classList.toggle('is-playing', on);
+      sync();
+    }
+    play.addEventListener('click', function () { setPlaying(!wanted); });
+    gos.forEach(function (g) {
+      g.addEventListener('click', function () {
+        setPlaying(false);
+        var n = parseInt(g.getAttribute('data-step'), 10);
+        if (n >= 0 && n < steps.length) show(n);
+      });
+    });
+    if (reduce && reduce.addEventListener) {
+      reduce.addEventListener('change', function () { if (reduce.matches) setPlaying(false); });
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        onScreen = entries[entries.length - 1].isIntersecting;
+        sync();
+      }, { threshold: 0.2 }).observe(how);
+    }
+    document.addEventListener('visibilitychange', sync);
+    show(0);
+    setPlaying(!(reduce && reduce.matches));
+  })();
+
+  // Charts: readout with a comparison, roving focus, metric switch, tool highlight.
+  $$('article.round').forEach(function (round) {
+    var ds = round.dataset;
+    var vs = { ratio: ds.vsRatio || '', more: ds.vsMore || '', less: ds.vsLess || '', same: ds.vsSame || '' };
+    var na = ds.na || '';
+    function fmt(x) {
+      return x.toLocaleString(root.lang === 'ar' ? 'ar-u-nu-latn' : root.lang, { maximumFractionDigits: 1 });
+    }
+    function read(bar) {
+      var d = bar.querySelectorAll('.bar-value data');
+      if (!d.length) return null;
+      var v = String(d[0].value);
+      if (v.indexOf('/') !== -1) { var p = v.split('/'); return { x: +p[0], of: +p[1] }; }
+      if (d.length > 1) return { x: +v, of: +d[1].value };
+      return { x: +v, of: null };
+    }
+    function score(b) { var r = read(b); return !r ? NaN : (r.of ? r.x / r.of : r.x); }
+    function nameOf(bar) { return bar.querySelector('.bar-label').textContent.trim(); }
+    function fill(t, x, ref) {
+      return t.replace(/\{x\}/g, function () { return x; }).replace(/\{tool\}/g, function () { return nameOf(ref); });
+    }
+    function compare(bar, chart) {
+      if (bar.dataset.na) return na;
+      var ref = null;
+      if (bar.dataset.tool !== 'fahis') {
+        ref = chart.querySelector('button.bar[data-tool=fahis]');
+        if (ref && ref.dataset.na) ref = null;
+      } else {
+        var higher = chart.dataset.better === 'higher', best = NaN;
+        $$('button.bar', chart).forEach(function (b) {
+          if (b === bar || b.dataset.na) return;
+          var s = score(b);
+          if (isNaN(s)) return;
+          if (!ref || (higher ? s > best : s < best)) { ref = b; best = s; }
+        });
+      }
+      if (!ref) return '';
+      var a = read(bar), r = read(ref);
+      if (!a || !r) return '';
+      if (a.of && r.of && a.of === r.of) {
+        var diff = a.x - r.x;
+        if (diff === 0) return fill(vs.same, '', ref);
+        return fill(diff > 0 ? vs.more : vs.less, fmt(Math.abs(diff)), ref);
+      }
+      if (a.of === null && r.of === null && r.x > 0) {
+        var ratio = a.x / r.x;
+        if (fmt(ratio) === fmt(1)) return fill(vs.same, '', ref);
+        return fill(vs.ratio, fmt(ratio), ref);
+      }
+      return '';
+    }
+    function readoutOf(chart) {
+      for (var n = chart.nextElementSibling; n; n = n.nextElementSibling) {
+        if (n.classList.contains('readout')) return n;
+      }
+      return null;
+    }
+    function showReadout(bar) {
+      var chart = bar.closest('.chart'), out = chart && readoutOf(chart);
+      if (!out) return;
+      var strong = document.createElement('strong');
+      strong.textContent = nameOf(bar);
+      var val = bar.querySelector('.bar-value'), cmp = compare(bar, chart);
+      out.textContent = '';
+      out.appendChild(strong);
+      out.appendChild(document.createTextNode(' · ' + (val ? val.textContent.trim() : '') + (cmp ? ' · ' + cmp : '')));
+      out.hidden = false;
+    }
+    function hideReadout(bar) {
+      var chart = bar.closest('.chart'), out = chart && readoutOf(chart);
+      if (!out) return;
+      out.hidden = true;
+      out.textContent = '';
+    }
+
+    // Tool highlight.
+    var picks = $$('.tool-pick button[data-pick]', round);
+    function matches(id, tool) { return id === tool || id.indexOf(tool + '-') === 0; }
+    function pick(tool) {
+      if (ds.picked === tool) delete ds.picked; else ds.picked = tool;
+      var cur = ds.picked;
+      $$('button.bar, tr[data-tool]', round).forEach(function (el) {
+        var on = !!cur && matches(el.getAttribute('data-tool') || '', cur);
+        el.classList.toggle('is-picked', on);
+        if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      picks.forEach(function (b) { b.setAttribute('aria-pressed', cur && b.getAttribute('data-pick') === cur ? 'true' : 'false'); });
+    }
+    picks.forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-pick')); }); });
+
+    // Bars and roving focus.
+    $$('.chart', round).forEach(function (chart) {
+      var bars = $$('button.bar', chart);
+      bars.forEach(function (bar, i) {
+        bar.tabIndex = i === 0 ? 0 : -1;
+        bar.addEventListener('mouseenter', function () { showReadout(bar); });
+        bar.addEventListener('focus', function () { showReadout(bar); });
+        bar.addEventListener('mouseleave', function () { if (document.activeElement !== bar) hideReadout(bar); });
+        bar.addEventListener('blur', function () { hideReadout(bar); });
+        bar.addEventListener('click', function () { pick((bar.getAttribute('data-tool') || '').split('-')[0]); });
+        bar.addEventListener('keydown', function (e) {
+          var n = bars.length, to = -1;
+          if (e.key === 'Escape') { hideReadout(bar); return; }
+          if (e.key === 'ArrowDown' || e.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) to = (i + 1) % n;
+          else if (e.key === 'ArrowUp' || e.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) to = (i - 1 + n) % n;
+          else if (e.key === 'Home') to = 0;
+          else if (e.key === 'End') to = n - 1;
+          if (to < 0) return;
+          e.preventDefault();
+          bar.tabIndex = -1;
+          bars[to].tabIndex = 0;
+          bars[to].focus();
+        });
+      });
+    });
+
+    // Metric switch: one chart of the block at a time; the other run language's switch follows.
+    function apply(sw, series) {
+      var btns = $$('button[data-series]', sw);
+      if (!btns.some(function (b) { return b.getAttribute('data-series') === series; })) return;
+      btns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-series') === series ? 'true' : 'false'); });
+      $$('.chart', sw.parentNode).forEach(function (c) {
+        if (c.parentNode === sw.parentNode) c.hidden = c.getAttribute('data-series') !== series;
+      });
+      $$('.readout', sw.parentNode).forEach(function (o) { o.hidden = true; o.textContent = ''; });
+    }
+    $$('.readout', round).forEach(function (o) { o.hidden = true; });
+    var switches = $$('.metric-switch', round);
+    switches.forEach(function (sw) {
+      var on = sw.querySelector('button[aria-pressed=true]') || sw.querySelector('button[data-series]');
+      if (on) apply(sw, on.getAttribute('data-series'));
+      $$('button[data-series]', sw).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var series = b.getAttribute('data-series');
+          apply(sw, series);
+          var panel = sw.closest('[role=tabpanel]');
+          switches.forEach(function (o) { if (o !== sw && panel && panel.contains(o)) apply(o, series); });
+        });
+      });
+    });
+  });
 })();
