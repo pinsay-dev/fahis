@@ -242,5 +242,12 @@
   "v2.compare.more": "Full comparison with sources",
   "v2.cta.title": "Try it on your app",
   "v2.cta.text": "Install Fahis, let it check your machine, and connect your AI agent over MCP.",
-  "v2.footer.v1": "Previous page design"
+  "v2.footer.v1": "Previous page design",
+  "v2.results.page_title": "Fahis benchmark results",
+  "v2.compare.page_title": "Fahis compared with other UI test tools",
+  "v2.results.toc": "On this page",
+  "v2.results.rounds": "Measured rounds",
+  "v2.results.verdict": "Ahead and not ahead",
+  "v2.results.tables": "Show the table",
+  "v2.cov.intro": "Only the tools we measured are listed. Cells come from each tool's own documentation and license and from our round reports (each filled cell of another tool links its source); Fahis's cells come from its support matrix. \"unknown\" means no primary source says it; the ⓘ next to a value says why."
 }

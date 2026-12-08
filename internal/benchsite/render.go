@@ -112,50 +112,25 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			RawURL:   treeBase + headline.ID,
 		}
 		pageCtx := &ctx{copy: lang.copy, m: metrics[headline.ID], base: lang.base}
-		for _, r := range measured {
-			rv, err := buildRound(r, metrics[r.ID])
-			if err != nil {
-				return nil, err
-			}
-			rv.Base = lang.base
-			rv.TabIcons = tabIcons
-			rv.ReportURL = reportBase + r.ID + "/" + r.Report
-			if v, ok := lang.copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
-				rv.NoteKey = "round." + r.ID + ".note"
-			}
-			for i := range rv.Panels {
-				k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
-				if v, ok := lang.copy[k]; !ok || strings.TrimSpace(v) == "" {
-					k = "res." + rv.Panels[i].ID + ".caption"
-				}
-				rv.Panels[i].CaptionKey = k
-			}
-			roundCtx := &ctx{copy: lang.copy, m: metrics[r.ID], base: lang.base}
+		views, err := prepareRounds(measured, metrics, lang.copy, lang.base)
+		if err != nil {
+			return nil, err
+		}
+		for _, rv := range views {
+			roundCtx := &ctx{copy: lang.copy, m: metrics[rv.ID], base: lang.base}
 			tpl, err := roundCtx.parse()
 			if err != nil {
 				return nil, err
 			}
 			var buf bytes.Buffer
 			if err := tpl.ExecuteTemplate(&buf, "round", rv); err != nil {
-				return nil, fmt.Errorf("benchsite: %s: round %s: %w", lang.file, r.ID, err)
+				return nil, fmt.Errorf("benchsite: %s: round %s: %w", lang.file, rv.ID, err)
 			}
 			rv.Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
 			p.Rounds = append(p.Rounds, rv)
 		}
-		for _, r := range planned {
-			pv := plannedView{ID: r.ID}
-			for _, t := range r.Tools {
-				pv.Tools = append(pv.Tools, t.Name)
-			}
-			p.Planned = append(p.Planned, pv)
-		}
-		for _, md := range methodDefs {
-			p.Methods = append(p.Methods, methodView{
-				ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
-				ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
-				RawURL:    treeBase + headline.ID + "/data",
-			})
-		}
+		p.Planned = plannedViews(planned)
+		p.Methods = methodViews(headline)
 		p.Coverage, err = buildCoverage(cov, lang.code, lang.copy)
 		if err != nil {
 			return nil, err
@@ -175,7 +150,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	for _, a := range cov.Attributes {
 		attrIDs = append(attrIDs, a.ID)
 	}
-	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, metrics[headline.ID], headline.ID, logoW, logoH)
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{measured, planned, metrics, headline}, logoW, logoH)
 	if err != nil {
 		return nil, err
 	}
@@ -455,6 +430,56 @@ var (
 		"resources": "cpu", "authoring": "pen", "errors": "alert",
 	}
 )
+
+// prepareRounds builds each measured round's view (without Body) for one language.
+func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[string]string, base string) ([]roundView, error) {
+	var out []roundView
+	for _, r := range measured {
+		rv, err := buildRound(r, metrics[r.ID])
+		if err != nil {
+			return nil, err
+		}
+		rv.Base = base
+		rv.TabIcons = tabIcons
+		rv.ReportURL = reportBase + r.ID + "/" + r.Report
+		if v, ok := copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
+			rv.NoteKey = "round." + r.ID + ".note"
+		}
+		for i := range rv.Panels {
+			k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
+			if v, ok := copy[k]; !ok || strings.TrimSpace(v) == "" {
+				k = "res." + rv.Panels[i].ID + ".caption"
+			}
+			rv.Panels[i].CaptionKey = k
+		}
+		out = append(out, rv)
+	}
+	return out, nil
+}
+
+func methodViews(headline Round) []methodView {
+	var out []methodView
+	for _, md := range methodDefs {
+		out = append(out, methodView{
+			ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
+			ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
+			RawURL:    treeBase + headline.ID + "/data",
+		})
+	}
+	return out
+}
+
+func plannedViews(planned []Round) []plannedView {
+	var out []plannedView
+	for _, r := range planned {
+		pv := plannedView{ID: r.ID}
+		for _, t := range r.Tools {
+			pv.Tools = append(pv.Tools, t.Name)
+		}
+		out = append(out, pv)
+	}
+	return out
+}
 
 type plannedView struct {
 	ID    string
