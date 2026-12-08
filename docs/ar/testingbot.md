@@ -225,3 +225,56 @@ jobs:
 ## 12. حالة الاختبار والتأهيل
 
 هواتف Android على TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية`: اجتازت مجموعة اختبارات حية على هاتف Pixel 8 فعلي (Android 17) في 2026-12-08 ([الأدلة](../../qualification/testingbot-real-devices.md)). لم تُشغَّل طرازات أو إصدارات أخرى، ولا يشمل ذلك الهواتف الموصولة محلياً عبر USB. انظر [مصفوفة الدعم](support-matrix.md).
+
+## 13. أجهزة iOS الحقيقية
+
+يستطيع فاحِص أيضاً تشغيل جهاز iPhone حقيقي على TestingBot (XCUITest عبر موزّع TestingBot). لا تحتاج إلى حساب Apple Developer، ولا إلى جهاز Mac في التكامل المستمر سوى للبناء.
+
+**بناء ملف `.ipa` غير موقّع.** ابنِ للجهاز دون توقيع، ثم اضغط `.app` داخل مجلد `Payload`:
+
+```sh
+xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+  -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qr app.ipa Payload
+```
+
+**إعادة التوقيع.** يعيد TestingBot توقيع ملف `.ipa` عند رفعه. تتوقف صلاحيات (entitlements) مثل الإشعارات الفورية والنطاقات المرتبطة (الروابط العالمية) ومجموعات التطبيقات وiCloud عن العمل. وتبقى مخططات الروابط المخصصة (custom URL schemes) تعمل.
+
+**التكوين.** استعمل `platform: "ios"`، وضع معرّف الحزمة (bundle id) في `app`، ووجّه `testingbot.appFile` إلى ملف `.ipa`:
+
+```json fahis-config
+{
+  "schemaVersion": 1,
+  "language": "ar",
+  "targets": {
+    "tb-ios": {
+      "platform": "ios",
+      "app": "dev.pinsay.fahis.demo",
+      "testingbot": {
+        "appFile": "app.ipa",
+        "device": "iPhone*",
+        "version": "26*"
+      }
+    }
+  },
+  "artifactsDir": ".fahis/artifacts",
+  "allowedApps": ["dev.pinsay.fahis.demo"]
+}
+```
+
+**الفروق في الإمكانات.** يطابق iOS على TestingBot محاكي iOS إلا في ما يلي:
+
+| الإمكانية | على أجهزة iPhone الحقيقية في TestingBot |
+|---|---|
+| الروابط العميقة (Deep links) | مدعومة (`mobile: deepLink`). |
+| `app_reset` | مدعومة (`removeApp` + `installApp` برابط التطبيق الخاص بالجلسة). |
+| `key_press` | محدودة: زر الرئيسية (home) لا يُخرج التطبيق إلى الشاشة الرئيسية على أجهزة iPhone الحقيقية في TestingBot. |
+| إدخال Unicode | محدود: `set_value` مع التحقق بالقراءة الراجعة؛ ولا يُعتمد مؤهَّلاً إلا بعد اجتياز الاختبار الحي. |
+| `app_install` | غير مدعوم: يثبّت TestingBot التطبيق عند بدء الجلسة؛ ولا تثبيت أثناء الجلسة. |
+| `media_push` | غير مدعوم: دفع الملفات غير متاح على أجهزة iPhone الحقيقية في TestingBot. |
+| `permissions` | غير مدعوم: تغيير الأذونات يتطلب محاكياً؛ ولا يمنح TestingBot أي إذن أثناء التشغيل على أجهزة iPhone الحقيقية. |
+| الفيديو | غير مدعوم: تسجيل الشاشة محلياً غير متاح على TestingBot؛ و`testingbot.cloudVideo` يسجّل في سحابة TestingBot. |
+
+**الأجهزة المشغولة.** إذا كان الجهاز الذي سمّيته بالاسم الدقيق قيد الاستعمال، يستسلم TestingBot بعد نحو 390 ثانية برسالة «device is currently in use». فضّل نمط `device` (مثل `iPhone*`) على اسم دقيق واحد. ويُبلغ فاحِص عن الفشل بالخطأ `RESOURCE_LIMIT`.
+
+**الحالة.** دعم iOS على TestingBot منفَّذ وغير مؤهَّل بعد على جهاز حي.

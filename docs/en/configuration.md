@@ -93,7 +93,7 @@ Set `device` or `avd`, not both. Point one emulator at one target only: a target
 
 ### TestingBot
 
-A target with a `testingbot` object runs on a physical Android phone in TestingBot's cloud instead of a local device. Credentials are never in the config: set `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` in the environment. Fields: `appFile`, `appUrl`, `device`, `version`, `deviceId`, `realDevice`, `phoneOnly`, `tabletOnly`, `appiumVersion`, `locale`, `tunnelIdentifier`, `build`, `name`, `sessionPerTest`, `allocationTimeoutSec`, `idleTimeoutSec`, `maxDurationSec`, `cloudVideo`, `cloudScreenshots`, `cloudLogs`, `hubUrl`, `apiUrl`. Types, defaults and ranges: [TestingBot Real Devices](testingbot.md#4-configuration-reference).
+A target with a `testingbot` object runs on a physical Android phone (or, with `platform: "ios"`, an iPhone) in TestingBot's cloud instead of a local device. Credentials are never in the config: set `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` in the environment. `appFile` is an `.apk` for Android and an `.ipa` for iOS. Fields: `appFile`, `appUrl`, `device`, `version`, `deviceId`, `realDevice`, `phoneOnly`, `tabletOnly`, `appiumVersion`, `locale`, `tunnelIdentifier`, `build`, `name`, `sessionPerTest`, `allocationTimeoutSec`, `idleTimeoutSec`, `maxDurationSec`, `cloudVideo`, `cloudScreenshots`, `cloudLogs`, `hubUrl`, `apiUrl`. Types, defaults and ranges: [TestingBot Real Devices](testingbot.md#4-configuration-reference).
 
 ## Workers
 

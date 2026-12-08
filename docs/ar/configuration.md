@@ -93,7 +93,7 @@ title: التكوين
 
 ### TestingBot
 
-يعمل الهدف الذي فيه الكائن `testingbot` على هاتف Android فعلي في سحابة TestingBot بدل جهاز محلي. ولا توجد بيانات الاعتماد في التكوين أبداً: اضبط `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` في البيئة. الحقول: `appFile` و`appUrl` و`device` و`version` و`deviceId` و`realDevice` و`phoneOnly` و`tabletOnly` و`appiumVersion` و`locale` و`tunnelIdentifier` و`build` و`name` و`sessionPerTest` و`allocationTimeoutSec` و`idleTimeoutSec` و`maxDurationSec` و`cloudVideo` و`cloudScreenshots` و`cloudLogs` و`hubUrl` و`apiUrl`. الأنواع والقيم الافتراضية والمدى: [أجهزة TestingBot الحقيقية](testingbot.md#4-مرجع-التكوين).
+يعمل الهدف الذي فيه الكائن `testingbot` على هاتف Android فعلي (أو على iPhone عند ضبط `platform: "ios"`) في سحابة TestingBot بدل جهاز محلي. ولا توجد بيانات الاعتماد في التكوين أبداً: اضبط `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` في البيئة. يكون `appFile` ملف `.apk` لنظام Android وملف `.ipa` لنظام iOS. الحقول: `appFile` و`appUrl` و`device` و`version` و`deviceId` و`realDevice` و`phoneOnly` و`tabletOnly` و`appiumVersion` و`locale` و`tunnelIdentifier` و`build` و`name` و`sessionPerTest` و`allocationTimeoutSec` و`idleTimeoutSec` و`maxDurationSec` و`cloudVideo` و`cloudScreenshots` و`cloudLogs` و`hubUrl` و`apiUrl`. الأنواع والقيم الافتراضية والمدى: [أجهزة TestingBot الحقيقية](testingbot.md#4-مرجع-التكوين).
 
 ## العمّال
 
