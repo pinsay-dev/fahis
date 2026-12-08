@@ -284,3 +284,35 @@ func TestRunID(t *testing.T) {
 		}
 	}
 }
+
+func TestTestingBotDroppedSessionStillGetsItsVerdict(t *testing.T) {
+	srv, x := tbSetup(t)
+	x.Pool = NewTestingBotPool(nil)
+	c := tbConfig(srv, nil)
+	ctx := context.Background()
+	a, err := x.Open(ctx, tbOpts(t, c, "sess_r1_1", "a.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Report(ctx, CloudOutcome{TestName: "a.fahis.yaml", Passed: true})
+	if err := a.Session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	srv.Hub["GET /appium/device/current_package"] = func([]byte) (int, string) {
+		return 404, `{"message":"Session tbtest-session-1 ended (idleTimeout 120 s)"}`
+	}
+	srv.SessionID = "tbtest-session-2"
+	b, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Cloud.SessionID != "tbtest-session-2" || count(srv)("POST", "/wd/hub/session") != 2 {
+		t.Fatalf("no new session: %+v", b.Cloud)
+	}
+	if count(srv)("PUT", "/v1/tests/tbtest-session-1") != 1 || len(srv.Updates) != 1 || srv.Updates[0].Get("test[success]") != "1" {
+		t.Fatalf("verdict: %v", srv.Updates)
+	}
+	if count(srv)("DELETE", "/wd/hub/session/tbtest-session-1") != 0 {
+		t.Fatal("deleted the ended session")
+	}
+}

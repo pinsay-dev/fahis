@@ -171,6 +171,11 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 		}
 		if _, err := s.hub.CurrentPackage(ctx); err != nil && errcode.CodeOf(err) == errcode.SessionNotFound {
 			p.drop(name, s)
+			if s.api != nil {
+				if err := s.api.UpdateTest(ctx, s.info.SessionID, s.verdict()); err != nil {
+					p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
+				}
+			}
 			continue
 		}
 		return s, nil
