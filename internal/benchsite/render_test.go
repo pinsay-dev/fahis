@@ -555,14 +555,38 @@ func TestCoverageEntries(t *testing.T) {
 		for _, e := range cov.Entries {
 			re := regexp.MustCompile(`(?s)<tr data-entry="` + e.ID + `"[^>]*>(.*?)</tr>`)
 			m := re.FindStringSubmatch(s)
+			if !e.Measured {
+				if m != nil {
+					t.Errorf("%s: unmeasured %s should not have a row", name, e.ID)
+				}
+				continue
+			}
 			if m == nil {
 				t.Errorf("%s: no row for %s", name, e.ID)
 				continue
 			}
 			head := m[1][:strings.Index(m[1], "</th>")]
-			if hasBadge := strings.Contains(head, `class="badge"`); hasBadge == e.Measured {
-				t.Errorf("%s: entry %s: measured=%v but badge=%v", name, e.ID, e.Measured, hasBadge)
+			if strings.Contains(head, `class="badge"`) {
+				t.Errorf("%s: entry %s header has a badge", name, e.ID)
 			}
+		}
+	}
+}
+
+// TestCoverageMeasuredOnly: AC2: nothing inside #coverage says "not measured", in either language.
+func TestCoverageMeasuredOnly(t *testing.T) {
+	sec := regexp.MustCompile(`(?s)<section id="coverage">.*?</section>`)
+	pages := rendered(t)
+	for _, name := range pageFiles {
+		s := sec.FindString(string(pages[name]))
+		if s == "" {
+			t.Fatalf("%s: no #coverage section", name)
+		}
+		if strings.Contains(strings.ToLower(s), "not measured") || strings.Contains(s, "لم يُقَس") {
+			t.Errorf("%s: #coverage says not measured", name)
+		}
+		if strings.Contains(s, `class="badge"`) {
+			t.Errorf("%s: #coverage has a badge", name)
 		}
 	}
 }
@@ -715,7 +739,7 @@ func TestArabicCoverageLabels(t *testing.T) {
 				t.Errorf("coverage.json: %s/%s: value %q has no Arabic value_ar (%q)", e.ID, id, c.Value, c.ValueAR)
 				continue
 			}
-			if !strings.Contains(page, html.EscapeString(c.ValueAR)) {
+			if e.Measured && !strings.Contains(page, html.EscapeString(c.ValueAR)) {
 				t.Errorf("docs/ar/index.html: missing value_ar %q", c.ValueAR)
 			}
 		}
@@ -734,6 +758,9 @@ func TestCoverageNotesBehindInfoButton(t *testing.T) {
 	}
 	want := 0
 	for _, e := range cov.Entries {
+		if !e.Measured {
+			continue
+		}
 		for _, c := range e.Cells {
 			if c.TextEN != "" || c.Level != "" {
 				want++

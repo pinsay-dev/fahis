@@ -26,6 +26,9 @@ var optionalSections = map[string]bool{"next": true}
 // coverageEntries is SPEC AC9: exactly these entries, in this order (ids from PLAN/T02).
 var coverageEntries = []string{"fahis", "espresso", "maestro", "appium", "xcuitest", "katalon", "wdio", "smarttv"}
 
+// renderedCoverageEntries is the measured subset rendered into #coverage.
+var renderedCoverageEntries = []string{"fahis", "espresso", "maestro", "appium"}
+
 // excludedNameHashes are SHA-256 hashes of the lower-cased names that must never appear on the page or in its
 // published data (SPEC AC9 drop list and AC20 makers). Hashes, not names: the list itself must not be published.
 var excludedNameHashes = map[string]bool{
@@ -185,8 +188,8 @@ func TestQABenchsite(t *testing.T) {
 					t.Errorf("%s: #%s puts content behind <details>", p.name, id)
 				}
 			}
-			if n := len(elements(element(p.src, "coverage"), `<tr\b[^>]*data-entry=`)); n != len(coverageEntries) {
-				t.Errorf("%s: %d coverage rows in the static page, want %d", p.name, n, len(coverageEntries))
+			if n := len(elements(element(p.src, "coverage"), `<tr\b[^>]*data-entry=`)); n != len(renderedCoverageEntries) {
+				t.Errorf("%s: %d coverage rows in the static page, want %d", p.name, n, len(renderedCoverageEntries))
 			}
 			if n := len(elements(p.src, `<li\b[^>]*class="headline"`)); n < 4 {
 				t.Errorf("%s: %d headline cards in the static page, want ≥ 4", p.name, n)
@@ -444,8 +447,8 @@ func TestQABenchsite(t *testing.T) {
 					}
 				}
 			}
-			if strings.Join(got, ",") != strings.Join(coverageEntries, ",") {
-				t.Errorf("%s: coverage rows %v, want %v", p.name, got, coverageEntries)
+			if strings.Join(got, ",") != strings.Join(renderedCoverageEntries, ",") {
+				t.Errorf("%s: coverage rows %v, want %v", p.name, got, renderedCoverageEntries)
 			}
 			tv := element(p.src, "coverage")
 			for _, r := range elements(tv, `<tr\b[^>]*data-entry="smarttv"`) {

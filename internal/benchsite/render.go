@@ -718,9 +718,9 @@ type coverageView struct {
 }
 
 type covEntryView struct {
-	ID, Name, URL, Needs, Badge string
-	NameKey                     string
-	Cells                       []covCellView
+	ID, Name, URL, Needs string
+	NameKey              string
+	Cells                []covCellView
 }
 
 type covCellView struct {
@@ -759,16 +759,12 @@ func buildCoverage(c Coverage, lang string, copy map[string]string) (coverageVie
 	}
 	bools := []string{"yes", "no", "partial", "unknown"}
 	for _, e := range c.Entries {
+		if !e.Measured {
+			continue
+		}
 		ev := covEntryView{ID: e.ID, Name: e.Name, URL: e.URL}
 		if _, ok := copy["cov.entry."+e.ID]; ok {
 			ev.NameKey = "cov.entry." + e.ID
-		}
-		switch {
-		case e.Measured:
-		case e.Planned:
-			ev.Badge = "cov.planned"
-		default:
-			ev.Badge = "cov.not_measured"
 		}
 		var needs []string
 		for _, a := range c.Attributes {
