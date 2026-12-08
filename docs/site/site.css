@@ -170,6 +170,7 @@ td[data-value=unknown] .icon{color:var(--muted)}
 .round[data-picked] tr.is-picked>*{background:var(--accent-soft)}
 .round[data-picked] tr.is-picked>th{text-decoration:underline;text-underline-offset:.2em}
 .readout{font-size:.9rem;background:var(--surface);border:1px solid var(--line);border-radius:.5rem;padding:.4rem .7rem;min-block-size:2.2rem;margin-block:.25rem .75rem;font-variant-numeric:tabular-nums}
+.readout strong{unicode-bidi:isolate}
 @media (max-width:480px){.bar{grid-template-columns:1fr auto}.bar-track{grid-column:1/-1;order:3}}
 .bar-label{font-weight:600;overflow-wrap:anywhere}
 .bar-track{display:block;block-size:.9rem;background:var(--line);border-radius:.45rem;overflow:hidden}
