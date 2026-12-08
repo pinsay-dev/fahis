@@ -108,7 +108,7 @@ td[data-value=unknown]{color:var(--muted)}
 .tip .note+.level{margin-block-start:.35rem}
 @media (prefers-color-scheme:dark){.tip{box-shadow:0 .5rem 1.5rem rgb(0 0 0/.55)}}
 @supports not selector(:popover-open){.info-btn{display:none}.tip{display:block;inline-size:auto;max-inline-size:none;margin:.25rem 0 0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted)}}
-.source{font-size:.8rem}
+.source{font-size:.8rem;display:inline-block;padding-block:.25rem}
 .cov-legend{color:var(--muted);font-size:.85rem;max-inline-size:70ch;margin-block:.5rem 0}
 .bar-na{font-size:.75rem;color:var(--muted)}
 .page{padding-block:3rem 4.5rem}
@@ -148,6 +148,7 @@ td[data-value=unknown]{color:var(--muted)}
 .coverage caption{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
 .coverage{min-inline-size:56rem}
 .coverage tbody tr[data-entry=fahis]{background:var(--accent-soft)}
+.coverage th a{color:var(--ink);font-weight:600}
 .coverage td .icon{margin-inline-end:.3em}
 #coverage .scroll{margin-block-start:2rem;border:1px solid var(--line);border-radius:.5rem}
 .planned{margin-block-start:1.25rem}

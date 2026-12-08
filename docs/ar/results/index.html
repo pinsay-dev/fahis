@@ -80,7 +80,7 @@
 <h3><data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>، <data value="2026-12-05" data-metric="round.date">2026-12-05</data></h3>
 <p class="versions">إصدارات الأدوات: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md">التقرير الكامل لهذه الجولة</a></p>
-<section class="panel" id="r-2026-12-04-antennapod-reliability" aria-labelledby="r-2026-12-04-antennapod-reliability-t">
+<section class="panel" id="r-2026-12-04-antennapod-reliability">
 <h4 id="r-2026-12-04-antennapod-reliability-t">الموثوقية</h4>
 <p class="caption">التشغيلات الناجحة من مجموع التشغيلات لكل أداة: عدد الاختبارات <data value="22" data-metric="methods">22</data>، وعدد التشغيلات لكل منها <data value="10" data-metric="iterations">10</data>، ولغة التطبيق هي المبيّنة. الشريط الأطول أفضل.</p>
 <div class="block">
@@ -92,7 +92,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الموثوقية">
+<div class="scroll" tabindex="0" role="group" aria-label="الموثوقية">
 <table>
 <caption>الموثوقية</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th><th scope="col">فشل</th></tr></thead>
@@ -113,7 +113,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الموثوقية">
+<div class="scroll" tabindex="0" role="group" aria-label="الموثوقية">
 <table>
 <caption>الموثوقية</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th><th scope="col">فشل</th></tr></thead>
@@ -126,7 +126,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-arabic" aria-labelledby="r-2026-12-04-antennapod-arabic-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-arabic">
 <h4 id="r-2026-12-04-antennapod-arabic-t">مطابقة النص العربي</h4>
 <p class="caption">الحالات المطابقة صحيحاً من مجموع الحالات لكل وضع: <data value="39" data-metric="arabic.cases">39</data> حالة لكل وضع، من نصوص يعرضها التطبيق مفحوصة بصور عدة (التشكيل وأشكال الألف والتطويل والأرقام) إضافة إلى حالات يجب رفضها. يظهر Maestro مرتين: بنص عادي وبتعبير نمطي مكتوب يدوياً.</p>
 <div class="block">
@@ -201,8 +201,8 @@
 <li class="bar"><span class="bar-name">Maestro، تعبير نمطي مكتوب يدوياً</span><span class="bar-value"><data value="2/2" data-metric="arabic.form.teh-heh.maestro-regex">2/2</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="مطابقة النص العربي">
+<details class="tables"><summary>اعرض الجداول</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="مطابقة النص العربي">
 <table>
 <caption>مطابقة النص العربي</caption>
 <thead><tr><th scope="col">الوضع</th><th scope="col">المطابقات الصحيحة</th><th scope="col">حالات الرفض الصحيحة</th><th scope="col">الكلي</th></tr></thead>
@@ -214,7 +214,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="الحالات الصحيحة بحسب شكل النص لكل وضع">
+<div class="scroll" tabindex="0" role="group" aria-label="الحالات الصحيحة بحسب شكل النص لكل وضع">
 <table>
 <caption>الحالات الصحيحة بحسب شكل النص لكل وضع</caption>
 <thead><tr><th scope="col">شكل النص</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th><th scope="col">Maestro، تعبير نمطي مكتوب يدوياً</th></tr></thead>
@@ -233,7 +233,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-breaks" aria-labelledby="r-2026-12-04-antennapod-breaks-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-breaks">
 <h4 id="r-2026-12-04-antennapod-breaks-t">الأعطال المزروعة</h4>
 <p class="caption">شغّلت كل أداة كل عطل من الأعطال المزروعة (عددها <data value="8" data-metric="breaks.count">8</data>) بعدد تكرارات <data value="3" data-metric="breaks.reps">3</data>، فبلغ <data value="24" data-metric="breaks.fahis.runs">24</data> تشغيلاً لكل أداة. تبيّن الأشرطة التشغيلات التي كُشفت من مجموع التشغيلات. لا يستطيع Espresso الحكم على عطل يغيّر نصاً (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> من تشغيلاته البالغة <data value="24" data-metric="breaks.espresso.runs">24</data>)، لأن اختباراته تقرأ النص المتوقع من موارد التطبيق. يغيّر عطل واحد نصاً عربياً بتشكيل فقط: النجاح هو النتيجة الصحيحة فيه.</p>
 <div class="block">
@@ -256,8 +256,8 @@
 <li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="2" data-metric="breaks.maestro.false-pass">2</data> من <data value="24" data-metric="breaks.maestro.runs">24</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.083"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الأعطال المزروعة">
+<details class="tables"><summary>اعرض الجداول</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="الأعطال المزروعة">
 <table>
 <caption>الأعطال المزروعة</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">كُشف</th><th scope="col">لم يُكشف (نجاح كاذب)</th><th scope="col">إنذار كاذب</th><th scope="col">نجاح صحيح</th><th scope="col">تعذّر الحكم</th><th scope="col">وسيط زمن التقرير (ثانية)</th><th scope="col">نجاحات التعافي</th></tr></thead>
@@ -268,7 +268,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="نتيجة كل تكرار لكل عطل مزروع ولكل أداة">
+<div class="scroll" tabindex="0" role="group" aria-label="نتيجة كل تكرار لكل عطل مزروع ولكل أداة">
 <table>
 <caption>نتيجة كل تكرار لكل عطل مزروع ولكل أداة</caption>
 <thead><tr><th scope="col">العطل</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Maestro</th></tr></thead>
@@ -286,7 +286,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-time" aria-labelledby="r-2026-12-04-antennapod-time-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-time">
 <h4 id="r-2026-12-04-antennapod-time-t">الزمن لكل اختبار</h4>
 <p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع. يشمل زمن الأداة إعداد الاختبار نفسه وتشغيله في Espresso، وخطوات الواجهة فقط في Fahis وMaestro، فلا يصلح للمقارنة المباشرة.</p>
 <div class="block">
@@ -305,7 +305,7 @@
 </ul><p class="chart-note">زمن الأداة لا يصلح للمقارنة المباشرة: يشمل في Espresso تجهيز الاختبار نفسه وتشغيله.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الزمن لكل اختبار">
+<div class="scroll" tabindex="0" role="group" aria-label="الزمن لكل اختبار">
 <table>
 <caption>الزمن لكل اختبار</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">وسيط الزمن الكلي (ثانية)</th><th scope="col">وسيط زمن الأداة (ثانية)</th></tr></thead>
@@ -333,7 +333,7 @@
 </ul><p class="chart-note">زمن الأداة لا يصلح للمقارنة المباشرة: يشمل في Espresso تجهيز الاختبار نفسه وتشغيله.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الزمن لكل اختبار">
+<div class="scroll" tabindex="0" role="group" aria-label="الزمن لكل اختبار">
 <table>
 <caption>الزمن لكل اختبار</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">وسيط الزمن الكلي (ثانية)</th><th scope="col">وسيط زمن الأداة (ثانية)</th></tr></thead>
@@ -346,7 +346,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-resources" aria-labelledby="r-2026-12-04-antennapod-resources-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-resources">
 <h4 id="r-2026-12-04-antennapod-resources-t">موارد الجهاز والمضيف</h4>
 <p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك.</p>
 <div class="block">
@@ -371,7 +371,7 @@
 </ul><p class="chart-note">أرقام Espresso على المضيف تخص عملية adb فقط، فلا تصلح للمقارنة.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="موارد الجهاز والمضيف">
+<div class="scroll" tabindex="0" role="group" aria-label="موارد الجهاز والمضيف">
 <table>
 <caption>موارد الجهاز والمضيف</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">ذاكرة المضيف (ميغابايت، وسيط)</th><th scope="col">زمن معالج المضيف (ثانية، وسيط)</th><th scope="col">زمن معالج adb (ثانية، وسيط)</th><th scope="col">زمن معالج الجهاز (ثانية، وسيط)</th></tr></thead>
@@ -405,7 +405,7 @@
 </ul><p class="chart-note">أرقام Espresso على المضيف تخص عملية adb فقط، فلا تصلح للمقارنة.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="موارد الجهاز والمضيف">
+<div class="scroll" tabindex="0" role="group" aria-label="موارد الجهاز والمضيف">
 <table>
 <caption>موارد الجهاز والمضيف</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">ذاكرة المضيف (ميغابايت، وسيط)</th><th scope="col">زمن معالج المضيف (ثانية، وسيط)</th><th scope="col">زمن معالج adb (ثانية، وسيط)</th><th scope="col">زمن معالج الجهاز (ثانية، وسيط)</th></tr></thead>
@@ -418,7 +418,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-authoring" aria-labelledby="r-2026-12-04-antennapod-authoring-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-authoring">
 <h4 id="r-2026-12-04-antennapod-authoring-t">كتابة الاختبارات</h4>
 <p class="caption">الدقائق الفعلية المنقضية لوكيل ذكاء اصطناعي برمجي يكتب الاختبارات، مجموعة على تشغيلاته، لكل أداة. استغرق التعبير النمطي المتسامح المكتوب يدوياً لـ Maestro <data value="45" data-metric="authoring.regex.wall">45</data> دقيقة إضافية؛ وهي غير مشمولة في الأشرطة.</p>
 <div class="block">
@@ -428,7 +428,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="كتابة الاختبارات">
+<div class="scroll" tabindex="0" role="group" aria-label="كتابة الاختبارات">
 <table>
 <caption>كتابة الاختبارات</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">الدقائق الفعلية</th></tr></thead>
@@ -440,7 +440,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-04-antennapod-errors" aria-labelledby="r-2026-12-04-antennapod-errors-t">
+</section><section class="panel" id="r-2026-12-04-antennapod-errors">
 <h4 id="r-2026-12-04-antennapod-errors-t">مسارات الخطأ</h4>
 <p class="caption">اختبارات رسائل الخطأ الخاصة بالتطبيق، بلغتي التطبيق معاً: التشغيلات الناجحة من مجموع التشغيلات لكل أداة. لدى Maestro تشغيل أقل بواحد لأن صف نتيجة واحداً ضاع أثناء القياس.</p>
 <div class="block">
@@ -451,7 +451,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="مسارات الخطأ">
+<div class="scroll" tabindex="0" role="group" aria-label="مسارات الخطأ">
 <table>
 <caption>مسارات الخطأ</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th></tr></thead>
@@ -471,7 +471,7 @@
 <p class="versions">إصدارات الأدوات: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
 <p class="round-note"><strong>الجديد في هذه الجولة: Appium.</strong> أُعيد تشغيل Espresso وFahis وMaestro على التهيئة نفسها، في دورة واحدة مع Appium. نقل وكيل برمجة بالذكاء الاصطناعي اختبارات Appium من شيفرة Espresso على نماذج غير التي نقلت اختبارات Fahis وMaestro، لذلك لا يُقارَن زمن كتابة الاختبارات بين الأدوات. يعمل خادم Appium خارج زمن الأداة المقيس، كما في التكامل المستمر. يثبّت كلٌّ من Fahis وAppium نسخته الخاصة من التطبيق المساعد نفسه، فيثبّت كلٌّ منهما نسخته داخل زمن أمره المقيس في كل محاولة تقريباً في هذه الدورة، ويقيس التقرير كلفة هذا التبديل على حدة.</p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md">التقرير الكامل لهذه الجولة</a></p>
-<section class="panel" id="r-2026-12-07-antennapod-appium-reliability" aria-labelledby="r-2026-12-07-antennapod-appium-reliability-t">
+<section class="panel" id="r-2026-12-07-antennapod-appium-reliability">
 <h4 id="r-2026-12-07-antennapod-appium-reliability-t">الموثوقية</h4>
 <p class="caption">التشغيلات الناجحة من مجموع التشغيلات لكل أداة: عدد الاختبارات <data value="22" data-metric="methods">22</data>، وعدد التشغيلات لكل منها <data value="10" data-metric="iterations">10</data>، ولغة التطبيق هي المبيّنة. الشريط الأطول أفضل.</p>
 <div class="block">
@@ -484,7 +484,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الموثوقية">
+<div class="scroll" tabindex="0" role="group" aria-label="الموثوقية">
 <table>
 <caption>الموثوقية</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th><th scope="col">فشل</th></tr></thead>
@@ -507,7 +507,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الموثوقية">
+<div class="scroll" tabindex="0" role="group" aria-label="الموثوقية">
 <table>
 <caption>الموثوقية</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th><th scope="col">فشل</th></tr></thead>
@@ -521,7 +521,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-arabic" aria-labelledby="r-2026-12-07-antennapod-appium-arabic-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-arabic">
 <h4 id="r-2026-12-07-antennapod-appium-arabic-t">مطابقة النص العربي</h4>
 <p class="caption">الحالات المطابقة صحيحاً من مجموع الحالات لكل وضع: <data value="39" data-metric="arabic.cases">39</data> حالة لكل وضع، من نصوص يعرضها التطبيق مفحوصة بصور عدة (التشكيل وأشكال الألف والتطويل والأرقام) إضافة إلى حالات يجب رفضها. يظهر Maestro وAppium مرتين: بنص عادي وبتعبير نمطي مكتوب يدوياً (يعيد Appium استخدام تعبيرات Maestro نفسها).</p>
 <div class="block">
@@ -616,8 +616,8 @@
 <li class="bar"><span class="bar-name">Maestro، تعبير نمطي مكتوب يدوياً</span><span class="bar-value"><data value="2/2" data-metric="arabic.form.teh-heh.maestro-regex">2/2</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="مطابقة النص العربي">
+<details class="tables"><summary>اعرض الجداول</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="مطابقة النص العربي">
 <table>
 <caption>مطابقة النص العربي</caption>
 <thead><tr><th scope="col">الوضع</th><th scope="col">المطابقات الصحيحة</th><th scope="col">حالات الرفض الصحيحة</th><th scope="col">الكلي</th></tr></thead>
@@ -631,7 +631,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="الحالات الصحيحة بحسب شكل النص لكل وضع">
+<div class="scroll" tabindex="0" role="group" aria-label="الحالات الصحيحة بحسب شكل النص لكل وضع">
 <table>
 <caption>الحالات الصحيحة بحسب شكل النص لكل وضع</caption>
 <thead><tr><th scope="col">شكل النص</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th><th scope="col">Appium، تعبير نمطي مكتوب يدوياً</th><th scope="col">Maestro، تعبير نمطي مكتوب يدوياً</th></tr></thead>
@@ -650,7 +650,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-breaks" aria-labelledby="r-2026-12-07-antennapod-appium-breaks-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-breaks">
 <h4 id="r-2026-12-07-antennapod-appium-breaks-t">الأعطال المزروعة</h4>
 <p class="caption">شغّلت كل أداة كل عطل من الأعطال المزروعة (عددها <data value="8" data-metric="breaks.count">8</data>) بعدد تكرارات <data value="3" data-metric="breaks.reps">3</data>، فبلغ <data value="24" data-metric="breaks.fahis.runs">24</data> تشغيلاً لكل أداة. تبيّن الأشرطة التشغيلات التي كُشفت من مجموع التشغيلات. لا يستطيع Espresso الحكم على عطل يغيّر نصاً (<data value="9" data-metric="breaks.espresso.n/a-resource-bound">9</data> من تشغيلاته البالغة <data value="24" data-metric="breaks.espresso.runs">24</data>)، لأن اختباراته تقرأ النص المتوقع من موارد التطبيق. يغيّر عطل واحد نصاً عربياً بتشكيل فقط: النجاح هو النتيجة الصحيحة فيه.</p>
 <div class="block">
@@ -676,8 +676,8 @@
 <li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="0" data-metric="breaks.maestro.false-pass">0</data> من <data value="24" data-metric="breaks.maestro.runs">24</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
 </ul>
 </figure></div>
-<details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الأعطال المزروعة">
+<details class="tables"><summary>اعرض الجداول</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="الأعطال المزروعة">
 <table>
 <caption>الأعطال المزروعة</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">كُشف</th><th scope="col">لم يُكشف (نجاح كاذب)</th><th scope="col">إنذار كاذب</th><th scope="col">نجاح صحيح</th><th scope="col">تعذّر الحكم</th><th scope="col">وسيط زمن التقرير (ثانية)</th><th scope="col">نجاحات التعافي</th></tr></thead>
@@ -689,7 +689,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="نتيجة كل تكرار لكل عطل مزروع ولكل أداة">
+<div class="scroll" tabindex="0" role="group" aria-label="نتيجة كل تكرار لكل عطل مزروع ولكل أداة">
 <table>
 <caption>نتيجة كل تكرار لكل عطل مزروع ولكل أداة</caption>
 <thead><tr><th scope="col">العطل</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th></tr></thead>
@@ -707,7 +707,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-time" aria-labelledby="r-2026-12-07-antennapod-appium-time-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-time">
 <h4 id="r-2026-12-07-antennapod-appium-time-t">الزمن لكل اختبار</h4>
 <p class="caption">وسيط الزمن الكلي لكل اختبار بالثواني، على المحاولات الناجحة، ولغة التطبيق هي المبيّنة. الزمن الكلي = زمن fixture + زمن الأداة + زمن release. الشريط الأقصر أسرع. يشمل زمن الأداة إعداد الاختبار نفسه وتشغيله في Espresso، أما في Fahis وAppium وMaestro فيشمل أمر الأداة دون الـ fixture، فلا يصلح للمقارنة المباشرة. يعمل خادم Appium طوال الدفعة، خارج الزمنين.</p>
 <div class="block">
@@ -728,7 +728,7 @@
 </ul><p class="chart-note">زمن الأداة لا يصلح للمقارنة المباشرة: يشمل في Espresso تجهيز الاختبار نفسه وتشغيله.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الزمن لكل اختبار">
+<div class="scroll" tabindex="0" role="group" aria-label="الزمن لكل اختبار">
 <table>
 <caption>الزمن لكل اختبار</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">وسيط الزمن الكلي (ثانية)</th><th scope="col">وسيط زمن الأداة (ثانية)</th></tr></thead>
@@ -759,7 +759,7 @@
 </ul><p class="chart-note">زمن الأداة لا يصلح للمقارنة المباشرة: يشمل في Espresso تجهيز الاختبار نفسه وتشغيله.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="الزمن لكل اختبار">
+<div class="scroll" tabindex="0" role="group" aria-label="الزمن لكل اختبار">
 <table>
 <caption>الزمن لكل اختبار</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">وسيط الزمن الكلي (ثانية)</th><th scope="col">وسيط زمن الأداة (ثانية)</th></tr></thead>
@@ -773,7 +773,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-resources" aria-labelledby="r-2026-12-07-antennapod-appium-resources-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-resources">
 <h4 id="r-2026-12-07-antennapod-appium-resources-t">موارد الجهاز والمضيف</h4>
 <p class="caption">زمن معالج الجهاز بالثواني لكل محاولة (وسيط المحاولات الناجحة)، ولغة التطبيق هي المبيّنة. ذاكرة المضيف ومعالجه لا تصلحان للمقارنة مع Espresso: أرقامه على المضيف تخص عملية adb فقط، لأن عمله يجري على الجهاز. زمن معالج الجهاز هو المقياس المشترك. في Appium تخص ذاكرة المضيف ومعالجه عميل الاختبار وحده؛ وذاكرة خادم Appium وزمن معالجه في التقرير الكامل.</p>
 <div class="block">
@@ -801,7 +801,7 @@
 </ul><p class="chart-note">أرقام Espresso على المضيف تخص عملية adb فقط، فلا تصلح للمقارنة.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="موارد الجهاز والمضيف">
+<div class="scroll" tabindex="0" role="group" aria-label="موارد الجهاز والمضيف">
 <table>
 <caption>موارد الجهاز والمضيف</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">ذاكرة المضيف (ميغابايت، وسيط)</th><th scope="col">زمن معالج المضيف (ثانية، وسيط)</th><th scope="col">زمن معالج adb (ثانية، وسيط)</th><th scope="col">زمن معالج الجهاز (ثانية، وسيط)</th></tr></thead>
@@ -839,7 +839,7 @@
 </ul><p class="chart-note">أرقام Espresso على المضيف تخص عملية adb فقط، فلا تصلح للمقارنة.</p>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="موارد الجهاز والمضيف">
+<div class="scroll" tabindex="0" role="group" aria-label="موارد الجهاز والمضيف">
 <table>
 <caption>موارد الجهاز والمضيف</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">ذاكرة المضيف (ميغابايت، وسيط)</th><th scope="col">زمن معالج المضيف (ثانية، وسيط)</th><th scope="col">زمن معالج adb (ثانية، وسيط)</th><th scope="col">زمن معالج الجهاز (ثانية، وسيط)</th></tr></thead>
@@ -853,7 +853,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-authoring" aria-labelledby="r-2026-12-07-antennapod-appium-authoring-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-authoring">
 <h4 id="r-2026-12-07-antennapod-appium-authoring-t">كتابة الاختبارات</h4>
 <p class="caption">الدقائق الفعلية المنقضية لوكيل ذكاء اصطناعي برمجي يكتب اختبارات Appium، مجموعة على تشغيلاته. يظهر Appium وحده: كُتبت نسختا Fahis وMaestro للجولة السابقة على نموذج آخر، واختبارات Espresso هي اختبارات التطبيق نفسه، فلا يُقارَن زمن الكتابة بين الأدوات. تعيد تعبيرات Appium النمطية استخدام التعبيرات المكتوبة يدوياً في الجولة السابقة، فلا يُضاف لها زمن.</p>
 <div class="block">
@@ -862,7 +862,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="كتابة الاختبارات">
+<div class="scroll" tabindex="0" role="group" aria-label="كتابة الاختبارات">
 <table>
 <caption>كتابة الاختبارات</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">الدقائق الفعلية</th></tr></thead>
@@ -873,7 +873,7 @@
 </div>
 </details>
 </div>
-</section><section class="panel" id="r-2026-12-07-antennapod-appium-errors" aria-labelledby="r-2026-12-07-antennapod-appium-errors-t">
+</section><section class="panel" id="r-2026-12-07-antennapod-appium-errors">
 <h4 id="r-2026-12-07-antennapod-appium-errors-t">مسارات الخطأ</h4>
 <p class="caption">اختبارات رسائل الخطأ الخاصة بالتطبيق، بلغتي التطبيق معاً: التشغيلات الناجحة من مجموع التشغيلات لكل أداة.</p>
 <div class="block">
@@ -885,7 +885,7 @@
 </ul>
 </figure></div>
 <details class="tables"><summary>اعرض الجدول</summary>
-<div class="scroll" tabindex="0" role="region" aria-label="مسارات الخطأ">
+<div class="scroll" tabindex="0" role="group" aria-label="مسارات الخطأ">
 <table>
 <caption>مسارات الخطأ</caption>
 <thead><tr><th scope="col">الأداة</th><th scope="col">التشغيلات</th><th scope="col">نجح</th></tr></thead>

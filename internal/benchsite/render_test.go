@@ -217,7 +217,7 @@ func TestDataMetricsMatch(t *testing.T) {
 			headline = r.ID
 		}
 	}
-	for _, name := range v1Files {
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		roundAt := func(pos int) string {
 			for _, loc := range articleRe.FindAllStringSubmatchIndex(s, -1) {

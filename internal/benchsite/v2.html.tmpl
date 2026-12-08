@@ -105,7 +105,7 @@
 <section id="compare" class="band" aria-labelledby="compare-title"><div class="wrap">
 <h2 id="compare-title">{{t "v2.compare.title"}}</h2>
 <p class="section-lede">{{t "v2.compare.text"}}</p>
-<div class="scroll" tabindex="0" role="region" aria-labelledby="compare-title">
+<div class="scroll" tabindex="0" role="group" aria-labelledby="compare-title">
 <table class="matrix">
 <thead><tr><th scope="col">{{t "cov.tool"}}</th>{{range $h.Matrix.Head}}<th scope="col">{{t .}}</th>{{end}}</tr></thead>
 <tbody>
@@ -127,7 +127,7 @@
 {{define "cell"}}{{if eq .Kind "metric"}}{{m .ID}}{{else if eq .Kind "key"}}{{t .Key}}{{else if eq .Kind "verdicts"}}{{range $i, $w := .Words}}{{if $i}}, {{end}}{{t (printf "verdict.%s" $w)}}{{end}}{{else}}{{.Text}}{{end}}{{end}}
 
 {{define "table"}}
-<div class="scroll" tabindex="0" role="region" aria-label="{{tx .CaptionKey}}">
+<div class="scroll" tabindex="0" role="group" aria-label="{{tx .CaptionKey}}">
 <table>
 <caption>{{t .CaptionKey}}</caption>
 <thead><tr>{{range .Head}}<th scope="col">{{template "cell" .}}</th>{{end}}</tr></thead>
@@ -143,7 +143,7 @@
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
 <p class="round-report"><a href="{{.ReportURL}}">{{t "res.report"}}</a></p>
-{{range $p := .Panels}}<section class="panel" id="r-{{$round}}-{{$p.ID}}" aria-labelledby="r-{{$round}}-{{$p.ID}}-t">
+{{range $p := .Panels}}<section class="panel" id="r-{{$round}}-{{$p.ID}}">
 <h4 id="r-{{$round}}-{{$p.ID}}-t">{{t (printf "res.%s.title" $p.ID)}}</h4>
 <p class="caption">{{t $p.CaptionKey}}</p>
 {{range $b := $p.Blocks}}<div class="block">
@@ -153,7 +153,7 @@
 <ul class="bars">{{range $c.Bars}}<li class="bar{{if eq .Tool "fahis"}} bar-fahis{{end}}"><span class="bar-name">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}{{if .NA}} <span class="bar-na">{{t "chart.na"}}</span>{{end}}</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:{{frac .ID .Of .Peers}}"></span></span></li>
 {{end}}</ul>{{if $c.NoteKey}}<p class="chart-note">{{t $c.NoteKey}}</p>{{end}}
 </figure>{{end}}</div>{{end}}
-{{if $b.Tables}}<details class="tables"><summary>{{t "v2.results.tables"}}</summary>
+{{if $b.Tables}}<details class="tables"><summary>{{if gt (len $b.Tables) 1}}{{t "v2.results.tables_many"}}{{else}}{{t "v2.results.tables"}}{{end}}</summary>
 {{range $b.Tables}}{{template "table" .}}{{end}}
 </details>{{end}}
 </div>{{end}}
@@ -225,7 +225,7 @@
 <p class="section-lede">{{t "v2.cov.intro"}}</p>
 </header>
 <section id="coverage" aria-label="{{tx "cov.title"}}">
-<div class="scroll" tabindex="0" role="region" aria-label="{{tx "cov.title"}}">
+<div class="scroll" tabindex="0" role="group" aria-label="{{tx "cov.title"}}">
 <table class="coverage">
 <caption>{{t "cov.title"}}</caption>
 <thead><tr><th scope="col">{{t "cov.tool"}}</th>{{range .Coverage.Head}}<th scope="col">{{t .}}</th>{{end}}</tr></thead>
