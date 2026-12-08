@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -21,6 +22,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	fahistarget "github.com/pinsay-dev/fahis/internal/target"
+	"github.com/pinsay-dev/fahis/internal/testingbot"
 )
 
 type exitOnlyError struct {
@@ -80,6 +82,7 @@ type app struct {
 	redactWriter      io.WriteCloser
 	logger            *slog.Logger
 	suppressJSONError bool
+	tbPoolV           *fahistarget.TestingBotPool
 }
 
 // Execute runs the fahis CLI with args, writing output to stdout and diagnostics/logs to stderr,
@@ -251,6 +254,11 @@ func (a *app) initRuntime(cmd *cobra.Command) error {
 		var secrets []string
 		for _, envName := range loaded.Config.AllowedSecretEnv {
 			if val := a.deps.getenv(envName); val != "" {
+				secrets = append(secrets, val)
+			}
+		}
+		for _, envName := range testingbot.EnvNames {
+			if val := a.deps.getenv(envName); val != "" && !slices.Contains(secrets, val) {
 				secrets = append(secrets, val)
 			}
 		}
