@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.en.md)
 
+## غير مُصدَر بعد
+
+### أُضيف
+- **أجهزة TestingBot الحقيقية (Android، سحابية):** يستطيع `fahis run` و`fahis mcp` تشغيل هاتف Android فعلي في سحابة TestingBot، دون Android SDK محلي أو `adb` أو Appium. يحصل الهدف على الكائن `testingbot` (`targets.<name>.testingbot`، إضافة إلى Schema 1)؛ وبيانات الاعتماد هي `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` (أو `TB_KEY` و`TB_SECRET`) في البيئة فقط، ويُرفض أي تكوين يحتويهما. الجديد: `fahis devices --testingbot [--platform android] [--available] [--json]` و`fahis doctor --testingbot`. وإعدادات خصوصية آمنة افتراضياً (لا صفحة جلسة عامة ولا فيديو أو لقطات أو سجلات سحابية؛ ويطبع كل اشتراك اختياري تحذيراً)، وجلسة واحدة معاد استعمالها لكل هدف، وإرسال النتيجة إلى TestingBot، وعرض الجلسة ورابط اللوحة في `run.json` والتقارير ([أجهزة TestingBot الحقيقية](docs/ar/testingbot.md)).
+
 ## 0.1.7 (2026-12-08)
 
 ### أُصلح

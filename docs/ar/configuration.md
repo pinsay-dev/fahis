@@ -91,6 +91,10 @@ title: التكوين
 
 حدّد `device` أو `avd` لا الاثنين معاً. وجّه المحاكي الواحد إلى هدف واحد فقط: هدف فيه `avd` وآخر فيه الرقم التسلسلي `device` لذلك المحاكي يعملان في وقت واحد، ويفشل أحدهما عند القفل (lease). ويعيد خادم MCP قراءة `fahis.config.json` عند كل `start_session`، فيسري تغيير هدف أو `allowedApps` على الجلسة التالية دون إعادة تشغيل الخادم.
 
+### TestingBot
+
+يعمل الهدف الذي فيه الكائن `testingbot` على هاتف Android فعلي في سحابة TestingBot بدل جهاز محلي. ولا توجد بيانات الاعتماد في التكوين أبداً: اضبط `TESTINGBOT_KEY` و`TESTINGBOT_SECRET` في البيئة. الحقول: `appFile` و`appUrl` و`device` و`version` و`deviceId` و`realDevice` و`phoneOnly` و`tabletOnly` و`appiumVersion` و`locale` و`tunnelIdentifier` و`build` و`name` و`sessionPerTest` و`allocationTimeoutSec` و`idleTimeoutSec` و`maxDurationSec` و`cloudVideo` و`cloudScreenshots` و`cloudLogs` و`hubUrl` و`apiUrl`. الأنواع والقيم الافتراضية والمدى: [أجهزة TestingBot الحقيقية](testingbot.md#4-مرجع-التكوين).
+
 ## العمّال
 
 يصف إدخال `workers` عاملاً بعيداً واحداً. ويشير إليه هدف عبر حقله `worker`. انظر [العمّال عن بُعد](workers.md).
