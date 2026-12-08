@@ -116,7 +116,7 @@ fahis mcp --target tb                          # وكيل يستكشف التط�
 - `appFile`: يقرأ فاحِص اسم الحزمة من ملف APK ويقارنها بـ `app` في الهدف قبل أي رفع، ثم يرفع الملف مرة واحدة في كل تشغيل. وتُرفض الحزمة المختلفة.
 - `appUrl`: مفتاح `tb://…` من رفع سابق، أو عنوان `https://` ينزّله TestingBot.
 
-يثبّت TestingBot التطبيق عند بدء الجلسة. ولا توجد عمليات تثبيت أثناء الجلسة، فالأمر `app install` غير متاح على هذه الأهداف، وجلسة MCP لا تكون للقراءة فقط (read-only) أبداً.
+يثبّت TestingBot التطبيق عند بدء الجلسة. ولا توجد عمليات تثبيت أثناء الجلسة، فالأمر `app install` غير متاح على هذه الأهداف، ويُرفض `fahis mcp --read-only` عليها بالرمز `UNSUPPORTED_CAPABILITY`.
 
 ## 7. الخصوصية
 
@@ -219,6 +219,7 @@ jobs:
 | `testingbot hub HTTP 404: Session … ended …` | `4` | انتهت الجلسة أثناء التشغيل، غالباً بسبب `idleTimeoutSec` أو `maxDurationSec`. ارفعهما أو اقصر الاختبار. |
 | `targets.<t>.testingbot.hubUrl: must be https:// (http only for loopback)` | `2` | استعمل عنوان `https://` (وكذلك `apiUrl`). |
 | `testingbot.appFile <path> is package <x>, not the target app <y>` | `5` | وجّه `appFile` إلى APK الخاص بـ `app` في الهدف، أو صحّح `app` و`allowedApps`. |
+| `read-only sessions are not available on TestingBot targets: TestingBot installs the app at session start` | `3` | شغّل `fahis mcp --target tb` دون `--read-only`. |
 
 ## 12. حالة الاختبار والتأهيل
 
