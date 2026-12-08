@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Added
+- **TestingBot real devices (Android, cloud):** `fahis run` and `fahis mcp` can drive a physical Android phone in TestingBot's cloud, with no local Android SDK, `adb` or Appium. A target gets a `testingbot` object (`targets.<name>.testingbot`, a Schema 1 addition); credentials are only `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` (or `TB_KEY`, `TB_SECRET`) in the environment, and a config that holds them is refused. New: `fahis devices --testingbot [--platform android] [--available] [--json]` and `fahis doctor --testingbot`. Privacy-safe defaults (no public session page, no cloud video, screenshots or logs; each opt-in prints a warning), one reused session per target, the verdict sent to TestingBot, and the session and dashboard link in `run.json` and the reports ([TestingBot Real Devices](docs/en/testingbot.md)).
+
 ## 0.1.7 (2026-12-08)
 
 ### Fixed
