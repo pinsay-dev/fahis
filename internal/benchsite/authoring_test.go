@@ -77,6 +77,19 @@ func TestAuthoringRoundLoads(t *testing.T) {
 		t.Errorf("missing tool row: want an error naming maestro, got %v", err)
 	}
 
+	// a header that is not the data contract's
+	r4 := authoringCopy(t)
+	arms4 := filepath.Join(r4.Dir, "data", "ai", "arms.tsv")
+	b4, _ := os.ReadFile(arms4)
+	lines := strings.SplitN(string(b4), "\n", 2)
+	lines[0] = strings.NewReplacer("wall_min", "end_reason", "end_reason", "wall_min").Replace(lines[0])
+	if err := os.WriteFile(arms4, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadMetrics(r4); err == nil || !strings.Contains(err.Error(), "header is not the data contract's") {
+		t.Errorf("swapped header columns: want the header error, got %v", err)
+	}
+
 	// an unknown kind
 	r3 := authoringFixtureRound(t)
 	r3.Kind = "bogus"
