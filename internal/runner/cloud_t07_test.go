@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ type cloudOpener struct {
 	outcomes []target.CloudOutcome
 	cur, max atomic.Int64
 	hold     time.Duration
+	failExec bool // every executed action (a finally terminate) fails
 }
 
 func (o *cloudOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
@@ -35,7 +37,13 @@ func (o *cloudOpener) Open(_ context.Context, opt target.Options) (*target.Opene
 	for m := o.max.Load(); c > m && !o.max.CompareAndSwap(m, c); m = o.max.Load() {
 	}
 	time.Sleep(o.hold)
-	d := &trackDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode), caps: defaultCaps()}, onClose: func() {
+	fd := &fakeDriver{scene: staticScene(titleNode), caps: defaultCaps()}
+	if o.failExec {
+		fd.executeCtx = func(context.Context, driver.ResolvedAction) (driver.ActionResult, error) {
+			return driver.ActionResult{}, errors.New("terminate failed")
+		}
+	}
+	d := &trackDriver{fakeDriver: fd, onClose: func() {
 		o.mu.Lock()
 		o.events = append(o.events, "close")
 		o.mu.Unlock()
@@ -165,5 +173,25 @@ func TestCloudReportsExpectedFailureAsPassed(t *testing.T) {
 	}
 	if len(op.outcomes) != 2 || !op.outcomes[0].Passed || op.outcomes[1].Passed || op.outcomes[0].Message != "" {
 		t.Fatalf("outcomes: %+v", op.outcomes)
+	}
+}
+
+func TestCloudVerdictFollowsFailedFinally(t *testing.T) {
+	dir := t.TempDir()
+	good := writeTest(t, dir, "a_good_finally.fahis.yaml", "", assertTitle+stopApp)
+	bad := writeTest(t, dir, "b_bad_finally.fahis.yaml", "", assertTitle+stopApp)
+	ok := &cloudOpener{}
+	if _, err := Run(context.Background(), []string{good}, cloudOptions(ok)); err != nil {
+		t.Fatal(err)
+	}
+	if len(ok.outcomes) != 1 || !ok.outcomes[0].Passed {
+		t.Errorf("passing finally: %+v", ok.outcomes)
+	}
+	op := &cloudOpener{failExec: true}
+	if _, err := Run(context.Background(), []string{bad}, cloudOptions(op)); err != nil {
+		t.Fatal(err)
+	}
+	if len(op.outcomes) != 1 || op.outcomes[0].Passed || op.outcomes[0].Message != "DRIVER_ERROR" {
+		t.Errorf("failed finally: %+v", op.outcomes)
 	}
 }

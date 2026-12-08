@@ -541,3 +541,77 @@ func TestTestingBotIOSNoSecretInErrors(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 }
+
+func TestTestingBotIOSCreateFailureCleansUpWithItsOwnContext(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := iosApp
+	iosHub(t, srv, &front)
+	srv.Hub["POST /execute/sync"] = func([]byte) (int, string) {
+		return 500, `{"value":{"error":"unknown error","message":"boom"}}`
+	}
+	if _, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", "")); err == nil {
+		t.Fatal("open succeeded")
+	}
+	if n := count(srv)("PUT", "/v1/tests/tbtest-session-1"); n != 1 {
+		t.Errorf("PUT /v1/tests/<sid> calls = %d, requests %v", n, srv.Requests)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Errorf("DELETE session calls = %d", n)
+	}
+}
+
+func TestTestingBotIOSBundleMismatchRecordsVerdictAndDelete(t *testing.T) {
+	srv, x := tbSetup(t)
+	front := "com.example.other"
+	iosHub(t, srv, &front)
+	if _, err := x.Open(context.Background(), tbOpts(t, tbIOSConfig(srv), "s1", "")); err == nil {
+		t.Fatal("open succeeded")
+	}
+	if n := count(srv)("PUT", "/v1/tests/tbtest-session-1"); n != 1 {
+		t.Errorf("PUT calls = %d", n)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Errorf("DELETE calls = %d", n)
+	}
+}
+
+func TestTestingBotPoolRetiresByTheOpenersClock(t *testing.T) {
+	srv, x := tbSetup(t)
+	clock := time.Date(2099, 1, 1, 10, 0, 0, 0, time.UTC)
+	x.Now = func() time.Time { return clock }
+	x.Pool = NewTestingBotPool(func(string) {})
+	c := tbConfig(srv, func(tb *config.TestingBot) { tb.MaxDurationSec = 300 })
+	c.Timeouts.TestMs = 120000
+	ctx := context.Background()
+	a, err := x.Open(ctx, tbOpts(t, c, "sess_r1_1", "a.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Report(ctx, CloudOutcome{TestName: "a.fahis.yaml", Passed: true})
+	if err := a.Session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(3 * time.Minute)
+	if _, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
+		t.Errorf("retired session deletes = %d", n)
+	}
+	if n := count(srv)("POST", "/wd/hub/session"); n != 2 {
+		t.Errorf("creates = %d", n)
+	}
+}
+
+func TestTestingBotAndroidOSVersionFallsBackToCatalog(t *testing.T) {
+	srv, x := tbSetup(t)
+	srv.CreateCaps = `{"platformName":"Android","deviceName":"Galaxy S23"}`
+	got, err := x.Open(context.Background(), tbOpts(t, tbConfig(srv, nil), "s1", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Android " + srv.Devices[0].Version
+	if got.Cloud == nil || got.Cloud.OSVersion != want || srv.Devices[0].Version == "" {
+		t.Fatalf("cloud %+v, want OSVersion %q", got.Cloud, want)
+	}
+}
