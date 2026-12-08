@@ -172,12 +172,20 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 			}
 			continue
 		}
-		if err := s.probe(ctx); err != nil && errcode.CodeOf(err) == errcode.SessionNotFound {
+		if err := s.probe(ctx); err != nil {
 			p.drop(name, s)
-			if s.api != nil {
-				if err := s.api.UpdateTest(ctx, s.info.SessionID, s.verdict()); err != nil {
-					p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
+			if errcode.CodeOf(err) == errcode.SessionNotFound {
+				if s.api != nil {
+					if err := s.api.UpdateTest(ctx, s.info.SessionID, s.verdict()); err != nil {
+						p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
+					}
 				}
+				continue
+			}
+			// The hub still knows the session but the device does not answer: retire it (verdict + delete), start a new one.
+			p.warn(fmt.Sprintf("TestingBot session %s no longer answers (%v); starting a new session", s.info.SessionID, err))
+			if err := s.finish(ctx); err != nil {
+				p.warn(fmt.Sprintf("TestingBot session %s: %v", s.info.SessionID, err))
 			}
 			continue
 		}

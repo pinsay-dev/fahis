@@ -3,6 +3,7 @@ package apple
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
 	"maps"
@@ -796,15 +797,37 @@ func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
 		var p progress
 		return p.mutate(func() error { return d.c.Clear(ctx, id) })
 	}
-	var p progress
-	if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+	before, _, err := d.c.Attribute(ctx, id, "value")
+	if err != nil {
 		return err
 	}
-	keys := make([]string, a.Chars)
-	for i := range keys {
-		keys[i] = "\b"
+	placeholder, _, _ := d.c.Attribute(ctx, id, "placeholderValue")
+	var p progress
+	if d.c.Remote() {
+		// TestingBot real iPhones: mobile: keys ignores delete keys; the element's value endpoint types them (T21 probe).
+		if err := p.mutate(func() error { return d.c.SetValue(ctx, id, strings.Repeat("\b", a.Chars)) }); err != nil {
+			return err
+		}
+	} else {
+		if err := p.mutate(func() error { return d.c.Click(ctx, id) }); err != nil {
+			return err
+		}
+		keys := make([]string, a.Chars)
+		for i := range keys {
+			keys[i] = "\b"
+		}
+		if err := p.mutate(func() error { return d.c.Keys(ctx, keys) }); err != nil {
+			return err
+		}
 	}
-	return p.mutate(func() error { return d.c.Keys(ctx, keys) })
+	after, _, err := d.c.Attribute(ctx, id, "value")
+	if err != nil {
+		return p.after(err)
+	}
+	if before != "" && before != placeholder && after == before {
+		return errcode.New(errcode.DriverError, fmt.Sprintf("erase_text sent %d deletes but the field's text did not change", a.Chars))
+	}
+	return nil
 }
 
 // privacyServices maps a launch permission to its simctl privacy service.

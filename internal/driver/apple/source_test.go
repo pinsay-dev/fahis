@@ -304,3 +304,38 @@ func TestParseAppiumAUT(t *testing.T) {
 		t.Error("nested AppiumAUT accepted")
 	}
 }
+
+func swiftUIWrapperXML(wrapperAccessible, buttonRect string, extra string) []byte {
+	return []byte(`<AppiumAUT><XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" label="App" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">` +
+		`<XCUIElementTypeOther type="XCUIElementTypeOther" name="back" label="رجوع" enabled="true" visible="true" accessible="` + wrapperAccessible + `" x="313" y="63" width="60" height="36" index="0" traits="">` +
+		`<XCUIElementTypeButton type="XCUIElementTypeButton" name="back" label="رجوع" enabled="true" visible="true" accessible="true" ` + buttonRect + ` index="0" traits="Button"/>` +
+		extra + `</XCUIElementTypeOther></XCUIElementTypeApplication></AppiumAUT>`)
+}
+
+func TestParseSourceSwiftUIWrapperKeepsOnlyChildIdentity(t *testing.T) {
+	const same = `x="313" y="63" width="60" height="36"`
+	cases := []struct {
+		name          string
+		xml           []byte
+		wrapperIDKept bool
+	}{
+		{"wrapper not accessible, same bounds", swiftUIWrapperXML("false", same, ""), false},
+		{"wrapper accessible", swiftUIWrapperXML("true", same, ""), true},
+		{"different bounds", swiftUIWrapperXML("false", `x="313" y="63" width="50" height="36"`, ""), true},
+		{"two children", swiftUIWrapperXML("false", same, `<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" name="x" label="x" enabled="true" visible="true" accessible="true" x="1" y="1" width="1" height="1" index="1"/>`), true},
+	}
+	for _, c := range cases {
+		root, _, err := ParseSource(c.xml, SourceOptions{Scale: 2})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		w, b := find(root, "Other")[0], find(root, "Button")[0]
+		if b.ResourceID != "back" || b.AccessibilityLabel != "رجوع" {
+			t.Errorf("%s: button = %q %q", c.name, b.ResourceID, b.AccessibilityLabel)
+		}
+		kept := w.ResourceID == "back" && w.AccessibilityLabel == "رجوع"
+		if kept != c.wrapperIDKept || (!kept && (w.ResourceID != "" || w.AccessibilityLabel != "")) {
+			t.Errorf("%s: wrapper = %q %q, want kept=%v", c.name, w.ResourceID, w.AccessibilityLabel, c.wrapperIDKept)
+		}
+	}
+}
