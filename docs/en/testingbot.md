@@ -116,7 +116,7 @@ Fahis checks the catalog before it asks for a session. When nothing matches, it 
 - `appFile`: Fahis reads the package name from the APK and checks it against the target's `app` before it uploads anything, then uploads the file once per run. A different package is refused.
 - `appUrl`: a `tb://…` key from an earlier upload, or an `https://` URL that TestingBot downloads.
 
-TestingBot installs the app when the session starts. There are no installs during a session, so `app install` is not available on these targets, and an MCP session is never read-only.
+TestingBot installs the app when the session starts. There are no installs during a session, so `app install` is not available on these targets, and `fahis mcp --read-only` is refused on them with `UNSUPPORTED_CAPABILITY`.
 
 ## 7. Privacy
 
@@ -219,6 +219,7 @@ Replace `0.1.0` with the Fahis release you install. Pull requests from forks get
 | `testingbot hub HTTP 404: Session … ended …` | `4` | The session ended mid-run, usually by `idleTimeoutSec` or `maxDurationSec`. Raise them, or shorten the test. |
 | `targets.<t>.testingbot.hubUrl: must be https:// (http only for loopback)` | `2` | Use an `https://` URL (same for `apiUrl`). |
 | `testingbot.appFile <path> is package <x>, not the target app <y>` | `5` | Point `appFile` at the APK of the target's `app`, or fix `app` and `allowedApps`. |
+| `read-only sessions are not available on TestingBot targets: TestingBot installs the app at session start` | `3` | Run `fahis mcp --target tb` without `--read-only`. |
 
 ## 12. Qualification Status
 
