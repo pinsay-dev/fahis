@@ -28,6 +28,13 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	if r.Status != "measured" {
 		return nil, fmt.Errorf("benchsite: round %s is %s, not measured", r.ID, r.Status)
 	}
+	switch r.Kind {
+	case "":
+	case "authoring":
+		return loadAuthoringMetrics(r)
+	default:
+		return nil, fmt.Errorf("benchsite: round %s: kind %q is not \"\" or \"authoring\"", r.ID, r.Kind)
+	}
 	m := &Metrics{values: map[string]string{}}
 	data := filepath.Join(r.Dir, "data")
 	read := func(rel string) (string, error) {
@@ -400,4 +407,80 @@ func (m *Metrics) Lookup(id string) (string, error) {
 
 func (m *Metrics) IDs() []string {
 	return slices.Sorted(maps.Keys(m.values))
+}
+
+var aiNumericCols = []string{
+	"wall_min", "turns", "tool_calls", "mcp_calls", "input_tokens", "output_tokens", "cache_read_tokens",
+	"cache_write_tokens", "tokens_uncached", "tokens_cache", "tokens_total", "attempts", "failed_attempts",
+	"fix_iterations", "first_pass", "en_pass", "ar_pass", "scenarios", "workarounds", "files", "helper_files",
+	"lines", "code_lines",
+}
+
+// loadAuthoringMetrics reads data/ai/arms.tsv of an authoring round into ai.<tool>.<col> metrics.
+func loadAuthoringMetrics(r Round) (*Metrics, error) {
+	const rel = "data/ai/arms.tsv"
+	b, err := os.ReadFile(filepath.Join(r.Dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return nil, fmt.Errorf("benchsite: round %s: %w", r.ID, err)
+	}
+	var rows [][]string
+	for n, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if line == "" {
+			continue
+		}
+		cells := strings.Split(line, "\t")
+		if len(rows) > 0 && len(cells) != len(rows[0]) {
+			return nil, fmt.Errorf("benchsite: round %s: %s:%d: %d cells, the header has %d", r.ID, rel, n+1, len(cells), len(rows[0]))
+		}
+		rows = append(rows, cells)
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("benchsite: round %s: %s: no header row", r.ID, rel)
+	}
+	header := rows[0]
+	idx := map[string]int{}
+	for _, c := range append([]string{"tool", "mcp"}, aiNumericCols...) {
+		i := slices.Index(header, c)
+		if i < 0 {
+			return nil, fmt.Errorf("benchsite: round %s: %s: no column %q", r.ID, rel, c)
+		}
+		idx[c] = i
+	}
+	byTool := map[string][]string{}
+	for _, row := range rows[1:] {
+		if _, dup := byTool[row[idx["tool"]]]; dup {
+			return nil, fmt.Errorf("benchsite: round %s: %s: tool %q twice", r.ID, rel, row[idx["tool"]])
+		}
+		byTool[row[idx["tool"]]] = row
+	}
+	m := &Metrics{values: map[string]string{}}
+	for _, tool := range r.Tools {
+		row, ok := byTool[tool.ID]
+		if !ok {
+			return nil, fmt.Errorf("benchsite: round %s: %s: no row for tool %q", r.ID, rel, tool.ID)
+		}
+		for _, c := range aiNumericCols {
+			m.values["ai."+tool.ID+"."+c] = row[idx[c]]
+		}
+		m.values["ai."+tool.ID+".mcp"] = row[idx["mcp"]]
+	}
+	return m, nil
+}
+
+// Merge returns a new Metrics holding both sets; a key in both must have the same value.
+func (m *Metrics) Merge(o *Metrics) (*Metrics, error) {
+	out := &Metrics{values: map[string]string{}}
+	for _, src := range []*Metrics{m, o} {
+		if src == nil {
+			continue
+		}
+		for k, v := range src.values {
+			if prev, ok := out.values[k]; ok && prev != v {
+				return nil, fmt.Errorf("benchsite: metric %s is %q in one round and %q in another", k, prev, v)
+			}
+			out.values[k] = v
+		}
+	}
+	return out, nil
 }
