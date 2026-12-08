@@ -61,6 +61,7 @@ var (
 		regexp.MustCompile(`Appium 3`),
 		regexp.MustCompile(`UiAutomator2`),
 		regexp.MustCompile(`Fahis 0\.1\.5`),
+		regexp.MustCompile(`\bS\d{2}(\.\d+)?\b`),
 	}
 )
 
@@ -286,7 +287,8 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 				if panel, ok := strings.CutSuffix(rest, ".caption"); ok {
 					for _, rr := range rounds {
 						_, override := c["round."+rr.r.ID+"."+panel+".caption"]
-						if !rr.r.Headline && !override {
+						// the TV round overrides every caption of its own panels (TestTVRoundSeparate renders them)
+						if !rr.r.Headline && !override && rr.r.Kind != "tv" {
 							against = append(against, bound{rr.r.ID, rr.m})
 						}
 					}
@@ -1087,7 +1089,13 @@ func TestChartsAccessible(t *testing.T) {
 			for _, f := range arabicForms(metricsByRound[r.ID]) {
 				arabicWant = append(arabicWant, "form-"+f)
 			}
-			checkPanelSeries("arabic", arabicWant)
+			tablePanels := []string{"arabic", "breaks"}
+			if r.Kind == "tv" {
+				// the TV round has no Arabic panel; its own panels are checked by TestTVRoundSeparate
+				tablePanels = []string{"breaks"}
+			} else {
+				checkPanelSeries("arabic", arabicWant)
+			}
 
 			// Check every per-tool table row has data-tool.
 			for _, pid := range []string{"reliability", "time", "resources", "authoring", "errors"} {
@@ -1101,7 +1109,7 @@ func TestChartsAccessible(t *testing.T) {
 				}
 			}
 			// Arabic first table (score) and breaks first table (per-tool) have data-tool on rows.
-			for _, pid := range []string{"arabic", "breaks"} {
+			for _, pid := range tablePanels {
 				p := sectionSlice(art, `id="panel-`+r.ID+`-`+pid+`"`, `</section>`)
 				bm := rowRe.FindStringSubmatch(p)
 				if bm == nil {

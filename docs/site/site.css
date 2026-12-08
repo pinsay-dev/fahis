@@ -147,6 +147,7 @@ td[data-value=unknown] .icon{color:var(--muted)}
 .round+.round{border-block-start:1px solid var(--line);padding-block-start:1.5rem}
 .versions{color:var(--muted);font-size:.9rem}
 .round-note{max-inline-size:70ch}
+.round-limits{max-inline-size:70ch}
 .version{display:inline-block;margin-inline-end:.75rem}
 [role=tablist]{display:flex;overflow-x:auto;gap:.25rem;border-block-end:1px solid var(--line);margin-block-end:1rem;scrollbar-width:thin}
 [role=tab]{display:inline-flex;gap:.4rem;align-items:center;font:inherit;flex:none;background:none;border:0;border-block-end:3px solid transparent;margin-block-end:-1px;padding:.65rem .9rem;color:var(--muted);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s}

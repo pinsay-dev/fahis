@@ -28,6 +28,9 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	if r.Status != "measured" {
 		return nil, fmt.Errorf("benchsite: round %s is %s, not measured", r.ID, r.Status)
 	}
+	if r.Kind == "tv" {
+		return loadTVMetrics(r)
+	}
 	m := &Metrics{values: map[string]string{}}
 	data := filepath.Join(r.Dir, "data")
 	read := func(rel string) (string, error) {

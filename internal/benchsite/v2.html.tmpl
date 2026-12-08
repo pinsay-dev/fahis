@@ -139,9 +139,10 @@
 {{end}}
 
 {{define "v2round"}}{{$round := .ID}}<article class="round" id="round-{{.ID}}">
-<h3>{{t "res.round"}}</h3>
+<h3>{{t .TitleKey}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
+{{if .LimitKeys}}<section class="round-limits"><h4>{{t "res.round_limits"}}</h4><ul>{{range .LimitKeys}}<li>{{t .}}</li>{{end}}</ul></section>{{end}}
 <p class="round-report"><a href="{{.ReportURL}}">{{t "res.report"}}</a></p>
 {{range $p := .Panels}}<section class="panel" id="r-{{$round}}-{{$p.ID}}">
 <h4 id="r-{{$round}}-{{$p.ID}}-t">{{t (printf "res.%s.title" $p.ID)}}</h4>

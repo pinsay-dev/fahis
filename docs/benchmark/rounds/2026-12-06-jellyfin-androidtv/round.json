@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-06-jellyfin-androidtv",
+  "kind": "tv",
+  "status": "measured",
+  "date": "2026-12-09",
+  "app": {"name": "Jellyfin for Android TV", "version": "0.20.1", "commit": "ddd51d00", "url": "https://github.com/jellyfin/jellyfin-androidtv"},
+  "device": {"kind": "android-tv-emulator", "api": "34", "abi": "arm64-v8a", "image": "android-tv"},
+  "tools": [
+    {"id": "espresso", "name": "Espresso", "version": ""},
+    {"id": "fahis", "name": "Fahis", "version": "0.1.6"},
+    {"id": "appium", "name": "Appium", "version": "3.9.1 (UiAutomator2 driver 8.7.3)"},
+    {"id": "maestro", "name": "Maestro", "version": "2.13.0"}
+  ],
+  "report": "REPORT.md"
+}
