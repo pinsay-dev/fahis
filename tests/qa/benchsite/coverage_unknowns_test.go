@@ -633,16 +633,14 @@ func TestQACoverageUnknowns(t *testing.T) {
 		if !revision {
 			return
 		}
-		// #limits keeps its look: every rule that styled it keeps its declarations (the browser test compares the
-		// rendered boxes of #limits and #strengths).
+		// #limits and #strengths share one box (the verdict pair, fahis-site-readable): only the accent colour differs.
 		css := readFile(t, root, "docs/site/site.css")
 		decl := cssRules(css)
 		for _, r := range []struct{ sel, body string }{
-			{"#limits ul", "list-style:none;margin:0;padding:0"},
-			{"#limits", "background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:.75rem;padding:1.25rem 1.1rem;margin-block-start:.5rem"},
-			{"main>section#limits", "border-block-start:1px solid var(--line);padding-block:1.25rem"},
-			{"#limits li", "padding-inline-start:1.2rem;position:relative;margin-block:.5rem"},
-			{`#limits li::before`, `content:"";position:absolute;inset-inline-start:0;inset-block-start:.75em;inline-size:.5rem;block-size:.5rem;border-radius:50%;background:var(--accent)`},
+			{".verdict", "display:grid;gap:1rem;grid-template-columns:1fr;margin-block-start:1rem"},
+			{"#limits", "background:var(--surface);border:1px solid var(--line);border-block-start:4px solid var(--part);border-radius:.75rem;padding:1.25rem 1.1rem;min-inline-size:0"},
+			{"#strengths", "border-block-start-color:var(--yes)"},
+			{".points", "list-style:none;margin:0;padding:0"},
 		} {
 			if got, ok := decl[r.sel]; !ok || got != cssBody(r.body) {
 				t.Errorf("site.css %s {%s}, was {%s}", r.sel, got, r.body)
