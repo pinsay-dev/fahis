@@ -882,6 +882,9 @@ func TestGlanceSections(t *testing.T) {
 		if n := strings.Count(whatSec, `<li class="cap">`); n != 4 {
 			t.Errorf("%s: %d li.cap, want 4", c.page, n)
 		}
+		if n := strings.Count(whatSec, `<li class="headline">`); n != 4 {
+			t.Errorf("%s: %d li.headline, want 4", c.page, n)
+		}
 		for i, card := range strings.Split(whatSec, `<li class="headline">`)[1:] {
 			m := figureRe.FindStringSubmatch(card)
 			if m == nil {
