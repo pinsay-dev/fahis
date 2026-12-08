@@ -709,6 +709,12 @@ func TestQABenchsite(t *testing.T) {
 	})
 
 	t.Run("benchsite AC15 — where Fahis is not ahead comes right after the headlines, never collapsed", func(t *testing.T) {
+		// Once the AI-authoring round is published, its four-tool numbers replace the earlier round's authoring item in
+		// #limits (SPEC 2026-12-08-fahis-site-readable AC27, checked by ai-authoring AC27).
+		aiPublished := false
+		for _, r := range rs {
+			aiPublished = aiPublished || (r.Kind == "authoring" && r.Status == "measured")
+		}
 		for _, p := range ps {
 			idx := []int{}
 			for _, id := range sectionOrder {
@@ -732,14 +738,22 @@ func TestQABenchsite(t *testing.T) {
 			for _, m := range metrics(lim) {
 				ms[m.id] = true
 			}
-			for _, id := range []string{"clean.en.espresso.total_med", "clean.en.fahis.total_med", "authoring.fahis.wall", "authoring.maestro.wall"} {
+			want := []string{"clean.en.espresso.total_med", "clean.en.fahis.total_med"}
+			if !aiPublished {
+				want = append(want, "authoring.fahis.wall", "authoring.maestro.wall")
+			}
+			for _, id := range want {
 				if !ms[id] {
 					t.Errorf("%s: #limits does not show %s", p.name, id)
 				}
 			}
 		}
 		lim := strings.ToLower(text(element(en.src, "limits")))
-		for _, w := range []string{"espresso is faster", "source code", "android only", "not comparable", "maestro"} {
+		words := []string{"espresso is faster", "source code", "android only", "not comparable"}
+		if !aiPublished {
+			words = append(words, "maestro")
+		}
+		for _, w := range words {
 			if !strings.Contains(lim, w) {
 				t.Errorf("English #limits does not say %q", w)
 			}
@@ -993,7 +1007,8 @@ func TestQABenchsite(t *testing.T) {
 		for _, id := range sortedKeys(rs) {
 			r := rs[id]
 			// The method is per kind of round: a kind:tv round (2026-12-06 Android TV round) has its own app, device
-			// and scenarios by its SPEC; tv-round tests check it.
+			// and scenarios by its SPEC; tv-round tests check it. A kind:authoring round measures writing the tests, not
+			// running them: it has no clean runs to compare (ai-authoring tests check it).
 			if id == headlineRound || r.Status != "measured" || r.Kind != base.Kind {
 				continue
 			}
