@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
@@ -42,10 +43,19 @@ type UIA2 struct {
 	SessionID string
 	// DeviceGone, when set, is asked after a plain transport failure: a non-nil result replaces the transport error.
 	DeviceGone func(ctx context.Context, cause error) error
+	// Remote, when set, lets BaseURL be a remote Appium hub (https://, or http:// to loopback) and sends its
+	// Authorization header with every request. nil = the local UIA2 server on http://127.0.0.1 (the default).
+	Remote *RemoteHub
+	// SessionCapabilities is value.capabilities of the last CreateSession response (raw JSON); nil before.
+	SessionCapabilities json.RawMessage
 
 	once sync.Once
 	hc   *http.Client
 }
+
+// RemoteHub configures a remote Appium hub. Authorization is a full header value ("Basic …"); it is a secret and
+// never appears in errors.
+type RemoteHub struct{ Authorization string }
 
 // Rect is an element bounding rectangle returned by UIA2.
 type Rect struct{ X, Y, Width, Height int }
@@ -82,6 +92,14 @@ func (c *UIA2) client() *http.Client {
 		var rt http.RoundTripper
 		if c.Transport != nil {
 			rt = markingTransport{rt: c.Transport}
+		} else if c.Remote != nil {
+			rt = &http.Transport{
+				Proxy:               http.ProxyFromEnvironment,
+				DialContext:         (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+				TLSHandshakeTimeout: 10 * time.Second,
+				MaxIdleConnsPerHost: 2,
+				IdleConnTimeout:     90 * time.Second,
+			}
 		} else {
 			rt = &http.Transport{
 				Proxy:               nil, // loopback only; never route through a proxy
@@ -100,8 +118,27 @@ func (c *UIA2) client() *http.Client {
 	return c.hc
 }
 
-// checkUIA2BaseURL accepts only http://127.0.0.1:<port>[/path] with no user info, query or fragment.
-func checkUIA2BaseURL(raw string) error {
+// checkBaseURL accepts only http://127.0.0.1:<port>[/path] with no user info, query or fragment. In remote mode
+// it accepts https with any host, or http to a loopback host, with the same restrictions.
+func (c *UIA2) checkBaseURL() error {
+	raw := c.BaseURL
+	if c.Remote != nil {
+		u, err := url.Parse(raw)
+		msg := "remote hub URL must be https:// (http only for loopback) without credentials"
+		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.Hostname() == "" {
+			return errcode.New(errcode.InvalidInput, msg)
+		}
+		switch u.Scheme {
+		case "https":
+		case "http":
+			if h := u.Hostname(); h != "127.0.0.1" && h != "localhost" && h != "::1" {
+				return errcode.New(errcode.InvalidInput, msg)
+			}
+		default:
+			return errcode.New(errcode.InvalidInput, msg)
+		}
+		return nil
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return errcode.Wrap(errcode.InvalidInput, "invalid UIA2 base URL", err)
@@ -127,7 +164,7 @@ func (c *UIA2) requireSession() (string, error) {
 }
 
 func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutating bool, maxBytes int64) (uia2Envelope, error) {
-	if err := checkUIA2BaseURL(c.BaseURL); err != nil {
+	if err := c.checkBaseURL(); err != nil {
 		return uia2Envelope{}, err
 	}
 	var bodyReader io.Reader
@@ -153,6 +190,9 @@ func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutatin
 	req.Header.Set("Accept", "application/json")
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	}
+	if c.Remote != nil {
+		req.Header.Set("Authorization", c.Remote.Authorization)
 	}
 	if req.URL.Host != mustHost(c.BaseURL) {
 		return uia2Envelope{}, errcode.New(errcode.InvalidInput, "UIA2 request left the configured endpoint")
@@ -194,9 +234,36 @@ func (c *UIA2) do(ctx context.Context, method, path string, reqBody any, mutatin
 		return uia2Envelope{}, afterSend(errcode.DriverError, fmt.Sprintf("UIA2 response exceeds %d bytes", maxBytes), nil)
 	}
 
-	env, jsonErr := decodeUIA2Envelope(rawResp, maxBytes)
+	remote := c.Remote != nil
+	env, jsonErr := decodeUIA2Envelope(rawResp, maxBytes, remote)
+	if remote && (resp.StatusCode < 200 || resp.StatusCode >= 300) {
+		if resp.StatusCode == http.StatusUnauthorized {
+			e := errcode.New(errcode.PrerequisiteMissing, "TestingBot rejected the credentials (HTTP 401)")
+			if mutating {
+				e = e.WithOutcome(errcode.NotStarted) // a 401 means the command never ran
+			}
+			return uia2Envelope{}, e
+		}
+		hasW3C := false
+		if jsonErr == nil {
+			if _, isErr, err := uia2ErrorFromValue(env.Value, maxBytes, true); err == nil && isErr {
+				hasW3C = true
+			}
+		}
+		if !hasW3C {
+			msg := fmt.Sprintf("testingbot hub HTTP %d: %s", resp.StatusCode, hubMessage(rawResp))
+			switch resp.StatusCode {
+			case http.StatusNotFound:
+				return uia2Envelope{}, errcode.Wrap(errcode.SessionNotFound, msg, driver.ErrDeviceGone)
+			case http.StatusForbidden:
+				return uia2Envelope{}, errcode.New(errcode.PrerequisiteMissing, msg)
+			default:
+				return uia2Envelope{}, afterSend(errcode.DriverError, msg, nil)
+			}
+		}
+	}
 	if jsonErr == nil {
-		if ev, isErr, err := uia2ErrorFromValue(env.Value, maxBytes); err != nil {
+		if ev, isErr, err := uia2ErrorFromValue(env.Value, maxBytes, remote); err != nil {
 			jsonErr = err
 		} else if isErr {
 			werr := mapUIA2Error(ev.Error, ev.Message)
@@ -230,9 +297,9 @@ func mustHost(raw string) string {
 }
 
 // decodeUIA2Envelope strictly decodes {"sessionId"?, "value"} and requires the value member.
-func decodeUIA2Envelope(raw []byte, maxBytes int64) (uia2Envelope, error) {
+func decodeUIA2Envelope(raw []byte, maxBytes int64, allowUnknown bool) (uia2Envelope, error) {
 	var env uia2Envelope
-	if err := strictjson.Decode(raw, &env, strictjson.Options{MaxBytes: maxBytes}); err != nil {
+	if err := strictjson.Decode(raw, &env, strictjson.Options{MaxBytes: maxBytes, AllowUnknownFields: allowUnknown}); err != nil {
 		return uia2Envelope{}, err
 	}
 	if len(env.Value) == 0 {
@@ -243,7 +310,7 @@ func decodeUIA2Envelope(raw []byte, maxBytes int64) (uia2Envelope, error) {
 
 // uia2ErrorFromValue reports whether value is a W3C error object. Members that differ from "error" only by case
 // make the response invalid, so a case variant can never hide or forge an error.
-func uia2ErrorFromValue(value json.RawMessage, maxBytes int64) (uia2ErrorValue, bool, error) {
+func uia2ErrorFromValue(value json.RawMessage, maxBytes int64, allowUnknown bool) (uia2ErrorValue, bool, error) {
 	trimmed := bytes.TrimSpace(value)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return uia2ErrorValue{}, false, nil
@@ -264,13 +331,38 @@ func uia2ErrorFromValue(value json.RawMessage, maxBytes int64) (uia2ErrorValue, 
 		return uia2ErrorValue{}, false, nil
 	}
 	var ev uia2ErrorValue
-	if err := strictjson.Decode(trimmed, &ev, strictjson.Options{MaxBytes: maxBytes}); err != nil {
+	if err := strictjson.Decode(trimmed, &ev, strictjson.Options{MaxBytes: maxBytes, AllowUnknownFields: allowUnknown}); err != nil {
 		return uia2ErrorValue{}, false, err
 	}
 	if ev.Error == "" {
 		return uia2ErrorValue{}, false, errors.New("UIA2 error object has an empty error")
 	}
 	return ev, true, nil
+}
+
+// hubMessage returns the first line of the top-level "message" member of a hub error body (at most 200 bytes,
+// control characters as spaces), or "non-JSON response".
+func hubMessage(raw []byte) string {
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.Message == "" {
+		return "non-JSON response"
+	}
+	m := body.Message
+	if i := strings.IndexAny(m, "\r\n"); i >= 0 {
+		m = m[:i]
+	}
+	m = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, m)
+	if len(m) > 200 {
+		m = strings.ToValidUTF8(m[:200], "")
+	}
+	return m
 }
 
 // decodeValue strictly decodes an envelope value into v.
@@ -365,6 +457,7 @@ func (c *UIA2) CreateSession(ctx context.Context, caps map[string]any) error {
 		return errcode.New(errcode.DriverError, "create session response missing sessionId")
 	}
 	c.SessionID = sid
+	c.SessionCapabilities = val.Capabilities
 	return nil
 }
 
@@ -425,6 +518,9 @@ func (c *UIA2) FindElements(ctx context.Context, using, value string) ([]string,
 		"strategy": using,
 		"selector": value,
 		"context":  "",
+	}
+	if c.Remote != nil {
+		body = map[string]any{"using": using, "value": value} // the hub takes the W3C form
 	}
 	env, err := c.do(ctx, http.MethodPost, "/session/"+sid+"/elements", body, false, uia2MaxResponseBytes)
 	if err != nil {
@@ -501,6 +597,56 @@ func (c *UIA2) Text(ctx context.Context, id string) (string, error) {
 		return "", err
 	}
 	return text, nil
+}
+
+// Execute runs an Appium "mobile:" script (POST /session/{sid}/execute/sync {"script":script,"args":[arg]}) and
+// decodes value into out (out may be nil). mutating marks the call for outcome classification.
+func (c *UIA2) Execute(ctx context.Context, script string, arg any, out any, mutating bool) error {
+	sid, err := c.requireSession()
+	if err != nil {
+		return err
+	}
+	if arg == nil {
+		arg = map[string]any{}
+	}
+	env, err := c.do(ctx, http.MethodPost, "/session/"+sid+"/execute/sync",
+		map[string]any{"script": script, "args": []any{arg}}, mutating, uia2MaxResponseBytes)
+	if err != nil {
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	if err := strictjson.Decode(env.Value, out, strictjson.Options{AllowUnknownFields: true, MaxBytes: uia2MaxResponseBytes}); err != nil {
+		return errcode.Wrap(errcode.DriverError, "decode execute response", err)
+	}
+	return nil
+}
+
+// CurrentPackage returns GET /session/{sid}/appium/device/current_package.
+func (c *UIA2) CurrentPackage(ctx context.Context) (string, error) {
+	return c.deviceString(ctx, "current_package")
+}
+
+// CurrentActivity returns GET /session/{sid}/appium/device/current_activity.
+func (c *UIA2) CurrentActivity(ctx context.Context) (string, error) {
+	return c.deviceString(ctx, "current_activity")
+}
+
+func (c *UIA2) deviceString(ctx context.Context, what string) (string, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return "", err
+	}
+	env, err := c.do(ctx, http.MethodGet, "/session/"+sid+"/appium/device/"+what, nil, false, uia2MaxResponseBytes)
+	if err != nil {
+		return "", err
+	}
+	var s string
+	if err := decodeValue(env.Value, &s, what); err != nil {
+		return "", err
+	}
+	return s, nil
 }
 
 // Rect reads an element's bounding rectangle (GET /session/{sid}/element/{id}/rect).

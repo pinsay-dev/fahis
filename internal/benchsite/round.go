@@ -19,7 +19,7 @@ type Round struct {
 	Device   Device      `json:"device"`
 	Tools    []RoundTool `json:"tools"`
 	Report   string      `json:"report"`
-	Kind     string      `json:"kind"`            // "" = the full round, "authoring" = one AI-authoring round
+	Kind     string      `json:"kind"`            // "" = the phone-round layout, "tv" = the Android TV layout, "authoring" = one AI-authoring round
 	Agent    *RoundAgent `json:"agent,omitempty"` // the agent that authored the tests (authoring rounds)
 	Sample   string      `json:"sample"`          // the scenario shown in the sample viewer (authoring rounds)
 	Dir      string      `json:"-"`               // absolute folder of round.json
@@ -84,6 +84,14 @@ func LoadRounds(roundsDir string) ([]Round, error) {
 			}
 			return 1
 		}
+		if a.Kind != b.Kind {
+			if a.Kind == "" {
+				return -1
+			}
+			if b.Kind == "" {
+				return 1
+			}
+		}
 		return strings.Compare(a.ID, b.ID)
 	})
 	return rounds, nil
@@ -113,6 +121,9 @@ func loadRound(path string) (Round, error) {
 	}
 	if r.Status != "measured" && r.Status != "planned" {
 		return Round{}, fmt.Errorf("%s: status %q is not \"measured\" or \"planned\"", path, r.Status)
+	}
+	if r.Kind != "" && r.Kind != "tv" && r.Kind != "authoring" {
+		return Round{}, fmt.Errorf("%s: kind %q is not \"\", \"tv\" or \"authoring\"", path, r.Kind)
 	}
 	seen := make(map[string]bool, len(r.Tools))
 	for _, t := range r.Tools {

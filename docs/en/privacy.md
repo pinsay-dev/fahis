@@ -40,6 +40,12 @@ A failed step in `fahis run` is the one exception to "off": `privacy.failureScre
 
 Video (`privacy.video`) defaults to `false` and requires explicit opt-in (qualified optional video is planned for Phase 6). Video is never described as reliably redacted.
 
+## TestingBot (cloud devices)
+
+On a [TestingBot](testingbot.md) target, whatever TestingBot records stays in TestingBot's cloud, outside Fahis's redaction. Fahis sends `public: false`, `screenrecorder: false`, `screenshot: false` and `recordLogs: false` by default. The opt-ins are `testingbot.cloudVideo`, `testingbot.cloudScreenshots` and `testingbot.cloudLogs` (`strip-parameters` or `full`; `strip-parameters` still leaves Appium logs that carry typed text). Each one prints a warning: `TestingBot cloud <video|screenshots|logs> is on: what TestingBot records is outside Fahis's redaction`. Fahis's own screenshots, failure screenshots and video follow `privacy.*` as on a local device.
+
+The credentials are `TESTINGBOT_KEY` and `TESTINGBOT_SECRET` (aliases `TB_KEY` and `TB_SECRET`), read from the environment only. A config that contains them is refused, and both values are redacted from all output.
+
 ## Artifact Retention
 
 `privacy.retentionDays` is an integer from 1 to 365, and its default is 7. It sets the age after which a managed artifact is expired. Reports show an expired artifact as expired ([Reports](reports.md)). Fahis deletes an expired file only when you run the prune command.

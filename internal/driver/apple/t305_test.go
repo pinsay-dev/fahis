@@ -105,7 +105,7 @@ func TestEraseTextCharsTapsThenOneKeysRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	reqs := f.requests()
-	last, prev := reqs[len(reqs)-1], reqs[len(reqs)-2]
+	last, prev := reqs[len(reqs)-2], reqs[len(reqs)-3] // the value read-back follows the keys
 	if !strings.HasSuffix(prev.Path, "/element/e3/click") || !strings.HasSuffix(last.Path, "/wda/keys") ||
 		last.Body != `{"value":["\b","\b","\b"]}` || countPaths(f, "/wda/keys") != 1 {
 		t.Fatalf("prev = %+v last = %+v", prev, last)
@@ -115,6 +115,16 @@ func TestEraseTextCharsTapsThenOneKeysRequest(t *testing.T) {
 	}
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindEraseText}); errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Fatalf("no handle: %v", err)
+	}
+}
+
+func TestEraseTextUnchangedFails(t *testing.T) {
+	d, _, s := newTestDriver(t, driver.IOS, nil)
+	h := eraseHandle(s)
+	s.value = "abcdef"
+	_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: h, Chars: 3})
+	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "did not change") {
+		t.Fatalf("err = %v", err)
 	}
 }
 
