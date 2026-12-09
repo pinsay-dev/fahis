@@ -1,17 +1,18 @@
-// qa's browser checks of SPEC 2026-12-08-fahis-site-readable, Part B (AC26, AC28): the AI-authoring round on the page.
-// What only a browser decides: the ten-metric switch of the authoring panel, the sample viewer's tabs (mouse, keyboard,
-// right-to-left), JavaScript off, widths, colour schemes, reduced motion. What the files say (the numbers against
-// data/ai/arms.tsv, the code against data/ai/sample/, links, agent and model) is checked in ../ai_authoring_test.go.
-// The hover/focus readout, the tool highlight and the metric switch's generic behaviour are covered for every round,
-// this one included, by site-readable AC13–AC16.
+// qa's browser checks of SPEC 2026-12-08-fahis-site-readable, Part B (AC26, AC28): the AI-authoring round on the site.
+// Re-planned 2026-12-09 for site v2 (PLAN B6): the round's full view is static on the v2 results page (/results/,
+// /ar/results/; no script): ten charts, the table in details.tables, a sample viewer of four open details side by side.
+// The v1 backup (/v1/) shows the round only through its existing panel and metric switch. What only a browser decides:
+// layout (two sample columns at >= 60rem, stacked at 360 px, the reading direction), JavaScript off, widths, colour
+// schemes, contrast, reduced motion, and the v1 switch. What the files say (the numbers against data/ai/arms.tsv, the
+// code against data/ai/sample/, links, agent and model) is checked in ../ai_authoring_test.go.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const PAGES = [
-  { lang: 'en', url: './' },
-  { lang: 'ar', url: './ar/' },
+  { lang: 'en', url: './results/', v1: './v1/' },
+  { lang: 'ar', url: './ar/results/', v1: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -58,12 +59,19 @@ async function roundOf(page) {
   return art;
 }
 
+// v1 backup: the round's one results tab opens its authoring panel.
 async function openAuthoring(art) {
   const tab = art.locator(':scope > div[role="tablist"] > button[role="tab"]');
   await expect(tab, 'the AI-authoring round has one results tab').toHaveCount(1);
   await tab.click();
   return art.locator(':scope > section[role="tabpanel"][data-panel="authoring"]');
 }
+
+// v2 results: the authoring panel (static).
+const v2Panel = (art) => art.locator(`section.panel#r-${ROUND.id}-authoring`);
+
+// Each element's top and left, to read a layout.
+const boxes = (loc) => loc.evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; }));
 
 async function contrastOf(locator) {
   return locator.evaluate((el) => {
@@ -89,87 +97,61 @@ async function contrastOf(locator) {
 }
 
 for (const p of PAGES) {
-  test(`ai-authoring AC26 — ${p.lang}: the authoring panel switches across its ten metrics, all four tools in each`, async ({ page }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: the round reads statically: setup line, ten charts in order with four bars each, the table in its details`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
+    await expect(page.locator('script')).toHaveCount(0);
     const art = await roundOf(page);
-    const panel = await openAuthoring(art);
-    const btns = panel.locator('.metric-switch button');
-    expect(await btns.evaluateAll((bs) => bs.map((b) => b.dataset.series))).toEqual(SERIES.map((s) => s[0]));
-    expect((await btns.allTextContents()).map(collapse)).toEqual(SERIES.map((s) => plain(COPY[p.lang][s[1]])));
+    await expect(art.locator('p.ai-setup')).toBeVisible();
+    for (const v of [ROUND.agent.name, ROUND.agent.version, ROUND.agent.model]) await expect(art.locator('p.ai-setup')).toContainText(v);
+    const panel = v2Panel(art);
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.metric-switch, [role="tab"]')).toHaveCount(0);
+    const charts = panel.locator('figure.chart');
+    await expect(charts).toHaveCount(SERIES.length);
+    expect((await charts.locator('figcaption.chart-title').allTextContents()).map(collapse)).toEqual(SERIES.map((s) => plain(COPY[p.lang][s[1]])));
     // Tokens: uncached and cache are different charts with different names.
     expect(new Set(SERIES.slice(0, 3).map((s) => plain(COPY[p.lang][s[1]]))).size).toBe(3);
-    for (let i = 0; i < SERIES.length; i++) {
-      await btns.nth(i).click();
-      await expect(btns.nth(i)).toHaveAttribute('aria-pressed', 'true');
-      for (const ch of await panel.locator('.chart').all()) {
-        if ((await ch.getAttribute('data-series')) === SERIES[i][0]) await expect(ch).toBeVisible();
-        else await expect(ch).toBeHidden();
-      }
-      const bars = panel.locator(`.chart[data-series="${SERIES[i][0]}"] button.bar`);
-      expect((await bars.evaluateAll((bs) => bs.map((b) => b.dataset.tool))).sort()).toEqual([...TOOLS].sort());
-      for (const b of await bars.all()) await expect(b).toBeVisible();
-      if (i === 0) await expect(panel.locator('.chart[data-series="tokens_total"] .chart-note')).toHaveText(COPY[p.lang]['chart.note.ai_tokens'].replace(/\*\*/g, ''));
-      await bars.first().hover();
-      await expect(panel.locator('p.readout')).toContainText(collapse(await bars.first().locator('.bar-label').textContent()));
+    for (const ch of await charts.all()) {
+      await expect(ch).toBeVisible();
+      await expect(ch.locator('li.bar')).toHaveCount(TOOLS.length);
+      for (const b of await ch.locator('li.bar').all()) await expect(b).toBeVisible();
     }
-    // The static table stays in view with every tool, whatever the chart.
-    await expect(panel.locator('table')).toBeVisible();
-    expect(await panel.locator('table tr[data-tool]').evaluateAll((rs) => rs.map((r) => r.dataset.tool))).toEqual(TOOLS);
+    await expect(charts.first().locator('.chart-note')).toHaveText(plain(COPY[p.lang]['chart.note.ai_tokens']));
+    const det = panel.locator('details.tables');
+    await expect(det).toHaveCount(1);
+    await det.locator('summary').click();
+    await expect(det.locator('table')).toBeVisible();
+    expect(await det.locator('table tr[data-tool]').evaluateAll((rs) => rs.map((r) => r.dataset.tool))).toEqual(TOOLS);
   });
 
-  test(`ai-authoring AC26 — ${p.lang}: the sample viewer shows one tool at a time; mouse, Enter/Space, arrows in the reading direction, Home/End`, async ({ page }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: the sample shows all four tools at once, two columns at 60rem and wider in the reading direction, stacked at 360 px; code left to right in monospace`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
     const art = await roundOf(page);
-    await openAuthoring(art);
-    const sample = art.locator('section.sample');
-    const tabs = sample.locator('[role="tab"]');
-    expect(await tabs.evaluateAll((ts) => ts.map((t) => t.dataset.sample))).toEqual(TOOLS);
-    const expectSelected = async (i) => {
-      for (let j = 0; j < TOOLS.length; j++) {
-        await expect(tabs.nth(j)).toHaveAttribute('aria-selected', String(i === j));
-        await expect(tabs.nth(j)).toHaveAttribute('tabindex', i === j ? '0' : '-1');
-        const pnl = sample.locator(`[role="tabpanel"][data-sample="${TOOLS[j]}"]`);
-        if (i === j) {
-          await expect(pnl).toBeVisible();
-          await expect(pnl.locator('pre').first()).toBeVisible();
-          await expect(pnl.locator(`a[href*="/data/ai/tests/${TOOLS[j]}"]`)).toBeVisible();
-        } else await expect(pnl).toBeHidden();
-      }
-    };
-    await expectSelected(0);
-    for (let i = TOOLS.length - 1; i >= 0; i--) {
-      await tabs.nth(i).click();
-      await expectSelected(i);
+    const sample = art.locator('section.ai-sample');
+    await expect(sample).toBeVisible();
+    await expect(sample).toContainText(ROUND.sample);
+    await expect(sample.locator('[role="tab"], [role="tablist"]')).toHaveCount(0);
+    const dets = sample.locator('details.sample-tool');
+    expect(await dets.evaluateAll((ds) => ds.map((d) => [d.dataset.tool, d.open]))).toEqual(TOOLS.map((t) => [t, true]));
+    for (const [i, d] of (await dets.all()).entries()) {
+      await expect(d.locator('pre.sample').first()).toBeVisible();
+      await expect(d.locator('code.sample-file').first()).toBeVisible();
+      await expect(d.locator(`a[href*="/data/ai/tests/${TOOLS[i]}"]`)).toBeVisible();
     }
-    // Keyboard: the next tab is to the right in English and to the left in Arabic; Home/End (T17 step 1).
-    const next = p.lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
-    const prev = p.lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
-    await tabs.nth(0).focus();
-    await page.keyboard.press(next);
-    await expectSelected(1);
-    await expect(tabs.nth(1)).toBeFocused();
-    await page.keyboard.press('End');
-    await expectSelected(3);
-    await page.keyboard.press(prev);
-    await expectSelected(2);
-    await page.keyboard.press('Home');
-    await expectSelected(0);
-    const box = [await tabs.nth(0).boundingBox(), await tabs.nth(1).boundingBox()];
-    if (p.lang === 'ar') expect(box[0].x, 'first sample tab on the right in Arabic').toBeGreaterThan(box[1].x);
-    else expect(box[0].x).toBeLessThan(box[1].x);
-    for (const key of ['Enter', ' ']) {
-      await tabs.nth(2).evaluate((t) => t.focus());
-      await page.keyboard.press(key);
-      await expectSelected(2);
-      await tabs.nth(0).click();
-    }
-    // Choosing a sample does not highlight a tool in the charts.
-    await expect(art.locator('.tool-pick button[aria-pressed="true"]')).toHaveCount(0);
-    await expect(art.locator('button.bar[aria-pressed="true"]')).toHaveCount(0);
+    // 1280 px (>= 60rem): two columns; the first tool at the inline start (left in English, right in Arabic).
+    let b = await boxes(dets);
+    expect(Math.abs(b[0].y - b[1].y), 'first two samples on one row at 1280 px').toBeLessThan(2);
+    expect(b[2].y, 'third sample on the next row').toBeGreaterThan(b[0].y);
+    if (p.lang === 'ar') expect(b[0].x, 'first sample on the right in Arabic').toBeGreaterThan(b[1].x);
+    else expect(b[0].x).toBeLessThan(b[1].x);
+    // 360 px: one column, each below the previous.
+    await page.setViewportSize({ width: 360, height: 800 });
+    b = await boxes(dets);
+    for (let i = 1; i < b.length; i++) expect(b[i].y, `${TOOLS[i]}'s sample below ${TOOLS[i - 1]}'s at 360 px`).toBeGreaterThan(b[i - 1].y);
     // Code reads left to right in both languages, in a monospace font.
-    for (const pre of await sample.locator('pre').all()) {
+    for (const pre of await sample.locator('pre.sample').all()) {
       const st = await pre.evaluate((e) => ({ dir: getComputedStyle(e).direction, align: getComputedStyle(e).textAlign, font: getComputedStyle(e).fontFamily }));
       expect(st.dir).toBe('ltr');
       expect(['left', 'start']).toContain(st.align);
@@ -177,43 +159,37 @@ for (const p of PAGES) {
     }
   });
 
-  test(`ai-authoring AC26 — ${p.lang}: without JavaScript the ten charts, the table and all four samples read stacked; the sample tabs are hidden`, async ({ browser }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: without JavaScript the ten charts, the table and all four samples read the same`, async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(p.url);
     const art = await roundOf(page);
-    const panel = art.locator(':scope > section[role="tabpanel"][data-panel="authoring"]');
-    await expect(panel.locator('.chart')).toHaveCount(SERIES.length);
-    for (const ch of await panel.locator('.chart').all()) await expect(ch).toBeVisible();
-    await expect(panel.locator('table')).toBeVisible();
-    const sample = art.locator('section.sample');
-    await expect(sample.locator('[role="tablist"], .sample-tabs').first()).toBeHidden();
-    let y = -1;
+    const panel = v2Panel(art);
+    await expect(panel.locator('figure.chart')).toHaveCount(SERIES.length);
+    for (const ch of await panel.locator('figure.chart').all()) await expect(ch).toBeVisible();
+    await panel.locator('details.tables summary').click();
+    await expect(panel.locator('details.tables table')).toBeVisible();
+    const sample = art.locator('section.ai-sample');
     for (const tool of TOOLS) {
-      const pnl = sample.locator(`[data-sample="${tool}"]:not([role="tab"])`);
-      await expect(pnl).toBeVisible();
-      for (const pre of await pnl.locator('pre').all()) await expect(pre).toBeVisible();
-      await expect(pnl.locator(`a[href*="/data/ai/tests/${tool}"]`)).toBeVisible();
-      const b = await pnl.boundingBox();
-      expect(b.y, `${tool}'s sample below the previous one`).toBeGreaterThan(y);
-      y = b.y;
+      const d = sample.locator(`details.sample-tool[data-tool="${tool}"]`);
+      await expect(d).toBeVisible();
+      for (const pre of await d.locator('pre.sample').all()) await expect(pre).toBeVisible();
+      await expect(d.locator(`a[href*="/data/ai/tests/${tool}"]`)).toBeVisible();
     }
     await shotOf(sample, `${p.lang}-1280-sample-nojs`);
     await ctx.close();
   });
 
   for (const scheme of ['light', 'dark']) {
-    test(`ai-authoring AC26 — ${p.lang} ${scheme}: at 360 and 1280 px no page scroll, code scrolls in its own box, WCAG 2.2 AA`, async ({ browser }) => {
+    test(`ai-authoring AC26 — ${p.lang} ${scheme} v2 results: at 360 and 1280 px no page scroll, code scrolls in its own box, WCAG 2.2 AA`, async ({ browser }) => {
       for (const width of [360, 1280]) {
         const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width, height: 900 } });
         const page = await ctx.newPage();
         await page.goto(p.url);
         const art = await roundOf(page);
-        const panel = await openAuthoring(art);
-        await panel.locator('.metric-switch button').nth(1).click();
-        await art.locator('section.sample [role="tab"]').nth(2).click();
+        await v2Panel(art).locator('details.tables summary').click();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no page scroll at ${width} px`).toBe(true);
-        for (const pre of await art.locator('section.sample pre:visible').all()) {
+        for (const pre of await art.locator('section.ai-sample pre.sample').all()) {
           const o = await pre.evaluate((e) => ({ wide: e.scrollWidth > e.clientWidth + 1, ox: getComputedStyle(e).overflowX }));
           if (o.wide) expect(['auto', 'scroll']).toContain(o.ox);
           expect(await contrastOf(pre), 'code text contrast').toBeGreaterThanOrEqual(4.5);
@@ -226,30 +202,62 @@ for (const p of PAGES) {
     });
   }
 
-  test(`ai-authoring AC26 — ${p.lang}: with reduced motion the sample viewer and switch do not animate`, async ({ browser }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: with reduced motion the round does not animate`, async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(p.url);
     const art = await roundOf(page);
-    await openAuthoring(art);
     const moving = await art.evaluate((a) =>
-      [...a.querySelectorAll('section.sample, section.sample *, .metric-switch button')]
+      [...a.querySelectorAll('*')]
         .filter((e) => getComputedStyle(e).transitionDuration.split(',').some((d) => parseFloat(d) > 0) || getComputedStyle(e).animationName !== 'none')
         .map((e) => e.tagName + '.' + e.className));
     expect(moving).toEqual([]);
     await ctx.close();
   });
+
+  test(`ai-authoring AC26 — ${p.lang} v1 backup: the authoring panel switches across its ten metrics, all four tools in each; no sample viewer`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(p.v1);
+    const art = await roundOf(page);
+    await expect(art.locator('section.ai-sample, details.sample-tool')).toHaveCount(0);
+    const panel = await openAuthoring(art);
+    const btns = panel.locator('.metric-switch button');
+    expect(await btns.evaluateAll((bs) => bs.map((b) => b.dataset.series))).toEqual(SERIES.map((s) => s[0]));
+    expect((await btns.allTextContents()).map(collapse)).toEqual(SERIES.map((s) => plain(COPY[p.lang][s[1]])));
+    for (let i = 0; i < SERIES.length; i++) {
+      await btns.nth(i).click();
+      await expect(btns.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      for (const ch of await panel.locator('.chart').all()) {
+        if ((await ch.getAttribute('data-series')) === SERIES[i][0]) await expect(ch).toBeVisible();
+        else await expect(ch).toBeHidden();
+      }
+      const bars = panel.locator(`.chart[data-series="${SERIES[i][0]}"] button.bar`);
+      expect((await bars.evaluateAll((bs) => bs.map((b) => b.dataset.tool))).sort()).toEqual([...TOOLS].sort());
+      for (const b of await bars.all()) await expect(b).toBeVisible();
+      if (i === 0) await expect(panel.locator('.chart[data-series="tokens_total"] .chart-note')).toHaveText(plain(COPY[p.lang]['chart.note.ai_tokens']));
+      await bars.first().hover();
+      await expect(panel.locator('p.readout')).toContainText(collapse(await bars.first().locator('.bar-label').textContent()));
+    }
+    await expect(panel.locator('table')).toBeVisible();
+    expect(await panel.locator('table tr[data-tool]').evaluateAll((rs) => rs.map((r) => r.dataset.tool))).toEqual(TOOLS);
+  });
 }
 
 test.describe('published site', () => {
   test.skip(!process.env.QA_LIVE, 'production check: qa runs it with QA_LIVE=1 after devops publishes');
-  test('ai-authoring AC28 — both live pages return 200 with the AI-authoring round, its sample viewer and #m-ai', async ({ request }) => {
+  test('ai-authoring AC28 — both live languages return 200 with the AI-authoring round: v2 results with its sample viewer and #m-ai, v1 backup with its panel and #m-ai', async ({ request }) => {
     expect(ROUND, 'the AI-authoring round in docs/benchmark/rounds').toBeTruthy();
-    for (const u of ['https://pinsay-dev.github.io/fahis/', 'https://pinsay-dev.github.io/fahis/ar/']) {
+    const base = 'https://pinsay-dev.github.io/fahis/';
+    for (const [u, want] of [
+      [`${base}results/`, [`id="round-${ROUND.id}"`, `id="r-${ROUND.id}-authoring"`, 'class="ai-sample"', 'class="ai-setup"', 'id="m-ai"']],
+      [`${base}ar/results/`, [`id="round-${ROUND.id}"`, `id="r-${ROUND.id}-authoring"`, 'class="ai-sample"', 'class="ai-setup"', 'id="m-ai"']],
+      [`${base}v1/`, [`id="round-${ROUND.id}"`, 'data-panel="authoring"', 'id="m-ai"']],
+      [`${base}ar/v1/`, [`id="round-${ROUND.id}"`, 'data-panel="authoring"', 'id="m-ai"']],
+    ]) {
       const res = await request.get(u);
       expect(res.status(), u).toBe(200);
       const body = await res.text();
-      for (const s of [`id="round-${ROUND.id}"`, 'class="sample"', 'id="m-ai"', 'data-panel="authoring"']) expect(body, `${u} has ${s}`).toContain(s);
+      for (const s of want) expect(body, `${u} has ${s}`).toContain(s);
     }
     const rep = await request.get(`https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/${ROUND.id}/${ROUND.report}`);
     expect(rep.status(), 'the round report on GitHub').toBeLessThan(400);

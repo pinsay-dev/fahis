@@ -831,7 +831,214 @@ func TestQAAIAuthoring(t *testing.T) {
 	ps := pages(t, root)
 	copies := map[string]map[string]string{"en": srCopy(t, root, "en"), "ar": srCopy(t, root, "ar")}
 
-	t.Run("ai-authoring AC26 — the round shows all four tools: ten switchable charts, the full table, the sample viewer, agent, model, versions, MCP and links", func(t *testing.T) {
+	// The pages AC26 and AC27 read: the v2 results pages (the round's full view, PLAN B6) and the v1 backup pages.
+	var resPages []page
+	for _, l := range []string{"en", "ar"} {
+		f := v2Files["results"][l]
+		resPages = append(resPages, page{f, l, readFile(t, root, f)})
+	}
+
+	t.Run("ai-authoring AC26 — the round shows all four tools: ten charts, the full table, the side-by-side sample, agent, model, versions, MCP and links (v2 results; v1 backup through its panel and switch)", func(t *testing.T) {
+		chartIn := func(name string, ch string, c struct{ col, better, label, of string }) {
+			tools := map[string]bool{}
+			for _, m := range metrics(ch) {
+				parts := strings.SplitN(m.id, ".", 3)
+				if len(parts) != 3 || parts[0] != "ai" || (parts[2] != c.col && parts[2] != c.of) {
+					t.Errorf("%s: chart %s shows %s", name, c.col, m.id)
+					continue
+				}
+				if parts[2] == c.col {
+					tools[parts[1]] = true
+					if a := r.arms[parts[1]]; a != nil && a[c.col] != m.value {
+						t.Errorf("%s: chart %s: %s=%s, arms.tsv says %q", name, c.col, m.id, m.value, a[c.col])
+					}
+				}
+			}
+			if a, b := sortedKeys(tools), sortedCopy(aiTools); strings.Join(a, " ") != strings.Join(b, " ") {
+				t.Errorf("%s: chart %s has bars for %v, want all four tools", name, c.col, a)
+			}
+		}
+		tableIn := func(name, pn string) {
+			tbls := elements(pn, `<table\b`)
+			if len(tbls) != 1 {
+				t.Errorf("%s: the authoring panel has %d tables, want 1", name, len(tbls))
+				return
+			}
+			tb := tbls[0]
+			head := elements(tb, `<thead\b`)
+			if len(head) == 0 || strings.Count(head[0], "<th") != 2+len(aiTableCols) {
+				t.Errorf("%s: the authoring table head has %d columns, want %d", name, strings.Count(strings.Join(head, ""), "<th"), 2+len(aiTableCols))
+			}
+			var rowTools []string
+			for _, tr := range elements(tb, `<tr\b[^>]*data-tool=`) {
+				tool := openTagAttrs(tr)["data-tool"]
+				rowTools = append(rowTools, tool)
+				a := r.arms[tool]
+				if a == nil {
+					continue
+				}
+				if !strings.Contains(text(tr), a["mcp"]) && !(a["mcp"] == "none" && strings.TrimSpace(text(tr)) != "") {
+					t.Errorf("%s: table row %s does not show its MCP %q", name, tool, a["mcp"])
+				}
+				ids := map[string]bool{}
+				for _, m := range metrics(tr) {
+					ids[strings.TrimPrefix(m.id, "ai."+tool+".")] = true
+				}
+				for _, c := range aiTableCols {
+					if !ids[c] {
+						t.Errorf("%s: table row %s has no ai.%s.%s", name, tool, tool, c)
+					}
+				}
+			}
+			if strings.Join(rowTools, " ") != strings.Join(aiTools, " ") {
+				t.Errorf("%s: table rows %v, want %v", name, rowTools, aiTools)
+			}
+		}
+
+		// v2 results page (EN, AR): the full, static view.
+		for _, p := range resPages {
+			cp := copies[p.lang]
+			if strings.Contains(p.src, "<script") || regexp.MustCompile(`<[a-z][^>]*\shidden[\s>=]`).MatchString(p.src) {
+				t.Errorf("%s: the v2 results page has a script or a hidden element (PLAN B6: static, no JS)", p.name)
+			}
+			art := element(p.src, "round-"+r.id)
+			if art == "" {
+				t.Errorf("%s: no article#round-%s", p.name, r.id)
+				continue
+			}
+			// Setup line: agent name, version and model as ai.agent.* data.
+			setup := srByClass(art, "p", "ai-setup")
+			if len(setup) != 1 {
+				t.Errorf("%s: %d p.ai-setup, want 1", p.name, len(setup))
+			} else {
+				got := map[string]string{}
+				for _, m := range metrics(setup[0]) {
+					got[m.id] = m.value
+				}
+				for id, want := range map[string]string{"ai.agent.name": r.meta.Agent.Name, "ai.agent.version": r.meta.Agent.Version, "ai.agent.model": r.meta.Agent.Model} {
+					if got[id] != want {
+						t.Errorf("%s: p.ai-setup %s=%q, round.json says %q", p.name, id, got[id], want)
+					}
+				}
+			}
+			// Tool versions as ai.tool.<id>.version; no round.* id inside an authoring round.
+			vers := map[string]string{}
+			for _, m := range metrics(art) {
+				if strings.HasPrefix(m.id, "ai.tool.") && strings.HasSuffix(m.id, ".version") {
+					vers[strings.TrimSuffix(strings.TrimPrefix(m.id, "ai.tool."), ".version")] = m.value
+				}
+				if strings.HasPrefix(m.id, "round.") {
+					t.Errorf("%s: the authoring round shows %s (its metrics are ai.* only)", p.name, m.id)
+				}
+			}
+			for _, tl := range r.meta.Tools {
+				if tl.Version != "" && vers[tl.ID] != tl.Version {
+					t.Errorf("%s: ai.tool.%s.version=%q, round.json says %q", p.name, tl.ID, vers[tl.ID], tl.Version)
+				}
+			}
+			if !strings.Contains(art, "/docs/benchmark/rounds/"+r.id+"/"+r.meta.Report) {
+				t.Errorf("%s: the round does not link its %s", p.name, r.meta.Report)
+			}
+			panels := srByClass(art, "section", "panel")
+			if len(panels) != 1 || openTagAttrs(panels[0])["id"] != "r-"+r.id+"-authoring" {
+				t.Errorf("%s: %d result panels, want exactly one, id r-%s-authoring", p.name, len(panels), r.id)
+				continue
+			}
+			pn := panels[0]
+			if strings.Contains(pn, "metric-switch") || strings.Contains(pn, `role="tab"`) {
+				t.Errorf("%s: the v2 authoring panel has a metric switch or tabs (PLAN B6: static charts)", p.name)
+			}
+			if cap := srByClass(pn, "p", "caption"); len(cap) == 0 || text(cap[0]) != srPlain(cp["ai.caption"]) {
+				t.Errorf("%s: the authoring panel caption is not ai.caption", p.name)
+			}
+			// Ten static charts in order, captions ai.m.*, four bars each, values = arms.tsv.
+			charts := srByClass(pn, "figure", "chart")
+			if len(charts) != len(aiCharts) {
+				t.Errorf("%s: %d authoring charts, want %d", p.name, len(charts), len(aiCharts))
+			}
+			for i, c := range aiCharts {
+				if i >= len(charts) {
+					break
+				}
+				fc := srByClass(charts[i], "figcaption", "chart-title")
+				if len(fc) != 1 || text(fc[0]) != srPlain(cp[c.label]) {
+					t.Errorf("%s: chart %d caption %q, want %s %q", p.name, i+1, text(strings.Join(fc, "")), c.label, srPlain(cp[c.label]))
+				}
+				if n := len(srByClass(charts[i], "li", "bar")); n != len(aiTools) {
+					t.Errorf("%s: chart %s has %d bars, want %d", p.name, c.col, n, len(aiTools))
+				}
+				chartIn(p.name, charts[i], c)
+			}
+			if len(charts) > 0 && !strings.Contains(text(charts[0]), srPlain(cp["chart.note.ai_tokens"])) {
+				t.Errorf("%s: the all-tokens chart lacks its note chart.note.ai_tokens", p.name)
+			}
+			// The 14-column table inside details.tables.
+			dt := srByClass(pn, "details", "tables")
+			if len(dt) != 1 {
+				t.Errorf("%s: %d details.tables in the authoring panel, want 1", p.name, len(dt))
+			} else {
+				tableIn(p.name, dt[0])
+			}
+			// The static sample viewer: four open details in tool order, the code exactly as committed, a link each.
+			smp := srByClass(art, "section", "ai-sample")
+			if len(smp) != 1 {
+				t.Errorf("%s: %d section.ai-sample, want 1", p.name, len(smp))
+				continue
+			}
+			s := smp[0]
+			if !strings.Contains(text(s), r.meta.Sample) {
+				t.Errorf("%s: the sample heading does not name scenario %s", p.name, r.meta.Sample)
+			}
+			dets := srByClass(s, "details", "sample-tool")
+			var detTools []string
+			for _, d := range dets {
+				a := openTagAttrs(d)
+				detTools = append(detTools, a["data-tool"])
+				if _, open := a["open"]; !open && !regexp.MustCompile(`^<details\b[^>]*\sopen[\s>]`).MatchString(d) {
+					t.Errorf("%s: details.sample-tool %s is not open (PLAN B6: all four shown)", p.name, a["data-tool"])
+				}
+			}
+			if strings.Join(detTools, " ") != strings.Join(aiTools, " ") {
+				t.Errorf("%s: sample tools %v, want %v", p.name, detTools, aiTools)
+			}
+			for i, tool := range aiTools {
+				if i >= len(dets) {
+					break
+				}
+				d := dets[i]
+				pres := srByClass(d, "pre", "sample")
+				names := srByClass(d, "code", "sample-file")
+				fs := r.files(t, "data/ai/sample/"+tool)
+				if len(pres) != len(fs) || len(names) != len(fs) {
+					t.Errorf("%s: sample %s shows %d code blocks and %d file names for %d files", p.name, tool, len(pres), len(names), len(fs))
+				}
+				for j, pre := range pres {
+					if openTagAttrs(pre)["dir"] != "ltr" {
+						t.Errorf("%s: sample %s pre %d is not dir=ltr", p.name, tool, j+1)
+					}
+					if j >= len(fs) {
+						continue
+					}
+					if j < len(names) && text(names[j]) != fs[j] {
+						t.Errorf("%s: sample %s file name %q, want %q", p.name, tool, text(names[j]), fs[j])
+					}
+					code := elements(pre, `<code\b`)
+					if len(code) != 1 {
+						t.Errorf("%s: sample %s pre %d holds %d code elements, want 1", p.name, tool, j+1, len(code))
+						continue
+					}
+					inner := code[0][strings.Index(code[0], ">")+1 : strings.LastIndex(code[0], "</code>")]
+					if got, want := strings.TrimRight(html.UnescapeString(inner), "\n"), strings.TrimRight(r.read(t, "data/ai/sample/"+tool+"/"+fs[j]), "\n"); got != want {
+						t.Errorf("%s: sample %s %s differs from the committed file (SPEC AC24: unedited)", p.name, tool, fs[j])
+					}
+				}
+				if !strings.Contains(d, "/docs/benchmark/rounds/"+r.id+"/data/ai/tests/"+tool) {
+					t.Errorf("%s: sample %s does not link the full suite data/ai/tests/%s", p.name, tool, tool)
+				}
+			}
+		}
+
+		// v1 backup (/v1/, EN, AR): the round through the existing panel and metric switch, no sample viewer.
 		for _, p := range ps {
 			cp := copies[p.lang]
 			art := element(p.src, "round-"+r.id)
@@ -839,21 +1046,8 @@ func TestQAAIAuthoring(t *testing.T) {
 				t.Errorf("%s: no article#round-%s", p.name, r.id)
 				continue
 			}
-			at := text(art)
-			for _, v := range []string{r.meta.Agent.Name, r.meta.Agent.Version, r.meta.Agent.Model} {
-				if !strings.Contains(at, v) {
-					t.Errorf("%s: the round does not show %q (agent, version, model)", p.name, v)
-				}
-			}
-			for _, tl := range r.meta.Tools {
-				if tl.Version != "" && !strings.Contains(at, tl.Version) {
-					t.Errorf("%s: the round does not show %s's version %q", p.name, tl.Name, tl.Version)
-				}
-			}
-			for _, want := range []string{"/docs/benchmark/rounds/" + r.id + "/" + r.meta.Report, "/docs/benchmark/rounds/" + r.id + "/data"} {
-				if !strings.Contains(art, want) {
-					t.Errorf("%s: the round does not link %s", p.name, want)
-				}
+			if strings.Contains(art, "ai-sample") || strings.Contains(art, "sample-tool") {
+				t.Errorf("%s: the v1 backup has a sample viewer (PLAN B6: v1 gets no new markup)", p.name)
 			}
 			panels := elements(art, `<section\b[^>]*role="tabpanel"`)
 			if len(panels) != 1 || openTagAttrs(panels[0])["data-panel"] != "authoring" {
@@ -861,7 +1055,6 @@ func TestQAAIAuthoring(t *testing.T) {
 				continue
 			}
 			pn := panels[0]
-			// Charts: the ten series in order, four bars each (one per tool), values = arms.tsv.
 			charts := srByClass(pn, "div", "chart")
 			var series []string
 			for _, ch := range charts {
@@ -882,6 +1075,9 @@ func TestQAAIAuthoring(t *testing.T) {
 					labels = append(labels, text(b))
 				}
 			}
+			if len(labels) != len(aiCharts) {
+				t.Errorf("%s: the authoring metric switch has %d buttons, want %d", p.name, len(labels), len(aiCharts))
+			}
 			for i, c := range aiCharts {
 				if i < len(labels) && labels[i] != srPlain(cp[c.label]) {
 					t.Errorf("%s: switch button %d %q, want copy %s %q", p.name, i+1, labels[i], c.label, srPlain(cp[c.label]))
@@ -889,120 +1085,12 @@ func TestQAAIAuthoring(t *testing.T) {
 				if i >= len(charts) {
 					continue
 				}
-				ch := charts[i]
-				if b := openTagAttrs(ch)["data-better"]; b != c.better {
+				if b := openTagAttrs(charts[i])["data-better"]; b != c.better {
 					t.Errorf("%s: chart %s data-better=%q, want %s", p.name, c.col, b, c.better)
 				}
-				var tools []string
-				for _, b := range elements(ch, `<button\b[^>]*class="bar"`) {
-					tools = append(tools, openTagAttrs(b)["data-tool"])
-				}
-				if a, b := sortedCopy(tools), sortedCopy(aiTools); strings.Join(a, " ") != strings.Join(b, " ") {
-					t.Errorf("%s: chart %s bars %v, want all four tools", p.name, c.col, tools)
-				}
-				for _, m := range metrics(ch) {
-					parts := strings.SplitN(m.id, ".", 3)
-					if len(parts) != 3 || parts[0] != "ai" || (parts[2] != c.col && parts[2] != c.of) {
-						t.Errorf("%s: chart %s shows %s", p.name, c.col, m.id)
-					}
-				}
+				chartIn(p.name, charts[i], c)
 			}
-			if len(labels) != len(aiCharts) {
-				t.Errorf("%s: the authoring metric switch has %d buttons, want %d", p.name, len(labels), len(aiCharts))
-			}
-			// Tokens: uncached and cache apart, the note says what cache tokens are.
-			if len(charts) > 0 && !strings.Contains(text(charts[0]), srPlain(cp["chart.note.ai_tokens"])) {
-				t.Errorf("%s: the all-tokens chart lacks its note chart.note.ai_tokens", p.name)
-			}
-			// The static table: 14 columns, one row per tool, every value from arms.tsv.
-			tbls := elements(pn, `<table\b`)
-			if len(tbls) != 1 {
-				t.Errorf("%s: the authoring panel has %d tables, want 1", p.name, len(tbls))
-			} else {
-				tb := tbls[0]
-				head := elements(tb, `<thead\b`)
-				if len(head) == 0 || strings.Count(head[0], "<th") != 2+len(aiTableCols) {
-					t.Errorf("%s: the authoring table head has %d columns, want %d", p.name, strings.Count(strings.Join(head, ""), "<th"), 2+len(aiTableCols))
-				}
-				rows := elements(tb, `<tr\b[^>]*data-tool=`)
-				var rowTools []string
-				for _, tr := range rows {
-					tool := openTagAttrs(tr)["data-tool"]
-					rowTools = append(rowTools, tool)
-					a := r.arms[tool]
-					if a == nil {
-						continue
-					}
-					if !strings.Contains(text(tr), a["mcp"]) && !(a["mcp"] == "none" && strings.TrimSpace(text(tr)) != "") {
-						t.Errorf("%s: table row %s does not show its MCP %q", p.name, tool, a["mcp"])
-					}
-					ids := map[string]bool{}
-					for _, m := range metrics(tr) {
-						ids[strings.TrimPrefix(m.id, "ai."+tool+".")] = true
-					}
-					for _, c := range aiTableCols {
-						if !ids[c] {
-							t.Errorf("%s: table row %s has no ai.%s.%s", p.name, tool, tool, c)
-						}
-					}
-				}
-				if strings.Join(rowTools, " ") != strings.Join(aiTools, " ") {
-					t.Errorf("%s: table rows %v, want %v", p.name, rowTools, aiTools)
-				}
-			}
-			// The sample viewer: four tabs and four panels, the code exactly as committed, left to right, a link each.
-			smp := srByClass(art, "section", "sample")
-			if len(smp) != 1 {
-				t.Errorf("%s: %d section.sample, want 1", p.name, len(smp))
-				continue
-			}
-			s := smp[0]
-			if !strings.Contains(text(s), r.meta.Sample) {
-				t.Errorf("%s: the sample heading does not name scenario %s", p.name, r.meta.Sample)
-			}
-			tabs := elements(s, `<button\b[^>]*role="tab"`)
-			var tabTools []string
-			for _, b := range tabs {
-				ba := openTagAttrs(b)
-				tabTools = append(tabTools, ba["data-sample"])
-				if ba["aria-controls"] == "" || !strings.Contains(s, `id="`+ba["aria-controls"]+`"`) {
-					t.Errorf("%s: sample tab %s controls %q, which is not a panel", p.name, ba["data-sample"], ba["aria-controls"])
-				}
-			}
-			if strings.Join(tabTools, " ") != strings.Join(aiTools, " ") {
-				t.Errorf("%s: sample tabs %v, want %v", p.name, tabTools, aiTools)
-			}
-			for _, tool := range aiTools {
-				pnl := elements(s, `<div\b[^>]*role="tabpanel"[^>]*data-sample="`+tool+`"`)
-				if len(pnl) == 0 {
-					pnl = elements(s, `<div\b[^>]*data-sample="`+tool+`"[^>]*role="tabpanel"`)
-				}
-				if len(pnl) != 1 {
-					t.Errorf("%s: %d sample panels for %s, want 1", p.name, len(pnl), tool)
-					continue
-				}
-				pres := elements(pnl[0], `<pre\b`)
-				fs := r.files(t, "data/ai/sample/"+tool)
-				if len(pres) != len(fs) {
-					t.Errorf("%s: sample %s shows %d code blocks for %d files", p.name, tool, len(pres), len(fs))
-				}
-				for i, pre := range pres {
-					if openTagAttrs(pre)["dir"] != "ltr" {
-						t.Errorf("%s: sample %s pre %d is not dir=ltr", p.name, tool, i+1)
-					}
-					code := elements(pre, `<code\b`)
-					if len(code) != 1 || i >= len(fs) {
-						continue
-					}
-					inner := code[0][strings.Index(code[0], ">")+1 : strings.LastIndex(code[0], "</code>")]
-					if got, want := strings.TrimRight(html.UnescapeString(inner), "\n"), strings.TrimRight(r.read(t, "data/ai/sample/"+tool+"/"+fs[i]), "\n"); got != want {
-						t.Errorf("%s: sample %s %s differs from the committed file (SPEC AC24: unedited)", p.name, tool, fs[i])
-					}
-				}
-				if !strings.Contains(pnl[0], "/docs/benchmark/rounds/"+r.id+"/data/ai/tests/"+tool) {
-					t.Errorf("%s: sample %s does not link the full suite data/ai/tests/%s", p.name, tool, tool)
-				}
-			}
+			tableIn(p.name, pn)
 		}
 	})
 
@@ -1071,6 +1159,39 @@ func TestQAAIAuthoring(t *testing.T) {
 				t.Errorf("Arabic #m-ai is missing, not Arabic, or much shorter than the English: %.200s", mt)
 			}
 		}
+		// #m-ai on v1 and on the v2 results page: once, inside #method, linking this round's report and data/ai
+		// (PLAN B6); the v2 results page shows the same ai.* numbers as the data and the same #m-ai text as v1.
+		for i, p := range append(append([]page{}, ps...), resPages...) {
+			if i >= len(ps) {
+				for _, m := range metrics(p.src) {
+					if s := reAI.FindStringSubmatch(m.id); s != nil {
+						if a := r.arms[s[1]]; a == nil || a[s[2]] != m.value {
+							t.Errorf("%s: %s=%s, arms.tsv says %q", p.name, m.id, m.value, a[s[2]])
+						}
+					}
+				}
+			}
+			if n := strings.Count(p.src, `id="m-ai"`); n != 1 {
+				t.Errorf("%s: %d #m-ai, want 1", p.name, n)
+				continue
+			}
+			mai := element(p.src, "m-ai")
+			if !strings.Contains(element(p.src, "method"), `id="m-ai"`) {
+				t.Errorf("%s: #m-ai is not inside #method", p.name)
+			}
+			for _, want := range []string{"/docs/benchmark/rounds/" + r.id + "/" + r.meta.Report, "/docs/benchmark/rounds/" + r.id + "/data/ai"} {
+				if !strings.Contains(mai, want) {
+					t.Errorf("%s: #m-ai does not link %s", p.name, want)
+				}
+			}
+			if i >= len(ps) {
+				for _, q := range ps {
+					if q.lang == p.lang && text(element(q.src, "m-ai")) != text(mai) {
+						t.Errorf("%s: #m-ai text differs from %s's", p.name, q.name)
+					}
+				}
+			}
+		}
 		// Earlier rounds: every file as it was on Fahis main 3066c0d.
 		manifest := readFile(t, root, "tests/qa/benchsite/testdata/past-rounds.sha256")
 		listed := map[string]bool{}
@@ -1110,4 +1231,22 @@ func sortedCopy(xs []string) []string {
 	out := append([]string(nil), xs...)
 	sort.Strings(out)
 	return out
+}
+
+// TestQAAIAuthoringMethodGate: #m-ai renders only when a measured authoring round exists (PLAN B6). While there is
+// none (before T14 publishes it), no generated page has #m-ai; once there is one, ai-authoring AC27 requires it.
+func TestQAAIAuthoringMethodGate(t *testing.T) {
+	root := repoRoot(t)
+	files, _ := filepath.Glob(filepath.Join(root, "docs", "benchmark", "rounds", "*", "round.json"))
+	for _, f := range files {
+		var m aiRoundJSON
+		if b, err := os.ReadFile(f); err == nil && json.Unmarshal(b, &m) == nil && m.Kind == "authoring" && m.Status == "measured" {
+			t.Skipf("a measured authoring round exists (%s): ai-authoring AC27 checks #m-ai", filepath.Base(filepath.Dir(f)))
+		}
+	}
+	for _, rel := range generatedPages(t, root) {
+		if strings.Contains(readFile(t, root, rel), `id="m-ai"`) {
+			t.Errorf("%s has #m-ai, but no measured authoring round exists (PLAN B6)", rel)
+		}
+	}
 }
