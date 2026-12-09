@@ -987,12 +987,14 @@ func TestQABenchsite(t *testing.T) {
 		}
 	})
 
-	t.Run("benchsite AC21 — every measured round uses the 2026-12-04 method", func(t *testing.T) {
+	t.Run("benchsite AC21 — every measured phone round uses the 2026-12-04 method", func(t *testing.T) {
 		base := rs[headlineRound]
 		baseTests, baseIters := roundShape(t, root, headlineRound)
 		for _, id := range sortedKeys(rs) {
 			r := rs[id]
-			if id == headlineRound || r.Status != "measured" {
+			// The method is per kind of round: a kind:tv round (2026-12-06 Android TV round) has its own app, device
+			// and scenarios by its SPEC; tv-round tests check it.
+			if id == headlineRound || r.Status != "measured" || r.Kind != base.Kind {
 				continue
 			}
 			if r.App != base.App || r.Device != base.Device {
