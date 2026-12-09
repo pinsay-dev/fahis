@@ -587,6 +587,7 @@ for (const p of PAGES) {
     const c = COPY[p.lang];
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue;
+      const isTV = (await art.locator('button[role="tab"][aria-controls$="-focus"]').count()) > 0;
       const tabs = art.locator('button[role="tab"]');
       for (let ti = 0; ti < (await tabs.count()); ti++) {
         await tabs.nth(ti).click();
@@ -610,7 +611,10 @@ for (const p of PAGES) {
               else await expect(ch).toBeHidden();
             }
             const shown = block.locator(`:scope > .chart[data-series="${series}"]`);
-            if (series === 'tool_med') await expect(shown.locator('.chart-note')).toHaveText(c['chart.note.tool_time']);
+            // Phone rounds only: on the TV round (it has a focus tab) every tool launches the app inside its own time,
+            // so the phone note would be false there (R3 finding 1; qa note 2026-12-09).
+            if (series === 'tool_med' && !isTV) await expect(shown.locator('.chart-note')).toHaveText(c['chart.note.tool_time']);
+            if (series === 'tool_med' && isTV) await expect(shown.getByText(c['chart.note.tool_time'])).toHaveCount(0);
             if (series === 'rss_mb_med' || series === 'host_cpu_s_med') {
               await expect(shown.locator('.chart-note')).toHaveText(c['chart.note.adb']);
               await expect(shown.locator('button.bar[data-tool="espresso"]')).toContainText(c['chart.na']);
@@ -778,6 +782,7 @@ for (const p of PAGES) {
     let blocks = 0;
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue;
+      const isTV = (await art.locator('button[role="tab"][aria-controls$="-focus"]').count()) > 0;
       const tabs = art.locator('button[role="tab"]');
       for (let ti = 0; ti < (await tabs.count()); ti++) {
         await tabs.nth(ti).click();

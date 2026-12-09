@@ -81,7 +81,15 @@ func TestQABenchsiteRebuild(t *testing.T) {
 		sb.regenerate(t)
 		for _, pg := range []string{v1EN, v1AR} {
 			n := 0
-			for _, m := range metrics(sb.read(t, pg)) {
+			// The headline round's article only: other rounds (the 2026-12-06 TV round) have their own
+			// clean.en.fahis.total_med from their own data (qa note 2026-12-09).
+			src := sb.read(t, pg)
+			arts := elements(src, `<article\b[^>]*id="round-`+headlineRound+`"`)
+			if len(arts) != 1 {
+				t.Errorf("%s: %d articles for the headline round %s, want 1", pg, len(arts), headlineRound)
+				continue
+			}
+			for _, m := range metrics(arts[0]) {
 				if m.id == "clean.en.fahis.total_med" {
 					n++
 					if m.value != changed {

@@ -278,10 +278,12 @@ func tsv(t *testing.T, path string) []map[string]string {
 
 // round is the part of round.json the tests read.
 type round struct {
-	ID     string `json:"id"`
-	Status string `json:"status"`
-	Date   string `json:"date"`
-	App    struct {
+	ID       string `json:"id"`
+	Status   string `json:"status"`
+	Kind     string `json:"kind"`     // "" = a phone round; "tv" = the Android TV round layout (2026-12-06 TV round, PLAN D14)
+	Headline bool   `json:"headline"` // the round the headline quotes
+	Date     string `json:"date"`
+	App      struct {
 		Name, Version, Commit, URL string
 	} `json:"app"`
 	Device struct {
