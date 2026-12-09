@@ -1,7 +1,10 @@
 package benchsite
 
 import (
+	"encoding/json"
 	"html"
+	"math"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -83,11 +86,24 @@ func TestTVPassCountsMatchRuns(t *testing.T) {
 		if toolCol < 0 || resultCol < 0 {
 			t.Fatalf("clean-%s/runs.tsv: no tool or result column", loc)
 		}
-		n, pass := map[string]int{}, map[string]int{}
+		n, pass, fail := map[string]int{}, map[string]int{}, map[string]int{}
+		vals := map[string][]float64{}
 		for _, row := range rows[1:] {
 			n[row[toolCol]]++
+			if row[resultCol] == "FAIL" {
+				fail[row[toolCol]]++
+			}
 			if row[resultCol] == "PASS" {
 				pass[row[toolCol]]++
+				for _, col := range []string{"total_s", "tool_s", "device_cpu_s"} {
+					ci := slices.Index(rows[0], col)
+					if ci < 0 {
+						t.Fatalf("clean-%s/runs.tsv: no %s column", loc, col)
+					}
+					if f, err := strconv.ParseFloat(row[ci], 64); err == nil {
+						vals[row[toolCol]+"|"+col] = append(vals[row[toolCol]+"|"+col], f)
+					}
+				}
 			}
 		}
 		for _, tool := range r.Tools {
@@ -96,6 +112,29 @@ func TestTVPassCountsMatchRuns(t *testing.T) {
 			}
 			if got := tvInt(t, m, "clean."+loc+"."+tool.ID+".pass"); got != pass[tool.ID] {
 				t.Errorf("clean.%s.%s.pass = %d, runs.tsv has %d PASS rows", loc, tool.ID, got, pass[tool.ID])
+			}
+			if got := tvInt(t, m, "clean."+loc+"."+tool.ID+".fail"); got != fail[tool.ID] {
+				t.Errorf("clean.%s.%s.fail = %d, runs.tsv has %d FAIL rows", loc, tool.ID, got, fail[tool.ID])
+			}
+			for _, c := range []struct {
+				metric, col string
+				tol         float64
+			}{{"total_med", "total_s", 0.051}, {"tool_med", "tool_s", 0.051}, {"dev_cpu_s_med", "device_cpu_s", 0.0051}} {
+				id := "clean." + loc + "." + tool.ID + "." + c.metric
+				v, err := m.Lookup(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if v == "-" {
+					continue
+				}
+				got, err := strconv.ParseFloat(v, 64)
+				if err != nil {
+					t.Fatalf("%s = %q is not a number", id, v)
+				}
+				if want := median(vals[tool.ID+"|"+c.col]); math.Abs(got-want) > c.tol {
+					t.Errorf("%s = %v, PASS-only median of %s in clean-%s/runs.tsv is %v", id, got, c.col, loc, want)
+				}
 			}
 		}
 	}
@@ -201,6 +240,27 @@ func TestTVCopyClaims(t *testing.T) {
 			}
 		}
 	}
+	same := func(a, b string) {
+		t.Helper()
+		x, err := m.Lookup(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		y, err := m.Lookup(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if x != y {
+			t.Errorf("%s = %q but %s = %q", a, x, b, y)
+		}
+	}
+	same("breaks.espresso.msg_crash", "breaks.reps")
+	same("breaks.fahis.msg_crash", "breaks.reps")
+	same("common.ar.scenarios", "common.en.scenarios")
+	same("common.ar.left_out", "common.en.left_out")
+	for _, tool := range []string{"espresso", "appium", "maestro"} {
+		same("focusbreaks."+tool+".runs", "focusbreaks.fahis.runs")
+	}
 	for _, tool := range []string{"appium", "maestro"} {
 		if v, _ := m.Lookup("breaks." + tool + ".msg_crash"); v != "0" {
 			t.Errorf("breaks.%s.msg_crash = %q, want 0", tool, v)
@@ -301,4 +361,101 @@ func TestTVRoundAfterPhoneRounds(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("measured order = %v, want %v", got, want)
 	}
+}
+
+func tvArticle(s string) string {
+	i := strings.Index(s, `<article class="round" id="round-`+tvRoundID+`"`)
+	if i < 0 {
+		return ""
+	}
+	art := s[i:]
+	if j := strings.Index(art, "</article>"); j >= 0 {
+		art = art[:j]
+	}
+	return art
+}
+
+func TestTVTimeHasNoPhoneNote(t *testing.T) {
+	root := repoRoot(t)
+	pages := rendered(t)
+	locs := map[string]string{
+		"docs/results/index.html": "en", "docs/v1/index.html": "en",
+		"docs/ar/results/index.html": "ar", "docs/ar/v1/index.html": "ar",
+	}
+	for name, loc := range locs {
+		b, err := os.ReadFile(filepath.Join(root, "docs", "benchmark", "copy."+loc+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var copyKeys map[string]string
+		if err := json.Unmarshal(b, &copyKeys); err != nil {
+			t.Fatal(err)
+		}
+		note := copyKeys["chart.note.tool_time"]
+		if note == "" {
+			t.Fatalf("copy.%s.json has no chart.note.tool_time", loc)
+		}
+		s := string(pages[name])
+		tv := tvArticle(s)
+		if tv == "" {
+			t.Errorf("%s: no TV article", name)
+			continue
+		}
+		if strings.Contains(html.UnescapeString(tv), note) {
+			t.Errorf("%s: the TV article carries the phone-only note %q", name, note)
+		}
+		phones := 0
+		for _, part := range strings.Split(s, `<article class="round" id="round-`)[1:] {
+			if strings.HasPrefix(part, tvRoundID) {
+				continue
+			}
+			art := part
+			if j := strings.Index(art, "</article>"); j >= 0 {
+				art = art[:j]
+			}
+			phones++
+			if !strings.Contains(html.UnescapeString(art), note) {
+				t.Errorf("%s: a phone article lost the note %q", name, note)
+			}
+		}
+		if phones == 0 {
+			t.Errorf("%s: no phone article found", name)
+		}
+	}
+}
+
+func TestTVLoaderRefusesMismatch(t *testing.T) {
+	r, _ := tvRound(t)
+	copyRound := func() Round {
+		dst := filepath.Join(t.TempDir(), "round")
+		if err := os.CopyFS(dst, os.DirFS(r.Dir)); err != nil {
+			t.Fatal(err)
+		}
+		c := r
+		c.Dir = dst
+		return c
+	}
+
+	c := copyRound()
+	editFile(t, filepath.Join(c.Dir, "data", "clean-ar", "runs.tsv"), func(s string) string {
+		lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+		hdr := strings.Split(lines[0], "\t")
+		ti := slices.Index(hdr, "test")
+		row := strings.Split(lines[1], "\t")
+		row[ti] = "S99"
+		return s + strings.Join(row, "\t") + "\n"
+	})
+	_, err := LoadMetrics(c)
+	wantErr(t, err, "clean-ar")
+
+	c = copyRound()
+	editFile(t, filepath.Join(c.Dir, "data", "report", "05-breaks.md"), func(s string) string {
+		i := strings.Index(s, "## Focus breaks only")
+		if i < 0 {
+			t.Fatal("no focus table")
+		}
+		return s[:i] + strings.Replace(s[i:], "| Appium | 9 |", "| Appium | 8 |", 1)
+	})
+	_, err = LoadMetrics(c)
+	wantErr(t, err, "focusbreaks.")
 }
