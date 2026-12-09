@@ -251,6 +251,9 @@ func loadTVMetrics(r Round) (*Metrics, error) {
 		}
 		if loc == "en" {
 			tests, maxIter = locTests, locMax
+		} else if !maps.Equal(locTests, tests) || locMax != maxIter {
+			return nil, fmt.Errorf("benchsite: round %s: %s: clean-%s has tests %v and %d iterations, clean-en has %v and %d",
+				r.ID, rel, loc, slices.Sorted(maps.Keys(locTests)), locMax, slices.Sorted(maps.Keys(tests)), maxIter)
 		}
 		for _, test := range slices.Sorted(maps.Keys(tests)) {
 			for _, tool := range r.Tools {
@@ -407,6 +410,11 @@ func (l tvLoader) loadBreaks(m *Metrics) error {
 	for _, tool := range r.Tools[1:] {
 		if a, b := m.values["breaks."+r.Tools[0].ID+".runs"], m.values["breaks."+tool.ID+".runs"]; a != b {
 			return fmt.Errorf("benchsite: round %s: %s: breaks.%s.runs is %q but breaks.%s.runs is %q", r.ID, rel, r.Tools[0].ID, a, tool.ID, b)
+		}
+	}
+	for _, tool := range r.Tools[1:] {
+		if a, b := m.values["focusbreaks."+r.Tools[0].ID+".runs"], m.values["focusbreaks."+tool.ID+".runs"]; a != b {
+			return fmt.Errorf("benchsite: round %s: %s: %s: focusbreaks.%s.runs is %q but focusbreaks.%s.runs is %q", r.ID, rel, focus.Heading, r.Tools[0].ID, a, tool.ID, b)
 		}
 	}
 	return nil

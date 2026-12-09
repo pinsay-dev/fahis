@@ -1091,7 +1091,8 @@ func TestChartsAccessible(t *testing.T) {
 			tablePanels := []string{"arabic", "breaks"}
 			if r.Kind == "tv" {
 				// the TV round has no Arabic panel; its own panels are checked by TestTVRoundSeparate
-				tablePanels = []string{"breaks"}
+				checkPanelSeries("focus", []string{"can", "native", "caught"})
+				tablePanels = []string{"breaks", "focus"}
 			} else {
 				checkPanelSeries("arabic", arabicWant)
 			}

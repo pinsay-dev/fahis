@@ -145,7 +145,7 @@ func buildTVRound(r Round, m *Metrics, rv roundView) (roundView, error) {
 	// time
 	p, err = perLoc("time", func(loc string) (blockView, error) {
 		var blk blockView
-		for _, cs := range []struct{ col, note string }{{"total_med", ""}, {"tool_med", "chart.note.tool_time"}} {
+		for _, cs := range []struct{ col, note string }{{"total_med", ""}, {"tool_med", ""}} {
 			cv, err := b.chart(cs.col, "tbl."+cs.col, "lower", "unit.s", cs.note, series("common."+loc+".", cs.col, ""), r.Tools...)
 			if err != nil {
 				return blk, err
