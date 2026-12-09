@@ -1,0 +1,6 @@
+tool	runs	wall_min	tokens	cache_tokens	models	suite_lines	suite_lines_ar
+fahis	2	78.8	102599	21225559	claude-sonnet-5-5	1020	832
+espresso	1	31.6	64602	9001405	claude-sonnet-5-5	390	-
+appium	3	181.6	64367	13813466	claude-sonnet-5-5	237	-
+maestro	1	52.7	49023	7403877	claude-sonnet-5-5	640	-
+all	1	2.8	22640	3926263	claude-sonnet-5-5	-	-

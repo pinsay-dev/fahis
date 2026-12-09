@@ -901,6 +901,397 @@
 </div>
 </section>
 </article>
+<article class="round" id="round-2026-12-06-jellyfin-androidtv">
+<h3>Android TV round: <data value="Jellyfin for Android TV" data-metric="round.app.name">Jellyfin for Android TV</data> <data value="0.20.1" data-metric="round.app.version">0.20.1</data>, <data value="2026-12-09" data-metric="round.date">2026-12-09</data></h3>
+<p class="versions">Tool versions: <span class="version">Fahis <data value="0.1.6" data-metric="round.tool.fahis.version">0.1.6</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
+<p class="round-note"><strong>A separate round on an Android TV emulator, driven by the DPAD only.</strong> Its numbers are not comparable with the phone rounds: another app, another device and other tests. AI coding agents on one model wrote all four suites from the same <data value="10" data-metric="methods">10</data> scenarios, <data value="20" data-metric="focus.checks">20</data> of whose checks are focus checks; each scenario ran <data value="10" data-metric="iterations">10</data> times per tool in English and in Arabic (right to left), and nothing was re-run. <strong>Fahis has the lowest pass rate of the four in this round</strong> (<data value="85" data-metric="clean.en.fahis.pass">85</data> of <data value="100" data-metric="clean.en.fahis.n">100</data> first-try runs in English, <data value="85" data-metric="clean.ar.fahis.pass">85</data> of <data value="100" data-metric="clean.ar.fahis.n">100</data> in Arabic): every empty-search run fails because Fahis rejects its own text entry when the search finds nothing, and about half the sign-in runs fail. Both are Fahis defects this round found; they are counted as measured, and a fix is requested.</p>
+<section class="round-limits"><h4>What this round does not show</h4><ul><li>One emulator and one system image; no real TV hardware. Timings and focus behaviour on a physical TV box may differ.</li><li>A local Jellyfin server on the same computer, with generated movies: no network and no real library.</li><li>The tests were written by AI coding agents on one model from a list of scenarios, not by experts in each tool. The app has no UI tests of its own, and the Espresso tests were written for this benchmark.</li><li>Fahis, Appium and Maestro need the app&#39;s state restored from outside before each run; Espresso runs inside the app&#39;s process.</li><li>A shared computer: other work ran during the runs. The tool order was rotated to spread the load, not to remove it.</li><li>Appium was fixed in advance at <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data>, although a newer major version exists.</li><li>Most of Fahis&#39;s focus checks are approximate: it cannot select a card by its title, so it looks for the title inside the focused element. A pass does not mean the same strength in every tool.</li><li>The seeded breaks ran <data value="3" data-metric="breaks.reps">3</data> times each, in English only, and each run is scored from the tool&#39;s own message by fixed rules.</li><li>No separate Arabic text-matching cases in this round: Arabic here means the app&#39;s Arabic interface, right to left.</li><li>The people who ran this round make Fahis. An AI model of another family reviewed the method before the counted runs; that does not make the round independent.</li></ul></section>
+<p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-06-jellyfin-androidtv/REPORT.md">Full report of this round</a></p>
+<section class="panel" id="r-2026-12-06-jellyfin-androidtv-reliability">
+<h4 id="r-2026-12-06-jellyfin-androidtv-reliability-t">Reliability</h4>
+<p class="caption">First-try runs that passed out of all runs, per tool: <data value="10" data-metric="methods">10</data> scenarios, <data value="10" data-metric="iterations">10</data> runs each, with the app in the language shown. Nothing was re-run. A longer bar is better. Fahis is lowest: its text entry fails every empty-search run, and about half its sign-in runs end on the app&#39;s wrong-password message. All of Appium&#39;s failures are sign-in runs too: setting the password field&#39;s text in one step makes the app sign in twice, and the second sign-in cancels the first.</p>
+<div class="block">
+<h5>English</h5>
+<div class="charts"><figure class="chart">
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="100" data-metric="clean.en.espresso.pass">100</data> of <data value="100" data-metric="clean.en.espresso.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="85" data-metric="clean.en.fahis.pass">85</data> of <data value="100" data-metric="clean.en.fahis.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.850"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="94" data-metric="clean.en.appium.pass">94</data> of <data value="100" data-metric="clean.en.appium.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.940"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="100" data-metric="clean.en.maestro.pass">100</data> of <data value="100" data-metric="clean.en.maestro.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the table</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
+<table>
+<caption>Reliability</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="100" data-metric="clean.en.espresso.n">100</data></td><td><data value="100" data-metric="clean.en.espresso.pass">100</data></td><td><data value="0" data-metric="clean.en.espresso.fail">0</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="100" data-metric="clean.en.fahis.n">100</data></td><td><data value="85" data-metric="clean.en.fahis.pass">85</data></td><td><data value="15" data-metric="clean.en.fahis.fail">15</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="100" data-metric="clean.en.appium.n">100</data></td><td><data value="94" data-metric="clean.en.appium.pass">94</data></td><td><data value="6" data-metric="clean.en.appium.fail">6</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="100" data-metric="clean.en.maestro.n">100</data></td><td><data value="100" data-metric="clean.en.maestro.pass">100</data></td><td><data value="0" data-metric="clean.en.maestro.fail">0</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div><div class="block">
+<h5>Arabic</h5>
+<div class="charts"><figure class="chart">
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="100" data-metric="clean.ar.espresso.pass">100</data> of <data value="100" data-metric="clean.ar.espresso.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="85" data-metric="clean.ar.fahis.pass">85</data> of <data value="100" data-metric="clean.ar.fahis.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.850"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="94" data-metric="clean.ar.appium.pass">94</data> of <data value="100" data-metric="clean.ar.appium.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.940"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="99" data-metric="clean.ar.maestro.pass">99</data> of <data value="100" data-metric="clean.ar.maestro.n">100</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.990"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the table</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Reliability">
+<table>
+<caption>Reliability</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="100" data-metric="clean.ar.espresso.n">100</data></td><td><data value="100" data-metric="clean.ar.espresso.pass">100</data></td><td><data value="0" data-metric="clean.ar.espresso.fail">0</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="100" data-metric="clean.ar.fahis.n">100</data></td><td><data value="85" data-metric="clean.ar.fahis.pass">85</data></td><td><data value="15" data-metric="clean.ar.fahis.fail">15</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="100" data-metric="clean.ar.appium.n">100</data></td><td><data value="94" data-metric="clean.ar.appium.pass">94</data></td><td><data value="6" data-metric="clean.ar.appium.fail">6</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="100" data-metric="clean.ar.maestro.n">100</data></td><td><data value="99" data-metric="clean.ar.maestro.pass">99</data></td><td><data value="1" data-metric="clean.ar.maestro.fail">1</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section><section class="panel" id="r-2026-12-06-jellyfin-androidtv-focus">
+<h4 id="r-2026-12-06-jellyfin-androidtv-focus-t">Focus</h4>
+<p class="caption"><data value="20" data-metric="focus.checks">20</data> focus checks per tool: the focus after the app starts, after each DPAD move and after BACK. The bars show the checks each tool can make at all, those it makes with a built-in focus check, and the focus breaks it caught. Maestro has a built-in focus state for <data value="19" data-metric="focus.maestro.native">19</data> checks and cannot make <data value="1" data-metric="focus.maestro.cannot">1</data>. Fahis makes <data value="2" data-metric="focus.fahis.native">2</data> with its built-in focus check and <data value="18" data-metric="focus.fahis.workaround">18</data> with added code that looks for the card&#39;s title inside the focused element (<data value="284" data-metric="focus.fahis.loc">284</data> lines, the most of the four), because Fahis <data value="0.1.6" data-metric="round.tool.fahis.version">0.1.6</data> cannot select an element by a child&#39;s text; Appium reads a focused attribute (<data value="24" data-metric="focus.appium.loc">24</data> lines) and Espresso checks focus on the host view (<data value="30" data-metric="focus.espresso.loc">30</data> lines). Focus breaks caught, of <data value="9" data-metric="focusbreaks.fahis.runs">9</data> runs each: Espresso <data value="9" data-metric="focusbreaks.espresso.caught">9</data>, Fahis <data value="9" data-metric="focusbreaks.fahis.caught">9</data>, Appium <data value="9" data-metric="focusbreaks.appium.caught">9</data>, Maestro <data value="9" data-metric="focusbreaks.maestro.caught">9</data>. A longer bar is better.</p>
+<div class="block">
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Checks it can make</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="20" data-metric="focus.espresso.can">20</data> of <data value="20" data-metric="focus.espresso.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="20" data-metric="focus.fahis.can">20</data> of <data value="20" data-metric="focus.fahis.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="20" data-metric="focus.appium.can">20</data> of <data value="20" data-metric="focus.appium.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="19" data-metric="focus.maestro.can">19</data> of <data value="20" data-metric="focus.maestro.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.950"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Built in</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="8" data-metric="focus.espresso.native">8</data> of <data value="20" data-metric="focus.espresso.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.400"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="2" data-metric="focus.fahis.native">2</data> of <data value="20" data-metric="focus.fahis.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.100"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="1" data-metric="focus.appium.native">1</data> of <data value="20" data-metric="focus.appium.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.050"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="19" data-metric="focus.maestro.native">19</data> of <data value="20" data-metric="focus.maestro.focus_checks">20</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.950"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Focus breaks caught</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="9" data-metric="focusbreaks.espresso.caught">9</data> of <data value="9" data-metric="focusbreaks.espresso.runs">9</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="9" data-metric="focusbreaks.fahis.caught">9</data> of <data value="9" data-metric="focusbreaks.fahis.runs">9</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="9" data-metric="focusbreaks.appium.caught">9</data> of <data value="9" data-metric="focusbreaks.appium.runs">9</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="9" data-metric="focusbreaks.maestro.caught">9</data> of <data value="9" data-metric="focusbreaks.maestro.runs">9</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Focus checks by kind of support">
+<table>
+<caption>Focus checks by kind of support</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Focus checks</th><th scope="col">Built in</th><th scope="col">With added code</th><th scope="col">Cannot</th><th scope="col">Lines of code</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="20" data-metric="focus.espresso.focus_checks">20</data></td><td><data value="8" data-metric="focus.espresso.native">8</data></td><td><data value="12" data-metric="focus.espresso.workaround">12</data></td><td><data value="0" data-metric="focus.espresso.cannot">0</data></td><td><data value="30" data-metric="focus.espresso.loc">30</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="20" data-metric="focus.fahis.focus_checks">20</data></td><td><data value="2" data-metric="focus.fahis.native">2</data></td><td><data value="18" data-metric="focus.fahis.workaround">18</data></td><td><data value="0" data-metric="focus.fahis.cannot">0</data></td><td><data value="284" data-metric="focus.fahis.loc">284</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="20" data-metric="focus.appium.focus_checks">20</data></td><td><data value="1" data-metric="focus.appium.native">1</data></td><td><data value="19" data-metric="focus.appium.workaround">19</data></td><td><data value="0" data-metric="focus.appium.cannot">0</data></td><td><data value="24" data-metric="focus.appium.loc">24</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="20" data-metric="focus.maestro.focus_checks">20</data></td><td><data value="19" data-metric="focus.maestro.native">19</data></td><td><data value="0" data-metric="focus.maestro.workaround">0</data></td><td><data value="1" data-metric="focus.maestro.cannot">1</data></td><td><data value="180" data-metric="focus.maestro.loc">180</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="group" aria-label="How each tool makes each focus check (lines of code in brackets)">
+<table>
+<caption>How each tool makes each focus check (lines of code in brackets)</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th></tr></thead>
+<tbody>
+<tr><th scope="row"><data value="S01.3" data-metric="focus.S01.3.id">S01.3</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S01.3.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S01.3.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S01.3.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S01.3.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.1" data-metric="focus.S02.1.id">S02.1</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.1.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.1.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.1.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.1.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.2" data-metric="focus.S02.2.id">S02.2</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.2.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.2.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.2.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.2.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.3" data-metric="focus.S02.3.id">S02.3</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.3.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.3.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.3.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.3.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.4" data-metric="focus.S02.4.id">S02.4</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.4.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.4.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.4.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.4.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.5" data-metric="focus.S02.5.id">S02.5</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.5.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.5.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.5.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.5.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.6" data-metric="focus.S02.6.id">S02.6</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.6.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S02.6.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.6.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.6.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S02.7" data-metric="focus.S02.7.id">S02.7</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S02.7.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (15)" data-metric="focus.S02.7.fahis">workaround:within_bounds-focused-card (15)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S02.7.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S02.7.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S03.1" data-metric="focus.S03.1.id">S03.1</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S03.1.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S03.1.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S03.1.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S03.1.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S03.5" data-metric="focus.S03.5.id">S03.5</data></th><td><data value="native (7)" data-metric="focus.S03.5.espresso">native (7)</data></td><td><data value="workaround:within_bounds-focused-card (15)" data-metric="focus.S03.5.fahis">workaround:within_bounds-focused-card (15)</data></td><td><data value="workaround:focused-attribute (2)" data-metric="focus.S03.5.appium">workaround:focused-attribute (2)</data></td><td><data value="native (10)" data-metric="focus.S03.5.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S04.4" data-metric="focus.S04.4.id">S04.4</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S04.4.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S04.4.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S04.4.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S04.4.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S05.4" data-metric="focus.S05.4.id">S05.4</data></th><td><data value="native (4)" data-metric="focus.S05.4.espresso">native (4)</data></td><td><data value="native (11)" data-metric="focus.S05.4.fahis">native (11)</data></td><td><data value="native (3)" data-metric="focus.S05.4.appium">native (3)</data></td><td><data value="native (10)" data-metric="focus.S05.4.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S06.1" data-metric="focus.S06.1.id">S06.1</data></th><td><data value="native (1)" data-metric="focus.S06.1.espresso">native (1)</data></td><td><data value="native (7)" data-metric="focus.S06.1.fahis">native (7)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S06.1.appium">workaround:focused-attribute (1)</data></td><td><data value="cannot (5)" data-metric="focus.S06.1.maestro">cannot (5)</data></td></tr>
+<tr><th scope="row"><data value="S06.4" data-metric="focus.S06.4.id">S06.4</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S06.4.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S06.4.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S06.4.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S06.4.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S09.6" data-metric="focus.S09.6.id">S09.6</data></th><td><data value="workaround:host-composeview-focus (1)" data-metric="focus.S09.6.espresso">workaround:host-composeview-focus (1)</data></td><td><data value="workaround:within_bounds-focused-card (16)" data-metric="focus.S09.6.fahis">workaround:within_bounds-focused-card (16)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S09.6.appium">workaround:focused-attribute (1)</data></td><td><data value="native (10)" data-metric="focus.S09.6.maestro">native (10)</data></td></tr>
+<tr><th scope="row"><data value="S10.1" data-metric="focus.S10.1.id">S10.1</data></th><td><data value="native (2)" data-metric="focus.S10.1.espresso">native (2)</data></td><td><data value="workaround:within_bounds-focused-card (12)" data-metric="focus.S10.1.fahis">workaround:within_bounds-focused-card (12)</data></td><td><data value="workaround:focused-attribute (2)" data-metric="focus.S10.1.appium">workaround:focused-attribute (2)</data></td><td><data value="native (7)" data-metric="focus.S10.1.maestro">native (7)</data></td></tr>
+<tr><th scope="row"><data value="S10.3" data-metric="focus.S10.3.id">S10.3</data></th><td><data value="native (1)" data-metric="focus.S10.3.espresso">native (1)</data></td><td><data value="workaround:within_bounds-focused-card (12)" data-metric="focus.S10.3.fahis">workaround:within_bounds-focused-card (12)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S10.3.appium">workaround:focused-attribute (1)</data></td><td><data value="native (7)" data-metric="focus.S10.3.maestro">native (7)</data></td></tr>
+<tr><th scope="row"><data value="S10.4" data-metric="focus.S10.4.id">S10.4</data></th><td><data value="native (1)" data-metric="focus.S10.4.espresso">native (1)</data></td><td><data value="workaround:within_bounds-focused-card (12)" data-metric="focus.S10.4.fahis">workaround:within_bounds-focused-card (12)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S10.4.appium">workaround:focused-attribute (1)</data></td><td><data value="native (7)" data-metric="focus.S10.4.maestro">native (7)</data></td></tr>
+<tr><th scope="row"><data value="S10.6" data-metric="focus.S10.6.id">S10.6</data></th><td><data value="native (1)" data-metric="focus.S10.6.espresso">native (1)</data></td><td><data value="workaround:within_bounds-focused-card (12)" data-metric="focus.S10.6.fahis">workaround:within_bounds-focused-card (12)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S10.6.appium">workaround:focused-attribute (1)</data></td><td><data value="native (7)" data-metric="focus.S10.6.maestro">native (7)</data></td></tr>
+<tr><th scope="row"><data value="S10.8" data-metric="focus.S10.8.id">S10.8</data></th><td><data value="native (1)" data-metric="focus.S10.8.espresso">native (1)</data></td><td><data value="workaround:within_bounds-focused-card (12)" data-metric="focus.S10.8.fahis">workaround:within_bounds-focused-card (12)</data></td><td><data value="workaround:focused-attribute (1)" data-metric="focus.S10.8.appium">workaround:focused-attribute (1)</data></td><td><data value="native (7)" data-metric="focus.S10.8.maestro">native (7)</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="group" aria-label="Focus breaks only">
+<table>
+<caption>Focus breaks only</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Median time to report (s)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="9" data-metric="focusbreaks.espresso.runs">9</data></td><td><data value="9" data-metric="focusbreaks.espresso.caught">9</data></td><td><data value="8.40" data-metric="focusbreaks.espresso.ttr">8.40</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="9" data-metric="focusbreaks.fahis.runs">9</data></td><td><data value="9" data-metric="focusbreaks.fahis.caught">9</data></td><td><data value="11.70" data-metric="focusbreaks.fahis.ttr">11.70</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="9" data-metric="focusbreaks.appium.runs">9</data></td><td><data value="9" data-metric="focusbreaks.appium.caught">9</data></td><td><data value="10.70" data-metric="focusbreaks.appium.ttr">10.70</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="9" data-metric="focusbreaks.maestro.runs">9</data></td><td><data value="9" data-metric="focusbreaks.maestro.caught">9</data></td><td><data value="21.30" data-metric="focusbreaks.maestro.ttr">21.30</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section><section class="panel" id="r-2026-12-06-jellyfin-androidtv-breaks">
+<h4 id="r-2026-12-06-jellyfin-androidtv-breaks-t">Seeded breaks</h4>
+<p class="caption">Each tool ran each of the <data value="7" data-metric="breaks.count">7</data> seeded breaks <data value="3" data-metric="breaks.reps">3</data> times on a patched build of the app, <data value="21" data-metric="breaks.fahis.runs">21</data> runs per tool, in English: wrong first focus on Home, focus not restored after BACK, a DPAD move that skips a card, one changed letter in a button&#39;s English text, a renamed resource id, search results delayed past every wait, and a crash on opening a movie (in table order). The bars show runs caught out of all runs. Appium caught <data value="21" data-metric="breaks.appium.caught">21</data> and Maestro <data value="21" data-metric="breaks.maestro.caught">21</data>. Espresso cannot judge the changed English text (<data value="3" data-metric="breaks.espresso.n/a-resource-bound">3</data> runs: it reads the app&#39;s own strings), and Fahis could not judge the delayed search (<data value="3" data-metric="breaks.fahis.fail-other">3</data> runs: its text entry failed before the check the break targets). No tool passed a broken build. On the crash, Espresso&#39;s and Fahis&#39;s messages name the crash (<data value="3" data-metric="breaks.espresso.msg_crash">3</data> and <data value="3" data-metric="breaks.fahis.msg_crash">3</data> of <data value="3" data-metric="breaks.reps">3</data>); Appium&#39;s and Maestro&#39;s do not (<data value="0" data-metric="breaks.appium.msg_crash">0</data> and <data value="0" data-metric="breaks.maestro.msg_crash">0</data>).</p>
+<div class="block">
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Caught</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="18" data-metric="breaks.espresso.caught">18</data> of <data value="21" data-metric="breaks.espresso.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.857"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="18" data-metric="breaks.fahis.caught">18</data> of <data value="21" data-metric="breaks.fahis.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.857"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="21" data-metric="breaks.appium.caught">21</data> of <data value="21" data-metric="breaks.appium.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="21" data-metric="breaks.maestro.caught">21</data> of <data value="21" data-metric="breaks.maestro.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">False alarm</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="0" data-metric="breaks.espresso.false-alarm">0</data> of <data value="21" data-metric="breaks.espresso.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="0" data-metric="breaks.fahis.false-alarm">0</data> of <data value="21" data-metric="breaks.fahis.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="0" data-metric="breaks.appium.false-alarm">0</data> of <data value="21" data-metric="breaks.appium.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="0" data-metric="breaks.maestro.false-alarm">0</data> of <data value="21" data-metric="breaks.maestro.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Missed (false pass)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="0" data-metric="breaks.espresso.false-pass">0</data> of <data value="21" data-metric="breaks.espresso.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="0" data-metric="breaks.fahis.false-pass">0</data> of <data value="21" data-metric="breaks.fahis.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="0" data-metric="breaks.appium.false-pass">0</data> of <data value="21" data-metric="breaks.appium.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="0" data-metric="breaks.maestro.false-pass">0</data> of <data value="21" data-metric="breaks.maestro.runs">21</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Seeded breaks">
+<table>
+<caption>Seeded breaks</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Caught</th><th scope="col">Missed (false pass)</th><th scope="col">False alarm</th><th scope="col">Failed before the target</th><th scope="col">Cannot judge</th><th scope="col">Median time to report (s)</th><th scope="col">Message names the crash</th><th scope="col">Recovery passes</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="21" data-metric="breaks.espresso.runs">21</data></td><td><data value="18" data-metric="breaks.espresso.caught">18</data></td><td><data value="0" data-metric="breaks.espresso.false-pass">0</data></td><td><data value="0" data-metric="breaks.espresso.false-alarm">0</data></td><td><data value="0" data-metric="breaks.espresso.fail-other">0</data></td><td><data value="3" data-metric="breaks.espresso.n/a-resource-bound">3</data></td><td><data value="12.35" data-metric="breaks.espresso.ttr_total_s_med">12.35</data></td><td><data value="3" data-metric="breaks.espresso.msg_crash">3</data></td><td><data value="7/7" data-metric="breaks.espresso.recovery passes">7/7</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="21" data-metric="breaks.fahis.runs">21</data></td><td><data value="18" data-metric="breaks.fahis.caught">18</data></td><td><data value="0" data-metric="breaks.fahis.false-pass">0</data></td><td><data value="0" data-metric="breaks.fahis.false-alarm">0</data></td><td><data value="3" data-metric="breaks.fahis.fail-other">3</data></td><td><data value="0" data-metric="breaks.fahis.n/a-resource-bound">0</data></td><td><data value="12.60" data-metric="breaks.fahis.ttr_total_s_med">12.60</data></td><td><data value="3" data-metric="breaks.fahis.msg_crash">3</data></td><td><data value="7/7" data-metric="breaks.fahis.recovery passes">7/7</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="21" data-metric="breaks.appium.runs">21</data></td><td><data value="21" data-metric="breaks.appium.caught">21</data></td><td><data value="0" data-metric="breaks.appium.false-pass">0</data></td><td><data value="0" data-metric="breaks.appium.false-alarm">0</data></td><td><data value="0" data-metric="breaks.appium.fail-other">0</data></td><td><data value="0" data-metric="breaks.appium.n/a-resource-bound">0</data></td><td><data value="14.40" data-metric="breaks.appium.ttr_total_s_med">14.40</data></td><td><data value="0" data-metric="breaks.appium.msg_crash">0</data></td><td><data value="7/7" data-metric="breaks.appium.recovery passes">7/7</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="21" data-metric="breaks.maestro.runs">21</data></td><td><data value="21" data-metric="breaks.maestro.caught">21</data></td><td><data value="0" data-metric="breaks.maestro.false-pass">0</data></td><td><data value="0" data-metric="breaks.maestro.false-alarm">0</data></td><td><data value="0" data-metric="breaks.maestro.fail-other">0</data></td><td><data value="0" data-metric="breaks.maestro.n/a-resource-bound">0</data></td><td><data value="21.80" data-metric="breaks.maestro.ttr_total_s_med">21.80</data></td><td><data value="0" data-metric="breaks.maestro.msg_crash">0</data></td><td><data value="7/7" data-metric="breaks.maestro.recovery passes">7/7</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="group" aria-label="Result of each repetition, per seeded break and tool">
+<table>
+<caption>Result of each repetition, per seeded break and tool</caption>
+<thead><tr><th scope="col">Break</th><th scope="col">Espresso</th><th scope="col">Fahis</th><th scope="col">Appium</th><th scope="col">Maestro</th></tr></thead>
+<tbody>
+<tr><th scope="row">B1</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B2</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B3</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B4</th><td>cannot judge (strings from app resources), cannot judge (strings from app resources), cannot judge (strings from app resources)</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B5</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B6</th><td>caught, caught, caught</td><td>cannot judge (failed at an earlier step), cannot judge (failed at an earlier step), cannot judge (failed at an earlier step)</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+<tr><th scope="row">B7</th><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td><td>caught, caught, caught</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section><section class="panel" id="r-2026-12-06-jellyfin-androidtv-time">
+<h4 id="r-2026-12-06-jellyfin-androidtv-time-t">Time per test</h4>
+<p class="caption">Median total time per test in seconds over passing runs, on the <data value="9" data-metric="common.en.scenarios">9</data> scenarios where all four tools have a passing run (<data value="S07" data-metric="common.en.left_out">S07</data> is left out: Fahis has none), with the app in the language shown. Total covers the whole attempt, restoring the app&#39;s state included. A shorter bar is faster. Fahis is slower than Espresso and Appium and faster than Maestro. Every tool launches the app itself inside its own time. The tables also give the medians over all <data value="10" data-metric="methods">10</data> scenarios.</p>
+<div class="block">
+<h5>English</h5>
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Median total (s)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="7.8" data-metric="common.en.espresso.total_med">7.8</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.500"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="10.0" data-metric="common.en.fahis.total_med">10.0</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.641"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="9.5" data-metric="common.en.appium.total_med">9.5</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.609"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="15.6" data-metric="common.en.maestro.total_med">15.6</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Median tool time (s)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="7.5" data-metric="common.en.espresso.tool_med">7.5</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.497"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="9.6" data-metric="common.en.fahis.tool_med">9.6</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.636"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="9.1" data-metric="common.en.appium.tool_med">9.1</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.603"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="15.1" data-metric="common.en.maestro.tool_med">15.1</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Scenarios where all four tools pass">
+<table>
+<caption>Scenarios where all four tools pass</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="90" data-metric="common.en.espresso.n">90</data></td><td><data value="90" data-metric="common.en.espresso.pass">90</data></td><td><data value="7.8" data-metric="common.en.espresso.total_med">7.8</data></td><td><data value="7.5" data-metric="common.en.espresso.tool_med">7.5</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="90" data-metric="common.en.fahis.n">90</data></td><td><data value="85" data-metric="common.en.fahis.pass">85</data></td><td><data value="10.0" data-metric="common.en.fahis.total_med">10.0</data></td><td><data value="9.6" data-metric="common.en.fahis.tool_med">9.6</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="90" data-metric="common.en.appium.n">90</data></td><td><data value="84" data-metric="common.en.appium.pass">84</data></td><td><data value="9.5" data-metric="common.en.appium.total_med">9.5</data></td><td><data value="9.1" data-metric="common.en.appium.tool_med">9.1</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="90" data-metric="common.en.maestro.n">90</data></td><td><data value="90" data-metric="common.en.maestro.pass">90</data></td><td><data value="15.6" data-metric="common.en.maestro.total_med">15.6</data></td><td><data value="15.1" data-metric="common.en.maestro.tool_med">15.1</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="group" aria-label="All scenarios">
+<table>
+<caption>All scenarios</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="8.0" data-metric="clean.en.espresso.total_med">8.0</data></td><td><data value="7.6" data-metric="clean.en.espresso.tool_med">7.6</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="10.0" data-metric="clean.en.fahis.total_med">10.0</data></td><td><data value="9.6" data-metric="clean.en.fahis.tool_med">9.6</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="9.8" data-metric="clean.en.appium.total_med">9.8</data></td><td><data value="9.3" data-metric="clean.en.appium.tool_med">9.3</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="15.9" data-metric="clean.en.maestro.total_med">15.9</data></td><td><data value="15.6" data-metric="clean.en.maestro.tool_med">15.6</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div><div class="block">
+<h5>Arabic</h5>
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Median total (s)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="7.9" data-metric="common.ar.espresso.total_med">7.9</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.523"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="10.4" data-metric="common.ar.fahis.total_med">10.4</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.689"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="9.5" data-metric="common.ar.appium.total_med">9.5</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.629"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="15.1" data-metric="common.ar.maestro.total_med">15.1</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Median tool time (s)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="7.5" data-metric="common.ar.espresso.tool_med">7.5</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.510"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="9.9" data-metric="common.ar.fahis.tool_med">9.9</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.673"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="9.1" data-metric="common.ar.appium.tool_med">9.1</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.619"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="14.7" data-metric="common.ar.maestro.tool_med">14.7</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the tables</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Scenarios where all four tools pass">
+<table>
+<caption>Scenarios where all four tools pass</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="90" data-metric="common.ar.espresso.n">90</data></td><td><data value="90" data-metric="common.ar.espresso.pass">90</data></td><td><data value="7.9" data-metric="common.ar.espresso.total_med">7.9</data></td><td><data value="7.5" data-metric="common.ar.espresso.tool_med">7.5</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="90" data-metric="common.ar.fahis.n">90</data></td><td><data value="85" data-metric="common.ar.fahis.pass">85</data></td><td><data value="10.4" data-metric="common.ar.fahis.total_med">10.4</data></td><td><data value="9.9" data-metric="common.ar.fahis.tool_med">9.9</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="90" data-metric="common.ar.appium.n">90</data></td><td><data value="84" data-metric="common.ar.appium.pass">84</data></td><td><data value="9.5" data-metric="common.ar.appium.total_med">9.5</data></td><td><data value="9.1" data-metric="common.ar.appium.tool_med">9.1</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="90" data-metric="common.ar.maestro.n">90</data></td><td><data value="89" data-metric="common.ar.maestro.pass">89</data></td><td><data value="15.1" data-metric="common.ar.maestro.total_med">15.1</data></td><td><data value="14.7" data-metric="common.ar.maestro.tool_med">14.7</data></td></tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0" role="group" aria-label="All scenarios">
+<table>
+<caption>All scenarios</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="8.0" data-metric="clean.ar.espresso.total_med">8.0</data></td><td><data value="7.6" data-metric="clean.ar.espresso.tool_med">7.6</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="10.4" data-metric="clean.ar.fahis.total_med">10.4</data></td><td><data value="9.9" data-metric="clean.ar.fahis.tool_med">9.9</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="9.5" data-metric="clean.ar.appium.total_med">9.5</data></td><td><data value="9.0" data-metric="clean.ar.appium.tool_med">9.0</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="16.1" data-metric="clean.ar.maestro.total_med">16.1</data></td><td><data value="15.7" data-metric="clean.ar.maestro.tool_med">15.7</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section><section class="panel" id="r-2026-12-06-jellyfin-androidtv-resources">
+<h4 id="r-2026-12-06-jellyfin-androidtv-resources-t">Device and host resources</h4>
+<p class="caption">Device CPU time in seconds per attempt (median over passing attempts), with the app in the language shown. Fahis uses more device CPU than Espresso and Appium and less than Maestro. Host memory and host CPU are not comparable with Espresso: its host numbers cover only the adb shell, because its work runs on the device. Appium&#39;s bars are its Python client; the table adds client plus server.</p>
+<div class="block">
+<h5>English</h5>
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Device CPU (s, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="4.11" data-metric="clean.en.espresso.dev_cpu_s_med">4.11</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.512"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="7.44" data-metric="clean.en.fahis.dev_cpu_s_med">7.44</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.928"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="5.75" data-metric="clean.en.appium.dev_cpu_s_med">5.75</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.717"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="8.02" data-metric="clean.en.maestro.dev_cpu_s_med">8.02</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Host memory (MB, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="9.9" data-metric="clean.en.espresso.rss_mb_med">9.9</data> MB <span class="bar-na">not comparable</span></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.026"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="29.1" data-metric="clean.en.fahis.rss_mb_med">29.1</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.075"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="38.0" data-metric="clean.en.appium.rss_mb_med">38.0</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.098"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="386.6" data-metric="clean.en.maestro.rss_mb_med">386.6</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
+</figure><figure class="chart">
+<figcaption class="chart-title">Host CPU (s, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="0.00" data-metric="clean.en.espresso.host_cpu_s_med">0.00</data> s <span class="bar-na">not comparable</span></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="0.46" data-metric="clean.en.fahis.host_cpu_s_med">0.46</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.067"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="0.19" data-metric="clean.en.appium.host_cpu_s_med">0.19</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.028"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="6.85" data-metric="clean.en.maestro.host_cpu_s_med">6.85</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
+</figure></div>
+<details class="tables"><summary>Show the table</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
+<table>
+<caption>Device and host resources</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th><th scope="col">Client + server memory (MB, median)</th><th scope="col">Client + server CPU (s, median)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="9.9" data-metric="clean.en.espresso.rss_mb_med">9.9</data></td><td><data value="0.00" data-metric="clean.en.espresso.host_cpu_s_med">0.00</data></td><td><data value="0.00" data-metric="clean.en.espresso.adb_cpu_s_med">0.00</data></td><td><data value="4.11" data-metric="clean.en.espresso.dev_cpu_s_med">4.11</data></td><td><data value="-" data-metric="clean.en.espresso.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.en.espresso.client_server_cpu_s_med">-</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="29.1" data-metric="clean.en.fahis.rss_mb_med">29.1</data></td><td><data value="0.46" data-metric="clean.en.fahis.host_cpu_s_med">0.46</data></td><td><data value="0.03" data-metric="clean.en.fahis.adb_cpu_s_med">0.03</data></td><td><data value="7.44" data-metric="clean.en.fahis.dev_cpu_s_med">7.44</data></td><td><data value="-" data-metric="clean.en.fahis.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.en.fahis.client_server_cpu_s_med">-</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="38.0" data-metric="clean.en.appium.rss_mb_med">38.0</data></td><td><data value="0.19" data-metric="clean.en.appium.host_cpu_s_med">0.19</data></td><td><data value="0.05" data-metric="clean.en.appium.adb_cpu_s_med">0.05</data></td><td><data value="5.75" data-metric="clean.en.appium.dev_cpu_s_med">5.75</data></td><td><data value="165.0" data-metric="clean.en.appium.client_server_rss_mb_med">165.0</data></td><td><data value="0.31" data-metric="clean.en.appium.client_server_cpu_s_med">0.31</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="386.6" data-metric="clean.en.maestro.rss_mb_med">386.6</data></td><td><data value="6.85" data-metric="clean.en.maestro.host_cpu_s_med">6.85</data></td><td><data value="0.07" data-metric="clean.en.maestro.adb_cpu_s_med">0.07</data></td><td><data value="8.02" data-metric="clean.en.maestro.dev_cpu_s_med">8.02</data></td><td><data value="-" data-metric="clean.en.maestro.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.en.maestro.client_server_cpu_s_med">-</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div><div class="block">
+<h5>Arabic</h5>
+<div class="charts"><figure class="chart">
+<figcaption class="chart-title">Device CPU (s, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="4.17" data-metric="clean.ar.espresso.dev_cpu_s_med">4.17</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.514"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="7.61" data-metric="clean.ar.fahis.dev_cpu_s_med">7.61</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.938"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="5.70" data-metric="clean.ar.appium.dev_cpu_s_med">5.70</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.703"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="8.11" data-metric="clean.ar.maestro.dev_cpu_s_med">8.11</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul>
+</figure><figure class="chart">
+<figcaption class="chart-title">Host memory (MB, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="9.9" data-metric="clean.ar.espresso.rss_mb_med">9.9</data> MB <span class="bar-na">not comparable</span></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.025"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="29.0" data-metric="clean.ar.fahis.rss_mb_med">29.0</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.074"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="38.0" data-metric="clean.ar.appium.rss_mb_med">38.0</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.097"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="393.0" data-metric="clean.ar.maestro.rss_mb_med">393.0</data> MB</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
+</figure><figure class="chart">
+<figcaption class="chart-title">Host CPU (s, median)</figcaption>
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="0.00" data-metric="clean.ar.espresso.host_cpu_s_med">0.00</data> s <span class="bar-na">not comparable</span></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.000"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="0.46" data-metric="clean.ar.fahis.host_cpu_s_med">0.46</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.065"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="0.20" data-metric="clean.ar.appium.host_cpu_s_med">0.20</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.028"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="7.09" data-metric="clean.ar.maestro.host_cpu_s_med">7.09</data> s</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+</ul><p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p>
+</figure></div>
+<details class="tables"><summary>Show the table</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Device and host resources">
+<table>
+<caption>Device and host resources</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th><th scope="col">Client + server memory (MB, median)</th><th scope="col">Client + server CPU (s, median)</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="9.9" data-metric="clean.ar.espresso.rss_mb_med">9.9</data></td><td><data value="0.00" data-metric="clean.ar.espresso.host_cpu_s_med">0.00</data></td><td><data value="0.00" data-metric="clean.ar.espresso.adb_cpu_s_med">0.00</data></td><td><data value="4.17" data-metric="clean.ar.espresso.dev_cpu_s_med">4.17</data></td><td><data value="-" data-metric="clean.ar.espresso.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.ar.espresso.client_server_cpu_s_med">-</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="29.0" data-metric="clean.ar.fahis.rss_mb_med">29.0</data></td><td><data value="0.46" data-metric="clean.ar.fahis.host_cpu_s_med">0.46</data></td><td><data value="0.03" data-metric="clean.ar.fahis.adb_cpu_s_med">0.03</data></td><td><data value="7.61" data-metric="clean.ar.fahis.dev_cpu_s_med">7.61</data></td><td><data value="-" data-metric="clean.ar.fahis.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.ar.fahis.client_server_cpu_s_med">-</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="38.0" data-metric="clean.ar.appium.rss_mb_med">38.0</data></td><td><data value="0.20" data-metric="clean.ar.appium.host_cpu_s_med">0.20</data></td><td><data value="0.05" data-metric="clean.ar.appium.adb_cpu_s_med">0.05</data></td><td><data value="5.70" data-metric="clean.ar.appium.dev_cpu_s_med">5.70</data></td><td><data value="161.0" data-metric="clean.ar.appium.client_server_rss_mb_med">161.0</data></td><td><data value="0.32" data-metric="clean.ar.appium.client_server_cpu_s_med">0.32</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="393.0" data-metric="clean.ar.maestro.rss_mb_med">393.0</data></td><td><data value="7.09" data-metric="clean.ar.maestro.host_cpu_s_med">7.09</data></td><td><data value="0.06" data-metric="clean.ar.maestro.adb_cpu_s_med">0.06</data></td><td><data value="8.11" data-metric="clean.ar.maestro.dev_cpu_s_med">8.11</data></td><td><data value="-" data-metric="clean.ar.maestro.client_server_rss_mb_med">-</data></td><td><data value="-" data-metric="clean.ar.maestro.client_server_cpu_s_med">-</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section><section class="panel" id="r-2026-12-06-jellyfin-androidtv-authoring">
+<h4 id="r-2026-12-06-jellyfin-androidtv-authoring-t">Writing the tests</h4>
+<p class="caption">Wall minutes of an AI coding agent writing each suite, summed over its runs; one model wrote all four, and the minutes include each suite&#39;s own proof runs on the device. A shorter bar is better. Appium took longest, then Fahis. The Fahis suite is also the largest: <data value="1020" data-metric="authoring.fahis.lines">1020</data> lines, plus <data value="832" data-metric="authoring.fahis.lines_ar">832</data> in its Arabic files, because Fahis <data value="0.1.6" data-metric="round.tool.fahis.version">0.1.6</data> cannot put a variable in a DPAD key, so scenarios whose keys change direction in Arabic need a second file.</p>
+<div class="block">
+<div class="charts"><figure class="chart">
+<ul class="bars"><li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="31.6" data-metric="authoring.espresso.wall">31.6</data> min</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.174"></span></span></li>
+<li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="78.8" data-metric="authoring.fahis.wall">78.8</data> min</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.434"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="181.6" data-metric="authoring.appium.wall">181.6</data> min</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="52.7" data-metric="authoring.maestro.wall">52.7</data> min</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.290"></span></span></li>
+</ul>
+</figure></div>
+<details class="tables"><summary>Show the table</summary>
+<div class="scroll" tabindex="0" role="group" aria-label="Writing the tests">
+<table>
+<caption>Writing the tests</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Wall minutes</th><th scope="col">Suite lines</th><th scope="col">Lines in Arabic files</th></tr></thead>
+<tbody>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="1" data-metric="authoring.espresso.runs">1</data></td><td><data value="31.6" data-metric="authoring.espresso.wall">31.6</data></td><td><data value="390" data-metric="authoring.espresso.lines">390</data></td><td><data value="-" data-metric="authoring.espresso.lines_ar">-</data></td></tr>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="2" data-metric="authoring.fahis.runs">2</data></td><td><data value="78.8" data-metric="authoring.fahis.wall">78.8</data></td><td><data value="1020" data-metric="authoring.fahis.lines">1020</data></td><td><data value="832" data-metric="authoring.fahis.lines_ar">832</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="3" data-metric="authoring.appium.runs">3</data></td><td><data value="181.6" data-metric="authoring.appium.wall">181.6</data></td><td><data value="237" data-metric="authoring.appium.lines">237</data></td><td><data value="-" data-metric="authoring.appium.lines_ar">-</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="1" data-metric="authoring.maestro.runs">1</data></td><td><data value="52.7" data-metric="authoring.maestro.wall">52.7</data></td><td><data value="640" data-metric="authoring.maestro.lines">640</data></td><td><data value="-" data-metric="authoring.maestro.lines_ar">-</data></td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</div>
+</section>
+</article>
 </section>
 <section id="method" aria-labelledby="method-title">
 <h2 id="method-title">Method</h2>

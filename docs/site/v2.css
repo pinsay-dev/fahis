@@ -129,7 +129,8 @@ td[data-value=unknown]{color:var(--muted)}
 .points a{display:inline-block;margin-block-start:.375rem;font-size:.875rem}
 .round{margin-block-start:2.5rem;padding-block-start:2rem;border-block-start:1px solid var(--line)}
 .round h3{font-size:1.375rem}
-.versions,.round-note,.round-report{margin-block-start:.625rem;color:var(--muted);font-size:.9375rem}
+.versions,.round-note,.round-limits,.round-report{margin-block-start:.625rem;color:var(--muted);font-size:.9375rem}
+.round-limits ul{margin-block-start:.375rem;padding-inline-start:1.25rem}
 .version{white-space:nowrap}
 .panel{margin-block-start:2.25rem}
 .panel h4{font-size:1.125rem;margin:0}

@@ -427,7 +427,7 @@ var (
 	}
 	tabIcons = map[string]string{
 		"reliability": "check", "arabic": "arabic", "breaks": "bug", "time": "time",
-		"resources": "cpu", "authoring": "pen", "errors": "alert",
+		"resources": "cpu", "authoring": "pen", "errors": "alert", "focus": "devices",
 	}
 )
 
@@ -444,6 +444,17 @@ func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[strin
 		rv.ReportURL = reportBase + r.ID + "/" + r.Report
 		if v, ok := copy["round."+r.ID+".note"]; ok && strings.TrimSpace(v) != "" {
 			rv.NoteKey = "round." + r.ID + ".note"
+		}
+		rv.TitleKey = "res.round"
+		if v, ok := copy["round."+r.ID+".title"]; ok && strings.TrimSpace(v) != "" {
+			rv.TitleKey = "round." + r.ID + ".title"
+		}
+		for i := 1; ; i++ {
+			k := "round." + r.ID + ".limit." + strconv.Itoa(i)
+			if v, ok := copy[k]; !ok || strings.TrimSpace(v) == "" {
+				break
+			}
+			rv.LimitKeys = append(rv.LimitKeys, k)
 		}
 		for i := range rv.Panels {
 			k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
@@ -500,6 +511,8 @@ type roundView struct {
 	Body      template.HTML
 	NoteKey   string
 	ReportURL string
+	TitleKey  string   // copy key of the round's heading
+	LimitKeys []string // copy keys of "what this round does not show", in order
 }
 
 type panelView struct {
@@ -560,48 +573,11 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 			rv.Versions = append(rv.Versions, t)
 		}
 	}
-	need := func(ids ...string) error {
-		for _, id := range ids {
-			if !m.has(id) {
-				return fmt.Errorf("benchsite: round %s: metric %s is missing", r.ID, id)
-			}
-		}
-		return nil
+	if r.Kind == "tv" {
+		return buildTVRound(r, m, rv)
 	}
-	chart := func(series, label, better, unit, note string, ids func(tool string) (id, of string), tools ...RoundTool) (chartView, error) {
-		cv := chartView{Series: series, LabelKey: label, Better: better, NoteKey: note}
-		var peers []string
-		for _, t := range tools {
-			id, _ := ids(t.ID)
-			peers = append(peers, id)
-		}
-		for _, t := range tools {
-			id, of := ids(t.ID)
-			if err := need(id); err != nil {
-				return cv, err
-			}
-			cv.Bars = append(cv.Bars, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
-		}
-		return cv, nil
-	}
-	perToolTable := func(captionKey string, cols []string, idf func(tool, col string) string) (tableView, error) {
-		tbl := tableView{CaptionKey: captionKey, Head: []cell{keyCell("tbl.tool")}}
-		for _, col := range cols {
-			tbl.Head = append(tbl.Head, keyCell("tbl."+strings.ReplaceAll(col, " ", "_")))
-		}
-		for _, t := range r.Tools {
-			row := rowView{Tool: t.ID, Cells: []cell{textCell(t.Name)}}
-			for _, col := range cols {
-				cid := idf(t.ID, col)
-				if err := need(cid); err != nil {
-					return tbl, err
-				}
-				row.Cells = append(row.Cells, metricCell(cid))
-			}
-			tbl.Rows = append(tbl.Rows, row)
-		}
-		return tbl, nil
-	}
+	bld := builder{r: r, m: m}
+	need, chart, perToolTable := bld.need, bld.chart, bld.perToolTable
 	clean := func(loc string) func(tool, col string) string {
 		return func(tool, col string) string { return "clean." + loc + "." + tool + "." + col }
 	}
@@ -612,13 +588,6 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 				return id, ""
 			}
 			return id, "clean." + loc + "." + tool + "." + ofCol
-		}
-	}
-	markNA := func(cv *chartView, toolID string) {
-		for i := range cv.Bars {
-			if cv.Bars[i].Tool == toolID {
-				cv.Bars[i].NA = true
-			}
 		}
 	}
 
@@ -839,9 +808,68 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 	return rv, nil
 }
 
+// builder holds what the panel builders of one round share.
+type builder struct {
+	r Round
+	m *Metrics
+}
+
+func (b builder) need(ids ...string) error {
+	for _, id := range ids {
+		if !b.m.has(id) {
+			return fmt.Errorf("benchsite: round %s: metric %s is missing", b.r.ID, id)
+		}
+	}
+	return nil
+}
+
+func (b builder) chart(series, label, better, unit, note string, ids func(tool string) (id, of string), tools ...RoundTool) (chartView, error) {
+	cv := chartView{Series: series, LabelKey: label, Better: better, NoteKey: note}
+	var peers []string
+	for _, t := range tools {
+		id, _ := ids(t.ID)
+		peers = append(peers, id)
+	}
+	for _, t := range tools {
+		id, of := ids(t.ID)
+		if err := b.need(id); err != nil {
+			return cv, err
+		}
+		cv.Bars = append(cv.Bars, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
+	}
+	return cv, nil
+}
+
+func (b builder) perToolTable(captionKey string, cols []string, idf func(tool, col string) string) (tableView, error) {
+	tbl := tableView{CaptionKey: captionKey, Head: []cell{keyCell("tbl.tool")}}
+	for _, col := range cols {
+		tbl.Head = append(tbl.Head, keyCell("tbl."+strings.ReplaceAll(col, " ", "_")))
+	}
+	for _, t := range b.r.Tools {
+		row := rowView{Tool: t.ID, Cells: []cell{textCell(t.Name)}}
+		for _, col := range cols {
+			cid := idf(t.ID, col)
+			if err := b.need(cid); err != nil {
+				return tbl, err
+			}
+			row.Cells = append(row.Cells, metricCell(cid))
+		}
+		tbl.Rows = append(tbl.Rows, row)
+	}
+	return tbl, nil
+}
+
+func markNA(cv *chartView, toolID string) {
+	for i := range cv.Bars {
+		if cv.Bars[i].Tool == toolID {
+			cv.Bars[i].NA = true
+		}
+	}
+}
+
 // orderPanels puts the panels in the page's order.
 func orderPanels(ps []panelView) []panelView {
-	order := []string{"reliability", "arabic", "breaks", "time", "resources", "authoring", "errors"}
+	order := []string{"reliability", "focus", "arabic", "breaks", "time", "resources", "authoring", "errors"}
 	slices.SortStableFunc(ps, func(a, b panelView) int { return slices.Index(order, a.ID) - slices.Index(order, b.ID) })
 	return ps
 }

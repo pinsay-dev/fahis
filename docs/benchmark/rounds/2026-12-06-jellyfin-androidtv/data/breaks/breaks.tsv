@@ -1,0 +1,113 @@
+break	tool	locale	scenario	rep	result	expected	verdict	fail_check	time_to_report_s	msg_step	msg_expected	msg_actual	msg_screenshot	msg_crash	crashed_or_hung	fail_msg
+B1	fahis	en	S01	1	FAIL	FAIL	caught	S01.1	4.8	1	1	1	1	0	0	s01-1: ASSERTION_FAILED assertion not satisfied: not_found
+B1	fahis	en	S01	2	FAIL	FAIL	caught	S01.1	4.6	1	1	1	1	0	0	s01-1: ASSERTION_FAILED assertion not satisfied: not_found
+B1	fahis	en	S01	3	FAIL	FAIL	caught	S01.1	4.6	1	1	1	1	0	0	s01-1: ASSERTION_FAILED assertion not satisfied: not_found
+recover	fahis	en	S01	1	PASS	PASS	ok-pass	-	11.6	0	0	0	0	0	0	-: -
+B1	appium	en	S01	1	FAIL	FAIL	caught	S01.1	5.0	1	0	1	0	0	0	test_s01: AssertionError: S01.1 My media row header
+B1	appium	en	S01	2	FAIL	FAIL	caught	S01.1	5.0	1	0	1	0	0	0	test_s01: AssertionError: S01.1 My media row header
+B1	appium	en	S01	3	FAIL	FAIL	caught	S01.1	5.0	1	0	1	0	0	0	test_s01: AssertionError: S01.1 My media row header
+recover	appium	en	S01	1	PASS	PASS	ok-pass	-	12.2	0	0	0	0	0	0	-: -
+B1	maestro	en	S01	1	FAIL	FAIL	caught	S01.1	24.2	1	1	0	1	0	0	S01.1 My media header: S01.1 My media header... FAILED
+B1	maestro	en	S01	2	FAIL	FAIL	caught	S01.1	24.0	1	1	0	1	0	0	S01.1 My media header: S01.1 My media header... FAILED
+B1	maestro	en	S01	3	FAIL	FAIL	caught	S01.1	23.9	1	1	0	1	0	0	S01.1 My media header: S01.1 My media header... FAILED
+recover	maestro	en	S01	1	PASS	PASS	ok-pass	-	16.8	0	0	0	0	0	0	-: -
+B1	espresso	en	S01	1	FAIL	FAIL	caught	S01.1	2.4	1	1	1	0	0	0	s01: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B1	espresso	en	S01	2	FAIL	FAIL	caught	S01.1	7.0	1	1	1	0	0	0	s01: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+B1	espresso	en	S01	3	FAIL	FAIL	caught	S01.1	6.8	1	1	1	0	0	0	s01: androidx.test.espresso.base.AssertionErrorHandler$AssertionFailedWithCauseError: '(view has effective visibility <VISIBLE> and view.getGlobalVisibleRect() to return non-empty rectangle)' doesn't match the selected view.
+recover	espresso	en	S01	1	PASS	PASS	ok-pass	-	14.1	0	0	0	0	0	0	-: -
+B2	appium	en	S04	1	FAIL	FAIL	caught	S04.4	16.7	1	0	0	0	0	0	test_s04: selenium.common.exceptions.TimeoutException: Message:
+B2	appium	en	S04	2	FAIL	FAIL	caught	S04.4	16.8	1	0	0	0	0	0	test_s04: selenium.common.exceptions.TimeoutException: Message:
+B2	appium	en	S04	3	FAIL	FAIL	caught	S04.4	16.0	1	0	0	0	0	0	test_s04: selenium.common.exceptions.TimeoutException: Message:
+recover	appium	en	S01	2	PASS	PASS	ok-pass	-	12.6	0	0	0	0	0	0	-: -
+B2	maestro	en	S04	1	FAIL	FAIL	caught	S04.4	21.4	1	1	0	1	0	0	S04.4 focus Bench Movie 37: S04.4 focus Bench Movie 37... FAILED
+B2	maestro	en	S04	2	FAIL	FAIL	caught	S04.4	21.3	1	1	0	1	0	0	S04.4 focus Bench Movie 37: S04.4 focus Bench Movie 37... FAILED
+B2	maestro	en	S04	3	FAIL	FAIL	caught	S04.4	20.4	1	1	0	1	0	0	S04.4 focus Bench Movie 37: S04.4 focus Bench Movie 37... FAILED
+recover	maestro	en	S01	2	PASS	PASS	ok-pass	-	16.7	0	0	0	0	0	0	-: -
+B2	espresso	en	S04	1	FAIL	FAIL	caught	S04.4	13.5	1	1	1	0	0	0	s04: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus
+B2	espresso	en	S04	2	FAIL	FAIL	caught	S04.4	8.4	1	1	1	0	0	0	s04: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus
+B2	espresso	en	S04	3	FAIL	FAIL	caught	S04.4	12.8	1	1	1	0	0	0	s04: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 37' (ignoreCase: false) has no focus
+recover	espresso	en	S01	2	PASS	PASS	ok-pass	-	14.4	0	0	0	0	0	0	-: -
+B2	fahis	en	S04	1	FAIL	FAIL	caught	S04.4	17.0	1	1	1	1	0	0	s04-4: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+B2	fahis	en	S04	2	FAIL	FAIL	caught	S04.4	16.9	1	1	1	1	0	0	s04-4: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+B2	fahis	en	S04	3	FAIL	FAIL	caught	S04.4	17.1	1	1	1	1	0	0	s04-4: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+recover	fahis	en	S01	2	PASS	PASS	ok-pass	-	11.9	0	0	0	0	0	0	-: -
+B3	maestro	en	S02	1	FAIL	FAIL	caught	S02.2	16.3	1	1	0	1	0	0	S02.2 focus Bench Movie 39: S02.2 focus Bench Movie 39... FAILED
+B3	maestro	en	S02	2	FAIL	FAIL	caught	S02.2	16.2	1	1	0	1	0	0	S02.2 focus Bench Movie 39: S02.2 focus Bench Movie 39... FAILED
+B3	maestro	en	S02	3	FAIL	FAIL	caught	S02.2	16.4	1	1	0	1	0	0	S02.2 focus Bench Movie 39: S02.2 focus Bench Movie 39... FAILED
+recover	maestro	en	S01	3	PASS	PASS	ok-pass	-	15.9	0	0	0	0	0	0	-: -
+B3	espresso	en	S02	1	FAIL	FAIL	caught	S02.2	12.5	1	1	1	0	0	0	s02: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus
+B3	espresso	en	S02	2	FAIL	FAIL	caught	S02.2	12.2	1	1	1	0	0	0	s02: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus
+B3	espresso	en	S02	3	FAIL	FAIL	caught	S02.2	7.2	1	1	1	0	0	0	s02: java.lang.IllegalStateException: the ComposeView hosting Text + InputText + EditableText contains 'Bench Movie 39' (ignoreCase: false) has no focus
+recover	espresso	en	S01	3	PASS	PASS	ok-pass	-	9.3	0	0	0	0	0	0	-: -
+B3	fahis	en	S02	1	FAIL	FAIL	caught	S02.2	11.7	1	1	1	1	0	0	s02-2: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+B3	fahis	en	S02	2	FAIL	FAIL	caught	S02.2	11.6	1	1	1	1	0	0	s02-2: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+B3	fahis	en	S02	3	FAIL	FAIL	caught	S02.2	12.0	1	1	1	1	0	0	s02-2: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: mismatch
+recover	fahis	en	S01	3	PASS	PASS	ok-pass	-	11.9	0	0	0	0	0	0	-: -
+B3	appium	en	S02	1	FAIL	FAIL	caught	S02.2	10.8	1	0	0	0	0	0	test_s02: selenium.common.exceptions.TimeoutException: Message:
+B3	appium	en	S02	2	FAIL	FAIL	caught	S02.2	10.7	1	0	0	0	0	0	test_s02: selenium.common.exceptions.TimeoutException: Message:
+B3	appium	en	S02	3	FAIL	FAIL	caught	S02.2	10.6	1	0	0	0	0	0	test_s02: selenium.common.exceptions.TimeoutException: Message:
+recover	appium	en	S01	3	PASS	PASS	ok-pass	-	12.0	0	0	0	0	0	0	-: -
+B4	espresso	en	S03	1	PASS	resource-bound	n/a-resource-bound	-	7.8	0	0	0	0	0	0	-: -
+B4	espresso	en	S03	2	PASS	resource-bound	n/a-resource-bound	-	7.7	0	0	0	0	0	0	-: -
+B4	espresso	en	S03	3	PASS	resource-bound	n/a-resource-bound	-	7.3	0	0	0	0	0	0	-: -
+recover	espresso	en	S01	4	PASS	PASS	ok-pass	-	14.5	0	0	0	0	0	0	-: -
+B4	fahis	en	S03	1	FAIL	FAIL	caught	S03.5	16.1	1	1	1	1	0	0	s03-5: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S
+B4	fahis	en	S03	2	FAIL	FAIL	caught	S03.5	15.9	1	1	1	1	0	0	s03-5: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S
+B4	fahis	en	S03	3	FAIL	FAIL	caught	S03.5	16.1	1	1	1	1	0	0	s03-5: WAIT_TIMEOUT within_bounds not satisfied within 5s; last: not_found nearest: match ar: expected "Play" → "Play" match ar: observed "Plsy" → "Plsy" first difference at character 3: expected U+0061 LATIN SMALL LETTER A, observed U+0073 LATIN SMALL LETTER S
+recover	fahis	en	S01	4	PASS	PASS	ok-pass	-	12.0	0	0	0	0	0	0	-: -
+B4	appium	en	S03	1	FAIL	FAIL	caught	S03.5	14.5	1	1	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message: 
+B4	appium	en	S03	2	FAIL	FAIL	caught	S03.5	14.4	1	1	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message: 
+B4	appium	en	S03	3	FAIL	FAIL	caught	S03.5	14.4	1	1	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message: 
+recover	appium	en	S01	4	PASS	PASS	ok-pass	-	12.1	0	0	0	0	0	0	-: -
+B4	maestro	en	S03	1	FAIL	FAIL	caught	S03.5	18.8	1	1	0	1	0	0	S03.5 focus Play: S03.5 focus Play... FAILED
+B4	maestro	en	S03	2	FAIL	FAIL	caught	S03.5	18.9	1	1	0	1	0	0	S03.5 focus Play: S03.5 focus Play... FAILED
+B4	maestro	en	S03	3	FAIL	FAIL	caught	S03.5	19.5	1	1	0	1	0	0	S03.5 focus Play: S03.5 focus Play... FAILED
+recover	maestro	en	S01	4	PASS	PASS	ok-pass	-	16.5	0	0	0	0	0	0	-: -
+B5	fahis	en	S05	1	FAIL	FAIL	caught	S05.2	7.5	1	1	1	1	0	0	s05-2: ASSERTION_FAILED assertion not satisfied: not_found
+B5	fahis	en	S05	2	FAIL	FAIL	caught	S05.2	7.4	1	1	1	1	0	0	s05-2: ASSERTION_FAILED assertion not satisfied: not_found
+B5	fahis	en	S05	3	FAIL	FAIL	caught	S05.2	7.4	1	1	1	1	0	0	s05-2: ASSERTION_FAILED assertion not satisfied: not_found
+recover	fahis	en	S01	5	PASS	PASS	ok-pass	-	11.8	0	0	0	0	0	0	-: -
+B5	appium	en	S05	1	FAIL	FAIL	caught	S05.2	6.3	1	0	0	0	0	0	test_s05: IndexError: list index out of range
+B5	appium	en	S05	2	FAIL	FAIL	caught	S05.2	6.2	1	0	0	0	0	0	test_s05: IndexError: list index out of range
+B5	appium	en	S05	3	FAIL	FAIL	caught	S05.2	6.2	1	0	0	0	0	0	test_s05: IndexError: list index out of range
+recover	appium	en	S01	5	PASS	PASS	ok-pass	-	12.0	0	0	0	0	0	0	-: -
+B5	maestro	en	S05	1	FAIL	FAIL	caught	S05.2	27.9	1	1	0	1	0	0	S05.2 status text: S05.2 status text... FAILED
+B5	maestro	en	S05	2	FAIL	FAIL	caught	S05.2	27.5	1	1	0	1	0	0	S05.2 status text: S05.2 status text... FAILED
+B5	maestro	en	S05	3	FAIL	FAIL	caught	S05.2	27.7	1	1	0	1	0	0	S05.2 status text: S05.2 status text... FAILED
+recover	maestro	en	S01	5	PASS	PASS	ok-pass	-	15.7	0	0	0	0	0	0	-: -
+B5	espresso	en	S05	1	FAIL	FAIL	caught	S05.2	15.4	1	1	0	0	0	0	s05: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>
+B5	espresso	en	S05	2	FAIL	FAIL	caught	S05.2	15.1	1	1	0	0	0	0	s05: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>
+B5	espresso	en	S05	3	FAIL	FAIL	caught	S05.2	14.8	1	1	0	0	0	0	s05: androidx.test.espresso.NoMatchingViewException: No views in hierarchy found matching: view.getId() is <2131428003/org.jellyfin.androidtv.debug:id/statusText>
+recover	espresso	en	S01	5	PASS	PASS	ok-pass	-	14.0	0	0	0	0	0	0	-: -
+B6	appium	en	S06	1	FAIL	FAIL	caught	S06.3	15.7	1	0	0	0	0	0	test_s06: selenium.common.exceptions.TimeoutException: Message:
+B6	appium	en	S06	2	FAIL	FAIL	caught	S06.3	15.1	1	0	0	0	0	0	test_s06: selenium.common.exceptions.TimeoutException: Message:
+B6	appium	en	S06	3	FAIL	FAIL	caught	S06.3	15.1	1	0	0	0	0	0	test_s06: selenium.common.exceptions.TimeoutException: Message:
+recover	appium	en	S01	6	PASS	PASS	ok-pass	-	12.2	0	0	0	0	0	0	-: -
+B6	maestro	en	S06	1	FAIL	FAIL	caught	S06.3	22.8	1	1	0	1	0	0	S-wait results: S-wait results... FAILED
+B6	maestro	en	S06	2	FAIL	FAIL	caught	S06.3	21.5	1	1	0	1	0	0	S-wait results: S-wait results... FAILED
+B6	maestro	en	S06	3	FAIL	FAIL	caught	S06.3	21.8	1	1	0	1	0	0	S-wait results: S-wait results... FAILED
+recover	maestro	en	S01	6	PASS	PASS	ok-pass	-	15.6	0	0	0	0	0	0	-: -
+B6	espresso	en	S06	1	FAIL	FAIL	caught	S06.3	16.7	1	1	1	0	0	0	s06: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms
+B6	espresso	en	S06	2	FAIL	FAIL	caught	S06.3	16.4	1	1	1	0	0	0	s06: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms
+B6	espresso	en	S06	3	FAIL	FAIL	caught	S06.3	16.7	1	1	1	0	0	0	s06: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 9000 ms
+recover	espresso	en	S01	6	PASS	PASS	ok-pass	-	14.0	0	0	0	0	0	0	-: -
+B6	fahis	en	S06	1	FAIL	FAIL	fail-other	S06.2	10.9	1	1	1	1	0	0	a3: INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback
+B6	fahis	en	S06	2	FAIL	FAIL	fail-other	S06.2	11.1	1	1	1	1	0	0	a3: INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback
+B6	fahis	en	S06	3	FAIL	FAIL	fail-other	S06.2	11.0	1	1	1	1	0	0	a3: INPUT_VERIFICATION_UNAVAILABLE entered text did not match after IME fallback
+recover	fahis	en	S01	6	PASS	PASS	ok-pass	-	12.0	0	0	0	0	0	0	-: -
+B7	maestro	en	S03	1	FAIL	FAIL	caught	S03.2	22.7	1	1	0	1	0	0	S-wait ENTER to details: S-wait ENTER to details... FAILED
+B7	maestro	en	S03	2	FAIL	FAIL	caught	S03.2	22.6	1	1	0	1	0	0	S-wait ENTER to details: S-wait ENTER to details... FAILED
+B7	maestro	en	S03	3	FAIL	FAIL	caught	S03.2	22.6	1	1	0	1	0	0	S-wait ENTER to details: S-wait ENTER to details... FAILED
+recover	maestro	en	S01	7	PASS	PASS	ok-pass	-	16.3	0	0	0	0	0	0	-: -
+B7	espresso	en	S03	1	FAIL	FAIL	caught	S03.2	2.6	1	0	1	0	1	0	s03: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+B7	espresso	en	S03	2	FAIL	FAIL	caught	S03.2	7.5	1	0	1	0	1	0	s03: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+B7	espresso	en	S03	3	FAIL	FAIL	caught	S03.2	7.5	1	0	1	0	1	0	s03: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException
+recover	espresso	en	S01	7	PASS	PASS	ok-pass	-	9.0	0	0	0	0	0	0	-: -
+B7	fahis	en	S03	1	FAIL	FAIL	caught	S03.2	13.2	1	1	1	1	1	0	w3: PRECONDITION_FAILED the app under test crashed (process 20538 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected
+B7	fahis	en	S03	2	FAIL	FAIL	caught	S03.2	13.2	1	1	1	1	1	0	w3: PRECONDITION_FAILED the app under test crashed (process 21198 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected
+B7	fahis	en	S03	3	FAIL	FAIL	caught	S03.2	13.3	1	1	1	1	1	0	w3: PRECONDITION_FAILED the app under test crashed (process 21831 ended; java.lang.RuntimeException). Set defaults.foregroundGuardMs: 0 if that is expected
+recover	fahis	en	S01	7	PASS	PASS	ok-pass	-	11.9	0	0	0	0	0	0	-: -
+B7	appium	en	S03	1	FAIL	FAIL	caught	S03.2	18.0	1	0	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message:
+B7	appium	en	S03	2	FAIL	FAIL	caught	S03.2	17.8	1	0	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message:
+B7	appium	en	S03	3	FAIL	FAIL	caught	S03.2	17.8	1	0	0	0	0	0	test_s03: selenium.common.exceptions.TimeoutException: Message:
+recover	appium	en	S01	7	PASS	PASS	ok-pass	-	12.0	0	0	0	0	0	0	-: -
