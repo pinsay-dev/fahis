@@ -15,9 +15,10 @@
 {{define "round"}}
 {{$round := .ID}}
 <article class="round" id="round-{{.ID}}" data-vs-ratio="{{tx "chart.cmp.ratio"}}" data-vs-more="{{tx "chart.cmp.more"}}" data-vs-part="{{tx "chart.cmp.part"}}" data-vs-less="{{tx "chart.cmp.less"}}" data-vs-same="{{tx "chart.cmp.same"}}" data-na="{{tx "chart.na"}}">
-<h3>{{t "res.round"}}</h3>
+<h3>{{t .TitleKey}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
+{{if .LimitKeys}}<section class="round-limits"><h4>{{t "res.round_limits"}}</h4><ul>{{range .LimitKeys}}<li>{{t .}}</li>{{end}}</ul></section>{{end}}
 <p class="round-report"><a href="{{.ReportURL}}" rel="noopener">{{t "res.report"}}</a></p>
 <div class="runs" role="group" aria-label="{{tx "res.runs"}}">
 <span class="runs-label">{{t "res.runs"}}</span>
@@ -69,6 +70,7 @@
 <meta name="color-scheme" content="light dark">
 <title>{{tx "page.title"}}</title>
 <meta name="description" content="{{tx "page.description"}}">
+<meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="{{.Base}}brand/fahis-app-icon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="{{.Base}}brand/fahis-app-icon-16.png">
 <link rel="apple-touch-icon" href="{{.Base}}brand/fahis-app-icon-180.png">
@@ -78,9 +80,9 @@
 <meta property="og:image" content="{{.SiteURL}}brand/social-preview-1280x640.png">
 <meta property="og:url" content="{{.Canonical}}">
 <link rel="canonical" href="{{.Canonical}}">
-<link rel="alternate" hreflang="en" href="{{.SiteURL}}">
-<link rel="alternate" hreflang="ar" href="{{.SiteURL}}ar/">
-<link rel="alternate" hreflang="x-default" href="{{.SiteURL}}">
+<link rel="alternate" hreflang="en" href="{{.AltEN}}">
+<link rel="alternate" hreflang="ar" href="{{.AltAR}}">
+<link rel="alternate" hreflang="x-default" href="{{.AltEN}}">
 <link rel="stylesheet" href="{{.Base}}site/site.css">
 <script src="{{.Base}}site/site.js" defer></script>
 </head>

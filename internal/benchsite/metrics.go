@@ -30,10 +30,12 @@ func LoadMetrics(r Round) (*Metrics, error) {
 	}
 	switch r.Kind {
 	case "":
+	case "tv":
+		return loadTVMetrics(r)
 	case "authoring":
 		return loadAuthoringMetrics(r)
 	default:
-		return nil, fmt.Errorf("benchsite: round %s: kind %q is not \"\" or \"authoring\"", r.ID, r.Kind)
+		return nil, fmt.Errorf("benchsite: round %s: kind %q is not \"\", \"tv\" or \"authoring\"", r.ID, r.Kind)
 	}
 	m := &Metrics{values: map[string]string{}}
 	data := filepath.Join(r.Dir, "data")

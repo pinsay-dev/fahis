@@ -1,0 +1,81 @@
+check_id	tool	how	loc_lines	detail
+S01.3	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_LIB_MOVIES inside {role button, state focused, within id/row_content name lbl_my_media}
+S01.3	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_LIB_MOVIES)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S01.3	appium	workaround:focused-attribute	1	XPath GridView[row_content,content-desc=lbl_my_media]//ComposeView[.//TextView text=F_LIB_MOVIES], get_attribute('focused')=='true' polled 5 s; helpers is_focused (2 lines), card (3 lines)
+S01.3	maestro	native	10	focused:true + containsDescendants text F_LIB_MOVIES + childOf id/row_content text lbl_my_media
+S02.1	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_40 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.1	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_40)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.1	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_40
+S02.1	maestro	native	10	focused:true + containsDescendants text F_MOVIE_40 + childOf id/row_content text lbl_latest_in (Movies)
+S02.2	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_39 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.2	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_39)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.2	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_39
+S02.2	maestro	native	10	focused:true + containsDescendants text F_MOVIE_39 + childOf id/row_content text lbl_latest_in (Movies)
+S02.3	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_38 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.3	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_38)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.3	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_38
+S02.3	maestro	native	10	focused:true + containsDescendants text F_MOVIE_38 + childOf id/row_content text lbl_latest_in (Movies)
+S02.4	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_37 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.4	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_37)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.4	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_37
+S02.4	maestro	native	10	focused:true + containsDescendants text F_MOVIE_37 + childOf id/row_content text lbl_latest_in (Movies)
+S02.5	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_38 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.5	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_38)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.5	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_38
+S02.5	maestro	native	10	focused:true + containsDescendants text F_MOVIE_38 + childOf id/row_content text lbl_latest_in (Movies)
+S02.6	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_SHOW inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_SHOWS}
+S02.6	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_SHOW)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.6	appium	workaround:focused-attribute	1	as S01.3 with the Shows row (content-desc lbl_latest_in+F_LIB_SHOWS) and title F_SHOW
+S02.6	maestro	native	10	focused:true + containsDescendants text F_SHOW + childOf id/row_content text lbl_latest_in (Shows)
+S02.7	fahis	workaround:within_bounds-focused-card	15	within_bounds: text F_MOVIE_38 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S02.7	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_38)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S02.7	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_38
+S02.7	maestro	native	10	focused:true + containsDescendants text F_MOVIE_38 + childOf id/row_content text lbl_latest_in (Movies)
+S03.1	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_37 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S03.1	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_37)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S03.1	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_37
+S03.1	maestro	native	10	focused:true + containsDescendants text F_MOVIE_37 + childOf id/row_content text lbl_latest_in (Movies)
+S03.5	fahis	workaround:within_bounds-focused-card	15	within_bounds: id/label text lbl_play inside {role button, state focused, within id/fdButtonRow}
+S03.5	espresso	native	7	hasFocus() on allOf(isDescendantOfA(id/fdButtonRow), hasDescendant(withText(lbl_play)), isFocusable()), retried 5 s
+S03.5	appium	workaround:focused-attribute	2	XPath id/fdButtonRow//FrameLayout[@focusable and .//id/label text=lbl_play], focused attr polled 5 s; helper is_focused (2 lines)
+S03.5	maestro	native	10	focused:true + childOf id/fdButtonRow + containsDescendants id/label text lbl_play
+S04.4	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_37 inside {role button, state focused, within id/row_content name lbl_latest_in+F_LIB_MOVIES}
+S04.4	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_37)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S04.4	appium	workaround:focused-attribute	1	as S01.3 with the Movies row (content-desc lbl_latest_in+F_LIB_MOVIES) and title F_MOVIE_37
+S04.4	maestro	native	10	focused:true + containsDescendants text F_MOVIE_37 + childOf id/row_content text lbl_latest_in (Movies)
+S05.4	fahis	native	11	focused: {role button, state focused, within id/horizontal_grid}; title read by S05.5; built-in: selector state focused:true, fahis/S05.fahis.yaml:64-68
+S05.4	espresso	native	4	hasFocus() on allOf(isDescendantOfA(id/horizontal_grid), isFocused()) and id/title = F_MOVIE_37, retried 5 s; built-in: isFocused() matcher, app/src/androidTest/kotlin/org/jellyfin/androidtv/bench/BenchScenarios.kt:175
+S05.4	appium	native	3	XPath id/horizontal_grid//ComposeView[@focused='true'] (cards have no text, so focused is in the locator) and id/title text = F_MOVIE_37, polled 5 s; built-in: XPath @focused="true", bench/appium/test_scenarios.py:197-199
+S05.4	maestro	native	10	id/title text F_MOVIE_37 above {focused:true, childOf id/horizontal_grid}; built-in: focused: true, bench/maestro/S05.yaml:51
+S06.1	fahis	native	7	focused: {role input}
+S06.1	espresso	native	1	compose.awaitFocused(hasSetTextAction()) = assertIsFocused on the text-field node; helper awaitFocused (7 lines)
+S06.1	appium	workaround:focused-attribute	1	find_element(CLASS_NAME android.widget.EditText).get_attribute('focused')=='true' polled 5 s
+S06.1	maestro	cannot	5	focused:true with no element identity: the Search EditText has no id, text or content-desc and Maestro has no class selector; any focused node matches
+S06.4	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_MOVIE_01 inside {role button, state focused, within id/row_content name S_lbl_movies}
+S06.4	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_MOVIE_01)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S06.4	appium	workaround:focused-attribute	1	XPath LinearLayout[dock .//row_header text=lbl_movies]/following-sibling::*//GridView[row_content]//ComposeView[.//TextView text=F_MOVIE_01], focused attr polled 5 s; helpers is_focused (2), results_card (4)
+S06.4	maestro	native	10	focused:true + containsDescendants text F_MOVIE_01 + childOf id/row_content text lbl_movies
+S09.6	fahis	workaround:within_bounds-focused-card	16	within_bounds: text F_LIB_MOVIES inside {role button, state focused, within id/row_content name lbl_my_media}
+S09.6	espresso	workaround:host-composeview-focus	1	compose.awaitCardFocused(hasText(F_LIB_MOVIES)): host ComposeView (SemanticsNode.root.parent) hasFocus(); helper awaitCardFocused (4 lines)
+S09.6	appium	workaround:focused-attribute	1	as S01.3; helpers is_focused (2 lines), card (3 lines)
+S09.6	maestro	native	10	focused:true + containsDescendants text F_LIB_MOVIES + childOf id/row_content text lbl_my_media
+S10.1	fahis	workaround:within_bounds-focused-card	12	within_bounds: name lbl_settings inside {role button, state focused}
+S10.1	espresso	native	2	compose.awaitFocused(hasContentDescription(lbl_settings)) = assertIsFocused; helper awaitFocused (7 lines)
+S10.1	appium	workaround:focused-attribute	2	XPath //*[@focusable and ./View[@content-desc=lbl_settings]], focused attr polled 5 s; helpers is_focused (2), toolbar_button (2)
+S10.1	maestro	native	7	focused:true + containsDescendants text lbl_settings (content-desc)
+S10.3	fahis	workaround:within_bounds-focused-card	12	within_bounds: text pref_login inside {role button, state focused}
+S10.3	espresso	native	1	compose.awaitFocused(hasText(pref_login)) = assertIsFocused on the entry node; helper awaitFocused (7 lines)
+S10.3	appium	workaround:focused-attribute	1	XPath //*[@focusable and ./TextView[@text=pref_login]], focused attr polled 5 s; helpers is_focused (2), entry (2)
+S10.3	maestro	native	7	focused:true + containsDescendants text pref_login
+S10.4	fahis	workaround:within_bounds-focused-card	12	within_bounds: text pref_customization inside {role button, state focused}
+S10.4	espresso	native	1	compose.awaitFocused(hasText(pref_customization)) = assertIsFocused on the entry node; helper awaitFocused (7 lines)
+S10.4	appium	workaround:focused-attribute	1	as S10.3 with text pref_customization
+S10.4	maestro	native	7	focused:true + containsDescendants text pref_customization
+S10.6	fahis	workaround:within_bounds-focused-card	12	within_bounds: text pref_customization inside {role button, state focused}
+S10.6	espresso	native	1	compose.awaitFocused(hasText(pref_customization)) = assertIsFocused on the entry node; helper awaitFocused (7 lines)
+S10.6	appium	workaround:focused-attribute	1	as S10.3 with text pref_customization
+S10.6	maestro	native	7	focused:true + containsDescendants text pref_customization
+S10.8	fahis	workaround:within_bounds-focused-card	12	within_bounds: name lbl_settings inside {role button, state focused}
+S10.8	espresso	native	1	compose.awaitFocused(hasContentDescription(lbl_settings)) = assertIsFocused; helper awaitFocused (7 lines)
+S10.8	appium	workaround:focused-attribute	1	as S10.1 (settings_btn reused)
+S10.8	maestro	native	7	focused:true + containsDescendants text lbl_settings (content-desc)

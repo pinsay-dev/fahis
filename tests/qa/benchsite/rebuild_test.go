@@ -79,9 +79,17 @@ func TestQABenchsiteRebuild(t *testing.T) {
 			t.Errorf("the repo's checks pass after the data changed and the pages were not regenerated:\n%s", tail(out))
 		}
 		sb.regenerate(t)
-		for _, pg := range []string{"docs/index.html", "docs/ar/index.html"} {
+		for _, pg := range []string{v1EN, v1AR} {
 			n := 0
-			for _, m := range metrics(sb.read(t, pg)) {
+			// The headline round's article only: other rounds (the 2026-12-06 TV round) have their own
+			// clean.en.fahis.total_med from their own data (qa note 2026-12-09).
+			src := sb.read(t, pg)
+			arts := elements(src, `<article\b[^>]*id="round-`+headlineRound+`"`)
+			if len(arts) != 1 {
+				t.Errorf("%s: %d articles for the headline round %s, want 1", pg, len(arts), headlineRound)
+				continue
+			}
+			for _, m := range metrics(arts[0]) {
 				if m.id == "clean.en.fahis.total_med" {
 					n++
 					if m.value != changed {
@@ -137,7 +145,7 @@ func TestQABenchsiteRebuild(t *testing.T) {
 		writeFile(t, filepath.Join(dst, "round.json"), string(b)+"\n")
 
 		sb.regenerate(t)
-		for _, pg := range []string{"docs/index.html", "docs/ar/index.html"} {
+		for _, pg := range []string{v1EN, v1AR} {
 			src := sb.read(t, pg)
 			art := element(src, "round-next-appium")
 			if art == "" {

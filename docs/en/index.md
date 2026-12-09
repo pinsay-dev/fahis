@@ -53,6 +53,7 @@ Released in Fahis 0.1.0.
 ## Workers and Signing
 
 - [Remote Workers](workers.md) — mTLS workers: certificates, the policy file, `worker serve` and `worker check`, leases, and the limits of this version.
+- [TestingBot Real Devices](testingbot.md) — run tests and MCP sessions on physical Android phones in TestingBot's cloud: credentials, configuration, privacy defaults, CI.
 - [Signing](signing.md) — Ed25519 release manifests, Apple simulator and device signing, Android helper APKs, and worker certificates.
 
 ## Architecture and Operations

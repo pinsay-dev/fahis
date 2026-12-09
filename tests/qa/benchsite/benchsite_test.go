@@ -266,13 +266,13 @@ func TestQABenchsite(t *testing.T) {
 
 	t.Run("benchsite AC6 — English and Arabic pages, a switch on each, Arabic is rtl and translated", func(t *testing.T) {
 		if !regexp.MustCompile(`<html\b[^>]*lang="en"[^>]*dir="ltr"`).MatchString(en.src) {
-			t.Error(`docs/index.html: <html> is not lang="en" dir="ltr"`)
+			t.Error(v1EN + `: <html> is not lang="en" dir="ltr"`)
 		}
 		if !regexp.MustCompile(`<html\b[^>]*lang="ar"[^>]*dir="rtl"`).MatchString(ar.src) {
-			t.Error(`docs/ar/index.html: <html> is not lang="ar" dir="rtl"`)
+			t.Error(v1AR + `: <html> is not lang="ar" dir="rtl"`)
 		}
 		for _, p := range ps {
-			want := map[string]string{"en": "ar/", "ar": "../?lang=en"}[p.lang]
+			want := map[string]string{"en": "../ar/v1/", "ar": "../../v1/?lang=en"}[p.lang]
 			other := map[string]string{"en": "ar", "ar": "en"}[p.lang]
 			sw := elements(p.src, `<a\b[^>]*class="[^"]*lang-switch`)
 			if len(sw) == 0 {
@@ -313,12 +313,12 @@ func TestQABenchsite(t *testing.T) {
 			}
 			if sentence && !seen[run] {
 				seen[run] = true
-				t.Errorf("docs/ar/index.html: English left untranslated: %q", run)
+				t.Errorf("%s: English left untranslated: %q", v1AR, run)
 			}
 		}
 		title := regexp.MustCompile(`(?s)<title>(.*?)</title>`).FindStringSubmatch(ar.src)
 		if title == nil || !hasArabic(title[1]) {
-			t.Error("docs/ar/index.html: <title> is not Arabic")
+			t.Error(v1AR + ": <title> is not Arabic")
 		}
 	})
 
@@ -529,6 +529,26 @@ func TestQABenchsite(t *testing.T) {
 		if strings.HasPrefix(levelOf["Android phone (physical)"], "unqualified") {
 			if c := strings.ToLower(text(cellOf["android"])); !strings.Contains(c, "physical") || !strings.Contains(c, "not yet qualified") {
 				t.Errorf("Fahis android cell does not say physical devices are not yet qualified: %q", text(cellOf["android"]))
+			}
+		}
+		// TestingBot real devices (fahis-testingbot, 2026-12-08): when the matrix qualifies the TestingBot cloud row,
+		// the Fahis android cell says so, keeps local USB phones unqualified, and no longer says physical devices are
+		// all unqualified. The Arabic cell names TestingBot too.
+		if levelOf["Android phone (physical, TestingBot cloud)"] == "qualified on TestingBot real devices" {
+			c := strings.ToLower(text(cellOf["android"]))
+			if !strings.Contains(c, "testingbot") || !strings.Contains(c, "qualified on testingbot real devices") {
+				t.Errorf("support matrix qualifies Android on TestingBot real devices; the Fahis android cell does not show it: %q", text(cellOf["android"]))
+			}
+			if strings.Contains(c, "physical devices not yet qualified") {
+				t.Errorf("Fahis android cell still says physical devices are not yet qualified: %q", text(cellOf["android"]))
+			}
+			if strings.HasPrefix(levelOf["Android phone (physical, local USB)"], "unqualified") && !strings.Contains(c, "usb") {
+				t.Errorf("Fahis android cell does not keep local USB phones unqualified: %q", text(cellOf["android"]))
+			}
+			if rs := elements(element(ar.src, "coverage"), `<tr\b[^>]*data-entry="fahis"`); len(rs) == 1 {
+				if tds, i := elements(rs[0], `<td\b`), indexOf(attrIDs, "android"); i >= 0 && i < len(tds) && !strings.Contains(text(tds[i]), "TestingBot") {
+					t.Errorf("Arabic Fahis android cell does not name TestingBot: %q", text(tds[i]))
+				}
 			}
 		}
 		tvc := strings.ToLower(text(cellOf["smart_tv"]))
@@ -949,7 +969,7 @@ func TestQABenchsite(t *testing.T) {
 	})
 
 	t.Run("benchsite AC20 — no excluded tool or maker is named on the page or in the published data", func(t *testing.T) {
-		files := []string{"docs/index.html", "docs/ar/index.html"}
+		files := generatedPages(t, root) // every page the generator writes: v1 and v2
 		_ = filepath.WalkDir(filepath.Join(root, "docs", "benchmark"), func(path string, d os.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
 				switch filepath.Ext(path) {
@@ -967,12 +987,14 @@ func TestQABenchsite(t *testing.T) {
 		}
 	})
 
-	t.Run("benchsite AC21 — every measured round uses the 2026-12-04 method", func(t *testing.T) {
+	t.Run("benchsite AC21 — every measured phone round uses the 2026-12-04 method", func(t *testing.T) {
 		base := rs[headlineRound]
 		baseTests, baseIters := roundShape(t, root, headlineRound)
 		for _, id := range sortedKeys(rs) {
 			r := rs[id]
-			if id == headlineRound || r.Status != "measured" {
+			// The method is per kind of round: a kind:tv round (2026-12-06 Android TV round) has its own app, device
+			// and scenarios by its SPEC; tv-round tests check it.
+			if id == headlineRound || r.Status != "measured" || r.Kind != base.Kind {
 				continue
 			}
 			if r.App != base.App || r.Device != base.Device {
@@ -1203,4 +1225,14 @@ func roundShape(t *testing.T, root, id string) ([]string, string) {
 		}
 	}
 	return sortedKeys(tests), strconv.Itoa(maxIter)
+}
+
+// indexOf returns the position of s in xs, or -1.
+func indexOf(xs []string, s string) int {
+	for i, x := range xs {
+		if x == s {
+			return i
+		}
+	}
+	return -1
 }
