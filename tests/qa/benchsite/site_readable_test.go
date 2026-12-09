@@ -813,7 +813,10 @@ func TestQASiteReadable(t *testing.T) {
 							if srNotComparable[s] && !strings.Contains(text(ch), cp["chart.note.adb"]) {
 								t.Errorf("%s: %s chart %q lacks the adb note", p.name, where, s)
 							}
-							if s == "tool_med" && !strings.Contains(text(ch), cp["chart.note.tool_time"]) {
+							// Phone rounds only: on the TV round every tool launches the app inside its own time, so the
+							// phone note would be false there (R3 finding 1; the product's TestTVTimeHasNoPhoneNote guards
+							// both sides). qa note 2026-12-09.
+							if s == "tool_med" && rd.Kind != "tv" && !strings.Contains(text(ch), cp["chart.note.tool_time"]) {
 								t.Errorf("%s: %s tool-time chart lacks its not-like-for-like note", p.name, where)
 							}
 						}
