@@ -143,6 +143,9 @@ func median(v []float64) float64 {
 
 func TestReportMatchesRawRuns(t *testing.T) {
 	for _, rr := range measuredRounds(t) {
+		if rr.r.Kind == "tv" {
+			continue // TestTVPassCountsMatchRuns covers the TV round's runs
+		}
 		t.Run(rr.r.ID, func(t *testing.T) {
 			r, m := rr.r, rr.m
 			data, err := os.ReadFile(filepath.Join(r.Dir, "data", "clean", "runs.tsv"))
@@ -262,6 +265,9 @@ func TestReportMatchesRawRuns(t *testing.T) {
 
 func TestArabicScoreMatchesTable(t *testing.T) {
 	for _, rr := range measuredRounds(t) {
+		if rr.r.Kind == "tv" {
+			continue // the TV round has no Arabic text-matching cases (its copy says so); TestTVRoundLoads covers its metrics
+		}
 		t.Run(rr.r.ID, func(t *testing.T) {
 			r, m := rr.r, rr.m
 			data, err := os.ReadFile(filepath.Join(r.Dir, "data", "arabic", "score.txt"))
