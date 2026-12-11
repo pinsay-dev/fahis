@@ -1,6 +1,8 @@
 // qa's browser checks of SPEC 2026-12-08-fahis-site-readable, Part B (AC26, AC28): the AI-authoring round on the site.
 // Re-planned 2026-12-09 for site v2 (PLAN B6): the round's full view is static on the v2 results page (/results/,
-// /ar/results/; no script): ten charts, the table in details.tables, a sample viewer of four open details side by side.
+// /ar/results/; no script): ten charts, the table in details.tables, a sample viewer of open details side by side.
+// Amended 2026-12-11 (SPEC Amendment 1, PLAN B7): five arms; the fifth, fahis-src, is labelled from copy
+// ai.tool.fahis-src.name and is never the bar-fahis brand bar.
 // The v1 backup (/v1/) shows the round only through its existing panel and metric switch. What only a browser decides:
 // layout (two sample columns at >= 60rem, stacked at 360 px, the reading direction), JavaScript off, widths, colour
 // schemes, contrast, reduced motion, and the v1 switch. What the files say (the numbers against data/ai/arms.tsv, the
@@ -16,7 +18,6 @@ const PAGES = [
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const TOOLS = ['fahis', 'maestro', 'appium', 'espresso'];
 // The charts in order (T15 step 3): series = the arms.tsv column, label = its copy key.
 const SERIES = [
   ['tokens_total', 'ai.m.tokens_total'],
@@ -41,6 +42,9 @@ const ROUND = fs
   .map((d) => { try { return json(`benchmark/rounds/${d}/round.json`); } catch { return null; } })
   .filter((r) => r && r.kind === 'authoring' && r.status === 'measured')
   .pop();
+// The arms in round.json's order (the page's order); five since SPEC Amendment 1.
+const TOOLS = ROUND ? ROUND.tools.map((t) => t.id) : ['fahis', 'fahis-src', 'maestro', 'appium', 'espresso'];
+const SRC = 'fahis-src';
 
 const collapse = (s) => (s || '').replace(/\s+/g, ' ').trim();
 const plain = (v) => collapse((v || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').split('{{')[0]);
@@ -97,7 +101,7 @@ async function contrastOf(locator) {
 }
 
 for (const p of PAGES) {
-  test(`ai-authoring AC26 — ${p.lang} v2 results: the round reads statically: setup line, ten charts in order with four bars each, the table in its details`, async ({ page }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: the round reads statically: setup line, ten charts in order with five bars each, the table in its details`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
     await expect(page.locator('script')).toHaveCount(0);
@@ -112,10 +116,18 @@ for (const p of PAGES) {
     expect((await charts.locator('figcaption.chart-title').allTextContents()).map(collapse)).toEqual(SERIES.map((s) => plain(COPY[p.lang][s[1]])));
     // Tokens: uncached and cache are different charts with different names.
     expect(new Set(SERIES.slice(0, 3).map((s) => plain(COPY[p.lang][s[1]]))).size).toBe(3);
+    expect(TOOLS, 'five arms, fahis-src among them (SPEC Amendment 1)').toHaveLength(5);
+    expect(TOOLS).toContain(SRC);
+    const srcName = plain(COPY[p.lang][`ai.tool.${SRC}.name`]);
     for (const ch of await charts.all()) {
       await expect(ch).toBeVisible();
       await expect(ch.locator('li.bar')).toHaveCount(TOOLS.length);
       for (const b of await ch.locator('li.bar').all()) await expect(b).toBeVisible();
+      // The fifth arm shows as its own bar, labelled plainly, and is not the brand bar.
+      const src = ch.locator('li.bar').filter({ has: page.locator(`data[data-metric^="ai.${SRC}."]`) });
+      await expect(src).toHaveCount(1);
+      await expect(src.locator('.bar-name')).toHaveText(srcName);
+      await expect(src).not.toHaveClass(/\bbar-fahis\b/);
     }
     await expect(charts.first().locator('.chart-note')).toHaveText(plain(COPY[p.lang]['chart.note.ai_tokens']));
     const det = panel.locator('details.tables');
@@ -123,9 +135,10 @@ for (const p of PAGES) {
     await det.locator('summary').click();
     await expect(det.locator('table')).toBeVisible();
     expect(await det.locator('table tr[data-tool]').evaluateAll((rs) => rs.map((r) => r.dataset.tool))).toEqual(TOOLS);
+    await expect(det.locator(`table tr[data-tool="${SRC}"] th`).first()).toHaveText(srcName);
   });
 
-  test(`ai-authoring AC26 — ${p.lang} v2 results: the sample shows all four tools at once, two columns at 60rem and wider in the reading direction, stacked at 360 px; code left to right in monospace`, async ({ page }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: the sample shows all five arms at once, two columns at 60rem and wider in the reading direction, stacked at 360 px; code left to right in monospace`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
     const art = await roundOf(page);
@@ -140,6 +153,7 @@ for (const p of PAGES) {
       await expect(d.locator('code.sample-file').first()).toBeVisible();
       await expect(d.locator(`a[href*="/data/ai/tests/${TOOLS[i]}"]`)).toBeVisible();
     }
+    await expect(sample.locator(`details.sample-tool[data-tool="${SRC}"] > summary`)).toHaveText(plain(COPY[p.lang][`ai.tool.${SRC}.name`]));
     // 1280 px (>= 60rem): two columns; the first tool at the inline start (left in English, right in Arabic).
     let b = await boxes(dets);
     expect(Math.abs(b[0].y - b[1].y), 'first two samples on one row at 1280 px').toBeLessThan(2);
@@ -159,7 +173,7 @@ for (const p of PAGES) {
     }
   });
 
-  test(`ai-authoring AC26 — ${p.lang} v2 results: without JavaScript the ten charts, the table and all four samples read the same`, async ({ browser }) => {
+  test(`ai-authoring AC26 — ${p.lang} v2 results: without JavaScript the ten charts, the table and all five samples read the same`, async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(p.url);
@@ -215,7 +229,7 @@ for (const p of PAGES) {
     await ctx.close();
   });
 
-  test(`ai-authoring AC26 — ${p.lang} v1 backup: the authoring panel switches across its ten metrics, all four tools in each; no sample viewer`, async ({ page }) => {
+  test(`ai-authoring AC26 — ${p.lang} v1 backup: the authoring panel switches across its ten metrics, all five arms in each; no sample viewer`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.v1);
     const art = await roundOf(page);
@@ -234,6 +248,7 @@ for (const p of PAGES) {
       const bars = panel.locator(`.chart[data-series="${SERIES[i][0]}"] button.bar`);
       expect((await bars.evaluateAll((bs) => bs.map((b) => b.dataset.tool))).sort()).toEqual([...TOOLS].sort());
       for (const b of await bars.all()) await expect(b).toBeVisible();
+      await expect(bars.and(panel.locator(`[data-tool="${SRC}"]`)).locator('.bar-label')).toHaveText(plain(COPY[p.lang][`ai.tool.${SRC}.name`]));
       if (i === 0) await expect(panel.locator('.chart[data-series="tokens_total"] .chart-note')).toHaveText(plain(COPY[p.lang]['chart.note.ai_tokens']));
       await bars.first().hover();
       await expect(panel.locator('p.readout')).toContainText(collapse(await bars.first().locator('.bar-label').textContent()));
