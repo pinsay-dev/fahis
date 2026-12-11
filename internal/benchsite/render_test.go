@@ -101,7 +101,11 @@ func context(s string, at int) string {
 // writes them: coverage cell values and notes, and the round.json strings the page shows.
 func dataStrings(t *testing.T) []string {
 	t.Helper()
-	root := repoRoot(t)
+	return dataStringsAt(t, repoRoot(t))
+}
+
+func dataStringsAt(t *testing.T, root string) []string {
+	t.Helper()
 	var raw []string
 	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
 	if err != nil {
@@ -168,14 +172,23 @@ func TestCoverageUnknownCellsSayWhy(t *testing.T) {
 	}
 }
 
-var sampleRe = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+var (
+	sampleRe     = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+	sampleFileRe = regexp.MustCompile(`(?s)<code class="sample-file">.*?</code>`)
+)
 
 func TestRenderedDigitsAreData(t *testing.T) {
-	pages := rendered(t)
-	fromData := dataStrings(t)
+	digitsOutsideData(t, rendered(t), dataStrings(t))
+}
+
+// digitsOutsideData fails for every page that shows a digit outside <data>, a sample, a sample file name or the given
+// data strings.
+func digitsOutsideData(t *testing.T, pages map[string][]byte, fromData []string) {
+	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		s = sampleRe.ReplaceAllString(s, " ")
+		s = sampleFileRe.ReplaceAllString(s, " ")
 		s = dataElementRe.ReplaceAllString(s, " ")
 		s = scriptRe.ReplaceAllString(s, " ")
 		s = tagRe.ReplaceAllString(s, " ")
@@ -296,6 +309,13 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 				for _, rr := range rounds {
 					if strings.HasPrefix(rest, rr.r.ID+".") {
 						against = []bound{{rr.r.ID, rr.m}}
+					}
+				}
+			} else if k == "ai.round" {
+				against = nil
+				for _, rr := range rounds {
+					if rr.r.Kind == "authoring" {
+						against = append(against, bound{rr.r.ID, rr.m})
 					}
 				}
 			} else if rest, ok := strings.CutPrefix(k, "res."); ok {
