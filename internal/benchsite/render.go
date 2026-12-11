@@ -145,7 +145,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 			p.Rounds = append(p.Rounds, rv)
 		}
 		p.Planned = plannedViews(planned)
-		p.Methods = methodViews(headline)
+		p.Methods = methodViews(headline, newestAuthoring)
 		p.Coverage, err = buildCoverage(cov, lang.code, lang.copy)
 		if err != nil {
 			return nil, err
@@ -165,7 +165,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	for _, a := range cov.Attributes {
 		attrIDs = append(attrIDs, a.ID)
 	}
-	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{measured, planned, metrics, headline}, logoW, logoH)
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Page: pageMetrics, Authoring: newestAuthoring}, logoW, logoH)
 	if err != nil {
 		return nil, err
 	}
@@ -461,6 +461,9 @@ func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[strin
 			rv.NoteKey = "round." + r.ID + ".note"
 		}
 		rv.TitleKey = "res.round"
+		if r.Kind == "authoring" {
+			rv.TitleKey = "ai.round"
+		}
 		if v, ok := copy["round."+r.ID+".title"]; ok && strings.TrimSpace(v) != "" {
 			rv.TitleKey = "round." + r.ID + ".title"
 		}
@@ -475,6 +478,9 @@ func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[strin
 			k := "round." + r.ID + "." + rv.Panels[i].ID + ".caption"
 			if v, ok := copy[k]; !ok || strings.TrimSpace(v) == "" {
 				k = "res." + rv.Panels[i].ID + ".caption"
+				if r.Kind == "authoring" {
+					k = "ai.caption"
+				}
 			}
 			rv.Panels[i].CaptionKey = k
 		}
@@ -483,13 +489,19 @@ func prepareRounds(measured []Round, metrics map[string]*Metrics, copy map[strin
 	return out, nil
 }
 
-func methodViews(headline Round) []methodView {
+func methodViews(headline Round, ai *Round) []methodView {
 	var out []methodView
 	for _, md := range methodDefs {
 		out = append(out, methodView{
 			ID: md.ID, TitleKey: "method." + md.ID + ".title", BodyKey: "method." + md.ID + ".body",
 			ReportURL: reportBase + headline.ID + "/" + headline.Report + "#" + md.Anchor,
 			RawURL:    treeBase + headline.ID + "/data",
+		})
+	}
+	if ai != nil {
+		out = append(out, methodView{
+			ID: "ai", TitleKey: "ai.method.title", BodyKey: "ai.method.body",
+			ReportURL: reportBase + ai.ID + "/" + ai.Report, RawURL: treeBase + ai.ID + "/data/ai",
 		})
 	}
 	return out
@@ -517,24 +529,40 @@ type methodView struct {
 }
 
 type roundView struct {
-	ID        string
-	Base      string
-	TabIcons  map[string]string
-	Tools     []RoundTool
-	Versions  []RoundTool
-	Panels    []panelView
-	Body      template.HTML
-	NoteKey   string
-	ReportURL string
-	Kind      string
-	Agent     *RoundAgent
-	Samples   []sampleView
-	TitleKey  string   // copy key of the round's heading
-	LimitKeys []string // copy keys of "what this round does not show", in order
+	ID          string
+	Base        string
+	TabIcons    map[string]string
+	Tools       []RoundTool
+	Versions    []RoundTool
+	Panels      []panelView
+	Body        template.HTML
+	NoteKey     string
+	ReportURL   string
+	Kind        string
+	Agent       *RoundAgent
+	Samples     []sampleView
+	AIVersions  []RoundTool
+	SampleTools []sampleTool
+	TitleKey    string   // copy key of the round's heading
+	LimitKeys   []string // copy keys of "what this round does not show", in order
 }
 
 // sampleView is one tool's sample file of an authoring round, for the side-by-side viewer.
-type sampleView struct{ Tool, Name, Lang, File, URL, Code string }
+type sampleView struct{ Tool, Name, NameKey, Lang, File, URL, Code string }
+
+// sampleTool is one tool's sample files of an authoring round, for the static viewer.
+type sampleTool struct {
+	Tool, Name, NameKey, TestsURL string
+	Files                         []sampleView
+}
+
+// toolLabel is the label of a tool: its name, or, when the name is empty, the copy key ai.tool.<id>.name.
+func toolLabel(t RoundTool) (name, key string) {
+	if t.Name != "" {
+		return t.Name, ""
+	}
+	return "", "ai.tool." + t.ID + ".name"
+}
 
 type panelView struct {
 	ID         string
@@ -619,6 +647,18 @@ func buildRound(r Round, m *Metrics) (roundView, error) {
 		}
 		rv.Panels = []panelView{panel}
 		rv.Samples = samples
+		rv.AIVersions = rv.Versions
+		rv.Versions = nil
+		for _, t := range r.Tools {
+			name, key := toolLabel(t)
+			st := sampleTool{Tool: t.ID, Name: name, NameKey: key, TestsURL: treeBase + r.ID + "/data/ai/tests/" + t.ID}
+			for _, sv := range samples {
+				if sv.Tool == t.ID {
+					st.Files = append(st.Files, sv)
+				}
+			}
+			rv.SampleTools = append(rv.SampleTools, st)
+		}
 		return rv, nil
 	}
 
@@ -866,7 +906,8 @@ func (b builder) chart(series, label, better, unit, note string, ids func(tool s
 		if err := b.need(id); err != nil {
 			return cv, err
 		}
-		cv.Bars = append(cv.Bars, barView{Tool: t.ID, Name: t.Name, ID: id, Of: of, Peers: peers, Unit: unit})
+		name, key := toolLabel(t)
+		cv.Bars = append(cv.Bars, barView{Tool: t.ID, Name: name, NameKey: key, ID: id, Of: of, Peers: peers, Unit: unit})
 	}
 	return cv, nil
 }
@@ -1139,7 +1180,12 @@ func buildAuthoringPanel(r Round, chart func(series, label, better, unit, note s
 		if err := need(mcp); err != nil {
 			return panelView{}, nil, err
 		}
-		row := rowView{Tool: t.ID, Cells: []cell{textCell(t.Name), metricCell(mcp)}}
+		name, key := toolLabel(t)
+		first := textCell(name)
+		if key != "" {
+			first = keyCell(key)
+		}
+		row := rowView{Tool: t.ID, Cells: []cell{first, metricCell(mcp)}}
 		for _, c := range cols {
 			id := "ai." + t.ID + "." + c
 			if err := need(id); err != nil {
@@ -1167,8 +1213,9 @@ func buildAuthoringPanel(r Round, chart func(series, label, better, unit, note s
 			if err != nil {
 				return panelView{}, nil, fmt.Errorf("benchsite: round %s: %w", r.ID, err)
 			}
+			name, key := toolLabel(t)
 			samples = append(samples, sampleView{
-				Tool: t.ID, Name: t.Name, Lang: sampleLang(e.Name()), File: e.Name(),
+				Tool: t.ID, Name: name, NameKey: key, Lang: sampleLang(e.Name()), File: e.Name(),
 				URL: treeBase + r.ID + "/data/ai/sample/" + t.ID + "/" + e.Name(), Code: string(code),
 			})
 			n++

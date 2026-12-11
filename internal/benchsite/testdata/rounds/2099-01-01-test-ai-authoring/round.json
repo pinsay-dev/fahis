@@ -10,7 +10,8 @@
     {"id": "appium", "name": "Appium", "version": "3.9.1"},
     {"id": "maestro", "name": "Maestro", "version": "2.13.0"},
     {"id": "espresso", "name": "Espresso", "version": ""},
-    {"id": "fahis", "name": "Fahis", "version": "0.1.7"}
+    {"id": "fahis", "name": "Fahis", "version": "0.1.7"},
+    {"id": "fahis-src", "name": "", "version": ""}
   ],
   "agent": {"name": "Claude Code", "version": "2.1.337", "model": "claude-sonnet-5-5"},
   "sample": "S03",

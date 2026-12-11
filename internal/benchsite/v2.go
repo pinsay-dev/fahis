@@ -44,6 +44,8 @@ type v2Rounds struct {
 	Measured, Planned []Round
 	Metrics           map[string]*Metrics
 	Headline          Round
+	Page              *Metrics // headline metrics merged with the newest authoring round's
+	Authoring         *Round   // nil when there is none
 }
 
 type v2Home struct {
@@ -194,7 +196,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: cardsList[1:],
 			Caps: capsList, Steps: stepsList, Limits: limitsList, Matrix: mx,
 		}
-		hc := &ctx{copy: copies[l.lang], m: rd.Metrics[headlineID], base: p.Base, tpl: v2Template}
+		hc := &ctx{copy: copies[l.lang], m: rd.Page, base: p.Base, tpl: v2Template}
 		if err := run(l.home, "home", hc, p); err != nil {
 			return nil, err
 		}
@@ -220,7 +222,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			views[i].Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
 		}
 		rp.Results = &v2Results{
-			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline),
+			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline, rd.Authoring),
 			Strengths: strengthsList, Limits: limitsList,
 		}
 		if err := run(l.results, "results", hc.with(rp.Base), rp); err != nil {

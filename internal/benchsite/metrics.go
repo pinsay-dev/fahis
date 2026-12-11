@@ -473,6 +473,24 @@ func loadAuthoringMetrics(r Round) (*Metrics, error) {
 		}
 		m.values["ai."+tool.ID+".mcp"] = row[idx["mcp"]]
 	}
+	if r.Agent == nil {
+		return nil, fmt.Errorf("benchsite: round %s: an authoring round needs \"agent\"", r.ID)
+	}
+	if r.Sample == "" {
+		return nil, fmt.Errorf("benchsite: round %s: an authoring round needs \"sample\"", r.ID)
+	}
+	m.values["ai.agent.name"] = r.Agent.Name
+	m.values["ai.agent.version"] = r.Agent.Version
+	m.values["ai.agent.model"] = r.Agent.Model
+	m.values["ai.sample"] = r.Sample
+	m.values["ai.app.name"] = r.App.Name
+	m.values["ai.app.version"] = r.App.Version
+	m.values["ai.date"] = r.Date
+	for _, tool := range r.Tools {
+		if tool.Version != "" {
+			m.values["ai.tool."+tool.ID+".version"] = tool.Version
+		}
+	}
 	return m, nil
 }
 
