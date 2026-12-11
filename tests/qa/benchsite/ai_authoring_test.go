@@ -1,7 +1,8 @@
 package benchsite_test
 
 // qa's acceptance tests for SPEC 2026-12-08-fahis-site-readable Part B (SPEC "Phase 2", AC19–AC28): the AI-authoring
-// round (four tools written by one agent and one model) and its place on the site. Like the other files here they read
+// round (four tools plus, since SPEC Amendment 1 of 2026-12-09, the fifth arm "Fahis + source" (fahis-src), all
+// written by one agent and one model) and its place on the site. Like the other files here they read
 // the committed round folder and pages as files: no device, no browser, no network. What only a browser decides (the
 // metric switch, the sample viewer's tabs, JavaScript off, widths, themes, right-to-left) is in
 // ./browser/ai-authoring.spec.mjs.
@@ -30,8 +31,22 @@ import (
 // aiModel is the one model of every arm (PLAN § Part B B1).
 const aiModel = "claude-sonnet-5-5"
 
-// aiTools is the order of arms.tsv (T11 step 7) and of the round's tools.
-var aiTools = []string{"fahis", "maestro", "appium", "espresso"}
+// aiTools is the order of arms.tsv (T11 step 7; report_ai.py's TOOLS since T19) and of the round's tools
+// (round.json lists fahis-src right after fahis, T14 Amendment 1).
+var aiTools = []string{"fahis", "fahis-src", "maestro", "appium", "espresso"}
+
+// aiSrcArm is the fifth arm (SPEC Amendment 1, PLAN B7): the Fahis arm plus the app's source, read-only. Its label comes
+// from copy (round.json name ""), it repeats no version, its MCP is Fahis's, and it never gets the bar-fahis highlight.
+const (
+	aiSrcArm      = "fahis-src"
+	aiSrcLabelKey = "ai.tool.fahis-src.name"
+)
+
+// aiRivals are the other tools Fahis is compared with in the verdict boxes (AC27): not fahis-src, which is Fahis itself.
+var aiRivals = []string{"maestro", "appium", "espresso"}
+
+// aiSourceTools are the arms that could read the app's source; source_reads.tsv covers exactly these (PLAN B7, T19).
+var aiSourceTools = []string{"fahis-src", "espresso"}
 
 // aiArmsHeader is arms.tsv's header, in order (PLAN § Part B B2, T11 step 7).
 var aiArmsHeader = strings.Fields(`tool agent agent_version model mcp started_at ended_at wall_min end_reason agent_runs
@@ -67,10 +82,11 @@ var aiTableCols = []string{"wall_min", "tokens_uncached", "tokens_cache", "turns
 
 // aiTestFile says which files of a tool's suite are test files (T11 step 5); the rest are helper files.
 var aiTestFile = map[string]*regexp.Regexp{
-	"fahis":    regexp.MustCompile(`\.fahis\.yaml$`),
-	"maestro":  regexp.MustCompile(`\.ya?ml$`),
-	"appium":   regexp.MustCompile(`(^|/)test_[^/]*\.py$`),
-	"espresso": regexp.MustCompile(`Test\.(java|kt)$`),
+	"fahis":     regexp.MustCompile(`\.fahis\.yaml$`),
+	"fahis-src": regexp.MustCompile(`\.fahis\.yaml$`),
+	"maestro":   regexp.MustCompile(`\.ya?ml$`),
+	"appium":    regexp.MustCompile(`(^|/)test_[^/]*\.py$`),
+	"espresso":  regexp.MustCompile(`Test\.(java|kt)$`),
 }
 
 var aiWorkaroundKinds = map[string]bool{"arabic-pattern": true, "fixed-wait": true, "helper-restart": true, "unfinished": true, "other": true}
@@ -260,7 +276,7 @@ func TestQAAIAuthoring(t *testing.T) {
 	r := aiFindRound(t, root)
 	t.Logf("AI-authoring round: %s (pages checked: %v)", r.dir, r.inDocs)
 
-	t.Run("ai-authoring AC19 — one agent and one model wrote all four tools, recorded in profile.json and REPORT.md; interruptions logged", func(t *testing.T) {
+	t.Run("ai-authoring AC19 — one agent and one model wrote all five arms, recorded in profile.json and REPORT.md; interruptions logged", func(t *testing.T) {
 		m := r.meta
 		if m.Kind != "authoring" || m.Status != "measured" {
 			t.Errorf("round.json kind=%q status=%q, want authoring / measured", m.Kind, m.Status)
@@ -270,7 +286,19 @@ func TestQAAIAuthoring(t *testing.T) {
 			ids = append(ids, tl.ID)
 		}
 		if strings.Join(sortedCopy(ids), " ") != strings.Join(sortedCopy(aiTools), " ") {
-			t.Errorf("round.json tools %v, want the four measured tools %v", ids, aiTools)
+			t.Errorf("round.json tools %v, want the five measured arms %v", ids, aiTools)
+		}
+		// The fifth arm (SPEC Amendment 1, PLAN B7): right after fahis, label from copy, no version of its own.
+		for i, tl := range m.Tools {
+			if tl.ID != aiSrcArm {
+				continue
+			}
+			if i == 0 || m.Tools[i-1].ID != "fahis" {
+				t.Errorf("round.json tools %v: fahis-src must come right after fahis (T14 Amendment 1)", ids)
+			}
+			if tl.Name != "" || tl.Version != "" {
+				t.Errorf(`round.json fahis-src name=%q version=%q, want "" and "" (its label is copy %s; its version is Fahis's, PLAN B7)`, tl.Name, tl.Version, aiSrcLabelKey)
+			}
 		}
 		if m.Agent == nil || m.Agent.Name == "" || m.Agent.Version == "" || m.Agent.Model == "" {
 			t.Fatalf("round.json agent = %+v, want name, version and model", m.Agent)
@@ -397,6 +425,9 @@ func TestQAAIAuthoring(t *testing.T) {
 				t.Errorf("arms.tsv %s mcp=%q, want its official MCP server (PLAN § Part B B1)", tool, a["mcp"])
 				continue
 			}
+			if tool == aiSrcArm && a["mcp"] != r.arms["fahis"]["mcp"] {
+				t.Errorf("arms.tsv fahis-src mcp=%q, want the Fahis arm's %q (PLAN B7: same MCP server, only the source differs)", a["mcp"], r.arms["fahis"]["mcp"])
+			}
 			// QA-TODO(hand-off): profile.json's key names are T14's; pin the per-tool MCP field once it exists.
 			if !strings.Contains(profile, a["mcp"]) {
 				t.Errorf("data/profile.json does not record %s's MCP server %q", tool, a["mcp"])
@@ -411,8 +442,62 @@ func TestQAAIAuthoring(t *testing.T) {
 				t.Errorf("%s does not state the setup difference (%q): Espresso gets the source, the others test the APK black-box, MCP or none", r.meta.Report, w)
 			}
 		}
+		// The fifth arm is stated as such: Fahis plus the app's source, read-only, replay still black-box (T14 Amendment 1).
+		if !strings.Contains(report, aiSrcArm) || !strings.Contains(strings.ReplaceAll(low, "read only", "read-only"), "read-only") {
+			t.Errorf("%s does not state the fifth arm %s (Fahis plus read-only app source, SPEC Amendment 1)", r.meta.Report, aiSrcArm)
+		}
+		// Which source files the agent read (SPEC Amendment 1): source_reads.tsv (T19 step 6) and its summary line in
+		// 07-ai-authoring.md, for exactly the arms that had the source.
+		sl := aiLines(r.read(t, "data/ai/source_reads.tsv"))
+		if len(sl) == 0 || sl[0] != "tool\tfile\treads" {
+			t.Errorf("source_reads.tsv header %q, want tool, file, reads (PLAN B7)", strings.Join(sl[:min(1, len(sl))], ""))
+		}
+		files, reads, pairs := map[string]int{}, map[string]int{}, map[string]bool{}
+		for _, row := range tsv(t, filepath.Join(r.dir, "data", "ai", "source_reads.tsv")) {
+			tool, f := row["tool"], row["file"]
+			if !contains(aiSourceTools, tool) {
+				t.Errorf("source_reads.tsv row %v: only %v had the source", row, aiSourceTools)
+			}
+			if f == "" || strings.HasPrefix(f, "/") || f != filepath.ToSlash(filepath.Clean(f)) || strings.HasPrefix(f, "..") {
+				t.Errorf("source_reads.tsv row %v: file must be a clean path relative to the source root", row)
+			}
+			n, ok := aiInt(row["reads"])
+			if !ok || n < 1 {
+				t.Errorf("source_reads.tsv row %v: reads must be a whole number ≥ 1", row)
+			}
+			if pairs[tool+"\x00"+f] {
+				t.Errorf("source_reads.tsv lists %s %s twice", tool, f)
+			}
+			pairs[tool+"\x00"+f] = true
+			files[tool]++
+			reads[tool] += n
+		}
+		md := r.read(t, "data/ai/07-ai-authoring.md")
+		for _, tool := range aiSourceTools {
+			if r.arms[tool] == nil {
+				continue
+			}
+			m := regexp.MustCompile(`(?m)^- ` + regexp.QuoteMeta(tool) + `: (\d+) source files read \((\d+) reads\), (\d+) searches in the source\.$`).FindStringSubmatch(md)
+			if m == nil {
+				t.Errorf("07-ai-authoring.md has no line \"- %s: <n> source files read (<n> reads), <n> searches in the source.\" (T19 step 6e)", tool)
+				continue
+			}
+			if m[1] != strconv.Itoa(files[tool]) || m[2] != strconv.Itoa(reads[tool]) {
+				t.Errorf("07-ai-authoring.md: %s read %s files (%s reads); source_reads.tsv gives %d (%d)", tool, m[1], m[2], files[tool], reads[tool])
+			}
+			t.Logf("%s: %d source files read (%d reads), %s searches", tool, files[tool], reads[tool], m[3])
+		}
+		if r.arms[aiSrcArm] != nil && !aiHasNumber(aiNoCommas(report), strconv.Itoa(files[aiSrcArm])) {
+			t.Errorf("%s does not give the number of source files fahis-src read (%d, SPEC Amendment 1)", r.meta.Report, files[aiSrcArm])
+		}
 		// From scratch: no authored file equals a file of an earlier round (its ported tests) or of another tool.
 		seen := map[string]string{}
+		// sameTool: fahis and fahis-src write the same file kind in separate, clean sessions; a file they both wrote
+		// alike is not copied (neither arm sees the other), so only earlier rounds and other tools count for them.
+		sameTool := func(a, b string) bool {
+			x, y := strings.TrimPrefix(a, "tests/"), strings.TrimPrefix(b, "tests/")
+			return (strings.HasPrefix(x, "fahis/") && strings.HasPrefix(y, "fahis-src/")) || (strings.HasPrefix(x, "fahis-src/") && strings.HasPrefix(y, "fahis/"))
+		}
 		rounds, _ := filepath.Glob(filepath.Join(root, "docs", "benchmark", "rounds", "*"))
 		for _, d := range rounds {
 			if filepath.Base(d) == r.id {
@@ -439,8 +524,10 @@ func TestQAAIAuthoring(t *testing.T) {
 					continue
 				}
 				h := aiSHA(b)
-				if from, ok := seen[h]; ok {
+				if from, ok := seen[h]; ok && !sameTool(from, "tests/"+tool+"/"+f) {
 					t.Errorf("tests/%s/%s is identical to %s: not written from scratch", tool, f, from)
+				} else if ok {
+					t.Logf("tests/%s/%s equals %s (same tool, separate sessions: allowed)", tool, f, from)
 				}
 				seen[h] = "tests/" + tool + "/" + f
 			}
@@ -838,7 +925,33 @@ func TestQAAIAuthoring(t *testing.T) {
 		resPages = append(resPages, page{f, l, readFile(t, root, f)})
 	}
 
-	t.Run("ai-authoring AC26 — the round shows all four tools: ten charts, the full table, the side-by-side sample, agent, model, versions, MCP and links (v2 results; v1 backup through its panel and switch)", func(t *testing.T) {
+	t.Run("ai-authoring AC26 — the round shows all five arms: ten charts, the full table, the side-by-side sample, agent, model, versions, MCP and links (v2 results; v1 backup through its panel and switch)", func(t *testing.T) {
+		// The page shows the tools in round.json's order (T16 step 4: r.Tools order).
+		var pageOrder []string
+		for _, tl := range r.meta.Tools {
+			pageOrder = append(pageOrder, tl.ID)
+		}
+		// The fifth arm's label is copy (EN "Fahis + source code", AR "Fahis + الشيفرة المصدرية", PLAN B7).
+		srcLabel := map[string]string{"en": "Fahis + source code", "ar": "Fahis + الشيفرة المصدرية"}
+		for l, want := range srcLabel {
+			if got := srPlain(copies[l][aiSrcLabelKey]); got != want {
+				t.Errorf("copy.%s.json %s=%q, want %q (SPEC Amendment 1: labelled plainly)", l, aiSrcLabelKey, got, want)
+			}
+		}
+		// srcBar checks the fahis-src bar of a chart: labelled from copy, never the brand bar.
+		srcBar := func(name, lang, ch, barTag, labelClass string) {
+			for _, b := range srByClass(ch, barTag, "bar") {
+				if !strings.Contains(b, `data-metric="ai.`+aiSrcArm+`.`) && openTagAttrs(b)["data-tool"] != aiSrcArm {
+					continue
+				}
+				if srHasClass(b, "bar-fahis") {
+					t.Errorf("%s: the fahis-src bar has the bar-fahis highlight (PLAN B7: only black-box Fahis is the brand bar)", name)
+				}
+				if lb := srByClass(b, "span", labelClass); len(lb) != 1 || text(lb[0]) != srcLabel[lang] {
+					t.Errorf("%s: the fahis-src bar is labelled %q, want %q", name, text(strings.Join(lb, "")), srcLabel[lang])
+				}
+			}
+		}
 		chartIn := func(name string, ch string, c struct{ col, better, label, of string }) {
 			tools := map[string]bool{}
 			for _, m := range metrics(ch) {
@@ -855,10 +968,10 @@ func TestQAAIAuthoring(t *testing.T) {
 				}
 			}
 			if a, b := sortedKeys(tools), sortedCopy(aiTools); strings.Join(a, " ") != strings.Join(b, " ") {
-				t.Errorf("%s: chart %s has bars for %v, want all four tools", name, c.col, a)
+				t.Errorf("%s: chart %s has bars for %v, want all five arms", name, c.col, a)
 			}
 		}
-		tableIn := func(name, pn string) {
+		tableIn := func(name, lang, pn string) {
 			tbls := elements(pn, `<table\b`)
 			if len(tbls) != 1 {
 				t.Errorf("%s: the authoring panel has %d tables, want 1", name, len(tbls))
@@ -880,6 +993,11 @@ func TestQAAIAuthoring(t *testing.T) {
 				if !strings.Contains(text(tr), a["mcp"]) && !(a["mcp"] == "none" && strings.TrimSpace(text(tr)) != "") {
 					t.Errorf("%s: table row %s does not show its MCP %q", name, tool, a["mcp"])
 				}
+				if tool == aiSrcArm {
+					if th := elements(tr, `<th\b`); len(th) == 0 || text(th[0]) != srcLabel[lang] {
+						t.Errorf("%s: the fahis-src table row is labelled %q, want %q", name, text(strings.Join(th[:min(1, len(th))], "")), srcLabel[lang])
+					}
+				}
 				ids := map[string]bool{}
 				for _, m := range metrics(tr) {
 					ids[strings.TrimPrefix(m.id, "ai."+tool+".")] = true
@@ -890,8 +1008,8 @@ func TestQAAIAuthoring(t *testing.T) {
 					}
 				}
 			}
-			if strings.Join(rowTools, " ") != strings.Join(aiTools, " ") {
-				t.Errorf("%s: table rows %v, want %v", name, rowTools, aiTools)
+			if strings.Join(rowTools, " ") != strings.Join(pageOrder, " ") {
+				t.Errorf("%s: table rows %v, want round.json's order %v", name, rowTools, pageOrder)
 			}
 		}
 
@@ -936,6 +1054,9 @@ func TestQAAIAuthoring(t *testing.T) {
 					t.Errorf("%s: ai.tool.%s.version=%q, round.json says %q", p.name, tl.ID, vers[tl.ID], tl.Version)
 				}
 			}
+			if v, ok := vers[aiSrcArm]; ok {
+				t.Errorf("%s: the versions line shows ai.tool.fahis-src.version=%q; fahis-src repeats no version (PLAN B7)", p.name, v)
+			}
 			if !strings.Contains(art, "/docs/benchmark/rounds/"+r.id+"/"+r.meta.Report) {
 				t.Errorf("%s: the round does not link its %s", p.name, r.meta.Report)
 			}
@@ -951,7 +1072,7 @@ func TestQAAIAuthoring(t *testing.T) {
 			if cap := srByClass(pn, "p", "caption"); len(cap) == 0 || text(cap[0]) != srPlain(cp["ai.caption"]) {
 				t.Errorf("%s: the authoring panel caption is not ai.caption", p.name)
 			}
-			// Ten static charts in order, captions ai.m.*, four bars each, values = arms.tsv.
+			// Ten static charts in order, captions ai.m.*, five bars each, values = arms.tsv.
 			charts := srByClass(pn, "figure", "chart")
 			if len(charts) != len(aiCharts) {
 				t.Errorf("%s: %d authoring charts, want %d", p.name, len(charts), len(aiCharts))
@@ -968,6 +1089,7 @@ func TestQAAIAuthoring(t *testing.T) {
 					t.Errorf("%s: chart %s has %d bars, want %d", p.name, c.col, n, len(aiTools))
 				}
 				chartIn(p.name, charts[i], c)
+				srcBar(p.name+" chart "+c.col, p.lang, charts[i], "li", "bar-name")
 			}
 			if len(charts) > 0 && !strings.Contains(text(charts[0]), srPlain(cp["chart.note.ai_tokens"])) {
 				t.Errorf("%s: the all-tokens chart lacks its note chart.note.ai_tokens", p.name)
@@ -977,9 +1099,9 @@ func TestQAAIAuthoring(t *testing.T) {
 			if len(dt) != 1 {
 				t.Errorf("%s: %d details.tables in the authoring panel, want 1", p.name, len(dt))
 			} else {
-				tableIn(p.name, dt[0])
+				tableIn(p.name, p.lang, dt[0])
 			}
-			// The static sample viewer: four open details in tool order, the code exactly as committed, a link each.
+			// The static sample viewer: five open details in round.json's order, the code exactly as committed, a link each.
 			smp := srByClass(art, "section", "ai-sample")
 			if len(smp) != 1 {
 				t.Errorf("%s: %d section.ai-sample, want 1", p.name, len(smp))
@@ -995,13 +1117,18 @@ func TestQAAIAuthoring(t *testing.T) {
 				a := openTagAttrs(d)
 				detTools = append(detTools, a["data-tool"])
 				if _, open := a["open"]; !open && !regexp.MustCompile(`^<details\b[^>]*\sopen[\s>]`).MatchString(d) {
-					t.Errorf("%s: details.sample-tool %s is not open (PLAN B6: all four shown)", p.name, a["data-tool"])
+					t.Errorf("%s: details.sample-tool %s is not open (PLAN B6: all shown)", p.name, a["data-tool"])
+				}
+				if a["data-tool"] == aiSrcArm {
+					if sm := elements(d, `<summary\b`); len(sm) == 0 || text(sm[0]) != srcLabel[p.lang] {
+						t.Errorf("%s: the fahis-src sample is titled %q, want %q", p.name, text(strings.Join(sm[:min(1, len(sm))], "")), srcLabel[p.lang])
+					}
 				}
 			}
-			if strings.Join(detTools, " ") != strings.Join(aiTools, " ") {
-				t.Errorf("%s: sample tools %v, want %v", p.name, detTools, aiTools)
+			if strings.Join(detTools, " ") != strings.Join(pageOrder, " ") {
+				t.Errorf("%s: sample tools %v, want round.json's order %v", p.name, detTools, pageOrder)
 			}
-			for i, tool := range aiTools {
+			for i, tool := range pageOrder {
 				if i >= len(dets) {
 					break
 				}
@@ -1089,27 +1216,43 @@ func TestQAAIAuthoring(t *testing.T) {
 					t.Errorf("%s: chart %s data-better=%q, want %s", p.name, c.col, b, c.better)
 				}
 				chartIn(p.name, charts[i], c)
+				srcBar(p.name+" chart "+c.col, p.lang, charts[i], "button", "bar-label")
 			}
-			tableIn(p.name, pn)
+			tableIn(p.name, p.lang, pn)
 		}
 	})
 
-	t.Run("ai-authoring AC27 — not-ahead and ahead follow the four-tool data; the method describes the protocol; earlier rounds unaltered", func(t *testing.T) {
+	t.Run("ai-authoring AC27 — not-ahead and ahead follow the five-arm data; the method describes the protocol; earlier rounds unaltered", func(t *testing.T) {
 		val := func(tool, col string) float64 { v, _ := aiNum(r.arms[tool][col]); return v }
-		trails, leads := map[string]bool{}, map[string]bool{}
+		// Fahis against the other tools (fahis-src is Fahis itself, so it is no rival); fahis-src gets the same reading
+		// for its own claims, and its gain over black-box Fahis is logged for the by-hand check (SPEC Amendment 1:
+		// "if source access does not help, the page says so").
+		trails, leads, srcLeads := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		var srcHelps, srcHurts []string
 		for _, col := range aiDims {
-			lead := true
-			for _, tool := range aiTools[1:] {
+			lead, srcLead := true, r.arms[aiSrcArm] != nil
+			for _, tool := range aiRivals {
 				if aiBetter(col, val(tool, col), val("fahis", col)) {
 					trails[col] = true
 				}
 				if !aiBetter(col, val("fahis", col), val(tool, col)) {
 					lead = false
 				}
+				if !aiBetter(col, val(aiSrcArm, col), val(tool, col)) {
+					srcLead = false
+				}
 			}
-			leads[col] = lead
+			leads[col], srcLeads[col] = lead, srcLead
+			if r.arms[aiSrcArm] != nil {
+				if aiBetter(col, val(aiSrcArm, col), val("fahis", col)) {
+					srcHelps = append(srcHelps, col)
+				} else if aiBetter(col, val("fahis", col), val(aiSrcArm, col)) {
+					srcHurts = append(srcHurts, col)
+				}
+			}
 		}
 		t.Logf("from arms.tsv: Fahis trails on %v; leads on %v (by hand: each trailing dimension is named in #limits)", sortedKeys(trails), sortedKeys(leads))
+		t.Logf("from arms.tsv: fahis-src beats black-box Fahis on %v, loses on %v (by hand: the page and REPORT.md say whether the source helped)", srcHelps, srcHurts)
 		reAI := regexp.MustCompile(`^ai\.([a-z0-9-]+)\.([a-z_]+)$`)
 		for _, p := range ps {
 			// Every ai.* number on the page is the data's.
@@ -1130,7 +1273,7 @@ func TestQAAIAuthoring(t *testing.T) {
 					}
 				}
 				if m.id == "authoring.fahis.wall" || m.id == "authoring.maestro.wall" {
-					t.Errorf("%s: #limits still quotes the earlier round's authoring time %s; SPEC AC27 updates it from the four-tool data", p.name, m.id)
+					t.Errorf("%s: #limits still quotes the earlier round's authoring time %s; SPEC AC27 updates it from the new round's data", p.name, m.id)
 				}
 			}
 			if len(trails) > 0 && limAI == 0 {
@@ -1139,6 +1282,9 @@ func TestQAAIAuthoring(t *testing.T) {
 			for _, m := range metrics(str) {
 				if s := reAI.FindStringSubmatch(m.id); s != nil && s[1] == "fahis" && !leads[s[2]] && contains(aiDims, s[2]) {
 					t.Errorf("%s: #strengths cites %s, but Fahis does not lead every tool on %s", p.name, m.id, s[2])
+				}
+				if s := reAI.FindStringSubmatch(m.id); s != nil && s[1] == aiSrcArm && !srcLeads[s[2]] && contains(aiDims, s[2]) {
+					t.Errorf("%s: #strengths cites %s, but Fahis + source does not lead every other tool on %s", p.name, m.id, s[2])
 				}
 			}
 			// #method documents the protocol.
@@ -1150,9 +1296,9 @@ func TestQAAIAuthoring(t *testing.T) {
 			mt := text(mai)
 			if p.lang == "en" {
 				low := strings.ToLower(mt)
-				for _, w := range []string{"same", "model", "cache", "first", "fix", "workaround", "lines", "mcp", "source", "in a row"} {
+				for _, w := range []string{"same", "model", "cache", "first", "fix", "workaround", "lines", "mcp", "source", "in a row", "fifth"} {
 					if !strings.Contains(low, w) {
-						t.Errorf("English #m-ai does not say %q (SPEC AC27: protocol, pinned agent and model, token accounting, ease and clarity definitions)", w)
+						t.Errorf("English #m-ai does not say %q (SPEC AC27: protocol, pinned agent and model, token accounting, ease and clarity definitions; Amendment 1: the fifth run)", w)
 					}
 				}
 			} else if !hasArabic(mt) || !strings.Contains(mt, "MCP") || len([]rune(mt)) < len([]rune(text(element(ps[0].src, "m-ai"))))/2 {
