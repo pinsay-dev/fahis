@@ -215,10 +215,6 @@ func titleText(src string) string { return text(strings.Join(elements(src, `<tit
 // withoutLD removes the JSON-LD blocks (the only script a v2 page may carry, PLAN D6).
 func withoutLD(src string) string { return reLD.ReplaceAllString(src, " ") }
 
-func hasClass(el, class string) bool {
-	return slices.Contains(strings.Fields(openTagAttrs(el)["class"]), class)
-}
-
 func TestQAGrowthReview(t *testing.T) {
 	root := repoRoot(t)
 	g := loadGrRefs(t, root)
