@@ -1,0 +1,254 @@
+{
+  "duration_api_ms": 120719,
+  "stop_reason": "end_turn",
+  "session_id": "cbc59a01-acf8-4481-8689-90d043d16716",
+  "total_cost_usd": 0.7351021000000001,
+  "usage": {
+    "input_tokens": 81,
+    "cache_creation_input_tokens": 68458,
+    "cache_read_input_tokens": 3105981,
+    "output_tokens": 15051,
+    "output_tokens_details": {
+      "thinking_tokens": 1542
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 68458,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 387,
+        "cache_read_input_tokens": 92762,
+        "cache_creation_input_tokens": 764,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 764
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 81,
+      "outputTokens": 15051,
+      "cacheReadInputTokens": 3105981,
+      "cacheCreationInputTokens": 68458,
+      "webSearchRequests": 0,
+      "costUSD": 0.7351021000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1542,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 68458,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01GtEYJ5hLQJri36zp4Ym7FJ",
+      "tool_input": {
+        "command": "ls -la && cat SCENARIOS.md TOOL.md && cat try.sh"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01Xu97zGeVTg1TyYWspiieaU",
+      "tool_input": {
+        "command": "cat .mcp.json; ls .claude tests; fahis --help 2>&1 | head -30"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01CnwZHXsvP6ZyBMCxMdzAZt",
+      "tool_input": {
+        "command": "./dump.sh 2>&1 | python3 -I -c \"\nimport sys,re\nfor m in re.finditer(r'<node [^>]*>',sys.stdin.read()):\n    n=m.group(0)\n    g=lambda k:re.search(k+'=\\\"([^\\\"]*)\\\"',n).group(1)\n    if g('text') or g('content-desc') or g('resource-id'): print(g('resource-id'),'|',g('text'),'|',g('content-desc'),'|',g('bounds'))\n\""
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_017RA1PzEUiBkzwrouvj9h1n",
+      "tool_input": {
+        "command": "cd /Users/Shared/fahis-ai-authoring/round/fahis/r1/ws/tests && python3 -I - <<'EOF'\nP=\"de.danoeh.antennapod.debug:id/\"\ndef step(i,nav,title):\n    return f'''  - id: tap-{i}\n    tap:\n      target:\n        selector:\n          resourceId: {P}bottom_navigation_{nav}\n  - id: title-{i}\n    assert:\n      predicate:\n        kind: visible\n        selector:\n          text:\n            regex: \"{title}\"\n            match: exact\n          within:\n            resourceId: {P}toolbar\n'''\nbody=\"\".join(step(*a) for a in [(\"queue\",\"queue\",\"Queue|الطابور\"),(\"inbox\",\"inbox\",\"Inbox|صندوق الوارد\"),(\"subs\",\"subscriptions\",\"Subscriptions|الاشتراكات\"),(\"home\",\"home\",\"Home|الصفحة الرئيسية\")])\nopen(\"S04-nav.fahis.yaml\",\"w\").write('''schemaVersion: 1\nname: S04 bottom navigation\nstatus: validated\nplatforms: [android]\napp:\n  android: de.danoeh.antennapod.debug\nsteps:\n'''+body)\nEOF\ncd .. && for l in en ar; do ./try.sh S04 $l 2>&1 | grep -A8 -E '^(failed|passed|RESULT)'; done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VWiRXH2TfqDa38qaxJtDs6",
+      "tool_input": {
+        "command": "cd /Users/Shared/fahis-ai-authoring/round/fahis/r1/ws/tests && { cat <<'EOF'\nschemaVersion: 1\nname: S01 subscriptions list\nstatus: validated\nplatforms: [android]\napp:\n  android: de.danoeh.antennapod.debug\ndefaults:\n  match: exact\nsteps:\n  - id: tap-subs\n    tap:\n      target:\n        selector:\n          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions\nEOF\ni=0; for t in \"Title 0\" \"Title 1\" \"Title 2\" \"Title 3\" \"Title 4\" \"بُودكاست الأخبار\" \"مقابلات تقنية\"; do i=$((i+1)); cat <<EOF\n  - id: podcast-$i\n    assert:\n      predicate:\n        kind: visible\n        selector:\n          resourceId: de.danoeh.antennapod.debug:id/fallbackTitleLabel\n          text:\n            value: \"$t\"\nEOF\ndone; } > S01-subscriptions.fahis.yaml; cd .. && for l in en ar; do ./try.sh S01 $l 2>&1 | grep -E '^(failed|passed|RESULT)|step|expected|actual'; done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_014vLEAGxSVdEoAmTtaWC7Tf",
+      "tool_input": {
+        "command": "cd /Users/Shared/fahis-ai-authoring/round/fahis/r1/ws/tests && cat >> S02-podcast-episodes.fahis.yaml <<'EOF'\n  - id: scroll-to-last\n    swipe:\n      direction: up\n      distance: 0.5\n      target:\n        selector:\n          resourceId: de.danoeh.antennapod.debug:id/recyclerView\n      until:\n        selector:\n          resourceId: de.danoeh.antennapod.debug:id/txtvTitle\n          text:\n            value: \"Feed 2: Item 10\"\n        fully: true\n      maxSwipes: 10\n  - id: last-episode\n    assert:\n      predicate:\n        kind: visible\n        selector:\n          resourceId: de.danoeh.antennapod.debug:id/txtvTitle\n          text:\n            value: \"Feed 2: Item 10\"\nEOF\ncd .. && ./try.sh S02 en 2>&1 | grep -E '^(failed|passed|RESULT)|step|expected|actual'"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01VqpJZ97gWLBvF2WkZawbqd",
+      "tool_input": {
+        "command": "for s in S01 S02 S03 S04; do for l in en ar; do echo \"$s $l: $(./try.sh $s $l 2>&1 | grep -E '^RESULT')\"; done; done"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_019GrYPE9XQda2YuQMXgVJKc",
+      "tool_input": {
+        "command": "for s in S05 S06 S07 S08; do for l in en ar; do echo \"$s $l: $(./try.sh $s $l 2>&1 | grep -E '^RESULT')\"; done; done"
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 59,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "All eight scenarios (S01–S08) now have a test in `tests/`, and each passed under `./try.sh` in both English and Arabic. I wrote `NOTES.md` as SCENARIOS.md asks.\n\nI ran each test at least once per language, then re-ran S02, S06 and S07 to check for flakiness. I did not run all eight three times in a row, which is what the final harness does. The batch loop I tried was blocked, so I ran each test by hand.\n\nA few things you'll see in the tests:\n- **One file for both languages:** the bottom-nav taps use resource ids. Texts that differ by language, like screen titles and the \"Search online\" button, are matched with an English|Arabic regex.\n- **Exact Arabic matching:** I set `match: exact`, because the default `ar` profile would strip the damma from `بُودكاست الأخبار`.\n- **Waits:** S06, S07 and S08 each wait for the search results to appear before asserting, because search loads asynchronously. There are no fixed sleeps.\n- **Setup warning:** every run prints \"unicode IME not available\". It didn't affect any test; typing the Arabic search text with the default `fill` worked.",
+  "ttft_ms": 1260,
+  "type": "result",
+  "duration_ms": 373932,
+  "uuid": "c5c89168-1ebb-449a-a186-a347ff58d0bb",
+  "ttft_stream_ms": 876,
+  "time_to_request_ms": 129,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 5,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 6,
+    "input_hooks": 1,
+    "conversation_append": 1,
+    "transcript_persist": 4,
+    "tool_pool_refresh": 1,
+    "init_message": 2,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 2,
+    "model_config_wait": 84,
+    "autocompact": 2,
+    "request_announcements": 2,
+    "query_setup": 1,
+    "model_gates": 0,
+    "tool_schema_build": 4,
+    "message_normalization": 1,
+    "client_creation": 1,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 2,
+  "time_to_request_cpu_ms": 79,
+  "time_to_request_major_faults": 273,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 10,
+    "major_faults": 30,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 46,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 0,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 14,
+    "new_schemas": 14
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 1,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 10,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 0,
+    "headers_ms": 1,
+    "cache_break_record_ms": 0,
+    "plans_ms": 0,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 1,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 877,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "model_usage_since_last_result": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 81,
+      "outputTokens": 15051,
+      "cacheReadInputTokens": 3105981,
+      "cacheCreationInputTokens": 68458,
+      "webSearchRequests": 0,
+      "costUSD": 0.7351021000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1542,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 68458,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "written_at": "2026-12-13T04:48:07.147Z"
+}

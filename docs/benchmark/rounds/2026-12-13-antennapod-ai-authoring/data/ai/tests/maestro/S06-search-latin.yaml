@@ -1,0 +1,8 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/action_search"
+- inputText: "Item 3"
+- pressKey: Enter
+- assertVisible: "Feed 1: Item 3"

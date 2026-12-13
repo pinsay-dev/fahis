@@ -1,0 +1,37 @@
+schemaVersion: 1
+name: S03 arabic podcast
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+steps:
+  - id: tap-subs
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions
+  - id: open-podcast
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/fallbackTitleLabel
+          text:
+            value: "بُودكاست الأخبار"
+  - id: author
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/txtvAuthor
+          text:
+            value: "إذاعة الصباح"
+  - id: episode
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/txtvTitle
+          text:
+            value: "الحلقة ١"

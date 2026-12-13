@@ -1,0 +1,36 @@
+schemaVersion: 1
+name: S07 search arabic
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+steps:
+  - id: open-search
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/action_search
+  - id: type
+    fill:
+      target:
+        selector:
+          role: input
+      text: "الحلقة ٢"
+  - id: wait-result
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/txtvTitle
+          text:
+            value: "الحلقة ٢"
+  - id: result
+    assert:
+      predicate:
+        kind: visible
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/txtvTitle
+          text:
+            value: "الحلقة ٢"

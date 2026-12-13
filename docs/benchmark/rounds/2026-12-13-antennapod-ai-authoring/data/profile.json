@@ -1,0 +1,213 @@
+{
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "ncpu": 18,
+    "memsize_bytes": 51539607552,
+    "macos": "27.2.1",
+    "macos_build": "26B131",
+    "java_home": "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home",
+    "java_version_line": "openjdk version \"17.0.21.1\" 2026-11-17 LTS",
+    "adb_version_line": "Android Debug Bridge version 1.0.41",
+    "emulator_version_line": "Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)",
+    "system_image_revision": "14",
+    "avd_config_pinned": [
+      "hw.ramSize=4096",
+      "hw.cpu.ncore=4",
+      "disk.dataPartition.size=6G",
+      "image.sysdir.1=system-images/android-34/google_apis_playstore/arm64-v8a/",
+      "hw.gpu.mode=swiftshader_indirect",
+      "abi.type=arm64-v8a",
+      "hw.lcd.width=1080",
+      "hw.lcd.height=2400",
+      "hw.lcd.density=420"
+    ],
+    "packages_third_party": [
+      "package:de.danoeh.antennapod.core.tests",
+      "package:de.danoeh.antennapod.debug",
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings"
+    ],
+    "packages_helpers_optional": [
+      "package:dev.pinsay.fahis.ime",
+      "package:io.appium.uiautomator2.server",
+      "package:io.appium.uiautomator2.server.test",
+      "package:io.appium.settings"
+    ],
+    "power_source_line": "Now drawing from 'AC Power'",
+    "low_power_mode_line": "",
+    "maestro_env": "JAVA_HOME set to host.java_home, JAVA_OPTS and MAESTRO_OPTS unset by run.sh"
+  },
+  "avd": {
+    "name": "fahis-oss-34",
+    "config_ini_lines": [
+      "AvdId=fahis-oss-34",
+      "avd.ini.displayname=Fahis OSS bench API 34",
+      "avd.ini.encoding=UTF-8",
+      "PlayStore.enabled=true",
+      "abi.type=arm64-v8a",
+      "hw.cpu.arch=arm64",
+      "hw.cpu.ncore=4",
+      "hw.ramSize=4096",
+      "vm.heapSize=228",
+      "disk.dataPartition.size=6G",
+      "hw.device.manufacturer=Google",
+      "hw.device.name=pixel_6",
+      "hw.lcd.width=1080",
+      "hw.lcd.height=2400",
+      "hw.lcd.density=420",
+      "hw.initialOrientation=portrait",
+      "hw.keyboard=yes",
+      "hw.mainKeys=no",
+      "hw.dPad=no",
+      "hw.trackBall=no",
+      "hw.battery=yes",
+      "hw.sdCard=no",
+      "hw.audioInput=no",
+      "hw.camera.back=none",
+      "hw.camera.front=none",
+      "hw.gps=yes",
+      "hw.accelerometer=yes",
+      "hw.gyroscope=yes",
+      "hw.gpu.enabled=yes",
+      "hw.gpu.mode=swiftshader_indirect",
+      "image.sysdir.1=system-images/android-34/google_apis_playstore/arm64-v8a/",
+      "tag.id=google_apis_playstore",
+      "tag.display=Google Play",
+      "tag.ids=google_apis_playstore",
+      "tag.displaynames=Google Play",
+      "target=android-34",
+      "runtime.network.latency=none",
+      "runtime.network.speed=full",
+      "showDeviceFrame=no"
+    ],
+    "emulator_version": "37.3.10.0 (build_id 16970787)"
+  },
+  "device_settings": {
+    "window_animation_scale": "0",
+    "transition_animation_scale": "0",
+    "animator_duration_scale": "0",
+    "stay_on_while_plugged_in": "15",
+    "screen_off_timeout": "2147483647",
+    "battery": [
+      "AC powered: false",
+      "USB powered: false",
+      "status: 2",
+      "level: 100"
+    ],
+    "system_locale": "en-US",
+    "default_input_method": "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+  },
+  "fingerprint": "google/sdk_gphone64_arm64/emu64a:14/UE1A.230829.036.A4/12096271:user/release-keys",
+  "emulator_serial": "emulator-5582",
+  "ai": {
+    "agent": {
+      "name": "Claude Code",
+      "version": "2.1.337",
+      "model": "claude-sonnet-5-5",
+      "other_models": "none",
+      "auto_update": "off"
+    },
+    "run": "claude -p <prompt> --model claude-sonnet-5-5 --output-format stream-json --max-turns 400 --strict-mcp-config --mcp-config .mcp.json --permission-mode acceptEdits --allowedTools <allowed_tools> --disallowedTools Task,Agent",
+    "prompt": "You are writing UI tests for an Android app with the tool described in TOOL.md. Read SCENARIOS.md and TOOL.md first. Write one test per scenario for this tool, make each pass in English and in Arabic using ./try.sh, then write NOTES.md as SCENARIOS.md asks, and stop.",
+    "caps": {
+      "wall_minutes": 120,
+      "turns": 400
+    },
+    "allowed_tools": [
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep",
+      "TodoWrite",
+      "Bash(./try.sh:*)",
+      "Bash(./dump.sh:*)",
+      "read-only adb on emulator-5582: shell dumpsys, shell UI-hierarchy dump, exec-out",
+      "Bash(mkdir:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "WebFetch to the tool's docs domains",
+      "the tool's own MCP server, if any"
+    ],
+    "workspace": "a fresh workspace and a clean HOME per arm (outside the owner's home, so no personal skills, agents or settings load); a copied login without its refresh token",
+    "order": [
+      "appium",
+      "maestro",
+      "espresso",
+      "fahis",
+      "fahis-src"
+    ],
+    "gate": "after the agent stops, the frozen suite runs per scenario and per language until 3 PASS in a row (at most 6 attempts; INFRA re-runs not counted)",
+    "sample": "S03",
+    "tools": {
+      "fahis": {
+        "version": "0.1.7",
+        "app_access": "black-box (installed APK)",
+        "mcp": {
+          "server": "fahis",
+          "command": "fahis mcp",
+          "maker": "pinsay-dev",
+          "licence": "Apache-2.0"
+        },
+        "docs_domains": [
+          "github.com"
+        ]
+      },
+      "fahis-src": {
+        "version": "0.1.7",
+        "app_access": "black-box replay (installed APK) plus the app source at 08d5fba, read-only, in ws/src (the Espresso arm's tree)",
+        "mcp": {
+          "server": "fahis",
+          "command": "fahis mcp",
+          "maker": "pinsay-dev",
+          "licence": "Apache-2.0"
+        },
+        "docs_domains": [
+          "github.com"
+        ]
+      },
+      "maestro": {
+        "version": "2.13.0",
+        "app_access": "black-box (installed APK)",
+        "mcp": {
+          "server": "maestro",
+          "command": "maestro mcp",
+          "maker": "mobile.dev",
+          "licence": "built into the Maestro CLI"
+        },
+        "docs_domains": [
+          "docs.maestro.dev"
+        ]
+      },
+      "appium": {
+        "version": "3.9.1 (UiAutomator2 driver 8.7.3)",
+        "app_access": "black-box (installed APK)",
+        "mcp": {
+          "server": "appium",
+          "command": "appium-mcp 2.1.5",
+          "maker": "appium org",
+          "licence": "Apache-2.0"
+        },
+        "docs_domains": [
+          "appium.io",
+          "github.com"
+        ]
+      },
+      "espresso": {
+        "version": "",
+        "app_access": "app source at 08d5fba with its UI tests removed (fixture helpers kept), Gradle build",
+        "mcp": {
+          "server": "none",
+          "command": "",
+          "maker": "",
+          "licence": "no official Espresso MCP server"
+        },
+        "docs_domains": [
+          "developer.android.com"
+        ]
+      }
+    }
+  }
+}

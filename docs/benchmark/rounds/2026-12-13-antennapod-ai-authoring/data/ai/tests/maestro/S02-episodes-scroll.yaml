@@ -1,0 +1,14 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions"
+- tapOn:
+    text: "Title 1"
+    index: 0
+- assertVisible: "Feed 2: Item 1"
+- scrollUntilVisible:
+    element: "Feed 2: Item 10"
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Feed 2: Item 10"

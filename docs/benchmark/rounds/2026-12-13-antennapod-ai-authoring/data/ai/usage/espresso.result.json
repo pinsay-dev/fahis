@@ -1,0 +1,235 @@
+{
+  "duration_api_ms": 158387,
+  "stop_reason": "end_turn",
+  "session_id": "bbcc2735-cc3f-4ff8-be79-ad7bf3635f5c",
+  "total_cost_usd": 1.2680208999999998,
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 173521,
+    "cache_read_input_tokens": 3488089,
+    "output_tokens": 22500,
+    "output_tokens_details": {
+      "thinking_tokens": 6560
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 173521,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 435,
+        "cache_read_input_tokens": 197646,
+        "cache_creation_input_tokens": 943,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 943
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 64,
+      "outputTokens": 22500,
+      "cacheReadInputTokens": 3488089,
+      "cacheCreationInputTokens": 173521,
+      "webSearchRequests": 0,
+      "costUSD": 1.2680208999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 6560,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 173521,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_011ibeMDw9VrFkfXFURFzyMH",
+      "tool_input": {
+        "command": "cat try.sh dump.sh; ls; ls app/src/androidTest/java/de/test/antennapod/ai/ app/src/androidTest/java/de/test/antennapod/ui 2>&1 | head -30; ./dump.sh | head -c 3000"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01XwM4o9s1yBknZxZE3aBhAi",
+      "tool_input": {
+        "command": "cat try.sh"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_01TJ2USYBJqtEQ1ZmamBXbRe",
+      "tool_input": {
+        "command": "mkdir -p app/src/androidTest/java/de/test/antennapod/ai && cd app/src/androidTest/java/de/test/antennapod/ai && cat > AiUtil.java <<'EOF'\npackage de.test.antennapod.ai;\n\nimport android.content.Intent;\nimport android.view.View;\nimport androidx.annotation.StringRes;\nimport androidx.test.espresso.contrib.RecyclerViewActions;\nimport androidx.test.platform.app.InstrumentationRegistry;\nimport de.danoeh.antennapod.R;\nimport de.danoeh.antennapod.activity.MainActivity;\nimport de.test.antennapod.EspressoTestUtils;\nimport org.hamcrest.Matcher;\n\nimport static androidx.test.espresso.Espresso.onView;\nimport static androidx.test.espresso.action.ViewActions.click;\nimport static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;\nimport static androidx.test.espresso.action.ViewActions.replaceText;\nimport static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;\nimport static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;\nimport static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;\nimport static androidx.test.espresso.matcher.ViewMatchers.withId;\nimport static androidx.test.espresso.matcher.ViewMatchers.withText;\nimport static org.hamcrest.Matchers.allOf;\nimport static org.hamcrest.Matchers.instanceOf;\nimport static org.hamcrest.Matchers.not;\n\npublic class AiUtil {\n    static final long WAIT = 10000;\n\n    static void launch() {\n        Intent i = new Intent(InstrumentationRegistry.getInstrumentation().getTargetContext(), MainActivity.class);\n        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n        InstrumentationRegistry.getInstrumentation().startActivitySync(i);\n        InstrumentationRegistry.getInstrumentation().waitForIdleSync();\n    }\n\n    static Matcher<View> shown(Matcher<View> m) {\n        return allOf(m, isDisplayed());\n    }\n\n    static Matcher<View> text(String s) {\n        return shown(withText(s));\n    }\n\n    static void waitText(String s) {\n        EspressoTestUtils.waitForViewGlobally(text(s), WAIT);\n    }\n\n    static void clickText(String s) {\n        waitText(s);\n        onView(text(s)).perform(click());\n    }\n\n    static Matcher<View> title(@StringRes int res) {\n        return shown(allOf(withText(res), not(isDescendantOfA(withId(R.id.bottomNavigationView)))));\n    }\n\n    static void waitTitle(@StringRes int res) {\n        EspressoTestUtils.waitForViewGlobally(title(res), WAIT);\n    }\n\n    static void bottomNav(@StringRes int res) {\n        EspressoTestUtils.waitForViewGlobally(allOf(withText(res),\n                isDescendantOfA(withId(R.id.bottomNavigationView)), isDisplayed()), WAIT);\n        EspressoTestUtils.clickBottomNavItem(res);\n    }\n\n    static void openSubscriptions() {\n        bottomNav(R.string.subscriptions_label);\n        waitTitle(R.string.subscriptions_label);\n    }\n\n    static void search(String query) {\n        EspressoTestUtils.waitForViewGlobally(shown(withId(R.id.action_search)), WAIT);\n        onView(shown(withId(R.id.action_search))).perform(click());\n        EspressoTestUtils.waitForViewGlobally(shown(instanceOf(androidx.appcompat.widget.SearchView.SearchAutoComplete.class)), WAIT);\n        onView(shown(instanceOf(androidx.appcompat.widget.SearchView.SearchAutoComplete.class)))\n                .perform(replaceText(query), closeSoftKeyboard());\n    }\n}\nEOF\nw() { n=$1; shift; cat > ${n}Test.java <<EOF\npackage de.test.antennapod.ai;\n\nimport androidx.test.ext.junit.runners.AndroidJUnit4;\nimport de.danoeh.antennapod.R;\nimport org.junit.Test;\nimport org.junit.runner.RunWith;\n\nimport static androidx.test.espresso.Espresso.onView;\nimport static androidx.test.espresso.action.ViewActions.click;\nimport static androidx.test.espresso.assertion.ViewAssertions.matches;\nimport static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;\nimport static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;\nimport static androidx.test.espresso.matcher.ViewMatchers.withId;\nimport static androidx.test.espresso.matcher.ViewMatchers.withText;\nimport static de.test.antennapod.ai.AiUtil.*;\n\n@RunWith(AndroidJUnit4.class)\npublic class ${n}Test {\n    @Test\n    public void test() {\n        launch();\n$(cat)\n    }\n}\nEOF\n}\nw S01 <<'EOF'\n        openSubscriptions();\n        String[] titles = {\"Title 0\", \"Title 1\", \"Title 2\", \"Title 3\", \"Title 4\", \"بُودكاست الأخبار\", \"مقابلات تقنية\"};\n        for (String t : titles) {\n            scrollToText(t);\n            waitText(t);\n        }\nEOF\nw S02 <<'EOF'\n        openSubscriptions();\n        clickText(\"Title 1\");\n        waitText(\"Feed 2: Item 1\");\n        scrollToText(\"Feed 2: Item 10\");\n        waitText(\"Feed 2: Item 10\");\nEOF\nw S03 <<'EOF'\n        openSubscriptions();\n        scrollToText(\"بُودكاست الأخبار\");\n        clickText(\"بُودكاست الأخبار\");\n        waitText(\"إذاعة الصباح\");\n        waitText(\"الحلقة ١\");\nEOF\nw S04 <<'EOF'\n        bottomNav(R.string.queue_label);\n        waitTitle(R.string.queue_label);\n        bottomNav(R.string.inbox_label);\n        waitTitle(R.string.inbox_label);\n        bottomNav(R.string.subscriptions_label);\n        waitTitle(R.string.subscriptions_label);\n        bottomNav(R.string.home_label);\n        waitTitle(R.string.home_label);\nEOF\nw S05 <<'EOF'\n        bottomNav(R.string.queue_label);\n        waitTitle(R.string.queue_label);\n        waitTitle(R.string.no_items_header_label);\nEOF\nw S06 <<'EOF'\n        search(\"Item 3\");\n        waitText(\"Feed 1: Item 3\");\nEOF\nw S07 <<'EOF'\n        search(\"الحلقة ٢\");\n        waitText(\"الحلقة ٢\");\nEOF\nw S08 <<'EOF'\n        search(\"zzqx\");\n        waitTitle(R.string.search_online);\n        onView(withText(\"Feed 1: Item 3\")).check(doesNotExist());\nEOF\ncat >> AiUtil.java <<'EOF'\nEOF\nls"
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_018fwpz1EVyGKxG7EvsYR6u6",
+      "tool_input": {
+        "command": "AI_TOOL=espresso ./try.sh S01 en",
+        "timeout": 600000
+      }
+    },
+    {
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_012a4ej4imWRaNen1YSRxmxW",
+      "tool_input": {
+        "command": "for s in S01 S02 S03 S04 S05 S06 S07 S08; do for l in en ar; do echo \"== $s $l\"; ./try.sh $s $l 2>&1 | grep -E \"^RESULT|Failure|Exception|AssertionError|NoMatching\" | head -4; done; done",
+        "timeout": 600000
+      }
+    }
+  ],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 71,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "All eight scenarios (S01–S08) pass with `./try.sh` in both English and Arabic. I ran each once per language, and the harness's three-in-a-row re-runs are still to come. I wrote `NOTES.md` as SCENARIOS.md asks.\n\nThe tests are in `app/src/androidTest/java/de/test/antennapod/ai/`: one `S0xTest` class per scenario, plus a shared `AiUtil.java` helper.\n\n- **Scrolling (S01–S03):** Espresso's `swipeUp()` doesn't work on the Subscriptions and episode screens, because it starts at the bottom edge, over the bottom navigation bar. `AiUtil.scrollToText` uses a custom swipe from 65% to 30% of the screen height instead.\n- **Screen titles:** these are matched by string resource, so the same test checks the English or Arabic text depending on the attempt's language.\n- **Search (S06–S08):** the query goes in with `replaceText`, so no keyboard or IME is involved.\n- **S08:** the only check that no episode or podcast is listed is that `Feed 1: Item 3` does not exist, alongside waiting for the \"Search online\" button.\n- **Waits:** there are no fixed sleeps. Every wait polls for the view for up to 10 seconds.",
+  "ttft_ms": 1795,
+  "type": "result",
+  "duration_ms": 406685,
+  "uuid": "eee421a6-909b-40ac-8d6e-7d5a6279e307",
+  "ttft_stream_ms": 1410,
+  "time_to_request_ms": 263,
+  "time_to_request_phases_ms": {
+    "other": 3,
+    "system_prompt": 8,
+    "resume_other": 0,
+    "process_user_input": 2,
+    "input_attachments": 6,
+    "input_hooks": 1,
+    "conversation_append": 0,
+    "transcript_persist": 3,
+    "tool_pool_refresh": 1,
+    "init_message": 3,
+    "init_frame_send": 2,
+    "engine_pickup": 0,
+    "loop_entry": 3,
+    "message_prep": 2,
+    "model_config_wait": 215,
+    "autocompact": 1,
+    "request_announcements": 4,
+    "query_setup": 0,
+    "model_gates": 1,
+    "tool_schema_build": 4,
+    "message_normalization": 0,
+    "client_creation": 2,
+    "request_build": 2
+  },
+  "turn_start_resume_kind": "none",
+  "process_turn_index": 0,
+  "time_to_request_loop_lag_ms": 11,
+  "time_to_request_cpu_ms": 132,
+  "time_to_request_major_faults": 0,
+  "input_attachments_detail": {
+    "slowest_producer": "skill_listing",
+    "slowest_producer_ms": 3,
+    "cpu_ms": 9,
+    "major_faults": 0,
+    "setup_ms": 0,
+    "prompt_producers_ms": 0,
+    "ambient_start_ms": 1,
+    "ambient_wait_ms": 3,
+    "render_ms": 0,
+    "producers": 46,
+    "token_counts": 0
+  },
+  "tool_schema_build_detail": {
+    "betas_ms": 0,
+    "waits_ms": 0,
+    "placement_ms": 1,
+    "render_ms": 3,
+    "after_ms": 0,
+    "other_ms": 0,
+    "tools": 14,
+    "new_schemas": 14
+  },
+  "message_normalization_detail": {
+    "before_ms": 0,
+    "normalize_ms": 0,
+    "images_ms": 0,
+    "post_process_ms": 0,
+    "after_ms": 0,
+    "other_ms": 0,
+    "messages": 11,
+    "wire_messages": 2
+  },
+  "request_build_detail": {
+    "records_ms": 0,
+    "system_ms": 1,
+    "headers_ms": 0,
+    "cache_break_record_ms": 0,
+    "plans_ms": 1,
+    "retry_setup_ms": 0,
+    "sent_build_ms": 0,
+    "record_attempt_ms": 0,
+    "other_ms": 0,
+    "sent_build_safety_context_ms": 0,
+    "sent_build_cache_breakpoints_ms": 0,
+    "sent_build_surrogate_scan_ms": 0
+  },
+  "first_content_frame_ms": 1410,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "model_usage_since_last_result": {
+    "claude-sonnet-5-5": {
+      "inputTokens": 64,
+      "outputTokens": 22500,
+      "cacheReadInputTokens": 3488089,
+      "cacheCreationInputTokens": 173521,
+      "webSearchRequests": 0,
+      "costUSD": 1.2680208999999998,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 6560,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 173521,
+      "canonicalModel": "claude-sonnet-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "written_at": "2026-12-13T05:17:03.202Z"
+}

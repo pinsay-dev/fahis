@@ -424,7 +424,7 @@ var (
 	}
 	limitsList = []pointView{
 		{"limits.speed", "time", true, "time"},
-		{"limits.authoring", "pen", true, "authoring"},
+		{"limits.authoring", "pen", true, "ai"},
 		{"limits.resources", "cpu", true, "resources"},
 		{"limits.devices", "phone", false, ""},
 	}
@@ -433,6 +433,7 @@ var (
 		{"strengths.reliability", "check", true, "reliability"},
 		{"strengths.breaks", "shield", true, "breaks"},
 		{"strengths.host", "memory", true, "resources"},
+		{"strengths.authoring", "pen", true, "ai"},
 	}
 	stepsList = []pointView{
 		{Key: "how.connect", Icon: "plug"},
