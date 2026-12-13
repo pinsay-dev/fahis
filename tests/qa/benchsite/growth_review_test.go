@@ -1130,6 +1130,63 @@ func TestQAGrowthReview(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("growth-review AC16 — Arabic v2 pages say التي تم قياسها, never مقيس; the results H1 is v2.res.title; the platforms card is v2.cap.platforms", func(t *testing.T) {
+		// CEO Amendment 1 in REQUEST.md (2026-12-13), built in T09.
+		ar, en := copies["ar"], copies["en"]
+		if ar["v2.res.title"] != "النتائج التي تم قياسها" {
+			t.Errorf("copy.ar.json v2.res.title = %q, want النتائج التي تم قياسها", ar["v2.res.title"])
+		}
+		if en["v2.res.title"] == "" {
+			t.Errorf("copy.en.json lacks v2.res.title")
+		}
+		for _, k := range []string{"v2.res.title", "v2.numbers.title", "v2.notahead.text", "v2.res.intro", "v2.results.rounds", "v2.page.description", "round.2026-12-07-antennapod-appium.note"} {
+			if v := ar[k]; v == "" || strings.Contains(v, "مقيس") || !strings.Contains(v, "تم قياس") {
+				t.Errorf("copy.ar.json %s = %q, want the relative form (تم قياس…) and no مقيس", k, v)
+			}
+		}
+		if en["v2.cap.platforms.text"] != "Android, iOS and smart TV targets; the support matrix lists what is qualified on each." {
+			t.Errorf("copy.en.json v2.cap.platforms.text = %q", en["v2.cap.platforms.text"])
+		}
+		seen := 0
+		for _, p := range ps {
+			c := copies[p.lang]
+			if p.lang == "ar" {
+				seen++
+				// Visible text, head metas and JSON-LD alike: no form of مقيس anywhere on the page.
+				if n := strings.Count(p.src, "مقيس"); n > 0 {
+					i := strings.Index(p.src, "مقيس")
+					lo, hi := i-120, i+120
+					if lo < 0 {
+						lo = 0
+					}
+					if hi > len(p.src) {
+						hi = len(p.src)
+					}
+					t.Errorf("%s: %d × مقيس on the page, e.g. …%s…", p.name, n, strings.ToValidUTF8(p.src[lo:hi], ""))
+				}
+			}
+			if p.kind == "results" {
+				h1 := elements(p.src, `<h1\b`)
+				if len(h1) != 1 || text(h1[0]) != text(c["v2.res.title"]) {
+					t.Errorf("%s: H1 %q, want v2.res.title %q", p.name, text(strings.Join(h1, "")), c["v2.res.title"])
+				}
+			}
+			if p.kind == "home" {
+				why := element(p.src, "why")
+				want := text(c["v2.cap.platforms.text"])
+				if !strings.Contains(text(why), want) || !strings.Contains(text(why), text(c["v2.cap.platforms.title"])) {
+					t.Errorf("%s: #why lacks the v2.cap.platforms card %q", p.name, want)
+				}
+				if old := text(c["hero.cap.platforms.text"]); old != "" && old != want && strings.Contains(text(why), old) {
+					t.Errorf("%s: #why still shows the old hero.cap.platforms text", p.name)
+				}
+			}
+		}
+		if seen != 3 {
+			t.Errorf("%d Arabic v2 pages, want 3", seen)
+		}
+	})
 }
 
 func fileExists(root, rel string) bool {

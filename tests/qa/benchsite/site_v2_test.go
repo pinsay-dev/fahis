@@ -496,14 +496,19 @@ func TestQASiteV2(t *testing.T) {
 			}
 
 			// #why: v1's four capabilities, the third replaced by v2.cap.replay since
-			// 2026-12-13-fahis-benchmark-growth-review F19 (T06).
+			// 2026-12-13-fahis-benchmark-growth-review F19 (T06), the second by
+			// v2.cap.platforms since CEO Amendment 1 (T09).
 			why := liTexts(element(mn, "why"), `<ul\b`)
 			oldCaps := liTexts(old.src, `<ul\b[^>]*class="caps"`)
 			if len(oldCaps) == 4 {
+				oldCaps[1] = text(c["v2.cap.platforms.title"]) + " " + text(c["v2.cap.platforms.text"])
 				oldCaps[2] = text(c["v2.cap.replay.title"]) + " " + text(c["v2.cap.replay.text"])
 			}
+			if c["v2.cap.platforms.title"] == "" || c["v2.cap.platforms.text"] == "" {
+				t.Errorf("%s: copy lacks v2.cap.platforms.title/text", p.name)
+			}
 			if len(why) != 4 || strings.Join(why, "|") != strings.Join(oldCaps, "|") {
-				t.Errorf("%s: #why items %q, want v1's capabilities with v2.cap.replay third %q", p.name, why, oldCaps)
+				t.Errorf("%s: #why items %q, want v1's capabilities with v2.cap.platforms second and v2.cap.replay third %q", p.name, why, oldCaps)
 			}
 
 			// #how: four numbered static steps, v1's titles.
