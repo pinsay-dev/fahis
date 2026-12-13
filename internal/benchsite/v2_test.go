@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
@@ -493,6 +494,141 @@ func TestV2ResultsJumpAndOrder(t *testing.T) {
 		}
 		if m[1] != wantRawURL {
 			t.Errorf("%s: footer data link = %q, want %q", f, m[1], wantRawURL)
+		}
+	}
+}
+
+func TestV2Head(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	titleRe := regexp.MustCompile(`<title>(.*?)</title>`)
+	metaNameRe := func(name string) *regexp.Regexp {
+		return regexp.MustCompile(`<meta name="` + regexp.QuoteMeta(name) + `" content="([^"]*)">`)
+	}
+	metaPropRe := func(prop string) *regexp.Regexp {
+		return regexp.MustCompile(`<meta property="` + regexp.QuoteMeta(prop) + `" content="([^"]*)">`)
+	}
+	preloadRe := regexp.MustCompile(`<link rel="preload" href="([^"]*)" as="font" type="font/woff2" crossorigin>`)
+
+	mustAttr := func(f, s string, re *regexp.Regexp, label string) string {
+		m := re.FindStringSubmatch(s)
+		if len(m) < 2 {
+			t.Errorf("%s: missing %s", f, label)
+			return ""
+		}
+		return html.UnescapeString(m[1])
+	}
+
+	titles := map[string]string{}
+	descs := map[string]string{}
+	for _, c := range []struct {
+		file, lang, loc, altLoc string
+	}{
+		{"docs/index.html", "en", "en_US", "ar_AR"},
+		{"docs/ar/index.html", "ar", "ar_AR", "en_US"},
+		{"docs/results/index.html", "en", "en_US", "ar_AR"},
+		{"docs/ar/results/index.html", "ar", "ar_AR", "en_US"},
+		{"docs/compare/index.html", "en", "en_US", "ar_AR"},
+		{"docs/ar/compare/index.html", "ar", "ar_AR", "en_US"},
+	} {
+		b, ok := pages[c.file]
+		if !ok {
+			t.Fatalf("%s not rendered", c.file)
+		}
+		s := string(b)
+
+		title := mustAttr(c.file, s, titleRe, "<title>")
+		desc := mustAttr(c.file, s, metaNameRe("description"), "meta description")
+		if n := utf8.RuneCountInString(title); n == 0 || n > 65 {
+			t.Errorf("%s: title rune count = %d, want 1..65 (%q)", c.file, n, title)
+		}
+		if n := utf8.RuneCountInString(desc); n == 0 || n > 155 {
+			t.Errorf("%s: description rune count = %d, want 1..155 (%q)", c.file, n, desc)
+		}
+		if prev, dup := titles[title]; dup {
+			t.Errorf("%s: duplicate title %q (also in %s)", c.file, title, prev)
+		}
+		titles[title] = c.file
+		if prev, dup := descs[desc]; dup {
+			t.Errorf("%s: duplicate description %q (also in %s)", c.file, desc, prev)
+		}
+		descs[desc] = c.file
+
+		for _, want := range []string{
+			`<meta property="og:type" content="website">`,
+			`<meta property="og:site_name" content="Fahis">`,
+			`<meta property="og:locale" content="` + c.loc + `">`,
+			`<meta property="og:locale:alternate" content="` + c.altLoc + `">`,
+			`<meta property="og:image:width" content="1280">`,
+			`<meta property="og:image:height" content="640">`,
+			`<meta name="twitter:card" content="summary_large_image">`,
+		} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%s: missing %s", c.file, want)
+			}
+		}
+
+		if got := mustAttr(c.file, s, metaPropRe("og:title"), "og:title"); got != title {
+			t.Errorf("%s: og:title = %q, want %q", c.file, got, title)
+		}
+		if got := mustAttr(c.file, s, metaNameRe("twitter:title"), "twitter:title"); got != title {
+			t.Errorf("%s: twitter:title = %q, want %q", c.file, got, title)
+		}
+		if got := mustAttr(c.file, s, metaPropRe("og:description"), "og:description"); got != desc {
+			t.Errorf("%s: og:description = %q, want %q", c.file, got, desc)
+		}
+		if got := mustAttr(c.file, s, metaNameRe("twitter:description"), "twitter:description"); got != desc {
+			t.Errorf("%s: twitter:description = %q, want %q", c.file, got, desc)
+		}
+		ogImg := mustAttr(c.file, s, metaPropRe("og:image"), "og:image")
+		if ogImg == "" {
+			t.Errorf("%s: empty og:image", c.file)
+		}
+		if got := mustAttr(c.file, s, metaNameRe("twitter:image"), "twitter:image"); got != ogImg {
+			t.Errorf("%s: twitter:image = %q, want %q", c.file, got, ogImg)
+		}
+		ogAlt := mustAttr(c.file, s, metaPropRe("og:image:alt"), "og:image:alt")
+		if ogAlt == "" {
+			t.Errorf("%s: empty og:image:alt", c.file)
+		}
+		if got := mustAttr(c.file, s, metaNameRe("twitter:image:alt"), "twitter:image:alt"); got != ogAlt {
+			t.Errorf("%s: twitter:image:alt = %q, want %q", c.file, got, ogAlt)
+		}
+		if got := mustAttr(c.file, s, metaPropRe("og:url"), "og:url"); got == "" {
+			t.Errorf("%s: empty og:url", c.file)
+		}
+
+		preloads := preloadRe.FindAllStringSubmatch(s, -1)
+		if c.lang == "ar" {
+			if !strings.Contains(title, "فاحِص") {
+				t.Errorf("%s: title %q missing Arabic name فاحِص", c.file, title)
+			}
+			if len(preloads) != 2 {
+				t.Errorf("%s: %d font preloads, want 2", c.file, len(preloads))
+			}
+			for _, m := range preloads {
+				rel := path.Join(path.Dir(c.file), m[1])
+				if !strings.HasPrefix(rel, "docs/site/fonts/") {
+					t.Errorf("%s: preload %q resolves to %s, outside docs/site/fonts/", c.file, m[1], rel)
+					continue
+				}
+				if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+					t.Errorf("%s: preload target %s does not exist: %v", c.file, rel, err)
+				}
+			}
+		} else {
+			if strings.Contains(s, `rel="preload"`) {
+				t.Errorf("%s: EN page unexpectedly has rel=\"preload\"", c.file)
+			}
+		}
+
+		if strings.HasSuffix(c.file, "/compare/index.html") {
+			if n := strings.Count(s, "<h1"); n != 1 {
+				t.Errorf("%s: %d <h1>, want 1", c.file, n)
+			}
+			if n := strings.Count(s, "<h2"); n < 2 {
+				t.Errorf("%s: %d <h2>, want >= 2", c.file, n)
+			}
 		}
 	}
 }

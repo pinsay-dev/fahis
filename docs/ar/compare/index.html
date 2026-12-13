@@ -4,19 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>مقارنة Fahis بأدوات اختبار الواجهة الأخرى</title>
-<meta name="description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<title>فاحِص (Fahis) مقابل Espresso وMaestro وAppium: ماذا تغطي كل أداة</title>
+<meta name="description" content="أي أداة تحتاج شيفرة التطبيق، وتعمل على iOS والتلفاز الذكي، وتقرأ العربية وRTL، وتعمل مع وكلاء الذكاء الاصطناعي؟ كل خلية لأداة أخرى تضم رابط مصدرها.">
 <link rel="icon" type="image/png" sizes="32x32" href="../../brand/fahis-app-icon-32.png">
 <link rel="apple-touch-icon" href="../../brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="مقارنة Fahis بأدوات اختبار الواجهة الأخرى">
-<meta property="og:description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<meta property="og:site_name" content="Fahis">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="فاحِص (Fahis) مقابل Espresso وMaestro وAppium: ماذا تغطي كل أداة">
+<meta property="og:description" content="أي أداة تحتاج شيفرة التطبيق، وتعمل على iOS والتلفاز الذكي، وتقرأ العربية وRTL، وتعمل مع وكلاء الذكاء الاصطناعي؟ كل خلية لأداة أخرى تضم رابط مصدرها.">
 <meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="فاحِص (Fahis): اختبارات صندوق أسود لتطبيقات Android وiOS والتلفاز الذكي">
 <meta property="og:url" content="https://pinsay-dev.github.io/fahis/ar/compare/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="فاحِص (Fahis) مقابل Espresso وMaestro وAppium: ماذا تغطي كل أداة">
+<meta name="twitter:description" content="أي أداة تحتاج شيفرة التطبيق، وتعمل على iOS والتلفاز الذكي، وتقرأ العربية وRTL، وتعمل مع وكلاء الذكاء الاصطناعي؟ كل خلية لأداة أخرى تضم رابط مصدرها.">
+<meta name="twitter:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta name="twitter:image:alt" content="فاحِص (Fahis): اختبارات صندوق أسود لتطبيقات Android وiOS والتلفاز الذكي">
 <link rel="canonical" href="https://pinsay-dev.github.io/fahis/ar/compare/">
 <link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/compare/">
 <link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/compare/">
 <link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/compare/">
+<link rel="preload" href="../../site/fonts/thmanyahsans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../site/fonts/thmanyahsans-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../site/v2.css">
 </head>
 <body>
@@ -24,7 +37,7 @@
 <header class="top"><div class="wrap top-in">
 <a class="logo" href="../"><picture>
 <source srcset="../../brand/fahis-logo-gold-transparent-white.svg" media="(prefers-color-scheme: dark)">
-<img src="../../brand/fahis-logo-gold-transparent.svg" alt="Fahis" width="73" height="40">
+<img src="../../brand/fahis-logo-gold-transparent.svg" alt="فاحِص (Fahis)" width="73" height="40">
 </picture></a>
 <nav aria-label="الموقع"><ul>
 <li><a href="../results/">القياس</a></li>
@@ -36,10 +49,11 @@
 </div></header>
 <main id="main"><div class="wrap page">
 <header class="page-head">
-<h1>ما تغطيه كل أداة</h1>
+<h1>مقارنة فاحِص (Fahis) بـEspresso وMaestro وAppium</h1>
 <p class="section-lede">لا يضم الجدول إلا الأدوات التي قسناها. الخانات مأخوذة من توثيق كل أداة ورخصتها ومن تقارير جولاتنا (كل خانة معبّأة لأداة أخرى تربط بمصدرها)؛ وخانات Fahis مأخوذة من مصفوفة الدعم الخاصة به. «غير معروف» تعني أنه لا يوجد مصدر أولي يذكر ذلك، والرمز ⓘ بجانب القيمة يشرح السبب.</p>
 </header>
-<section id="coverage" aria-label="ما تغطيه كل أداة">
+<section id="coverage" aria-labelledby="coverage-title">
+<h2 id="coverage-title">ما تغطيه كل أداة</h2>
 <div class="scroll" tabindex="0" role="group" aria-label="ما تغطيه كل أداة">
 <table class="coverage">
 <caption>ما تغطيه كل أداة</caption>
@@ -96,6 +110,9 @@
 </tbody>
 </table>
 </div>
+</section>
+<section id="reading" aria-labelledby="reading-title">
+<h2 id="reading-title">كيف تُقرأ خانة العربية / RTL</h2>
 <p class="cov-legend"><strong>العربية / RTL:</strong> نعم = يُطابَق النص العربي بصيغه المكتوبة (التشكيل وأشكال الألف والتطويل والأرقام) دون أنماط مكتوبة يدوياً؛ جزئي = تعمل الاختبارات على تطبيق بالعربية أو من اليمين إلى اليسار، بمطابقة حرفية للنص فقط (قسناه)، أو يذكر توثيقها تشغيل التطبيق بلغة أخرى دون مطابقة كهذه.</p>
 </section>
 </div></main>
