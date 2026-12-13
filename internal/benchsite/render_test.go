@@ -244,8 +244,9 @@ func TestDataMetricsMatch(t *testing.T) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
+		articles := articleRe.FindAllStringSubmatchIndex(s, -1) // once per page: the loop below asks per <data>
 		roundAt := func(pos int) string {
-			for _, loc := range articleRe.FindAllStringSubmatchIndex(s, -1) {
+			for _, loc := range articles {
 				if pos >= loc[0] && pos < loc[1] {
 					return s[loc[2]:loc[3]]
 				}

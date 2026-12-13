@@ -95,7 +95,7 @@
       "tool_name": "Bash",
       "tool_use_id": "toolu_012UScB3xiAD5iaXFuUzyg7n",
       "tool_input": {
-        "command": "mv tests/test_S06_search_latin.py ../S06.bak.py 2>/dev/null || mv tests/test_S06_search_latin.py /private/tmp/claude-502/-Users-Shared-fahis-ai-authoring-round-appium-r1-ws/dc79cc8b-c638-4fd1-b633-4339db301d29/scratchpad/S06.bak; mv tests/test_S99_probe.py tests/test_S06_probe.py; sed -i '' 's/test_S99_probe/test_S06_probe/' tests/test_S06_probe.py; ls tests .."
+        "command": "mv tests/test_S06_search_latin.py ../S06.bak.py 2>/dev/null || mv tests/test_S06_search_latin.py <scratchpad>/S06.bak; mv tests/test_S99_probe.py tests/test_S06_probe.py; sed -i '' 's/test_S99_probe/test_S06_probe/' tests/test_S06_probe.py; ls tests .."
       }
     }
   ],
