@@ -452,6 +452,8 @@ var (
 		{"card.breaks", "shield", true, "breaks"},
 		{"card.time", "time", true, "time"},
 	}
+	// limitsList and strengthsList carry an authoring item that quotes ai.* metrics: the pages render only while
+	// docs/benchmark/rounds holds a measured authoring round (its metrics are merged into the page's).
 	limitsList = []pointView{
 		{"limits.speed", "time", true, "time"},
 		{"limits.authoring", "pen", true, "ai"},

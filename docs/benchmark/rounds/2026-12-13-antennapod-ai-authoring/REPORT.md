@@ -41,7 +41,7 @@ benchmark also make Fahis.
 - **Lines of test code:** 361, 365, 105, 124, 228.
 - **Workarounds:** Appium 3 (one fixed wait in its shared scroll helper, used by S01, S02 and S03), every other tool 0.
 - **Reading:** black-box Fahis led every other tool on no dimension. It used more tokens than Appium and Maestro, wrote
-  the most lines, took longer and needed more test runs than Appium, passed fewer scenarios on the first run than
+  more lines than every other tool, took longer and needed more test runs than Appium, passed fewer scenarios on the first run than
   Espresso, and tied on fix iterations (with Appium and Espresso) and on the gate. With the source to search, Fahis was
   the fastest, needed the fewest test runs, no fix and passed all 8 on the first run, but still used more tokens than
   Appium and Maestro and wrote the most lines.
@@ -200,8 +200,8 @@ No other run was stopped or repeated.
   source reads.
 - `data/ai/attempts.tsv`: every `./try.sh` run while writing; `data/ai/gate.tsv`: the gate per scenario and language.
 - `data/ai/workarounds.tsv`, `data/ai/interruptions.tsv`, `data/ai/source_reads.tsv`.
-- `data/ai/usage/`: each session's own result with its usage (the runs' folder path shortened to `<round>/`, nothing
-  else changed); `data/ai/tests/`: every authored suite as frozen;
+- `data/ai/usage/`: each session's own result with its usage (the runs' folder path shortened to `<round>/` and the
+  agent's scratchpad path to `<scratchpad>`, nothing else changed); `data/ai/tests/`: every authored suite as frozen;
   `data/ai/sample/`: S03 per tool, unedited.
 - `data/SCENARIOS.md`: the scenarios every run got; `data/profile.json`: host, emulator, agent settings, prompt, caps,
   allowed tools and the MCP server of each tool.
