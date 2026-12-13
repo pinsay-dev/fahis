@@ -50,8 +50,28 @@ var oldClaims = []string{
 	"اختبارات الواجهة دون الشيفرة المصدرية",
 }
 
-// reOnlyWithout matches "without the app's source code" not preceded by "or " (the new copy says "with or without").
-var reOnlyWithout = regexp.MustCompile(`(^|[^r] )without the app's source code`)
+const withoutPhrase = "without the app's source code"
+
+// onlyWithout returns the first "without the app's source code" in body that is not part of
+// "with or without the app's source code" (case-insensitive prefix), with up to 30 bytes before it; "" when none.
+func onlyWithout(body string) string {
+	off := 0
+	for {
+		i := strings.Index(body[off:], withoutPhrase)
+		if i < 0 {
+			return ""
+		}
+		i += off
+		if !strings.HasSuffix(strings.ToLower(body[:i]), "with or ") {
+			start := i - 30
+			if start < 0 {
+				start = 0
+			}
+			return body[start : i+len(withoutPhrase)]
+		}
+		off = i + len(withoutPhrase)
+	}
+}
 
 func TestQASourceMessage(t *testing.T) {
 	root := repoRoot(t)
@@ -100,7 +120,7 @@ func TestQASourceMessage(t *testing.T) {
 					t.Errorf("%s: old claim %q is back", p.name, c)
 				}
 			}
-			if m := reOnlyWithout.FindString(body); m != "" {
+			if m := onlyWithout(body); m != "" {
 				t.Errorf("%s: %q (want \"with or without\")", p.name, m)
 			}
 		}
@@ -126,4 +146,22 @@ func html2text(src string) string {
 		}
 	}
 	return b.String()
+}
+
+func TestQAOnlyWithout(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		flag bool
+	}{
+		{"Fahis tests with or without the app's source code.", false},
+		{"With or without the app's source code.", false},
+		{"Fahis runs faster without the app's source code.", true},
+		{"Tests without the app's source code.", true},
+		{"without the app's source code at the start", true},
+		{"with or without the app's source code, then or without the app's source code", true},
+	} {
+		if got := onlyWithout(c.in) != ""; got != c.flag {
+			t.Errorf("onlyWithout(%q) flagged=%v, want %v", c.in, got, c.flag)
+		}
+	}
 }
