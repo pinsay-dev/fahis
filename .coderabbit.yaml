@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit review settings for Fahis (Go CLI + static benchmark site).
 # Schema: https://coderabbit.ai/integrations/schema.v2.json · docs: https://docs.coderabbit.ai/reference/configuration
-# CodeRabbit is an extra reviewer: it comments only. It never approves, merges or pushes commits.
+# CodeRabbit is an extra reviewer: it comments; it never approves or merges, and commits nothing on its own.
 language: en-US
 reviews:
   profile: chill
@@ -24,8 +24,11 @@ reviews:
     enabled: true
     drafts: false
     auto_incremental_review: true
+    # Never pause: every push to an open PR is reviewed (default pauses after 5 reviewed commits).
+    auto_pause_after_reviewed_commits: 0
     base_branches: []
-  # CodeRabbit never writes to a branch: fixes come from the maintainers.
+  # No finishing touch commits on its own; fixes come from the maintainers. These switches do not
+  # block chat commands: a user with write access can still ask CodeRabbit to commit a suggestion.
   finishing_touches:
     unit_tests:
       enabled: false
