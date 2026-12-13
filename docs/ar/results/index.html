@@ -50,12 +50,12 @@
 </div></header>
 <main id="main"><div class="wrap page">
 <header class="page-head">
-<h1>النتائج المقيسة</h1>
-<p class="section-lede">جولات مقيسة على تطبيقين: جولتا هاتف وجولة لكتابة الاختبارات بالذكاء الاصطناعي على تطبيق Android واحد (AntennaPod)، وجولة Android TV على Jellyfin. كل رقم مصدره ملفات البيانات المنشورة.</p>
+<h1>النتائج التي تم قياسها</h1>
+<p class="section-lede">جولات تم قياسها على تطبيقين: جولتا هاتف وجولة لكتابة الاختبارات بالذكاء الاصطناعي على تطبيق Android واحد (AntennaPod)، وجولة Android TV على Jellyfin. كل رقم مصدره ملفات البيانات المنشورة.</p>
 <nav class="toc" aria-label="في هذه الصفحة"><ul>
 <li><a href="#conditions">ما لا يُظهره هذا القياس</a></li>
 <li><a href="#verdict">حيث يتقدّم وحيث لا يتقدّم</a></li>
-<li><a href="#rounds">الجولات المقيسة</a></li>
+<li><a href="#rounds">الجولات التي تم قياسها</a></li>
 <li><a href="#method">المنهج</a></li>
 </ul></nav>
 </header>
@@ -91,7 +91,7 @@
 </div>
 </section>
 <section id="rounds" aria-labelledby="rounds-title">
-<h2 id="rounds-title">الجولات المقيسة</h2>
+<h2 id="rounds-title">الجولات التي تم قياسها</h2>
 <nav class="round-jump" aria-label="الجولات في هذه الصفحة"><ul>
 <li><a href="#round-2026-12-13-antennapod-ai-authoring">كتابة الاختبارات بالذكاء الاصطناعي: <data value="AntennaPod" data-metric="ai.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="ai.app.version">3.13.0-beta1</data>، <data value="2026-12-13" data-metric="ai.date">2026-12-13</data></a></li>
 <li><a href="#round-2026-12-06-jellyfin-androidtv">جولة Android TV: <data value="Jellyfin for Android TV" data-metric="round.app.name">Jellyfin for Android TV</data> <data value="0.20.1" data-metric="round.app.version">0.20.1</data>، <data value="2026-12-09" data-metric="round.date">2026-12-09</data></a></li>
@@ -750,7 +750,7 @@ public class S03Test {
 <article class="round" id="round-2026-12-07-antennapod-appium">
 <h3>جولة الهاتف مع Appium: <data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>، <data value="2026-12-08" data-metric="round.date">2026-12-08</data></h3>
 <p class="versions">إصدارات الأدوات: <span class="version">Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data></span> <span class="version">Appium <data value="3.9.1 (UiAutomator2 driver 8.7.3)" data-metric="round.tool.appium.version">3.9.1 (UiAutomator2 driver 8.7.3)</data></span> <span class="version">Maestro <data value="2.13.0" data-metric="round.tool.maestro.version">2.13.0</data></span></p>
-<p class="round-note"><strong>الجديد في هذه الجولة: Appium.</strong> أُعيد تشغيل Espresso وFahis وMaestro على التهيئة نفسها، في دورة واحدة مع Appium. نقل وكيل برمجة بالذكاء الاصطناعي اختبارات Appium من شيفرة Espresso على نماذج غير التي نقلت اختبارات Fahis وMaestro، لذلك لا يُقارَن زمن كتابة الاختبارات بين الأدوات. يعمل خادم Appium خارج زمن الأداة المقيس، كما في التكامل المستمر. يثبّت كلٌّ من Fahis وAppium نسخته الخاصة من التطبيق المساعد نفسه، فيثبّت كلٌّ منهما نسخته داخل زمن أمره المقيس في كل محاولة تقريباً في هذه الدورة، ويقيس التقرير كلفة هذا التبديل على حدة.</p>
+<p class="round-note"><strong>الجديد في هذه الجولة: Appium.</strong> أُعيد تشغيل Espresso وFahis وMaestro على التهيئة نفسها، في دورة واحدة مع Appium. نقل وكيل برمجة بالذكاء الاصطناعي اختبارات Appium من شيفرة Espresso على نماذج غير التي نقلت اختبارات Fahis وMaestro، لذلك لا يُقارَن زمن كتابة الاختبارات بين الأدوات. يعمل خادم Appium خارج زمن الأداة الذي تم قياسه، كما في التكامل المستمر. يثبّت كلٌّ من Fahis وAppium نسخته الخاصة من التطبيق المساعد نفسه، فيثبّت كلٌّ منهما نسخته داخل زمن أمره الذي تم قياسه في كل محاولة تقريباً في هذه الدورة، ويقيس التقرير كلفة هذا التبديل على حدة.</p>
 <p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md">التقرير الكامل لهذه الجولة</a></p>
 <section class="panel" id="r-2026-12-07-antennapod-appium-reliability">
 <h4 id="r-2026-12-07-antennapod-appium-reliability-t">الموثوقية</h4>
