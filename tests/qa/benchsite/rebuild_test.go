@@ -13,7 +13,7 @@ import (
 // The rebuild tests copy the site's inputs into a temporary module, change the data, and run the repo's own generator
 // and checks there (built from this checkout), the way a contributor would after editing the data.
 
-// sandbox is a temporary module holding go.mod, docs/ and internal/benchsite/testdata, with the generator and the
+// sandbox is a temporary module holding go.mod, CHANGELOG.en.md, docs/ and internal/benchsite/testdata, with the generator and the
 // benchsite test binary built from the real checkout.
 type sandbox struct {
 	dir, gen, check string
@@ -30,6 +30,8 @@ func newSandbox(t *testing.T) sandbox {
 	run(t, root, "go", "build", "-o", sb.gen, "./internal/benchsite/gen")
 	run(t, root, "go", "test", "-c", "-o", sb.check, "./internal/benchsite")
 	copyFile(t, filepath.Join(root, "go.mod"), filepath.Join(sb.dir, "go.mod"))
+	// The generator reads the current release from CHANGELOG.en.md (2026-12-13-fahis-benchmark-growth-review, PLAN D2).
+	copyFile(t, filepath.Join(root, "CHANGELOG.en.md"), filepath.Join(sb.dir, "CHANGELOG.en.md"))
 	copyTree(t, filepath.Join(root, "docs"), filepath.Join(sb.dir, "docs"))
 	copyTree(t, filepath.Join(root, "internal", "benchsite", "testdata"), filepath.Join(sb.dir, "internal", "benchsite", "testdata"))
 	return sb

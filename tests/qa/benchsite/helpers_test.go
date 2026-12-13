@@ -285,6 +285,7 @@ type round struct {
 	Status   string `json:"status"`
 	Kind     string `json:"kind"`     // "" = a phone round; "tv" = the TV round's layout (kind: tv); "authoring" = an AI-authoring round (2026-12-08-fahis-site-readable Part B)
 	Headline bool   `json:"headline"` // the round the headline quotes
+	Home     bool   `json:"home"`     // the round the v2 pages' numbers quote (2026-12-13-fahis-benchmark-growth-review)
 	Date     string `json:"date"`
 	App      struct {
 		Name, Version, Commit, URL string
