@@ -1,0 +1,47 @@
+schemaVersion: 1
+name: S08 search no results
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+steps:
+  - id: open-search
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/action_search
+  - id: type
+    fill:
+      target:
+        selector:
+          role: input
+      text: "zzqx"
+  - id: wait-button
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/actionButton
+  - id: no-episodes
+    assert:
+      predicate:
+        kind: absent
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/txtvTitle
+  - id: no-podcasts
+    assert:
+      predicate:
+        kind: absent
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/recyclerViewFeeds
+          text:
+            regex: ".+"
+  - id: search-online
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/actionButton
+        regex: "Search online|ابحث في الإنترنت"

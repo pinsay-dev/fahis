@@ -764,13 +764,30 @@ var higherIsBetter = map[string]bool{
 	"pass": true, "total": true, "ok-pass": true, "caught": true, "correct accepts": true, "correct rejects": true,
 	"false-alarm": false, "rss_mb_med": false, "host_cpu_s_med": false, "dev_cpu_s_med": false, "total_med": false,
 	"fail": false, "missed": false, "wall": false,
+	// The AI-authoring round's dimensions (ai.<tool>.<col>, PLAN B1): fewer is better except passes.
+	"tokens_total": false, "tokens_uncached": false, "wall_min": false, "attempts": false, "failed_attempts": false,
+	"fix_iterations": false, "workarounds": false, "code_lines": false, "lines": false,
+	"first_pass": true, "en_pass": true, "ar_pass": true,
 }
 
-// aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
-// Fahis must not be behind, and in at least one it must be strictly ahead. It returns "" when the point holds.
-func aheadInData(ms []metric) string {
+// fahisArm tells whether a tool id is Fahis: the AI-authoring round's fifth arm fahis-src is Fahis with the app's
+// source (SPEC Amendment 1), never a rival.
+func fahisArm(tool string) bool { return tool == "fahis" || tool == "fahis-src" }
+
+// fahisValue is Fahis's value in one column: the black-box arm's, or fahis-src's when only that arm is shown.
+func fahisValue(tools map[string]float64) (float64, bool) {
+	if f, ok := tools["fahis"]; ok {
+		return f, true
+	}
+	f, ok := tools["fahis-src"]
+	return f, ok
+}
+
+// key names one metric column of one group; columns collects the measured value of each tool in every column.
+type key struct{ group, col string }
+
+func columns(ms []metric) map[key]map[string]float64 {
 	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
-	type key struct{ group, col string }
 	vals := map[key]map[string]float64{}
 	for _, m := range ms {
 		s := re.FindStringSubmatch(m.id)
@@ -787,6 +804,13 @@ func aheadInData(ms []metric) string {
 		}
 		vals[k][s[2]] = v
 	}
+	return vals
+}
+
+// aheadInData checks the numbers of one "ahead" point: for each metric column it shows for Fahis and another tool,
+// Fahis must not be behind, and in at least one it must be strictly ahead. It returns "" when the point holds.
+func aheadInData(ms []metric) string {
+	vals := columns(ms)
 	ahead := false
 	var keys []key
 	for k := range vals {
@@ -795,12 +819,12 @@ func aheadInData(ms []metric) string {
 	sort.Slice(keys, func(i, j int) bool { return keys[i].group+keys[i].col < keys[j].group+keys[j].col })
 	for _, k := range keys {
 		hb, known := higherIsBetter[k.col]
-		f, hasF := vals[k]["fahis"]
+		f, hasF := fahisValue(vals[k])
 		if !known || !hasF {
 			continue
 		}
 		for tool, v := range vals[k] {
-			if tool == "fahis" {
+			if fahisArm(tool) {
 				continue
 			}
 			better, worse := f > v, f < v
@@ -824,32 +848,15 @@ func aheadInData(ms []metric) string {
 // behindInData says why a #limits claim does not hold in the data: it must show at least one column in which
 // another measured tool is strictly ahead of Fahis (a third tool may sit behind Fahis there). "" when it holds.
 func behindInData(ms []metric) string {
-	re := regexp.MustCompile(`^(.+)\.([a-z0-9-]+)\.([a-z_/-]+)$`)
-	type key struct{ group, col string }
-	vals := map[key]map[string]float64{}
-	for _, m := range ms {
-		s := re.FindStringSubmatch(m.id)
-		if s == nil {
-			continue
-		}
-		v, ok := ratio(m.value)
-		if !ok {
-			continue
-		}
-		k := key{s[1], s[3]}
-		if vals[k] == nil {
-			vals[k] = map[string]float64{}
-		}
-		vals[k][s[2]] = v
-	}
+	vals := columns(ms)
 	for k, tools := range vals {
 		hb, known := higherIsBetter[k.col]
-		f, hasF := tools["fahis"]
+		f, hasF := fahisValue(tools)
 		if !known || !hasF {
 			continue
 		}
 		for tool, v := range tools {
-			if tool == "fahis" {
+			if fahisArm(tool) {
 				continue
 			}
 			if (hb && v > f) || (!hb && v < f) {

@@ -1,0 +1,20 @@
+schemaVersion: 1
+name: S05 empty queue
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+steps:
+  - id: tap-queue
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_queue
+  - id: empty-title
+    assert:
+      predicate:
+        kind: text
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/emptyViewTitle
+        regex: "No queued episodes|لا يوجد حلقات في الطابور"
+        match: exact

@@ -101,7 +101,11 @@ func context(s string, at int) string {
 // writes them: coverage cell values and notes, and the round.json strings the page shows.
 func dataStrings(t *testing.T) []string {
 	t.Helper()
-	root := repoRoot(t)
+	return dataStringsAt(t, repoRoot(t))
+}
+
+func dataStringsAt(t *testing.T, root string) []string {
+	t.Helper()
 	var raw []string
 	cov, err := LoadCoverage(filepath.Join(root, "docs", "benchmark", "coverage.json"))
 	if err != nil {
@@ -168,14 +172,23 @@ func TestCoverageUnknownCellsSayWhy(t *testing.T) {
 	}
 }
 
-var sampleRe = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+var (
+	sampleRe     = regexp.MustCompile(`(?s)<pre class="sample".*?</pre>`)
+	sampleFileRe = regexp.MustCompile(`(?s)<code class="sample-file">.*?</code>`)
+)
 
 func TestRenderedDigitsAreData(t *testing.T) {
-	pages := rendered(t)
-	fromData := dataStrings(t)
+	digitsOutsideData(t, rendered(t), dataStrings(t))
+}
+
+// digitsOutsideData fails for every page that shows a digit outside <data>, a sample, a sample file name or the given
+// data strings.
+func digitsOutsideData(t *testing.T, pages map[string][]byte, fromData []string) {
+	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		s = sampleRe.ReplaceAllString(s, " ")
+		s = sampleFileRe.ReplaceAllString(s, " ")
 		s = dataElementRe.ReplaceAllString(s, " ")
 		s = scriptRe.ReplaceAllString(s, " ")
 		s = tagRe.ReplaceAllString(s, " ")
@@ -203,7 +216,7 @@ func TestDataMetricsMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	metrics := map[string]*Metrics{}
-	var headline string
+	var headline, newestAuthoring string
 	for _, r := range rounds {
 		if r.Status != "measured" {
 			continue
@@ -216,23 +229,40 @@ func TestDataMetricsMatch(t *testing.T) {
 		if r.Headline {
 			headline = r.ID
 		}
+		if r.Kind == "authoring" && r.ID > newestAuthoring {
+			newestAuthoring = r.ID
+		}
+	}
+	// the page's own items see the headline metrics merged with the newest authoring round's
+	pageMetrics := metrics[headline]
+	if newestAuthoring != "" {
+		merged, err := pageMetrics.Merge(metrics[newestAuthoring])
+		if err != nil {
+			t.Fatal(err)
+		}
+		pageMetrics = merged
 	}
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
+		articles := articleRe.FindAllStringSubmatchIndex(s, -1) // once per page: the loop below asks per <data>
 		roundAt := func(pos int) string {
-			for _, loc := range articleRe.FindAllStringSubmatchIndex(s, -1) {
+			for _, loc := range articles {
 				if pos >= loc[0] && pos < loc[1] {
 					return s[loc[2]:loc[3]]
 				}
 			}
-			return headline
+			return ""
 		}
 		all := dataMetricRe.FindAllStringSubmatchIndex(s, -1)
 		for _, loc := range all {
 			v := html.UnescapeString(s[loc[2]:loc[3]])
 			id := html.UnescapeString(s[loc[4]:loc[5]])
 			text := html.UnescapeString(s[loc[6]:loc[7]])
-			want, err := metrics[roundAt(loc[0])].Lookup(id)
+			src := pageMetrics
+			if rid := roundAt(loc[0]); rid != "" {
+				src = metrics[rid]
+			}
+			want, err := src.Lookup(id)
 			if err != nil {
 				t.Errorf("%s: %v", name, err)
 				continue
@@ -257,10 +287,23 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 	}
 	rounds := measuredRounds(t)
 	headline := bound{}
+	var newestAuthoring *bound
 	for _, rr := range rounds {
 		if rr.r.Headline {
 			headline = bound{rr.r.ID, rr.m}
 		}
+		if rr.r.Kind == "authoring" && (newestAuthoring == nil || rr.r.ID > newestAuthoring.id) {
+			newestAuthoring = &bound{rr.r.ID, rr.m}
+		}
+	}
+	// the verdict keys are rendered against the merged page metrics, as Render merges them
+	page := headline
+	if newestAuthoring != nil {
+		merged, err := headline.m.Merge(newestAuthoring.m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page = bound{headline.id + "+" + newestAuthoring.id, merged}
 	}
 	root := repoRoot(t)
 	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
@@ -276,10 +319,26 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 		sort.Strings(keys)
 		for _, k := range keys {
 			against := []bound{headline}
-			if rest, ok := strings.CutPrefix(k, "round."); ok {
+			if strings.HasPrefix(k, "limits.") || strings.HasPrefix(k, "strengths.") || strings.HasPrefix(k, "card.") || strings.HasPrefix(k, "hero.") {
+				against = []bound{page}
+			} else if strings.HasPrefix(k, "ai.") && k != "ai.round" {
+				against = nil
+				for _, rr := range rounds {
+					if rr.r.Kind == "authoring" {
+						against = append(against, bound{rr.r.ID, rr.m})
+					}
+				}
+			} else if rest, ok := strings.CutPrefix(k, "round."); ok {
 				for _, rr := range rounds {
 					if strings.HasPrefix(rest, rr.r.ID+".") {
 						against = []bound{{rr.r.ID, rr.m}}
+					}
+				}
+			} else if k == "ai.round" {
+				against = nil
+				for _, rr := range rounds {
+					if rr.r.Kind == "authoring" {
+						against = append(against, bound{rr.r.ID, rr.m})
 					}
 				}
 			} else if rest, ok := strings.CutPrefix(k, "res."); ok {
@@ -287,7 +346,7 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 					for _, rr := range rounds {
 						_, override := c["round."+rr.r.ID+"."+panel+".caption"]
 						// the TV round overrides every caption of its own panels (TestTVRoundSeparate renders them)
-						if !rr.r.Headline && !override && rr.r.Kind != "tv" {
+						if !rr.r.Headline && !override && rr.r.Kind != "tv" && rr.r.Kind != "authoring" {
 							against = append(against, bound{rr.r.ID, rr.m})
 						}
 					}
@@ -856,8 +915,12 @@ func TestStrengthsSection(t *testing.T) {
 			sec := src[strings.Index(src, `<section id="`+id+`"`):]
 			sec = sec[:strings.Index(sec, "</section>")]
 			items := strings.Split(sec, `<li class="point">`)[1:]
-			if len(items) != 4 {
-				t.Errorf("%s: #%s has %d items, want 4", page, id, len(items))
+			want := 4
+			if id == "strengths" {
+				want = len(strengthsList)
+			}
+			if len(items) != want {
+				t.Errorf("%s: #%s has %d items, want %d", page, id, len(items), want)
 			}
 			for i, it := range items {
 				if id == "strengths" && !strings.Contains(it, "data-metric=") {
@@ -912,6 +975,9 @@ func TestGlanceSections(t *testing.T) {
 		whatSec := src[what:how]
 		if n := strings.Count(whatSec, `<li class="cap">`); n != 4 {
 			t.Errorf("%s: %d li.cap, want 4", c.page, n)
+		}
+		if n := strings.Count(whatSec, `<li class="headline">`); n != 4 {
+			t.Errorf("%s: %d li.headline, want 4", c.page, n)
 		}
 		for i, card := range strings.Split(whatSec, `<li class="headline">`)[1:] {
 			m := figureRe.FindStringSubmatch(card)
@@ -1080,6 +1146,10 @@ func TestChartsAccessible(t *testing.T) {
 				}
 			}
 
+			if r.Kind == "authoring" {
+				// an authoring round has only its authoring panel (TestAuthoringOnV1 and the authoring tests check it)
+				continue
+			}
 			checkPanelSeries("time", []string{"total_med", "tool_med"})
 			checkPanelSeries("resources", []string{"dev_cpu_s_med", "rss_mb_med", "host_cpu_s_med"})
 			checkPanelSeries("breaks", []string{"caught", "false-alarm", "false-pass"})
@@ -1122,6 +1192,19 @@ func TestChartsAccessible(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestTidyKeepsPre(t *testing.T) {
+	for _, c := range []struct{ name, in, want string }{
+		{"pre", "<p>a</p>  \n\n<pre><code>x  \n\n  y</code></pre>  \n\n<p>b</p>\n",
+			"<p>a</p>\n<pre><code>x  \n\n  y</code></pre>  \n<p>b</p>\n"},
+		{"no pre", "<p>a</p>  \n\n\n<p>b</p>\t\n\n",
+			"<p>a</p>\n<p>b</p>\n"},
+	} {
+		if got := string(tidy(c.in)); got != c.want {
+			t.Errorf("%s: tidy(%q) = %q, want %q", c.name, c.in, got, c.want)
 		}
 	}
 }

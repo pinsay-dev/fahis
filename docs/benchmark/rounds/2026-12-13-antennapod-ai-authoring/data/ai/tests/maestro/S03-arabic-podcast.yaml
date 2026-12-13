@@ -1,0 +1,10 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions"
+- tapOn:
+    text: "بُودكاست الأخبار"
+    index: 0
+- assertVisible: "إذاعة الصباح"
+- assertVisible: "الحلقة ١"

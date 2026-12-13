@@ -79,12 +79,12 @@
 <section id="limits" aria-labelledby="limits-title">
 <h2 id="limits-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-down"></use></svg>Where Fahis is not ahead</h2>
 <ul class="points">
-<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-time"></use></svg><h3>Espresso is faster</h3><p class="figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s vs <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</p><p>Median per test, English runs; Espresso runs inside the app&#39;s process, needs its source code and runs on Android only.</p><a href="#m-time">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-pen"></use></svg><h3>Writing the tests took longer</h3><p class="figure"><data value="108.7" data-metric="authoring.fahis.wall">108.7</data> min vs <data value="101.1" data-metric="authoring.maestro.wall">101.1</data> min</p><p>An AI coding agent&#39;s wall time: Fahis in <data value="3" data-metric="authoring.fahis.runs">3</data> runs, Maestro in <data value="2" data-metric="authoring.maestro.runs">2</data> runs.</p><a href="#m-authoring">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-cpu"></use></svg><h3>Espresso uses less device CPU</h3><p class="figure"><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s vs <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s</p><p>Device CPU per attempt, the shared measure (Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s); host numbers are not comparable with Espresso.</p><a href="#m-resources">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-phone"></use></svg><h3>Physical devices: cloud Android only</h3><p>Android phones are qualified only on TestingBot&#39;s real devices in the cloud; phones on a local USB port, iPhones and TVs are not qualified yet, LG webOS is unsupported and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</p></li></ul>
+<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-time"></use></svg><h3>Espresso is faster</h3><p class="figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s vs <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</p><p>Median per test, English runs; Espresso runs inside the app&#39;s process, needs its source code and runs on Android only.</p><a href="#m-time">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-pen"></use></svg><h3>AI-written tests: more tokens, more lines</h3><p class="figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> vs <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data></p><p>Tokens one AI agent spent writing the same scenarios, Fahis against Appium (Maestro <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data>), and input + output tokens <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> against Maestro&#39;s <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data>; Fahis&#39;s tests came to <data value="361" data-metric="ai.fahis.code_lines">361</data> lines of code against Maestro&#39;s <data value="105" data-metric="ai.maestro.code_lines">105</data>, Appium took <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min and <data value="22" data-metric="ai.appium.attempts">22</data> test runs against <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min and <data value="29" data-metric="ai.fahis.attempts">29</data>, and Espresso passed <data value="7" data-metric="ai.espresso.first_pass">7</data> scenarios on the first run against <data value="6" data-metric="ai.fahis.first_pass">6</data>, and the agent took <data value="59" data-metric="ai.fahis.turns">59</data> turns against Maestro&#39;s <data value="39" data-metric="ai.maestro.turns">39</data>, in one run per tool.</p><a href="#m-ai">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-cpu"></use></svg><h3>Espresso uses less device CPU</h3><p class="figure"><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s vs <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s</p><p>Device CPU per attempt, the shared measure (Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s); host numbers are not comparable with Espresso.</p><a href="#m-resources">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-phone"></use></svg><h3>Physical devices: cloud Android only</h3><p>Android phones are qualified only on TestingBot&#39;s real devices in the cloud; phones on a local USB port, iPhones and TVs are not qualified yet, LG webOS is unsupported and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</p></li></ul>
 </section>
 <section id="strengths" aria-labelledby="strengths-title">
 <h2 id="strengths-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-up"></use></svg>Where Fahis is ahead</h2>
 <ul class="points">
-<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><h3>Arabic text matching</h3><p class="figure"><data value="39/39" data-metric="arabic.fahis.total">39/39</data></p><p>With no extra work; with plain text Espresso got <data value="20/39" data-metric="arabic.espresso.total">20/39</data> and Maestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data>, and Maestro reached <data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> only with a hand-written regex that took <data value="45" data-metric="authoring.regex.wall">45</data> min.</p><a href="#m-arabic">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-check"></use></svg><h3>Reliable with the app in Arabic</h3><p class="figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p>Runs passed; Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>, whose failures come from how these tests are written, not from the tools.</p><a href="#m-reliability">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-shield"></use></svg><h3>Fewer false alarms</h3><p class="figure"><data value="0" data-metric="breaks.fahis.false-alarm">0</data> vs <data value="3" data-metric="breaks.maestro.false-alarm">3</data></p><p>False alarms over all seeded-break runs, Fahis against Maestro; a diacritic-only change passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times.</p><a href="#m-breaks">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-memory"></use></svg><h3>Lighter on the host than Maestro</h3><p class="figure"><data value="28.2" data-metric="clean.en.fahis.rss_mb_med">28.2</data> MB vs <data value="403.0" data-metric="clean.en.maestro.rss_mb_med">403.0</data> MB</p><p>Median host memory, English runs; host CPU <data value="0.36" data-metric="clean.en.fahis.host_cpu_s_med">0.36</data> s against <data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data> s, Espresso left out (its host numbers cover only adb).</p><a href="#m-resources">How this was measured</a></li></ul>
+<li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><h3>Arabic text matching</h3><p class="figure"><data value="39/39" data-metric="arabic.fahis.total">39/39</data></p><p>With no extra work; with plain text Espresso got <data value="20/39" data-metric="arabic.espresso.total">20/39</data> and Maestro <data value="19/39" data-metric="arabic.maestro.total">19/39</data>, and Maestro reached <data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data> only with a hand-written regex that took <data value="45" data-metric="authoring.regex.wall">45</data> min.</p><a href="#m-arabic">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-check"></use></svg><h3>Reliable with the app in Arabic</h3><p class="figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p>Runs passed; Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>, whose failures come from how these tests are written, not from the tools.</p><a href="#m-reliability">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-shield"></use></svg><h3>Fewer false alarms</h3><p class="figure"><data value="0" data-metric="breaks.fahis.false-alarm">0</data> vs <data value="3" data-metric="breaks.maestro.false-alarm">3</data></p><p>False alarms over all seeded-break runs, Fahis against Maestro; a diacritic-only change passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times.</p><a href="#m-breaks">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-memory"></use></svg><h3>Lighter on the host than Maestro</h3><p class="figure"><data value="28.2" data-metric="clean.en.fahis.rss_mb_med">28.2</data> MB vs <data value="403.0" data-metric="clean.en.maestro.rss_mb_med">403.0</data> MB</p><p>Median host memory, English runs; host CPU <data value="0.36" data-metric="clean.en.fahis.host_cpu_s_med">0.36</data> s against <data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data> s, Espresso left out (its host numbers cover only adb).</p><a href="#m-resources">How this was measured</a></li><li class="point"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-pen"></use></svg><h3>With the source, fewest test runs</h3><p class="figure"><data value="16" data-metric="ai.fahis-src.attempts">16</data> vs <data value="22" data-metric="ai.appium.attempts">22</data></p><p>Test runs while one AI agent wrote the same scenarios, Fahis with the app&#39;s source code to read or search against Appium, the next lowest; it also passed <data value="8" data-metric="ai.fahis-src.first_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data> on the first run with <data value="0" data-metric="ai.fahis-src.fix_iterations">0</data> fix iterations in <data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> min, while Espresso, which also had the source, needed <data value="24" data-metric="ai.espresso.attempts">24</data> runs and black-box Fahis led on none of these, in one run per tool.</p><a href="#m-ai">How this was measured</a></li></ul>
 </section>
 </div>
 <section id="coverage">
@@ -193,7 +193,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.991"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="218" data-metric="clean.en.maestro.pass">218</data> of <data value="220" data-metric="clean.en.maestro.n">220</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — English">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -214,7 +214,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.955"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="210" data-metric="clean.ar.maestro.pass">210</data> of <data value="220" data-metric="clean.ar.maestro.n">220</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — Arabic">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -406,7 +406,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="12.6" data-metric="clean.en.maestro.tool_med">12.6</data> s</span></button>
 <p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test — English">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -436,7 +436,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="12.3" data-metric="clean.ar.maestro.tool_med">12.3</data> s</span></button>
 <p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test — Arabic">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -474,7 +474,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7.11" data-metric="clean.en.maestro.host_cpu_s_med">7.11</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — English">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -510,7 +510,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7.08" data-metric="clean.ar.maestro.host_cpu_s_med">7.08</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — Arabic">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -603,7 +603,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="220" data-metric="clean.en.maestro.pass">220</data> of <data value="220" data-metric="clean.en.maestro.n">220</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — English">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -626,7 +626,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.955"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="210" data-metric="clean.ar.maestro.pass">210</data> of <data value="220" data-metric="clean.ar.maestro.n">220</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — Arabic">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -847,7 +847,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="12.8" data-metric="clean.en.maestro.tool_med">12.8</data> s</span></button>
 <p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test — English">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -880,7 +880,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="12.6" data-metric="clean.ar.maestro.tool_med">12.6</data> s</span></button>
 <p class="chart-note">Tool time is not like-for-like: for Espresso it includes the test&#39;s own setup and launch.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Time per test">
+<div class="scroll" tabindex="0" role="region" aria-label="Time per test — Arabic">
 <table>
 <caption>Time per test</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -922,7 +922,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7.13" data-metric="clean.en.maestro.host_cpu_s_med">7.13</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — English">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -962,7 +962,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7.06" data-metric="clean.ar.maestro.host_cpu_s_med">7.06</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — Arabic">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th></tr></thead>
@@ -1056,7 +1056,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="100" data-metric="clean.en.maestro.pass">100</data> of <data value="100" data-metric="clean.en.maestro.n">100</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — English">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -1079,7 +1079,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.990"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="99" data-metric="clean.ar.maestro.pass">99</data> of <data value="100" data-metric="clean.ar.maestro.n">100</data></span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Reliability">
+<div class="scroll" tabindex="0" role="region" aria-label="Reliability — Arabic">
 <table>
 <caption>Reliability</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Failed</th></tr></thead>
@@ -1251,7 +1251,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="15.1" data-metric="common.en.maestro.tool_med">15.1</data> s</span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Scenarios where all four tools pass">
+<div class="scroll" tabindex="0" role="region" aria-label="Scenarios where all four tools pass — English">
 <table>
 <caption>Scenarios where all four tools pass</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -1263,7 +1263,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="All scenarios">
+<div class="scroll" tabindex="0" role="region" aria-label="All scenarios — English">
 <table>
 <caption>All scenarios</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -1296,7 +1296,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="14.7" data-metric="common.ar.maestro.tool_med">14.7</data> s</span></button>
 </div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Scenarios where all four tools pass">
+<div class="scroll" tabindex="0" role="region" aria-label="Scenarios where all four tools pass — Arabic">
 <table>
 <caption>Scenarios where all four tools pass</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Runs</th><th scope="col">Passed</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -1308,7 +1308,7 @@
 </tbody>
 </table>
 </div>
-<div class="scroll" tabindex="0" role="region" aria-label="All scenarios">
+<div class="scroll" tabindex="0" role="region" aria-label="All scenarios — Arabic">
 <table>
 <caption>All scenarios</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Median total (s)</th><th scope="col">Median tool time (s)</th></tr></thead>
@@ -1350,7 +1350,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.85" data-metric="clean.en.maestro.host_cpu_s_med">6.85</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — English">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th><th scope="col">Client + server memory (MB, median)</th><th scope="col">Client + server CPU (s, median)</th></tr></thead>
@@ -1390,7 +1390,7 @@
 <button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7.09" data-metric="clean.ar.maestro.host_cpu_s_med">7.09</data> s</span></button>
 <p class="chart-note">Espresso&#39;s host numbers cover only the adb process, so they are not comparable.</p></div>
 <p class="readout" aria-live="polite"></p>
-<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources">
+<div class="scroll" tabindex="0" role="region" aria-label="Device and host resources — Arabic">
 <table>
 <caption>Device and host resources</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">Host memory (MB, median)</th><th scope="col">Host CPU (s, median)</th><th scope="col">adb CPU (s, median)</th><th scope="col">Device CPU (s, median)</th><th scope="col">Client + server memory (MB, median)</th><th scope="col">Client + server CPU (s, median)</th></tr></thead>
@@ -1423,6 +1423,127 @@
 <tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="2" data-metric="authoring.fahis.runs">2</data></td><td><data value="78.8" data-metric="authoring.fahis.wall">78.8</data></td><td><data value="1020" data-metric="authoring.fahis.lines">1020</data></td><td><data value="832" data-metric="authoring.fahis.lines_ar">832</data></td></tr>
 <tr data-tool="appium"><th scope="row">Appium</th><td><data value="3" data-metric="authoring.appium.runs">3</data></td><td><data value="181.6" data-metric="authoring.appium.wall">181.6</data></td><td><data value="237" data-metric="authoring.appium.lines">237</data></td><td><data value="-" data-metric="authoring.appium.lines_ar">-</data></td></tr>
 <tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="1" data-metric="authoring.maestro.runs">1</data></td><td><data value="52.7" data-metric="authoring.maestro.wall">52.7</data></td><td><data value="640" data-metric="authoring.maestro.lines">640</data></td><td><data value="-" data-metric="authoring.maestro.lines_ar">-</data></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</article>
+<article class="round" id="round-2026-12-13-antennapod-ai-authoring" data-vs-ratio="{x}× {tool}" data-vs-more="{x} more than {tool}" data-vs-part="{x}× {tool}" data-vs-less="{x} fewer than {tool}" data-vs-same="same as {tool}" data-na="not comparable">
+<h3>AI test writing: <data value="AntennaPod" data-metric="ai.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="ai.app.version">3.13.0-beta1</data>, <data value="2026-12-13" data-metric="ai.date">2026-12-13</data></h3>
+<p class="round-report"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/REPORT.md" rel="noopener">Full report of this round</a></p>
+<div class="runs" role="group" aria-label="Runs with the app in">
+<span class="runs-label">Runs with the app in</span>
+<button type="button" data-runs="en" aria-pressed="true">English</button>
+<button type="button" data-runs="ar" aria-pressed="false">Arabic</button>
+</div>
+<div class="tool-pick" role="group" aria-label="Highlight a tool">
+<span class="tool-pick-label">Highlight a tool</span>
+<button type="button" data-pick="fahis" aria-pressed="false">Fahis</button>
+<button type="button" data-pick="fahis-src" aria-pressed="false">Fahis + source code</button>
+<button type="button" data-pick="maestro" aria-pressed="false">Maestro</button>
+<button type="button" data-pick="appium" aria-pressed="false">Appium</button>
+<button type="button" data-pick="espresso" aria-pressed="false">Espresso</button>
+</div>
+<div role="tablist" aria-label="Measured results by metric">
+<button type="button" role="tab" id="tab-2026-12-13-antennapod-ai-authoring-authoring" aria-controls="panel-2026-12-13-antennapod-ai-authoring-authoring" aria-selected="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-pen"></use></svg>Writing the tests</button>
+</div>
+<section role="tabpanel" id="panel-2026-12-13-antennapod-ai-authoring-authoring" aria-labelledby="tab-2026-12-13-antennapod-ai-authoring-authoring" data-panel="authoring">
+<div>
+<p class="caption">One AI agent wrote the same scenarios for each tool from a fresh start; bars compare what it spent and how its tests did at the gate.</p>
+<div class="metric-switch" role="group" aria-label="Metric">
+<button type="button" data-series="tokens_total" aria-pressed="true">Tokens, all</button>
+<button type="button" data-series="tokens_uncached" aria-pressed="false">Tokens, input + output</button>
+<button type="button" data-series="tokens_cache" aria-pressed="false">Tokens, cache read + write</button>
+<button type="button" data-series="wall_min" aria-pressed="false">Wall time</button>
+<button type="button" data-series="attempts" aria-pressed="false">Test runs</button>
+<button type="button" data-series="fix_iterations" aria-pressed="false">Fix iterations</button>
+<button type="button" data-series="first_pass" aria-pressed="false">Passed on first run</button>
+<button type="button" data-series="en_pass" aria-pressed="false">Gate passed, English</button>
+<button type="button" data-series="ar_pass" aria-pressed="false">Gate passed, Arabic</button>
+<button type="button" data-series="code_lines" aria-pressed="false">Lines of test code</button>
+</div>
+<div class="chart" role="group" aria-label="Tokens, all" data-series="tokens_total" data-better="lower">
+<p class="chart-cap">Tokens, all</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.866"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.495"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1825130" data-metric="ai.fahis-src.tokens_total">1825130</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.311"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.301"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1107802" data-metric="ai.appium.tokens_total">1107802</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="3684174" data-metric="ai.espresso.tokens_total">3684174</data></span></button>
+<p class="chart-note">Cache tokens are re-read context and cost far less than input and output tokens; both are shown.</p></div>
+<div class="chart" role="group" aria-label="Tokens, input &#43; output" data-series="tokens_uncached" data-better="lower">
+<p class="chart-cap">Tokens, input + output</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.671"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.515"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="11617" data-metric="ai.fahis-src.tokens_uncached">11617</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.471"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.533"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="12034" data-metric="ai.appium.tokens_uncached">12034</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="22564" data-metric="ai.espresso.tokens_uncached">22564</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Tokens, cache read &#43; write" data-series="tokens_cache" data-better="lower">
+<p class="chart-cap">Tokens, cache read + write</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.867"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="3174439" data-metric="ai.fahis.tokens_cache">3174439</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.495"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1813513" data-metric="ai.fahis-src.tokens_cache">1813513</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.310"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1135355" data-metric="ai.maestro.tokens_cache">1135355</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.299"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="1095768" data-metric="ai.appium.tokens_cache">1095768</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="3661610" data-metric="ai.espresso.tokens_cache">3661610</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Wall time" data-series="wall_min" data-better="lower">
+<p class="chart-cap">Wall time</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.600"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min</span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.333"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> min</span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="10.5" data-metric="ai.maestro.wall_min">10.5</data> min</span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.467"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min</span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:0.648"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="6.8" data-metric="ai.espresso.wall_min">6.8</data> min</span></button>
+</div>
+<div class="chart" role="group" aria-label="Test runs" data-series="attempts" data-better="lower">
+<p class="chart-cap">Test runs</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.935"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="29" data-metric="ai.fahis.attempts">29</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.516"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="16" data-metric="ai.fahis-src.attempts">16</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="31" data-metric="ai.maestro.attempts">31</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.710"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="22" data-metric="ai.appium.attempts">22</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:0.774"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="24" data-metric="ai.espresso.attempts">24</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Fix iterations" data-series="fix_iterations" data-better="lower">
+<p class="chart-cap">Fix iterations</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.800"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4" data-metric="ai.fahis.fix_iterations">4</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:0.000"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="0" data-metric="ai.fahis-src.fix_iterations">0</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="5" data-metric="ai.maestro.fix_iterations">5</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.800"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4" data-metric="ai.appium.fix_iterations">4</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:0.800"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4" data-metric="ai.espresso.fix_iterations">4</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Passed on first run" data-series="first_pass" data-better="higher">
+<p class="chart-cap">Passed on first run</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.750"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="6" data-metric="ai.fahis.first_pass">6</data> of <data value="8" data-metric="ai.fahis.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.fahis-src.first_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.500"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4" data-metric="ai.maestro.first_pass">4</data> of <data value="8" data-metric="ai.maestro.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.500"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="4" data-metric="ai.appium.first_pass">4</data> of <data value="8" data-metric="ai.appium.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:0.875"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="7" data-metric="ai.espresso.first_pass">7</data> of <data value="8" data-metric="ai.espresso.scenarios">8</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Gate passed, English" data-series="en_pass" data-better="higher">
+<p class="chart-cap">Gate passed, English</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.fahis.en_pass">8</data> of <data value="8" data-metric="ai.fahis.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.fahis-src.en_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.maestro.en_pass">8</data> of <data value="8" data-metric="ai.maestro.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:1.000"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.appium.en_pass">8</data> of <data value="8" data-metric="ai.appium.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.espresso.en_pass">8</data> of <data value="8" data-metric="ai.espresso.scenarios">8</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Gate passed, Arabic" data-series="ar_pass" data-better="higher">
+<p class="chart-cap">Gate passed, Arabic</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.fahis.ar_pass">8</data> of <data value="8" data-metric="ai.fahis.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.fahis-src.ar_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:1.000"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.maestro.ar_pass">8</data> of <data value="8" data-metric="ai.maestro.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:1.000"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.appium.ar_pass">8</data> of <data value="8" data-metric="ai.appium.scenarios">8</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:1.000"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="8" data-metric="ai.espresso.ar_pass">8</data> of <data value="8" data-metric="ai.espresso.scenarios">8</data></span></button>
+</div>
+<div class="chart" role="group" aria-label="Lines of test code" data-series="code_lines" data-better="lower">
+<p class="chart-cap">Lines of test code</p><button type="button" class="bar" data-tool="fahis" aria-pressed="false" style="--v:0.989"><span class="bar-label">Fahis</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="361" data-metric="ai.fahis.code_lines">361</data></span></button>
+<button type="button" class="bar" data-tool="fahis-src" aria-pressed="false" style="--v:1.000"><span class="bar-label">Fahis + source code</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="365" data-metric="ai.fahis-src.code_lines">365</data></span></button>
+<button type="button" class="bar" data-tool="maestro" aria-pressed="false" style="--v:0.288"><span class="bar-label">Maestro</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="105" data-metric="ai.maestro.code_lines">105</data></span></button>
+<button type="button" class="bar" data-tool="appium" aria-pressed="false" style="--v:0.340"><span class="bar-label">Appium</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="124" data-metric="ai.appium.code_lines">124</data></span></button>
+<button type="button" class="bar" data-tool="espresso" aria-pressed="false" style="--v:0.625"><span class="bar-label">Espresso</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value"><data value="228" data-metric="ai.espresso.code_lines">228</data></span></button>
+</div>
+<p class="readout" aria-live="polite"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Writing the tests">
+<table>
+<caption>Writing the tests</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">MCP server</th><th scope="col">Wall min</th><th scope="col">Input + output tokens</th><th scope="col">Cache tokens</th><th scope="col">Turns</th><th scope="col">Test runs</th><th scope="col">Fix iterations</th><th scope="col">First-run passes</th><th scope="col">Gate EN</th><th scope="col">Gate AR</th><th scope="col">Workarounds</th><th scope="col">Files</th><th scope="col">Code lines</th></tr></thead>
+<tbody>
+<tr data-tool="fahis"><th scope="row">Fahis</th><td><data value="fahis" data-metric="ai.fahis.mcp">fahis</data></td><td><data value="6.3" data-metric="ai.fahis.wall_min">6.3</data></td><td><data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data></td><td><data value="3174439" data-metric="ai.fahis.tokens_cache">3174439</data></td><td><data value="59" data-metric="ai.fahis.turns">59</data></td><td><data value="29" data-metric="ai.fahis.attempts">29</data></td><td><data value="4" data-metric="ai.fahis.fix_iterations">4</data></td><td><data value="6" data-metric="ai.fahis.first_pass">6</data></td><td><data value="8" data-metric="ai.fahis.en_pass">8</data></td><td><data value="8" data-metric="ai.fahis.ar_pass">8</data></td><td><data value="0" data-metric="ai.fahis.workarounds">0</data></td><td><data value="8" data-metric="ai.fahis.files">8</data></td><td><data value="361" data-metric="ai.fahis.code_lines">361</data></td></tr>
+<tr data-tool="fahis-src"><th scope="row">Fahis + source code</th><td><data value="fahis" data-metric="ai.fahis-src.mcp">fahis</data></td><td><data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data></td><td><data value="11617" data-metric="ai.fahis-src.tokens_uncached">11617</data></td><td><data value="1813513" data-metric="ai.fahis-src.tokens_cache">1813513</data></td><td><data value="46" data-metric="ai.fahis-src.turns">46</data></td><td><data value="16" data-metric="ai.fahis-src.attempts">16</data></td><td><data value="0" data-metric="ai.fahis-src.fix_iterations">0</data></td><td><data value="8" data-metric="ai.fahis-src.first_pass">8</data></td><td><data value="8" data-metric="ai.fahis-src.en_pass">8</data></td><td><data value="8" data-metric="ai.fahis-src.ar_pass">8</data></td><td><data value="0" data-metric="ai.fahis-src.workarounds">0</data></td><td><data value="8" data-metric="ai.fahis-src.files">8</data></td><td><data value="365" data-metric="ai.fahis-src.code_lines">365</data></td></tr>
+<tr data-tool="maestro"><th scope="row">Maestro</th><td><data value="maestro" data-metric="ai.maestro.mcp">maestro</data></td><td><data value="10.5" data-metric="ai.maestro.wall_min">10.5</data></td><td><data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data></td><td><data value="1135355" data-metric="ai.maestro.tokens_cache">1135355</data></td><td><data value="39" data-metric="ai.maestro.turns">39</data></td><td><data value="31" data-metric="ai.maestro.attempts">31</data></td><td><data value="5" data-metric="ai.maestro.fix_iterations">5</data></td><td><data value="4" data-metric="ai.maestro.first_pass">4</data></td><td><data value="8" data-metric="ai.maestro.en_pass">8</data></td><td><data value="8" data-metric="ai.maestro.ar_pass">8</data></td><td><data value="0" data-metric="ai.maestro.workarounds">0</data></td><td><data value="8" data-metric="ai.maestro.files">8</data></td><td><data value="105" data-metric="ai.maestro.code_lines">105</data></td></tr>
+<tr data-tool="appium"><th scope="row">Appium</th><td><data value="appium" data-metric="ai.appium.mcp">appium</data></td><td><data value="4.9" data-metric="ai.appium.wall_min">4.9</data></td><td><data value="12034" data-metric="ai.appium.tokens_uncached">12034</data></td><td><data value="1095768" data-metric="ai.appium.tokens_cache">1095768</data></td><td><data value="54" data-metric="ai.appium.turns">54</data></td><td><data value="22" data-metric="ai.appium.attempts">22</data></td><td><data value="4" data-metric="ai.appium.fix_iterations">4</data></td><td><data value="4" data-metric="ai.appium.first_pass">4</data></td><td><data value="8" data-metric="ai.appium.en_pass">8</data></td><td><data value="8" data-metric="ai.appium.ar_pass">8</data></td><td><data value="3" data-metric="ai.appium.workarounds">3</data></td><td><data value="8" data-metric="ai.appium.files">8</data></td><td><data value="124" data-metric="ai.appium.code_lines">124</data></td></tr>
+<tr data-tool="espresso"><th scope="row">Espresso</th><td><data value="none" data-metric="ai.espresso.mcp">none</data></td><td><data value="6.8" data-metric="ai.espresso.wall_min">6.8</data></td><td><data value="22564" data-metric="ai.espresso.tokens_uncached">22564</data></td><td><data value="3661610" data-metric="ai.espresso.tokens_cache">3661610</data></td><td><data value="71" data-metric="ai.espresso.turns">71</data></td><td><data value="24" data-metric="ai.espresso.attempts">24</data></td><td><data value="4" data-metric="ai.espresso.fix_iterations">4</data></td><td><data value="7" data-metric="ai.espresso.first_pass">7</data></td><td><data value="8" data-metric="ai.espresso.en_pass">8</data></td><td><data value="8" data-metric="ai.espresso.ar_pass">8</data></td><td><data value="0" data-metric="ai.espresso.workarounds">0</data></td><td><data value="8" data-metric="ai.espresso.files">8</data></td><td><data value="228" data-metric="ai.espresso.code_lines">228</data></td></tr>
 </tbody>
 </table>
 </div>
@@ -1478,6 +1599,11 @@
 <h3>How error paths were tested</h3>
 <p>Four tests of the app&#39;s own error messages (an invalid feed address, a feed that answers not found, a failed download shown in the download log, a search with no results), in English and in Arabic. The Espresso versions are new tests written for this benchmark. One Maestro result row was lost by a harness edit made while the run was in progress, so its count is one lower.</p>
 <p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#error-paths" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod/data" rel="noopener">raw data</a></p>
+</section>
+<section id="m-ai">
+<h3>How AI test writing was compared</h3>
+<p>The same scenarios were written for every tool, each in a fresh workspace and session, by the same agent and model with the same caps for time and turns. Each tool gets its own docs and its own MCP server where one exists, and Espresso gets the app source because it needs it. Tokens come from the agent&#39;s own usage report, with cache tokens shown apart. The gate is three passes in a row per scenario per language. First run means passed before any fix; a fix iteration is a failed run followed by changed tests; a workaround is a step around a tool gap; code lines are the non-blank, non-comment lines of the tests. The Maestro and Appium runs had their MCP server connected but did not call it. A fifth run gives Fahis the app&#39;s source code to read, to show whether reading the source helps; its tests still run on the installed app only.</p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/REPORT.md#setup" rel="noopener">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai" rel="noopener">raw data</a></p>
 </section>
 </section>
 </main>

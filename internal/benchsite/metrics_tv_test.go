@@ -404,6 +404,12 @@ func TestTVTimeHasNoPhoneNote(t *testing.T) {
 		if strings.Contains(html.UnescapeString(tv), note) {
 			t.Errorf("%s: the TV article carries the phone-only note %q", name, note)
 		}
+		authoringIDs := map[string]bool{}
+		for _, rr := range measuredRounds(t) {
+			if rr.r.Kind == "authoring" {
+				authoringIDs[rr.r.ID] = true
+			}
+		}
 		phones := 0
 		for _, part := range strings.Split(s, `<article class="round" id="round-`)[1:] {
 			if strings.HasPrefix(part, tvRoundID) {
@@ -412,6 +418,9 @@ func TestTVTimeHasNoPhoneNote(t *testing.T) {
 			art := part
 			if j := strings.Index(art, "</article>"); j >= 0 {
 				art = art[:j]
+			}
+			if authoringIDs[strings.SplitN(part, `"`, 2)[0]] {
+				continue // the authoring article is neither a phone nor a TV article
 			}
 			phones++
 			if !strings.Contains(html.UnescapeString(art), note) {

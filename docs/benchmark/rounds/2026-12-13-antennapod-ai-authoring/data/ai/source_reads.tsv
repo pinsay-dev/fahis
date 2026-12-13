@@ -1,0 +1,3 @@
+tool	file	reads
+espresso	app/src/androidTest/java/de/test/antennapod/EspressoTestUtils.java	1
+espresso	app/src/androidTest/java/de/test/antennapod/bench/BenchFixtures.java	1

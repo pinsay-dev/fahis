@@ -27,7 +27,7 @@
 </div>
 <div class="tool-pick" role="group" aria-label="{{tx "chart.highlight"}}">
 <span class="tool-pick-label">{{t "chart.highlight"}}</span>
-{{range .Tools}}<button type="button" data-pick="{{.ID}}" aria-pressed="false">{{.Name}}</button>
+{{range .Tools}}<button type="button" data-pick="{{.ID}}" aria-pressed="false">{{if .Name}}{{.Name}}{{else}}{{t (printf "ai.tool.%s.name" .ID)}}{{end}}</button>
 {{end}}</div>
 <div role="tablist" aria-label="{{tx "res.tablist"}}">
 {{range $i, $p := .Panels}}<button type="button" role="tab" id="tab-{{$round}}-{{$p.ID}}" aria-controls="panel-{{$round}}-{{$p.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{index $.TabIcons $p.ID}}"></use></svg>{{t (printf "res.%s.title" $p.ID)}}</button>
@@ -45,7 +45,16 @@
 {{if $c.LabelKey}}<p class="chart-cap">{{t $c.LabelKey}}</p>{{end}}{{range $c.Bars}}<button type="button" class="bar" data-tool="{{.Tool}}"{{if .NA}} data-na="true"{{end}} aria-pressed="false" style="--v:{{frac .ID .Of .Peers}}"><span class="bar-label">{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</span><span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span><span class="bar-value">{{m .ID}}{{if .Of}} {{t "unit.of"}} {{m .Of}}{{end}}{{if .Unit}} {{t .Unit}}{{end}}{{if .NA}} <span class="bar-na">{{t "chart.na"}}</span>{{end}}</span></button>
 {{end}}{{if $c.NoteKey}}<p class="chart-note">{{t $c.NoteKey}}</p>{{end}}</div>
 {{end}}<p class="readout" aria-live="polite"></p>
-{{range $b.Tables}}{{template "table" .}}{{end}}
+{{range $b.Tables}}<div class="scroll" tabindex="0" role="region" aria-label="{{tx .CaptionKey}}{{if $b.Runs}} — {{tx (printf "res.runs.%s" $b.Runs)}}{{end}}">
+<table>
+<caption>{{t .CaptionKey}}</caption>
+<thead><tr>{{range .Head}}<th scope="col">{{template "cell" .}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Rows}}<tr{{if .Tool}} data-tool="{{.Tool}}"{{end}}>{{range $i, $c := .Cells}}{{if eq $i 0}}<th scope="row">{{template "cell" $c}}</th>{{else}}<td>{{template "cell" $c}}</td>{{end}}{{end}}</tr>
+{{end}}</tbody>
+</table>
+</div>
+{{end}}
 </div>
 {{end}}
 </section>
