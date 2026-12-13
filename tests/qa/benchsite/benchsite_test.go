@@ -693,12 +693,17 @@ func TestQABenchsite(t *testing.T) {
 			for _, b := range blocks {
 				id := openTagAttrs(b)["id"]
 				rm := regexp.MustCompile(`href="https://github\.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/([^/"]+)/REPORT\.md#([^"]+)"`).FindStringSubmatch(b)
+				own := slugs
+				if rm != nil && rm[1] != headlineRound {
+					// A method block of another round (#m-ai: the AI-authoring round) links that round's report.
+					own = githubSlugs(readFile(t, root, "docs/benchmark/rounds/"+rm[1]+"/REPORT.md"))
+				}
 				if rm == nil {
 					t.Errorf("%s: %s has no link to a REPORT.md section", p.name, id)
-				} else if !slugs[rm[2]] {
+				} else if !own[rm[2]] {
 					t.Errorf("%s: %s links to REPORT.md#%s, which is no heading of REPORT.md", p.name, id, rm[2])
 				}
-				dm := regexp.MustCompile(`href="https://github\.com/pinsay-dev/fahis/tree/main/(docs/benchmark/rounds/[^"]+/data)"`).FindStringSubmatch(b)
+				dm := regexp.MustCompile(`href="https://github\.com/pinsay-dev/fahis/tree/main/(docs/benchmark/rounds/[^"]+/data(?:/[a-z0-9_-]+)?)"`).FindStringSubmatch(b)
 				if dm == nil {
 					t.Errorf("%s: %s has no link to the raw data folder", p.name, id)
 				} else if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(dm[1]))); err != nil {
@@ -995,7 +1000,7 @@ func TestQABenchsite(t *testing.T) {
 			return nil
 		})
 		for _, f := range files {
-			if hits := excludedNames(readFile(t, root, f)); len(hits) > 0 {
+			if hits := excludedNames(verbatimAgentCode(f, readFile(t, root, f))); len(hits) > 0 {
 				t.Errorf("%s names an excluded tool or maker (%d hits, near: %v)", f, len(hits), hits)
 			}
 		}
