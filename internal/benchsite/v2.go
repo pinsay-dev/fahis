@@ -50,8 +50,7 @@ type v2Rounds struct {
 	Measured, Planned []Round
 	Metrics           map[string]*Metrics
 	Headline          Round
-	Home              Round    // the round the v2 numbers quote
-	Page              *Metrics // headline metrics merged with the newest authoring round's
+	Page              *Metrics // v2 page metrics: the home round merged with the newest authoring round, rounds.<id>.* and site.release
 	Authoring         *Round   // nil when there is none
 }
 
@@ -113,7 +112,7 @@ var (
 	// v2CapsList is the v2 home's "Why Fahis" cards; the third is the replay claim (the v1 page keeps capsList).
 	v2CapsList = []pointView{
 		{Key: "hero.cap.source", Icon: "box"},
-		{Key: "hero.cap.platforms", Icon: "devices"},
+		{Key: "v2.cap.platforms", Icon: "devices"},
 		{Key: "v2.cap.replay", Icon: "replay"},
 		{Key: "hero.cap.arabic", Icon: "arabic"},
 	}
@@ -224,7 +223,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		}
 		return strings.Compare(b.ID, a.ID)
 	})
-	newest := byDate[0].Date
+	newest := newestMeasuredDate(rd.Measured)
 	dist := make([]map[string]any, 0, len(byDate))
 	for _, r := range byDate {
 		dist = append(dist, map[string]any{
