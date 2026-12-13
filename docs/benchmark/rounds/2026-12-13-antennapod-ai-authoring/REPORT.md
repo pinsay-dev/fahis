@@ -200,7 +200,8 @@ No other run was stopped or repeated.
   source reads.
 - `data/ai/attempts.tsv`: every `./try.sh` run while writing; `data/ai/gate.tsv`: the gate per scenario and language.
 - `data/ai/workarounds.tsv`, `data/ai/interruptions.tsv`, `data/ai/source_reads.tsv`.
-- `data/ai/usage/`: each session's own result with its usage; `data/ai/tests/`: every authored suite as frozen;
+- `data/ai/usage/`: each session's own result with its usage (the runs' folder path shortened to `<round>/`, nothing
+  else changed); `data/ai/tests/`: every authored suite as frozen;
   `data/ai/sample/`: S03 per tool, unedited.
 - `data/SCENARIOS.md`: the scenarios every run got; `data/profile.json`: host, emulator, agent settings, prompt, caps,
   allowed tools and the MCP server of each tool.
