@@ -18,6 +18,12 @@ import (
 
 var ldJSONRe = regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
 
+// fontBase is the one external origin the site may load: Thmanyah Sans from PinSay's own server (CEO 2026-12-13).
+// The font files are never in this repository (TestNoFontFiles, .gitignore).
+const fontBase = "https://pinsay.dev/fonts/thmanyah/"
+
+var cssURLRe = regexp.MustCompile(`url\(([^)]*)\)`)
+
 func stripOneLDJSON(t *testing.T, name, s string) string {
 	t.Helper()
 	if n := len(ldJSONRe.FindAllString(s, -1)); n != 1 {
@@ -136,7 +142,7 @@ func TestV2CSS(t *testing.T) {
 		t.Errorf("v2.css is %d bytes, over 16000", len(b))
 	}
 	s := string(b)
-	for _, bad := range []string{"@import", "animation", "transition", "url(http", "url(\"http", "url('http"} {
+	for _, bad := range []string{"@import", "animation", "transition"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("v2.css contains %s", bad)
 		}
@@ -144,15 +150,33 @@ func TestV2CSS(t *testing.T) {
 	if !strings.Contains(s, "html[lang=en] .lang-switch{font-family:") {
 		t.Error("v2.css: English pages must not trigger the Arabic font for the language switch")
 	}
+	wantFonts := map[string]bool{"thmanyahsans-Regular.woff2": true, "thmanyahsans-Medium.woff2": true, "thmanyahsans-Bold.woff2": true}
 	for _, name := range []string{"v2.css", "site.css"} {
 		c, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "site", name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, bad := range []string{"@font-face", "url(", "thmanyah"} {
-			if strings.Contains(strings.ToLower(string(c)), bad) {
-				t.Errorf("%s contains %q: the site uses system fonts only (licensed font files must never be published)", name, bad)
+		css := string(c)
+		if n := strings.Count(css, "@font-face"); n != 3 {
+			t.Errorf("%s: %d @font-face rules, want 3 (Thmanyah Sans 400/500/700)", name, n)
+		}
+		if n := strings.Count(css, "font-display:swap"); n != 3 {
+			t.Errorf("%s: %d font-display:swap, want 3", name, n)
+		}
+		seen := map[string]bool{}
+		for _, m := range cssURLRe.FindAllStringSubmatch(css, -1) {
+			file, ok := strings.CutPrefix(strings.Trim(m[1], `"'`), fontBase)
+			if !ok || !wantFonts[file] {
+				t.Errorf("%s: url(%s): the only URLs allowed are the three Thmanyah files under %s", name, m[1], fontBase)
+				continue
 			}
+			seen[file] = true
+		}
+		if len(seen) != len(wantFonts) {
+			t.Errorf("%s: loads %d of the 3 Thmanyah files", name, len(seen))
+		}
+		if !strings.Contains(css, `:lang(ar){font-family:"thmanyah sans","SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;`) {
+			t.Errorf("%s: :lang(ar) must start with \"thmanyah sans\" and keep the system Arabic fallbacks", name)
 		}
 	}
 }
@@ -557,6 +581,7 @@ func TestV2Head(t *testing.T) {
 	metaPropRe := func(prop string) *regexp.Regexp {
 		return regexp.MustCompile(`<meta property="` + regexp.QuoteMeta(prop) + `" content="([^"]*)">`)
 	}
+	preloadRe := regexp.MustCompile(`<link rel="preload" href="([^"]*)" as="font" type="font/woff2" crossorigin>`)
 
 	mustAttr := func(f, s string, re *regexp.Regexp, label string) string {
 		m := re.FindStringSubmatch(s)
@@ -649,8 +674,18 @@ func TestV2Head(t *testing.T) {
 		if c.lang == "ar" && !strings.Contains(title, "فاحِص") {
 			t.Errorf("%s: title %q missing Arabic name فاحِص", c.file, title)
 		}
-		if strings.Contains(s, `rel="preload"`) {
-			t.Errorf("%s: unexpected rel=\"preload\" (the site loads no font)", c.file)
+		var preloads []string
+		for _, m := range preloadRe.FindAllStringSubmatch(s, -1) {
+			preloads = append(preloads, m[1])
+		}
+		if c.lang == "ar" {
+			want := []string{fontBase + "thmanyahsans-Regular.woff2", fontBase + "thmanyahsans-Bold.woff2"}
+			if !slices.Equal(preloads, want) {
+				t.Errorf("%s: font preloads %v, want %v", c.file, preloads, want)
+			}
+		}
+		if n := strings.Count(s, `rel="preload"`); n != len(preloads) || (c.lang != "ar" && n != 0) {
+			t.Errorf("%s: %d rel=\"preload\" links; only Arabic pages preload, and only the two Thmanyah files", c.file, n)
 		}
 
 		if strings.HasSuffix(c.file, "/compare/index.html") {
