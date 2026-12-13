@@ -60,7 +60,7 @@
       "tool_name": "Bash",
       "tool_use_id": "toolu_012h5cM2AeQPdbYY2vAET9Vp",
       "tool_input": {
-        "command": "cd /Users/Shared/fahis-ai-authoring/round/appium/r1/ws; ls -la; cat SCENARIOS.md TOOL.md; cat try.sh"
+        "command": "cd <round>/appium/r1/ws; ls -la; cat SCENARIOS.md TOOL.md; cat try.sh"
       }
     },
     {

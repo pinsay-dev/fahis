@@ -74,7 +74,7 @@
       "tool_name": "Bash",
       "tool_use_id": "toolu_01BT7KKns1b967VTqsf1bKR3",
       "tool_input": {
-        "command": "cd /Users/Shared/fahis-ai-authoring/round/fahis-src/r1/ws/src && grep -rhE 'name=\"(queue_label|inbox_label|subscriptions_label|home_label|no_items_label|queue_empty_label|queue_empty_title|search_online|search_label|no_results_for_query|home_label)\"' --include=strings.xml . | head -20; for f in $(grep -rlE 'name=\"queue_empty' --include=strings.xml . | grep -E 'values(-ar)?/'); do echo $f; grep -E 'queue_empty' $f; done"
+        "command": "cd <round>/fahis-src/r1/ws/src && grep -rhE 'name=\"(queue_label|inbox_label|subscriptions_label|home_label|no_items_label|queue_empty_label|queue_empty_title|search_online|search_label|no_results_for_query|home_label)\"' --include=strings.xml . | head -20; for f in $(grep -rlE 'name=\"queue_empty' --include=strings.xml . | grep -E 'values(-ar)?/'); do echo $f; grep -E 'queue_empty' $f; done"
       }
     },
     {
