@@ -144,6 +144,35 @@ func TestV2CSS(t *testing.T) {
 	if !strings.Contains(s, "html[lang=en] .lang-switch{font-family:") {
 		t.Error("v2.css: English pages must not trigger the Arabic font for the language switch")
 	}
+	for _, name := range []string{"v2.css", "site.css"} {
+		c, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "site", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bad := range []string{"@font-face", "url(", "thmanyah"} {
+			if strings.Contains(strings.ToLower(string(c)), bad) {
+				t.Errorf("%s contains %q: the site uses system fonts only (licensed font files must never be published)", name, bad)
+			}
+		}
+	}
+}
+
+// TestNoFontFiles: no font file is published with the site (Thmanyah's licence forbids hosting its files).
+func TestNoFontFiles(t *testing.T) {
+	docs := filepath.Join(repoRoot(t), "docs")
+	err := filepath.WalkDir(docs, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		switch strings.ToLower(filepath.Ext(p)) {
+		case ".woff2", ".woff", ".otf", ".ttf":
+			t.Errorf("font file %s: the site publishes no font file", p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestV2SubPages(t *testing.T) {
@@ -521,7 +550,6 @@ func TestV2ResultsJumpAndOrder(t *testing.T) {
 
 func TestV2Head(t *testing.T) {
 	pages := rendered(t)
-	root := repoRoot(t)
 	titleRe := regexp.MustCompile(`<title>(.*?)</title>`)
 	metaNameRe := func(name string) *regexp.Regexp {
 		return regexp.MustCompile(`<meta name="` + regexp.QuoteMeta(name) + `" content="([^"]*)">`)
@@ -529,7 +557,6 @@ func TestV2Head(t *testing.T) {
 	metaPropRe := func(prop string) *regexp.Regexp {
 		return regexp.MustCompile(`<meta property="` + regexp.QuoteMeta(prop) + `" content="([^"]*)">`)
 	}
-	preloadRe := regexp.MustCompile(`<link rel="preload" href="([^"]*)" as="font" type="font/woff2" crossorigin>`)
 
 	mustAttr := func(f, s string, re *regexp.Regexp, label string) string {
 		m := re.FindStringSubmatch(s)
@@ -619,28 +646,11 @@ func TestV2Head(t *testing.T) {
 			t.Errorf("%s: empty og:url", c.file)
 		}
 
-		preloads := preloadRe.FindAllStringSubmatch(s, -1)
-		if c.lang == "ar" {
-			if !strings.Contains(title, "فاحِص") {
-				t.Errorf("%s: title %q missing Arabic name فاحِص", c.file, title)
-			}
-			if len(preloads) != 2 {
-				t.Errorf("%s: %d font preloads, want 2", c.file, len(preloads))
-			}
-			for _, m := range preloads {
-				rel := path.Join(path.Dir(c.file), m[1])
-				if !strings.HasPrefix(rel, "docs/site/fonts/") {
-					t.Errorf("%s: preload %q resolves to %s, outside docs/site/fonts/", c.file, m[1], rel)
-					continue
-				}
-				if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
-					t.Errorf("%s: preload target %s does not exist: %v", c.file, rel, err)
-				}
-			}
-		} else {
-			if strings.Contains(s, `rel="preload"`) {
-				t.Errorf("%s: EN page unexpectedly has rel=\"preload\"", c.file)
-			}
+		if c.lang == "ar" && !strings.Contains(title, "فاحِص") {
+			t.Errorf("%s: title %q missing Arabic name فاحِص", c.file, title)
+		}
+		if strings.Contains(s, `rel="preload"`) {
+			t.Errorf("%s: unexpected rel=\"preload\" (the site loads no font)", c.file)
 		}
 
 		if strings.HasSuffix(c.file, "/compare/index.html") {

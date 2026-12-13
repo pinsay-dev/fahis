@@ -39,3 +39,9 @@ go.work.sum
 /sdk/typescript/node_modules/
 /sdk/typescript/dist/
 /examples/demo-native-ios/build/
+
+# Licensed fonts (Thmanyah): never commit font files
+*.woff2
+*.woff
+*.otf
+*.ttf

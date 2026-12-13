@@ -251,16 +251,11 @@ func TestQABenchsite(t *testing.T) {
 				t.Errorf("docs/site/site.css contains %q (fonts only from the site itself, no external URL)", bad)
 			}
 		}
-		// @font-face is allowed only when every url() is a relative path under fonts/ that exists in docs/site/fonts/.
-		for _, m := range regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(css, -1) {
-			u := m[1]
-			if !strings.HasPrefix(u, "fonts/") || strings.Contains(u, "..") {
-				t.Errorf("docs/site/site.css url(%q): fonts only from the site itself (a relative path under fonts/)", u)
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(root, "docs/site", filepath.FromSlash(u))); err != nil {
-				t.Errorf("docs/site/site.css url(%q): fonts only from the site itself, but docs/site/%s does not exist", u, u)
-			}
+		// No web font since 2026-12-13-fahis-thmanyah-fonts: no @font-face, no url(, the system Arabic stack, and no
+		// font file anywhere under docs/ (the Thmanyah licence forbids hosting its files).
+		checkNoWebFont(t, root, "docs/site/site.css")
+		if ff := fontFilesUnderDocs(t, root); len(ff) > 0 {
+			t.Errorf("font files under docs/: %v (the site ships no font file)", ff)
 		}
 	})
 
