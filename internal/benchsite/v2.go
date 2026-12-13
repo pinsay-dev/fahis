@@ -110,6 +110,13 @@ var (
 		{Key: "v2.strengths.host", Icon: "memory", Figure: true, Method: "resources"},
 		{Key: "strengths.authoring", Icon: "pen", Figure: true, Method: "ai"},
 	}
+	// v2CapsList is the v2 home's "Why Fahis" cards; the third is the replay claim (the v1 page keeps capsList).
+	v2CapsList = []pointView{
+		{Key: "hero.cap.source", Icon: "box"},
+		{Key: "hero.cap.platforms", Icon: "devices"},
+		{Key: "v2.cap.replay", Icon: "replay"},
+		{Key: "hero.cap.arabic", Icon: "arabic"},
+	}
 	v2MatrixTools = []string{"fahis", "espresso", "maestro", "appium"}
 	v2MatrixAttrs = []string{"needs_source", "ios", "smart_tv", "arabic_rtl", "ai_mcp"}
 	yamlKeyRe     = regexp.MustCompile(`(?m)^(\s*(?:- )?)([A-Za-z][A-Za-z0-9]*):`)
@@ -241,7 +248,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		}
 		p.Home = &v2Home{
 			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: v2StatsList,
-			Caps: capsList, Steps: stepsList, Limits: v2LimitsList, Matrix: mx,
+			Caps: v2CapsList, Steps: stepsList, Limits: v2LimitsList, Matrix: mx,
 		}
 		p.JSONLD, err = ldScript([]map[string]any{
 			{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Fahis", "alternateName": "فاحِص",

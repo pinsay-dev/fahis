@@ -52,7 +52,7 @@
 <section class="hero"><div class="wrap hero-in">
 <div class="hero-text">
 <h1>اختبارات واجهة بأسلوب الصندوق الأسود لتطبيقات Android وiOS والتلفاز الذكي</h1>
-<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد فاحِص (Fahis) تشغيله في CI دون LLM، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
+<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد فاحِص (Fahis) تشغيله في CI دون نموذج لغوي كبير (LLM)، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
 <p class="hero-devices">مُختبَر اليوم على المحاكيات وفي Chrome بلا واجهة، وعلى هاتف Android فعلي في سحابة TestingBot.</p>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">ابدأ الآن</a> <a class="btn" href="#numbers">اطّلع على القياس</a></p>
 <div class="install">
@@ -119,7 +119,7 @@
 <ul class="features">
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><h3>من الخارج، دون شيفرة مصدرية</h3><p>يكفي التطبيق المبني: ملف APK أو إصدار iOS أو تطبيق ويب.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-devices"></use></svg><h3>Android وiOS والتلفاز الذكي</h3><p>مُختبَرة حتى الآن على المحاكيات وفي Chrome بلا واجهة.</p></li>
-<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-agent"></use></svg><h3>وكيل الذكاء الاصطناعي يكتبها، وYAML يعيد تشغيلها</h3><p>يكتب وكيل الذكاء الاصطناعي الاختبارات عبر MCP، ثم يُعاد تشغيلها دون LLM.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-replay"></use></svg><h3>النتيجة نفسها في كل تشغيل، ودون LLM وقت التشغيل</h3><p>يعيد fahis run تشغيل اختبار YAML المحفوظ بالطريقة نفسها كل مرة، ويكتب تقارير HTML وJSON وJUnit.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><h3>العربية وRTL أولاً</h3><p>مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p></li>
 </ul>
 </div></section>
@@ -172,7 +172,7 @@
 </main>
 <footer class="foot"><div class="wrap">
 <p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds">البيانات الخام والتقرير الكامل</a> · <a href="compare/">المقارنة</a> · <a href="https://github.com/pinsay-dev/fahis">Fahis على GitHub</a></p>
-<p>Fahis مفتوح المصدر. من أجروا هذا القياس هم من يصنعون Fahis.</p>
+<p>Fahis مفتوح المصدر. الفريق الذي أجرى هذا القياس هو الفريق الذي يصنع Fahis.</p>
 </div></footer>
 </body>
 </html>

@@ -240,8 +240,8 @@ func TestV2ResultsHasAllV1Detail(t *testing.T) {
 		}
 		items := 0
 		for _, m := range liRe.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="conditions">`, "</section>"), -1) {
-			// v2 replaces cond.host (1), cond.fixture (2), cond.ports (3), cond.findings (6) with v2.cond.*
-			if items == 0 || items == 4 || items == 5 {
+			// v2 replaces cond.host (1), cond.fixture (2), cond.ports (3), cond.authors (5), cond.findings (6) with v2.cond.*
+			if items == 0 || items == 4 {
 				if !strings.Contains(res, m[1]) {
 					t.Errorf("%s: missing condition %s", c.results, m[1])
 				}
