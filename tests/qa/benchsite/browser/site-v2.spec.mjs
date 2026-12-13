@@ -6,12 +6,9 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FONT_BASE, LIVE, fam, ARABIC_STACK, isFontRequest, isAllowedFont } from './fonts.mjs';
 
 const EVIDENCE = process.env.QA_EVIDENCE;
-// The site's Arabic font since 2026-12-13-fahis-thmanyah-fonts: the system Arabic fonts, no web font. fam() drops
-// quotes and spaces around commas, so it compares the computed font-family with the stylesheet's list.
-const fam = (s) => (s || '').replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim();
-const ARABIC_STACK = fam('"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif');
 const json = (rel) => JSON.parse(fs.readFileSync(new URL(`../../../../docs/benchmark/${rel}`, import.meta.url), 'utf8'));
 const COPY = { en: json('copy.en.json'), ar: json('copy.ar.json') };
 const OTHER = { en: 'ar', ar: 'en' };
@@ -117,20 +114,24 @@ for (const lang of ['en', 'ar']) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// AC4: fast — no script, nothing from another host, no font file on any page, no long motion.
+// AC4: fast — no script, nothing from another host except the Thmanyah files on pinsay.dev, no long motion.
 
 for (const p of PAGES) {
-  test(`site-v2 AC4 — ${p.lang} ${p.kind}: no script, no request leaves the site, no font file, no motion over 0.2 s`, async ({ page, baseURL }) => {
+  test(`site-v2 AC4 — ${p.lang} ${p.kind}: no script, no request leaves the site except Thmanyah from ${FONT_BASE}, no motion over 0.2 s`, async ({ page, baseURL }) => {
     const reqs = [];
     page.on('request', (r) => reqs.push(r.url()));
     await page.goto(p.url, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const origin = new URL(baseURL).origin;
-    expect(reqs.filter((u) => !u.startsWith(origin) && !u.startsWith('data:')), 'requests to another host').toEqual([]);
+    // The one external origin is FONT_BASE, and only for its three Thmanyah files (2026-12-13-fahis-thmanyah-fonts).
+    expect(reqs.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !isAllowedFont(u)), 'requests to another host').toEqual([]);
     // JSON-LD data blocks are allowed since 2026-12-13-fahis-benchmark-growth-review (growth-review AC10).
     expect(await page.evaluate(() => [...document.scripts].filter((s) => s.type !== 'application/ld+json').length), 'script elements').toBe(0);
-    // No page fetches a font file: the site has no web font since 2026-12-13-fahis-thmanyah-fonts (system Arabic fonts).
-    expect(reqs.filter((u) => /\.(woff2?|ttf|otf|eot)(\?|$)/.test(u)), 'font files requested').toEqual([]);
+    // Font files come only from FONT_BASE (none from the site itself); an English page fetches one only for Arabic
+    // text in its content (unicode-range: <span lang="ar">); the language switch uses the system font on English pages.
+    const fontReqs = reqs.filter(isFontRequest);
+    for (const u of fontReqs) expect(isAllowedFont(u), `font file ${u}`).toBe(true);
+    if (p.lang === 'en' && (await page.locator('[lang="ar"]:not(.lang-switch)').count()) === 0) expect(fontReqs, 'font files on an English page with no Arabic text').toEqual([]);
     const longest = await page.evaluate(() => {
       const secs = (v) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x)) || 0);
       let worst = { s: 0, el: '' };
@@ -194,7 +195,7 @@ for (const lang of ['en', 'ar']) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// AC7: quality bars — axe in both schemes, no page scroll, focus visible, RTL in the system Arabic fonts, same without JavaScript.
+// AC7: quality bars — axe in both schemes, no page scroll, focus visible, RTL in Thmanyah Sans, same without JavaScript.
 
 for (const p of PAGES) {
   for (const scheme of ['light', 'dark']) {
@@ -255,18 +256,18 @@ for (const p of PAGES) {
 }
 
 for (const kind of KINDS) {
-  test(`site-v2 AC7 — ar ${kind}: right to left in the system Arabic fonts (no font file); the YAML and tables keep their own direction`, async ({ page, baseURL }) => {
+  test(`site-v2 AC7 — ar ${kind}: right to left in Thmanyah Sans from ${FONT_BASE} (system fallback); the YAML and tables keep their own direction`, async ({ page }) => {
     const fonts = [];
-    page.on('request', (r) => {
-      if (/\.(woff2?|ttf|otf|eot)($|\?)/.test(r.url())) fonts.push(r.url());
-    });
+    page.on('request', (r) => { if (isFontRequest(r.url())) fonts.push(r.url()); });
     await page.goto(urlOf(kind, 'ar'), { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     expect(await page.locator('body').evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
     expect(fam(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily))).toBe(ARABIC_STACK);
-    expect(fonts, 'font files requested').toEqual([]);
-    expect(await page.evaluate(() => [...document.fonts].length), 'web font faces').toBe(0);
+    expect(fonts.length, 'Thmanyah requested').toBeGreaterThan(0);
+    for (const u of fonts) expect(isAllowedFont(u), `font file ${u}`).toBe(true);
+    // Locally the font cannot load (its CORS allows only github.io); on the published site it must.
+    if (LIVE) expect(await page.evaluate(() => document.fonts.check('16px "thmanyah sans"', 'عربي'))).toBe(true);
     if (kind === 'home') {
       await expect(page.locator('pre.sample')).toHaveCSS('direction', 'ltr');
       // The matrix's tool column is on the right.

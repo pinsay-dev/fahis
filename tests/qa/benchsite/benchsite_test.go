@@ -245,17 +245,14 @@ func TestQABenchsite(t *testing.T) {
 				t.Errorf("docs/site/site.js contains %q (no requests from the page script)", bad)
 			}
 		}
-		css := readFile(t, root, "docs/site/site.css")
-		for _, bad := range []string{"@import", "http:", "https:", "//"} {
-			if strings.Contains(css, bad) {
-				t.Errorf("docs/site/site.css contains %q (fonts only from the site itself, no external URL)", bad)
-			}
-		}
-		// No web font since 2026-12-13-fahis-thmanyah-fonts: no @font-face, no url(, the system Arabic stack, and no
-		// font file anywhere under docs/ (the Thmanyah licence forbids hosting its files).
-		checkNoWebFont(t, root, "docs/site/site.css")
+		// Fonts: Thmanyah Sans only from PinSay's server (fontBase), the one external URL site.css may hold
+		// (2026-12-13-fahis-thmanyah-fonts round 2); no font file anywhere in the repository.
+		checkThmanyahFont(t, root, "docs/site/site.css")
 		if ff := fontFilesUnderDocs(t, root); len(ff) > 0 {
-			t.Errorf("font files under docs/: %v (the site ships no font file)", ff)
+			t.Errorf("font files under docs/: %v (the site loads Thmanyah from %s, never from the repo)", ff, fontBase)
+		}
+		if ff := trackedFontFiles(t, root); len(ff) > 0 {
+			t.Errorf("font files tracked by git: %v (never commit a font file)", ff)
 		}
 	})
 

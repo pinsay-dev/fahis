@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"html"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -430,25 +431,77 @@ func generatedPages(t *testing.T, root string) []string {
 	return out
 }
 
-// arabicStack is the site's Arabic font: the system Arabic fonts, no web font (2026-12-13-fahis-thmanyah-fonts: the
-// Thmanyah licence forbids hosting its files, so the site ships no font file at all).
-const arabicStack = `"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif`
+// The site's Arabic font since round 2 of 2026-12-13-fahis-thmanyah-fonts: Thmanyah Sans, loaded only
+// from PinSay's own server (fontBase, CORS limited to pinsay-dev.github.io), never a file in this repository, with the
+// system Arabic fonts as fallback. fontBase is the one external origin the site may load anything from.
+const fontBase = "https://pinsay.dev/fonts/thmanyah/"
+
+// fontFiles maps each Thmanyah file the site may load to its font-weight.
+var fontFiles = map[string]string{
+	"thmanyahsans-Regular.woff2": "400",
+	"thmanyahsans-Medium.woff2":  "500",
+	"thmanyahsans-Bold.woff2":    "700",
+}
+
+// arabicStack is the :lang(ar) font-family: Thmanyah Sans first, then the system Arabic fonts.
+const arabicStack = `"thmanyah sans","SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif`
 
 var reFontFile = regexp.MustCompile(`(?i)\.(woff2?|otf|ttf|eot)$`)
 
-// checkNoWebFont checks a stylesheet of the site: no @font-face, no url( (so no font or other file is fetched by it),
-// and :lang(ar) uses arabicStack (whitespace around commas ignored).
-func checkNoWebFont(t *testing.T, root, rel string) {
+// allowedFontURL reports whether u is one of the three Thmanyah files under fontBase.
+func allowedFontURL(u string) bool {
+	f, ok := strings.CutPrefix(u, fontBase)
+	_, known := fontFiles[f]
+	return ok && known
+}
+
+// checkThmanyahFont checks a stylesheet of the site: exactly three @font-face rules for "thmanyah sans" (400 Regular,
+// 500 Medium, 700 Bold), each with font-display:swap, a unicode-range (so a page with no Arabic text fetches nothing)
+// and a single url() to its file under fontBase; no other url( and no other external URL; :lang(ar) uses arabicStack
+// (whitespace around commas ignored).
+func checkThmanyahFont(t *testing.T, root, rel string) {
 	t.Helper()
 	css := readFile(t, root, rel)
-	if strings.Contains(strings.ToLower(css), "@font-face") {
-		t.Errorf("%s has an @font-face (the site uses system Arabic fonts, no web font)", rel)
+	faces := regexp.MustCompile(`(?is)@font-face\s*\{[^}]*\}`).FindAllString(css, -1)
+	if len(faces) != 3 {
+		t.Errorf("%s: %d @font-face rules, want 3 (Thmanyah Sans 400/500/700)", rel, len(faces))
 	}
-	if regexp.MustCompile(`(?i)url\(`).MatchString(css) {
-		t.Errorf("%s has a url( (no font or other file fetched by the stylesheet)", rel)
+	seen := map[string]bool{}
+	for _, ff := range faces {
+		low := strings.ToLower(ff)
+		if !regexp.MustCompile(`font-family:\s*["']?thmanyah sans["']?\s*;`).MatchString(low) {
+			t.Errorf("%s: @font-face not for \"thmanyah sans\": %s", rel, ff)
+		}
+		if !regexp.MustCompile(`font-display:\s*swap`).MatchString(low) {
+			t.Errorf("%s: @font-face without font-display:swap: %s", rel, ff)
+		}
+		if !strings.Contains(low, "unicode-range") {
+			t.Errorf("%s: @font-face without unicode-range: %s", rel, ff)
+		}
+		urls := regexp.MustCompile(`(?i)url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(ff, -1)
+		if len(urls) != 1 || !allowedFontURL(urls[0][1]) {
+			t.Errorf("%s: @font-face src %v, want one of the three Thmanyah files under %s", rel, urls, fontBase)
+			continue
+		}
+		file := strings.TrimPrefix(urls[0][1], fontBase)
+		w := regexp.MustCompile(`font-weight:\s*(\d+)`).FindStringSubmatch(low)
+		if w == nil || w[1] != fontFiles[file] {
+			t.Errorf("%s: %s has font-weight %v, want %s", rel, file, w, fontFiles[file])
+		}
+		seen[file] = true
 	}
-	if strings.Contains(strings.ToLower(css), "thmanyah") {
-		t.Errorf("%s still names Thmanyah", rel)
+	if len(seen) != len(fontFiles) {
+		t.Errorf("%s: loads %d of the 3 Thmanyah files", rel, len(seen))
+	}
+	// Outside the @font-face rules: no url( at all, and no external URL anywhere.
+	rest := regexp.MustCompile(`(?is)@font-face\s*\{[^}]*\}`).ReplaceAllString(css, "")
+	if regexp.MustCompile(`(?i)url\(`).MatchString(rest) {
+		t.Errorf("%s has a url( outside the Thmanyah @font-face rules", rel)
+	}
+	for _, bad := range []string{"@import", "http:", "https:", "//"} {
+		if strings.Contains(rest, bad) {
+			t.Errorf("%s contains %q outside the Thmanyah @font-face rules (no other external URL)", rel, bad)
+		}
 	}
 	norm := regexp.MustCompile(`\s*,\s*`).ReplaceAllString(css, ",")
 	m := regexp.MustCompile(`:lang\(ar\)\s*\{[^}]*font-family:\s*([^;}]*)`).FindStringSubmatch(norm)
@@ -477,4 +530,22 @@ func fontFilesUnderDocs(t *testing.T, root string) []string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// trackedFontFiles lists every font file git tracks anywhere in the repository (the Thmanyah files are never
+// committed; they are served from fontBase). Skips when git or the repository is not available.
+func trackedFontFiles(t *testing.T, root string) []string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output()
+	if err != nil {
+		t.Skipf("git ls-files: %v", err)
+	}
+	var ff []string
+	// -z: names are NUL-separated and never quoted, so non-ASCII names (e.g. Arabic) match the extension check.
+	for _, name := range strings.Split(string(out), "\x00") {
+		if name != "" && reFontFile.MatchString(name) {
+			ff = append(ff, name)
+		}
+	}
+	return ff
 }
