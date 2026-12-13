@@ -41,6 +41,13 @@ Verify that `dist/` contains all 6 platform archives (`darwin`, `linux`, `window
 
 ### 2. Tag and Build Draft Release
 
+The release commit moves the `Unreleased` heading of `CHANGELOG.en.md` and `CHANGELOG.ar.md` to `X.Y.Z (date)`. The results pages read the current release from `CHANGELOG.en.md`, so regenerate the site in that same commit and run the gate before tagging; otherwise `go test ./...` in the GoReleaser before-hook fails (`TestSiteUpToDate`):
+
+```sh
+go run ./internal/benchsite/gen
+sh scripts/check.sh
+```
+
 Create an annotated tag `vX.Y.Z` on the approved commit on `main`, then run GoReleaser to build archives, checksums, SBOMs, and the draft GitHub release (`release.draft: true`):
 
 ```sh
