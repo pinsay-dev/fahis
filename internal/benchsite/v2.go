@@ -98,7 +98,7 @@ var (
 	}
 	v2LimitsList = []pointView{
 		{Key: "v2.limits.speed", Icon: "time", Figure: true, Method: "time"},
-		{Key: "limits.authoring", Icon: "pen", Figure: true, Method: "ai"},
+		{Key: "v2.limits.authoring", Icon: "pen", Figure: true, Round: "2026-12-13-antennapod-ai-authoring"},
 		{Key: "v2.limits.resources", Icon: "cpu", Figure: true, Method: "resources"},
 		{Key: "v2.limits.tv", Icon: "devices", Figure: true, Round: "2026-12-06-jellyfin-androidtv"},
 		{Key: "limits.devices", Icon: "phone"},
@@ -108,7 +108,7 @@ var (
 		{Key: "v2.strengths.reliability", Icon: "check", Figure: true, Method: "reliability"},
 		{Key: "v2.strengths.breaks", Icon: "shield", Figure: true, Method: "breaks"},
 		{Key: "v2.strengths.host", Icon: "memory", Figure: true, Method: "resources"},
-		{Key: "strengths.authoring", Icon: "pen", Figure: true, Method: "ai"},
+		{Key: "strengths.authoring", Icon: "pen", Figure: true, Round: "2026-12-13-antennapod-ai-authoring"},
 	}
 	// v2CapsList is the v2 home's "Why Fahis" cards; the third is the replay claim (the v1 page keeps capsList).
 	v2CapsList = []pointView{
@@ -129,6 +129,19 @@ func sampleHTML(src string) template.HTML {
 	esc = yamlCommentRe.ReplaceAllString(esc, `$1<span class="c">$2</span>`)
 	esc = yamlKeyRe.ReplaceAllString(esc, `$1<span class="k">$2</span>:`)
 	return template.HTML(esc) //nolint:gosec // escaped above, markup from fixed patterns
+}
+
+// arabicRunRe is a run of Arabic script (spaces inside a run stay in it).
+var arabicRunRe = regexp.MustCompile(`\p{Arabic}[\p{Arabic}\x{064B}-\x{065F}\x{0670}\x{0640} ]*`)
+
+// sampleCodeHTML escapes a sample file and marks each run of Arabic text with lang="ar" (WCAG 2.2 3.1.2).
+func sampleCodeHTML(src string) template.HTML {
+	esc := template.HTMLEscapeString(src)
+	esc = arabicRunRe.ReplaceAllStringFunc(esc, func(run string) string {
+		trimmed := strings.TrimRight(run, " ")
+		return `<span lang="ar">` + trimmed + `</span>` + run[len(trimmed):]
+	})
+	return template.HTML(esc) //nolint:gosec // escaped above; markup from fixed patterns
 }
 
 // buildMatrix picks the home page's small yes/no matrix out of the coverage view.

@@ -341,7 +341,7 @@ var (
 	chartTitleRe       = regexp.MustCompile(`<figcaption class="chart-title">(.*?)</figcaption>`)
 	sampleToolRe       = regexp.MustCompile(`(?s)<details class="sample-tool" open data-tool="([^"]+)">(.*?)</details>`)
 	summaryRe          = regexp.MustCompile(`(?s)<summary>(.*?)</summary>`)
-	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr" tabindex="0"><code class="lang-[a-z]+">(.*?)</code></pre>`)
+	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr" tabindex="0"><code class="lang-[a-z]+" lang="en">(.*?)</code></pre>`)
 	hiddenAttrRe       = regexp.MustCompile(`<[^>]*\shidden[\s>=/]`)
 	hrefRe             = regexp.MustCompile(`href="([^"]*)"`)
 )
@@ -492,7 +492,8 @@ func TestAuthoringOnV2Results(t *testing.T) {
 				}
 				for j, e := range entries {
 					want, _ := os.ReadFile(filepath.Join(dir, e.Name()))
-					if html.UnescapeString(pres[j][1]) != string(want) {
+					shown := strings.NewReplacer(`<span lang="ar">`, "", `</span>`, "").Replace(pres[j][1])
+					if html.UnescapeString(shown) != string(want) {
 						t.Errorf("%s/%s: the shown code differs from the file", id, e.Name())
 					}
 					if !strings.Contains(tl[2], `<code class="sample-file">`+e.Name()+`</code>`) {
@@ -593,6 +594,51 @@ func TestAuthoringRoundHonesty(t *testing.T) {
 		limEnd := lim + strings.Index(art[lim:], "</section>")
 		if n := strings.Count(art[lim:limEnd], "<li>"); n < 7 {
 			t.Errorf("%s: %d <li> in .round-limits, want at least 7", name, n)
+		}
+	}
+}
+
+func TestSampleCodeHTML(t *testing.T) {
+	got := string(sampleCodeHTML("text: \"بُودكاست الأخبار\"\n"))
+	want := "text: &#34;<span lang=\"ar\">بُودكاست الأخبار</span>&#34;\n"
+	if got != want {
+		t.Errorf("sampleCodeHTML =\n%q\nwant:\n%q", got, want)
+	}
+}
+
+func TestSampleCodeLang(t *testing.T) {
+	pages := rendered(t)
+	arSpanRe := regexp.MustCompile(`(?s)<span lang="ar">[^<]*</span>`)
+	arCharRe := regexp.MustCompile(`\p{Arabic}`)
+	sampleLinkRe := regexp.MustCompile(`<p class="sample-link"><a href="[^"]+">([^<]+)</a></p>`)
+	for _, name := range []string{"docs/results/index.html", "docs/ar/results/index.html"} {
+		page, ok := pages[name]
+		if !ok {
+			t.Fatalf("no page %s", name)
+		}
+		htmlStr := string(page)
+		preCount := strings.Count(htmlStr, `<pre class="sample"`)
+		pres := preSampleRe.FindAllStringSubmatch(htmlStr, -1)
+		if preCount == 0 || len(pres) != preCount {
+			t.Fatalf("%s: %d pre.sample, %d with code lang=\"en\"", name, preCount, len(pres))
+		}
+		for i, m := range pres {
+			outside := arSpanRe.ReplaceAllString(m[1], "")
+			if arCharRe.MatchString(outside) {
+				t.Errorf("%s: pre.sample[%d] has Arabic text outside <span lang=\"ar\">", name, i)
+			}
+		}
+		links := sampleLinkRe.FindAllStringSubmatch(htmlStr, -1)
+		if len(links) != 5 {
+			t.Fatalf("%s: %d sample-link anchors, want 5", name, len(links))
+		}
+		seen := map[string]bool{}
+		for _, l := range links {
+			text := html.UnescapeString(l[1])
+			if seen[text] {
+				t.Errorf("%s: duplicate sample-link text %q", name, text)
+			}
+			seen[text] = true
 		}
 	}
 }

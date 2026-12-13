@@ -682,7 +682,10 @@ type roundView struct {
 }
 
 // sampleView is one tool's sample file of an authoring round, for the side-by-side viewer.
-type sampleView struct{ Tool, Name, NameKey, Lang, File, URL, Code string }
+type sampleView struct {
+	Tool, Name, NameKey, Lang, File, URL, Code string
+	CodeHTML                                   template.HTML
+}
 
 // sampleTool is one tool's sample files of an authoring round, for the static viewer.
 type sampleTool struct {
@@ -1351,6 +1354,7 @@ func buildAuthoringPanel(r Round, chart func(series, label, better, unit, note s
 			samples = append(samples, sampleView{
 				Tool: t.ID, Name: name, NameKey: key, Lang: sampleLang(e.Name()), File: e.Name(),
 				URL: treeBase + r.ID + "/data/ai/sample/" + t.ID + "/" + e.Name(), Code: string(code),
+				CodeHTML: sampleCodeHTML(string(code)),
 			})
 			n++
 		}
