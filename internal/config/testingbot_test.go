@@ -65,8 +65,8 @@ func TestTestingBotAbsoluteAppFileKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := l.Config.Targets["cloud"].TestingBot.AppFile; got != abs {
-		t.Fatalf("appFile = %q, want %q", got, abs)
+	if got := l.Config.Targets["cloud"].TestingBot.AppFile; got != filepath.ToSlash(abs) {
+		t.Fatalf("appFile = %q, want %q", got, filepath.ToSlash(abs))
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,9 @@ func TestStdioSmokeThroughFahisCommand(t *testing.T) {
 	}
 	home := t.TempDir()
 	bin := filepath.Join(t.TempDir(), "fahis")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	build := exec.Command(goBin, "build", "-o", bin, "./cmd/fahis")
 	build.Dir = filepath.Join("..", "..")
 	if b, err := build.CombinedOutput(); err != nil {
