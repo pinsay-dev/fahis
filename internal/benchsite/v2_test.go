@@ -815,3 +815,66 @@ func TestSitemap(t *testing.T) {
 		t.Errorf("docs/robots.txt missing sitemap URL %s", siteURL+"sitemap.xml")
 	}
 }
+
+func TestV2Conversion(t *testing.T) {
+	pages := rendered(t)
+	root := repoRoot(t)
+	copies := map[string]map[string]string{}
+	for _, lang := range []string{"en", "ar"} {
+		c, err := loadCopy(filepath.Join(root, "docs", "benchmark", "copy."+lang+".json"))
+		if err != nil {
+			t.Fatalf("loadCopy(%s): %v", lang, err)
+		}
+		copies[lang] = c
+	}
+
+	const installSnippet = `<pre dir="ltr" tabindex="0"><code>npm i -g @pinsay/fahis &amp;&amp; fahis doctor</code></pre>`
+	ctaTitleRe := regexp.MustCompile(`(?s)<section class="cta"[^>]*>.*?<h2 id="cta-title">([^<]*)</h2>`)
+
+	for _, tc := range []struct {
+		file, lang string
+		installs   int
+		isHome     bool
+	}{
+		{"docs/index.html", "en", 2, true},
+		{"docs/ar/index.html", "ar", 2, true},
+		{"docs/results/index.html", "en", 1, false},
+		{"docs/ar/results/index.html", "ar", 1, false},
+		{"docs/compare/index.html", "en", 1, false},
+		{"docs/ar/compare/index.html", "ar", 1, false},
+	} {
+		b, ok := pages[tc.file]
+		if !ok {
+			t.Fatalf("%s not rendered", tc.file)
+		}
+		s := string(b)
+
+		// (a) install line count
+		if got := strings.Count(s, installSnippet); got != tc.installs {
+			t.Errorf("%s: %d install snippets, want %d", tc.file, got, tc.installs)
+		}
+
+		// (b) CTA section with v2.cta.title h2
+		m := ctaTitleRe.FindStringSubmatch(s)
+		wantTitle := copies[tc.lang]["v2.cta.title"]
+		if len(m) < 2 || html.UnescapeString(m[1]) != wantTitle {
+			t.Errorf("%s: CTA <h2> = %v, want %q", tc.file, m, wantTitle)
+		}
+
+		// (c) second <li> in header links to GitHub repo
+		hdr := between(t, tc.file, s, `<header class="top"`, "</header>")
+		nav := between(t, tc.file, hdr, "<nav", "</nav>")
+		lis := liRe.FindAllStringSubmatch(nav, -1)
+		if len(lis) < 2 || !strings.Contains(lis[1][1], `href="https://github.com/pinsay-dev/fahis"`) {
+			t.Errorf("%s: header 2nd <li> = %v, want GitHub link", tc.file, lis)
+		}
+
+		// (d) home hero has class="hero-devices"
+		if tc.isHome {
+			hero := between(t, tc.file, s, `<section class="hero"`, "</section>")
+			if !strings.Contains(hero, `class="hero-devices"`) {
+				t.Errorf("%s: hero missing class=\"hero-devices\"", tc.file)
+			}
+		}
+	}
+}
