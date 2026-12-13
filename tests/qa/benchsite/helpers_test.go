@@ -536,14 +536,15 @@ func fontFilesUnderDocs(t *testing.T, root string) []string {
 // committed; they are served from fontBase). Skips when git or the repository is not available.
 func trackedFontFiles(t *testing.T, root string) []string {
 	t.Helper()
-	out, err := exec.Command("git", "-C", root, "ls-files").Output()
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output()
 	if err != nil {
 		t.Skipf("git ls-files: %v", err)
 	}
 	var ff []string
-	for _, l := range strings.Split(string(out), "\n") {
-		if reFontFile.MatchString(strings.TrimSpace(l)) {
-			ff = append(ff, strings.TrimSpace(l))
+	// -z: names are NUL-separated and never quoted, so non-ASCII names (e.g. Arabic) match the extension check.
+	for _, name := range strings.Split(string(out), "\x00") {
+		if name != "" && reFontFile.MatchString(name) {
+			ff = append(ff, name)
 		}
 	}
 	return ff
