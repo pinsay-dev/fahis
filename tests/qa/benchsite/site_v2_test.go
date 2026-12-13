@@ -670,19 +670,10 @@ func TestQASiteV2(t *testing.T) {
 		if strings.Contains(css, "@import") {
 			t.Error("docs/site/v2.css has an @import")
 		}
-		for _, m := range regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(css, -1) {
-			u := m[1]
-			if !strings.HasPrefix(u, "fonts/") || strings.Contains(u, "..") {
-				t.Errorf("docs/site/v2.css url(%q): only the site's own fonts/", u)
-			} else if _, err := os.Stat(filepath.Join(root, "docs/site", filepath.FromSlash(u))); err != nil {
-				t.Errorf("docs/site/v2.css url(%q): docs/site/%s does not exist", u, u)
-			}
-		}
-		// Every @font-face is limited to Arabic letters (unicode-range), so an English page never needs a font file.
-		for _, ff := range regexp.MustCompile(`(?s)@font-face\s*\{[^}]*\}`).FindAllString(css, -1) {
-			if !strings.Contains(ff, "unicode-range") {
-				t.Errorf("docs/site/v2.css: @font-face without unicode-range: %s", ff)
-			}
+		// No web font since 2026-12-13-fahis-thmanyah-fonts: no @font-face and no url( in v2.css (so no page fetches a
+		// font file); the Arabic stack is checked in AC7.
+		if strings.Contains(strings.ToLower(css), "@font-face") || regexp.MustCompile(`(?i)url\(`).MatchString(css) {
+			t.Error("docs/site/v2.css has an @font-face or a url( (the site uses system fonts only)")
 		}
 		for _, m := range regexp.MustCompile(`(?i)(transition|animation)(-duration)?\s*:\s*([^;}]*)`).FindAllStringSubmatch(css, -1) {
 			for _, d := range regexp.MustCompile(`(\d*\.?\d+)(ms|s)\b`).FindAllStringSubmatch(m[3], -1) {
@@ -963,7 +954,7 @@ func TestQASiteV2(t *testing.T) {
 		}
 	})
 
-	t.Run("site-v2 AC7 — English and Arabic pages have the same content; Arabic is rtl in Thmanyah Sans; aria-current on the current nav item", func(t *testing.T) {
+	t.Run("site-v2 AC7 — English and Arabic pages have the same content; Arabic is rtl in the system Arabic fonts; aria-current on the current nav item", func(t *testing.T) {
 		for _, k := range v2Kinds {
 			en, ok1 := v2Of(ps, k, "en")
 			ar, ok2 := v2Of(ps, k, "ar")
@@ -1023,9 +1014,8 @@ func TestQASiteV2(t *testing.T) {
 			}
 		}
 		css := readFile(t, root, "docs/site/v2.css")
-		if !strings.Contains(strings.ToLower(css), "thmanyah") || !strings.Contains(css, ":lang(ar)") {
-			t.Error("docs/site/v2.css: no Thmanyah Sans @font-face with a :lang(ar) rule")
-		}
+		// Arabic text uses the system Arabic fonts, no web font (2026-12-13-fahis-thmanyah-fonts).
+		checkNoWebFont(t, root, "docs/site/v2.css")
 		if !strings.Contains(css, "prefers-color-scheme: dark") && !strings.Contains(css, "prefers-color-scheme:dark") {
 			t.Error("docs/site/v2.css: no dark colour scheme")
 		}
