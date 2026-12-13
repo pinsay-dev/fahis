@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>قياس Fahis: اختبارات الواجهة دون الشيفرة المصدرية</title>
+<title>قياس Fahis: اختبارات الواجهة مع الشيفرة المصدرية أو من دونها</title>
 <meta name="description" content="مقارنة Fahis بـ Espresso وMaestro وأدوات اختبار الواجهة الأخرى: ما تغطيه كل أداة، والأرقام المقيسة، وحيث لا يتقدّم Fahis.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="../../brand/fahis-app-icon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../../brand/fahis-app-icon-16.png">
 <link rel="apple-touch-icon" href="../../brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="قياس Fahis: اختبارات الواجهة دون الشيفرة المصدرية">
+<meta property="og:title" content="قياس Fahis: اختبارات الواجهة مع الشيفرة المصدرية أو من دونها">
 <meta property="og:description" content="مقارنة Fahis بـ Espresso وMaestro وأدوات اختبار الواجهة الأخرى: ما تغطيه كل أداة، والأرقام المقيسة، وحيث لا يتقدّم Fahis.">
 <meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
 <meta property="og:url" content="https://pinsay-dev.github.io/fahis/ar/v1/">
@@ -40,10 +40,10 @@
 </header>
 <main id="main">
 <section id="what">
-<h1 id="top">اختبارات واجهة لتطبيقات Android وiOS والتلفاز الذكي، دون شيفرة التطبيق المصدرية</h1>
-<p class="lede">يختبر Fahis التطبيق من الخارج (black-box): دون شيفرة مصدرية ودون نسخة بناء للاختبار.</p>
+<h1 id="top">اختبارات واجهة لتطبيقات Android وiOS والتلفاز الذكي، مع شيفرة التطبيق المصدرية أو من دونها</h1>
+<p class="lede">يختبر Fahis التطبيق المبني من الخارج (black-box)، مع شيفرته المصدرية أو من دونها، ودون نسخة بناء للاختبار.</p>
 <ul class="caps">
-<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-box"></use></svg><p><strong>من الخارج، دون شيفرة مصدرية</strong> يكفي التطبيق المبني: ملف APK أو إصدار iOS أو تطبيق ويب.</p></li>
+<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-box"></use></svg><p><strong>مع الشيفرة المصدرية أو من دونها</strong> يكفي التطبيق المبني للاختبار من الخارج (ملف APK أو إصدار iOS أو تطبيق ويب)، ووكيل الذكاء الاصطناعي الذي يُمنح صلاحية قراءة الشيفرة يكتب الاختبارات أسرع.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-devices"></use></svg><p><strong>Android وiOS والتلفاز الذكي</strong> مُختبَرة حتى الآن على المحاكيات وفي Chrome بلا واجهة.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-agent"></use></svg><p><strong>وكيل الذكاء الاصطناعي يكتبها، وYAML يعيد تشغيلها</strong> يكتب وكيل الذكاء الاصطناعي الاختبارات عبر MCP، ثم يُعاد تشغيلها دون LLM.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-arabic"></use></svg><p><strong>العربية وRTL أولاً</strong> مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p></li>
@@ -66,7 +66,7 @@
 <button type="button" class="how-go" data-step="3" aria-label="إعادة التشغيل دون LLM"></button>
 </div>
 <ol class="how-steps">
-<li class="how-step" data-step="0"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-plug"></use></svg><h3>الاتصال بالتطبيق المبني</h3><p>من الخارج: دون شيفرة مصدرية ودون نسخة بناء للاختبار؛ Android وiOS والتلفاز الذكي على المحاكيات وفي Chrome بلا واجهة.</p></li>
+<li class="how-step" data-step="0"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-plug"></use></svg><h3>الاتصال بالتطبيق المبني</h3><p>من الخارج، من التطبيق المبني: دون نسخة بناء للاختبار، والشيفرة المصدرية اختيارية؛ Android وiOS والتلفاز الذكي على المحاكيات وفي Chrome بلا واجهة.</p></li>
 <li class="how-arrow" aria-hidden="true"><svg class="icon icon-dir" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-arrow"></use></svg></li>
 <li class="how-step" data-step="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-agent"></use></svg><h3>وكيل ذكاء اصطناعي يستكشف عبر MCP</h3><p>يتصل بـ fahis mcp، ويقرأ شجرة واجهة مختصرة، وينفّذ الإجراءات على الشاشات، ويفحص العربية وRTL.</p></li>
 <li class="how-arrow" aria-hidden="true"><svg class="icon icon-dir" aria-hidden="true" focusable="false"><use href="../../site/icons.svg#i-arrow"></use></svg></li>

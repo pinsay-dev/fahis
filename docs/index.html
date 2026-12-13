@@ -50,7 +50,7 @@
 <section class="hero"><div class="wrap hero-in">
 <div class="hero-text">
 <h1>Black-box UI tests for Android, iOS and smart TV</h1>
-<p class="lede">No source code, no test build. An AI agent explores the built app through MCP and saves a readable YAML test; Fahis replays it in CI without an LLM, and reads Arabic and right-to-left screens correctly.</p>
+<p class="lede">Works with or without the app&#39;s source code, and needs no test build; an AI agent that can read the source writes tests faster. The agent explores the app through MCP and saves a readable YAML test; Fahis replays it black-box in CI without an LLM and reads Arabic screens correctly.</p>
 <p class="hero-devices">Qualified today on emulators, simulators and headless Chrome, and on a real Android phone in TestingBot&#39;s cloud.</p>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/quick-start.md">Get started</a> <a class="btn" href="#numbers">See the benchmark</a></p>
 <div class="install">
@@ -115,7 +115,7 @@
 <section id="why" aria-labelledby="why-title"><div class="wrap">
 <h2 id="why-title">Why Fahis</h2>
 <ul class="features">
-<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-box"></use></svg><h3>Black-box, no source code</h3><p>Needs only the built app: an APK, an iOS build or a web app.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-box"></use></svg><h3>With or without source code</h3><p>Black-box needs only the built app (an APK, an iOS build or a web app), and an AI agent given read access to the source writes tests faster.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-devices"></use></svg><h3>Android, iOS, smart TV</h3><p>Android, iOS and smart TV targets; the support matrix lists what is qualified on each.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-replay"></use></svg><h3>Same result every run, no LLM at run time</h3><p>fahis run replays a saved YAML test the same way each time and writes HTML, JSON and JUnit reports.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-arabic"></use></svg><h3>Arabic and RTL first</h3><p>Arabic text matching, Unicode input, RTL checks.</p></li>
@@ -124,7 +124,7 @@
 <section id="how" class="band" aria-labelledby="how-title"><div class="wrap">
 <h2 id="how-title">How Fahis works</h2>
 <ol class="steps">
-<li><h3>Connect to the built app</h3><p>Black-box: no source code, no test build; Android, iOS and smart TV on emulators, simulators and headless Chrome.</p></li>
+<li><h3>Connect to the built app</h3><p>Black-box, from the built app: no test build, and the source code is optional; Android, iOS and smart TV on emulators, simulators and headless Chrome.</p></li>
 <li><h3>An AI agent explores through MCP</h3><p>It connects to fahis mcp, reads a distilled UI tree, acts on screens and checks Arabic and RTL.</p></li>
 <li><h3>Save a deterministic YAML test</h3><p>fahis save writes a readable .fahis.yaml file and fahis validate checks it.</p></li>
 <li><h3>Replay without an LLM</h3><p>fahis run replays it in CI, fast and the same every time, with HTML, JSON and JUnit reports.</p></li>
