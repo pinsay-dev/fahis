@@ -78,7 +78,7 @@ for (const lang of ['en', 'ar']) {
 
 // AC14 (F20): Arabic pages ask for the two Thmanyah files early (preload) and use them; English pages load no font.
 for (const p of PAGES) {
-  test(`growth-review AC14 — ${p.lang} ${p.kind}: ${p.lang === 'ar' ? 'both preloaded Thmanyah fonts load and are used' : 'no font file is requested'}`, async ({ page }) => {
+  test(`growth-review AC14 — ${p.lang} ${p.kind}: ${p.lang === 'ar' ? 'both preloaded Thmanyah fonts load and are used' : 'no font preload; a font file only for Arabic text'}`, async ({ page }) => {
     const fonts = [];
     page.on('request', (r) => { if (/\.(woff2?|ttf|otf)(\?|$)/.test(r.url())) fonts.push(r.url()); });
     await page.goto(p.url, { waitUntil: 'networkidle' });
@@ -86,7 +86,10 @@ for (const p of PAGES) {
     const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.href));
     if (p.lang === 'en') {
       expect(preloads, 'font preloads on an English page').toEqual([]);
-      expect(fonts, 'font files on an English page').toEqual([]);
+      // F20 is about preloads. An English page fetches no font unless it shows Arabic text (<span lang="ar">, the
+      // AI sample viewer on results, AC15e); then only the site's Arabic-range Thmanyah files, never preloaded.
+      if (await page.locator('[lang="ar"]').count() === 0) expect(fonts, 'font files on an English page').toEqual([]);
+      else for (const u of fonts) expect(u, 'font file on an English page with Arabic text').toMatch(/\/site\/fonts\/thmanyahsans-[A-Za-z]+\.woff2$/);
       return;
     }
     expect(preloads.length).toBe(2);
