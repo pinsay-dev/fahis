@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Fahis benchmark: UI tests without the source code</title>
+<title>Fahis benchmark: UI tests with or without the source code</title>
 <meta name="description" content="How Fahis compares with Espresso, Maestro and other UI test tools: what each covers, measured numbers, and where Fahis is not ahead.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="../brand/fahis-app-icon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="../brand/fahis-app-icon-16.png">
 <link rel="apple-touch-icon" href="../brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Fahis benchmark: UI tests without the source code">
+<meta property="og:title" content="Fahis benchmark: UI tests with or without the source code">
 <meta property="og:description" content="How Fahis compares with Espresso, Maestro and other UI test tools: what each covers, measured numbers, and where Fahis is not ahead.">
 <meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
 <meta property="og:url" content="https://pinsay-dev.github.io/fahis/v1/">
@@ -40,10 +40,10 @@
 </header>
 <main id="main">
 <section id="what">
-<h1 id="top">UI tests for Android, iOS and smart-TV apps, without the app&#39;s source code</h1>
-<p class="lede">Fahis tests the app from outside (black-box): no source code, no test build.</p>
+<h1 id="top">UI tests for Android, iOS and smart-TV apps, with or without the app&#39;s source code</h1>
+<p class="lede">Fahis tests the built app from outside (black-box), with or without its source code, and needs no test build.</p>
 <ul class="caps">
-<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><p><strong>Black-box, no source code</strong> Needs only the built app: an APK, an iOS build or a web app.</p></li>
+<li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><p><strong>With or without source code</strong> Black-box needs only the built app (an APK, an iOS build or a web app), and an AI agent given read access to the source writes tests faster.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-devices"></use></svg><p><strong>Android, iOS, smart TV</strong> Qualified on emulators, simulators and headless Chrome so far.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-agent"></use></svg><p><strong>AI writes, YAML replays</strong> An AI agent writes the tests through MCP; they replay without an LLM.</p></li>
 <li class="cap"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><p><strong>Arabic and RTL first</strong> Arabic text matching, Unicode input, RTL checks.</p></li>
@@ -66,7 +66,7 @@
 <button type="button" class="how-go" data-step="3" aria-label="Replay without an LLM"></button>
 </div>
 <ol class="how-steps">
-<li class="how-step" data-step="0"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-plug"></use></svg><h3>Connect to the built app</h3><p>Black-box: no source code, no test build; Android, iOS and smart TV on emulators, simulators and headless Chrome.</p></li>
+<li class="how-step" data-step="0"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-plug"></use></svg><h3>Connect to the built app</h3><p>Black-box, from the built app: no test build, and the source code is optional; Android, iOS and smart TV on emulators, simulators and headless Chrome.</p></li>
 <li class="how-arrow" aria-hidden="true"><svg class="icon icon-dir" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arrow"></use></svg></li>
 <li class="how-step" data-step="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-agent"></use></svg><h3>An AI agent explores through MCP</h3><p>It connects to fahis mcp, reads a distilled UI tree, acts on screens and checks Arabic and RTL.</p></li>
 <li class="how-arrow" aria-hidden="true"><svg class="icon icon-dir" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arrow"></use></svg></li>
