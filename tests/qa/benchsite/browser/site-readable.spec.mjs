@@ -13,6 +13,10 @@ const PAGES = [
   { lang: 'ar', url: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
+// The site's Arabic font since 2026-12-13-fahis-thmanyah-fonts: the system Arabic fonts, no web font. fam() drops
+// quotes and spaces around commas, so it compares the computed font-family with the stylesheet's list.
+const fam = (s) => (s || '').replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim();
+const ARABIC_STACK = fam('"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif');
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const WIDTHS = [360, 390, 768, 960, 1024, 1280, 1440];
 
@@ -273,17 +277,15 @@ for (const p of PAGES) {
   }
 }
 
-test('site-readable AC9 — ar: Arabic text uses the self-hosted Thmanyah Sans', async ({ page, baseURL }) => {
+test('site-readable AC9 — ar: Arabic text uses the system Arabic fonts, no font file', async ({ page }) => {
   const fonts = [];
-  page.on('response', (r) => {
-    if (/\.woff2?($|\?)/.test(r.url())) fonts.push(r.url());
+  page.on('request', (r) => {
+    if (/\.(woff2?|ttf|otf|eot)($|\?)/.test(r.url())) fonts.push(r.url());
   });
-  await page.goto('./ar/v1/');
+  await page.goto('./ar/v1/', { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily.toLowerCase())).toContain('thmanyah');
-  expect(await page.evaluate(() => document.fonts.check('16px "thmanyah sans"', 'عربي'))).toBe(true);
-  expect(fonts.length).toBeGreaterThan(0);
-  for (const f of fonts) expect(f.startsWith(new URL('site/fonts/', baseURL).href), f).toBe(true);
+  expect(fam(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily))).toBe(ARABIC_STACK);
+  expect(fonts, 'font files requested').toEqual([]);
 });
 
 // ---------------------------------------------------------------------------------------------------------------

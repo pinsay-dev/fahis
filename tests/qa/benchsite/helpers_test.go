@@ -429,3 +429,52 @@ func generatedPages(t *testing.T, root string) []string {
 	sort.Strings(out)
 	return out
 }
+
+// arabicStack is the site's Arabic font: the system Arabic fonts, no web font (2026-12-13-fahis-thmanyah-fonts: the
+// Thmanyah licence forbids hosting its files, so the site ships no font file at all).
+const arabicStack = `"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif`
+
+var reFontFile = regexp.MustCompile(`(?i)\.(woff2?|otf|ttf|eot)$`)
+
+// checkNoWebFont checks a stylesheet of the site: no @font-face, no url( (so no font or other file is fetched by it),
+// and :lang(ar) uses arabicStack (whitespace around commas ignored).
+func checkNoWebFont(t *testing.T, root, rel string) {
+	t.Helper()
+	css := readFile(t, root, rel)
+	if strings.Contains(strings.ToLower(css), "@font-face") {
+		t.Errorf("%s has an @font-face (the site uses system Arabic fonts, no web font)", rel)
+	}
+	if regexp.MustCompile(`(?i)url\(`).MatchString(css) {
+		t.Errorf("%s has a url( (no font or other file fetched by the stylesheet)", rel)
+	}
+	if strings.Contains(strings.ToLower(css), "thmanyah") {
+		t.Errorf("%s still names Thmanyah", rel)
+	}
+	norm := regexp.MustCompile(`\s*,\s*`).ReplaceAllString(css, ",")
+	m := regexp.MustCompile(`:lang\(ar\)\s*\{[^}]*font-family:\s*([^;}]*)`).FindStringSubmatch(norm)
+	if m == nil {
+		t.Errorf("%s: no :lang(ar) rule with a font-family", rel)
+	} else if strings.TrimSpace(m[1]) != arabicStack {
+		t.Errorf("%s: :lang(ar) font-family %s, want %s", rel, strings.TrimSpace(m[1]), arabicStack)
+	}
+}
+
+// fontFilesUnderDocs lists every font file (.woff2 .woff .otf .ttf .eot) under docs/, relative to the repo root.
+func fontFilesUnderDocs(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && reFontFile.MatchString(d.Name()) {
+			rel, _ := filepath.Rel(root, path)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
