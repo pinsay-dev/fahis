@@ -27,7 +27,7 @@
 </div>
 <div class="tool-pick" role="group" aria-label="{{tx "chart.highlight"}}">
 <span class="tool-pick-label">{{t "chart.highlight"}}</span>
-{{range .Tools}}<button type="button" data-pick="{{.ID}}" aria-pressed="false">{{.Name}}</button>
+{{range .Tools}}<button type="button" data-pick="{{.ID}}" aria-pressed="false">{{if .Name}}{{.Name}}{{else}}{{t (printf "ai.tool.%s.name" .ID)}}{{end}}</button>
 {{end}}</div>
 <div role="tablist" aria-label="{{tx "res.tablist"}}">
 {{range $i, $p := .Panels}}<button type="button" role="tab" id="tab-{{$round}}-{{$p.ID}}" aria-controls="panel-{{$round}}-{{$p.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}"><svg class="icon" aria-hidden="true" focusable="false"><use href="{{$.Base}}site/icons.svg#i-{{index $.TabIcons $p.ID}}"></use></svg>{{t (printf "res.%s.title" $p.ID)}}</button>

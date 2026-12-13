@@ -338,7 +338,7 @@ var (
 	chartTitleRe       = regexp.MustCompile(`<figcaption class="chart-title">(.*?)</figcaption>`)
 	sampleToolRe       = regexp.MustCompile(`(?s)<details class="sample-tool" open data-tool="([^"]+)">(.*?)</details>`)
 	summaryRe          = regexp.MustCompile(`(?s)<summary>(.*?)</summary>`)
-	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr"><code class="lang-[a-z]+">(.*?)</code></pre>`)
+	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr" tabindex="0"><code class="lang-[a-z]+">(.*?)</code></pre>`)
 	hiddenAttrRe       = regexp.MustCompile(`<[^>]*\shidden[\s>=/]`)
 	hrefRe             = regexp.MustCompile(`href="([^"]*)"`)
 )
@@ -512,7 +512,7 @@ func TestAuthoringOnV2Results(t *testing.T) {
 			links := hrefRe.FindAllStringSubmatch(sec, -1)
 			var okReport, okRaw bool
 			for _, l := range links {
-				okReport = okReport || strings.HasSuffix(l[1], authoringFixture+"/REPORT.md")
+				okReport = okReport || strings.HasSuffix(l[1], authoringFixture+"/REPORT.md#setup")
 				okRaw = okRaw || strings.HasSuffix(l[1], authoringFixture+"/data/ai")
 			}
 			if !okReport || !okRaw {
@@ -550,6 +550,11 @@ func TestAuthoringPagesDigitsAreData(t *testing.T) {
 }
 
 func TestNoAIMethodWithoutAuthoringRound(t *testing.T) {
+	for _, rr := range measuredRounds(t) {
+		if rr.r.Kind == "authoring" {
+			t.Skipf("docs/ has the measured authoring round %s", rr.r.ID)
+		}
+	}
 	for name, page := range rendered(t) {
 		if strings.Contains(string(page), `id="m-ai"`) {
 			t.Errorf("%s: has #m-ai but docs/ has no authoring round", name)

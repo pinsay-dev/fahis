@@ -167,7 +167,7 @@
 <div class="sample-grid">
 {{range .SampleTools}}<details class="sample-tool" open data-tool="{{.Tool}}"><summary>{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</summary>
 {{range .Files}}<p class="sample-name"><code class="sample-file">{{.File}}</code></p>
-<pre class="sample" dir="ltr"><code class="lang-{{.Lang}}">{{.Code}}</code></pre>
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-{{.Lang}}">{{.Code}}</code></pre>
 {{end}}<p class="sample-link"><a href="{{.TestsURL}}">{{t "ai.sample.full"}}</a></p>
 </details>
 {{end}}</div>

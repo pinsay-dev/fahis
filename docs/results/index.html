@@ -1406,7 +1406,7 @@
 <div class="sample-grid">
 <details class="sample-tool" open data-tool="fahis"><summary>Fahis</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
 name: S03 arabic podcast
 status: validated
 platforms: [android]
@@ -1448,7 +1448,7 @@ steps:
 </details>
 <details class="sample-tool" open data-tool="fahis-src"><summary>Fahis + source code</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
 name: S03 Arabic podcast
 status: validated
 platforms: [android]
@@ -1494,7 +1494,7 @@ steps:
 </details>
 <details class="sample-tool" open data-tool="maestro"><summary>Maestro</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.yaml</code></p>
-<pre class="sample" dir="ltr"><code class="lang-yaml">appId: de.danoeh.antennapod.debug
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">appId: de.danoeh.antennapod.debug
 ---
 - launchApp
 - tapOn:
@@ -1509,7 +1509,9 @@ steps:
 </details>
 <details class="sample-tool" open data-tool="appium"><summary>Appium</summary>
 <p class="sample-name"><code class="sample-file">test_S03_arabic_podcast.py</code></p>
-<pre class="sample" dir="ltr"><code class="lang-python">from conftest import *
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-python">from conftest import *
+
+
 def test_S03_arabic_podcast(app):
     label = app.nav(&#34;subscriptions&#34;)
     app.wait_title(label)
@@ -1521,11 +1523,14 @@ def test_S03_arabic_podcast(app):
 </details>
 <details class="sample-tool" open data-tool="espresso"><summary>Espresso</summary>
 <p class="sample-name"><code class="sample-file">S03Test.java</code></p>
-<pre class="sample" dir="ltr"><code class="lang-java">package de.test.antennapod.ai;
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-java">package de.test.antennapod.ai;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
 import static de.test.antennapod.ai.AiUtil.*;
+
 @RunWith(AndroidJUnit4.class)
 public class S03Test {
     @Test
@@ -1585,7 +1590,7 @@ public class S03Test {
 <section id="m-ai" aria-labelledby="m-ai-t">
 <h3 id="m-ai-t">How AI test writing was compared</h3>
 <p>The same scenarios were written for every tool, each in a fresh workspace and session, by the same agent and model with the same caps for time and turns. Each tool gets its own docs and its own MCP server where one exists, and Espresso gets the app source because it needs it. Tokens come from the agent&#39;s own usage report, with cache tokens shown apart. The gate is three passes in a row per scenario per language. First run means passed before any fix; a fix iteration is a failed run followed by changed tests; a workaround is a step around a tool gap; code lines are the non-blank lines of the tests. A fifth run gives Fahis the app&#39;s source code to read, to show whether reading the source helps; its tests still run on the installed app only.</p>
-<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/REPORT.md">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai">raw data</a></p>
+<p class="links"><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/REPORT.md#setup">Read the full section in the report</a> <a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai">raw data</a></p>
 </section>
 </section>
 </div></main>
