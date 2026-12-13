@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,7 +27,12 @@ func newSandbox(t *testing.T) sandbox {
 	}
 	root := repoRoot(t)
 	bin := t.TempDir()
-	sb := sandbox{dir: t.TempDir(), gen: filepath.Join(bin, "gen"), check: filepath.Join(bin, "benchsite.test")}
+	// Windows runs a built binary only with its .exe name (exec.Command finds no extension-less file there).
+	exe := ""
+	if runtime.GOOS == "windows" {
+		exe = ".exe"
+	}
+	sb := sandbox{dir: t.TempDir(), gen: filepath.Join(bin, "gen"+exe), check: filepath.Join(bin, "benchsite.test"+exe)}
 	run(t, root, "go", "build", "-o", sb.gen, "./internal/benchsite/gen")
 	run(t, root, "go", "test", "-c", "-o", sb.check, "./internal/benchsite")
 	copyFile(t, filepath.Join(root, "go.mod"), filepath.Join(sb.dir, "go.mod"))
