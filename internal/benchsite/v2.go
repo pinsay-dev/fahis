@@ -24,7 +24,7 @@ const (
 type v2Page struct {
 	Lang, Dir, OtherLang               string
 	Page                               string // "home", "results" or "compare"
-	TitleKey                           string
+	TitleKey, DescKey                  string
 	Base                               string // to docs/ (assets)
 	Canonical, AltEN, AltAR, SiteURL   string
 	Other                              string // the same page in the other language
@@ -213,6 +213,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 	} {
 		p := v2Hrefs(l.lang, "home")
 		p.TitleKey = "v2.page.title"
+		p.DescKey = "v2.page.description"
 		p.LogoW, p.LogoH = logoW, logoH
 		p.RawURL = roundsIndex
 		mx, err := buildMatrix(cvs[l.lang], attrIDs)
@@ -230,6 +231,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 
 		rp := v2Hrefs(l.lang, "results")
 		rp.TitleKey = "v2.results.page_title"
+		rp.DescKey = "v2.results.description"
 		rp.LogoW, rp.LogoH = logoW, logoH
 		rp.RawURL = roundsIndex
 		byDate := slices.Clone(rd.Measured)
@@ -270,6 +272,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 
 		cp := v2Hrefs(l.lang, "compare")
 		cp.TitleKey = "v2.compare.page_title"
+		cp.DescKey = "v2.compare.description"
 		cp.LogoW, cp.LogoH = logoW, logoH
 		cp.RawURL = roundsIndex
 		cp.Coverage = cvs[l.lang]

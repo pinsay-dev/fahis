@@ -4,19 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Fahis: اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي</title>
-<meta name="description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<title>فاحِص (Fahis): اختبارات صندوق أسود لـAndroid وiOS والتلفاز الذكي</title>
+<meta name="description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ويعيدها فاحِص (Fahis) في CI دون LLM ويقرأ الشاشات العربية. مقيس مقابل Espresso وMaestro وAppium.">
 <link rel="icon" type="image/png" sizes="32x32" href="../brand/fahis-app-icon-32.png">
 <link rel="apple-touch-icon" href="../brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Fahis: اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي">
-<meta property="og:description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ثم يعيد Fahis تشغيلها في CI دون LLM ويقرأ الشاشات العربية بشكل صحيح. مقيس مقابل Espresso وMaestro وAppium.">
+<meta property="og:site_name" content="Fahis">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="فاحِص (Fahis): اختبارات صندوق أسود لـAndroid وiOS والتلفاز الذكي">
+<meta property="og:description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ويعيدها فاحِص (Fahis) في CI دون LLM ويقرأ الشاشات العربية. مقيس مقابل Espresso وMaestro وAppium.">
 <meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="فاحِص (Fahis): اختبارات صندوق أسود لتطبيقات Android وiOS والتلفاز الذكي">
 <meta property="og:url" content="https://pinsay-dev.github.io/fahis/ar/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="فاحِص (Fahis): اختبارات صندوق أسود لـAndroid وiOS والتلفاز الذكي">
+<meta name="twitter:description" content="يكتب وكيل ذكاء اصطناعي اختبارات YAML مقروءة عبر MCP، ويعيدها فاحِص (Fahis) في CI دون LLM ويقرأ الشاشات العربية. مقيس مقابل Espresso وMaestro وAppium.">
+<meta name="twitter:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta name="twitter:image:alt" content="فاحِص (Fahis): اختبارات صندوق أسود لتطبيقات Android وiOS والتلفاز الذكي">
 <link rel="canonical" href="https://pinsay-dev.github.io/fahis/ar/">
 <link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/">
 <link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/">
 <link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/">
+<link rel="preload" href="../site/fonts/thmanyahsans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../site/fonts/thmanyahsans-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../site/v2.css">
 </head>
 <body>
@@ -24,7 +37,7 @@
 <header class="top"><div class="wrap top-in">
 <a class="logo" href="./"><picture>
 <source srcset="../brand/fahis-logo-gold-transparent-white.svg" media="(prefers-color-scheme: dark)">
-<img src="../brand/fahis-logo-gold-transparent.svg" alt="Fahis" width="73" height="40">
+<img src="../brand/fahis-logo-gold-transparent.svg" alt="فاحِص (Fahis)" width="73" height="40">
 </picture></a>
 <nav aria-label="الموقع"><ul>
 <li><a href="results/">القياس</a></li>
@@ -37,8 +50,8 @@
 <main id="main">
 <section class="hero"><div class="wrap hero-in">
 <div class="hero-text">
-<h1>اختبارات واجهة من الخارج لتطبيقات Android وiOS والتلفاز الذكي</h1>
-<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد Fahis تشغيله في CI دون LLM، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
+<h1>اختبارات واجهة بأسلوب الصندوق الأسود لتطبيقات Android وiOS والتلفاز الذكي</h1>
+<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد فاحِص (Fahis) تشغيله في CI دون LLM، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">ابدأ الآن</a> <a class="btn" href="#numbers">اطّلع على القياس</a></p>
 </div>
 <figure class="sample-card">
