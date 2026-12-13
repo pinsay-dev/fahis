@@ -7,16 +7,13 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FONT_BASE, LIVE, fam, ARABIC_STACK, isFontRequest, isAllowedFont } from './fonts.mjs';
 
 const PAGES = [
   { lang: 'en', url: './v1/' },
   { lang: 'ar', url: './ar/v1/' },
 ];
 const EVIDENCE = process.env.QA_EVIDENCE;
-// The site's Arabic font since 2026-12-13-fahis-thmanyah-fonts: the system Arabic fonts, no web font. fam() drops
-// quotes and spaces around commas, so it compares the computed font-family with the stylesheet's list.
-const fam = (s) => (s || '').replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim();
-const ARABIC_STACK = fam('"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif');
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const WIDTHS = [360, 390, 768, 960, 1024, 1280, 1440];
 
@@ -277,15 +274,16 @@ for (const p of PAGES) {
   }
 }
 
-test('site-readable AC9 — ar: Arabic text uses the system Arabic fonts, no font file', async ({ page }) => {
+test(`site-readable AC9 — ar: Arabic text uses Thmanyah Sans from ${FONT_BASE}, system fallback`, async ({ page }) => {
   const fonts = [];
-  page.on('request', (r) => {
-    if (/\.(woff2?|ttf|otf|eot)($|\?)/.test(r.url())) fonts.push(r.url());
-  });
+  page.on('request', (r) => { if (isFontRequest(r.url())) fonts.push(r.url()); });
   await page.goto('./ar/v1/', { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
   expect(fam(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily))).toBe(ARABIC_STACK);
-  expect(fonts, 'font files requested').toEqual([]);
+  expect(fonts.length, 'Thmanyah requested').toBeGreaterThan(0);
+  for (const u of fonts) expect(isAllowedFont(u), `font file ${u}`).toBe(true);
+  // Locally the font cannot load (its CORS allows only github.io); on the published site it must.
+  if (LIVE) expect(await page.evaluate(() => document.fonts.check('16px "thmanyah sans"', 'عربي'))).toBe(true);
 });
 
 // ---------------------------------------------------------------------------------------------------------------

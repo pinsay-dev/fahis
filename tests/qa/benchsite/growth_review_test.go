@@ -889,7 +889,7 @@ func TestQAGrowthReview(t *testing.T) {
 		}
 	})
 
-	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s; no page preloads a font (system Arabic fonts since 2026-12-13-fahis-thmanyah-fonts)", func(t *testing.T) {
+	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s; Arabic pages preload the two Thmanyah fonts from pinsay.dev, English none", func(t *testing.T) {
 		for _, p := range ps {
 			if p.kind == "compare" {
 				h1 := elements(p.src, `<h1\b`)
@@ -911,13 +911,38 @@ func TestQAGrowthReview(t *testing.T) {
 					t.Errorf("%s: H2s %q, want %q", p.name, h2, want)
 				}
 			}
-			// F20 asked Arabic pages to preload Thmanyah; since 2026-12-13-fahis-thmanyah-fonts the site has no web
-			// font, so no page (English or Arabic) has a font preload.
+			// F20: Arabic pages preload Thmanyah Regular and Bold; since 2026-12-13-fahis-thmanyah-fonts round 2 they come
+			// from PinSay's server (fontBase), never from the repo. English pages preload nothing.
+			var fonts []string
 			for _, l := range reLinkTag.FindAllString(p.src, -1) {
 				a := openTagAttrs(l)
-				if strings.ToLower(a["rel"]) == "preload" && (a["as"] == "font" || reFontFile.MatchString(a["href"])) {
-					t.Errorf("%s: font preload %s (the site uses system fonts only)", p.name, l)
+				if strings.ToLower(a["rel"]) != "preload" {
+					continue
 				}
+				_, cross := a["crossorigin"]
+				if !cross {
+					cross = regexp.MustCompile(`\scrossorigin[\s>]`).MatchString(l)
+				}
+				if a["as"] != "font" || a["type"] != "font/woff2" || !cross {
+					t.Errorf("%s: preload %s is not as=font type=font/woff2 crossorigin", p.name, l)
+				}
+				if !allowedFontURL(a["href"]) {
+					t.Errorf("%s: preload %q is not a Thmanyah file under %s", p.name, a["href"], fontBase)
+				}
+				fonts = append(fonts, a["href"])
+			}
+			var want []string
+			if p.lang == "ar" {
+				want = []string{fontBase + "thmanyahsans-Regular.woff2", fontBase + "thmanyahsans-Bold.woff2"}
+			}
+			if strings.Join(fonts, " ") != strings.Join(want, " ") {
+				t.Errorf("%s: font preloads %v, want %v", p.name, fonts, want)
+			}
+		}
+		css := readFile(t, root, "docs/site/v2.css")
+		for _, f := range []string{"thmanyahsans-Regular.woff2", "thmanyahsans-Bold.woff2"} {
+			if !strings.Contains(css, fontBase+f) {
+				t.Errorf("Arabic pages preload %s, which docs/site/v2.css never uses", f)
 			}
 		}
 	})
