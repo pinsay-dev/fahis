@@ -41,7 +41,7 @@ Verify that `dist/` contains all 6 platform archives (`darwin`, `linux`, `window
 
 ### 2. Tag and Build Draft Release
 
-The release commit moves the `Unreleased` heading of `CHANGELOG.en.md` and `CHANGELOG.ar.md` to `X.Y.Z (date)`. The results pages read the current release from `CHANGELOG.en.md`, so regenerate the site in that same commit and run the gate before tagging; otherwise `go test ./...` in the GoReleaser before-hook fails (`TestSiteUpToDate`):
+The release commit moves the first heading of `CHANGELOG.en.md` (`Unreleased`) and `CHANGELOG.md` (`غير مُصدَر بعد`) to `X.Y.Z (date)`. The results pages read the current release from `CHANGELOG.en.md`, so regenerate the site in that same commit and run the gate before tagging; otherwise `go test ./...` in the GoReleaser before-hook fails (`TestSiteUpToDate`):
 
 ```sh
 go run ./internal/benchsite/gen
