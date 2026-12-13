@@ -564,3 +564,35 @@ func TestNoAIMethodWithoutAuthoringRound(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthoringRoundHonesty(t *testing.T) {
+	const id = "2026-12-13-antennapod-ai-authoring"
+	artRe := regexp.MustCompile(`(?s)<article class="round" id="round-` + id + `"[^>]*>.*?</article>`)
+	pages := rendered(t)
+	for _, name := range []string{"docs/results/index.html", "docs/ar/results/index.html"} {
+		page, ok := pages[name]
+		if !ok {
+			t.Fatalf("no page %s", name)
+		}
+		all := artRe.FindAllString(string(page), -1)
+		if len(all) != 1 {
+			t.Fatalf("%s: %d %s articles, want 1", name, len(all), id)
+		}
+		art := all[0]
+		if n := strings.Count(art, `class="round-note"`); n != 1 {
+			t.Errorf("%s: %d .round-note, want 1", name, n)
+		}
+		lim := strings.Index(art, `class="round-limits"`)
+		if lim < 0 {
+			t.Errorf("%s: no .round-limits in %s article", name, id)
+			continue
+		}
+		if n := strings.Count(art, `class="round-limits"`); n != 1 {
+			t.Errorf("%s: %d .round-limits, want 1", name, n)
+		}
+		limEnd := lim + strings.Index(art[lim:], "</section>")
+		if n := strings.Count(art[lim:limEnd], "<li>"); n < 7 {
+			t.Errorf("%s: %d <li> in .round-limits, want at least 7", name, n)
+		}
+	}
+}
