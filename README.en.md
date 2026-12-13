@@ -11,6 +11,10 @@
 
 Fahis is an open-source, Arabic-first mobile and Smart TV test automation framework distributed as a single Go binary, with first-class Arabic matching profiles, Unicode input, and RTL diagnostics. An AI agent explores the app through MCP, and the tests it exports replay deterministically from YAML without calling an LLM.
 
+<p align="center">
+  <a href="https://pinsay-dev.github.io/fahis/"><img src="docs/media/fahis-demo.gif" width="880" alt="An AI agent writes a Fahis test over MCP on an Android emulator, then fahis run replays it and passes"></a>
+</p>
+
 Status: Fahis 0.1.8 is the current release (December 2026; 0.1.0 was the first). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
 
 Benchmark and comparison with other UI test tools: https://pinsay-dev.github.io/fahis/
