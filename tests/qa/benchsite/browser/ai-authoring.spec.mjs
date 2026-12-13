@@ -104,7 +104,7 @@ for (const p of PAGES) {
   test(`ai-authoring AC26 — ${p.lang} v2 results: the round reads statically: setup line, ten charts in order with five bars each, the table in its details`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
-    await expect(page.locator('script')).toHaveCount(0);
+    await expect(page.locator('script:not([type="application/ld+json"])')).toHaveCount(0); // JSON-LD only (growth-review AC10)
     const art = await roundOf(page);
     await expect(art.locator('p.ai-setup')).toBeVisible();
     for (const v of [ROUND.agent.name, ROUND.agent.version, ROUND.agent.model]) await expect(art.locator('p.ai-setup')).toContainText(v);

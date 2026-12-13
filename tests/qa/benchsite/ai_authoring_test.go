@@ -271,6 +271,15 @@ func aiHasNumber(s, v string) bool {
 
 func aiSHA(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
+// withoutHomeFlag drops the one line 2026-12-13-fahis-benchmark-growth-review adds on purpose to an earlier round's
+// round.json (PLAN D1: `"home": true,` on 2026-12-07-antennapod-appium); every other byte must still be as it was.
+func withoutHomeFlag(rel string, b []byte) []byte {
+	if !strings.HasSuffix(rel, "/round.json") {
+		return b
+	}
+	return regexp.MustCompile(`(?m)^[ \t]*"home": true,\r?\n`).ReplaceAll(b, nil)
+}
+
 func TestQAAIAuthoring(t *testing.T) {
 	root := repoRoot(t)
 	r := aiFindRound(t, root)
@@ -1019,7 +1028,7 @@ func TestQAAIAuthoring(t *testing.T) {
 		// v2 results page (EN, AR): the full, static view.
 		for _, p := range resPages {
 			cp := copies[p.lang]
-			if strings.Contains(p.src, "<script") || regexp.MustCompile(`<[a-z][^>]*\shidden[\s>=]`).MatchString(p.src) {
+			if strings.Contains(withoutLD(p.src), "<script") || regexp.MustCompile(`<[a-z][^>]*\shidden[\s>=]`).MatchString(p.src) {
 				t.Errorf("%s: the v2 results page has a script or a hidden element (PLAN B6: static, no JS)", p.name)
 			}
 			art := element(p.src, "round-"+r.id)
@@ -1158,6 +1167,9 @@ func TestQAAIAuthoring(t *testing.T) {
 						continue
 					}
 					inner := code[0][strings.Index(code[0], ">")+1 : strings.LastIndex(code[0], "</code>")]
+					// Since 2026-12-13-fahis-benchmark-growth-review T08 each Arabic run is wrapped in <span lang="ar">
+					// (WCAG 3.1.2); the text without those tags must still be the unedited file.
+					inner = strings.ReplaceAll(strings.ReplaceAll(inner, `<span lang="ar">`, ""), "</span>", "")
 					if got, want := strings.TrimRight(html.UnescapeString(inner), "\n"), strings.TrimRight(r.read(t, "data/ai/sample/"+tool+"/"+fs[j]), "\n"); got != want {
 						t.Errorf("%s: sample %s %s differs from the committed file (SPEC AC24: unedited)", p.name, tool, fs[j])
 					}
@@ -1347,7 +1359,7 @@ func TestQAAIAuthoring(t *testing.T) {
 			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f[1])))
 			if err != nil {
 				t.Errorf("%s is gone (SPEC AC27: earlier rounds unaltered)", f[1])
-			} else if aiSHA(b) != f[0] {
+			} else if aiSHA(withoutHomeFlag(f[1], b)) != f[0] {
 				t.Errorf("%s changed (SPEC AC27: earlier rounds unaltered)", f[1])
 			}
 		}

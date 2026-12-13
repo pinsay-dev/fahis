@@ -33,9 +33,11 @@ async function noPageScroll(page) {
 // ---------------------------------------------------------------------------------------------------------------
 // AC1: the v1 backup still works where it moved.
 
-test('site-v2 AC1 — the v2 footer opens v1, whose script, tabs and language switch still work between the v1 pages', async ({ page }) => {
+// Since 2026-12-13-fahis-benchmark-growth-review (F4) no v2 page links v1; v1 stays at /v1/ (growth-review AC6).
+test('site-v2 AC1 — v1 at /v1/ (no longer linked from the v2 footer): its script, tabs and language switch still work between the v1 pages', async ({ page }) => {
   await page.goto('./');
-  await page.locator('footer').getByRole('link', { name: plain(COPY.en['v2.footer.v1']) }).click();
+  await expect(page.locator('footer a[href*="v1/"]')).toHaveCount(0);
+  await page.goto('./v1/');
   await expect(page).toHaveURL(/\/v1\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
@@ -73,7 +75,8 @@ for (const lang of ['en', 'ar']) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(urlOf('home', lang));
     const header = page.locator('header').first();
-    const names = ['v2.nav.benchmark', 'v2.nav.compare', 'v2.nav.docs'].map((k) => plain(COPY[lang][k])).concat(['GitHub']);
+    // GitHub second since 2026-12-13-fahis-benchmark-growth-review (F9).
+    const names = [plain(COPY[lang]['v2.nav.benchmark']), 'GitHub', plain(COPY[lang]['v2.nav.compare']), plain(COPY[lang]['v2.nav.docs'])];
     const xs = [];
     for (const n of names) {
       const l = header.getByRole('link', { name: n, exact: true });
@@ -120,7 +123,8 @@ for (const p of PAGES) {
     await page.evaluate(() => document.fonts.ready);
     const origin = new URL(baseURL).origin;
     expect(reqs.filter((u) => !u.startsWith(origin) && !u.startsWith('data:')), 'requests to another host').toEqual([]);
-    expect(await page.evaluate(() => document.scripts.length), 'script elements').toBe(0);
+    // JSON-LD data blocks are allowed since 2026-12-13-fahis-benchmark-growth-review (growth-review AC10).
+    expect(await page.evaluate(() => [...document.scripts].filter((s) => s.type !== 'application/ld+json').length), 'script elements').toBe(0);
     if (p.lang === 'en') expect(reqs.filter((u) => /\.(woff2?|ttf|otf)(\?|$)/.test(u)), 'font files on an English page').toEqual([]);
     const longest = await page.evaluate(() => {
       const secs = (v) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x)) || 0);
@@ -329,7 +333,7 @@ test.describe('published site', () => {
       const r = await request.get(new URL(pathOf(p.kind, p.lang).slice(1), site).href);
       expect(r.status(), `${p.lang} ${p.kind}`).toBe(200);
       const html = await r.text();
-      expect(html, `${p.lang} ${p.kind} has no script`).not.toContain('<script');
+      expect(html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, ''), `${p.lang} ${p.kind} has no script but JSON-LD`).not.toContain('<script');
       expect(html).not.toContain('name="robots"');
     }
     for (const u of ['v1/', 'ar/v1/']) {

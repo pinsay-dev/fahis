@@ -298,7 +298,8 @@ func TestQASiteV2(t *testing.T) {
 		// the byte diff against main 3066c0d is a hand-off step (QA-PLAN § By hand).
 	})
 
-	t.Run("site-v2 AC2 — v2 is the site root, the READMEs lead to it, every v2 footer links its language's v1", func(t *testing.T) {
+	// Changed on purpose by 2026-12-13-fahis-benchmark-growth-review (F4): v2 footers no longer link v1 (growth-review AC6).
+	t.Run("site-v2 AC2 — v2 is the site root, the READMEs lead to it, no v2 footer links v1 any more", func(t *testing.T) {
 		if !strings.Contains(readFile(t, root, "README.md"), pagesURL+"ar/") {
 			t.Errorf("README.md no longer links %sar/", pagesURL)
 		}
@@ -322,11 +323,8 @@ func TestQASiteV2(t *testing.T) {
 				continue
 			}
 			v1File := map[string]string{"en": v1EN, "ar": v1AR}[p.lang]
-			ls := linksTo(foot[0], p.name, v1File)
-			if len(ls) != 1 {
-				t.Errorf("%s: footer has %d links to %s, want 1", p.name, len(ls), v1File)
-			} else if got, want := text(ls[0]), text(copies[p.lang]["v2.footer.v1"]); got != want {
-				t.Errorf("%s: footer v1 link says %q, want %q", p.name, got, want)
+			if ls := linksTo(foot[0], p.name, v1File); len(ls) != 0 {
+				t.Errorf("%s: footer still links %s", p.name, v1File)
 			}
 		}
 	})
@@ -340,7 +338,8 @@ func TestQASiteV2(t *testing.T) {
 			}
 			c := copies[lang]
 			old := v1Of[lang]
-			// Header: logo, Benchmark, Compare, Docs, GitHub, language switch, in this order.
+			// Header: logo, Benchmark, GitHub, Compare, Docs, language switch, in this order (GitHub second since
+			// 2026-12-13-fahis-benchmark-growth-review F9: the phone header shows the first two).
 			hdr := elements(p.src, `<header\b`)
 			if len(hdr) == 0 {
 				t.Errorf("%s: no <header>", p.name)
@@ -356,7 +355,8 @@ func TestQASiteV2(t *testing.T) {
 			}
 			var logo []string
 			for _, a := range reAnchor.FindAllString(h, -1) {
-				if strings.Contains(a, "<img") && strings.Contains(a, `alt="Fahis"`) {
+				// The Arabic logo's alt is «فاحِص (Fahis)» since 2026-12-13-fahis-benchmark-growth-review F14 (T03).
+				if strings.Contains(a, "<img") && regexp.MustCompile(`alt="[^"]*\bFahis\b[^"]*"`).MatchString(a) {
 					logo = append(logo, a)
 				}
 			}
@@ -364,13 +364,13 @@ func TestQASiteV2(t *testing.T) {
 			order := []int{
 				pos("logo", logo),
 				pos("Benchmark (results page)", linksTo(h, p.name, v2Files["results"][lang])),
+				pos("GitHub", regexp.MustCompile(`(?s)<a\b[^>]*href="`+regexp.QuoteMeta(repoURL)+`"[^>]*>.*?</a>`).FindAllString(h, -1)),
 				pos("Compare", linksTo(h, p.name, v2Files["compare"][lang])),
 				pos("Docs ("+docs+")", regexp.MustCompile(`(?s)<a\b[^>]*href="`+regexp.QuoteMeta(docs)+`"[^>]*>.*?</a>`).FindAllString(h, -1)),
-				pos("GitHub", regexp.MustCompile(`(?s)<a\b[^>]*href="`+regexp.QuoteMeta(repoURL)+`"[^>]*>.*?</a>`).FindAllString(h, -1)),
 				pos("language switch", elements(h, `<a\b[^>]*class="[^"]*lang-switch`)),
 			}
 			if !sort.IntsAreSorted(order) || slicesContains(order, -1) {
-				t.Errorf("%s: header order logo, Benchmark, Compare, Docs, GitHub, language switch: positions %v", p.name, order)
+				t.Errorf("%s: header order logo, Benchmark, GitHub, Compare, Docs, language switch: positions %v", p.name, order)
 			}
 			for _, k := range []string{"v2.nav.benchmark", "v2.nav.compare", "v2.nav.docs"} {
 				if !strings.Contains(text(h), text(c[k])) {
@@ -408,6 +408,13 @@ func TestQASiteV2(t *testing.T) {
 			for _, f := range figs {
 				heroText = strings.Replace(heroText, f, " ", 1)
 			}
+			// The install line and the devices line (2026-12-13 growth review F6, F8) are checked in growth-review AC12/AC13.
+			for _, f := range elements(heroText, `<div\b[^>]*class="install"`) {
+				heroText = strings.Replace(heroText, f, " ", 1)
+			}
+			for _, f := range elements(heroText, `<p\b[^>]*class="hero-devices"`) {
+				heroText = strings.Replace(heroText, f, " ", 1)
+			}
 			if !strings.Contains(heroText, "<h1") {
 				t.Errorf("%s: the h1 is not in the hero", p.name)
 			}
@@ -431,7 +438,7 @@ func TestQASiteV2(t *testing.T) {
 					t.Errorf("%s: second hero link %q → %q, want %q → #numbers", p.name, text(as[1]), href, c["v2.hero.numbers"])
 				}
 			}
-			pres := elements(hero, `<pre\b`)
+			pres := elements(hero, `<pre\b[^>]*class="sample"`)
 			if len(pres) != 1 {
 				t.Errorf("%s: hero has %d <pre>, want the one YAML sample", p.name, len(pres))
 			} else {
@@ -445,15 +452,16 @@ func TestQASiteV2(t *testing.T) {
 				}
 			}
 
-			// #numbers: one chart of 4 bars (Arabic text matching), three big figures, the round line, a link to results.
+			// #numbers: one chart of 6 bars (Arabic text matching, with Appium since 2026-12-13-fahis-benchmark-growth-review
+			// F3), three big figures, the round line, a link to results.
 			num := element(mn, "numbers")
 			charts := elements(num, `<figure\b[^>]*class="chart"`)
 			if len(charts) != 1 {
 				t.Errorf("%s: #numbers has %d charts, want 1", p.name, len(charts))
 			} else {
 				bars := elements(charts[0], `<li\b[^>]*class="bar`)
-				if len(bars) != 4 {
-					t.Errorf("%s: the chart has %d bars, want 4", p.name, len(bars))
+				if len(bars) != 6 {
+					t.Errorf("%s: the chart has %d bars, want 6", p.name, len(bars))
 				}
 				var ids []string
 				for _, b := range bars {
@@ -466,8 +474,8 @@ func TestQASiteV2(t *testing.T) {
 					checkBarWidth(t, p.name, b, ms[0].value)
 				}
 				sort.Strings(ids)
-				if want := []string{"arabic.espresso.total", "arabic.fahis.total", "arabic.maestro-regex.total", "arabic.maestro.total"}; strings.Join(ids, " ") != strings.Join(want, " ") {
-					t.Errorf("%s: chart bars %v, want Fahis, Espresso, Maestro and Maestro with a hand-written regex (%v)", p.name, ids, want)
+				if want := []string{"arabic.appium-regex.total", "arabic.appium.total", "arabic.espresso.total", "arabic.fahis.total", "arabic.maestro-regex.total", "arabic.maestro.total"}; strings.Join(ids, " ") != strings.Join(want, " ") {
+					t.Errorf("%s: chart bars %v, want Fahis, Espresso, Maestro, Appium and Maestro and Appium with a hand-written regex (%v)", p.name, ids, want)
 				}
 			}
 			stats := elements(num, `<li\b[^>]*class="stat"`)
@@ -487,11 +495,20 @@ func TestQASiteV2(t *testing.T) {
 				t.Errorf("%s: #numbers has no link to the results page", p.name)
 			}
 
-			// #why: v1's four capabilities.
+			// #why: v1's four capabilities, the third replaced by v2.cap.replay since
+			// 2026-12-13-fahis-benchmark-growth-review F19 (T06), the second by
+			// v2.cap.platforms since CEO Amendment 1 (T09).
 			why := liTexts(element(mn, "why"), `<ul\b`)
 			oldCaps := liTexts(old.src, `<ul\b[^>]*class="caps"`)
+			if len(oldCaps) == 4 {
+				oldCaps[1] = text(c["v2.cap.platforms.title"]) + " " + text(c["v2.cap.platforms.text"])
+				oldCaps[2] = text(c["v2.cap.replay.title"]) + " " + text(c["v2.cap.replay.text"])
+			}
+			if c["v2.cap.platforms.title"] == "" || c["v2.cap.platforms.text"] == "" {
+				t.Errorf("%s: copy lacks v2.cap.platforms.title/text", p.name)
+			}
 			if len(why) != 4 || strings.Join(why, "|") != strings.Join(oldCaps, "|") {
-				t.Errorf("%s: #why items %q, want v1's four capabilities %q", p.name, why, oldCaps)
+				t.Errorf("%s: #why items %q, want v1's capabilities with v2.cap.platforms second and v2.cap.replay third %q", p.name, why, oldCaps)
 			}
 
 			// #how: four numbered static steps, v1's titles.
@@ -507,22 +524,28 @@ func TestQASiteV2(t *testing.T) {
 				t.Errorf("%s: #how steps %q, want v1's %q", p.name, got, want)
 			}
 
-			// #not-ahead: v1's four limits, each title, the same figure, one link.
+			// #not-ahead: five limits since 2026-12-13-fahis-benchmark-growth-review (F1 adds TV, F3 quotes the home round
+			// with Appium): v2 keys for the items whose numbers changed, v1's own text for the two that did not; one link each.
 			na := element(mn, "not-ahead")
 			items := elements(na, `<li\b`)
 			oldItems := elements(element(old.src, "limits"), `<li\b`)
-			if len(items) != 4 || len(oldItems) != 4 {
-				t.Errorf("%s: #not-ahead has %d items (v1 #limits %d), want 4", p.name, len(items), len(oldItems))
+			naKeys := []string{"v2.limits.speed", "v2.limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"}
+			if len(items) != len(naKeys) {
+				t.Errorf("%s: #not-ahead has %d items, want %d", p.name, len(items), len(naKeys))
 			} else {
-				for i := range items {
-					if a, b := h3Texts(items[i]), h3Texts(oldItems[i]); strings.Join(a, "") != strings.Join(b, "") {
-						t.Errorf("%s: #not-ahead item %d title %q, v1 %q", p.name, i+1, a, b)
-					}
-					if a, b := metricKeys(metrics(items[i])), metricKeys(metrics(oldItems[i])); strings.Join(a, " ") != strings.Join(b, " ") {
-						t.Errorf("%s: #not-ahead item %d figures %v, v1 %v", p.name, i+1, a, b)
+				for i, k := range naKeys {
+					if got, want := strings.Join(h3Texts(items[i]), ""), text(c[k+".title"]); got != want {
+						t.Errorf("%s: #not-ahead item %d title %q, want %s.title %q", p.name, i+1, got, k, want)
 					}
 					if n := len(reAnchor.FindAllString(items[i], -1)); n != 1 {
 						t.Errorf("%s: #not-ahead item %d has %d links, want 1", p.name, i+1, n)
+					}
+					if strings.HasPrefix(k, "limits.") {
+						for _, o := range oldItems {
+							if strings.Join(h3Texts(o), "") == text(c[k+".title"]) && text(o) != text(items[i]) {
+								t.Errorf("%s: #not-ahead %s reads %q, v1 %q", p.name, k, text(items[i]), text(o))
+							}
+						}
 					}
 				}
 			}
@@ -594,10 +617,11 @@ func TestQASiteV2(t *testing.T) {
 		}
 	})
 
+	// "No script" allows the JSON-LD data blocks since 2026-12-13-fahis-benchmark-growth-review (PLAN D6, growth-review AC10).
 	t.Run("site-v2 AC4 — fast: no script, home pages ≤ 40000 bytes, v2.css ≤ 16000 bytes, nothing from another host, no motion over 0.2 s", func(t *testing.T) {
 		for _, p := range ps {
-			if strings.Contains(p.src, "<script") {
-				t.Errorf("%s: has a <script>", p.name)
+			if strings.Contains(withoutLD(p.src), "<script") {
+				t.Errorf("%s: has a <script> other than JSON-LD", p.name)
 			}
 			if strings.Contains(p.src, "<style") {
 				t.Errorf("%s: has a <style> element", p.name)
@@ -609,7 +633,7 @@ func TestQASiteV2(t *testing.T) {
 			for _, l := range reLinkTag.FindAllString(p.src, -1) {
 				a := openTagAttrs(l)
 				switch strings.ToLower(a["rel"]) {
-				case "canonical", "alternate":
+				case "canonical", "alternate", "preload":
 					continue
 				case "stylesheet":
 					sheets++
@@ -739,21 +763,45 @@ func TestQASiteV2(t *testing.T) {
 						t.Errorf("%s: #%s has no round heading", res.name, id)
 					}
 				}
-				// Conditions.
-				if a, b := liTexts(element(res.src, "conditions"), `<ul\b`), liTexts(element(old.src, "conditions"), `<ul\b`); len(b) == 0 || strings.Join(a, "|") != strings.Join(b, "|") {
-					t.Errorf("%s: #conditions items differ from v1:\n v2 %q\n v1 %q", res.name, a, b)
+				// Conditions: as many as v1 (since 2026-12-13-fahis-benchmark-growth-review the v2 ones quote the home round
+				// and name each round's version: growth-review AC3).
+				if a, b := liTexts(element(res.src, "conditions"), `<ul\b`), liTexts(element(old.src, "conditions"), `<ul\b`); len(b) == 0 || len(a) != len(b) {
+					t.Errorf("%s: #conditions has %d items, v1 %d", res.name, len(a), len(b))
 				}
-				// Ahead / not ahead, full text.
+				// Ahead / not ahead: the v2 lists of 2026-12-13-fahis-benchmark-growth-review (PLAN D3, T08: v2.limits.authoring); the strengths authoring and
+				// devices items keep v1's keys and so v1's full text.
 				verdict := element(res.src, "verdict")
-				for _, sec := range []string{"strengths", "limits"} {
-					for _, li := range elements(element(old.src, sec), `<li\b`) {
-						if want := text(li); !strings.Contains(text(verdict), want) {
-							t.Errorf("%s: #verdict lacks v1 #%s item %q", res.name, sec, want)
+				lists := elements(verdict, `<ul\b[^>]*class="points"`)
+				vKeys := [][]string{
+					{"v2.strengths.arabic", "v2.strengths.reliability", "v2.strengths.breaks", "v2.strengths.host", "strengths.authoring"},
+					{"v2.limits.speed", "v2.limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"},
+				}
+				if len(lists) != 2 {
+					t.Errorf("%s: #verdict has %d lists, want 2", res.name, len(lists))
+				} else {
+					for i, keys := range vKeys {
+						lis := elements(lists[i], `<li\b`)
+						if len(lis) != len(keys) {
+							t.Errorf("%s: #verdict list %d has %d items, want %d", res.name, i+1, len(lis), len(keys))
+							continue
+						}
+						for j, k := range keys {
+							if got, want := text(strings.Join(elements(lis[j], `<h4\b`), "")), text(copies[lang][k+".title"]); got != want {
+								t.Errorf("%s: #verdict list %d item %d title %q, want %s.title %q", res.name, i+1, j+1, got, k, want)
+							}
+							if strings.HasPrefix(k, "v2.") {
+								continue
+							}
+							sec := map[int]string{0: "strengths", 1: "limits"}[i]
+							found := false
+							for _, li := range elements(element(old.src, sec), `<li\b`) {
+								found = found || text(li) == text(lis[j])
+							}
+							if !found {
+								t.Errorf("%s: #verdict %s reads %q, not as v1's #%s item", res.name, k, text(lis[j]), sec)
+							}
 						}
 					}
-				}
-				if n := len(elements(verdict, `<li\b`)); n != len(elements(element(old.src, "strengths"), `<li\b`))+len(elements(element(old.src, "limits"), `<li\b`)) {
-					t.Errorf("%s: #verdict has %d items, v1's #strengths + #limits differ", res.name, n)
 				}
 				// Methods.
 				for _, m := range regexp.MustCompile(` id="(m-[a-z0-9-]+)"`).FindAllStringSubmatch(old.src, -1) {
@@ -826,8 +874,9 @@ func TestQASiteV2(t *testing.T) {
 				t.Errorf("%s: source links differ from v1 (%d vs %d)", cmp.name, len(a), len(b))
 			}
 			lg := func(s string) string { return text(strings.Join(elements(s, `<p\b[^>]*class="cov-legend"`), "")) }
-			if lg(nc) == "" || lg(nc) != lg(oc) {
-				t.Errorf("%s: legend %q, v1 %q", cmp.name, lg(nc), lg(oc))
+			// The legend moved under its own heading (#reading) in 2026-12-13-fahis-benchmark-growth-review (F16).
+			if lg(cmp.src) == "" || lg(cmp.src) != lg(oc) {
+				t.Errorf("%s: legend %q, v1 %q", cmp.name, lg(cmp.src), lg(oc))
 			}
 			if strings.Contains(nc, `class="chip"`) || strings.Contains(nc, "coverage-count") {
 				t.Errorf("%s: the compare page keeps v1's filter chips or live count (they need JavaScript)", cmp.name)
@@ -835,23 +884,15 @@ func TestQASiteV2(t *testing.T) {
 		}
 	})
 
+	// Since 2026-12-13-fahis-benchmark-growth-review the v2 pages quote the home round (PLAN D1) and other rounds as
+	// rounds.<id>.*: values outside the round articles are checked against that round's data (growth_review_test.go).
 	t.Run("site-v2 AC6 — every digit on a v2 page is a data element with v1's value for the same round; the YAML sample is the committed, valid test", func(t *testing.T) {
+		g := loadGrRefs(t, root)
 		// The same ids and names the 2026-12-05 check allows outside data elements (benchsite AC3).
 		allow := regexp.MustCompile(`\bF\d{1,2}\b|\b[BN]\d\b|Appium 3|UiAutomator2|Fahis 0\.1\.5|\b[A-Z][A-Za-z]*-\d\.\d\b`)
 		for _, p := range ps {
 			old := v1Of[p.lang]
-			oldOut, oldRounds := scopedMetrics(old.src)
-			headScope := map[string]map[string]bool{}
-			for _, src := range []map[string]map[string]bool{oldOut, oldRounds[headlineRound]} {
-				for id, vs := range src {
-					if headScope[id] == nil {
-						headScope[id] = map[string]bool{}
-					}
-					for v := range vs {
-						headScope[id][v] = true
-					}
-				}
-			}
+			_, oldRounds := scopedMetrics(old.src)
 			body := p.src[strings.Index(p.src, "<body"):]
 			body = reSample.ReplaceAllString(body, " ")
 			body = reSampleFile.ReplaceAllString(body, " ") // the AI-authoring samples' file names (S03-…), as the agent named them
@@ -864,7 +905,20 @@ func TestQASiteV2(t *testing.T) {
 					break
 				}
 			}
-			newOut, newRounds := scopedMetrics(reSample.ReplaceAllString(p.src, " "))
+			src := reSample.ReplaceAllString(p.src, " ")
+			// The results jump list names each round with its own title (and that round's numbers).
+			for _, nav := range elements(src, `<nav\b[^>]*class="round-jump"`) {
+				for _, a := range reAnchor.FindAllString(nav, -1) {
+					rid := strings.TrimPrefix(openTagAttrs(a)["href"], "#round-")
+					for _, m := range metrics(a) {
+						if !g.byRound[rid][m.id][m.value] {
+							t.Errorf("%s: jump link to %s: %s=%q is not that round's (%v)", p.name, rid, m.id, m.value, sortedKeys(g.byRound[rid][m.id]))
+						}
+					}
+				}
+				src = strings.Replace(src, nav, " ", 1)
+			}
+			newOut, newRounds := scopedMetrics(src)
 			check := func(scope string, got, ref map[string]map[string]bool) {
 				for id, vs := range got {
 					if reV2Setup.MatchString(id) {
@@ -877,7 +931,13 @@ func TestQASiteV2(t *testing.T) {
 					}
 				}
 			}
-			check("(headline round)", newOut, headScope)
+			for id, vs := range newOut {
+				for v := range vs {
+					if why := g.check(id, v); why != "" {
+						t.Errorf("%s: (outside the round articles) %s", p.name, why)
+					}
+				}
+			}
 			for rid, got := range newRounds {
 				if oldRounds[rid] == nil {
 					t.Errorf("%s: round %s is not on v1", p.name, rid)
@@ -929,8 +989,10 @@ func TestQASiteV2(t *testing.T) {
 			if a, b := metricKeys(metrics(en.src)), metricKeys(metrics(ar.src)); strings.Join(a, " ") != strings.Join(b, " ") {
 				t.Errorf("%s and %s: different numbers (%d vs %d data values)", en.name, ar.name, len(a), len(b))
 			}
+			// Whole tags only ("<li" no longer catches the Arabic pages' <link rel="preload">, growth-review F20).
 			for _, tag := range []string{"<li", "<table", "<tr", "<a ", "<h2", "<h3", "<details", "<data"} {
-				if a, b := strings.Count(en.src, tag), strings.Count(ar.src, tag); a != b {
+				re := regexp.MustCompile(regexp.QuoteMeta(strings.TrimSpace(tag)) + `[\s>]`)
+				if a, b := len(re.FindAllString(en.src, -1)), len(re.FindAllString(ar.src, -1)); a != b {
 					t.Errorf("%s has %d %s, %s has %d", en.name, a, tag, ar.name, b)
 				}
 			}
