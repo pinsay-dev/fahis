@@ -1,4 +1,4 @@
-// qa's browser checks of the Android TV round (work 2026-12-06-fahis-android-tv-benchmark, SPEC AC17, PLAN § D14):
+// Browser checks of the Android TV round (2026-12-06-jellyfin-androidtv, SPEC AC17):
 // the round's limits are visible without a click, with JavaScript on and off, and with the same weight as the
 // results (their text is not smaller than the panels' captions). What the files say (panels, numbers, the limits'
 // place in the HTML, separation from the phone rounds) is checked in Go by ../tv_round_test.go.
@@ -37,7 +37,7 @@ for (const js of [true, false]) {
         await expect(art).toHaveCount(1);
         await art.scrollIntoViewIfNeeded();
         for (const l of limits) {
-          // T14's list: section.round-limits > ul > li (the text before any filled placeholder identifies it).
+          // The list: section.round-limits > ul > li (the text before any filled placeholder identifies it).
           const li = art.locator('section.round-limits li', { hasText: l.split('\u0000')[0].slice(0, 40) }).first();
           await expect(li, `limit "${l}"`).toBeVisible();
         }

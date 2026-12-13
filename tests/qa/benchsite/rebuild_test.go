@@ -82,7 +82,7 @@ func TestQABenchsiteRebuild(t *testing.T) {
 		for _, pg := range []string{v1EN, v1AR} {
 			n := 0
 			// The headline round's article only: other rounds (the 2026-12-06 TV round) have their own
-			// clean.en.fahis.total_med from their own data (qa note 2026-12-09).
+			// clean.en.fahis.total_med from their own data.
 			src := sb.read(t, pg)
 			arts := elements(src, `<article\b[^>]*id="round-`+headlineRound+`"`)
 			if len(arts) != 1 {

@@ -1,14 +1,16 @@
 package benchsite_test
 
-// qa's acceptance tests for the Android TV benchmark round on the site (work 2026-12-06-fahis-android-tv-benchmark,
-// SPEC AC16–AC18, PLAN § D14). Like the rest of this package they read the committed pages and data as files: no
+// Acceptance tests for the Android TV benchmark round on the site (round 2026-12-06-jellyfin-androidtv,
+// SPEC AC16–AC18). Like the rest of this package they read the committed pages and data as files: no
 // device, no browser, no network (the external-link check runs only with QA_NET=1). The browser part (the limits are
 // visible with the same weight as the results, without a click) is ./browser/tv-round.spec.mjs.
 //
 // The numbers' source of truth is the round's own data folder (docs/benchmark/rounds/<tvRound>/data/report/*.md and
-// authoring.tsv), which T13 published from the work folder with no number changed.
+// authoring.tsv), published there with no number changed.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,11 +20,20 @@ import (
 	"time"
 )
 
-// tvRound is the round id PLAN D14 fixes.
+// tvRound is the TV round's id.
 const tvRound = "2026-12-06-jellyfin-androidtv"
 
-// tvPanels is the panel order PLAN D14 fixes for a kind:tv round (no arabic, no errors panel).
+// tvPanels is the panel order of the TV round's layout (kind: tv) (no arabic, no errors panel).
 var tvPanels = []string{"reliability", "focus", "breaks", "time", "resources", "authoring"}
+
+// privateTokenHashes are SHA-256 hashes of words (case-sensitive, [A-Za-z0-9]+) that must never appear in a
+// published round folder: a private account and folder name. Hashes, not words: the list itself is public.
+var privateTokenHashes = map[string]bool{
+	"e296664720fc36db5fd638ef2b503a2ce687174366fc6b260a71b1dd65cce5e2": true,
+	"7109ec0807d8f2bd40aa93347ea112977e316242f2d457864041f59dfb684fc0": true,
+}
+
+var reWord = regexp.MustCompile(`[A-Za-z0-9]+`)
 
 var tvTools = []string{"espresso", "fahis", "appium", "maestro"}
 
@@ -110,7 +121,7 @@ func TestQATVRound(t *testing.T) {
 			t.Errorf("round.json: id %q status %q kind %q, want %q measured tv", r.ID, r.Status, r.Kind, tvRound)
 		}
 		if r.Headline {
-			t.Errorf("round.json: the TV round is the headline; the headline stays %s (PLAN D14)", headlineRound)
+			t.Errorf("round.json: the TV round is the headline; the headline stays %s", headlineRound)
 		}
 		if !rs[headlineRound].Headline {
 			t.Errorf("%s is no longer the headline round", headlineRound)
@@ -136,18 +147,26 @@ func TestQATVRound(t *testing.T) {
 			"data/clean-en/runs.tsv", "data/clean-ar/runs.tsv", "data/breaks/breaks.tsv", "data/tables/FOCUS.tsv",
 			"data/tables/PARITY.tsv", "data/tables/SCENARIOS.tsv"} {
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir+f))); err != nil {
-				t.Errorf("%s%s missing (PLAN D14: the work folder's data/ and REPORT.md)", dir, f)
+				t.Errorf("%s%s missing (the round folder holds data/ and REPORT.md)", dir, f)
 			}
 		}
-		// Published files carry no internal ids or private paths (T13's scrub rule).
-		reInternal := regexp.MustCompile(`\bT[0-9]{2}[a-z]?\b|bench/fahis|/Users/|PRIVATE|momen|company/|CHOICE\.md|\bD7[a-d]?\b`)
+		// Published files carry no internal ids or private paths (SPEC AC16).
+		reInternal := regexp.MustCompile(`/Users/|(^|[^A-Za-z0-9_.~-])/home/|\bT[0-9]{2}[a-z]?\b|bench/fahis|company/|CHOICE\.md|\bD7[a-d]?\b`)
 		_ = filepath.WalkDir(filepath.Join(root, filepath.FromSlash(dir)), func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return nil
 			}
 			rel, _ := filepath.Rel(root, p)
-			if hits := reInternal.FindAllString(readFile(t, root, filepath.ToSlash(rel)), 5); len(hits) > 0 {
+			txt := readFile(t, root, filepath.ToSlash(rel))
+			if hits := reInternal.FindAllString(txt, 5); len(hits) > 0 {
 				t.Errorf("%s holds internal ids or private paths: %v", rel, hits)
+			}
+			for _, w := range reWord.FindAllString(txt, -1) {
+				sum := sha256.Sum256([]byte(w))
+				if privateTokenHashes[hex.EncodeToString(sum[:])] {
+					t.Errorf("%s holds a private name (hashed list in tv_round_test.go)", rel)
+					break
+				}
 			}
 			return nil
 		})
@@ -171,7 +190,7 @@ func TestQATVRound(t *testing.T) {
 			if !strings.Contains(openTagAttrs(art)["class"], "round") {
 				t.Errorf("%s: the TV article is not an article.round", p.name)
 			}
-			// Panels in PLAN D14's order, nothing else.
+			// Panels in the TV round's order, nothing else.
 			var got []string
 			for _, m := range regexp.MustCompile(`<section\b[^>]*\sid="`+regexp.QuoteMeta(p.panelPrefix)+`([a-z]+)"`).FindAllStringSubmatch(art, -1) {
 				got = append(got, m[1])
@@ -179,7 +198,7 @@ func TestQATVRound(t *testing.T) {
 			if strings.Join(got, " ") != strings.Join(tvPanels, " ") {
 				t.Errorf("%s: TV panels %v, want %v", p.name, got, tvPanels)
 			}
-			// The title says it is the Android TV round (copy round.<id>.title, PLAN D14).
+			// The title says it is the Android TV round (copy round.<id>.title).
 			title := cp[p.lang]["round."+tvRound+".title"]
 			if title == "" {
 				t.Errorf("copy.%s.json: no round.%s.title", p.lang, tvRound)
@@ -189,7 +208,7 @@ func TestQATVRound(t *testing.T) {
 				t.Errorf("%s: TV round heading %q does not say Android TV / copy title %q", p.name, h, title)
 			}
 			// The app is Jellyfin for Android TV with its version (SPEC AC16 asks for no repo link; neither template
-			// renders app.url, as on the phone rounds: qa note 2026-12-09).
+			// renders app.url, as on the phone rounds).
 			if r := rs[tvRound]; !strings.Contains(h, r.App.Name) || !strings.Contains(h, r.App.Version) {
 				t.Errorf("%s: TV round heading %q does not name the app %s %s", p.name, h, r.App.Name, r.App.Version)
 			}
@@ -238,7 +257,12 @@ func TestQATVRound(t *testing.T) {
 		}
 		for _, p := range tvPages() {
 			art := element(readFile(t, root, p.name), "round-"+tvRound)
-			for _, m := range metrics(art) {
+			ms := metrics(art)
+			if art == "" || len(ms) == 0 {
+				t.Errorf("%s: no TV article or no data elements in it", p.name)
+				continue
+			}
+			for _, m := range ms {
 				if !allowed[m.value] && !allowed[strings.TrimSuffix(m.value, "%")] {
 					t.Errorf("%s: %s=%q is not a value of the round's report tables, authoring.tsv or round.json", p.name, m.id, m.value)
 				}
@@ -271,7 +295,7 @@ func TestQATVRound(t *testing.T) {
 			br := element(src, p.panelPrefix+"breaks")
 			au := element(src, p.panelPrefix+"authoring")
 			for _, tool := range tvTools {
-				// T14's reliability panel shows 03-clean table (b) (all 10 scenarios, first tries), as the article text says.
+				// The reliability panel shows 03-clean table (b) (all 10 scenarios, first tries), as the article text says.
 				rr := toolRows(rel, tool)
 				for _, col := range []string{"n", "pass"} {
 					if v := rowCell(overall, tool, col); v == "" || !hasValue(rr, v) {
@@ -295,7 +319,7 @@ func TestQATVRound(t *testing.T) {
 					}
 				}
 				if !found {
-					t.Errorf("authoring.tsv has no row for %s (PLAN D14: authoring shows all four tools)", tool)
+					t.Errorf("authoring.tsv has no row for %s (authoring shows all four tools)", tool)
 				}
 			}
 			// B6 (Fahis fail-other on the delayed search) is a place Fahis is behind: its row is on the page.
@@ -336,7 +360,7 @@ func TestQATVRound(t *testing.T) {
 			}
 			// A table equivalent of every chart (AC17): at least the per-tool, per-check and focus-break tables.
 			if n := len(elements(fp, `<table\b`)); n < 3 {
-				t.Errorf("%s: focus panel has %d tables, want the per-tool, per-check and focus-break tables (PLAN D14)", p.name, n)
+				t.Errorf("%s: focus panel has %d tables, want the per-tool, per-check and focus-break tables", p.name, n)
 			}
 			for _, tool := range tvTools {
 				rr := toolRows(fp, tool)
@@ -358,8 +382,8 @@ func TestQATVRound(t *testing.T) {
 			if rowCell(perCheck, "S06.1", "Maestro") != "" && !strings.Contains(ft, "cannot") && p.lang == "en" {
 				t.Errorf("%s: focus panel never says cannot (Maestro S06.1)", p.name)
 			}
-			// The focus breaks themselves (AC9) are rows of the breaks panel's per-break table (T14 puts every seeded
-			// break there, focus or not; qa note 2026-12-09).
+			// The focus breaks themselves (AC9) are rows of the breaks panel's per-break table (every seeded
+			// break is there, focus or not).
 			bp := element(readFile(t, root, p.name), p.panelPrefix+"breaks")
 			for _, b := range focusBreaks {
 				if !regexp.MustCompile(`<th scope="row">` + regexp.QuoteMeta(b) + `</th>`).MatchString(bp) {
@@ -409,7 +433,7 @@ func TestQATVRound(t *testing.T) {
 				continue
 			}
 			want := limits[p.lang]
-			// T14's list: <section class="round-limits"><h4>…</h4><ul><li>… (placeholders filled from the data).
+			// The list: <section class="round-limits"><h4>…</h4><ul><li>… (placeholders filled from the data).
 			listAt := -1
 			for _, l := range elements(art, `<section\b[^>]*class="round-limits"`) {
 				items := liTexts(l, `<ul\b`)
@@ -428,7 +452,7 @@ func TestQATVRound(t *testing.T) {
 			}
 			note := strings.Index(art, `class="round-note"`)
 			firstPanel := strings.Index(art, ` id="`+p.panelPrefix)
-			if note < 0 || !(note < listAt && (firstPanel < 0 || listAt < firstPanel)) {
+			if note < 0 || firstPanel < 0 || !(note < listAt && listAt < firstPanel) {
 				t.Errorf("%s: limits list at %d, want after the round note (%d) and before the first panel (%d)", p.name, listAt, note, firstPanel)
 			}
 			if !outsideDetails(art, listAt) {
@@ -446,8 +470,8 @@ func TestQATVRound(t *testing.T) {
 	})
 
 	t.Run("tv-round AC16/AC17 — where Fahis is behind is stated in the captions, as plainly as where it is ahead", func(t *testing.T) {
-		// PLAN D14: captions state pass rate, time vs Espresso/Appium, device CPU, focus code size, suite size, B6.
-		// T14's copy keys are round.<id>.* (not the limits); each behind-point must be named in their English text.
+		// SPEC AC17: captions state pass rate, time vs Espresso/Appium, device CPU, focus code size, suite size, B6.
+		// The copy keys are round.<id>.* (not the limits); each behind-point must be named in their English text.
 		points := map[string]string{
 			"pass rate":         `pass|passed|reliab`,
 			"time":              `slower|time|second`,
@@ -467,7 +491,7 @@ func TestQATVRound(t *testing.T) {
 		}
 		for what, re := range points {
 			if !regexp.MustCompile(re).MatchString(joined) {
-				t.Errorf("TV round copy does not state where Fahis is behind on %s (PLAN D14)", what)
+				t.Errorf("TV round copy does not state where Fahis is behind on %s", what)
 			}
 		}
 	})
@@ -499,8 +523,7 @@ func TestQATVRound(t *testing.T) {
 				merge(tv, ms)
 				src = strings.Replace(src, art, " ", 1)
 			}
-			out, per := scopedMetrics(src)
-			merge(phone, out)
+			_, per := scopedMetrics(src)
 			for _, m := range per {
 				merge(phone, m)
 			}
@@ -515,8 +538,13 @@ func TestQATVRound(t *testing.T) {
 				src = strings.Replace(src, art, "", 1)
 			}
 			for _, m := range metrics(src) {
-				if strings.HasPrefix(m.id, "focus.") {
+				if strings.HasPrefix(m.id, "focus.") || strings.HasPrefix(m.id, "focusbreaks.") {
 					t.Errorf("%s: focus metric %s outside the TV article", f, m.id)
+				}
+			}
+			for _, m := range metrics(src) {
+				if vs, ok := tv[m.id]; ok && vs[m.value] && !(phone[m.id] != nil && phone[m.id][m.value]) {
+					t.Errorf("%s: %s=%q is a TV round value, not the headline round's", f, m.id, m.value)
 				}
 			}
 			isHomeOrCompare := !strings.Contains(f, "results/") && !strings.Contains(f, "/v1/")
@@ -525,13 +553,8 @@ func TestQATVRound(t *testing.T) {
 			}
 			if strings.Contains(src, "round-"+tvRound) || strings.Contains(src, tvRound) {
 				// A link to the round is not a number, but the home and compare pages quote only the headline round.
-				// T14 does not link the TV round from home or compare (checked at the hand-off, 2026-12-09).
-				t.Errorf("%s: names the TV round (home and compare quote only the headline round, PLAN D14)", f)
-			}
-			for _, m := range metrics(src) {
-				if vs, ok := tv[m.id]; ok && vs[m.value] && !(phone[m.id] != nil && phone[m.id][m.value]) {
-					t.Errorf("%s: %s=%q is a TV round value, not the headline round's", f, m.id, m.value)
-				}
+				// The TV round is not linked from home or compare.
+				t.Errorf("%s: names the TV round (home and compare quote only the headline round)", f)
 			}
 		}
 	})
@@ -540,7 +563,7 @@ func TestQATVRound(t *testing.T) {
 		cov := loadCoverage(t, root)
 		sm := readFile(t, root, "docs/en/support-matrix.md")
 		if !regexp.MustCompile(`(?m)^\| Android TV \(emulator\) \|[^|]*\| qualified`).MatchString(sm) {
-			t.Errorf("support matrix: Android TV (emulator) is no longer qualified (only the lead changes it, outside this SPEC)")
+			t.Errorf("support matrix: Android TV (emulator) is no longer qualified (the support matrix is outside this SPEC)")
 		}
 		if !regexp.MustCompile(`(?m)^\| Android TV \(physical\) \|[^|]*\| unqualified`).MatchString(sm) {
 			t.Errorf("support matrix: Android TV (physical) changed (out of scope)")
@@ -562,14 +585,21 @@ func TestQATVRound(t *testing.T) {
 				t.Errorf("coverage fahis smart_tv value %q, want partial (unchanged by this round)", c.Value)
 			}
 			// Each matrix row is [platform, surfaces] of the support matrix's row of that platform.
+			seenTVRow := false
 			for _, row := range c.Matrix {
 				if len(row) != 2 {
 					continue
 				}
 				re := `(?m)^\| ` + regexp.QuoteMeta(row[0]) + ` \| ` + regexp.QuoteMeta(row[1]) + ` \|`
+				if row[0] == "Android TV (emulator)" {
+					seenTVRow = true
+				}
 				if row[0] == "Android TV (emulator)" && !regexp.MustCompile(re).MatchString(sm) {
 					t.Errorf("coverage fahis smart_tv row %v does not match the support matrix", row)
 				}
+			}
+			if !seenTVRow {
+				t.Errorf("coverage fahis smart_tv: no Android TV (emulator) row")
 			}
 		}
 		if !found {
@@ -591,12 +621,17 @@ func TestQATVRound(t *testing.T) {
 		for _, m := range regexp.MustCompile(`\((https?://[^)\s#]+)`).FindAllStringSubmatch(readFile(t, root, "docs/benchmark/rounds/"+tvRound+"/REPORT.md"), -1) {
 			links[m[1]] = true
 		}
+		if u := rs[tvRound].App.URL; u != "" {
+			links[u] = true
+		}
+		checked := 0
 		cl := &http.Client{Timeout: 20 * time.Second}
 		for _, u := range sortedKeys(links) {
 			if strings.Contains(u, "/blob/main/docs/benchmark/rounds/"+tvRound) {
 				continue // resolves once the round is pushed; the relative file is checked by site-v2 AC8
 			}
 			resp, err := cl.Get(u)
+			checked++
 			if err != nil {
 				t.Errorf("%s: %v", u, err)
 				continue
@@ -605,6 +640,9 @@ func TestQATVRound(t *testing.T) {
 			if resp.StatusCode >= 400 {
 				t.Errorf("%s: HTTP %d", u, resp.StatusCode)
 			}
+		}
+		if checked == 0 {
+			t.Errorf("no external link of the TV round was fetched")
 		}
 	})
 }
