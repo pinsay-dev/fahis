@@ -27,8 +27,6 @@ reviews:
     base_branches: []
   # CodeRabbit never writes to a branch: fixes come from the maintainers.
   finishing_touches:
-    docstrings:
-      enabled: false
     unit_tests:
       enabled: false
     simplify:
@@ -39,12 +37,10 @@ reviews:
       enabled: false
     resolve_merge_conflict:
       enabled: false
-  pre_merge_checks:
-    docstrings:
-      mode: "off"
   path_filters:
     - "!docs/**/index.html"
-    - "!docs/benchmark/**"
+    - "!docs/benchmark/rounds/**"
+    - "!docs/benchmark/coverage.json"
     - "!docs/media/**"
     - "!docs/site/fonts/**"
     - "!**/*.png"
@@ -66,18 +62,22 @@ reviews:
         - Errors: never ignore a returned error; wrap with %w and context; errors a user or an agent sees carry an internal/errcode Code (SPEC §10.5) and the matching CLI exit code (SPEC §7.3).
         - context.Context: pass it through every blocking call (exec, network, device I/O); respect cancellation and timeouts; never store it in a struct.
         - Cross-OS: use filepath (not path) for file paths, no hard-coded "/" or "\\", no shell-only commands, handle CRLF, executable names with .exe on Windows, file locks and permissions that differ on Windows.
-        - Goroutines must have an exit path; check data races (the CI runs go test -race).
+        - Goroutines must have an exit path; check data races (scripts/check.sh runs go test -race; GitHub CI is off).
         - No new dependency without a reason; licences must be permissive.
     - path: "**/*_test.go"
       instructions: |
-        Tests must be deterministic and run on all three OSes; no real devices, network or sleeps for timing.
-    - path: "{schemas/**,internal/**/schema*.go}"
+        Default unit tests (no //go:build e2e or OS build tag) must be deterministic and run on all three OSes; no real devices, network or sleeps for timing.
+        Tests under tests/e2e/ (//go:build e2e) and OS-tagged tests (darwin, unix, !windows) drive real emulators or OS features on purpose.
+    - path: "{schemas/**,internal/**/schema*.go,internal/mcp/schema/**}"
       instructions: |
         JSON Schemas (draft 2020-12) are versioned (v1). A change must stay backward compatible with existing v1 files, or bump the version; keep the schema and the Go types and SPEC.md in step.
-    - path: "**/*.{yaml,yml}"
+    - path: "**/*.{fahis.yaml,fahis-flow.yaml}"
       instructions: |
-        Fahis test files (*.fahis.yaml) and config must validate against schemas/test.v1.schema.json and schemas/config.v1.schema.json.
+        Fahis test files (*.fahis.yaml) must validate against schemas/test.v1.schema.json; flow files (*.fahis-flow.yaml) follow SPEC.md.
         Files under testdata/ are fixtures, some invalid on purpose (golden failures, literal secrets): do not "fix" them.
+    - path: "**/fahis.config.json"
+      instructions: |
+        Fahis config (JSON only, never YAML) must validate against schemas/config.v1.schema.json and never hold credentials or tokens.
     - path: "**/*.{md,html,json,tmpl}"
       instructions: |
         Arabic copy is Modern Standard Arabic (فصحى), not dialect, with English technical terms kept in English (CLI, Android, YAML, MCP). Arabic and English pages say the same thing.
