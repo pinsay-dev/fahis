@@ -1,0 +1,50 @@
+schemaVersion: 1
+name: S02 Podcast episodes and scrolling
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+steps:
+  - id: open-subscriptions
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions
+  - id: open-podcast
+    tap:
+      target:
+        selector:
+          text:
+            value: "Title 1"
+  - id: first-episode
+    wait:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Feed 2: Item 1"
+  - id: first-episode-assert
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Feed 2: Item 1"
+  - id: scroll-to-last
+    swipe:
+      direction: up
+      distance: 0.5
+      until:
+        selector:
+          text:
+            value: "Feed 2: Item 10"
+      maxSwipes: 15
+  - id: last-episode
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Feed 2: Item 10"

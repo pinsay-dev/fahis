@@ -81,7 +81,7 @@ main>section#strengths{border-block-start-color:var(--yes)}
 .point a{font-size:.85rem}
 .point>a{margin-block-start:.25rem;justify-self:start}
 #how .how-steps{counter-reset:step;list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
-.how-step{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;background:var(--surface);border:2px solid var(--line);border-radius:.75rem;padding:1rem 1.1rem;transition:border-color .35s,background-color .35s,transform .35s,opacity .35s}
+.how-step{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;background:var(--surface);border:2px solid var(--line);border-radius:.75rem;padding:1rem 1.1rem;transition:border-color .35s,background-color .35s,transform .35s}
 .how-step>.icon{inline-size:2.25rem;block-size:2.25rem;padding:.55rem}
 .how-step h3{display:flex;align-items:center;gap:.5rem;margin:0;font-size:1rem}
 .how-step h3::before{counter-increment:step;content:counter(step);flex:none;display:inline-grid;place-items:center;inline-size:1.5rem;block-size:1.5rem;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}

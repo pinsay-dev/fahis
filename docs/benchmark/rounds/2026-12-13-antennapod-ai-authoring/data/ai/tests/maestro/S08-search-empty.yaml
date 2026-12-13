@@ -1,0 +1,14 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/action_search"
+- inputText: "zzqx"
+- pressKey: Enter
+- assertVisible:
+    id: "de.danoeh.antennapod.debug:id/actionButton"
+    text: "Search online|ابحث في الإنترنت"
+- assertNotVisible:
+    id: "de.danoeh.antennapod.debug:id/txtvTitle"
+- assertNotVisible: "Title .*"
+- assertNotVisible: "Feed .*"

@@ -1,0 +1,27 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_queue"
+- assertVisible:
+    text: "Queue|الطابور"
+    childOf:
+      id: "de.danoeh.antennapod.debug:id/toolbar"
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_inbox"
+- assertVisible:
+    text: "Inbox|صندوق الوارد"
+    childOf:
+      id: "de.danoeh.antennapod.debug:id/toolbar"
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions"
+- assertVisible:
+    text: "Subscriptions|الاشتراكات"
+    childOf:
+      id: "de.danoeh.antennapod.debug:id/toolbar"
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_home"
+- assertVisible:
+    text: "Home|الصفحة الرئيسية"
+    childOf:
+      id: "de.danoeh.antennapod.debug:id/toolbar"

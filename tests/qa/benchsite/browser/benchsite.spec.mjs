@@ -194,9 +194,10 @@ for (const p of PAGES) {
 
   test(`benchsite AC13 — ${p.lang}: results switch by run language and by metric, keyboard included`, async ({ page }) => {
     await page.goto(p.url);
-    const art = page.locator('article.round').first();
-    const tabs = art.locator('button[role="tab"]');
-    const panels = art.locator('[role="tabpanel"]');
+    // A runtime round, and its own tabs and panels (not the AI-authoring round's sample viewer, 2026-12-08 Part B).
+    const art = page.locator('article.round:has(button[role="tab"][aria-controls$="-time"])').first();
+    const tabs = art.locator(':scope > div[role="tablist"] > button[role="tab"]');
+    const panels = art.locator(':scope > section[role="tabpanel"]');
     const n = await tabs.count();
     expect(n).toBeGreaterThanOrEqual(6);
     // Metric tabs: exactly one panel visible, the selected one.
@@ -213,7 +214,7 @@ for (const p of PAGES) {
     }
     // Run language: the reliability panel shows only the chosen runs.
     await tabs.first().click();
-    const shown = art.locator('[role="tabpanel"]:visible');
+    const shown = art.locator(':scope > section[role="tabpanel"]:visible');
     for (const loc of ['en', 'ar', p.lang === 'en' ? 'en' : 'ar']) {
       await art.locator(`button[data-runs="${loc}"]`).click();
       await expect(art.locator(`button[data-runs="${loc}"]`)).toHaveAttribute('aria-pressed', 'true');

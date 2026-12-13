@@ -1,0 +1,66 @@
+schemaVersion: 1
+name: S01 Subscriptions list
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: open-subscriptions
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions
+  - id: t0
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Title 0"
+  - id: t1
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Title 1"
+  - id: t2
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Title 2"
+  - id: t3
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Title 3"
+  - id: t4
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "Title 4"
+  - id: ar1
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "بُودكاست الأخبار"
+  - id: ar2
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            value: "مقابلات تقنية"

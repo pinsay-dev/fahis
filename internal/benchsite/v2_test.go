@@ -236,8 +236,12 @@ func TestV2ResultsHasAllV1Detail(t *testing.T) {
 		}
 		for _, id := range []string{"limits", "strengths"} {
 			titles := h3Re.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="`+id+`"`, "</section>"), -1)
-			if len(titles) != 4 {
-				t.Errorf("%s: %d %s titles, want 4", c.v1, len(titles), id)
+			want := 4
+			if id == "strengths" {
+				want = len(strengthsList)
+			}
+			if len(titles) != want {
+				t.Errorf("%s: %d %s titles, want %d", c.v1, len(titles), id, want)
 			}
 			for _, m := range titles {
 				if !strings.Contains(res, m[0]) && !strings.Contains(res, "<h4>"+m[1]+"</h4>") {

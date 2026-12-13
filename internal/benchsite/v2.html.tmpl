@@ -141,6 +141,8 @@
 {{define "v2round"}}{{$round := .ID}}<article class="round" id="round-{{.ID}}">
 <h3>{{t .TitleKey}}</h3>
 {{if .Versions}}<p class="versions">{{t "res.versions"}}{{range .Versions}} <span class="version">{{.Name}} {{m (printf "round.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}
+{{if eq .Kind "authoring"}}<p class="ai-setup">{{t "ai.setup"}} <span class="ai-agent">{{m "ai.agent.name"}} {{m "ai.agent.version"}}</span> · <span class="ai-model">{{m "ai.agent.model"}}</span></p>
+{{if .AIVersions}}<p class="versions">{{t "res.versions"}}{{range .AIVersions}} <span class="version">{{.Name}} {{m (printf "ai.tool.%s.version" .ID)}}</span>{{end}}</p>{{end}}{{end}}
 {{if .NoteKey}}<p class="round-note">{{t .NoteKey}}</p>{{end}}
 {{if .LimitKeys}}<section class="round-limits"><h4>{{t "res.round_limits"}}</h4><ul>{{range .LimitKeys}}<li>{{t .}}</li>{{end}}</ul></section>{{end}}
 <p class="round-report"><a href="{{.ReportURL}}">{{t "res.report"}}</a></p>
@@ -158,6 +160,17 @@
 {{range $b.Tables}}{{template "table" .}}{{end}}
 </details>{{end}}
 </div>{{end}}
+</section>{{end}}
+{{if .SampleTools}}<section class="ai-sample" id="r-{{$round}}-sample" aria-labelledby="r-{{$round}}-sample-t">
+<h4 id="r-{{$round}}-sample-t">{{t "ai.sample.title"}} <span class="ai-scenario">{{m "ai.sample"}}</span></h4>
+<p class="caption">{{t "ai.sample.text"}}</p>
+<div class="sample-grid">
+{{range .SampleTools}}<details class="sample-tool" open data-tool="{{.Tool}}"><summary>{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</summary>
+{{range .Files}}<p class="sample-name"><code class="sample-file">{{.File}}</code></p>
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-{{.Lang}}">{{.Code}}</code></pre>
+{{end}}<p class="sample-link"><a href="{{.TestsURL}}">{{t "ai.sample.full"}}</a></p>
+</details>
+{{end}}</div>
 </section>{{end}}
 </article>{{end}}
 

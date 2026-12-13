@@ -1,0 +1,4 @@
+tool	scenario	kind	where	note
+appium	S01	fixed-wait	conftest.py:58	time.sleep(0.4) after each swipe in the shared scroll_to_text helper, which S01 scrolls with
+appium	S02	fixed-wait	conftest.py:58	time.sleep(0.4) after each swipe in the shared scroll_to_text helper, which S02 scrolls with
+appium	S03	fixed-wait	conftest.py:58	time.sleep(0.4) after each swipe in the shared scroll_to_text helper, which S03 scrolls with

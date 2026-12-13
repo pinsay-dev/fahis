@@ -1,0 +1,14 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions"
+- assertVisible:
+    text: "Title 0"
+    index: 0
+- assertVisible: "Title 1"
+- assertVisible: "Title 2"
+- assertVisible: "Title 3"
+- assertVisible: "Title 4"
+- assertVisible: "بُودكاست الأخبار"
+- assertVisible: "مقابلات تقنية"

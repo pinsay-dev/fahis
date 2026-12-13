@@ -13,14 +13,16 @@ import (
 type Round struct {
 	ID       string      `json:"id"`
 	Status   string      `json:"status"` // "measured" or "planned"
-	Kind     string      `json:"kind"`   // "" = the phone-round layout, "tv" = the Android TV layout
 	Headline bool        `json:"headline"`
 	Date     string      `json:"date"`
 	App      App         `json:"app"`
 	Device   Device      `json:"device"`
 	Tools    []RoundTool `json:"tools"`
 	Report   string      `json:"report"`
-	Dir      string      `json:"-"` // absolute folder of round.json
+	Kind     string      `json:"kind"`            // "" = the phone-round layout, "tv" = the Android TV layout, "authoring" = one AI-authoring round
+	Agent    *RoundAgent `json:"agent,omitempty"` // the agent that authored the tests (authoring rounds)
+	Sample   string      `json:"sample"`          // the scenario shown in the sample viewer (authoring rounds)
+	Dir      string      `json:"-"`               // absolute folder of round.json
 }
 
 type App struct {
@@ -41,6 +43,12 @@ type RoundTool struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version string `json:"version"`
+}
+
+type RoundAgent struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Model   string `json:"model"`
 }
 
 func LoadRounds(roundsDir string) ([]Round, error) {
@@ -114,8 +122,8 @@ func loadRound(path string) (Round, error) {
 	if r.Status != "measured" && r.Status != "planned" {
 		return Round{}, fmt.Errorf("%s: status %q is not \"measured\" or \"planned\"", path, r.Status)
 	}
-	if r.Kind != "" && r.Kind != "tv" {
-		return Round{}, fmt.Errorf("%s: kind %q is not \"\" or \"tv\"", path, r.Kind)
+	if r.Kind != "" && r.Kind != "tv" && r.Kind != "authoring" {
+		return Round{}, fmt.Errorf("%s: kind %q is not \"\", \"tv\" or \"authoring\"", path, r.Kind)
 	}
 	seen := make(map[string]bool, len(r.Tools))
 	for _, t := range r.Tools {

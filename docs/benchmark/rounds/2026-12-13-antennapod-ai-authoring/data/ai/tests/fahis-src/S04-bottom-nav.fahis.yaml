@@ -1,0 +1,65 @@
+schemaVersion: 1
+name: S04 Bottom navigation
+status: validated
+platforms: [android]
+app:
+  android: de.danoeh.antennapod.debug
+defaults:
+  match: exact
+steps:
+  - id: open-queue
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_queue
+  - id: queue-title
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            regex: "Queue|الطابور"
+          within:
+            resourceId: de.danoeh.antennapod.debug:id/toolbar
+  - id: open-inbox
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_inbox
+  - id: inbox-title
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            regex: "Inbox|صندوق الوارد"
+          within:
+            resourceId: de.danoeh.antennapod.debug:id/toolbar
+  - id: open-subscriptions
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions
+  - id: subscriptions-title
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            regex: "Subscriptions|الاشتراكات"
+          within:
+            resourceId: de.danoeh.antennapod.debug:id/toolbar
+  - id: open-home
+    tap:
+      target:
+        selector:
+          resourceId: de.danoeh.antennapod.debug:id/bottom_navigation_home
+  - id: home-title
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          text:
+            regex: "Home|الصفحة الرئيسية"
+          within:
+            resourceId: de.danoeh.antennapod.debug:id/toolbar

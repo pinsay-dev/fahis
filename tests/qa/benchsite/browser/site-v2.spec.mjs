@@ -147,7 +147,8 @@ for (const lang of ['en', 'ar']) {
     const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL });
     const page = await ctx.newPage();
     await page.goto(urlOf('results', lang));
-    const det = page.locator('#rounds details');
+    // The AI-authoring sample viewer shows its samples side by side, open by design (PLAN B6; ai-authoring AC26).
+    const det = page.locator('#rounds details:not(.sample-tool)');
     const n = await det.count();
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) expect(await det.nth(i).evaluate((d) => d.open), `details ${i} closed at load`).toBe(false);
