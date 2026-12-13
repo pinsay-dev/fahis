@@ -8,13 +8,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 //go:embed v2.html.tmpl
 var v2Template string
 
-const docsBase = repoURL + "/blob/main/docs/"
+const (
+	docsBase    = repoURL + "/blob/main/docs/"
+	roundsIndex = repoURL + "/tree/main/docs/benchmark/rounds"
+)
 
 // v2Page is one page of the v2 site. Hrefs are relative to the page's own folder.
 type v2Page struct {
@@ -25,7 +29,7 @@ type v2Page struct {
 	Canonical, AltEN, AltAR, SiteURL   string
 	Other                              string // the same page in the other language
 	HomeHref, ResultsHref, CompareHref string
-	V1Href, DocsURL, RepoURL, RawURL   string
+	DocsURL, RepoURL, RawURL           string
 	LogoW, LogoH                       int
 	Home                               *v2Home
 	Results                            *v2Results
@@ -158,7 +162,7 @@ func v2Hrefs(lang, page string) v2Page {
 	p := v2Page{
 		Lang: lang, Page: page, SiteURL: siteURL, RepoURL: repoURL,
 		Dir: "ltr", OtherLang: "ar",
-		ResultsHref: "results/", CompareHref: "compare/", HomeHref: "./", V1Href: "v1/",
+		ResultsHref: "results/", CompareHref: "compare/", HomeHref: "./",
 		DocsURL: docsBase + lang + "/quick-start.md",
 	}
 	if lang == "ar" {
@@ -174,7 +178,7 @@ func v2Hrefs(lang, page string) v2Page {
 		return p
 	}
 	p.AltEN, p.AltAR = siteURL+page+"/", siteURL+"ar/"+page+"/"
-	p.HomeHref, p.ResultsHref, p.CompareHref, p.V1Href = "../", "../results/", "../compare/", "../v1/"
+	p.HomeHref, p.ResultsHref, p.CompareHref = "../", "../results/", "../compare/"
 	if lang == "ar" {
 		p.Base, p.Canonical, p.Other = "../../", p.AltAR, "../../"+page+"/"
 	} else {
@@ -190,7 +194,6 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 	if err != nil {
 		return nil, err
 	}
-	headlineID := rd.Headline.ID
 	out := map[string][]byte{}
 	run := func(file, name string, c *ctx, p v2Page) error {
 		tpl, err := c.parse()
@@ -211,7 +214,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		p := v2Hrefs(l.lang, "home")
 		p.TitleKey = "v2.page.title"
 		p.LogoW, p.LogoH = logoW, logoH
-		p.RawURL = treeBase + headlineID
+		p.RawURL = roundsIndex
 		mx, err := buildMatrix(cvs[l.lang], attrIDs)
 		if err != nil {
 			return nil, err
@@ -228,8 +231,15 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		rp := v2Hrefs(l.lang, "results")
 		rp.TitleKey = "v2.results.page_title"
 		rp.LogoW, rp.LogoH = logoW, logoH
-		rp.RawURL = treeBase + headlineID
-		views, err := prepareRounds(rd.Measured, rd.Metrics, copies[l.lang], rp.Base)
+		rp.RawURL = roundsIndex
+		byDate := slices.Clone(rd.Measured)
+		slices.SortStableFunc(byDate, func(a, b Round) int {
+			if c := strings.Compare(b.Date, a.Date); c != 0 {
+				return c
+			}
+			return strings.Compare(b.ID, a.ID)
+		})
+		views, err := prepareRounds(byDate, rd.Metrics, copies[l.lang], rp.Base)
 		if err != nil {
 			return nil, err
 		}
@@ -244,6 +254,11 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 				return nil, fmt.Errorf("benchsite: %s: round %s: %w", l.results, views[i].ID, err)
 			}
 			views[i].Body = template.HTML(buf.String()) //nolint:gosec // produced by html/template above
+			label, err := rc.t(views[i].TitleKey)
+			if err != nil {
+				return nil, err
+			}
+			views[i].JumpLabel = label
 		}
 		rp.Results = &v2Results{
 			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline, rd.Authoring),
@@ -256,7 +271,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		cp := v2Hrefs(l.lang, "compare")
 		cp.TitleKey = "v2.compare.page_title"
 		cp.LogoW, cp.LogoH = logoW, logoH
-		cp.RawURL = treeBase + headlineID
+		cp.RawURL = roundsIndex
 		cp.Coverage = cvs[l.lang]
 		if err := run(l.compare, "compare", hc.with(cp.Base), cp); err != nil {
 			return nil, err

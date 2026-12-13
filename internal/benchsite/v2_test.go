@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,7 +94,7 @@ func TestV2Home(t *testing.T) {
 			t.Errorf("%s: %d matrix cells, want 20 (5 per row)", c.file, n)
 		}
 		for _, want := range []string{
-			`<link rel="stylesheet" ` + c.css + `>`, `href="v1/"`, `href="results/"`, `href="compare/"`,
+			`<link rel="stylesheet" ` + c.css + `>`, `href="results/"`, `href="compare/"`,
 			`<pre class="sample" dir="ltr"`, c.sw,
 		} {
 			if !strings.Contains(s, want) {
@@ -430,4 +431,68 @@ func TestLoadRoundsHome(t *testing.T) {
 		_, err := LoadRounds(dir)
 		wantErr(t, err, "round b: the home round must be a measured phone round")
 	})
+}
+
+func TestV2ResultsJumpAndOrder(t *testing.T) {
+	pages := rendered(t)
+	rounds := measuredRounds(t)
+	sorted := make([]Round, len(rounds))
+	for i, rr := range rounds {
+		sorted[i] = rr.r
+	}
+	slices.SortStableFunc(sorted, func(a, b Round) int {
+		if c := strings.Compare(b.Date, a.Date); c != 0 {
+			return c
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
+	wantOrder := make([]string, len(sorted))
+	for i, r := range sorted {
+		wantOrder[i] = r.ID
+	}
+
+	articleRe := regexp.MustCompile(`<article class="round" id="round-([^"]+)">`)
+	jumpHrefRe := regexp.MustCompile(`<a href="#round-([^"]+)">`)
+	for _, f := range []string{"docs/results/index.html", "docs/ar/results/index.html"} {
+		s := string(pages[f])
+		var gotArticles []string
+		for _, m := range articleRe.FindAllStringSubmatch(s, -1) {
+			gotArticles = append(gotArticles, m[1])
+		}
+		if !slices.Equal(gotArticles, wantOrder) {
+			t.Errorf("%s: article order = %v, want %v", f, gotArticles, wantOrder)
+		}
+		jumpNav := between(t, f, s, `<nav class="round-jump"`, `</nav>`)
+		var gotJumps []string
+		for _, m := range jumpHrefRe.FindAllStringSubmatch(jumpNav, -1) {
+			gotJumps = append(gotJumps, m[1])
+		}
+		if !slices.Equal(gotJumps, wantOrder) {
+			t.Errorf("%s: jump list = %v, want %v", f, gotJumps, wantOrder)
+		}
+	}
+
+	v2Files := []string{
+		"docs/index.html", "docs/ar/index.html",
+		"docs/results/index.html", "docs/ar/results/index.html",
+		"docs/compare/index.html", "docs/ar/compare/index.html",
+	}
+	footerDataRe := regexp.MustCompile(`<footer class="foot"><div class="wrap">\s*<p><a href="([^"]+)">`)
+	const wantRawURL = "https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds"
+	for _, f := range v2Files {
+		s := string(pages[f])
+		for _, bad := range []string{`href="v1/"`, `href="../v1/"`, `href="../../v1/"`} {
+			if strings.Contains(s, bad) {
+				t.Errorf("%s: unexpectedly contains %s", f, bad)
+			}
+		}
+		m := footerDataRe.FindStringSubmatch(s)
+		if len(m) < 2 {
+			t.Errorf("%s: footer data link not found", f)
+			continue
+		}
+		if m[1] != wantRawURL {
+			t.Errorf("%s: footer data link = %q, want %q", f, m[1], wantRawURL)
+		}
+	}
 }
