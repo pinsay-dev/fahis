@@ -50,7 +50,7 @@
 <section class="hero"><div class="wrap hero-in">
 <div class="hero-text">
 <h1>اختبارات واجهة بأسلوب الصندوق الأسود لتطبيقات Android وiOS والتلفاز الذكي</h1>
-<p class="lede">دون شيفرة مصدرية ودون نسخة بناء للاختبار. يستكشف وكيل ذكاء اصطناعي التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد فاحِص (Fahis) تشغيله في CI دون نموذج لغوي كبير (LLM)، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
+<p class="lede">يعمل مع شيفرة التطبيق المصدرية أو من دونها: لا يحتاج إلى الشيفرة ولا إلى نسخة بناء للاختبار، ووكيل الذكاء الاصطناعي الذي يستطيع قراءة الشيفرة يكتب الاختبارات أسرع. يستكشف الوكيل التطبيق المبني عبر MCP ويحفظ اختبار YAML مقروءاً، ثم يعيد فاحِص (Fahis) تشغيله من الخارج في CI دون نموذج لغوي كبير (LLM)، ويقرأ الشاشات العربية والمكتوبة من اليمين إلى اليسار بشكل صحيح.</p>
 <p class="hero-devices">مُختبَر اليوم على المحاكيات وفي Chrome بلا واجهة، وعلى هاتف Android فعلي في سحابة TestingBot.</p>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/quick-start.md">ابدأ الآن</a> <a class="btn" href="#numbers">اطّلع على القياس</a></p>
 <div class="install">
@@ -115,7 +115,7 @@
 <section id="why" aria-labelledby="why-title"><div class="wrap">
 <h2 id="why-title">لماذا Fahis</h2>
 <ul class="features">
-<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><h3>من الخارج، دون شيفرة مصدرية</h3><p>يكفي التطبيق المبني: ملف APK أو إصدار iOS أو تطبيق ويب.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-box"></use></svg><h3>مع الشيفرة المصدرية أو من دونها</h3><p>يكفي التطبيق المبني للاختبار من الخارج (ملف APK أو إصدار iOS أو تطبيق ويب)، ووكيل الذكاء الاصطناعي الذي يُمنح صلاحية قراءة الشيفرة يكتب الاختبارات أسرع.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-devices"></use></svg><h3>Android وiOS والتلفاز الذكي</h3><p>أهداف Android وiOS والتلفاز الذكي؛ وتبيّن مصفوفة الدعم ما هو مُختبَر على كل منها.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-replay"></use></svg><h3>النتيجة نفسها في كل تشغيل، ودون LLM وقت التشغيل</h3><p>يعيد fahis run تشغيل اختبار YAML المحفوظ بالطريقة نفسها كل مرة، ويكتب تقارير HTML وJSON وJUnit.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="../site/icons.svg#i-arabic"></use></svg><h3>العربية وRTL أولاً</h3><p>مطابقة النص العربي، وإدخال Unicode، وفحوص RTL.</p></li>
@@ -124,7 +124,7 @@
 <section id="how" class="band" aria-labelledby="how-title"><div class="wrap">
 <h2 id="how-title">كيف يعمل Fahis</h2>
 <ol class="steps">
-<li><h3>الاتصال بالتطبيق المبني</h3><p>من الخارج: دون شيفرة مصدرية ودون نسخة بناء للاختبار؛ Android وiOS والتلفاز الذكي على المحاكيات وفي Chrome بلا واجهة.</p></li>
+<li><h3>الاتصال بالتطبيق المبني</h3><p>من الخارج، من التطبيق المبني: دون نسخة بناء للاختبار، والشيفرة المصدرية اختيارية؛ Android وiOS والتلفاز الذكي على المحاكيات وفي Chrome بلا واجهة.</p></li>
 <li><h3>وكيل ذكاء اصطناعي يستكشف عبر MCP</h3><p>يتصل بـ fahis mcp، ويقرأ شجرة واجهة مختصرة، وينفّذ الإجراءات على الشاشات، ويفحص العربية وRTL.</p></li>
 <li><h3>حفظ اختبار YAML حتمي</h3><p>يكتب fahis save ملف ‎.fahis.yaml مقروءاً، ويتحقق منه fahis validate.</p></li>
 <li><h3>إعادة التشغيل دون LLM</h3><p>يعيد fahis run تشغيله في CI بسرعة وبالنتيجة نفسها كل مرة، مع تقارير HTML وJSON وJUnit.</p></li>
