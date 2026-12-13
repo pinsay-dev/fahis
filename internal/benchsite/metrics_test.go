@@ -143,6 +143,9 @@ func median(v []float64) float64 {
 
 func TestReportMatchesRawRuns(t *testing.T) {
 	for _, rr := range measuredRounds(t) {
+		if rr.r.Kind == "authoring" {
+			continue // the authoring round has no clean/runs.tsv; authoring_test.go covers its data
+		}
 		if rr.r.Kind == "tv" {
 			continue // TestTVPassCountsMatchRuns covers the TV round's runs
 		}
@@ -265,6 +268,9 @@ func TestReportMatchesRawRuns(t *testing.T) {
 
 func TestArabicScoreMatchesTable(t *testing.T) {
 	for _, rr := range measuredRounds(t) {
+		if rr.r.Kind == "authoring" {
+			continue // the authoring round has no Arabic text-matching cases
+		}
 		if rr.r.Kind == "tv" {
 			continue // the TV round has no Arabic text-matching cases (its copy says so); TestTVRoundLoads covers its metrics
 		}

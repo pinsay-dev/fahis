@@ -178,10 +178,21 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	return out, nil
 }
 
-// tidy drops blank lines and trailing spaces and ends the file with one newline.
+var preOpen = regexp.MustCompile(`<pre[\s>]`)
+
+// tidy drops blank lines and trailing spaces and ends the file with one newline. Lines inside a <pre> element
+// (open at the line's start or still open at its end) are kept verbatim: code samples are shown unedited.
 func tidy(s string) []byte {
 	var b strings.Builder
+	inPre := false
 	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		open := inPre
+		inPre = preState(inPre, line)
+		if open || inPre {
+			b.WriteString(line)
+			b.WriteByte('\n')
+			continue
+		}
 		line = strings.TrimRight(line, " \t")
 		if line == "" {
 			continue
@@ -190,6 +201,25 @@ func tidy(s string) []byte {
 		b.WriteByte('\n')
 	}
 	return []byte(b.String())
+}
+
+// preState reports whether a <pre> element is open after line, given whether one was open before it.
+func preState(open bool, line string) bool {
+	for {
+		if open {
+			i := strings.Index(line, "</pre>")
+			if i < 0 {
+				return true
+			}
+			line, open = line[i+len("</pre>"):], false
+			continue
+		}
+		loc := preOpen.FindStringIndex(line)
+		if loc == nil {
+			return false
+		}
+		line, open = line[loc[1]:], true
+	}
 }
 
 func loadCopy(path string) (map[string]string, error) {
@@ -502,7 +532,7 @@ func methodViews(headline Round, ai *Round) []methodView {
 	if ai != nil {
 		out = append(out, methodView{
 			ID: "ai", TitleKey: "ai.method.title", BodyKey: "ai.method.body",
-			ReportURL: reportBase + ai.ID + "/" + ai.Report, RawURL: treeBase + ai.ID + "/data/ai",
+			ReportURL: reportBase + ai.ID + "/" + ai.Report + "#setup", RawURL: treeBase + ai.ID + "/data/ai",
 		})
 	}
 	return out
