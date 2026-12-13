@@ -328,6 +328,9 @@ func authoringRoot(t *testing.T) string {
 	if err := copyTree(src, filepath.Join(tmp, "docs", "benchmark", "rounds", authoringFixture)); err != nil {
 		t.Fatal(err)
 	}
+	if err := copyTree(filepath.Join(root, "CHANGELOG.en.md"), filepath.Join(tmp, "CHANGELOG.en.md")); err != nil {
+		t.Fatal(err)
+	}
 	return tmp
 }
 

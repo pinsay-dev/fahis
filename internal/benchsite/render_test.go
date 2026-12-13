@@ -216,11 +216,13 @@ func TestDataMetricsMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	metrics := map[string]*Metrics{}
+	var measured []Round
 	var headline, newestAuthoring string
 	for _, r := range rounds {
 		if r.Status != "measured" {
 			continue
 		}
+		measured = append(measured, r)
 		m, err := LoadMetrics(r)
 		if err != nil {
 			t.Fatal(err)
@@ -242,6 +244,14 @@ func TestDataMetricsMatch(t *testing.T) {
 		}
 		pageMetrics = merged
 	}
+	release, err := currentRelease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2Metrics, _, err := v2PageMetrics(measured, metrics, release)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		articles := articleRe.FindAllStringSubmatchIndex(s, -1) // once per page: the loop below asks per <data>
@@ -259,6 +269,9 @@ func TestDataMetricsMatch(t *testing.T) {
 			id := html.UnescapeString(s[loc[4]:loc[5]])
 			text := html.UnescapeString(s[loc[6]:loc[7]])
 			src := pageMetrics
+			if name != "docs/v1/index.html" && name != "docs/ar/v1/index.html" {
+				src = v2Metrics
+			}
 			if rid := roundAt(loc[0]); rid != "" {
 				src = metrics[rid]
 			}
@@ -306,6 +319,21 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 		page = bound{headline.id + "+" + newestAuthoring.id, merged}
 	}
 	root := repoRoot(t)
+	measured := make([]Round, len(rounds))
+	byID := make(map[string]*Metrics, len(rounds))
+	for i, rr := range rounds {
+		measured[i] = rr.r
+		byID[rr.r.ID] = rr.m
+	}
+	release, err := currentRelease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2m, _, err := v2PageMetrics(measured, byID, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2Bound := bound{"v2", v2m}
 	placeholder := regexp.MustCompile(`\{\{([^{}]+)\}\}`)
 	for _, file := range []string{"copy.en.json", "copy.ar.json"} {
 		c, err := loadCopy(filepath.Join(root, "docs", "benchmark", file))
@@ -319,7 +347,9 @@ func TestCopyHasNoTypedNumbers(t *testing.T) {
 		sort.Strings(keys)
 		for _, k := range keys {
 			against := []bound{headline}
-			if strings.HasPrefix(k, "limits.") || strings.HasPrefix(k, "strengths.") || strings.HasPrefix(k, "card.") || strings.HasPrefix(k, "hero.") {
+			if strings.HasPrefix(k, "v2.") {
+				against = []bound{v2Bound}
+			} else if strings.HasPrefix(k, "limits.") || strings.HasPrefix(k, "strengths.") || strings.HasPrefix(k, "card.") || strings.HasPrefix(k, "hero.") {
 				against = []bound{page}
 			} else if strings.HasPrefix(k, "ai.") && k != "ai.round" {
 				against = nil
@@ -492,7 +522,7 @@ func copyTree(src, dst string) error {
 func TestBlankCopyFallsBack(t *testing.T) {
 	root := repoRoot(t)
 	tmp := t.TempDir()
-	for _, rel := range []string{filepath.Join("docs", "benchmark"), filepath.Join("docs", "brand", "fahis-logo-gold-transparent.svg")} {
+	for _, rel := range []string{filepath.Join("docs", "benchmark"), filepath.Join("docs", "brand", "fahis-logo-gold-transparent.svg"), "CHANGELOG.en.md"} {
 		if err := copyTree(filepath.Join(root, rel), filepath.Join(tmp, rel)); err != nil {
 			t.Fatal(err)
 		}
