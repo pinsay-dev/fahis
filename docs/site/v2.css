@@ -171,3 +171,4 @@ td[data-value=unknown]{color:var(--muted)}
 .sample-name{margin:0;padding:.5rem 1rem 0;font:500 .8125rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}
 .sample-tool .sample{max-block-size:28rem;overflow:auto;direction:ltr;text-align:left}
 .sample-link{margin:0;padding:.5rem 1rem .75rem;font-size:.875rem}
+.round-jump ul{list-style:none;margin:0 0 2rem;padding:0;display:grid;gap:.5rem}.round-jump a{font-weight:500}

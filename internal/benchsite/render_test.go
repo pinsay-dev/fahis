@@ -206,6 +206,7 @@ func digitsOutsideData(t *testing.T, pages map[string][]byte, fromData []string)
 var (
 	dataMetricRe = regexp.MustCompile(`<data value="([^"]*)" data-metric="([^"]*)">([^<]*)</data>`)
 	articleRe    = regexp.MustCompile(`(?s)<article class="round" id="round-([^"]+)"[^>]*>.*?</article>`)
+	jumpItemRe   = regexp.MustCompile(`(?s)<li><a href="#round-([^"]+)">.*?</a></li>`)
 )
 
 func TestDataMetricsMatch(t *testing.T) {
@@ -255,8 +256,14 @@ func TestDataMetricsMatch(t *testing.T) {
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
 		s := string(pages[name])
 		articles := articleRe.FindAllStringSubmatchIndex(s, -1) // once per page: the loop below asks per <data>
+		jumps := jumpItemRe.FindAllStringSubmatchIndex(s, -1)
 		roundAt := func(pos int) string {
 			for _, loc := range articles {
+				if pos >= loc[0] && pos < loc[1] {
+					return s[loc[2]:loc[3]]
+				}
+			}
+			for _, loc := range jumps {
 				if pos >= loc[0] && pos < loc[1] {
 					return s[loc[2]:loc[3]]
 				}

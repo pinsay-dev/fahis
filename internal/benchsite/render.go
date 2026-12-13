@@ -641,8 +641,9 @@ type roundView struct {
 	Samples     []sampleView
 	AIVersions  []RoundTool
 	SampleTools []sampleTool
-	TitleKey    string   // copy key of the round's heading
-	LimitKeys   []string // copy keys of "what this round does not show", in order
+	TitleKey    string        // copy key of the round's heading
+	JumpLabel   template.HTML // the round's title, for the v2 jump list
+	LimitKeys   []string      // copy keys of "what this round does not show", in order
 }
 
 // sampleView is one tool's sample file of an authoring round, for the side-by-side viewer.

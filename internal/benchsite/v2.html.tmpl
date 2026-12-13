@@ -39,7 +39,7 @@
 {{end}}
 
 {{define "v2footer"}}<footer class="foot"><div class="wrap">
-<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a> · <a href="{{.V1Href}}">{{t "v2.footer.v1"}}</a></p>
+<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
 <p>{{t "footer.license"}} {{t "footer.authors"}}</p>
 </div></footer>
 </body>
@@ -179,7 +179,7 @@
 <main id="main"><div class="wrap page">
 <header class="page-head">
 <h1>{{t "res.title"}}</h1>
-<p class="section-lede">{{t "res.intro"}}</p>
+<p class="section-lede">{{t "v2.res.intro"}}</p>
 <nav class="toc" aria-label="{{tx "v2.results.toc"}}"><ul>
 <li><a href="#conditions">{{t "cond.title"}}</a></li>
 <li><a href="#verdict">{{t "v2.results.verdict"}}</a></li>
@@ -213,6 +213,9 @@
 </section>
 <section id="rounds" aria-labelledby="rounds-title">
 <h2 id="rounds-title">{{t "v2.results.rounds"}}</h2>
+<nav class="round-jump" aria-label="{{tx "v2.results.jump"}}"><ul>
+{{range $r.Rounds}}<li><a href="#round-{{.ID}}">{{.JumpLabel}}</a></li>
+{{end}}</ul></nav>
 {{range $r.Rounds}}{{.Body}}
 {{end}}</section>
 {{if $r.Planned}}<section id="next" aria-labelledby="next-title">
