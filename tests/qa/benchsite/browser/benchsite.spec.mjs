@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FONT_BASE, isAllowedFont } from './fonts.mjs';
 
 const PAGES = [
   { lang: 'en', url: './v1/' },
@@ -60,12 +61,12 @@ test.describe('JavaScript off', () => {
 });
 
 for (const p of PAGES) {
-  test(`benchsite AC5 — ${p.lang}: every request goes to the site itself`, async ({ page, baseURL }) => {
+  test(`benchsite AC5 — ${p.lang}: every request goes to the site itself, fonts only to ${FONT_BASE}`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL).origin;
     const foreign = [];
     page.on('request', (r) => {
       const u = r.url();
-      if (!u.startsWith('data:') && new URL(u).origin !== origin) foreign.push(u);
+      if (!u.startsWith('data:') && new URL(u).origin !== origin && !isAllowedFont(u)) foreign.push(u);
     });
     await page.goto(p.url);
     await page.waitForLoadState('networkidle');

@@ -718,6 +718,7 @@ func TestOnlyOwnScript(t *testing.T) {
 	srcHTTP := regexp.MustCompile(`\bsrc="https?:`)
 	cssHTTP := regexp.MustCompile(`<link[^>]*rel="stylesheet"[^>]*href="https?:`)
 	scriptSrc := regexp.MustCompile(`<script[^>]*\bsrc="([^"]*)"`)
+	preloadHTTP := regexp.MustCompile(`<link rel="preload" href="(https?:[^"]*)"`)
 	for name, page := range rendered(t) {
 		s := string(page)
 		if slices.Contains(v1Files, name) {
@@ -743,6 +744,11 @@ func TestOnlyOwnScript(t *testing.T) {
 		}
 		if cssHTTP.MatchString(s) {
 			t.Errorf("%s: a stylesheet loads an http URL", name)
+		}
+		for _, m := range preloadHTTP.FindAllStringSubmatch(s, -1) {
+			if !strings.HasPrefix(m[1], fontBase) {
+				t.Errorf("%s: preload %s: the only external origin allowed is %s", name, m[1], fontBase)
+			}
 		}
 	}
 }

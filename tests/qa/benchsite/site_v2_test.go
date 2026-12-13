@@ -670,11 +670,9 @@ func TestQASiteV2(t *testing.T) {
 		if strings.Contains(css, "@import") {
 			t.Error("docs/site/v2.css has an @import")
 		}
-		// No web font since 2026-12-13-fahis-thmanyah-fonts: no @font-face and no url( in v2.css (so no page fetches a
-		// font file); the Arabic stack is checked in AC7.
-		if strings.Contains(strings.ToLower(css), "@font-face") || regexp.MustCompile(`(?i)url\(`).MatchString(css) {
-			t.Error("docs/site/v2.css has an @font-face or a url( (the site uses system fonts only)")
-		}
+		// The only url( in v2.css are the three Thmanyah files under fontBase, each @font-face limited to Arabic letters
+		// (unicode-range) so a page with no Arabic text fetches no font (2026-12-13-fahis-thmanyah-fonts round 2).
+		checkThmanyahFont(t, root, "docs/site/v2.css")
 		for _, m := range regexp.MustCompile(`(?i)(transition|animation)(-duration)?\s*:\s*([^;}]*)`).FindAllStringSubmatch(css, -1) {
 			for _, d := range regexp.MustCompile(`(\d*\.?\d+)(ms|s)\b`).FindAllStringSubmatch(m[3], -1) {
 				v, _ := strconv.ParseFloat(d[1], 64)
@@ -954,7 +952,7 @@ func TestQASiteV2(t *testing.T) {
 		}
 	})
 
-	t.Run("site-v2 AC7 — English and Arabic pages have the same content; Arabic is rtl in the system Arabic fonts; aria-current on the current nav item", func(t *testing.T) {
+	t.Run("site-v2 AC7 — English and Arabic pages have the same content; Arabic is rtl in Thmanyah Sans (from pinsay.dev, system fallback); aria-current on the current nav item", func(t *testing.T) {
 		for _, k := range v2Kinds {
 			en, ok1 := v2Of(ps, k, "en")
 			ar, ok2 := v2Of(ps, k, "ar")
@@ -1014,8 +1012,8 @@ func TestQASiteV2(t *testing.T) {
 			}
 		}
 		css := readFile(t, root, "docs/site/v2.css")
-		// Arabic text uses the system Arabic fonts, no web font (2026-12-13-fahis-thmanyah-fonts).
-		checkNoWebFont(t, root, "docs/site/v2.css")
+		// Arabic text uses Thmanyah Sans from fontBase, the system Arabic fonts as fallback (2026-12-13-fahis-thmanyah-fonts).
+		checkThmanyahFont(t, root, "docs/site/v2.css")
 		if !strings.Contains(css, "prefers-color-scheme: dark") && !strings.Contains(css, "prefers-color-scheme:dark") {
 			t.Error("docs/site/v2.css: no dark colour scheme")
 		}
