@@ -355,7 +355,8 @@ func TestQASiteV2(t *testing.T) {
 			}
 			var logo []string
 			for _, a := range reAnchor.FindAllString(h, -1) {
-				if strings.Contains(a, "<img") && strings.Contains(a, `alt="Fahis"`) {
+				// The Arabic logo's alt is «فاحِص (Fahis)» since 2026-12-13-fahis-benchmark-growth-review F14 (T03).
+				if strings.Contains(a, "<img") && regexp.MustCompile(`alt="[^"]*\bFahis\b[^"]*"`).MatchString(a) {
 					logo = append(logo, a)
 				}
 			}
@@ -494,11 +495,15 @@ func TestQASiteV2(t *testing.T) {
 				t.Errorf("%s: #numbers has no link to the results page", p.name)
 			}
 
-			// #why: v1's four capabilities.
+			// #why: v1's four capabilities, the third replaced by v2.cap.replay since
+			// 2026-12-13-fahis-benchmark-growth-review F19 (T06).
 			why := liTexts(element(mn, "why"), `<ul\b`)
 			oldCaps := liTexts(old.src, `<ul\b[^>]*class="caps"`)
+			if len(oldCaps) == 4 {
+				oldCaps[2] = text(c["v2.cap.replay.title"]) + " " + text(c["v2.cap.replay.text"])
+			}
 			if len(why) != 4 || strings.Join(why, "|") != strings.Join(oldCaps, "|") {
-				t.Errorf("%s: #why items %q, want v1's four capabilities %q", p.name, why, oldCaps)
+				t.Errorf("%s: #why items %q, want v1's capabilities with v2.cap.replay third %q", p.name, why, oldCaps)
 			}
 
 			// #how: four numbered static steps, v1's titles.
@@ -519,7 +524,7 @@ func TestQASiteV2(t *testing.T) {
 			na := element(mn, "not-ahead")
 			items := elements(na, `<li\b`)
 			oldItems := elements(element(old.src, "limits"), `<li\b`)
-			naKeys := []string{"v2.limits.speed", "limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"}
+			naKeys := []string{"v2.limits.speed", "v2.limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"}
 			if len(items) != len(naKeys) {
 				t.Errorf("%s: #not-ahead has %d items, want %d", p.name, len(items), len(naKeys))
 			} else {
@@ -758,13 +763,13 @@ func TestQASiteV2(t *testing.T) {
 				if a, b := liTexts(element(res.src, "conditions"), `<ul\b`), liTexts(element(old.src, "conditions"), `<ul\b`); len(b) == 0 || len(a) != len(b) {
 					t.Errorf("%s: #conditions has %d items, v1 %d", res.name, len(a), len(b))
 				}
-				// Ahead / not ahead: the v2 lists of 2026-12-13-fahis-benchmark-growth-review (PLAN D3); the authoring and
+				// Ahead / not ahead: the v2 lists of 2026-12-13-fahis-benchmark-growth-review (PLAN D3, T08: v2.limits.authoring); the strengths authoring and
 				// devices items keep v1's keys and so v1's full text.
 				verdict := element(res.src, "verdict")
 				lists := elements(verdict, `<ul\b[^>]*class="points"`)
 				vKeys := [][]string{
 					{"v2.strengths.arabic", "v2.strengths.reliability", "v2.strengths.breaks", "v2.strengths.host", "strengths.authoring"},
-					{"v2.limits.speed", "limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"},
+					{"v2.limits.speed", "v2.limits.authoring", "v2.limits.resources", "v2.limits.tv", "limits.devices"},
 				}
 				if len(lists) != 2 {
 					t.Errorf("%s: #verdict has %d lists, want 2", res.name, len(lists))
@@ -979,8 +984,10 @@ func TestQASiteV2(t *testing.T) {
 			if a, b := metricKeys(metrics(en.src)), metricKeys(metrics(ar.src)); strings.Join(a, " ") != strings.Join(b, " ") {
 				t.Errorf("%s and %s: different numbers (%d vs %d data values)", en.name, ar.name, len(a), len(b))
 			}
+			// Whole tags only ("<li" no longer catches the Arabic pages' <link rel="preload">, growth-review F20).
 			for _, tag := range []string{"<li", "<table", "<tr", "<a ", "<h2", "<h3", "<details", "<data"} {
-				if a, b := strings.Count(en.src, tag), strings.Count(ar.src, tag); a != b {
+				re := regexp.MustCompile(regexp.QuoteMeta(strings.TrimSpace(tag)) + `[\s>]`)
+				if a, b := len(re.FindAllString(en.src, -1)), len(re.FindAllString(ar.src, -1)); a != b {
 					t.Errorf("%s has %d %s, %s has %d", en.name, a, tag, ar.name, b)
 				}
 			}
