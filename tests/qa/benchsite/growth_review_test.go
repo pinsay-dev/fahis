@@ -1,6 +1,6 @@
 package benchsite_test
 
-// qa's acceptance tests for 2026-12-13-fahis-benchmark-growth-review (PLAN.md § Acceptance AC1–AC14): the growth
+// qa's acceptance tests for 2026-12-13-fahis-benchmark-growth-review (PLAN.md § Acceptance AC1–AC14, plus AC15 for F17 = GROWTH-REVIEW-B5.md, tasks T07/T08): the growth
 // review's fixes to the v2 pages. Like the rest of this package they read the committed pages and data as files and
 // import nothing from internal/benchsite. What only a browser shows (the phone header, the install line's direction
 // and fit, the Arabic font preload) is in ./browser/growth-review.spec.mjs.
@@ -948,6 +948,189 @@ func TestQAGrowthReview(t *testing.T) {
 						t.Errorf("%s: preloads %s, which v2.css never uses", p.name, f)
 					}
 				}
+			}
+		}
+	})
+
+	// F17: growth's GROWTH-REVIEW-B5.md on the AI-authoring round (lead's spec change, tasks T07 and T08).
+	t.Run("growth-review AC15 — the AI test-writing round has its note and eight limits; results titles name AI test writing; phone rounds have distinct titles; AI cards link the round; the sample viewer marks Arabic text and names each tool's link", func(t *testing.T) {
+		ai := g.authoring
+		if ai != "2026-12-13-antennapod-ai-authoring" {
+			t.Fatalf("newest measured authoring round is %q, want 2026-12-13-antennapod-ai-authoring", ai)
+		}
+		// Arabic letters plus the harakat (U+064B–U+065F, U+0670, Script=Inherited) and tatweel (U+0640, Common):
+		// none of them may sit outside <span lang="ar"> in a sample (T08 Amendment 1).
+		arabicLetter := regexp.MustCompile(`[\p{Arabic}\x{064B}-\x{065F}\x{0670}\x{0640}]`)
+		// (a) Note and limits of the round, on the v2 results pages and the v1 backups (they share the round copy).
+		type pg struct{ name, lang, src string }
+		var roundPages []pg
+		for _, lang := range []string{"en", "ar"} {
+			if p, ok := v2Of(ps, "results", lang); ok {
+				roundPages = append(roundPages, pg{p.name, lang, p.src})
+			}
+		}
+		roundPages = append(roundPages, pg{v1EN, "en", readFile(t, root, v1EN)}, pg{v1AR, "ar", readFile(t, root, v1AR)})
+		for _, p := range roundPages {
+			cp := copies[p.lang]
+			art := element(p.src, "round-"+ai)
+			if art == "" {
+				t.Errorf("%s: no article#round-%s", p.name, ai)
+				continue
+			}
+			notes := elements(art, `<p\b[^>]*class="round-note"`)
+			if len(notes) != 1 || !strings.HasPrefix(text(notes[0]), srPlain(cp["round."+ai+".note"])) || srPlain(cp["round."+ai+".note"]) == "" {
+				t.Errorf("%s: the AI round has %d round-note paragraphs, want one reading round.%s.note", p.name, len(notes), ai)
+			}
+			lims := elements(art, `<section\b[^>]*class="round-limits"`)
+			if len(lims) != 1 {
+				t.Errorf("%s: the AI round has %d round-limits sections, want 1", p.name, len(lims))
+				continue
+			}
+			lis := elements(lims[0], `<li\b`)
+			if len(lis) != 8 {
+				t.Errorf("%s: the AI round lists %d limits, want 8 (B5-1/2)", p.name, len(lis))
+			}
+			for i, li := range lis {
+				k := "round." + ai + ".limit." + jsonNum(float64(i+1))
+				if want := srPlain(cp[k]); want == "" || !strings.HasPrefix(text(li), want) {
+					t.Errorf("%s: limit %d reads %q, want %s", p.name, i+1, text(li), k)
+				}
+			}
+			for _, m := range metrics(strings.Join(append(notes, lims[0]), " ")) {
+				if why := g.check(m.id, m.value); why != "" {
+					t.Errorf("%s: AI round note/limits: %s", p.name, why)
+				}
+			}
+		}
+		// (b) Results title and description name AI test writing (B5-6).
+		for lang, phrase := range map[string]string{"en": "AI test writing", "ar": "كتابة الاختبارات بالذكاء الاصطناعي"} {
+			if p, ok := v2Of(ps, "results", lang); ok {
+				if !strings.Contains(titleText(p.src), phrase) {
+					t.Errorf("%s: title %q does not name %q", p.name, titleText(p.src), phrase)
+				}
+				if d := metas(p.src)["description"]; len(d) != 1 || !strings.Contains(d[0], phrase) {
+					t.Errorf("%s: description %q does not name %q", p.name, d, phrase)
+				}
+			}
+		}
+		// (c) Phone round titles (B5-9), v2 and v1: "Phone round:" and "Phone round with Appium:"; every round title differs.
+		prefixes := map[string]map[string]string{
+			"en": {"2026-12-04-antennapod": "Phone round:", "2026-12-07-antennapod-appium": "Phone round with Appium:"},
+			"ar": {"2026-12-04-antennapod": "جولة الهاتف:", "2026-12-07-antennapod-appium": "جولة الهاتف مع Appium:"},
+		}
+		for _, p := range roundPages {
+			seen := map[string]string{}
+			for _, art := range elements(p.src, `<article\b[^>]*class="round[ "]`) {
+				id := strings.TrimPrefix(openTagAttrs(art)["id"], "round-")
+				hs := elements(art, `<h[23]\b`)
+				if len(hs) == 0 {
+					t.Errorf("%s: round %s has no heading", p.name, id)
+					continue
+				}
+				h := text(hs[0])
+				if o, dup := seen[h]; dup {
+					t.Errorf("%s: rounds %s and %s share the title %q", p.name, o, id, h)
+				}
+				seen[h] = id
+				if want, ok := prefixes[p.lang][id]; ok {
+					if !strings.HasPrefix(h, want) || (want == prefixes[p.lang]["2026-12-04-antennapod"] && strings.Contains(h, "Appium")) {
+						t.Errorf("%s: round %s title %q, want it to start %q", p.name, id, h, want)
+					}
+				}
+			}
+			for id := range prefixes[p.lang] {
+				if element(p.src, "round-"+id) == "" {
+					t.Errorf("%s: no article#round-%s", p.name, id)
+				}
+			}
+		}
+		// (d) The two AI cards link the round (B5-8 c); v2 uses v2.limits.authoring, never v1's limits.authoring.
+		for _, p := range ps {
+			cp := copies[p.lang]
+			if strings.Contains(text(p.src), text(cp["limits.authoring.title"])) && text(cp["limits.authoring.title"]) != text(cp["v2.limits.authoring.title"]) {
+				t.Errorf("%s: shows v1's limits.authoring card; v2 uses v2.limits.authoring", p.name)
+			}
+			if p.kind == "compare" {
+				continue
+			}
+			found := 0
+			for _, li := range elements(p.src, `<li\b`) {
+				hs := elements(li, `<h[34]\b`)
+				if len(hs) == 0 {
+					continue
+				}
+				h := text(hs[0])
+				if h != text(cp["strengths.authoring.title"]) && h != text(cp["v2.limits.authoring.title"]) {
+					continue
+				}
+				found++
+				as := reAnchor.FindAllString(li, -1)
+				if len(as) != 1 {
+					t.Errorf("%s: AI card %q has %d links, want 1", p.name, h, len(as))
+					continue
+				}
+				f, frag, ok := resolve(p.name, openTagAttrs(as[0])["href"])
+				if !ok || frag != "round-"+ai || f != v2Files["results"][p.lang] || element(readFile(t, root, f), frag) == "" {
+					t.Errorf("%s: AI card %q links %q, want the round article #round-%s on the results page", p.name, h, openTagAttrs(as[0])["href"], ai)
+				}
+				for _, m := range metrics(li) {
+					if why := g.check(m.id, m.value); why != "" {
+						t.Errorf("%s: AI card %q: %s", p.name, h, why)
+					}
+				}
+			}
+			want := 1 // home: the not-ahead card
+			if p.kind == "results" {
+				want = 2
+			}
+			if found != want {
+				t.Errorf("%s: %d AI cards (strengths.authoring, v2.limits.authoring), want %d", p.name, found, want)
+			}
+		}
+		// (e) Sample viewer (B5-3): code is lang=en, every Arabic letter sits in <span lang="ar">, each "all tests" link
+		// names its tool.
+		for _, lang := range []string{"en", "ar"} {
+			p, ok := v2Of(ps, "results", lang)
+			if !ok {
+				continue
+			}
+			art := element(p.src, "round-"+ai)
+			arabicSeen := 0
+			for _, pre := range srByClass(art, "pre", "sample") {
+				for _, c := range elements(pre, `<code\b`) {
+					if openTagAttrs(c)["lang"] != "en" {
+						t.Errorf("%s: a sample <code> is not lang=\"en\"", p.name)
+					}
+					inner := c[strings.Index(c, ">")+1 : strings.LastIndex(c, "</code>")]
+					for _, sp := range regexp.MustCompile(`<span lang="ar">[^<]*</span>`).FindAllString(inner, -1) {
+						arabicSeen += len(arabicLetter.FindAllString(sp, -1))
+					}
+					rest := regexp.MustCompile(`<span lang="ar">[^<]*</span>`).ReplaceAllString(inner, "")
+					if l := arabicLetter.FindString(html.UnescapeString(rest)); l != "" {
+						t.Errorf("%s: a sample holds Arabic text outside <span lang=\"ar\"> (%q)", p.name, l)
+					}
+				}
+			}
+			if arabicSeen == 0 {
+				t.Errorf("%s: no Arabic text marked lang=ar in the samples (the S03 samples type Arabic)", p.name)
+			}
+			links := map[string]bool{}
+			dets := elements(art, `<details\b[^>]*class="sample-tool"`)
+			for _, d := range dets {
+				ls := srByClass(d, "p", "sample-link")
+				if len(ls) != 1 {
+					t.Errorf("%s: sample %s has %d sample-link paragraphs, want 1", p.name, openTagAttrs(d)["data-tool"], len(ls))
+					continue
+				}
+				lt := text(ls[0])
+				name := text(strings.Join(elements(d, `<summary\b`), ""))
+				if !strings.HasPrefix(lt, text(copies[lang]["ai.sample.full_of"])) || !strings.HasSuffix(lt, name) {
+					t.Errorf("%s: sample link %q, want ai.sample.full_of + the tool %q", p.name, lt, name)
+				}
+				links[lt] = true
+			}
+			if len(dets) != 5 || len(links) != 5 {
+				t.Errorf("%s: %d samples with %d distinct link texts, want 5 and 5", p.name, len(dets), len(links))
 			}
 		}
 	})

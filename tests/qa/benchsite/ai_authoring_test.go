@@ -1167,6 +1167,9 @@ func TestQAAIAuthoring(t *testing.T) {
 						continue
 					}
 					inner := code[0][strings.Index(code[0], ">")+1 : strings.LastIndex(code[0], "</code>")]
+					// Since 2026-12-13-fahis-benchmark-growth-review T08 each Arabic run is wrapped in <span lang="ar">
+					// (WCAG 3.1.2); the text without those tags must still be the unedited file.
+					inner = strings.ReplaceAll(strings.ReplaceAll(inner, `<span lang="ar">`, ""), "</span>", "")
 					if got, want := strings.TrimRight(html.UnescapeString(inner), "\n"), strings.TrimRight(r.read(t, "data/ai/sample/"+tool+"/"+fs[j]), "\n"); got != want {
 						t.Errorf("%s: sample %s %s differs from the committed file (SPEC AC24: unedited)", p.name, tool, fs[j])
 					}
