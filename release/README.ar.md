@@ -41,6 +41,13 @@ sh scripts/install_test.sh
 
 ### 2. إنشاء الوسم وبناء مسودة الإصدار
 
+ينقل التزام الإصدار عنوان `Unreleased` في `CHANGELOG.en.md` و`CHANGELOG.ar.md` إلى `X.Y.Z (date)`. تقرأ صفحات النتائج الإصدار الحالي من `CHANGELOG.en.md`، لذا أعد توليد الموقع في الالتزام نفسه وشغّل البوابة قبل إنشاء الوسم، وإلا فشل `go test ./...` في `before.hooks` الخاصة بـ GoReleaser (`TestSiteUpToDate`):
+
+```sh
+go run ./internal/benchsite/gen
+sh scripts/check.sh
+```
+
 أنشئ وسماً موثّقاً `vX.Y.Z` على الالتزام المعتمد في فرع `main`، ثم شغّل GoReleaser لبناء الأرشيفات وقيم التحقق وملفات SBOM ومسودة إصدار GitHub (`release.draft: true`):
 
 ```sh
