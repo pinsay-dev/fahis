@@ -230,9 +230,11 @@ func TestTestingBotPoolRetiresFailingSession(t *testing.T) {
 		failed = true
 		return 500, `{"value":{"error":"unknown error","message":"boom"}}`
 	}
-	if _, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml")); err != nil {
+	b, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = b.Session.Close(context.Background()) })
 	if n := count(srv)("POST", "/wd/hub/session"); n != 2 {
 		t.Fatalf("creates: %d", n)
 	}
@@ -315,6 +317,7 @@ func TestTestingBotRedactsSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = got.Session.Close(context.Background()) })
 	p := got.Session.RedactPolicy()
 	if s := redact.Text("k "+srv.Key+" s "+srv.Secret, p); strings.Contains(s, srv.Key) || strings.Contains(s, srv.Secret) {
 		t.Fatalf("policy keeps credentials: %q", s)
@@ -365,6 +368,7 @@ func TestTestingBotDroppedSessionStillGetsItsVerdict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = b.Session.Close(context.Background()) })
 	if b.Cloud.SessionID != "tbtest-session-2" || count(srv)("POST", "/wd/hub/session") != 2 {
 		t.Fatalf("no new session: %+v", b.Cloud)
 	}
@@ -535,6 +539,7 @@ func TestTestingBotIOSNoSecretInErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = got.Session.Close(context.Background()) })
 	_, err = got.Session.Observe(context.Background())
 	basic := base64.StdEncoding.EncodeToString([]byte(srv.Key + ":" + srv.Secret))
 	if err == nil || strings.Contains(err.Error(), srv.Secret) || strings.Contains(err.Error(), basic) {
@@ -592,9 +597,11 @@ func TestTestingBotPoolRetiresByTheOpenersClock(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock = clock.Add(3 * time.Minute)
-	if _, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml")); err != nil {
+	b, err := x.Open(ctx, tbOpts(t, c, "sess_r1_2", "b.fahis.yaml"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = b.Session.Close(context.Background()) })
 	if n := count(srv)("DELETE", "/wd/hub/session/tbtest-session-1"); n != 1 {
 		t.Errorf("retired session deletes = %d", n)
 	}
@@ -610,6 +617,7 @@ func TestTestingBotAndroidOSVersionFallsBackToCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = got.Session.Close(context.Background()) })
 	want := "Android " + srv.Devices[0].Version
 	if got.Cloud == nil || got.Cloud.OSVersion != want || srv.Devices[0].Version == "" {
 		t.Fatalf("cloud %+v, want OSVersion %q", got.Cloud, want)
