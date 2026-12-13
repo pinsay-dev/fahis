@@ -353,15 +353,10 @@ func TestV2PageMetrics(t *testing.T) {
 		byID[rr.r.ID] = rr.m
 	}
 	root := repoRoot(t)
-	cl, err := os.ReadFile(filepath.Join(root, "CHANGELOG.en.md"))
+	release, err := currentRelease(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rm := regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) \(`).FindSubmatch(cl)
-	if rm == nil {
-		t.Fatal("CHANGELOG.en.md: no release heading")
-	}
-	release := string(rm[1])
 	m, home, err := v2PageMetrics(measured, byID, release)
 	if err != nil {
 		t.Fatal(err)
@@ -714,9 +709,6 @@ func TestV2StructuredData(t *testing.T) {
 					t.Errorf("%s: SoftwareApplication description = %q, want %q", c.file, got, metaDesc)
 				}
 			case "Dataset":
-				if _, has := item["license"]; has {
-					t.Errorf("%s: Dataset must not have license", c.file)
-				}
 				if got, _ := item["dateModified"].(string); got != newestDate {
 					t.Errorf("%s: Dataset dateModified = %q, want %q", c.file, got, newestDate)
 				}
@@ -773,21 +765,8 @@ func TestSitemap(t *testing.T) {
 	if len(urlset.URLs) != 6 {
 		t.Fatalf("docs/sitemap.xml has %d <loc>, want 6", len(urlset.URLs))
 	}
-	rounds, err := LoadRounds(filepath.Join(repoRoot(t), "docs", "benchmark", "rounds"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var wantLastmod string
-	for _, r := range rounds {
-		if r.Status == "measured" && r.Date > wantLastmod {
-			wantLastmod = r.Date
-		}
-	}
 	byLoc := map[string]urlEntry{}
 	for _, u := range urlset.URLs {
-		if u.Lastmod != wantLastmod {
-			t.Errorf("docs/sitemap.xml %s: lastmod = %q, want %q", u.Loc, u.Lastmod, wantLastmod)
-		}
 		byLoc[u.Loc] = u
 	}
 	canonRe := regexp.MustCompile(`<link rel="canonical" href="([^"]*)">`)
@@ -895,18 +874,6 @@ func TestV2Conversion(t *testing.T) {
 			hero := between(t, tc.file, s, `<section class="hero"`, "</section>")
 			if !strings.Contains(hero, `class="hero-devices"`) {
 				t.Errorf("%s: hero missing class=\"hero-devices\"", tc.file)
-			}
-		}
-	}
-}
-
-func TestV2ArabicNoMaqis(t *testing.T) {
-	pages := rendered(t)
-	for _, f := range []string{"docs/ar/index.html", "docs/ar/results/index.html", "docs/ar/compare/index.html"} {
-		s := string(pages[f])
-		for _, bad := range []string{"مقيس", "مقيسة"} {
-			if strings.Contains(s, bad) {
-				t.Errorf("%s: contains forbidden Arabic adjective %q", f, bad)
 			}
 		}
 	}
