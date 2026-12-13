@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review settings for Fahis (Go CLI + static benchmark site).
+# Schema: https://coderabbit.ai/integrations/schema.v2.json · docs: https://docs.coderabbit.ai/reference/configuration
+# CodeRabbit is an extra reviewer: it comments only. It never approves, merges or pushes commits.
+language: en-US
+reviews:
+  profile: chill
+  # No approvals of its own (maintainers merge after triage).
+  auto_approvals:
+    enabled: false
+  high_level_summary: true
+  review_status: true
+  commit_status: true
+  fail_commit_status: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  poem: false
+  in_progress_fortune: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+  auto_apply_labels: false
+  # Review every PR to the default branch (main) automatically, and re-review each push.
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    base_branches: []
+  # CodeRabbit never writes to a branch: fixes come from the maintainers.
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  pre_merge_checks:
+    docstrings:
+      mode: "off"
+  path_filters:
+    - "!docs/**/index.html"
+    - "!docs/benchmark/**"
+    - "!docs/media/**"
+    - "!docs/site/fonts/**"
+    - "!**/*.png"
+    - "!**/*.gif"
+    - "!**/*.woff2"
+    - "!**/*.woff"
+    - "!**/*.otf"
+    - "!**/*.ttf"
+    - "!dist/**"
+    - "!go.sum"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Never suggest tools, libraries or services made by Israeli companies.
+        Comment only on real problems (bugs, security, portability, unclear behaviour); skip style nits a formatter or linter already covers.
+    - path: "**/*.go"
+      instructions: |
+        Go CLI (go.mod: go 1.27) that runs on macOS, Linux and Windows.
+        - Errors: never ignore a returned error; wrap with %w and context; errors a user or an agent sees carry an internal/errcode Code (SPEC §10.5) and the matching CLI exit code (SPEC §7.3).
+        - context.Context: pass it through every blocking call (exec, network, device I/O); respect cancellation and timeouts; never store it in a struct.
+        - Cross-OS: use filepath (not path) for file paths, no hard-coded "/" or "\\", no shell-only commands, handle CRLF, executable names with .exe on Windows, file locks and permissions that differ on Windows.
+        - Goroutines must have an exit path; check data races (the CI runs go test -race).
+        - No new dependency without a reason; licences must be permissive.
+    - path: "**/*_test.go"
+      instructions: |
+        Tests must be deterministic and run on all three OSes; no real devices, network or sleeps for timing.
+    - path: "{schemas/**,internal/**/schema*.go}"
+      instructions: |
+        JSON Schemas (draft 2020-12) are versioned (v1). A change must stay backward compatible with existing v1 files, or bump the version; keep the schema and the Go types and SPEC.md in step.
+    - path: "**/*.{yaml,yml}"
+      instructions: |
+        Fahis test files (*.fahis.yaml) and config must validate against schemas/test.v1.schema.json and schemas/config.v1.schema.json.
+        Files under testdata/ are fixtures, some invalid on purpose (golden failures, literal secrets): do not "fix" them.
+    - path: "**/*.{md,html,json,tmpl}"
+      instructions: |
+        Arabic copy is Modern Standard Arabic (فصحى), not dialect, with English technical terms kept in English (CLI, Android, YAML, MCP). Arabic and English pages say the same thing.
+        The site loads nothing from outside the repo (no CDNs, no web fonts, no trackers).
+    - path: "internal/benchsite/**"
+      instructions: |
+        Generates the static site under docs/. Generated pages (docs/**/index.html) are committed output: review the generator and templates, not the pages.
+  tools:
+    languagetool:
+      enabled: false
+chat:
+  auto_reply: true
