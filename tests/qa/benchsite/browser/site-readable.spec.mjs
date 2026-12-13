@@ -538,6 +538,13 @@ async function checkReadout(bar, chart, lang) {
   expect(order.bad, `readout text beside the tool name (${order.name}) on its ${order.rtl ? 'right' : 'left'}: "${got}"`).toEqual([]);
 }
 
+// A round's own results tabs and its shown panel: not the sample viewer's tabs inside the AI-authoring panel
+// (2026-12-08-fahis-site-readable Part B, T16), which are tabs and tab panels too.
+const resultTabs = (art) => art.locator(':scope > div[role="tablist"] > button[role="tab"]');
+const resultPanel = (art) => art.locator(':scope > section[role="tabpanel"]:visible');
+// A runtime round has a time panel; the AI-authoring round has only its authoring panel.
+const RUNTIME_ROUND = 'article.round:has(button[role="tab"][aria-controls$="-time"])';
+
 async function visibleCharts(art) {
   return art.locator('[role="tabpanel"]:visible .chart:visible').all();
 }
@@ -549,7 +556,7 @@ for (const p of PAGES) {
     await page.goto(p.url);
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue; // planned rounds have no charts
-      const tabs = art.locator('button[role="tab"]');
+      const tabs = resultTabs(art);
       for (let ti = 0; ti < (await tabs.count()); ti++) {
         await tabs.nth(ti).click();
         for (const loc of ['en', 'ar']) {
@@ -588,10 +595,10 @@ for (const p of PAGES) {
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue;
       const isTV = (await art.locator('button[role="tab"][aria-controls$="-focus"]').count()) > 0;
-      const tabs = art.locator('button[role="tab"]');
+      const tabs = resultTabs(art);
       for (let ti = 0; ti < (await tabs.count()); ti++) {
         await tabs.nth(ti).click();
-        const panel = art.locator('[role="tabpanel"]:visible');
+        const panel = resultPanel(art);
         const pid = await panel.getAttribute('data-panel');
         for (const sw of await panel.locator('.metric-switch:visible').all()) {
           const block = sw.locator('xpath=..');
@@ -627,10 +634,12 @@ for (const p of PAGES) {
           await btns.first().click();
         }
       }
-      // The chosen series carries over when the run language changes.
+      // The chosen series carries over when the run language changes (runtime rounds: the AI-authoring round has no
+      // time panel and no run languages).
       const timeTab = art.locator('button[role="tab"][aria-controls$="-time"]');
+      if (!(await timeTab.count())) continue;
       await timeTab.click();
-      const panel = art.locator('[role="tabpanel"]:visible');
+      const panel = resultPanel(art);
       await art.locator('button[data-runs="en"]').click();
       await panel.locator('div[data-runs="en"] .metric-switch button[data-series="tool_med"]').click();
       await art.locator('button[data-runs="ar"]').click();
@@ -646,7 +655,7 @@ for (const p of PAGES) {
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue;
       const picks = art.locator('.tool-pick button[data-pick]');
-      const tabs = art.locator('button[role="tab"]');
+      const tabs = resultTabs(art);
       for (let k = 0; k < (await picks.count()); k++) {
         const tool = await picks.nth(k).getAttribute('data-pick');
         await picks.nth(k).click();
@@ -654,7 +663,7 @@ for (const p of PAGES) {
         for (let j = 0; j < (await picks.count()); j++) await expect(picks.nth(j)).toHaveAttribute('aria-pressed', String(j === k));
         for (let ti = 0; ti < (await tabs.count()); ti++) {
           await tabs.nth(ti).click();
-          const panel = art.locator('[role="tabpanel"]:visible');
+          const panel = resultPanel(art);
           const mine = (t) => t === tool || (t || '').startsWith(tool + '-');
           for (const bar of await panel.locator('.chart:visible button.bar').all()) {
             const t = await bar.getAttribute('data-tool');
@@ -694,13 +703,13 @@ for (const p of PAGES) {
     }
     await page.locator('article.round .tool-pick button[data-pick="maestro"]').first().click();
     await page.waitForTimeout(300); // the picker's .15 s colour transition, so the evidence shows the pressed state
-    await shotOf(page, page.locator('article.round').first(), `${p.lang}-picked-maestro`);
+    await shotOf(page, page.locator(RUNTIME_ROUND).first(), `${p.lang}-picked-maestro`);
   });
 
   test(`site-readable AC16 — ${p.lang}: one Tab stop per chart, arrows move between bars in the reading direction, Home/End`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(p.url);
-    const art = page.locator('article.round').first();
+    const art = page.locator(RUNTIME_ROUND).first();
     await art.locator('button[role="tab"][aria-controls$="-time"]').click();
     const chart = art.locator('[role="tabpanel"]:visible .chart:visible').first();
     await expect(chart).toHaveAttribute('role', 'group');
@@ -752,7 +761,7 @@ for (const p of PAGES) {
       for (const el of await page.locator(sel).all()) await expect(el, sel).toBeHidden();
     }
     let multi = 0;
-    for (const blk of await page.locator('article.round [role="tabpanel"] > div').all()) {
+    for (const blk of await page.locator('article.round > section[role="tabpanel"] > div').all()) {
       const charts = blk.locator(':scope > .chart');
       const n = await charts.count();
       let prevBottom = -Infinity;
@@ -782,13 +791,13 @@ for (const p of PAGES) {
     let blocks = 0;
     for (const art of await page.locator('article.round').all()) {
       if (!(await art.locator('.tool-pick').count())) continue;
-      const tabs = art.locator('button[role="tab"]');
+      const tabs = resultTabs(art);
       for (let ti = 0; ti < (await tabs.count()); ti++) {
         await tabs.nth(ti).click();
         for (const loc of ['en', 'ar']) {
           const rb = art.locator(`button[data-runs="${loc}"]`);
           if (await rb.isVisible()) await rb.click();
-          for (const blk of await art.locator('[role="tabpanel"]:visible > div:visible').all()) {
+          for (const blk of await art.locator(':scope > section[role="tabpanel"]:visible > div:visible').all()) {
             const charts = blk.locator(':scope > .chart');
             const n = await charts.count();
             if (!n) continue;
@@ -808,7 +817,7 @@ for (const p of PAGES) {
       const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
       const page = await ctx.newPage();
       await page.goto(p.url);
-      const art = page.locator('article.round').first();
+      const art = page.locator(RUNTIME_ROUND).first();
       await art.locator('button[role="tab"][aria-controls$="-time"]').click();
       const chart = art.locator('[role="tabpanel"]:visible .chart:visible').first();
       const bar = chart.locator('button.bar').first();
@@ -825,7 +834,7 @@ for (const p of PAGES) {
       expect(await ro.evaluate((el) => getComputedStyle(el).direction)).toBe(p.lang === 'ar' ? 'rtl' : 'ltr');
       const r = await new AxeBuilder({ page }).include('#results').withTags(WCAG).analyze();
       expect(r.violations.map((x) => `${x.id} (${x.impact}): ${x.nodes.length} × ${x.nodes[0]?.target}`)).toEqual([]);
-      await shotOf(page, art.locator('[role="tabpanel"]:visible'), `${p.lang}-${scheme}-1280-readout`);
+      await shotOf(page, resultPanel(art), `${p.lang}-${scheme}-1280-readout`);
       await ctx.close();
     });
   }
@@ -844,12 +853,12 @@ test('site-readable AC16 — ar 360 px: the readout and charts fit a phone in RT
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
   const page = await ctx.newPage();
   await page.goto('./ar/v1/');
-  const art = page.locator('article.round').first();
+  const art = page.locator(RUNTIME_ROUND).first();
   const bar = art.locator('[role="tabpanel"]:visible .chart:visible button.bar').first();
   await bar.focus();
   await expect(readoutOf(bar)).toBeVisible();
   expect(await noPageScroll(page)).toBe(true);
-  await shotOf(page, art.locator('[role="tabpanel"]:visible'), 'ar-360-readout');
+  await shotOf(page, resultPanel(art), 'ar-360-readout');
   await ctx.close();
 });
 
