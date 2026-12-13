@@ -889,7 +889,7 @@ func TestQAGrowthReview(t *testing.T) {
 		}
 	})
 
-	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s; Arabic pages preload the two Thmanyah fonts, English none", func(t *testing.T) {
+	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s; no page preloads a font (system Arabic fonts since 2026-12-13-fahis-thmanyah-fonts)", func(t *testing.T) {
 		for _, p := range ps {
 			if p.kind == "compare" {
 				h1 := elements(p.src, `<h1\b`)
@@ -911,38 +911,12 @@ func TestQAGrowthReview(t *testing.T) {
 					t.Errorf("%s: H2s %q, want %q", p.name, h2, want)
 				}
 			}
-			var fonts []string
+			// F20 asked Arabic pages to preload Thmanyah; since 2026-12-13-fahis-thmanyah-fonts the site has no web
+			// font, so no page (English or Arabic) has a font preload.
 			for _, l := range reLinkTag.FindAllString(p.src, -1) {
 				a := openTagAttrs(l)
-				if strings.ToLower(a["rel"]) != "preload" {
-					continue
-				}
-				_, cross := a["crossorigin"]
-				if !cross {
-					cross = regexp.MustCompile(`\scrossorigin[\s>]`).MatchString(l)
-				}
-				if a["as"] != "font" || a["type"] != "font/woff2" || !cross {
-					t.Errorf("%s: preload %s is not as=font type=font/woff2 crossorigin", p.name, l)
-				}
-				f, _, _ := resolve(p.name, a["href"])
-				if !strings.HasPrefix(strings.ToLower(filepath.Base(f)), "thmanyah") || !fileExists(root, f) {
-					t.Errorf("%s: preload %q is not a Thmanyah font file of the site (%s)", p.name, a["href"], f)
-				}
-				fonts = append(fonts, filepath.Base(f))
-			}
-			want := 0
-			if p.lang == "ar" {
-				want = 2
-			}
-			if len(fonts) != want || (want == 2 && fonts[0] == fonts[1]) {
-				t.Errorf("%s: preloads fonts %v, want %d distinct", p.name, fonts, want)
-			}
-			if p.lang == "ar" {
-				css := readFile(t, root, "docs/site/v2.css")
-				for _, f := range fonts {
-					if !strings.Contains(css, f) {
-						t.Errorf("%s: preloads %s, which v2.css never uses", p.name, f)
-					}
+				if strings.ToLower(a["rel"]) == "preload" && (a["as"] == "font" || reFontFile.MatchString(a["href"])) {
+					t.Errorf("%s: font preload %s (the site uses system fonts only)", p.name, l)
 				}
 			}
 		}

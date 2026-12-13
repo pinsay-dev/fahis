@@ -76,28 +76,17 @@ for (const lang of ['en', 'ar']) {
   });
 }
 
-// AC14 (F20): Arabic pages ask for the two Thmanyah files early (preload) and use them; English pages load no font.
+// AC14 (F20): no font preload and no font file on any page. F20 asked Arabic pages to preload Thmanyah; since
+// 2026-12-13-fahis-thmanyah-fonts the site has no web font (the licence forbids hosting the files): system Arabic fonts.
 for (const p of PAGES) {
-  test(`growth-review AC14 — ${p.lang} ${p.kind}: ${p.lang === 'ar' ? 'both preloaded Thmanyah fonts load and are used' : 'no font preload; a font file only for Arabic text'}`, async ({ page }) => {
+  test(`growth-review AC14 — ${p.lang} ${p.kind}: no font preload, no font file requested`, async ({ page }) => {
     const fonts = [];
-    page.on('request', (r) => { if (/\.(woff2?|ttf|otf)(\?|$)/.test(r.url())) fonts.push(r.url()); });
+    page.on('request', (r) => { if (/\.(woff2?|ttf|otf|eot)(\?|$)/.test(r.url())) fonts.push(r.url()); });
     await page.goto(p.url, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.href));
-    if (p.lang === 'en') {
-      expect(preloads, 'font preloads on an English page').toEqual([]);
-      // F20 is about preloads. An English page fetches no font unless it shows Arabic text (<span lang="ar">, the
-      // AI sample viewer on results, AC15e); then only the site's Arabic-range Thmanyah files, never preloaded.
-      if (await page.locator('[lang="ar"]').count() === 0) expect(fonts, 'font files on an English page').toEqual([]);
-      else for (const u of fonts) expect(u, 'font file on an English page with Arabic text').toMatch(/\/site\/fonts\/thmanyahsans-[A-Za-z]+\.woff2$/);
-      return;
-    }
-    expect(preloads.length).toBe(2);
-    for (const u of preloads) expect(fonts, `${u} requested`).toContain(u);
-    // Each preloaded file is requested once (a mismatched crossorigin makes the browser fetch it twice).
-    for (const u of preloads) expect(fonts.filter((f) => f === u).length, `${u} fetched once`).toBe(1);
-    const used = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
-    expect(used.some((f) => /thmanyah/i.test(f)), `loaded font faces ${used}`).toBe(true);
+    expect(preloads, 'font preloads').toEqual([]);
+    expect(fonts, 'font files requested').toEqual([]);
   });
 }
 
