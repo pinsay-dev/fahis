@@ -172,3 +172,8 @@ td[data-value=unknown]{color:var(--muted)}
 .sample-tool .sample{max-block-size:28rem;overflow:auto;direction:ltr;text-align:left}
 .sample-link{margin:0;padding:.5rem 1rem .75rem;font-size:.875rem}
 .round-jump ul{list-style:none;margin:0 0 2rem;padding:0;display:grid;gap:.5rem}.round-jump a{font-weight:500}
+.install{margin-block-start:1.25rem;max-inline-size:34rem}
+.cta .install{margin-inline:auto}
+.install pre{margin:0;padding:.75rem 1rem;border:1px solid var(--line);border-radius:.5rem;background:var(--surface);overflow-x:auto;font-size:.9375rem;user-select:all}
+.install-note{margin-block-start:.5rem;color:var(--muted);font-size:.875rem}
+.hero-devices{margin-block-start:.75rem;color:var(--muted);font-size:.9375rem}

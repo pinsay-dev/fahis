@@ -45,21 +45,33 @@
 </picture></a>
 <nav aria-label="{{tx "v2.nav.label"}}"><ul>
 <li><a href="{{.ResultsHref}}"{{if eq .Page "results"}} aria-current="page"{{end}}>{{t "v2.nav.benchmark"}}</a></li>
+<li><a href="{{.RepoURL}}">GitHub</a></li>
 <li><a href="{{.CompareHref}}"{{if eq .Page "compare"}} aria-current="page"{{end}}>{{t "v2.nav.compare"}}</a></li>
 <li><a href="{{.DocsURL}}">{{t "v2.nav.docs"}}</a></li>
-<li><a href="{{.RepoURL}}">GitHub</a></li>
 </ul></nav>
 <a class="lang-switch" href="{{.Other}}" hreflang="{{.OtherLang}}" lang="{{.OtherLang}}">{{t "lang.switch"}}</a>
 </div></header>
 {{end}}
 
 {{define "v2footer"}}<footer class="foot"><div class="wrap">
-<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
+<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.CompareHref}}">{{t "v2.nav.compare"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
 <p>{{t "footer.license"}} {{t "footer.authors"}}</p>
 </div></footer>
 </body>
 </html>
 {{end}}
+
+{{define "install"}}<div class="install">
+<pre dir="ltr" tabindex="0"><code>npm i -g @pinsay/fahis &amp;&amp; fahis doctor</code></pre>
+<p class="install-note">{{t "v2.install.note"}}</p>
+</div>{{end}}
+
+{{define "cta"}}<section class="cta" aria-labelledby="cta-title"><div class="wrap">
+<h2 id="cta-title">{{t "v2.cta.title"}}</h2>
+<p>{{t "v2.cta.text"}}</p>
+{{template "install" .}}
+<p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
+</div></section>{{end}}
 
 {{define "home"}}{{template "v2head" .}}{{template "v2header" .}}{{$h := .Home}}
 <main id="main">
@@ -67,7 +79,9 @@
 <div class="hero-text">
 <h1>{{t "v2.hero.title"}}</h1>
 <p class="lede">{{t "v2.hero.text"}}</p>
+<p class="hero-devices">{{t "v2.hero.devices"}}</p>
 <p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="#numbers">{{t "v2.hero.numbers"}}</a></p>
+{{template "install" .}}
 </div>
 <figure class="sample-card">
 <figcaption><span dir="ltr">search.fahis.yaml</span></figcaption>
@@ -132,11 +146,7 @@
 <p class="more"><a href="{{.CompareHref}}">{{t "v2.compare.more"}}</a></p>
 </div></section>
 
-<section class="cta" aria-labelledby="cta-title"><div class="wrap">
-<h2 id="cta-title">{{t "v2.cta.title"}}</h2>
-<p>{{t "v2.cta.text"}}</p>
-<p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
-</div></section>
+{{template "cta" .}}
 </main>
 {{template "v2footer" .}}{{end}}
 
@@ -248,7 +258,8 @@
 <p class="links"><a href="{{.ReportURL}}">{{t "method.report"}}</a> <a href="{{.RawURL}}">{{t "method.raw"}}</a></p>
 </section>
 {{end}}</section>
-</div></main>
+</div>
+{{template "cta" .}}</main>
 {{template "v2footer" .}}{{end}}
 
 {{define "compare"}}{{template "v2head" .}}{{template "v2header" .}}
@@ -275,5 +286,6 @@
 <h2 id="reading-title">{{t "v2.compare.reading"}}</h2>
 <p class="cov-legend">{{t "cov.legend.arabic_rtl"}}</p>
 </section>
-</div></main>
+</div>
+{{template "cta" .}}</main>
 {{template "v2footer" .}}{{end}}
