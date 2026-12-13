@@ -1,0 +1,11 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/action_search"
+- inputText: "الحلقة ٢"
+- pressKey: Enter
+# the typed query also shows in the search field, so match the result row by its id
+- assertVisible:
+    id: "de.danoeh.antennapod.debug:id/txtvTitle"
+    text: "الحلقة ٢"

@@ -1,0 +1,8 @@
+appId: de.danoeh.antennapod.debug
+---
+- launchApp
+- tapOn:
+    id: "de.danoeh.antennapod.debug:id/bottom_navigation_queue"
+- assertVisible:
+    id: "de.danoeh.antennapod.debug:id/emptyViewTitle"
+    text: "No queued episodes|لا يوجد حلقات في الطابور"
