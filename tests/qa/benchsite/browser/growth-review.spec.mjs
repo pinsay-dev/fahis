@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PRELOADS, LIVE, isFontRequest, isAllowedFont } from './fonts.mjs';
 
 const EVIDENCE = process.env.QA_EVIDENCE;
 const json = (rel) => JSON.parse(fs.readFileSync(new URL(`../../../../docs/benchmark/${rel}`, import.meta.url), 'utf8'));
@@ -76,17 +77,30 @@ for (const lang of ['en', 'ar']) {
   });
 }
 
-// AC14 (F20): no font preload and no font file on any page. F20 asked Arabic pages to preload Thmanyah; since
-// 2026-12-13-fahis-thmanyah-fonts the site has no web font (the licence forbids hosting the files): system Arabic fonts.
+// AC14 (F20): Arabic pages preload Thmanyah Regular and Bold, which since 2026-12-13-fahis-thmanyah-fonts round 2 come
+// from pinsay.dev (never from the repo); English pages preload nothing. Every font file comes from that origin.
 for (const p of PAGES) {
-  test(`growth-review AC14 — ${p.lang} ${p.kind}: no font preload, no font file requested`, async ({ page }) => {
+  test(`growth-review AC14 — ${p.lang} ${p.kind}: ${p.lang === 'ar' ? 'preloads the two Thmanyah fonts from pinsay.dev' : 'no font preload'}; font files only from pinsay.dev`, async ({ page }) => {
     const fonts = [];
-    page.on('request', (r) => { if (/\.(woff2?|ttf|otf|eot)(\?|$)/.test(r.url())) fonts.push(r.url()); });
+    page.on('request', (r) => { if (isFontRequest(r.url())) fonts.push(r.url()); });
     await page.goto(p.url, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((ls) => ls.map((l) => l.href));
-    expect(preloads, 'font preloads').toEqual([]);
-    expect(fonts, 'font files requested').toEqual([]);
+    const preloads = await page.locator('link[rel="preload"]').evaluateAll((ls) => ls.map((l) => ({ href: l.href, as: l.as, type: l.type, cors: l.crossOrigin })));
+    for (const u of fonts) expect(isAllowedFont(u), `font file ${u}`).toBe(true);
+    if (p.lang === 'en') {
+      expect(preloads, 'preloads on an English page').toEqual([]);
+      return;
+    }
+    expect(preloads.map((l) => l.href)).toEqual(PRELOADS);
+    for (const l of preloads) expect(l, 'preload as=font type=font/woff2 crossorigin').toMatchObject({ as: 'font', type: 'font/woff2', cors: 'anonymous' });
+    for (const u of PRELOADS) expect(fonts, `${u} requested`).toContain(u);
+    if (LIVE) {
+      // Each preloaded file is fetched once (a mismatched crossorigin makes the browser fetch it twice) and used.
+      // Only live: locally the CORS failure may make the browser retry.
+      for (const u of PRELOADS) expect(fonts.filter((f) => f === u).length, `${u} fetched once`).toBe(1);
+      const used = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
+      expect(used.some((f) => /thmanyah/i.test(f)), `loaded font faces ${used}`).toBe(true);
+    }
   });
 }
 
