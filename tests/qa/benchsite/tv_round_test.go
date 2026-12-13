@@ -538,7 +538,22 @@ func TestQATVRound(t *testing.T) {
 			if art := element(src, "round-"+tvRound); art != "" {
 				src = strings.Replace(src, art, "", 1)
 			}
+			// Since 2026-12-13-fahis-benchmark-growth-review the v2 pages also name the TV round on purpose: the results
+			// jump list (F10) and a TV item in the not-ahead lists that quotes it as rounds.<TV>.* and links its article
+			// (F1, growth-review AC2). Those are taken out here; everything else still may not show a TV number.
+			for _, nav := range elements(src, `<nav\b[^>]*class="round-jump"`) {
+				src = strings.Replace(src, nav, "", 1)
+			}
+			for _, li := range elements(src, `<li\b`) {
+				if strings.Contains(li, `#round-`+tvRound+`"`) && strings.Count(li, "<li") == 1 {
+					src = strings.Replace(src, li, "", 1)
+				}
+			}
 			for _, m := range metrics(src) {
+				// The conditions name each round's Fahis version (growth-review AC3).
+				if strings.HasPrefix(m.id, "rounds."+tvRound+".") && m.id != "rounds."+tvRound+".round.tool.fahis.version" {
+					t.Errorf("%s: %s outside the not-ahead TV item", f, m.id)
+				}
 				if strings.HasPrefix(m.id, "focus.") || strings.HasPrefix(m.id, "focusbreaks.") {
 					t.Errorf("%s: focus metric %s outside the TV article", f, m.id)
 				}
