@@ -22,7 +22,7 @@ var ldJSONRe = regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)
 // The font files are never in this repository (TestNoFontFiles, .gitignore).
 const fontBase = "https://pinsay.dev/fonts/thmanyah/"
 
-var cssURLRe = regexp.MustCompile(`url\(([^)]*)\)`)
+var cssURLRe = regexp.MustCompile(`(?i)url\(([^)]*)\)`)
 
 func stripOneLDJSON(t *testing.T, name, s string) string {
 	t.Helper()
