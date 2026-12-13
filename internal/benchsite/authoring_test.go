@@ -328,6 +328,9 @@ func authoringRoot(t *testing.T) string {
 	if err := copyTree(src, filepath.Join(tmp, "docs", "benchmark", "rounds", authoringFixture)); err != nil {
 		t.Fatal(err)
 	}
+	if err := copyTree(filepath.Join(root, "CHANGELOG.en.md"), filepath.Join(tmp, "CHANGELOG.en.md")); err != nil {
+		t.Fatal(err)
+	}
 	return tmp
 }
 
@@ -338,7 +341,7 @@ var (
 	chartTitleRe       = regexp.MustCompile(`<figcaption class="chart-title">(.*?)</figcaption>`)
 	sampleToolRe       = regexp.MustCompile(`(?s)<details class="sample-tool" open data-tool="([^"]+)">(.*?)</details>`)
 	summaryRe          = regexp.MustCompile(`(?s)<summary>(.*?)</summary>`)
-	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr" tabindex="0"><code class="lang-[a-z]+">(.*?)</code></pre>`)
+	preSampleRe        = regexp.MustCompile(`(?s)<pre class="sample" dir="ltr" tabindex="0"><code class="lang-[a-z]+" lang="en">(.*?)</code></pre>`)
 	hiddenAttrRe       = regexp.MustCompile(`<[^>]*\shidden[\s>=/]`)
 	hrefRe             = regexp.MustCompile(`href="([^"]*)"`)
 )
@@ -489,7 +492,8 @@ func TestAuthoringOnV2Results(t *testing.T) {
 				}
 				for j, e := range entries {
 					want, _ := os.ReadFile(filepath.Join(dir, e.Name()))
-					if html.UnescapeString(pres[j][1]) != string(want) {
+					shown := strings.NewReplacer(`<span lang="ar">`, "", `</span>`, "").Replace(pres[j][1])
+					if html.UnescapeString(shown) != string(want) {
 						t.Errorf("%s/%s: the shown code differs from the file", id, e.Name())
 					}
 					if !strings.Contains(tl[2], `<code class="sample-file">`+e.Name()+`</code>`) {
@@ -504,7 +508,7 @@ func TestAuthoringOnV2Results(t *testing.T) {
 			if got := html.UnescapeString(summaryRe.FindStringSubmatch(tools[4][2])[1]); got != c.summary {
 				t.Errorf("fifth summary %q, want %q", got, c.summary)
 			}
-			if hiddenAttrRe.MatchString(page) || strings.Contains(page, "<script") {
+			if hiddenAttrRe.MatchString(page) || strings.Contains(stripOneLDJSON(t, c.page, page), "<script") {
 				t.Errorf("the page has hidden or <script")
 			}
 
@@ -558,6 +562,83 @@ func TestNoAIMethodWithoutAuthoringRound(t *testing.T) {
 	for name, page := range rendered(t) {
 		if strings.Contains(string(page), `id="m-ai"`) {
 			t.Errorf("%s: has #m-ai but docs/ has no authoring round", name)
+		}
+	}
+}
+
+func TestAuthoringRoundHonesty(t *testing.T) {
+	const id = "2026-12-13-antennapod-ai-authoring"
+	artRe := regexp.MustCompile(`(?s)<article class="round" id="round-` + id + `"[^>]*>.*?</article>`)
+	pages := rendered(t)
+	for _, name := range []string{"docs/results/index.html", "docs/ar/results/index.html"} {
+		page, ok := pages[name]
+		if !ok {
+			t.Fatalf("no page %s", name)
+		}
+		all := artRe.FindAllString(string(page), -1)
+		if len(all) != 1 {
+			t.Fatalf("%s: %d %s articles, want 1", name, len(all), id)
+		}
+		art := all[0]
+		if n := strings.Count(art, `class="round-note"`); n != 1 {
+			t.Errorf("%s: %d .round-note, want 1", name, n)
+		}
+		lim := strings.Index(art, `class="round-limits"`)
+		if lim < 0 {
+			t.Errorf("%s: no .round-limits in %s article", name, id)
+			continue
+		}
+		if n := strings.Count(art, `class="round-limits"`); n != 1 {
+			t.Errorf("%s: %d .round-limits, want 1", name, n)
+		}
+		limEnd := lim + strings.Index(art[lim:], "</section>")
+		if n := strings.Count(art[lim:limEnd], "<li>"); n < 7 {
+			t.Errorf("%s: %d <li> in .round-limits, want at least 7", name, n)
+		}
+	}
+}
+
+func TestSampleCodeHTML(t *testing.T) {
+	got := string(sampleCodeHTML("text: \"بُودكاست الأخبار\"\n"))
+	want := "text: &#34;<span lang=\"ar\">بُودكاست الأخبار</span>&#34;\n"
+	if got != want {
+		t.Errorf("sampleCodeHTML =\n%q\nwant:\n%q", got, want)
+	}
+}
+
+func TestSampleCodeLang(t *testing.T) {
+	pages := rendered(t)
+	arSpanRe := regexp.MustCompile(`(?s)<span lang="ar">[^<]*</span>`)
+	arCharRe := regexp.MustCompile(`\p{Arabic}`)
+	sampleLinkRe := regexp.MustCompile(`<p class="sample-link"><a href="[^"]+">([^<]+)</a></p>`)
+	for _, name := range []string{"docs/results/index.html", "docs/ar/results/index.html"} {
+		page, ok := pages[name]
+		if !ok {
+			t.Fatalf("no page %s", name)
+		}
+		htmlStr := string(page)
+		preCount := strings.Count(htmlStr, `<pre class="sample"`)
+		pres := preSampleRe.FindAllStringSubmatch(htmlStr, -1)
+		if preCount == 0 || len(pres) != preCount {
+			t.Fatalf("%s: %d pre.sample, %d with code lang=\"en\"", name, preCount, len(pres))
+		}
+		for i, m := range pres {
+			outside := arSpanRe.ReplaceAllString(m[1], "")
+			if arCharRe.MatchString(outside) {
+				t.Errorf("%s: pre.sample[%d] has Arabic text outside <span lang=\"ar\">", name, i)
+			}
+		}
+		links := sampleLinkRe.FindAllStringSubmatch(htmlStr, -1)
+		if len(links) != 5 {
+			t.Fatalf("%s: %d sample-link anchors, want 5", name, len(links))
+		}
+		seen := map[string]bool{}
+		for _, l := range links {
+			text := html.UnescapeString(l[1])
+			if seen[text] {
+				t.Errorf("%s: duplicate sample-link text %q", name, text)
+			}
+			seen[text] = true
 		}
 	}
 }

@@ -5,18 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Fahis: black-box UI tests for Android, iOS and smart TV</title>
-<meta name="description" content="An AI agent writes readable YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens correctly. Measured against Espresso, Maestro and Appium.">
+<meta name="description" content="An AI agent writes YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens. Measured against Espresso, Maestro, Appium.">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/fahis-app-icon-32.png">
 <link rel="apple-touch-icon" href="brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Fahis">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ar_AR">
 <meta property="og:title" content="Fahis: black-box UI tests for Android, iOS and smart TV">
-<meta property="og:description" content="An AI agent writes readable YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens correctly. Measured against Espresso, Maestro and Appium.">
+<meta property="og:description" content="An AI agent writes YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens. Measured against Espresso, Maestro, Appium.">
 <meta property="og:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Fahis: black-box UI tests for Android, iOS and smart TV">
 <meta property="og:url" content="https://pinsay-dev.github.io/fahis/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fahis: black-box UI tests for Android, iOS and smart TV">
+<meta name="twitter:description" content="An AI agent writes YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens. Measured against Espresso, Maestro, Appium.">
+<meta name="twitter:image" content="https://pinsay-dev.github.io/fahis/brand/social-preview-1280x640.png">
+<meta name="twitter:image:alt" content="Fahis: black-box UI tests for Android, iOS and smart TV">
 <link rel="canonical" href="https://pinsay-dev.github.io/fahis/">
 <link rel="alternate" hreflang="en" href="https://pinsay-dev.github.io/fahis/">
 <link rel="alternate" hreflang="ar" href="https://pinsay-dev.github.io/fahis/ar/">
 <link rel="alternate" hreflang="x-default" href="https://pinsay-dev.github.io/fahis/">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","alternateName":"فاحِص","applicationCategory":"DeveloperApplication","description":"An AI agent writes YAML tests through MCP; Fahis replays them in CI without an LLM and reads Arabic screens. Measured against Espresso, Maestro, Appium.","inLanguage":"en","isAccessibleForFree":true,"license":"https://www.apache.org/licenses/LICENSE-2.0","name":"Fahis","operatingSystem":"Android, iOS, macOS, Linux, Windows","sameAs":["https://github.com/pinsay-dev/fahis"],"url":"https://pinsay-dev.github.io/fahis/"},{"@context":"https://schema.org","@type":"WebSite","inLanguage":"en","name":"Fahis","url":"https://pinsay-dev.github.io/fahis/"}]</script>
 <link rel="stylesheet" href="site/v2.css">
 </head>
 <body>
@@ -28,9 +40,9 @@
 </picture></a>
 <nav aria-label="Site"><ul>
 <li><a href="results/">Benchmark</a></li>
+<li><a href="https://github.com/pinsay-dev/fahis">GitHub</a></li>
 <li><a href="compare/">Compare</a></li>
 <li><a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/quick-start.md">Docs</a></li>
-<li><a href="https://github.com/pinsay-dev/fahis">GitHub</a></li>
 </ul></nav>
 <a class="lang-switch" href="ar/" hreflang="ar" lang="ar">العربية</a>
 </div></header>
@@ -39,7 +51,12 @@
 <div class="hero-text">
 <h1>Black-box UI tests for Android, iOS and smart TV</h1>
 <p class="lede">No source code, no test build. An AI agent explores the built app through MCP and saves a readable YAML test; Fahis replays it in CI without an LLM, and reads Arabic and right-to-left screens correctly.</p>
+<p class="hero-devices">Qualified today on emulators, simulators and headless Chrome, and on a real Android phone in TestingBot&#39;s cloud.</p>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/quick-start.md">Get started</a> <a class="btn" href="#numbers">See the benchmark</a></p>
+<div class="install">
+<pre dir="ltr" tabindex="0"><code>npm i -g @pinsay/fahis &amp;&amp; fahis doctor</code></pre>
+<p class="install-note">Then run fahis init in your project and ask your AI agent to explore the app.</p>
+</div>
 </div>
 <figure class="sample-card">
 <figcaption><span dir="ltr">search.fahis.yaml</span></figcaption>
@@ -72,32 +89,35 @@
 </div></section>
 <section id="numbers" class="band" aria-labelledby="numbers-title"><div class="wrap">
 <h2 id="numbers-title">Measured, not claimed</h2>
-<p class="section-lede">The same tests in Fahis, Espresso and Maestro on one Android app, <data value="10" data-metric="iterations">10</data> runs per test. Raw data and method are public.</p>
+<p class="section-lede">The same tests in Fahis, Espresso, Maestro and Appium on one Android app, <data value="10" data-metric="iterations">10</data> runs per test. Raw data and method are public.</p>
+<p class="numbers-version">Numbers for Fahis <data value="0.1.4" data-metric="round.tool.fahis.version">0.1.4</data>, measured <data value="2026-12-08" data-metric="round.date">2026-12-08</data>; later releases are not in this round.</p>
 <div class="numbers-grid">
 <figure class="chart">
 <figcaption class="chart-title">Arabic text checks passed</figcaption>
 <ul class="bars">
 <li class="bar bar-fahis"><span class="bar-name">Fahis</span><span class="bar-value"><data value="39/39" data-metric="arabic.fahis.total">39/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 <li class="bar"><span class="bar-name">Maestro, hand-written regex</span><span class="bar-value"><data value="39/39" data-metric="arabic.maestro-regex.total">39/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
+<li class="bar"><span class="bar-name">Appium, hand-written regex</span><span class="bar-value"><data value="39/39" data-metric="arabic.appium-regex.total">39/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:1.000"></span></span></li>
 <li class="bar"><span class="bar-name">Espresso</span><span class="bar-value"><data value="20/39" data-metric="arabic.espresso.total">20/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.513"></span></span></li>
-<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="19/39" data-metric="arabic.maestro.total">19/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.487"></span></span></li>
+<li class="bar"><span class="bar-name">Maestro</span><span class="bar-value"><data value="20/39" data-metric="arabic.maestro.total">20/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.513"></span></span></li>
+<li class="bar"><span class="bar-name">Appium</span><span class="bar-value"><data value="20/39" data-metric="arabic.appium.total">20/39</data></span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="--v:0.513"></span></span></li>
 </ul>
-<p class="chart-note">Fahis with no extra work. Maestro matched all of them only with a regex written by hand, which took <data value="45" data-metric="authoring.regex.wall">45</data> min.</p>
+<p class="chart-note">Fahis with no extra work. Maestro and Appium matched all of them only with a regex written by hand; Maestro&#39;s took <data value="45" data-metric="rounds.2026-12-04-antennapod.authoring.regex.wall">45</data> min to write in the first round.</p>
 </figure>
 <ul class="stats">
-<li class="stat"><h3>App in Arabic</h3><p class="stat-figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p class="stat-text">Fahis runs passed; Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>, whose failures come from how the tests are written.</p><a href="results/#m-reliability">How this was measured</a></li>
-<li class="stat"><h3>Seeded breaks caught</h3><p class="stat-figure"><data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data></p><p class="stat-text">Runs where Fahis caught the break; false alarms: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>, Maestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="results/#m-breaks">How this was measured</a></li>
-<li class="stat"><h3>Espresso is the fastest</h3><p class="stat-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s</p><p class="stat-text">Median per test (English runs); Fahis <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s, Maestro <data value="14.6" data-metric="clean.en.maestro.total_med">14.6</data> s.</p><a href="results/#m-time">How this was measured</a></li>
+<li class="stat"><h3>App in Arabic</h3><p class="stat-figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p class="stat-text">Fahis runs passed; Appium <data value="210" data-metric="clean.ar.appium.pass">210</data>, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>.</p><a href="results/#m-reliability">How this was measured</a></li>
+<li class="stat"><h3>Seeded breaks caught</h3><p class="stat-figure"><data value="21" data-metric="breaks.fahis.caught">21</data> of <data value="24" data-metric="breaks.fahis.runs">24</data></p><p class="stat-text">Runs where Fahis caught the break (Appium <data value="21" data-metric="breaks.appium.caught">21</data>, Maestro <data value="21" data-metric="breaks.maestro.caught">21</data>, Espresso <data value="15" data-metric="breaks.espresso.caught">15</data>); false alarms: Fahis <data value="0" data-metric="breaks.fahis.false-alarm">0</data>, Appium <data value="3" data-metric="breaks.appium.false-alarm">3</data>, Maestro <data value="3" data-metric="breaks.maestro.false-alarm">3</data>.</p><a href="results/#m-breaks">How this was measured</a></li>
+<li class="stat"><h3>Espresso is the fastest</h3><p class="stat-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s</p><p class="stat-text">Median per test (English runs); Appium <data value="6.1" data-metric="clean.en.appium.total_med">6.1</data> s, Fahis <data value="6.8" data-metric="clean.en.fahis.total_med">6.8</data> s, Maestro <data value="14.8" data-metric="clean.en.maestro.total_med">14.8</data> s.</p><a href="results/#m-time">How this was measured</a></li>
 </ul>
 </div>
-<p class="round-line">Round shown: <data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-05" data-metric="round.date">2026-12-05</data>. <a href="results/">All results and how they were measured</a></p>
+<p class="round-line">Round shown: <data value="AntennaPod" data-metric="round.app.name">AntennaPod</data> <data value="3.13.0-beta1" data-metric="round.app.version">3.13.0-beta1</data>, <data value="2026-12-08" data-metric="round.date">2026-12-08</data>. <a href="results/">All results and how they were measured</a></p>
 </div></section>
 <section id="why" aria-labelledby="why-title"><div class="wrap">
 <h2 id="why-title">Why Fahis</h2>
 <ul class="features">
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-box"></use></svg><h3>Black-box, no source code</h3><p>Needs only the built app: an APK, an iOS build or a web app.</p></li>
-<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-devices"></use></svg><h3>Android, iOS, smart TV</h3><p>Qualified on emulators, simulators and headless Chrome so far.</p></li>
-<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-agent"></use></svg><h3>AI writes, YAML replays</h3><p>An AI agent writes the tests through MCP; they replay without an LLM.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-devices"></use></svg><h3>Android, iOS, smart TV</h3><p>Android, iOS and smart TV targets; the support matrix lists what is qualified on each.</p></li>
+<li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-replay"></use></svg><h3>Same result every run, no LLM at run time</h3><p>fahis run replays a saved YAML test the same way each time and writes HTML, JSON and JUnit reports.</p></li>
 <li><svg class="icon" aria-hidden="true" focusable="false"><use href="site/icons.svg#i-arabic"></use></svg><h3>Arabic and RTL first</h3><p>Arabic text matching, Unicode input, RTL checks.</p></li>
 </ul>
 </div></section>
@@ -112,11 +132,12 @@
 </div></section>
 <section id="not-ahead" aria-labelledby="not-ahead-title"><div class="wrap">
 <h2 id="not-ahead-title">Where Fahis is not ahead</h2>
-<p class="section-lede">Where another tool did better in the same round.</p>
+<p class="section-lede">Where another tool did better in a measured round.</p>
 <ul class="limits">
-<li><h3>Espresso is faster</h3><p class="limit-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s vs <data value="6.7" data-metric="clean.en.fahis.total_med">6.7</data> s</p><p>Median per test, English runs; Espresso runs inside the app&#39;s process, needs its source code and runs on Android only.</p><a href="results/#m-time">How this was measured</a></li>
-<li><h3>AI-written tests: more tokens, more lines</h3><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> vs <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data></p><p>Tokens one AI agent spent writing the same scenarios, Fahis against Appium (Maestro <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data>), and input + output tokens <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> against Maestro&#39;s <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data>; Fahis&#39;s tests came to <data value="361" data-metric="ai.fahis.code_lines">361</data> lines of code against Maestro&#39;s <data value="105" data-metric="ai.maestro.code_lines">105</data>, Appium took <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min and <data value="22" data-metric="ai.appium.attempts">22</data> test runs against <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min and <data value="29" data-metric="ai.fahis.attempts">29</data>, and Espresso passed <data value="7" data-metric="ai.espresso.first_pass">7</data> scenarios on the first run against <data value="6" data-metric="ai.fahis.first_pass">6</data>, and the agent took <data value="59" data-metric="ai.fahis.turns">59</data> turns against Maestro&#39;s <data value="39" data-metric="ai.maestro.turns">39</data>, in one run per tool.</p><a href="results/#m-ai">How this was measured</a></li>
-<li><h3>Espresso uses less device CPU</h3><p class="limit-figure"><data value="2.58" data-metric="clean.en.espresso.dev_cpu_s_med">2.58</data> s vs <data value="5.69" data-metric="clean.en.fahis.dev_cpu_s_med">5.69</data> s</p><p>Device CPU per attempt, the shared measure (Maestro <data value="8.64" data-metric="clean.en.maestro.dev_cpu_s_med">8.64</data> s); host numbers are not comparable with Espresso.</p><a href="results/#m-resources">How this was measured</a></li>
+<li><h3>Espresso and Appium are faster</h3><p class="limit-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s and <data value="6.1" data-metric="clean.en.appium.total_med">6.1</data> s vs <data value="6.8" data-metric="clean.en.fahis.total_med">6.8</data> s</p><p>Median per test, English runs, Espresso and Appium against Fahis (Maestro <data value="14.8" data-metric="clean.en.maestro.total_med">14.8</data> s); Espresso runs inside the app&#39;s process, needs its source code and runs on Android only.</p><a href="results/#m-time">How this was measured</a></li>
+<li><h3>AI-written tests: more tokens, more lines</h3><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> vs <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> tokens, cache included</p><p>Tokens one AI agent spent writing the same scenarios: <data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> for Fahis against <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> for Appium and <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data> for Maestro (cache tokens included; input + output <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> against <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data> for Maestro). Its tests came to <data value="361" data-metric="ai.fahis.code_lines">361</data> lines of code against <data value="105" data-metric="ai.maestro.code_lines">105</data> for Maestro. Appium took <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min and <data value="22" data-metric="ai.appium.attempts">22</data> test runs against <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min and <data value="29" data-metric="ai.fahis.attempts">29</data>; Espresso passed <data value="7" data-metric="ai.espresso.first_pass">7</data> scenarios on the first run against <data value="6" data-metric="ai.fahis.first_pass">6</data>; the agent took <data value="59" data-metric="ai.fahis.turns">59</data> turns against <data value="39" data-metric="ai.maestro.turns">39</data> for Maestro. One run per tool.</p><a href="results/#round-2026-12-13-antennapod-ai-authoring">How this was measured</a></li>
+<li><h3>Espresso, Appium: less device CPU</h3><p class="limit-figure"><data value="2.55" data-metric="clean.en.espresso.dev_cpu_s_med">2.55</data> s and <data value="5.18" data-metric="clean.en.appium.dev_cpu_s_med">5.18</data> s vs <data value="6.47" data-metric="clean.en.fahis.dev_cpu_s_med">6.47</data> s</p><p>Device CPU per attempt, the shared measure, Espresso and Appium against Fahis (Maestro <data value="8.73" data-metric="clean.en.maestro.dev_cpu_s_med">8.73</data> s); host numbers are not comparable with Espresso.</p><a href="results/#m-resources">How this was measured</a></li>
+<li><h3>Android TV: lowest pass rate</h3><p class="limit-figure"><data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.pass">85</data> of <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.n">100</data></p><p>First-try runs in English (Arabic <data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.pass">85</data> of <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.n">100</data>), against Espresso <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.espresso.pass">100</data>, Maestro <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.maestro.pass">100</data> and Appium <data value="94" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.appium.pass">94</data>. Two Fahis defects this round found are counted as measured.</p><a href="results/#round-2026-12-06-jellyfin-androidtv">How this was measured</a></li>
 <li><h3>Physical devices: cloud Android only</h3><p>Android phones are qualified only on TestingBot&#39;s real devices in the cloud; phones on a local USB port, iPhones and TVs are not qualified yet, LG webOS is unsupported and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</p></li>
 </ul>
 <p class="more"><a href="results/#verdict">Both sides, in full</a></p>
@@ -140,11 +161,15 @@
 <section class="cta" aria-labelledby="cta-title"><div class="wrap">
 <h2 id="cta-title">Try it on your app</h2>
 <p>Install Fahis, let it check your machine, and connect your AI agent over MCP.</p>
+<div class="install">
+<pre dir="ltr" tabindex="0"><code>npm i -g @pinsay/fahis &amp;&amp; fahis doctor</code></pre>
+<p class="install-note">Then run fahis init in your project and ask your AI agent to explore the app.</p>
+</div>
 <p class="actions"><a class="btn btn-primary" href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/quick-start.md">Get started</a> <a class="btn" href="https://github.com/pinsay-dev/fahis">Fahis on GitHub</a></p>
 </div></section>
 </main>
 <footer class="foot"><div class="wrap">
-<p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-04-antennapod">Raw data and full report</a> · <a href="https://github.com/pinsay-dev/fahis">Fahis on GitHub</a> · <a href="v1/">Previous page design</a></p>
+<p><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds">Raw data and full report</a> · <a href="compare/">Compare</a> · <a href="https://github.com/pinsay-dev/fahis">Fahis on GitHub</a></p>
 <p>Fahis is open source. The people who ran this benchmark make Fahis.</p>
 </div></footer>
 </body>

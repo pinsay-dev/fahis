@@ -14,6 +14,7 @@ type Round struct {
 	ID       string      `json:"id"`
 	Status   string      `json:"status"` // "measured" or "planned"
 	Headline bool        `json:"headline"`
+	Home     bool        `json:"home"` // the round the v2 pages' numbers quote; none = the headline round
 	Date     string      `json:"date"`
 	App      App         `json:"app"`
 	Device   Device      `json:"device"`
@@ -76,6 +77,19 @@ func LoadRounds(roundsDir string) ([]Round, error) {
 	}
 	if headlines != 1 {
 		return nil, fmt.Errorf("benchsite: %s: exactly one measured round must have \"headline\": true, found %d", roundsDir, headlines)
+	}
+	homes := 0
+	for _, r := range rounds {
+		if !r.Home {
+			continue
+		}
+		if r.Status != "measured" || r.Kind != "" {
+			return nil, fmt.Errorf("benchsite: round %s: the home round must be a measured phone round", r.ID)
+		}
+		homes++
+	}
+	if homes > 1 {
+		return nil, fmt.Errorf("benchsite: %s: at most one round may have \"home\": true, found %d", roundsDir, homes)
 	}
 	slices.SortStableFunc(rounds, func(a, b Round) int {
 		if a.Status != b.Status {
