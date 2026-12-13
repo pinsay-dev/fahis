@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pinsay-dev.github.io/fahis/sitemap.xml

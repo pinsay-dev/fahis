@@ -1,6 +1,8 @@
 package benchsite
 
 import (
+	"encoding/json"
+	"encoding/xml"
 	"html"
 	"os"
 	"path"
@@ -13,6 +15,16 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
+
+var ldJSONRe = regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
+
+func stripOneLDJSON(t *testing.T, name, s string) string {
+	t.Helper()
+	if n := len(ldJSONRe.FindAllString(s, -1)); n != 1 {
+		t.Errorf("%s: %d application/ld+json scripts, want 1", name, n)
+	}
+	return ldJSONRe.ReplaceAllString(s, "")
+}
 
 // listItems counts the <li> elements between a list's opening tag and its closing tag.
 func listItems(t *testing.T, name, s, open, closeTag string) int {
@@ -50,7 +62,7 @@ func TestV2Home(t *testing.T) {
 		if n := strings.Count(s, "<h1"); n != 1 {
 			t.Errorf("%s: %d <h1>, want 1", c.file, n)
 		}
-		if strings.Contains(s, "<script") || strings.Contains(s, "<style") {
+		if strings.Contains(stripOneLDJSON(t, c.file, s), "<script") || strings.Contains(s, "<style") {
 			t.Errorf("%s: has <script or <style", c.file)
 		}
 		if len(b) > 40000 {
@@ -159,7 +171,7 @@ func TestV2SubPages(t *testing.T) {
 		if n := strings.Count(s, "<h1"); n != 1 {
 			t.Errorf("%s: %d <h1>, want 1", c.file, n)
 		}
-		if strings.Contains(s, "<script") || strings.Contains(s, "<style") {
+		if strings.Contains(stripOneLDJSON(t, c.file, s), "<script") || strings.Contains(s, "<style") {
 			t.Errorf("%s: has <script or <style", c.file)
 		}
 		max := c.max
@@ -630,5 +642,176 @@ func TestV2Head(t *testing.T) {
 				t.Errorf("%s: %d <h2>, want >= 2", c.file, n)
 			}
 		}
+	}
+}
+
+func TestV2StructuredData(t *testing.T) {
+	pages := rendered(t)
+	rounds, err := LoadRounds(filepath.Join(repoRoot(t), "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var measuredCount int
+	var newestDate string
+	for _, r := range rounds {
+		if r.Status != "measured" {
+			continue
+		}
+		measuredCount++
+		if r.Date > newestDate {
+			newestDate = r.Date
+		}
+	}
+	canonRe := regexp.MustCompile(`<link rel="canonical" href="([^"]*)">`)
+	descRe := regexp.MustCompile(`<meta name="description" content="([^"]*)">`)
+
+	for _, c := range []struct {
+		file, lang, home string
+		wantTypes        []string
+	}{
+		{"docs/index.html", "en", siteURL, []string{"SoftwareApplication", "WebSite"}},
+		{"docs/ar/index.html", "ar", siteURL + "ar/", []string{"SoftwareApplication", "WebSite"}},
+		{"docs/results/index.html", "en", siteURL, []string{"Dataset", "BreadcrumbList"}},
+		{"docs/ar/results/index.html", "ar", siteURL + "ar/", []string{"Dataset", "BreadcrumbList"}},
+		{"docs/compare/index.html", "en", siteURL, []string{"BreadcrumbList"}},
+		{"docs/ar/compare/index.html", "ar", siteURL + "ar/", []string{"BreadcrumbList"}},
+	} {
+		s := string(pages[c.file])
+		matches := ldJSONRe.FindAllStringSubmatch(s, -1)
+		if len(matches) != 1 {
+			t.Fatalf("%s: %d ld+json blocks, want 1", c.file, len(matches))
+		}
+		var items []map[string]any
+		if err := json.Unmarshal([]byte(matches[0][1]), &items); err != nil {
+			t.Fatalf("%s: unmarshal ld+json: %v", c.file, err)
+		}
+		cm := canonRe.FindStringSubmatch(s)
+		if len(cm) < 2 {
+			t.Fatalf("%s: missing canonical", c.file)
+		}
+		canonical := cm[1]
+		dm := descRe.FindStringSubmatch(s)
+		if len(dm) < 2 {
+			t.Fatalf("%s: missing meta description", c.file)
+		}
+		metaDesc := html.UnescapeString(dm[1])
+
+		var gotTypes []string
+		for _, item := range items {
+			typ, _ := item["@type"].(string)
+			gotTypes = append(gotTypes, typ)
+			if u, ok := item["url"].(string); ok && u != canonical {
+				t.Errorf("%s: %s url = %q, want %q", c.file, typ, u, canonical)
+			}
+			switch typ {
+			case "SoftwareApplication":
+				if got, _ := item["description"].(string); got != metaDesc {
+					t.Errorf("%s: SoftwareApplication description = %q, want %q", c.file, got, metaDesc)
+				}
+			case "Dataset":
+				if got, _ := item["dateModified"].(string); got != newestDate {
+					t.Errorf("%s: Dataset dateModified = %q, want %q", c.file, got, newestDate)
+				}
+				if !strings.Contains(s, `<data value="`+newestDate+`"`) {
+					t.Errorf("%s: missing <data value=%q> matching Dataset dateModified", c.file, newestDate)
+				}
+				dist, ok := item["distribution"].([]any)
+				if !ok || len(dist) != measuredCount {
+					t.Errorf("%s: Dataset distribution len = %d, want %d", c.file, len(dist), measuredCount)
+				}
+			case "BreadcrumbList":
+				elems, ok := item["itemListElement"].([]any)
+				if !ok || len(elems) == 0 {
+					t.Errorf("%s: BreadcrumbList missing itemListElement", c.file)
+					continue
+				}
+				for _, e := range elems {
+					m, _ := e.(map[string]any)
+					it, _ := m["item"].(string)
+					if it != canonical && it != c.home {
+						t.Errorf("%s: BreadcrumbList item = %q, want %q or %q", c.file, it, c.home, canonical)
+					}
+				}
+			}
+		}
+		if !slices.Equal(gotTypes, c.wantTypes) {
+			t.Errorf("%s: ld+json @types = %v, want %v", c.file, gotTypes, c.wantTypes)
+		}
+	}
+}
+
+func TestSitemap(t *testing.T) {
+	pages := rendered(t)
+	smBytes, ok := pages["docs/sitemap.xml"]
+	if !ok {
+		t.Fatal("docs/sitemap.xml not rendered")
+	}
+	type xhtmlLink struct {
+		Rel      string `xml:"rel,attr"`
+		Hreflang string `xml:"hreflang,attr"`
+		Href     string `xml:"href,attr"`
+	}
+	type urlEntry struct {
+		Loc     string      `xml:"loc"`
+		Lastmod string      `xml:"lastmod"`
+		Links   []xhtmlLink `xml:"link"`
+	}
+	var urlset struct {
+		URLs []urlEntry `xml:"url"`
+	}
+	if err := xml.Unmarshal(smBytes, &urlset); err != nil {
+		t.Fatalf("docs/sitemap.xml xml.Unmarshal: %v", err)
+	}
+	if len(urlset.URLs) != 6 {
+		t.Fatalf("docs/sitemap.xml has %d <loc>, want 6", len(urlset.URLs))
+	}
+	byLoc := map[string]urlEntry{}
+	for _, u := range urlset.URLs {
+		byLoc[u.Loc] = u
+	}
+	canonRe := regexp.MustCompile(`<link rel="canonical" href="([^"]*)">`)
+	altRe := regexp.MustCompile(`<link rel="alternate" hreflang="([^"]*)" href="([^"]*)">`)
+	for _, f := range []string{
+		"docs/index.html", "docs/ar/index.html",
+		"docs/results/index.html", "docs/ar/results/index.html",
+		"docs/compare/index.html", "docs/ar/compare/index.html",
+	} {
+		s := string(pages[f])
+		cm := canonRe.FindStringSubmatch(s)
+		if len(cm) < 2 {
+			t.Fatalf("%s: missing canonical", f)
+		}
+		entry, ok := byLoc[cm[1]]
+		if !ok {
+			t.Errorf("docs/sitemap.xml missing loc %q for %s", cm[1], f)
+			continue
+		}
+		wantAlts := map[string]string{}
+		for _, m := range altRe.FindAllStringSubmatch(s, -1) {
+			wantAlts[m[1]] = m[2]
+		}
+		gotAlts := map[string]string{}
+		for _, l := range entry.Links {
+			if l.Rel == "alternate" {
+				gotAlts[l.Hreflang] = l.Href
+			}
+		}
+		if len(gotAlts) != len(wantAlts) {
+			t.Errorf("%s: sitemap alternates = %v, want %v", f, gotAlts, wantAlts)
+			continue
+		}
+		for k, w := range wantAlts {
+			if gotAlts[k] != w {
+				t.Errorf("%s: sitemap alternate %s = %q, want %q", f, k, gotAlts[k], w)
+			}
+		}
+	}
+
+	robots, ok := pages["docs/robots.txt"]
+	if !ok {
+		t.Fatal("docs/robots.txt not rendered")
+	}
+	if !strings.Contains(string(robots), siteURL+"sitemap.xml") {
+		t.Errorf("docs/robots.txt missing sitemap URL %s", siteURL+"sitemap.xml")
 	}
 }

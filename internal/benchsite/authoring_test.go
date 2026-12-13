@@ -507,7 +507,7 @@ func TestAuthoringOnV2Results(t *testing.T) {
 			if got := html.UnescapeString(summaryRe.FindStringSubmatch(tools[4][2])[1]); got != c.summary {
 				t.Errorf("fifth summary %q, want %q", got, c.summary)
 			}
-			if hiddenAttrRe.MatchString(page) || strings.Contains(page, "<script") {
+			if hiddenAttrRe.MatchString(page) || strings.Contains(stripOneLDJSON(t, c.page, page), "<script") {
 				t.Errorf("the page has hidden or <script")
 			}
 

@@ -728,8 +728,12 @@ func TestOnlyOwnScript(t *testing.T) {
 			if m == nil || !strings.HasSuffix(m[1], "site/site.js") {
 				t.Errorf("%s: the script is not site/site.js: %v", name, m)
 			}
+		} else if strings.HasSuffix(name, ".html") {
+			if strings.Contains(stripOneLDJSON(t, name, s), "<script") {
+				t.Errorf("%s: a v2 page has a <script element other than application/ld+json", name)
+			}
 		} else if strings.Contains(s, "<script") {
-			t.Errorf("%s: a v2 page has a <script element", name)
+			t.Errorf("%s: has a <script element", name)
 		}
 		if strings.Contains(s, "<style") {
 			t.Errorf("%s: has a <style element", name)
