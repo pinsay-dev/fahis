@@ -353,6 +353,15 @@ func TestV2PageMetrics(t *testing.T) {
 		byID[rr.r.ID] = rr.m
 	}
 	root := repoRoot(t)
+	changelog, err := os.ReadFile(filepath.Join(root, "CHANGELOG.en.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	relMatch := regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) \(`).FindSubmatch(changelog)
+	if relMatch == nil {
+		t.Fatal("CHANGELOG.en.md: no release heading")
+	}
+	wantRelease := string(relMatch[1])
 	release, err := currentRelease(root)
 	if err != nil {
 		t.Fatal(err)
@@ -376,8 +385,8 @@ func TestV2PageMetrics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotRel != release {
-		t.Errorf("site.release = %q, want %q", gotRel, release)
+	if gotRel != wantRelease {
+		t.Errorf("site.release = %q, want %q", gotRel, wantRelease)
 	}
 	if home.ID != "2026-12-07-antennapod-appium" {
 		t.Errorf("home.ID = %q, want 2026-12-07-antennapod-appium", home.ID)
@@ -709,6 +718,9 @@ func TestV2StructuredData(t *testing.T) {
 					t.Errorf("%s: SoftwareApplication description = %q, want %q", c.file, got, metaDesc)
 				}
 			case "Dataset":
+				if _, has := item["license"]; has {
+					t.Errorf("%s: Dataset has a license key", c.file)
+				}
 				if got, _ := item["dateModified"].(string); got != newestDate {
 					t.Errorf("%s: Dataset dateModified = %q, want %q", c.file, got, newestDate)
 				}
@@ -764,6 +776,21 @@ func TestSitemap(t *testing.T) {
 	}
 	if len(urlset.URLs) != 6 {
 		t.Fatalf("docs/sitemap.xml has %d <loc>, want 6", len(urlset.URLs))
+	}
+	allRounds, err := LoadRounds(filepath.Join(repoRoot(t), "docs", "benchmark", "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var newestMeasured string
+	for _, r := range allRounds {
+		if r.Status == "measured" && r.Date > newestMeasured {
+			newestMeasured = r.Date
+		}
+	}
+	for _, u := range urlset.URLs {
+		if u.Lastmod != newestMeasured {
+			t.Errorf("docs/sitemap.xml: %s lastmod = %q, want %q", u.Loc, u.Lastmod, newestMeasured)
+		}
 	}
 	byLoc := map[string]urlEntry{}
 	for _, u := range urlset.URLs {
@@ -874,6 +901,21 @@ func TestV2Conversion(t *testing.T) {
 			hero := between(t, tc.file, s, `<section class="hero"`, "</section>")
 			if !strings.Contains(hero, `class="hero-devices"`) {
 				t.Errorf("%s: hero missing class=\"hero-devices\"", tc.file)
+			}
+		}
+	}
+}
+
+func TestV2ArabicNoMaqis(t *testing.T) {
+	pages := rendered(t)
+	for _, f := range []string{"docs/ar/index.html", "docs/ar/results/index.html", "docs/ar/compare/index.html"} {
+		s, ok := pages[f]
+		if !ok {
+			t.Fatalf("%s not rendered", f)
+		}
+		for _, w := range []string{"مقيس", "مقيسة"} {
+			if strings.Contains(string(s), w) {
+				t.Errorf("%s contains %q", f, w)
 			}
 		}
 	}
