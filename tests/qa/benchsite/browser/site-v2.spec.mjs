@@ -125,7 +125,14 @@ for (const p of PAGES) {
     expect(reqs.filter((u) => !u.startsWith(origin) && !u.startsWith('data:')), 'requests to another host').toEqual([]);
     // JSON-LD data blocks are allowed since 2026-12-13-fahis-benchmark-growth-review (growth-review AC10).
     expect(await page.evaluate(() => [...document.scripts].filter((s) => s.type !== 'application/ld+json').length), 'script elements').toBe(0);
-    if (p.lang === 'en') expect(reqs.filter((u) => /\.(woff2?|ttf|otf)(\?|$)/.test(u)), 'font files on an English page').toEqual([]);
+    // An English page may fetch only the Arabic-range Thmanyah files, and only when it shows Arabic text in
+    // <span lang="ar"> (the AI sample viewer, growth-review AC15e); every other English page fetches no font.
+    if (p.lang === 'en') {
+      const fontReqs = reqs.filter((u) => /\.(woff2?|ttf|otf)(\?|$)/.test(u));
+      const arabic = await page.locator('[lang="ar"]').count();
+      if (arabic === 0) expect(fontReqs, 'font files on an English page').toEqual([]);
+      else for (const u of fontReqs) expect(u, 'font file on an English page with Arabic text').toMatch(new RegExp('^' + origin + '/.*/site/fonts/thmanyahsans-[A-Za-z]+\\.woff2$'));
+    }
     const longest = await page.evaluate(() => {
       const secs = (v) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x)) || 0);
       let worst = { s: 0, el: '' };
@@ -182,7 +189,8 @@ for (const lang of ['en', 'ar']) {
       await expect(tip, `note ${i} closes`).toBeHidden();
     }
     await expect(page.locator('#coverage a.source').first()).toBeVisible();
-    await expect(page.locator('#coverage .cov-legend')).toBeVisible();
+    // The legend moved to #reading in 2026-12-13-fahis-benchmark-growth-review (PLAN: "it moved to #reading").
+    await expect(page.locator('#reading .cov-legend')).toBeVisible();
     await ctx.close();
   });
 }
