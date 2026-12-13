@@ -215,7 +215,7 @@
         "arabic_rtl": {
           "value": "partial",
           "text_en": "Exact text only in our measured round: diacritic and alef variants did not match",
-          "text_ar": "نص مطابق حرفياً فقط في جولتنا التي تم قياسها: لم تتطابق صيغ التشكيل والألف",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف",
           "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching"
         },
         "license": {
@@ -278,7 +278,7 @@
         "arabic_rtl": {
           "value": "partial",
           "text_en": "Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)",
-          "text_ar": "نص مطابق حرفياً فقط في جولتنا التي تم قياسها: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
           "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-04-antennapod/REPORT.md#arabic-text-matching"
         },
         "license": {
@@ -345,7 +345,7 @@
         "arabic_rtl": {
           "value": "partial",
           "text_en": "Exact text only in our measured round: diacritic and alef variants did not match (plain text; a hand-written regular expression matched them)",
-          "text_ar": "نص مطابق حرفياً فقط في جولتنا التي تم قياسها: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
+          "text_ar": "نص مطابق حرفياً فقط في جولتنا المقيسة: لم تتطابق صيغ التشكيل والألف (بالنص العادي؛ وطابقها تعبير نمطي مكتوب يدوياً)",
           "source": "https://github.com/pinsay-dev/fahis/blob/main/docs/benchmark/rounds/2026-12-07-antennapod-appium/REPORT.md#arabic-text-matching"
         },
         "license": {
