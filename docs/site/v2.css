@@ -33,6 +33,7 @@ section[id]{padding-block:4.5rem}
 .band{background:var(--surface)}
 h2{font-size:clamp(1.5rem,1.2rem + 1.2vw,2rem);letter-spacing:-.01em}
 .section-lede{margin-block-start:.75rem;color:var(--muted);max-inline-size:40rem}
+.numbers-version{color:var(--muted);font-size:.875rem;margin-block:-.5rem 1.5rem}
 .more{margin-block-start:2rem;font-weight:500}
 .hero{padding-block:3.5rem 4rem}
 .hero-in{display:grid;gap:2.5rem;align-items:center}

@@ -44,6 +44,7 @@ type v2Rounds struct {
 	Measured, Planned []Round
 	Metrics           map[string]*Metrics
 	Headline          Round
+	Home              Round    // the round the v2 numbers quote
 	Page              *Metrics // headline metrics merged with the newest authoring round's
 	Authoring         *Round   // nil when there is none
 }
@@ -77,8 +78,31 @@ var (
 	v2Bars = []v2Bar{
 		{Name: "Fahis", ID: "arabic.fahis.total", Fahis: true},
 		{NameKey: "v2.chart.maestro_regex", ID: "arabic.maestro-regex.total"},
+		{NameKey: "v2.chart.appium_regex", ID: "arabic.appium-regex.total"},
 		{Name: "Espresso", ID: "arabic.espresso.total"},
 		{Name: "Maestro", ID: "arabic.maestro.total"},
+		{Name: "Appium", ID: "arabic.appium.total"},
+	}
+	// The v2 pages' cards and verdict: v2-only copy keys that quote the home round (and other rounds through
+	// rounds.<id>.*); the v1 page keeps cardsList, limitsList and strengthsList.
+	v2StatsList = []pointView{
+		{Key: "v2.card.reliability", Icon: "check", Figure: true, Method: "reliability"},
+		{Key: "v2.card.breaks", Icon: "shield", Figure: true, Method: "breaks"},
+		{Key: "v2.card.time", Icon: "time", Figure: true, Method: "time"},
+	}
+	v2LimitsList = []pointView{
+		{Key: "v2.limits.speed", Icon: "time", Figure: true, Method: "time"},
+		{Key: "limits.authoring", Icon: "pen", Figure: true, Method: "ai"},
+		{Key: "v2.limits.resources", Icon: "cpu", Figure: true, Method: "resources"},
+		{Key: "v2.limits.tv", Icon: "devices", Figure: true, Round: "2026-12-06-jellyfin-androidtv"},
+		{Key: "limits.devices", Icon: "phone"},
+	}
+	v2StrengthsList = []pointView{
+		{Key: "v2.strengths.arabic", Icon: "arabic", Figure: true, Method: "arabic"},
+		{Key: "v2.strengths.reliability", Icon: "check", Figure: true, Method: "reliability"},
+		{Key: "v2.strengths.breaks", Icon: "shield", Figure: true, Method: "breaks"},
+		{Key: "v2.strengths.host", Icon: "memory", Figure: true, Method: "resources"},
+		{Key: "strengths.authoring", Icon: "pen", Figure: true, Method: "ai"},
 	}
 	v2MatrixTools = []string{"fahis", "espresso", "maestro", "appium"}
 	v2MatrixAttrs = []string{"needs_source", "ios", "smart_tv", "arabic_rtl", "ai_mcp"}
@@ -193,8 +217,8 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			return nil, err
 		}
 		p.Home = &v2Home{
-			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: cardsList[1:],
-			Caps: capsList, Steps: stepsList, Limits: limitsList, Matrix: mx,
+			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: v2StatsList,
+			Caps: capsList, Steps: stepsList, Limits: v2LimitsList, Matrix: mx,
 		}
 		hc := &ctx{copy: copies[l.lang], m: rd.Page, base: p.Base, tpl: v2Template}
 		if err := run(l.home, "home", hc, p); err != nil {
@@ -223,7 +247,7 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		}
 		rp.Results = &v2Results{
 			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline, rd.Authoring),
-			Strengths: strengthsList, Limits: limitsList,
+			Strengths: v2StrengthsList, Limits: v2LimitsList,
 		}
 		if err := run(l.results, "results", hc.with(rp.Base), rp); err != nil {
 			return nil, err

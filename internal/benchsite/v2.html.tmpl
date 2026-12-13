@@ -64,6 +64,7 @@
 <section id="numbers" class="band" aria-labelledby="numbers-title"><div class="wrap">
 <h2 id="numbers-title">{{t "v2.numbers.title"}}</h2>
 <p class="section-lede">{{t "v2.numbers.text"}}</p>
+<p class="numbers-version">{{t "v2.numbers.version"}}</p>
 <div class="numbers-grid">
 <figure class="chart">
 <figcaption class="chart-title">{{t "v2.chart.title"}}</figcaption>
@@ -97,7 +98,7 @@
 <h2 id="not-ahead-title">{{t "limits.title"}}</h2>
 <p class="section-lede">{{t "v2.notahead.text"}}</p>
 <ul class="limits">
-{{range $h.Limits}}<li><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="{{$.ResultsHref}}#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $h.Limits}}<li><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="{{$.ResultsHref}}#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="{{$.ResultsHref}}#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul>
 <p class="more"><a href="{{.ResultsHref}}#verdict">{{t "v2.notahead.more"}}</a></p>
 </div></section>
@@ -191,22 +192,22 @@
 <h2 id="conditions-title">{{t "cond.title"}}</h2>
 <ul class="conditions">
 <li>{{t "cond.device"}}</li>
-<li>{{t "cond.host"}}</li>
-<li>{{t "cond.fixture"}}</li>
-<li>{{t "cond.ports"}}</li>
+<li>{{t "v2.cond.host"}}</li>
+<li>{{t "v2.cond.fixture"}}</li>
+<li>{{t "v2.cond.ports"}}</li>
 <li>{{t "cond.n"}}</li>
 <li>{{t "cond.authors"}}</li>
-<li>{{t "cond.findings"}}</li>
+<li>{{t "v2.cond.findings"}}</li>
 </ul>
 </section>
 <section id="verdict" aria-labelledby="verdict-title">
 <h2 id="verdict-title">{{t "v2.results.verdict"}}</h2>
 <div class="pair">
 <div><h3>{{t "strengths.title"}}</h3><ul class="points">
-{{range $r.Strengths}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $r.Strengths}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul></div>
 <div><h3>{{t "limits.title"}}</h3><ul class="points">
-{{range $r.Limits}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $r.Limits}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul></div>
 </div>
 </section>

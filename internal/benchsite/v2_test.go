@@ -69,8 +69,8 @@ func TestV2Home(t *testing.T) {
 		if i := strings.Index(s, `<section class="cta"`); i < pos {
 			t.Errorf("%s: cta section missing or not last", c.file)
 		}
-		if n := strings.Count(s, `<li class="bar`); n != 4 {
-			t.Errorf("%s: %d bars, want 4", c.file, n)
+		if n := strings.Count(s, `<li class="bar`); n != len(v2Bars) {
+			t.Errorf("%s: %d bars, want %d", c.file, n, len(v2Bars))
 		}
 		if n := strings.Count(s, `<li class="stat">`); n != 3 {
 			t.Errorf("%s: %d stats, want 3", c.file, n)
@@ -81,8 +81,8 @@ func TestV2Home(t *testing.T) {
 		if n := listItems(t, c.file, s, `<ol class="steps">`, "</ol>"); n != 4 {
 			t.Errorf("%s: %d steps, want 4", c.file, n)
 		}
-		if n := listItems(t, c.file, s, `<ul class="limits">`, "</ul>"); n != 4 {
-			t.Errorf("%s: %d limits, want 4", c.file, n)
+		if n := listItems(t, c.file, s, `<ul class="limits">`, "</ul>"); n != len(v2LimitsList) {
+			t.Errorf("%s: %d limits, want %d", c.file, n, len(v2LimitsList))
 		}
 		body := s[strings.Index(s, "<tbody>"):]
 		body = body[:strings.Index(body, "</tbody>")]
@@ -226,13 +226,19 @@ func TestV2ResultsHasAllV1Detail(t *testing.T) {
 		}
 		items := 0
 		for _, m := range liRe.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="conditions">`, "</section>"), -1) {
-			items++
-			if !strings.Contains(res, m[1]) {
-				t.Errorf("%s: missing condition %s", c.results, m[1])
+			// v2 replaces cond.host (1), cond.fixture (2), cond.ports (3), cond.findings (6) with v2.cond.*
+			if items == 0 || items == 4 || items == 5 {
+				if !strings.Contains(res, m[1]) {
+					t.Errorf("%s: missing condition %s", c.results, m[1])
+				}
 			}
+			items++
 		}
 		if items != 7 {
 			t.Errorf("%s: v1 has %d conditions, want 7", c.v1, items)
+		}
+		if n := listItems(t, c.results, res, `<ul class="conditions">`, "</ul>"); n != 7 {
+			t.Errorf("%s: v2 has %d conditions, want 7", c.results, n)
 		}
 		for _, id := range []string{"limits", "strengths"} {
 			titles := h3Re.FindAllStringSubmatch(between(t, c.v1, v1, `<section id="`+id+`"`, "</section>"), -1)
@@ -243,11 +249,10 @@ func TestV2ResultsHasAllV1Detail(t *testing.T) {
 			if len(titles) != want {
 				t.Errorf("%s: %d %s titles, want %d", c.v1, len(titles), id, want)
 			}
-			for _, m := range titles {
-				if !strings.Contains(res, m[0]) && !strings.Contains(res, "<h4>"+m[1]+"</h4>") {
-					t.Errorf("%s: missing %s title %s", c.results, id, m[1])
-				}
-			}
+		}
+		verdict := between(t, c.results, res, `<section id="verdict"`, "</section>")
+		if n := strings.Count(verdict, "<h4>"); n != len(v2StrengthsList)+len(v2LimitsList) {
+			t.Errorf("%s: %d verdict items, want %d", c.results, n, len(v2StrengthsList)+len(v2LimitsList))
 		}
 		for _, k := range []string{"<tr data-entry=", `class="info-btn"`, `class="source"`} {
 			if a, b := strings.Count(v1, k), strings.Count(cmp, k); a == 0 || a != b {
@@ -323,4 +328,106 @@ func TestV2Links(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestV2PageMetrics(t *testing.T) {
+	rounds := measuredRounds(t)
+	measured := make([]Round, len(rounds))
+	byID := make(map[string]*Metrics, len(rounds))
+	for i, rr := range rounds {
+		measured[i] = rr.r
+		byID[rr.r.ID] = rr.m
+	}
+	root := repoRoot(t)
+	release, err := currentRelease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, home, err := v2PageMetrics(measured, byID, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tvPass, err := byID["2026-12-06-jellyfin-androidtv"].Lookup("clean.en.fahis.pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotTVPass, err := m.Lookup("rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotTVPass != tvPass {
+		t.Errorf("rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.pass = %q, want %q", gotTVPass, tvPass)
+	}
+	gotRel, err := m.Lookup("site.release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotRel != release {
+		t.Errorf("site.release = %q, want %q", gotRel, release)
+	}
+	if home.ID != "2026-12-07-antennapod-appium" {
+		t.Errorf("home.ID = %q, want 2026-12-07-antennapod-appium", home.ID)
+	}
+	var phoneVer string
+	for _, rr := range rounds {
+		if rr.r.Kind != "" {
+			continue
+		}
+		v, err := rr.m.Lookup("round.tool.fahis.version")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if phoneVer == "" {
+			phoneVer = v
+		} else if v != phoneVer {
+			t.Errorf("phone round %s has round.tool.fahis.version %q != %q; update v2.cond.findings", rr.r.ID, v, phoneVer)
+		}
+	}
+}
+
+func TestLoadRoundsHome(t *testing.T) {
+	writeRound := func(t *testing.T, dir, id, status, kind string, headline, home bool) {
+		t.Helper()
+		var extra string
+		if headline {
+			extra += `"headline": true, `
+		}
+		if home {
+			extra += `"home": true, `
+		}
+		if kind != "" {
+			extra += `"kind": "` + kind + `", `
+		}
+		if err := os.MkdirAll(filepath.Join(dir, id), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, id, "report.md"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"id": "` + id + `", "status": "` + status + `", ` + extra + `"report": "report.md", "tools": [{"id": "fahis", "name": "Fahis", "version": "1"}]}`
+		if err := os.WriteFile(filepath.Join(dir, id, "round.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("two home rounds", func(t *testing.T) {
+		dir := t.TempDir()
+		writeRound(t, dir, "a", "measured", "", true, true)
+		writeRound(t, dir, "b", "measured", "", false, true)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, `at most one round may have "home": true, found 2`)
+	})
+	t.Run("planned home round", func(t *testing.T) {
+		dir := t.TempDir()
+		writeRound(t, dir, "a", "measured", "", true, false)
+		writeRound(t, dir, "b", "planned", "", false, true)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, "round b: the home round must be a measured phone round")
+	})
+	t.Run("tv home round", func(t *testing.T) {
+		dir := t.TempDir()
+		writeRound(t, dir, "a", "measured", "", true, false)
+		writeRound(t, dir, "b", "measured", "tv", false, true)
+		_, err := LoadRounds(dir)
+		wantErr(t, err, "round b: the home round must be a measured phone round")
+	})
 }

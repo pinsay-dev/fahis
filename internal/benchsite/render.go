@@ -106,6 +106,14 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		}
 		pageMetrics = merged
 	}
+	release, err := currentRelease(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	v2Metrics, homeRound, err := v2PageMetrics(measured, metrics, release)
+	if err != nil {
+		return nil, err
+	}
 
 	out := map[string][]byte{}
 	copies := map[string]map[string]string{"en": en, "ar": ar}
@@ -165,7 +173,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	for _, a := range cov.Attributes {
 		attrIDs = append(attrIDs, a.ID)
 	}
-	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Page: pageMetrics, Authoring: newestAuthoring}, logoW, logoH)
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Home: homeRound, Page: v2Metrics, Authoring: newestAuthoring}, logoW, logoH)
 	if err != nil {
 		return nil, err
 	}
@@ -176,6 +184,62 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		out[k] = v
 	}
 	return out, nil
+}
+
+// releaseRe finds the newest release heading of CHANGELOG.en.md ("## 0.1.7 (2026-12-08)").
+var releaseRe = regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) \(`)
+
+// currentRelease is the version of the first release heading in CHANGELOG.en.md: the one place the site reads it.
+func currentRelease(repoRoot string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(repoRoot, "CHANGELOG.en.md"))
+	if err != nil {
+		return "", err
+	}
+	m := releaseRe.FindSubmatch(b)
+	if m == nil {
+		return "", fmt.Errorf("benchsite: CHANGELOG.en.md: no release heading \"## X.Y.Z (\"")
+	}
+	return string(m[1]), nil
+}
+
+// v2PageMetrics is what the v2 pages' own copy resolves against: the home round (the headline when no round sets
+// "home") merged with the newest authoring round, every measured round's metrics under "rounds.<id>.<metric>",
+// and "site.release".
+func v2PageMetrics(measured []Round, metrics map[string]*Metrics, release string) (*Metrics, Round, error) {
+	var home, headline Round
+	var authoring *Round
+	for i, r := range measured {
+		if r.Headline {
+			headline = r
+		}
+		if r.Home {
+			home = r
+		}
+		if r.Kind == "authoring" && (authoring == nil || r.ID > authoring.ID) {
+			authoring = &measured[i]
+		}
+	}
+	if home.ID == "" {
+		home = headline
+	}
+	out := &Metrics{values: map[string]string{}}
+	for k, v := range metrics[home.ID].values {
+		out.values[k] = v
+	}
+	if authoring != nil {
+		merged, err := out.Merge(metrics[authoring.ID])
+		if err != nil {
+			return nil, Round{}, err
+		}
+		out = merged
+	}
+	for _, r := range measured {
+		for k, v := range metrics[r.ID].values {
+			out.values["rounds."+r.ID+"."+k] = v
+		}
+	}
+	out.values["site.release"] = release
+	return out, home, nil
 }
 
 var preOpen = regexp.MustCompile(`<pre[\s>]`)
@@ -437,6 +501,7 @@ type pointView struct {
 	Icon   string // sprite id without "i-"
 	Figure bool
 	Method string // "#m-<Method>" link with card.more; "" for none
+	Round  string // "#round-<Round>" link with card.more; "" for none
 }
 
 var (
@@ -447,25 +512,25 @@ var (
 		{Key: "hero.cap.arabic", Icon: "arabic"},
 	}
 	cardsList = []pointView{
-		{"card.arabic", "arabic", true, "arabic"},
-		{"card.reliability", "check", true, "reliability"},
-		{"card.breaks", "shield", true, "breaks"},
-		{"card.time", "time", true, "time"},
+		{"card.arabic", "arabic", true, "arabic", ""},
+		{"card.reliability", "check", true, "reliability", ""},
+		{"card.breaks", "shield", true, "breaks", ""},
+		{"card.time", "time", true, "time", ""},
 	}
 	// limitsList and strengthsList carry an authoring item that quotes ai.* metrics: the pages render only while
 	// docs/benchmark/rounds holds a measured authoring round (its metrics are merged into the page's).
 	limitsList = []pointView{
-		{"limits.speed", "time", true, "time"},
-		{"limits.authoring", "pen", true, "ai"},
-		{"limits.resources", "cpu", true, "resources"},
-		{"limits.devices", "phone", false, ""},
+		{"limits.speed", "time", true, "time", ""},
+		{"limits.authoring", "pen", true, "ai", ""},
+		{"limits.resources", "cpu", true, "resources", ""},
+		{"limits.devices", "phone", false, "", ""},
 	}
 	strengthsList = []pointView{
-		{"strengths.arabic", "arabic", true, "arabic"},
-		{"strengths.reliability", "check", true, "reliability"},
-		{"strengths.breaks", "shield", true, "breaks"},
-		{"strengths.host", "memory", true, "resources"},
-		{"strengths.authoring", "pen", true, "ai"},
+		{"strengths.arabic", "arabic", true, "arabic", ""},
+		{"strengths.reliability", "check", true, "reliability", ""},
+		{"strengths.breaks", "shield", true, "breaks", ""},
+		{"strengths.host", "memory", true, "resources", ""},
+		{"strengths.authoring", "pen", true, "ai", ""},
 	}
 	stepsList = []pointView{
 		{Key: "how.connect", Icon: "plug"},
