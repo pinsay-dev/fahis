@@ -110,7 +110,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	v2Metrics, homeRound, err := v2PageMetrics(measured, metrics, release)
+	v2Metrics, _, err := v2PageMetrics(measured, metrics, release)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	for _, a := range cov.Attributes {
 		attrIDs = append(attrIDs, a.ID)
 	}
-	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Home: homeRound, Page: v2Metrics, Authoring: newestAuthoring}, logoW, logoH)
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Page: v2Metrics, Authoring: newestAuthoring}, logoW, logoH)
 	if err != nil {
 		return nil, err
 	}
@@ -183,14 +183,8 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		}
 		out[k] = v
 	}
-	newest := measured[0].Date
-	for _, r := range measured[1:] {
-		if r.Date > newest {
-			newest = r.Date
-		}
-	}
 	for k, v := range map[string][]byte{
-		"docs/sitemap.xml": sitemap(newest),
+		"docs/sitemap.xml": sitemap(newestMeasuredDate(measured)),
 		"docs/robots.txt":  []byte(robotsTxt),
 	} {
 		if _, dup := out[k]; dup {
@@ -199,6 +193,17 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		out[k] = v
 	}
 	return out, nil
+}
+
+// newestMeasuredDate is the largest Date among the measured rounds.
+func newestMeasuredDate(measured []Round) string {
+	newest := ""
+	for _, r := range measured {
+		if r.Date > newest {
+			newest = r.Date
+		}
+	}
+	return newest
 }
 
 // sitemap lists the six v2 pages with their language alternates; lastmod is the newest measured round's date.
