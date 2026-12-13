@@ -79,11 +79,11 @@
 <li><h4>موثوق مع التطبيق بالعربية</h4><p class="limit-figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> من <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p>تشغيلات ناجحة؛ وAppium <data value="210" data-metric="clean.ar.appium.pass">210</data>، وMaestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>، وEspresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>.</p><a href="#m-reliability">كيف جرى هذا القياس</a></li>
 <li><h4>إنذارات كاذبة أقل</h4><p class="limit-figure"><data value="0" data-metric="breaks.fahis.false-alarm">0</data> مقابل <data value="3" data-metric="breaks.maestro.false-alarm">3</data></p><p>الإنذارات الكاذبة في كل تشغيلات الأعطال المزروعة، Fahis مقابل Maestro (وAppium <data value="3" data-metric="breaks.appium.false-alarm">3</data>، وEspresso <data value="0" data-metric="breaks.espresso.false-alarm">0</data>)؛ وتغيير التشكيل وحده نجح نجاحاً صحيحاً <data value="3" data-metric="breaks.fahis.ok-pass">3</data> مرات.</p><a href="#m-breaks">كيف جرى هذا القياس</a></li>
 <li><h4>أخف على المضيف من Maestro</h4><p class="limit-figure"><data value="28.1" data-metric="clean.en.fahis.rss_mb_med">28.1</data> ميغابايت مقابل <data value="396.9" data-metric="clean.en.maestro.rss_mb_med">396.9</data> ميغابايت</p><p>وسيط ذاكرة المضيف في التشغيلات بالإنجليزية (وAppium <data value="35.9" data-metric="clean.en.appium.rss_mb_med">35.9</data> ميغابايت)؛ وزمن معالج المضيف: Appium <data value="0.15" data-metric="clean.en.appium.host_cpu_s_med">0.15</data> ثانية، وFahis <data value="0.44" data-metric="clean.en.fahis.host_cpu_s_med">0.44</data> ثانية، وMaestro <data value="7.13" data-metric="clean.en.maestro.host_cpu_s_med">7.13</data> ثانية. دون Espresso (أرقامه على المضيف تخص adb فقط).</p><a href="#m-resources">كيف جرى هذا القياس</a></li>
-<li><h4>مع الشيفرة المصدرية: أقل عدد من التشغيلات</h4><p class="limit-figure"><data value="16" data-metric="ai.fahis-src.attempts">16</data> مقابل <data value="22" data-metric="ai.appium.attempts">22</data></p><p>تشغيلات الاختبار أثناء كتابة وكيل ذكاء اصطناعي واحد للسيناريوهات نفسها، Fahis مع الشيفرة المصدرية للتطبيق للقراءة أو البحث مقابل Appium صاحب العدد التالي؛ ونجح كذلك في <data value="8" data-metric="ai.fahis-src.first_pass">8</data> من <data value="8" data-metric="ai.fahis-src.scenarios">8</data> من أول تشغيل مع <data value="0" data-metric="ai.fahis-src.fix_iterations">0</data> من دورات الإصلاح في <data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> دقيقة، بينما احتاج Espresso، الذي كانت لديه الشيفرة أيضاً، إلى <data value="24" data-metric="ai.espresso.attempts">24</data> من التشغيلات، ولم يتقدم Fahis دون الشيفرة في أي من ذلك، في تشغيل واحد لكل أداة.</p><a href="#m-ai">كيف جرى هذا القياس</a></li>
+<li><h4>مع الشيفرة المصدرية: أقل عدد من التشغيلات</h4><p class="limit-figure"><data value="16" data-metric="ai.fahis-src.attempts">16</data> مقابل <data value="22" data-metric="ai.appium.attempts">22</data></p><p>تشغيلات الاختبار أثناء كتابة وكيل ذكاء اصطناعي واحد للسيناريوهات نفسها، Fahis مع الشيفرة المصدرية للتطبيق للقراءة أو البحث مقابل Appium صاحب العدد التالي؛ ونجح كذلك في <data value="8" data-metric="ai.fahis-src.first_pass">8</data> من <data value="8" data-metric="ai.fahis-src.scenarios">8</data> من أول تشغيل مع <data value="0" data-metric="ai.fahis-src.fix_iterations">0</data> من دورات الإصلاح في <data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> دقيقة، بينما احتاج Espresso، الذي كانت لديه الشيفرة أيضاً، إلى <data value="24" data-metric="ai.espresso.attempts">24</data> من التشغيلات، ولم يتقدم Fahis دون الشيفرة في أي من ذلك، في تشغيل واحد لكل أداة.</p><a href="#round-2026-12-13-antennapod-ai-authoring">كيف جرى هذا القياس</a></li>
 </ul></div>
 <div><h3>حيث لا يتقدّم Fahis</h3><ul class="points">
 <li><h4>Espresso وAppium أسرع</h4><p class="limit-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> ثانية و<data value="6.1" data-metric="clean.en.appium.total_med">6.1</data> ثانية مقابل <data value="6.8" data-metric="clean.en.fahis.total_med">6.8</data> ثانية</p><p>وسيط الزمن لكل اختبار في التشغيلات بالإنجليزية، Espresso وAppium مقابل Fahis (وMaestro <data value="14.8" data-metric="clean.en.maestro.total_med">14.8</data> ثانية)؛ يعمل Espresso داخل عملية التطبيق، ويحتاج إلى شيفرته المصدرية، ويعمل على Android فقط.</p><a href="#m-time">كيف جرى هذا القياس</a></li>
-<li><h4>اختبارات الذكاء الاصطناعي: توكنات وأسطر أكثر</h4><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> مقابل <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data></p><p>التوكنات التي أنفقها وكيل ذكاء اصطناعي واحد في كتابة السيناريوهات نفسها، Fahis مقابل Appium (وMaestro <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data>)، وتوكنات المدخلات والمخرجات <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> مقابل <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data> لـ Maestro؛ وبلغت اختبارات Fahis <data value="361" data-metric="ai.fahis.code_lines">361</data> سطراً من الشيفرة مقابل <data value="105" data-metric="ai.maestro.code_lines">105</data> لـ Maestro، واستغرق Appium <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> دقيقة و<data value="22" data-metric="ai.appium.attempts">22</data> من تشغيلات الاختبار مقابل <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> دقيقة و<data value="29" data-metric="ai.fahis.attempts">29</data>، ونجح Espresso في <data value="7" data-metric="ai.espresso.first_pass">7</data> من السيناريوهات من أول تشغيل مقابل <data value="6" data-metric="ai.fahis.first_pass">6</data>، واحتاج الوكيل إلى <data value="59" data-metric="ai.fahis.turns">59</data> من الأدوار مقابل <data value="39" data-metric="ai.maestro.turns">39</data> لـ Maestro، في تشغيل واحد لكل أداة.</p><a href="#m-ai">كيف جرى هذا القياس</a></li>
+<li><h4>اختبارات كتبها الذكاء الاصطناعي: توكنات وأسطر أكثر</h4><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> مقابل <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> توكنات، بما فيها توكنات الـ cache</p><p>التوكنات التي أنفقها وكيل ذكاء اصطناعي واحد في كتابة السيناريوهات نفسها: <data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> لـ Fahis مقابل <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> لـ Appium و<data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data> لـ Maestro (مع توكنات الـ cache؛ وتوكنات المدخلات والمخرجات <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> مقابل <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data> لـ Maestro). وبلغت اختبارات Fahis <data value="361" data-metric="ai.fahis.code_lines">361</data> سطراً من الشيفرة مقابل <data value="105" data-metric="ai.maestro.code_lines">105</data> لـ Maestro. واستغرق Appium <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> دقيقة و<data value="22" data-metric="ai.appium.attempts">22</data> من تشغيلات الاختبار مقابل <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> دقيقة و<data value="29" data-metric="ai.fahis.attempts">29</data>؛ ونجح Espresso في <data value="7" data-metric="ai.espresso.first_pass">7</data> من السيناريوهات من أول تشغيل مقابل <data value="6" data-metric="ai.fahis.first_pass">6</data>؛ واحتاج الوكيل إلى <data value="59" data-metric="ai.fahis.turns">59</data> من الأدوار مقابل <data value="39" data-metric="ai.maestro.turns">39</data> لـ Maestro. تشغيل واحد لكل أداة.</p><a href="#round-2026-12-13-antennapod-ai-authoring">كيف جرى هذا القياس</a></li>
 <li><h4>Espresso وAppium أقل استهلاكاً لمعالج الجهاز</h4><p class="limit-figure"><data value="2.55" data-metric="clean.en.espresso.dev_cpu_s_med">2.55</data> ثانية و<data value="5.18" data-metric="clean.en.appium.dev_cpu_s_med">5.18</data> ثانية مقابل <data value="6.47" data-metric="clean.en.fahis.dev_cpu_s_med">6.47</data> ثانية</p><p>زمن معالج الجهاز لكل محاولة، وهو المقياس المشترك، Espresso وAppium مقابل Fahis (وMaestro <data value="8.73" data-metric="clean.en.maestro.dev_cpu_s_med">8.73</data> ثانية)؛ أما أرقام المضيف فلا تصلح للمقارنة مع Espresso.</p><a href="#m-resources">كيف جرى هذا القياس</a></li>
 <li><h4>Android TV: أدنى نسبة نجاح</h4><p class="limit-figure"><data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.pass">85</data> من <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.n">100</data></p><p>تشغيلات ناجحة من المحاولة الأولى بالإنجليزية (وبالعربية <data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.pass">85</data> من <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.n">100</data>)، مقابل Espresso <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.espresso.pass">100</data> وMaestro <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.maestro.pass">100</data> وAppium <data value="94" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.appium.pass">94</data>. عيبان في Fahis كشفتهما هذه الجولة محسوبان كما قيسا.</p><a href="#round-2026-12-06-jellyfin-androidtv">كيف جرى هذا القياس</a></li>
 <li><h4>الأجهزة الفعلية: Android في السحابة فقط</h4><p>هواتف Android مُختبَرة على أجهزة TestingBot الفعلية في السحابة فقط؛ الهواتف الموصولة محلياً عبر USB وأجهزة iPhone والتلفازات غير مُختبَرة بعد، وLG webOS غير مدعوم، وtvOS يعمل على مستوى المشغّل فقط (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/support-matrix.md">مصفوفة الدعم</a>).</p></li>
@@ -213,7 +213,7 @@
 <div class="sample-grid">
 <details class="sample-tool" open data-tool="fahis"><summary>Fahis</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">schemaVersion: 1
 name: S03 arabic podcast
 status: validated
 platforms: [android]
@@ -233,7 +233,7 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/fallbackTitleLabel
           text:
-            value: &#34;بُودكاست الأخبار&#34;
+            value: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
   - id: author
     assert:
       predicate:
@@ -241,7 +241,7 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/txtvAuthor
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: episode
     assert:
       predicate:
@@ -249,13 +249,13 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/txtvTitle
           text:
-            value: &#34;الحلقة ١&#34;
+            value: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis">كل اختبارات هذه الأداة</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis">كل الاختبارات المكتوبة لـ Fahis</a></p>
 </details>
 <details class="sample-tool" open data-tool="fahis-src"><summary>Fahis + الشيفرة المصدرية</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">schemaVersion: 1
 name: S03 Arabic podcast
 status: validated
 platforms: [android]
@@ -274,63 +274,63 @@ steps:
       target:
         selector:
           text:
-            value: &#34;بُودكاست الأخبار&#34;
+            value: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
   - id: author
     wait:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: author-assert
     assert:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: episode
     assert:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;الحلقة ١&#34;
+            value: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis-src">كل اختبارات هذه الأداة</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis-src">كل الاختبارات المكتوبة لـ Fahis + الشيفرة المصدرية</a></p>
 </details>
 <details class="sample-tool" open data-tool="maestro"><summary>Maestro</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">appId: de.danoeh.antennapod.debug
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">appId: de.danoeh.antennapod.debug
 ---
 - launchApp
 - tapOn:
     id: &#34;de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions&#34;
 - tapOn:
-    text: &#34;بُودكاست الأخبار&#34;
+    text: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
     index: 0
-- assertVisible: &#34;إذاعة الصباح&#34;
-- assertVisible: &#34;الحلقة ١&#34;
+- assertVisible: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
+- assertVisible: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/maestro">كل اختبارات هذه الأداة</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/maestro">كل الاختبارات المكتوبة لـ Maestro</a></p>
 </details>
 <details class="sample-tool" open data-tool="appium"><summary>Appium</summary>
 <p class="sample-name"><code class="sample-file">test_S03_arabic_podcast.py</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-python">from conftest import *
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-python" lang="en">from conftest import *
 
 
 def test_S03_arabic_podcast(app):
     label = app.nav(&#34;subscriptions&#34;)
     app.wait_title(label)
-    app.scroll_to_text(&#34;بُودكاست الأخبار&#34;).click()
-    app.text_el(&#34;إذاعة الصباح&#34;)
-    app.scroll_to_text(&#34;الحلقة ١&#34;)
+    app.scroll_to_text(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;).click()
+    app.text_el(&#34;<span lang="ar">إذاعة الصباح</span>&#34;)
+    app.scroll_to_text(&#34;<span lang="ar">الحلقة ١</span>&#34;)
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/appium">كل اختبارات هذه الأداة</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/appium">كل الاختبارات المكتوبة لـ Appium</a></p>
 </details>
 <details class="sample-tool" open data-tool="espresso"><summary>Espresso</summary>
 <p class="sample-name"><code class="sample-file">S03Test.java</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-java">package de.test.antennapod.ai;
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-java" lang="en">package de.test.antennapod.ai;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
@@ -344,14 +344,14 @@ public class S03Test {
     public void test() {
         launch();
         openSubscriptions();
-        scrollToText(&#34;بُودكاست الأخبار&#34;);
-        clickText(&#34;بُودكاست الأخبار&#34;);
-        waitText(&#34;إذاعة الصباح&#34;);
-        waitText(&#34;الحلقة ١&#34;);
+        scrollToText(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;);
+        clickText(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;);
+        waitText(&#34;<span lang="ar">إذاعة الصباح</span>&#34;);
+        waitText(&#34;<span lang="ar">الحلقة ١</span>&#34;);
     }
 }
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/espresso">كل اختبارات هذه الأداة</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/espresso">كل الاختبارات المكتوبة لـ Espresso</a></p>
 </details>
 </div>
 </section>

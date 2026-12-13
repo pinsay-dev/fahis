@@ -77,11 +77,11 @@
 <li><h4>Reliable with the app in Arabic</h4><p class="limit-figure"><data value="220" data-metric="clean.ar.fahis.pass">220</data> of <data value="220" data-metric="clean.ar.fahis.n">220</data></p><p>Runs passed; Appium <data value="210" data-metric="clean.ar.appium.pass">210</data>, Maestro <data value="210" data-metric="clean.ar.maestro.pass">210</data>, Espresso <data value="170" data-metric="clean.ar.espresso.pass">170</data>.</p><a href="#m-reliability">How this was measured</a></li>
 <li><h4>Fewer false alarms</h4><p class="limit-figure"><data value="0" data-metric="breaks.fahis.false-alarm">0</data> vs <data value="3" data-metric="breaks.maestro.false-alarm">3</data></p><p>False alarms over all seeded-break runs, Fahis against Maestro (Appium <data value="3" data-metric="breaks.appium.false-alarm">3</data>, Espresso <data value="0" data-metric="breaks.espresso.false-alarm">0</data>); a diacritic-only change passed correctly <data value="3" data-metric="breaks.fahis.ok-pass">3</data> times.</p><a href="#m-breaks">How this was measured</a></li>
 <li><h4>Lighter on the host than Maestro</h4><p class="limit-figure"><data value="28.1" data-metric="clean.en.fahis.rss_mb_med">28.1</data> MB vs <data value="396.9" data-metric="clean.en.maestro.rss_mb_med">396.9</data> MB</p><p>Median host memory, English runs (Appium <data value="35.9" data-metric="clean.en.appium.rss_mb_med">35.9</data> MB); host CPU: Appium <data value="0.15" data-metric="clean.en.appium.host_cpu_s_med">0.15</data> s, Fahis <data value="0.44" data-metric="clean.en.fahis.host_cpu_s_med">0.44</data> s, Maestro <data value="7.13" data-metric="clean.en.maestro.host_cpu_s_med">7.13</data> s. Espresso left out (its host numbers cover only adb).</p><a href="#m-resources">How this was measured</a></li>
-<li><h4>With the source, fewest test runs</h4><p class="limit-figure"><data value="16" data-metric="ai.fahis-src.attempts">16</data> vs <data value="22" data-metric="ai.appium.attempts">22</data></p><p>Test runs while one AI agent wrote the same scenarios, Fahis with the app&#39;s source code to read or search against Appium, the next lowest; it also passed <data value="8" data-metric="ai.fahis-src.first_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data> on the first run with <data value="0" data-metric="ai.fahis-src.fix_iterations">0</data> fix iterations in <data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> min, while Espresso, which also had the source, needed <data value="24" data-metric="ai.espresso.attempts">24</data> runs and black-box Fahis led on none of these, in one run per tool.</p><a href="#m-ai">How this was measured</a></li>
+<li><h4>With the source, fewest test runs</h4><p class="limit-figure"><data value="16" data-metric="ai.fahis-src.attempts">16</data> vs <data value="22" data-metric="ai.appium.attempts">22</data></p><p>Test runs while one AI agent wrote the same scenarios, Fahis with the app&#39;s source code to read or search against Appium, the next lowest; it also passed <data value="8" data-metric="ai.fahis-src.first_pass">8</data> of <data value="8" data-metric="ai.fahis-src.scenarios">8</data> on the first run with <data value="0" data-metric="ai.fahis-src.fix_iterations">0</data> fix iterations in <data value="3.5" data-metric="ai.fahis-src.wall_min">3.5</data> min, while Espresso, which also had the source, needed <data value="24" data-metric="ai.espresso.attempts">24</data> runs and black-box Fahis led on none of these, in one run per tool.</p><a href="#round-2026-12-13-antennapod-ai-authoring">How this was measured</a></li>
 </ul></div>
 <div><h3>Where Fahis is not ahead</h3><ul class="points">
 <li><h4>Espresso and Appium are faster</h4><p class="limit-figure"><data value="2.4" data-metric="clean.en.espresso.total_med">2.4</data> s and <data value="6.1" data-metric="clean.en.appium.total_med">6.1</data> s vs <data value="6.8" data-metric="clean.en.fahis.total_med">6.8</data> s</p><p>Median per test, English runs, Espresso and Appium against Fahis (Maestro <data value="14.8" data-metric="clean.en.maestro.total_med">14.8</data> s); Espresso runs inside the app&#39;s process, needs its source code and runs on Android only.</p><a href="#m-time">How this was measured</a></li>
-<li><h4>AI-written tests: more tokens, more lines</h4><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> vs <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data></p><p>Tokens one AI agent spent writing the same scenarios, Fahis against Appium (Maestro <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data>), and input + output tokens <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> against Maestro&#39;s <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data>; Fahis&#39;s tests came to <data value="361" data-metric="ai.fahis.code_lines">361</data> lines of code against Maestro&#39;s <data value="105" data-metric="ai.maestro.code_lines">105</data>, Appium took <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min and <data value="22" data-metric="ai.appium.attempts">22</data> test runs against <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min and <data value="29" data-metric="ai.fahis.attempts">29</data>, and Espresso passed <data value="7" data-metric="ai.espresso.first_pass">7</data> scenarios on the first run against <data value="6" data-metric="ai.fahis.first_pass">6</data>, and the agent took <data value="59" data-metric="ai.fahis.turns">59</data> turns against Maestro&#39;s <data value="39" data-metric="ai.maestro.turns">39</data>, in one run per tool.</p><a href="#m-ai">How this was measured</a></li>
+<li><h4>AI-written tests: more tokens, more lines</h4><p class="limit-figure"><data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> vs <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> tokens, cache included</p><p>Tokens one AI agent spent writing the same scenarios: <data value="3189571" data-metric="ai.fahis.tokens_total">3189571</data> for Fahis against <data value="1107802" data-metric="ai.appium.tokens_total">1107802</data> for Appium and <data value="1145986" data-metric="ai.maestro.tokens_total">1145986</data> for Maestro (cache tokens included; input + output <data value="15132" data-metric="ai.fahis.tokens_uncached">15132</data> against <data value="10631" data-metric="ai.maestro.tokens_uncached">10631</data> for Maestro). Its tests came to <data value="361" data-metric="ai.fahis.code_lines">361</data> lines of code against <data value="105" data-metric="ai.maestro.code_lines">105</data> for Maestro. Appium took <data value="4.9" data-metric="ai.appium.wall_min">4.9</data> min and <data value="22" data-metric="ai.appium.attempts">22</data> test runs against <data value="6.3" data-metric="ai.fahis.wall_min">6.3</data> min and <data value="29" data-metric="ai.fahis.attempts">29</data>; Espresso passed <data value="7" data-metric="ai.espresso.first_pass">7</data> scenarios on the first run against <data value="6" data-metric="ai.fahis.first_pass">6</data>; the agent took <data value="59" data-metric="ai.fahis.turns">59</data> turns against <data value="39" data-metric="ai.maestro.turns">39</data> for Maestro. One run per tool.</p><a href="#round-2026-12-13-antennapod-ai-authoring">How this was measured</a></li>
 <li><h4>Espresso, Appium: less device CPU</h4><p class="limit-figure"><data value="2.55" data-metric="clean.en.espresso.dev_cpu_s_med">2.55</data> s and <data value="5.18" data-metric="clean.en.appium.dev_cpu_s_med">5.18</data> s vs <data value="6.47" data-metric="clean.en.fahis.dev_cpu_s_med">6.47</data> s</p><p>Device CPU per attempt, the shared measure, Espresso and Appium against Fahis (Maestro <data value="8.73" data-metric="clean.en.maestro.dev_cpu_s_med">8.73</data> s); host numbers are not comparable with Espresso.</p><a href="#m-resources">How this was measured</a></li>
 <li><h4>Android TV: lowest pass rate</h4><p class="limit-figure"><data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.pass">85</data> of <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.fahis.n">100</data></p><p>First-try runs in English (Arabic <data value="85" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.pass">85</data> of <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.ar.fahis.n">100</data>), against Espresso <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.espresso.pass">100</data>, Maestro <data value="100" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.maestro.pass">100</data> and Appium <data value="94" data-metric="rounds.2026-12-06-jellyfin-androidtv.clean.en.appium.pass">94</data>. Two Fahis defects this round found are counted as measured.</p><a href="#round-2026-12-06-jellyfin-androidtv">How this was measured</a></li>
 <li><h4>Physical devices: cloud Android only</h4><p>Android phones are qualified only on TestingBot&#39;s real devices in the cloud; phones on a local USB port, iPhones and TVs are not qualified yet, LG webOS is unsupported and tvOS works at driver level only (<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/support-matrix.md">support matrix</a>).</p></li>
@@ -211,7 +211,7 @@
 <div class="sample-grid">
 <details class="sample-tool" open data-tool="fahis"><summary>Fahis</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">schemaVersion: 1
 name: S03 arabic podcast
 status: validated
 platforms: [android]
@@ -231,7 +231,7 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/fallbackTitleLabel
           text:
-            value: &#34;بُودكاست الأخبار&#34;
+            value: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
   - id: author
     assert:
       predicate:
@@ -239,7 +239,7 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/txtvAuthor
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: episode
     assert:
       predicate:
@@ -247,13 +247,13 @@ steps:
         selector:
           resourceId: de.danoeh.antennapod.debug:id/txtvTitle
           text:
-            value: &#34;الحلقة ١&#34;
+            value: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis">All tests of this tool</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis">All tests written for Fahis</a></p>
 </details>
 <details class="sample-tool" open data-tool="fahis-src"><summary>Fahis + source code</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.fahis.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">schemaVersion: 1
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">schemaVersion: 1
 name: S03 Arabic podcast
 status: validated
 platforms: [android]
@@ -272,63 +272,63 @@ steps:
       target:
         selector:
           text:
-            value: &#34;بُودكاست الأخبار&#34;
+            value: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
   - id: author
     wait:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: author-assert
     assert:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;إذاعة الصباح&#34;
+            value: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
   - id: episode
     assert:
       predicate:
         kind: exists
         selector:
           text:
-            value: &#34;الحلقة ١&#34;
+            value: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis-src">All tests of this tool</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/fahis-src">All tests written for Fahis + source code</a></p>
 </details>
 <details class="sample-tool" open data-tool="maestro"><summary>Maestro</summary>
 <p class="sample-name"><code class="sample-file">S03-arabic-podcast.yaml</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml">appId: de.danoeh.antennapod.debug
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-yaml" lang="en">appId: de.danoeh.antennapod.debug
 ---
 - launchApp
 - tapOn:
     id: &#34;de.danoeh.antennapod.debug:id/bottom_navigation_subscriptions&#34;
 - tapOn:
-    text: &#34;بُودكاست الأخبار&#34;
+    text: &#34;<span lang="ar">بُودكاست الأخبار</span>&#34;
     index: 0
-- assertVisible: &#34;إذاعة الصباح&#34;
-- assertVisible: &#34;الحلقة ١&#34;
+- assertVisible: &#34;<span lang="ar">إذاعة الصباح</span>&#34;
+- assertVisible: &#34;<span lang="ar">الحلقة ١</span>&#34;
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/maestro">All tests of this tool</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/maestro">All tests written for Maestro</a></p>
 </details>
 <details class="sample-tool" open data-tool="appium"><summary>Appium</summary>
 <p class="sample-name"><code class="sample-file">test_S03_arabic_podcast.py</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-python">from conftest import *
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-python" lang="en">from conftest import *
 
 
 def test_S03_arabic_podcast(app):
     label = app.nav(&#34;subscriptions&#34;)
     app.wait_title(label)
-    app.scroll_to_text(&#34;بُودكاست الأخبار&#34;).click()
-    app.text_el(&#34;إذاعة الصباح&#34;)
-    app.scroll_to_text(&#34;الحلقة ١&#34;)
+    app.scroll_to_text(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;).click()
+    app.text_el(&#34;<span lang="ar">إذاعة الصباح</span>&#34;)
+    app.scroll_to_text(&#34;<span lang="ar">الحلقة ١</span>&#34;)
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/appium">All tests of this tool</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/appium">All tests written for Appium</a></p>
 </details>
 <details class="sample-tool" open data-tool="espresso"><summary>Espresso</summary>
 <p class="sample-name"><code class="sample-file">S03Test.java</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-java">package de.test.antennapod.ai;
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-java" lang="en">package de.test.antennapod.ai;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
@@ -342,14 +342,14 @@ public class S03Test {
     public void test() {
         launch();
         openSubscriptions();
-        scrollToText(&#34;بُودكاست الأخبار&#34;);
-        clickText(&#34;بُودكاست الأخبار&#34;);
-        waitText(&#34;إذاعة الصباح&#34;);
-        waitText(&#34;الحلقة ١&#34;);
+        scrollToText(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;);
+        clickText(&#34;<span lang="ar">بُودكاست الأخبار</span>&#34;);
+        waitText(&#34;<span lang="ar">إذاعة الصباح</span>&#34;);
+        waitText(&#34;<span lang="ar">الحلقة ١</span>&#34;);
     }
 }
 </code></pre>
-<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/espresso">All tests of this tool</a></p>
+<p class="sample-link"><a href="https://github.com/pinsay-dev/fahis/tree/main/docs/benchmark/rounds/2026-12-13-antennapod-ai-authoring/data/ai/tests/espresso">All tests written for Espresso</a></p>
 </details>
 </div>
 </section>
