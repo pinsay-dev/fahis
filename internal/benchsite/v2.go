@@ -3,6 +3,7 @@ package benchsite
 import (
 	"bytes"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"os"
@@ -31,6 +32,7 @@ type v2Page struct {
 	HomeHref, ResultsHref, CompareHref string
 	DocsURL, RepoURL, RawURL           string
 	LogoW, LogoH                       int
+	JSONLD                             template.HTML
 	Home                               *v2Home
 	Results                            *v2Results
 	Coverage                           coverageView
@@ -195,6 +197,23 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		return nil, err
 	}
 	out := map[string][]byte{}
+	byDate := slices.Clone(rd.Measured)
+	slices.SortStableFunc(byDate, func(a, b Round) int {
+		if c := strings.Compare(b.Date, a.Date); c != 0 {
+			return c
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
+	newest := byDate[0].Date
+	dist := make([]map[string]any, 0, len(byDate))
+	for _, r := range byDate {
+		dist = append(dist, map[string]any{
+			"@type":          "DataDownload",
+			"name":           r.ID,
+			"contentUrl":     treeBase + r.ID + "/data",
+			"encodingFormat": "text/tab-separated-values",
+		})
+	}
 	run := func(file, name string, c *ctx, p v2Page) error {
 		tpl, err := c.parse()
 		if err != nil {
@@ -224,6 +243,16 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			Sample: sampleHTML(string(sample)), Bars: v2Bars, Stats: v2StatsList,
 			Caps: capsList, Steps: stepsList, Limits: v2LimitsList, Matrix: mx,
 		}
+		p.JSONLD, err = ldScript([]map[string]any{
+			{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Fahis", "alternateName": "فاحِص",
+				"applicationCategory": "DeveloperApplication", "operatingSystem": "Android, iOS, macOS, Linux, Windows",
+				"license": "https://www.apache.org/licenses/LICENSE-2.0", "url": p.Canonical, "sameAs": []string{repoURL},
+				"inLanguage": l.lang, "description": copies[l.lang]["v2.page.description"], "isAccessibleForFree": true},
+			{"@context": "https://schema.org", "@type": "WebSite", "name": "Fahis", "url": p.Canonical, "inLanguage": l.lang},
+		})
+		if err != nil {
+			return nil, err
+		}
 		hc := &ctx{copy: copies[l.lang], m: rd.Page, base: p.Base, tpl: v2Template}
 		if err := run(l.home, "home", hc, p); err != nil {
 			return nil, err
@@ -234,13 +263,6 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		rp.DescKey = "v2.results.description"
 		rp.LogoW, rp.LogoH = logoW, logoH
 		rp.RawURL = roundsIndex
-		byDate := slices.Clone(rd.Measured)
-		slices.SortStableFunc(byDate, func(a, b Round) int {
-			if c := strings.Compare(b.Date, a.Date); c != 0 {
-				return c
-			}
-			return strings.Compare(b.ID, a.ID)
-		})
 		views, err := prepareRounds(byDate, rd.Metrics, copies[l.lang], rp.Base)
 		if err != nil {
 			return nil, err
@@ -266,6 +288,16 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 			Rounds: views, Planned: plannedViews(rd.Planned), Methods: methodViews(rd.Headline, rd.Authoring),
 			Strengths: v2StrengthsList, Limits: v2LimitsList,
 		}
+		rp.JSONLD, err = ldScript([]map[string]any{
+			{"@context": "https://schema.org", "@type": "Dataset", "name": copies[l.lang]["v2.ld.dataset"],
+				"description": copies[l.lang]["v2.results.description"], "url": rp.Canonical, "inLanguage": l.lang,
+				"creator":             map[string]any{"@type": "Organization", "name": "Fahis", "url": repoURL},
+				"isAccessibleForFree": true, "dateModified": newest, "distribution": dist},
+			breadcrumb(l.lang, rp, copies[l.lang]["v2.nav.benchmark"]),
+		})
+		if err != nil {
+			return nil, err
+		}
 		if err := run(l.results, "results", hc.with(rp.Base), rp); err != nil {
 			return nil, err
 		}
@@ -276,6 +308,12 @@ func renderV2(repoRoot string, copies map[string]map[string]string, cvs map[stri
 		cp.LogoW, cp.LogoH = logoW, logoH
 		cp.RawURL = roundsIndex
 		cp.Coverage = cvs[l.lang]
+		cp.JSONLD, err = ldScript([]map[string]any{
+			breadcrumb(l.lang, cp, copies[l.lang]["v2.nav.compare"]),
+		})
+		if err != nil {
+			return nil, err
+		}
 		if err := run(l.compare, "compare", hc.with(cp.Base), cp); err != nil {
 			return nil, err
 		}
@@ -287,4 +325,25 @@ func (c *ctx) with(base string) *ctx {
 	n := *c
 	n.base = base
 	return &n
+}
+
+// ldScript renders the page's schema.org data as one <script type="application/ld+json"> element. Values come from
+// the copy and the round data; json.Marshal escapes <, > and & so the block cannot end the element early.
+func ldScript(items []map[string]any) (template.HTML, error) {
+	b, err := json.Marshal(items)
+	if err != nil {
+		return "", err
+	}
+	return template.HTML(`<script type="application/ld+json">` + string(b) + `</script>`), nil //nolint:gosec // marshalled JSON, HTML-escaped by encoding/json
+}
+
+func breadcrumb(lang string, p v2Page, name string) map[string]any {
+	home := siteURL
+	if lang == "ar" {
+		home = siteURL + "ar/"
+	}
+	return map[string]any{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": []map[string]any{
+		{"@type": "ListItem", "position": 1, "name": "Fahis", "item": home},
+		{"@type": "ListItem", "position": 2, "name": name, "item": p.Canonical},
+	}}
 }

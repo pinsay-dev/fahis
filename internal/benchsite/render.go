@@ -183,8 +183,43 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		}
 		out[k] = v
 	}
+	newest := measured[0].Date
+	for _, r := range measured[1:] {
+		if r.Date > newest {
+			newest = r.Date
+		}
+	}
+	for k, v := range map[string][]byte{
+		"docs/sitemap.xml": sitemap(newest),
+		"docs/robots.txt":  []byte(robotsTxt),
+	} {
+		if _, dup := out[k]; dup {
+			return nil, fmt.Errorf("benchsite: %s collides with an existing page", k)
+		}
+		out[k] = v
+	}
 	return out, nil
 }
+
+// sitemap lists the six v2 pages with their language alternates; lastmod is the newest measured round's date.
+func sitemap(lastmod string) []byte {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
+	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` + "\n")
+	for _, page := range []string{"", "results/", "compare/"} {
+		en, ar := siteURL+page, siteURL+"ar/"+page
+		for _, loc := range []string{en, ar} {
+			b.WriteString("<url><loc>" + loc + "</loc><lastmod>" + lastmod + "</lastmod>")
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="en" href="` + en + `"/>`)
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="ar" href="` + ar + `"/>`)
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="x-default" href="` + en + `"/></url>` + "\n")
+		}
+	}
+	b.WriteString("</urlset>\n")
+	return []byte(b.String())
+}
+
+const robotsTxt = "User-agent: *\nAllow: /\nSitemap: " + siteURL + "sitemap.xml\n"
 
 // releaseRe finds the newest release heading of CHANGELOG.en.md ("## 0.1.7 (2026-12-08)").
 var releaseRe = regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) \(`)
