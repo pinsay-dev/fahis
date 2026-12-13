@@ -314,7 +314,7 @@
   "v2.nav.compare": "Compare",
   "v2.nav.docs": "Docs",
   "v2.hero.title": "Black-box UI tests for Android, iOS and smart TV",
-  "v2.hero.text": "Works with or without the app's source code: it needs neither the source nor a test build, and an AI agent that can read the source writes tests faster. The agent explores the built app through MCP and saves a readable YAML test; Fahis replays it black-box in CI without an LLM, and reads Arabic and right-to-left screens correctly.",
+  "v2.hero.text": "Works with or without the app's source code, and needs no test build; an AI agent that can read the source writes tests faster. The agent explores the app through MCP and saves a readable YAML test; Fahis replays it black-box in CI without an LLM and reads Arabic screens correctly.",
   "v2.hero.devices": "Qualified today on emulators, simulators and headless Chrome, and on a real Android phone in TestingBot's cloud.",
   "v2.hero.start": "Get started",
   "v2.hero.numbers": "See the benchmark",
