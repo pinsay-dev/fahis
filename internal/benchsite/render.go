@@ -106,6 +106,14 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		}
 		pageMetrics = merged
 	}
+	release, err := currentRelease(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	v2Metrics, _, err := v2PageMetrics(measured, metrics, release)
+	if err != nil {
+		return nil, err
+	}
 
 	out := map[string][]byte{}
 	copies := map[string]map[string]string{"en": en, "ar": ar}
@@ -165,7 +173,7 @@ func Render(repoRoot string) (map[string][]byte, error) {
 	for _, a := range cov.Attributes {
 		attrIDs = append(attrIDs, a.ID)
 	}
-	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Page: pageMetrics, Authoring: newestAuthoring}, logoW, logoH)
+	v2, err := renderV2(repoRoot, copies, covViews, attrIDs, v2Rounds{Measured: measured, Planned: planned, Metrics: metrics, Headline: headline, Page: v2Metrics, Authoring: newestAuthoring}, logoW, logoH)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +183,103 @@ func Render(repoRoot string) (map[string][]byte, error) {
 		}
 		out[k] = v
 	}
+	for k, v := range map[string][]byte{
+		"docs/sitemap.xml": sitemap(newestMeasuredDate(measured)),
+		"docs/robots.txt":  []byte(robotsTxt),
+	} {
+		if _, dup := out[k]; dup {
+			return nil, fmt.Errorf("benchsite: %s collides with an existing page", k)
+		}
+		out[k] = v
+	}
 	return out, nil
+}
+
+// newestMeasuredDate is the largest Date among the measured rounds.
+func newestMeasuredDate(measured []Round) string {
+	newest := ""
+	for _, r := range measured {
+		if r.Date > newest {
+			newest = r.Date
+		}
+	}
+	return newest
+}
+
+// sitemap lists the six v2 pages with their language alternates; lastmod is the newest measured round's date.
+func sitemap(lastmod string) []byte {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
+	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` + "\n")
+	for _, page := range []string{"", "results/", "compare/"} {
+		en, ar := siteURL+page, siteURL+"ar/"+page
+		for _, loc := range []string{en, ar} {
+			b.WriteString("<url><loc>" + loc + "</loc><lastmod>" + lastmod + "</lastmod>")
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="en" href="` + en + `"/>`)
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="ar" href="` + ar + `"/>`)
+			b.WriteString(`<xhtml:link rel="alternate" hreflang="x-default" href="` + en + `"/></url>` + "\n")
+		}
+	}
+	b.WriteString("</urlset>\n")
+	return []byte(b.String())
+}
+
+const robotsTxt = "User-agent: *\nAllow: /\nSitemap: " + siteURL + "sitemap.xml\n"
+
+// releaseRe finds the newest release heading of CHANGELOG.en.md ("## 0.1.7 (2026-12-08)").
+var releaseRe = regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+) \(`)
+
+// currentRelease is the version of the first release heading in CHANGELOG.en.md: the one place the site reads it.
+func currentRelease(repoRoot string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(repoRoot, "CHANGELOG.en.md"))
+	if err != nil {
+		return "", err
+	}
+	m := releaseRe.FindSubmatch(b)
+	if m == nil {
+		return "", fmt.Errorf("benchsite: CHANGELOG.en.md: no release heading \"## X.Y.Z (\"")
+	}
+	return string(m[1]), nil
+}
+
+// v2PageMetrics is what the v2 pages' own copy resolves against: the home round (the headline when no round sets
+// "home") merged with the newest authoring round, every measured round's metrics under "rounds.<id>.<metric>",
+// and "site.release".
+func v2PageMetrics(measured []Round, metrics map[string]*Metrics, release string) (*Metrics, Round, error) {
+	var home, headline Round
+	var authoring *Round
+	for i, r := range measured {
+		if r.Headline {
+			headline = r
+		}
+		if r.Home {
+			home = r
+		}
+		if r.Kind == "authoring" && (authoring == nil || r.ID > authoring.ID) {
+			authoring = &measured[i]
+		}
+	}
+	if home.ID == "" {
+		home = headline
+	}
+	out := &Metrics{values: map[string]string{}}
+	for k, v := range metrics[home.ID].values {
+		out.values[k] = v
+	}
+	if authoring != nil {
+		merged, err := out.Merge(metrics[authoring.ID])
+		if err != nil {
+			return nil, Round{}, err
+		}
+		out = merged
+	}
+	for _, r := range measured {
+		for k, v := range metrics[r.ID].values {
+			out.values["rounds."+r.ID+"."+k] = v
+		}
+	}
+	out.values["site.release"] = release
+	return out, home, nil
 }
 
 var preOpen = regexp.MustCompile(`<pre[\s>]`)
@@ -437,6 +541,7 @@ type pointView struct {
 	Icon   string // sprite id without "i-"
 	Figure bool
 	Method string // "#m-<Method>" link with card.more; "" for none
+	Round  string // "#round-<Round>" link with card.more; "" for none
 }
 
 var (
@@ -447,25 +552,25 @@ var (
 		{Key: "hero.cap.arabic", Icon: "arabic"},
 	}
 	cardsList = []pointView{
-		{"card.arabic", "arabic", true, "arabic"},
-		{"card.reliability", "check", true, "reliability"},
-		{"card.breaks", "shield", true, "breaks"},
-		{"card.time", "time", true, "time"},
+		{"card.arabic", "arabic", true, "arabic", ""},
+		{"card.reliability", "check", true, "reliability", ""},
+		{"card.breaks", "shield", true, "breaks", ""},
+		{"card.time", "time", true, "time", ""},
 	}
 	// limitsList and strengthsList carry an authoring item that quotes ai.* metrics: the pages render only while
 	// docs/benchmark/rounds holds a measured authoring round (its metrics are merged into the page's).
 	limitsList = []pointView{
-		{"limits.speed", "time", true, "time"},
-		{"limits.authoring", "pen", true, "ai"},
-		{"limits.resources", "cpu", true, "resources"},
-		{"limits.devices", "phone", false, ""},
+		{"limits.speed", "time", true, "time", ""},
+		{"limits.authoring", "pen", true, "ai", ""},
+		{"limits.resources", "cpu", true, "resources", ""},
+		{"limits.devices", "phone", false, "", ""},
 	}
 	strengthsList = []pointView{
-		{"strengths.arabic", "arabic", true, "arabic"},
-		{"strengths.reliability", "check", true, "reliability"},
-		{"strengths.breaks", "shield", true, "breaks"},
-		{"strengths.host", "memory", true, "resources"},
-		{"strengths.authoring", "pen", true, "ai"},
+		{"strengths.arabic", "arabic", true, "arabic", ""},
+		{"strengths.reliability", "check", true, "reliability", ""},
+		{"strengths.breaks", "shield", true, "breaks", ""},
+		{"strengths.host", "memory", true, "resources", ""},
+		{"strengths.authoring", "pen", true, "ai", ""},
 	}
 	stepsList = []pointView{
 		{Key: "how.connect", Icon: "plug"},
@@ -576,12 +681,16 @@ type roundView struct {
 	Samples     []sampleView
 	AIVersions  []RoundTool
 	SampleTools []sampleTool
-	TitleKey    string   // copy key of the round's heading
-	LimitKeys   []string // copy keys of "what this round does not show", in order
+	TitleKey    string        // copy key of the round's heading
+	JumpLabel   template.HTML // the round's title, for the v2 jump list
+	LimitKeys   []string      // copy keys of "what this round does not show", in order
 }
 
 // sampleView is one tool's sample file of an authoring round, for the side-by-side viewer.
-type sampleView struct{ Tool, Name, NameKey, Lang, File, URL, Code string }
+type sampleView struct {
+	Tool, Name, NameKey, Lang, File, URL, Code string
+	CodeHTML                                   template.HTML
+}
 
 // sampleTool is one tool's sample files of an authoring round, for the static viewer.
 type sampleTool struct {
@@ -1250,6 +1359,7 @@ func buildAuthoringPanel(r Round, chart func(series, label, better, unit, note s
 			samples = append(samples, sampleView{
 				Tool: t.ID, Name: name, NameKey: key, Lang: sampleLang(e.Name()), File: e.Name(),
 				URL: treeBase + r.ID + "/data/ai/sample/" + t.ID + "/" + e.Name(), Code: string(code),
+				CodeHTML: sampleCodeHTML(string(code)),
 			})
 			n++
 		}

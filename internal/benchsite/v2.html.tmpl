@@ -5,18 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{{tx .TitleKey}}</title>
-<meta name="description" content="{{tx "v2.page.description"}}">
+<meta name="description" content="{{tx .DescKey}}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{.Base}}brand/fahis-app-icon-32.png">
 <link rel="apple-touch-icon" href="{{.Base}}brand/fahis-app-icon-180.png">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Fahis">
+<meta property="og:locale" content="{{if eq .Lang "ar"}}ar_AR{{else}}en_US{{end}}">
+<meta property="og:locale:alternate" content="{{if eq .Lang "ar"}}en_US{{else}}ar_AR{{end}}">
 <meta property="og:title" content="{{tx .TitleKey}}">
-<meta property="og:description" content="{{tx "v2.page.description"}}">
+<meta property="og:description" content="{{tx .DescKey}}">
 <meta property="og:image" content="{{.SiteURL}}brand/social-preview-1280x640.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="{{tx "v2.og.image_alt"}}">
 <meta property="og:url" content="{{.Canonical}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{tx .TitleKey}}">
+<meta name="twitter:description" content="{{tx .DescKey}}">
+<meta name="twitter:image" content="{{.SiteURL}}brand/social-preview-1280x640.png">
+<meta name="twitter:image:alt" content="{{tx "v2.og.image_alt"}}">
 <link rel="canonical" href="{{.Canonical}}">
 <link rel="alternate" hreflang="en" href="{{.AltEN}}">
 <link rel="alternate" hreflang="ar" href="{{.AltAR}}">
 <link rel="alternate" hreflang="x-default" href="{{.AltEN}}">
+{{if eq .Lang "ar"}}<link rel="preload" href="{{.Base}}site/fonts/thmanyahsans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{.Base}}site/fonts/thmanyahsans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+{{end}}
+{{.JSONLD}}
 <link rel="stylesheet" href="{{.Base}}site/v2.css">
 </head>
 <body>
@@ -26,25 +41,37 @@
 {{define "v2header"}}<header class="top"><div class="wrap top-in">
 <a class="logo" href="{{.HomeHref}}"><picture>
 <source srcset="{{.Base}}brand/fahis-logo-gold-transparent-white.svg" media="(prefers-color-scheme: dark)">
-<img src="{{.Base}}brand/fahis-logo-gold-transparent.svg" alt="Fahis" width="{{.LogoW}}" height="{{.LogoH}}">
+<img src="{{.Base}}brand/fahis-logo-gold-transparent.svg" alt="{{tx "v2.logo.alt"}}" width="{{.LogoW}}" height="{{.LogoH}}">
 </picture></a>
 <nav aria-label="{{tx "v2.nav.label"}}"><ul>
 <li><a href="{{.ResultsHref}}"{{if eq .Page "results"}} aria-current="page"{{end}}>{{t "v2.nav.benchmark"}}</a></li>
+<li><a href="{{.RepoURL}}">GitHub</a></li>
 <li><a href="{{.CompareHref}}"{{if eq .Page "compare"}} aria-current="page"{{end}}>{{t "v2.nav.compare"}}</a></li>
 <li><a href="{{.DocsURL}}">{{t "v2.nav.docs"}}</a></li>
-<li><a href="{{.RepoURL}}">GitHub</a></li>
 </ul></nav>
 <a class="lang-switch" href="{{.Other}}" hreflang="{{.OtherLang}}" lang="{{.OtherLang}}">{{t "lang.switch"}}</a>
 </div></header>
 {{end}}
 
 {{define "v2footer"}}<footer class="foot"><div class="wrap">
-<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a> · <a href="{{.V1Href}}">{{t "v2.footer.v1"}}</a></p>
-<p>{{t "footer.license"}} {{t "footer.authors"}}</p>
+<p><a href="{{.RawURL}}">{{t "footer.data"}}</a> · <a href="{{.CompareHref}}">{{t "v2.nav.compare"}}</a> · <a href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
+<p>{{t "footer.license"}} {{t "v2.footer.authors"}}</p>
 </div></footer>
 </body>
 </html>
 {{end}}
+
+{{define "install"}}<div class="install">
+<pre dir="ltr" tabindex="0"><code>npm i -g @pinsay/fahis &amp;&amp; fahis doctor</code></pre>
+<p class="install-note">{{t "v2.install.note"}}</p>
+</div>{{end}}
+
+{{define "cta"}}<section class="cta" aria-labelledby="cta-title"><div class="wrap">
+<h2 id="cta-title">{{t "v2.cta.title"}}</h2>
+<p>{{t "v2.cta.text"}}</p>
+{{template "install" .}}
+<p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
+</div></section>{{end}}
 
 {{define "home"}}{{template "v2head" .}}{{template "v2header" .}}{{$h := .Home}}
 <main id="main">
@@ -52,7 +79,9 @@
 <div class="hero-text">
 <h1>{{t "v2.hero.title"}}</h1>
 <p class="lede">{{t "v2.hero.text"}}</p>
+<p class="hero-devices">{{t "v2.hero.devices"}}</p>
 <p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="#numbers">{{t "v2.hero.numbers"}}</a></p>
+{{template "install" .}}
 </div>
 <figure class="sample-card">
 <figcaption><span dir="ltr">search.fahis.yaml</span></figcaption>
@@ -64,6 +93,7 @@
 <section id="numbers" class="band" aria-labelledby="numbers-title"><div class="wrap">
 <h2 id="numbers-title">{{t "v2.numbers.title"}}</h2>
 <p class="section-lede">{{t "v2.numbers.text"}}</p>
+<p class="numbers-version">{{t "v2.numbers.version"}}</p>
 <div class="numbers-grid">
 <figure class="chart">
 <figcaption class="chart-title">{{t "v2.chart.title"}}</figcaption>
@@ -97,7 +127,7 @@
 <h2 id="not-ahead-title">{{t "limits.title"}}</h2>
 <p class="section-lede">{{t "v2.notahead.text"}}</p>
 <ul class="limits">
-{{range $h.Limits}}<li><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="{{$.ResultsHref}}#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $h.Limits}}<li><h3>{{t (printf "%s.title" .Key)}}</h3>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="{{$.ResultsHref}}#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="{{$.ResultsHref}}#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul>
 <p class="more"><a href="{{.ResultsHref}}#verdict">{{t "v2.notahead.more"}}</a></p>
 </div></section>
@@ -116,11 +146,7 @@
 <p class="more"><a href="{{.CompareHref}}">{{t "v2.compare.more"}}</a></p>
 </div></section>
 
-<section class="cta" aria-labelledby="cta-title"><div class="wrap">
-<h2 id="cta-title">{{t "v2.cta.title"}}</h2>
-<p>{{t "v2.cta.text"}}</p>
-<p class="actions"><a class="btn btn-primary" href="{{.DocsURL}}">{{t "v2.hero.start"}}</a> <a class="btn" href="{{.RepoURL}}">{{t "footer.repo"}}</a></p>
-</div></section>
+{{template "cta" .}}
 </main>
 {{template "v2footer" .}}{{end}}
 
@@ -167,8 +193,8 @@
 <div class="sample-grid">
 {{range .SampleTools}}<details class="sample-tool" open data-tool="{{.Tool}}"><summary>{{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</summary>
 {{range .Files}}<p class="sample-name"><code class="sample-file">{{.File}}</code></p>
-<pre class="sample" dir="ltr" tabindex="0"><code class="lang-{{.Lang}}">{{.Code}}</code></pre>
-{{end}}<p class="sample-link"><a href="{{.TestsURL}}">{{t "ai.sample.full"}}</a></p>
+<pre class="sample" dir="ltr" tabindex="0"><code class="lang-{{.Lang}}" lang="en">{{.CodeHTML}}</code></pre>
+{{end}}<p class="sample-link"><a href="{{.TestsURL}}">{{t "ai.sample.full_of"}} {{if .NameKey}}{{t .NameKey}}{{else}}{{.Name}}{{end}}</a></p>
 </details>
 {{end}}</div>
 </section>{{end}}
@@ -177,8 +203,8 @@
 {{define "results"}}{{template "v2head" .}}{{template "v2header" .}}{{$r := .Results}}
 <main id="main"><div class="wrap page">
 <header class="page-head">
-<h1>{{t "res.title"}}</h1>
-<p class="section-lede">{{t "res.intro"}}</p>
+<h1>{{t "v2.res.title"}}</h1>
+<p class="section-lede">{{t "v2.res.intro"}}</p>
 <nav class="toc" aria-label="{{tx "v2.results.toc"}}"><ul>
 <li><a href="#conditions">{{t "cond.title"}}</a></li>
 <li><a href="#verdict">{{t "v2.results.verdict"}}</a></li>
@@ -191,27 +217,30 @@
 <h2 id="conditions-title">{{t "cond.title"}}</h2>
 <ul class="conditions">
 <li>{{t "cond.device"}}</li>
-<li>{{t "cond.host"}}</li>
-<li>{{t "cond.fixture"}}</li>
-<li>{{t "cond.ports"}}</li>
+<li>{{t "v2.cond.host"}}</li>
+<li>{{t "v2.cond.fixture"}}</li>
+<li>{{t "v2.cond.ports"}}</li>
 <li>{{t "cond.n"}}</li>
-<li>{{t "cond.authors"}}</li>
-<li>{{t "cond.findings"}}</li>
+<li>{{t "v2.cond.authors"}}</li>
+<li>{{t "v2.cond.findings"}}</li>
 </ul>
 </section>
 <section id="verdict" aria-labelledby="verdict-title">
 <h2 id="verdict-title">{{t "v2.results.verdict"}}</h2>
 <div class="pair">
 <div><h3>{{t "strengths.title"}}</h3><ul class="points">
-{{range $r.Strengths}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $r.Strengths}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul></div>
 <div><h3>{{t "limits.title"}}</h3><ul class="points">
-{{range $r.Limits}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{end}}</li>
+{{range $r.Limits}}<li><h4>{{t (printf "%s.title" .Key)}}</h4>{{if .Figure}}<p class="limit-figure">{{t (printf "%s.figure" .Key)}}</p>{{end}}<p>{{t (printf "%s.text" .Key)}}</p>{{if .Method}}<a href="#m-{{.Method}}">{{t "card.more"}}</a>{{else if .Round}}<a href="#round-{{.Round}}">{{t "card.more"}}</a>{{end}}</li>
 {{end}}</ul></div>
 </div>
 </section>
 <section id="rounds" aria-labelledby="rounds-title">
 <h2 id="rounds-title">{{t "v2.results.rounds"}}</h2>
+<nav class="round-jump" aria-label="{{tx "v2.results.jump"}}"><ul>
+{{range $r.Rounds}}<li><a href="#round-{{.ID}}">{{.JumpLabel}}</a></li>
+{{end}}</ul></nav>
 {{range $r.Rounds}}{{.Body}}
 {{end}}</section>
 {{if $r.Planned}}<section id="next" aria-labelledby="next-title">
@@ -229,16 +258,18 @@
 <p class="links"><a href="{{.ReportURL}}">{{t "method.report"}}</a> <a href="{{.RawURL}}">{{t "method.raw"}}</a></p>
 </section>
 {{end}}</section>
-</div></main>
+</div>
+{{template "cta" .}}</main>
 {{template "v2footer" .}}{{end}}
 
 {{define "compare"}}{{template "v2head" .}}{{template "v2header" .}}
 <main id="main"><div class="wrap page">
 <header class="page-head">
-<h1>{{t "cov.title"}}</h1>
+<h1>{{t "v2.compare.h1"}}</h1>
 <p class="section-lede">{{t "v2.cov.intro"}}</p>
 </header>
-<section id="coverage" aria-label="{{tx "cov.title"}}">
+<section id="coverage" aria-labelledby="coverage-title">
+<h2 id="coverage-title">{{t "cov.title"}}</h2>
 <div class="scroll" tabindex="0" role="group" aria-label="{{tx "cov.title"}}">
 <table class="coverage">
 <caption>{{t "cov.title"}}</caption>
@@ -250,7 +281,11 @@
 {{end}}</tbody>
 </table>
 </div>
+</section>
+<section id="reading" aria-labelledby="reading-title">
+<h2 id="reading-title">{{t "v2.compare.reading"}}</h2>
 <p class="cov-legend">{{t "cov.legend.arabic_rtl"}}</p>
 </section>
-</div></main>
+</div>
+{{template "cta" .}}</main>
 {{template "v2footer" .}}{{end}}
