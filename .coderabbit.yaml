@@ -84,7 +84,7 @@ reviews:
     - path: "**/*.{md,html,json,tmpl}"
       instructions: |
         Arabic copy is Modern Standard Arabic (فصحى), not dialect, with English technical terms kept in English (CLI, Android, YAML, MCP). Arabic and English pages say the same thing.
-        The site loads nothing from outside the repo (no CDNs, no web fonts, no trackers).
+        The site loads nothing from outside the repo (no CDNs, no trackers), with one exception: the Arabic web font Thmanyah Sans, loaded only from https://pinsay.dev/fonts/thmanyah/ (thmanyahsans-Regular/Medium/Bold.woff2). Font files are never committed.
     - path: "internal/benchsite/**"
       instructions: |
         Generates the static site under docs/. Generated pages (docs/**/index.html) are committed output: review the generator and templates, not the pages.

@@ -478,7 +478,7 @@ func checkThmanyahFont(t *testing.T, root, rel string) {
 		if !strings.Contains(low, "unicode-range") {
 			t.Errorf("%s: @font-face without unicode-range: %s", rel, ff)
 		}
-		urls := regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(ff, -1)
+		urls := regexp.MustCompile(`(?i)url\(\s*["']?([^"')]*)["']?\s*\)`).FindAllStringSubmatch(ff, -1)
 		if len(urls) != 1 || !allowedFontURL(urls[0][1]) {
 			t.Errorf("%s: @font-face src %v, want one of the three Thmanyah files under %s", rel, urls, fontBase)
 			continue

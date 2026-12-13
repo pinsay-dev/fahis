@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FONT_BASE, PRELOADS, LIVE, fam, ARABIC_STACK, isFontRequest, isAllowedFont } from './fonts.mjs';
+import { FONT_BASE, LIVE, fam, ARABIC_STACK, isFontRequest, isAllowedFont } from './fonts.mjs';
 
 const EVIDENCE = process.env.QA_EVIDENCE;
 const json = (rel) => JSON.parse(fs.readFileSync(new URL(`../../../../docs/benchmark/${rel}`, import.meta.url), 'utf8'));
@@ -128,10 +128,10 @@ for (const p of PAGES) {
     // JSON-LD data blocks are allowed since 2026-12-13-fahis-benchmark-growth-review (growth-review AC10).
     expect(await page.evaluate(() => [...document.scripts].filter((s) => s.type !== 'application/ld+json').length), 'script elements').toBe(0);
     // Font files come only from FONT_BASE (none from the site itself); an English page fetches one only for Arabic
-    // text (unicode-range: the language switch, <span lang="ar">).
+    // text in its content (unicode-range: <span lang="ar">); the language switch uses the system font on English pages.
     const fontReqs = reqs.filter(isFontRequest);
     for (const u of fontReqs) expect(isAllowedFont(u), `font file ${u}`).toBe(true);
-    if (p.lang === 'en' && (await page.locator('[lang="ar"]').count()) === 0) expect(fontReqs, 'font files on an English page with no Arabic text').toEqual([]);
+    if (p.lang === 'en' && (await page.locator('[lang="ar"]:not(.lang-switch)').count()) === 0) expect(fontReqs, 'font files on an English page with no Arabic text').toEqual([]);
     const longest = await page.evaluate(() => {
       const secs = (v) => v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x)) || 0);
       let worst = { s: 0, el: '' };
