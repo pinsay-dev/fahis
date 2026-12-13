@@ -1,9 +1,6 @@
 :root{--ink:#14141A;--bg:#FFFFFF;--accent:#2F5BFF;--on-accent:#FFFFFF;--muted:#5A5F6D;--line:#DDE0E8;--edge:#868C9B;--surface:#F5F6FA;--bar:#868C9B;--yes:#0A6B37;--no:#B3261E;--part:#8A5300;--accent-soft:#E8EEFF;--part-soft:#FFF1D6;--yes-soft:#E3F5EA;--gutter:1rem;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#14141A;--ink:#FFFFFF;--accent:#7EA0FF;--on-accent:#14141A;--muted:#A9AEBD;--line:#34363F;--edge:#7B8193;--surface:#1D1E26;--bar:#7B8193;--yes:#6FDB9A;--no:#FF9A92;--part:#F2C45C;--accent-soft:#22305C;--part-soft:#3A2C10;--yes-soft:#12321F}}
-@font-face{font-family:"thmanyah sans";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/thmanyahsans-Regular.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
-@font-face{font-family:"thmanyah sans";font-weight:500;font-style:normal;font-display:swap;src:url("fonts/thmanyahsans-Medium.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
-@font-face{font-family:"thmanyah sans";font-weight:700;font-style:normal;font-display:swap;src:url("fonts/thmanyahsans-Bold.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
-:lang(ar){font-family:"thmanyah sans","SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8}
+:lang(ar){font-family:"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8}
 *,::before,::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:4.5rem}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
