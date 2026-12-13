@@ -170,10 +170,11 @@ func TestQATVRound(t *testing.T) {
 			}
 			return nil
 		})
-		// The phone rounds keep the phone layout.
+		// The phone rounds keep the phone layout; besides the TV round only an AI-authoring round has a kind
+		// ("authoring", fahis-site-readable Part B), which is not a phone runtime round either.
 		for id, pr := range rs {
-			if id != tvRound && pr.Kind != "" {
-				t.Errorf("round %s: kind %q, only the TV round has a kind", id, pr.Kind)
+			if id != tvRound && pr.Kind != "" && pr.Kind != "authoring" {
+				t.Errorf("round %s: kind %q, only the TV round (and an AI-authoring round, kind authoring) has a kind", id, pr.Kind)
 			}
 		}
 	})

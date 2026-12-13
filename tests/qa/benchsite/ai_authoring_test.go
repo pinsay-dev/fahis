@@ -322,7 +322,9 @@ func TestQAAIAuthoring(t *testing.T) {
 			if a == nil {
 				continue
 			}
-			if a["agent"] != m.Agent.Name || a["agent_version"] != m.Agent.Version || a["model"] != m.Agent.Model {
+			// arms.tsv keeps the CLI's own version line verbatim ("2.1.337 (Claude Code)"); round.json the bare version.
+			verOK := a["agent_version"] == m.Agent.Version || a["agent_version"] == m.Agent.Version+" ("+m.Agent.Name+")"
+			if a["agent"] != m.Agent.Name || !verOK || a["model"] != m.Agent.Model {
 				t.Errorf("arms.tsv %s: agent %q %q model %q, round.json says %q %q %q", tool, a["agent"], a["agent_version"], a["model"], m.Agent.Name, m.Agent.Version, m.Agent.Model)
 			}
 			if a["other_models"] != "-" {
@@ -904,7 +906,7 @@ func TestQAAIAuthoring(t *testing.T) {
 					t.Errorf("%s:%d uses Pixel_8 / emulator-5554: %.120s", rel, i+1, l)
 				}
 			}
-			if hits := excludedNames(string(b)); len(hits) > 0 {
+			if hits := excludedNames(verbatimAgentCode(filepath.ToSlash(rel), string(b))); len(hits) > 0 {
 				t.Errorf("%s names an excluded tool or maker (near: %v)", rel, hits)
 			}
 			return nil
@@ -979,8 +981,9 @@ func TestQAAIAuthoring(t *testing.T) {
 			}
 			tb := tbls[0]
 			head := elements(tb, `<thead\b`)
-			if len(head) == 0 || strings.Count(head[0], "<th") != 2+len(aiTableCols) {
-				t.Errorf("%s: the authoring table head has %d columns, want %d", name, strings.Count(strings.Join(head, ""), "<th"), 2+len(aiTableCols))
+			reTh := regexp.MustCompile(`<th[\s>]`)
+			if len(head) == 0 || len(reTh.FindAllString(head[0], -1)) != 2+len(aiTableCols) {
+				t.Errorf("%s: the authoring table head has %d columns, want %d", name, len(reTh.FindAllString(strings.Join(head, ""), -1)), 2+len(aiTableCols))
 			}
 			var rowTools []string
 			for _, tr := range elements(tb, `<tr\b[^>]*data-tool=`) {
@@ -1251,17 +1254,13 @@ func TestQAAIAuthoring(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("from arms.tsv: Fahis trails on %v; leads on %v (by hand: each trailing dimension is named in #limits)", sortedKeys(trails), sortedKeys(leads))
+		t.Logf("from arms.tsv: Fahis trails on %v; leads on %v (by hand: each trailing dimension is named in #limits)", trueKeys(trails), trueKeys(leads))
 		t.Logf("from arms.tsv: fahis-src beats black-box Fahis on %v, loses on %v (by hand: the page and REPORT.md say whether the source helped)", srcHelps, srcHurts)
 		reAI := regexp.MustCompile(`^ai\.([a-z0-9-]+)\.([a-z_]+)$`)
 		for _, p := range ps {
 			// Every ai.* number on the page is the data's.
 			for _, m := range metrics(p.src) {
-				if s := reAI.FindStringSubmatch(m.id); s != nil {
-					if a := r.arms[s[1]]; a == nil || a[s[2]] != m.value {
-						t.Errorf("%s: %s=%s, arms.tsv says %q", p.name, m.id, m.value, a[s[2]])
-					}
-				}
+				aiValue(t, &r, p.name, reAI, m)
 			}
 			lim, str := element(p.src, "limits"), element(p.src, "strengths")
 			limAI := 0
@@ -1310,11 +1309,7 @@ func TestQAAIAuthoring(t *testing.T) {
 		for i, p := range append(append([]page{}, ps...), resPages...) {
 			if i >= len(ps) {
 				for _, m := range metrics(p.src) {
-					if s := reAI.FindStringSubmatch(m.id); s != nil {
-						if a := r.arms[s[1]]; a == nil || a[s[2]] != m.value {
-							t.Errorf("%s: %s=%s, arms.tsv says %q", p.name, m.id, m.value, a[s[2]])
-						}
-					}
+					aiValue(t, &r, p.name, reAI, m)
 				}
 			}
 			if n := strings.Count(p.src, `id="m-ai"`); n != 1 {
@@ -1395,4 +1390,54 @@ func TestQAAIAuthoringMethodGate(t *testing.T) {
 			t.Errorf("%s has #m-ai, but no measured authoring round exists (PLAN B6)", rel)
 		}
 	}
+}
+
+// aiValue checks one ai.* data element: ai.<arm>.<column> equals arms.tsv; the setup values ai.app.name/version and
+// ai.agent.name/version/model equal round.json (they are no arm's column).
+func aiValue(t *testing.T, r *aiRound, page string, reAI *regexp.Regexp, m metric) {
+	t.Helper()
+	s := reAI.FindStringSubmatch(m.id)
+	if s == nil {
+		return
+	}
+	if a := r.arms[s[1]]; a != nil {
+		if a[s[2]] != m.value {
+			t.Errorf("%s: %s=%s, arms.tsv says %q", page, m.id, m.value, a[s[2]])
+		}
+		return
+	}
+	want, known := map[string]string{"ai.app.name": r.meta.App.Name, "ai.app.version": r.meta.App.Version}[m.id]
+	if r.meta.Agent != nil {
+		if w, ok := map[string]string{"ai.agent.name": r.meta.Agent.Name, "ai.agent.version": r.meta.Agent.Version, "ai.agent.model": r.meta.Agent.Model}[m.id]; ok {
+			want, known = w, true
+		}
+	}
+	if !known {
+		t.Errorf("%s: %s=%s is neither an arm's arms.tsv column nor a setup value of round.json", page, m.id, m.value)
+	} else if m.value != want {
+		t.Errorf("%s: %s=%s, round.json says %q", page, m.id, m.value, want)
+	}
+}
+
+// trueKeys lists the keys set to true, sorted.
+func trueKeys(m map[string]bool) []string {
+	var out []string
+	for k, v := range m {
+		if v {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// verbatimAgentCode drops, from the agent's unedited output (the authored suites data/ai/tests/, the samples
+// data/ai/sample/ and the raw usage data/ai/usage/, which SPEC AC24 keeps unedited), the one Appium API identifier
+// AppiumBy.ANDROID_UIAUTOMATOR, which an Appium suite cannot avoid. Any other spelling, and every other file
+// (REPORT.md, the pages, the copy), is still checked in full.
+func verbatimAgentCode(rel, s string) string {
+	if !regexp.MustCompile(`(^|/)data/ai/(tests|sample|usage)/`).MatchString(rel) {
+		return s
+	}
+	return regexp.MustCompile(`(?i)\bandroid_uiautomator\b`).ReplaceAllString(s, "")
 }

@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -85,13 +86,16 @@ func loadCopy(t *testing.T, root, lang string) map[string]string {
 }
 
 var (
-	reHrefLike  = regexp.MustCompile(`\s(href|src|srcset)="([^"]*)"`)
-	reIDAttr    = regexp.MustCompile(`\sid="([^"]*)"`)
-	reSample    = regexp.MustCompile(`(?s)<pre\b[^>]*class="sample"[^>]*>.*?</pre>`)
-	reStyleAttr = regexp.MustCompile(`\sstyle="([^"]*)"`)
-	reArabic    = regexp.MustCompile(`[\x{0600}-\x{06FF}]`)
-	reLinkTag   = regexp.MustCompile(`(?i)<link\b[^>]*>`)
-	reAnchor    = regexp.MustCompile(`(?s)<a\b[^>]*>.*?</a>`)
+	reHrefLike = regexp.MustCompile(`\s(href|src|srcset)="([^"]*)"`)
+	reIDAttr   = regexp.MustCompile(`\sid="([^"]*)"`)
+	reSample   = regexp.MustCompile(`(?s)<pre\b[^>]*class="sample"[^>]*>.*?</pre>`)
+	// reSampleFile is a file name in the AI-authoring sample viewer; reV2Setup the setup values shown only on v2.
+	reSampleFile = regexp.MustCompile(`(?s)<code\b[^>]*class="sample-file"[^>]*>.*?</code>`)
+	reV2Setup    = regexp.MustCompile(`^ai\.(agent|app)\.[a-z]+$|^ai\.tool\.[a-z0-9-]+\.version$|^ai\.sample$`)
+	reStyleAttr  = regexp.MustCompile(`\sstyle="([^"]*)"`)
+	reArabic     = regexp.MustCompile(`[\x{0600}-\x{06FF}]`)
+	reLinkTag    = regexp.MustCompile(`(?i)<link\b[^>]*>`)
+	reAnchor     = regexp.MustCompile(`(?s)<a\b[^>]*>.*?</a>`)
 )
 
 // resolve turns a relative href of the page docs/.../index.html into a repo-relative file and fragment.
@@ -724,6 +728,9 @@ func TestQASiteV2(t *testing.T) {
 						}
 					}
 					for _, det := range elements(nu, `<details\b`) {
+						if slices.Contains(strings.Fields(openTagAttrs(det)["class"]), "sample-tool") {
+							continue // the AI-authoring sample viewer: all samples shown side by side (PLAN B6), checked in ai-authoring AC26
+						}
 						if _, open := attrs(reOpenTag.FindStringSubmatch(det)[2])["open"]; open || regexp.MustCompile(`<details\b[^>]*\sopen[\s>]`).MatchString(det) {
 							t.Errorf("%s: #%s: a <details> is open at load (detail is one click away)", res.name, id)
 						}
@@ -847,6 +854,7 @@ func TestQASiteV2(t *testing.T) {
 			}
 			body := p.src[strings.Index(p.src, "<body"):]
 			body = reSample.ReplaceAllString(body, " ")
+			body = reSampleFile.ReplaceAllString(body, " ") // the AI-authoring samples' file names (S03-…), as the agent named them
 			body = reData.ReplaceAllString(body, " ")
 			body = allow.ReplaceAllString(text(body), " ")
 			for i, r := range body {
@@ -859,6 +867,9 @@ func TestQASiteV2(t *testing.T) {
 			newOut, newRounds := scopedMetrics(reSample.ReplaceAllString(p.src, " "))
 			check := func(scope string, got, ref map[string]map[string]bool) {
 				for id, vs := range got {
+					if reV2Setup.MatchString(id) {
+						continue // the AI-authoring setup line is v2 only (PLAN B6); ai-authoring AC26/AC27 check it against round.json
+					}
 					for v := range vs {
 						if !ref[id][v] {
 							t.Errorf("%s: %s %s=%q is not a v1 value of that round (v1: %v)", p.name, scope, id, v, sortedKeys(ref[id]))
