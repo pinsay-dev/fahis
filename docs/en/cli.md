@@ -48,6 +48,8 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis heal apply PATCH` | Available ([Repair](repair.md)) | `--check`, `--choose STEP=N` |
 | `fahis worker serve` | Available ([Remote Workers](workers.md)) | `--listen`, `--tls-cert` (required), `--tls-key` (required), `--client-ca` (required), `--policy` (required), `--max-sessions` |
 | `fahis worker check NAME` | Available ([Remote Workers](workers.md)) | `--timeout` |
+| `fahis ecr compile TRACE...` | Available ([below](#fahis-ecr)); turns Explore-Compile-Replay traces into Fahis tests ([Replay Explore-Compile-Replay Traces](ecr-replay.md)) | `--out`, `--platform`, `--app-android`, `--app-ios`, `--match`, `--locale` |
+| `fahis ecr replay TRACE` | Available ([below](#fahis-ecr)); compiles a trace and replays it on a target with no model | `--target` (required), `--params`, `--out`, `--output`, `--timeout`, `--report`, and the compile flags |
 | `fahis cache list` | Available ([Privacy](privacy.md)) | `--older-than` |
 | `fahis cache prune` | Available ([Privacy](privacy.md)) | `--older-than`, `--dry-run` |
 | `fahis version` | Available | `--dependencies` |
@@ -98,6 +100,15 @@ fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخ
 - The name must match `[A-Za-z_][A-Za-z0-9_]*`. A variable's value applies to every selected test that declares it.
 - A name that no selected test declares as a variable (a secret name does not count) fails the run with `INVALID_INPUT` before any device is touched: `--var city: no selected test declares it`.
 - A value replaces only the declared one; it goes through the same single-pass `${name}` expansion, so it may appear in fill text, selector values, `resourceId`, `accessibilityId`, the ID regexes, `contains`, `regex`, `url`, `appId` and `files` ([YAML Tests](yaml-tests.md#variables-and-secrets)). `--var` cannot set a secret, a capture or a flow parameter.
+
+### `fahis ecr`
+
+```sh
+fahis ecr compile TRACE... [--out DIR] [--platform android,ios] [--app-android ID] [--app-ios ID] [--match PROFILE] [--locale TAG]
+fahis ecr replay TRACE --target NAME [--params FILE] [--out DIR] [--output DIR] [--timeout DURATION] [--report FILE] [compile flags]
+```
+
+`compile` turns [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) traces into `*.fahis.yaml` tests with a source map. `replay` compiles one trace and runs it once on a target, then prints `pass`, `bug`, `fixed` or `FAIL` like `ecr replay` does. Flags, parameters, results and what is refused: [Replay Explore-Compile-Replay Traces](ecr-replay.md).
 
 `fahis device stop` takes `--platform` like `fahis device start` does, to name the platform of the device ID.
 

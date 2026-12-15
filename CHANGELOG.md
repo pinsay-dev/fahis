@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.en.md)
 
+## Unreleased
+
+### أُضيف
+- **Explore-Compile-Replay:** يحوّل `fahis ecr compile` آثار [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) (مثلاً من mobile-agent-testers) إلى اختبارات فاحِص مع خريطة مصدر، ويشغّل `fahis ecr replay` أثراً على هدف Android أو iOS دون أي نموذج ويطبع `pass` أو `bug` أو `fixed` أو `FAIL` كما يفعل `ecr replay` ([إعادة تشغيل آثار Explore-Compile-Replay](docs/ar/ecr-replay.md)).
+- **المحدّد `label`** (إضافة إلى Schema 1): يطابق نص العنصر أو تسميته في إمكانية الوصول، كما يطابق `text` في Maestro ([اختبارات YAML](docs/ar/yaml-tests.md)).
+- **الخطوة `hide_keyboard`** في YAML وMCP (إضافة إلى Schema 1): تُخفي لوحة المفاتيح إذا كانت ظاهرة، ولا تفعل شيئاً إذا لم تكن ([اختبارات YAML](docs/ar/yaml-tests.md)).
+- **محاكيات iOS:** يعمل الآن `clear_state` وكذلك `launch` مع `clearState`؛ وهما يعيدان تثبيت التطبيق المثبَّت، وتبقى عناصر سلسلة المفاتيح ([إعداد Apple](docs/ar/apple-setup.md)).
+
 ## 0.1.8 (2026-12-13)
 
 ### أُضيف
