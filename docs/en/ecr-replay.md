@@ -100,345 +100,183 @@ When the trace's `persona.locale` is `ar` or starts with `ar-`, `--match` defaul
 
 ## A Compiled Example
 
-This is the test `fahis ecr compile` writes for the trace `anna-first-item-mobile`, from ECR's own examples. It is a real compile, copied unchanged. The `${ITEM_TITLE}` variable is a trace parameter, and `ACCOUNT_PASSWORD` is a secret.
+This is a short trace written for this page: it launches the app, taps a field, types, taps Add and makes two checks.
+
+```json
+{
+  "schema": "ecr.trace/0",
+  "id": "first-task-short",
+  "adapter": {
+    "id": "mobile-maestro"
+  },
+  "persona": {
+    "id": "anna",
+    "profile": "First-time user of a to-do app.",
+    "goal": "Add her first task."
+  },
+  "steps": [
+    {
+      "id": "open",
+      "action": {
+        "kind": "launchApp",
+        "appId": "com.example.tinytodo",
+        "clearState": true
+      },
+      "checkpoints": [
+        {
+          "id": "empty-list",
+          "check": {
+            "kind": "visible",
+            "target": {
+              "text": "No tasks yet"
+            }
+          },
+          "observed": "held"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "New task"
+        }
+      }
+    },
+    {
+      "id": "type",
+      "action": {
+        "kind": "inputText",
+        "text": "Buy milk"
+      }
+    },
+    {
+      "id": "add",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "text": "Add"
+        }
+      },
+      "checkpoints": [
+        {
+          "id": "task-listed",
+          "check": {
+            "kind": "visible",
+            "target": {
+              "text": "Buy milk"
+            }
+          },
+          "observed": "held"
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "exploredAt": "2026-12-15T00:00:00.000Z",
+    "agent": "written by hand for the docs"
+  }
+}
+```
+
+`fahis ecr compile first-task-short.trace.json --platform android` writes this test, copied here unchanged:
 
 ```yaml fahis
 # Compiled by Fahis from an Explore-Compile-Replay trace: https://github.com/pierridotite/explore-compile-replay
-# Trace: anna-first-item-mobile
-# Trace hash: sha256:fba3d6dd9cad86745d143810879e070472f838020ab38c614c25dd0b0891e77c
+# Trace: first-task-short
+# Trace hash: sha256:891ad215ee5ad63ab69afff207094c6ed4514c67bff5b1781a43478195865684
 # Do not edit by hand. Change the trace and compile again.
 # Replay: fahis ecr replay <trace file> --target <target>
 schemaVersion: 1
-name: "anna: Add her first item without help."
+name: "anna: Add her first task."
 status: validated
 tags: ["ecr"]
 platforms: ["android"]
 app:
-  android: "com.example.todo"
-variables:
-  ITEM_TITLE: ""
-secrets:
-  ACCOUNT_PASSWORD: "ECR_PARAM_ACCOUNT_PASSWORD"
+  android: "com.example.tinytodo"
 defaults:
   match: "exact"
 setup:
   reset: "none"
   launch: false
 steps:
-  # ECR step s1: She opens the app for the first time.
+  # ECR step open
   - id: "s01-terminate"
-    description: "ECR step s1"
+    description: "ECR step open"
     terminate:
       appId: "$app"
   - id: "s01"
-    description: "ECR step s1"
+    description: "ECR step open"
     launch:
       appId: "$app"
       clearState: true
-  # ECR oracle sign-in-shown
+  # ECR oracle empty-list
   - id: "s01-c1-wait"
-    description: "ECR oracle sign-in-shown"
+    description: "ECR oracle empty-list"
     wait:
       predicate:
         kind: "exists"
         selector:
           label:
-            value: "Sign in"
+            value: "No tasks yet"
           state:
             visible: true
   - id: "s01-c1"
-    description: "ECR oracle sign-in-shown"
+    description: "ECR oracle empty-list"
     assert:
       predicate:
         kind: "exists"
         selector:
           label:
-            value: "Sign in"
+            value: "No tasks yet"
           state:
             visible: true
-  # ECR oracle no-crash-dialog
-  - id: "s01-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s01-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s2: She taps the password field. It has no label, only an id.
+  # ECR step field
   - id: "s02"
-    description: "ECR step s2"
+    description: "ECR step field"
     tap:
       target:
         selector:
-          resourceIdRegex: "(?:[A-Za-z0-9._]+:id/)?password_field"
-  # ECR oracle no-crash-dialog
-  - id: "s02-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
           label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s02-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s3
+            value: "New task"
+  # ECR step type
   - id: "s03"
-    description: "ECR step s3"
+    description: "ECR step type"
     fill:
       target:
         selector:
-          resourceIdRegex: "(?:[A-Za-z0-9._]+:id/)?password_field"
-      secret: "ACCOUNT_PASSWORD"
+          label:
+            value: "New task"
+      text: "Buy milk"
       replace: false
-  # ECR oracle no-crash-dialog
-  - id: "s03-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s03-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s4
+  # ECR step add
   - id: "s04"
-    description: "ECR step s4"
+    description: "ECR step add"
     tap:
       target:
         selector:
           label:
-            value: "Sign in"
-  # ECR oracle list-empty
+            value: "Add"
+  # ECR oracle task-listed
   - id: "s04-c1-wait"
-    description: "ECR oracle list-empty"
+    description: "ECR oracle task-listed"
     wait:
       predicate:
         kind: "exists"
         selector:
           label:
-            value: "Nothing here yet (0 items)"
+            value: "Buy milk"
           state:
             visible: true
   - id: "s04-c1"
-    description: "ECR oracle list-empty"
+    description: "ECR oracle task-listed"
     assert:
       predicate:
         kind: "exists"
         selector:
           label:
-            value: "Nothing here yet (0 items)"
-          state:
-            visible: true
-  # ECR oracle no-crash-dialog
-  - id: "s04-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s04-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s5: The list is empty, so she looks for a way to add something.
-  - id: "s05"
-    description: "ECR step s5"
-    tap:
-      target:
-        selector:
-          label:
-            value: "Add item"
-  # ECR oracle no-crash-dialog
-  - id: "s05-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s05-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s6
-  - id: "s06"
-    description: "ECR step s6"
-    fill:
-      target:
-        selector:
-          label:
-            value: "Add item"
-      text: "${ITEM_TITLE}"
-      replace: false
-  # ECR oracle no-crash-dialog
-  - id: "s06-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s06-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s7: The keyboard hides the Save button, so she closes it.
-  - id: "s07"
-    description: "ECR step s7"
-    hide_keyboard: {}
-  # ECR oracle no-crash-dialog
-  - id: "s07-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s07-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  # ECR step s8
-  - id: "s08"
-    description: "ECR step s8"
-    tap:
-      target:
-        selector:
-          label:
-            value: "Save"
-  # ECR oracle item-listed
-  - id: "s08-c1-wait"
-    description: "ECR oracle item-listed"
-    wait:
-      predicate:
-        kind: "exists"
-        selector:
-          label:
-            value: "${ITEM_TITLE}"
-          state:
-            visible: true
-  - id: "s08-c1"
-    description: "ECR oracle item-listed"
-    assert:
-      predicate:
-        kind: "exists"
-        selector:
-          label:
-            value: "${ITEM_TITLE}"
-          state:
-            visible: true
-  # ECR oracle empty-message-gone
-  - id: "s08-c2-wait"
-    description: "ECR oracle empty-message-gone"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "Nothing here yet (0 items)"
-          state:
-            visible: true
-  - id: "s08-c2"
-    description: "ECR oracle empty-message-gone"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "Nothing here yet (0 items)"
-          state:
-            visible: true
-  # ECR oracle no-crash-dialog
-  - id: "s08-i1-wait"
-    description: "ECR oracle no-crash-dialog"
-    wait:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
-          state:
-            visible: true
-  - id: "s08-i1"
-    description: "ECR oracle no-crash-dialog"
-    assert:
-      predicate:
-        kind: "absent"
-        selector:
-          label:
-            value: "App keeps stopping"
+            value: "Buy milk"
           state:
             visible: true
 ```
