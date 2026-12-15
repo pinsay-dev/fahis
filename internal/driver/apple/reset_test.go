@@ -242,8 +242,8 @@ func TestAppsResetStopsWhenTheStepEndsBeforeTheUninstall(t *testing.T) {
 	}
 	a.Sim, a.Run = Simctl{Run: r}, r
 	err := a.Reset(ctx, "dev.pinsay.fahis.demo")
-	if errcode.CodeOf(err) != errcode.ActionTimeout || !strings.Contains(err.Error(), "unchanged") {
-		t.Fatalf("err = %v, want ACTION_TIMEOUT saying the app is unchanged", err)
+	if errcode.CodeOf(err) != errcode.ActionTimeout || !strings.Contains(err.Error(), "still installed with its data") {
+		t.Fatalf("err = %v, want ACTION_TIMEOUT saying the app is still installed", err)
 	}
 	for _, c := range sr.got() {
 		if c.Name == "xcrun" && len(c.Args) > 1 && (c.Args[1] == "uninstall" || c.Args[1] == "install") {
@@ -261,6 +261,9 @@ func TestAppsResetTerminateFailure(t *testing.T) {
 	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
 	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "terminate") || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("err = %v, want DRIVER_ERROR naming terminate", err)
+	}
+	if strings.Count(err.Error(), "boom") != 1 {
+		t.Errorf("the terminate message is repeated: %v", err)
 	}
 	for _, c := range r.got() {
 		if c.Name == "xcrun" && len(c.Args) > 1 && c.Args[1] == "uninstall" {

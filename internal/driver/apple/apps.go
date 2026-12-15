@@ -136,14 +136,15 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	// uninstall on, they must not stop the reset half-way: that left the app uninstalled for every later run (CI,
 	// T37). The uninstall and the reinstall run to their end instead, bounded by reinstallBudget.
 	if err := a.Sim.Terminate(ctx, a.UDID, bundleID); err != nil { // Simctl.Terminate: nil when the app is not running
-		code, msg := errcode.DriverError, err.Error()
+		// Keep the code and the inner cause of a coded error, so its message is not printed twice.
+		code, msg, cause := errcode.DriverError, err.Error(), error(nil)
 		if e, ok := errcode.As(err); ok {
-			code, msg = e.Code, e.Message
+			code, msg, cause = e.Code, e.Message, e.Cause
 		}
-		return errcode.Wrap(code, "app reset: terminate failed, the app is unchanged: "+msg, err)
+		return errcode.Wrap(code, "app reset: terminate failed; the app is still installed with its data: "+msg, cause)
 	}
 	if err := ctx.Err(); err != nil {
-		return errcode.Wrap(errcode.ActionTimeout, "app reset: the step ended before the uninstall; the app is unchanged", err)
+		return errcode.Wrap(errcode.ActionTimeout, "app reset: the step ended before the uninstall; the app is still installed with its data", err)
 	}
 	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), reinstallBudget)
 	defer scancel()
