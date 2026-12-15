@@ -712,7 +712,7 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 // form or add a line).
 var dismissKeyNames = []string{"Done", "done", "Hide keyboard"}
 
-const keyboardStaysMsg = "keyboard still shown; no Done or Hide keyboard key"
+const keyboardStaysMsg = driver.WarnKeyboardStillShown + "; no Done or Hide keyboard key"
 
 // keyboardStaysWarning is hide_keyboard's warning when no safe key hides the keyboard: the step passes (as upstream
 // hideKeyboard: close it if it can, never leave the screen) and a later tap under the keyboard is refused.

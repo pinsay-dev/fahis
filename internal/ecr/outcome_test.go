@@ -118,3 +118,21 @@ func TestFirstBug(t *testing.T) {
 		t.Fatal("an empty map has no bug")
 	}
 }
+
+// TestOutcomeKeyboardHint: the runner's fixed keyboard hint (never app text) is carried into the divergence message
+// of a target not found after a hide_keyboard that left the keyboard shown (T23).
+func TestOutcomeKeyboardHint(t *testing.T) {
+	m := oneTasksMap(t)
+	s := failed("s02", "ELEMENT_NOT_FOUND")
+	s.Message = "selector matched 0 elements; " + runner.KeyboardHint
+	_, r := Outcome(m, attempt(runner.Failed, "", s))
+	want := []Divergence{{Type: "target_not_found", StepID: "name-field", Message: "ELEMENT_NOT_FOUND (fahis step s02): " + runner.KeyboardHint}}
+	if !reflect.DeepEqual(r.Divergences, want) {
+		t.Fatalf("divergences = %+v, want %+v", r.Divergences, want)
+	}
+	s = failed("s02", "WAIT_TIMEOUT")
+	s.Message = runner.KeyboardHint
+	if _, r := Outcome(m, attempt(runner.Failed, "", s)); r.Divergences[0].Message != "WAIT_TIMEOUT (fahis step s02)" {
+		t.Fatalf("hint on a non-ELEMENT_NOT_FOUND divergence: %q", r.Divergences[0].Message)
+	}
+}

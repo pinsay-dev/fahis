@@ -1070,6 +1070,10 @@ type executor struct {
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
 	depth    int               // block nesting of the step being run; 0 = top level
+
+	// keyboardLeft is set when a hide_keyboard step passed with driver.WarnKeyboardStillShown and no later
+	// hide_keyboard, launch or terminate has passed: a target not found may be under that keyboard (KeyboardHint).
+	keyboardLeft bool
 }
 
 // newGuard makes the foreground guard of one step: defaults.foregroundGuardMs (nil = 3000, 0 = off).
@@ -1281,6 +1285,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 				return sr, false
 			}
 			failStep(err, string(errcode.NotStarted))
+			if sr.ErrorCode == string(errcode.ElementNotFound) && e.keyboardLeft {
+				sr.Message += "; " + KeyboardHint
+			}
 			if sr.ErrorCode == string(errcode.ElementNotFound) && e.lastSnap != nil {
 				sr.Detail = nearestDetail(*s.Action.Target.Selector, e.lastSnap.Elements)
 			}
@@ -1328,6 +1335,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	dcancel()
 	sr.Outcome = res.Outcome
 	sr.Warnings = res.Warnings
+	if err == nil {
+		e.noteKeyboard(s.Action.Op, res.Warnings)
+	}
 	if err != nil {
 		if skipUnsupported(err) {
 			return sr, false
@@ -1385,6 +1395,26 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 // observations (Flutter moves elements about 0.5 s after navigation), bounded by defaults.actionTimeoutMs.
 func (e *executor) actionable(ctx context.Context, sel selector.Selector) error {
 	return e.awaitActionable(ctx, sel, "")
+}
+
+// KeyboardHint ends the message of an ELEMENT_NOT_FOUND after a hide_keyboard that left the keyboard shown: on iOS
+// an element under the keyboard is not in the accessibility tree, so it reads as missing, not as covered.
+const KeyboardHint = "an on-screen keyboard is shown (hide_keyboard found no Done or Hide key); the target may be under it"
+
+// noteKeyboard keeps keyboardLeft after a dispatched step: hide_keyboard sets it from its warning, launch and
+// terminate clear it (the app's screen is gone).
+func (e *executor) noteKeyboard(op string, warnings []string) {
+	switch op {
+	case action.OpHideKeyboard:
+		e.keyboardLeft = false
+		for _, w := range warnings {
+			if strings.HasPrefix(w, driver.WarnKeyboardStillShown) {
+				e.keyboardLeft = true
+			}
+		}
+	case action.OpLaunch, action.OpTerminate:
+		e.keyboardLeft = false
+	}
 }
 
 // awaitActionable is actionable; a non-empty coverOp (tap, long-press) also treats a target whose tap point is

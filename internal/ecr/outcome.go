@@ -1,6 +1,8 @@
 package ecr
 
 import (
+	"strings"
+
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/runner"
 )
@@ -91,6 +93,9 @@ func divergenceOf(ref StepRef, s runner.StepResult) *Divergence {
 	switch errcode.Code(s.ErrorCode) {
 	case errcode.ElementNotFound, errcode.AmbiguousSelector:
 		d.Type = "target_not_found"
+		if strings.Contains(s.Message, runner.KeyboardHint) {
+			d.Message += ": " + runner.KeyboardHint
+		}
 	case errcode.WaitTimeout, errcode.ActionTimeout:
 		d.Type = "timeout"
 	case errcode.PreconditionFailed:

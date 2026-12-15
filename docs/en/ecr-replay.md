@@ -286,3 +286,4 @@ steps:
 - There is no TypeScript ECR target yet. The Python tools that read `ecr replay` output read `fahis ecr replay` output as it is.
 - ECR laws L5 and L6 are not claimed.
 - On an iOS simulator, `clear_state` reinstalls the installed app. Keychain items survive, as they do after a real uninstall.
+- On iOS, a keyboard with no Done or Hide key stays on screen after `hideKeyboard`: Fahis never presses Return, which can submit a form. A button under that keyboard is not in the accessibility tree, so the next tap on it fails with `ELEMENT_NOT_FOUND`, and the message says the keyboard may cover the target. The sign-up screen of mobile-agent-testers' Tiny Todo app is such a case (its `Continue` button sits under the keyboard): its traces replay on Android but not on iOS.

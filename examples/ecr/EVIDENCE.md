@@ -1,6 +1,6 @@
 # Live ECR replays: Fahis Android emulator and iOS Simulators
 
-Status: **18 runs done; 11 match the expected result, 7 do not** (the six iOS Tiny Todo runs and one Android native-login-ar run). Nothing was retried and no Fahis code was changed. This is the fourth run, against Fahis `ee68688` (see "First run", "Re-run 1" and "Re-run 2"). The iOS native-login-ar rows now all pass (with the `hide_keyboard` warning). The iOS Tiny Todo rows get past `fill` but fail at the next tap, which sits under the keyboard.
+Status: **18 runs done; 11 match the expected result, 7 do not** (the six iOS Tiny Todo runs and one Android native-login-ar run). Nothing was retried and no Fahis code was changed. This is the fourth run, against Fahis `ee68688` (see "First run", "Re-run 1" and "Re-run 2"). The iOS native-login-ar rows now all pass (with the `hide_keyboard` warning). The iOS Tiny Todo rows get past `fill` but fail at the next tap, which sits under the keyboard: a known Fahis limit (below), so these traces are not replayed on iOS. Fahis `T23` (after this run) adds a keyboard hint to that `ELEMENT_NOT_FOUND`; the rows above were recorded before it.
 
 ## Setup
 
@@ -65,7 +65,7 @@ Failed step of each non-matching row, verbatim from `run.json`:
 
 Warnings on passing rows: on iOS native-login-ar (`fahis-ios-27-2`) runs 1 to 3, step `s06` (`hide_keyboard`) passed with the same warning as above (`keyboard still shown; no Done or Hide keyboard key (Return is never pressed); a later tap or long-press under the keyboard fails with PRECONDITION_FAILED`).
 
-**Known limit (iOS keyboard).** On iOS an iPhone keyboard with no Done or Hide key cannot be hidden safely (Fahis never presses Return, which can submit a form). The step passes with the warning "keyboard still shown", and a later tap under the keyboard is refused with `PRECONDITION_FAILED`; when the target is not even in the accessibility tree (the Tiny Todo `Continue` button), the later step fails with `ELEMENT_NOT_FOUND`. Android hides the keyboard with Back.
+**Known limit (iOS keyboard).** On iOS an iPhone keyboard with no Done or Hide key cannot be hidden safely (Fahis never presses Return, which can submit a form). The step passes with the warning "keyboard still shown", and a later tap under the keyboard is refused with `PRECONDITION_FAILED`; when the target is not even in the accessibility tree (the Tiny Todo `Continue` button), the later step fails with `ELEMENT_NOT_FOUND`, and since `T23` its message adds "an on-screen keyboard is shown (hide_keyboard found no Done or Hide key); the target may be under it". Android hides the keyboard with Back. Tiny Todo's sign-up screen has no Done key, no scroll and no other way to close the keyboard, so its six iOS rows stay failed; the recorded `counter-singular` bug is shown on Android only here. It is shown on iOS only if the `measure-ecr-demo-app` workflow's macOS job reaches it; until then iOS bug proof is unproven.
 
 ## Re-run 2 (Fahis `3550efc`/`28fd2c6`, 2026-12-15 06:28Z to 06:36Z)
 
