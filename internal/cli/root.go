@@ -197,6 +197,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		a.newInitCmd(),
 		a.newMCPCmd(),
 		a.newSaveCmd(),
+		a.newECRCmd(),
 		a.newValidateCmd(),
 		a.newRunCmd(),
 		a.newHealCmd(),
