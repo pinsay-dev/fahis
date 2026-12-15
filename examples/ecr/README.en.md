@@ -34,8 +34,8 @@ Run them from this folder. The first compiles the trace to a Fahis test, the oth
 
 ```sh
 fahis ecr compile traces/native-login-ar.trace.json --out compiled --app-ios dev.pinsay.fahis.demo.nativeios
-ECR_PARAM_PASSWORD=demo-only fahis ecr replay traces/native-login-ar.trace.json --target android
-ECR_PARAM_PASSWORD=demo-only fahis ecr replay traces/native-login-ar.trace.json --target ios --app-ios dev.pinsay.fahis.demo.nativeios
+fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-ar.params.json --target android
+fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-ar.params.json --target ios --app-ios dev.pinsay.fahis.demo.nativeios
 ```
 
 `fahis.config.json` in this folder is found automatically. Build and install the demos first (see their READMEs). The
@@ -50,7 +50,7 @@ The app is not in this repo: clone mobile-agent-testers, build its `demo-app` yo
 emulator. Then replay a trace from your clone of that repo (its values for the parameters are in its own params files):
 
 ```sh
-ECR_PARAM_PASSWORD=<the trace's password> fahis ecr replay <path to the trace> --target android
+fahis ecr replay <path to the trace> --params <params.json> --target android
 ```
 
 `com.example.tinytodo` is already in `allowedApps` of `fahis.config.json`.

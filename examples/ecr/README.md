@@ -33,8 +33,8 @@
 
 ```sh
 fahis ecr compile traces/native-login-ar.trace.json --out compiled --app-ios dev.pinsay.fahis.demo.nativeios
-ECR_PARAM_PASSWORD=demo-only fahis ecr replay traces/native-login-ar.trace.json --target android
-ECR_PARAM_PASSWORD=demo-only fahis ecr replay traces/native-login-ar.trace.json --target ios --app-ios dev.pinsay.fahis.demo.nativeios
+fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-ar.params.json --target android
+fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-ar.params.json --target ios --app-ios dev.pinsay.fahis.demo.nativeios
 ```
 
 يُكتشف `fahis.config.json` في هذا المجلد تلقائيًا. ابنِ التطبيقين وثبّتهما أولًا (انظر README كل منهما). يصل السر إلى
@@ -48,7 +48,7 @@ ECR_PARAM_PASSWORD=demo-only fahis ecr replay traces/native-login-ar.trace.json 
 أثر من نسختك من ذلك المستودع (قيم معاملاته في ملفات params الخاصة به):
 
 ```sh
-ECR_PARAM_PASSWORD=<كلمة مرور الأثر> fahis ecr replay <مسار الأثر> --target android
+fahis ecr replay <مسار الأثر> --params <params.json> --target android
 ```
 
 `com.example.tinytodo` موجود أصلًا في `allowedApps` ضمن `fahis.config.json`.

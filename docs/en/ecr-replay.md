@@ -24,7 +24,7 @@ fahis ecr compile traces/anna-first-item-mobile.trace.json --out tests/ecr
 | `--match PROFILE` | The text match profile: `ar`, `exact`, `nfc`, `ar-search` or `ar-legacy` ([Arabic Matching Profiles](arabic-profiles.md)). Default: `ar` for an Arabic persona, otherwise `exact`. |
 | `--locale TAG` | An app locale (for example `ar-SA`) that the test sets before it launches the app. Never guessed: without the flag, no locale is set. |
 
-Each trace gives two files: `<name>.fahis.yaml`, the test, and `<name>.fahis.map.json`, the source map. `<name>` is the trace `id`. The output is a pure function of the trace and the flags: the same input gives the same bytes, so you can commit both files and compare them in review. The YAML header records the trace `id` and its SHA-256 hash, the same hash ECR computes. The map links every compiled step back to the ECR step (and oracle) it came from, so a failure is reported in the trace's terms. A file that already holds the same bytes is not touched. Fahis prints `compiled <trace id> -> <path> (<n> steps, <m> oracles)` for each trace, and a `note:` line for each diagnostic.
+Each trace gives two files: `<name>.fahis.yaml`, the test, and `<name>.fahis.map.json`, the source map. `<name>` is the trace `id`. The output is a pure function of the trace and the flags: the same input gives the same bytes, so you can commit both files and compare them in review. The YAML header records the trace `id` and its SHA-256 hash, the same hash ECR computes. The map links every compiled step back to the ECR step (and oracle) it came from, so a failure is reported in the trace's terms. A file that already holds the same bytes is not touched. Fahis prints `compiled <trace id> -> <path> (<n> steps, <m> oracles)` for each trace, and a `note:` line for each diagnostic. With `--json`, Fahis prints one JSON object instead: `{"ok", "compiled": [...], "refused": [{"trace", "code", "message"}]}`.
 
 ## Replay
 
@@ -55,9 +55,9 @@ fahis ecr replay traces/anna-first-item-mobile.trace.json --target android-dev -
 | `pass  <id> (fahis, <ms> ms)` | 0 | Every step and every oracle held. |
 | `bug   <id> (fahis, <ms> ms)` | 0 | An oracle recorded as a bug (`"observed": "failed"`) failed again. The bug is still there. The steps after it did not run. |
 | `fixed <id> (fahis, <ms> ms)` | 0 | The trace records a bug, and the test passes now. Remove `"observed": "failed"` from the trace to keep it as a guard. |
-| `FAIL  <id> (fahis, <ms> ms)` | 1 | Anything else: an oracle failed that was recorded as held, or a step could not run. |
+| `FAIL  <id> (fahis, <ms> ms)` | 1 (a test failure), 3 (a missing prerequisite or an unsupported capability), 4 (device or infrastructure) | Anything else: an oracle failed that was recorded as held, or a step could not run. See [Exit Codes](cli.md#exit-codes). |
 
-A line after the result says where it diverged, as `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. It never prints text from the app. The type is `oracle_failed`, `target_not_found`, `timeout`, `unexpected_state` or `action_failed`. A final `run: <path>` line gives the `run.json`. Refused input exits with 2, and a device or infrastructure failure exits with 4 ([Command-Line Reference](cli.md#exit-codes)).
+A line after the result says where it diverged, as `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. It never prints text from the app. The type is `oracle_failed`, `target_not_found`, `timeout`, `unexpected_state` or `action_failed`. A final `run: <path>` line gives the `run.json`. Refused input exits with 2 ([Command-Line Reference](cli.md#exit-codes)).
 
 ## How a Trace Maps to Fahis
 
@@ -90,7 +90,7 @@ Fahis refuses a trace it cannot replay faithfully. It writes nothing for that tr
 - **`Back` on iOS.** iOS has no Back key. Compile with `--platform android`.
 - **A secret on the screen.** A secret parameter in a selector or an oracle would put the secret in the test and the reports.
 - **A second app.** Every `launchApp` must name the same app as the first one.
-- **A trace with no check.** A trace with no checkpoint and no invariant (a raw agent path) compiles to `status: draft`, and `fahis ecr replay` refuses it with `INVALID_INPUT`. Fahis replays only a test that checks something, and it does not invent a check.
+- **A trace with no check.** A trace with no checkpoint and no invariant (a raw agent path) compiles to `status: draft`, and `fahis ecr replay` refuses it with `INVALID_INPUT` and writes nothing. Fahis replays only a test that checks something, and it does not invent a check.
 
 A `swipe` with `from` and `to` keeps its direction and its length, but not the start point. Fahis notes this as `swipe_start_not_kept`.
 
@@ -286,4 +286,4 @@ steps:
 - There is no TypeScript ECR target yet. The Python tools that read `ecr replay` output read `fahis ecr replay` output as it is.
 - ECR laws L5 and L6 are not claimed.
 - On an iOS simulator, `clear_state` reinstalls the installed app. Keychain items survive, as they do after a real uninstall.
-- On iOS, a keyboard with no Done or Hide key stays on screen after `hideKeyboard`: Fahis never presses Return, which can submit a form. A button under that keyboard is not in the accessibility tree, so the next tap on it fails with `ELEMENT_NOT_FOUND`, and the message says the keyboard may cover the target. The sign-up screen of mobile-agent-testers' Tiny Todo app is such a case (its `Continue` button sits under the keyboard): its traces replay on Android but not on iOS.
+- On iOS, a keyboard with no Done or Hide key stays on screen after `hideKeyboard`: Fahis never presses Return, which can submit a form. A button under that keyboard is not in the accessibility tree, so the next `tap`, `long_press`, `fill` or `erase_text` on it fails with `ELEMENT_NOT_FOUND`, and the message says the keyboard may cover the target. The sign-up screen of mobile-agent-testers' Tiny Todo app is such a case (its `Continue` button sits under the keyboard): its traces replay on Android but not on iOS.

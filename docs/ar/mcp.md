@@ -132,7 +132,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `press_key` | `key` و`repeat` | `key` واحد من `enter` و`back` و`home` و`backspace` و`tab` و`search` (بأحرف صغيرة؛ وتحتفظ أداة `press_dpad` بمفاتيح التلفاز بأحرف كبيرة). |
 | `hide_keyboard` | لا شيء | يُخفي لوحة المفاتيح إن كانت ظاهرة، ولا يفعل شيئًا إن لم تكن. يحتاج `key_press`. |
 | `erase_text` | `target` و`chars` | بدون `chars` يُمسح الحقل. |
-| `clear_state` | `appId` | يحتاج `appId` ضمن `allowedApps`. Android فقط. |
+| `clear_state` | `appId` | يحتاج `appId` ضمن `allowedApps`. Android ومحاكيات iOS (يعيد تثبيت التطبيق؛ وتبقى عناصر سلسلة المفاتيح). |
 | `launch` | `appId` و`clearState` و`permissions` و`arguments` | تربط `permissions` كلاً من `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar` بـ `allow` أو `deny` أو `unset`. على Android يكون `unset` هو `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed`؛ وعلى محاكيات iOS هو `simctl privacy reset`؛ وتربط `arguments` الأسماء بنص أو عدد صحيح أو قيمة منطقية أو `{"secretEnv": "NAME"}` (انظر [اختبارات YAML](yaml-tests.md#وسائط-التشغيل)). |
 | `add_media` | `files` | من 1 إلى 10 مسارات نسبية لمجلد المشروع (حيث `fahis.config.json`) ومحصورة فيه. |
 

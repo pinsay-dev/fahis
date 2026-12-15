@@ -171,7 +171,6 @@ finally:
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
 | `press_key` | `key` (`enter` و`back` و`home` و`backspace` و`tab` و`search`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
-| `hide_keyboard` | يُخفي لوحة المفاتيح الظاهرة على الشاشة إن وُجدت، ولا يفعل شيئًا إن لم تكن ظاهرة، فلا يغادر الشاشة أبدًا. وفي Android يفشل إذا بقيت اللوحة ظاهرة بعد الرجوع. وفي iOS تبقى اللوحة التي ليس فيها مفتاح Done أو Hide ظاهرة (ولا يُضغط Return أبدًا): تنجح الخطوة مع التحذير `keyboard still shown` في `run.json` والتقرير، ويفشل بعدها `tap` أو `long_press` على نقطة تحت اللوحة بالخطأ `PRECONDITION_FAILED`. وكثيرًا ما يغيب العنصر الذي تحت تلك اللوحة عن شجرة إمكانية الوصول: فإذا لم تجد خطوة لاحقة هدفها فشلت بالخطأ `ELEMENT_NOT_FOUND`، وتضيف رسالتها أن لوحة مفاتيح ظاهرة على الشاشة وأن الهدف قد يكون تحتها. | ضغطة رجوع واحدة، فقط واللوحة ظاهرة | إخفاء لوحة WDA بمفتاح Done أو Hide keyboard (لا Return أبدًا) |
 | `hide_keyboard` | لا شيء |
 | `erase_text` | `target` و`chars` (من 1 إلى 1000، اختياري) |
 | `clear_state` | `appId` (الافتراضي `$app`) |
@@ -213,6 +212,7 @@ selector:
 |---|---|---|---|
 | `open_link` | يفتح رابطاً في التطبيق `appId` (تطبيق مسموح). يبلغ الرابط 2048 بايتاً كحد أقصى، وله مخطط (scheme) وبلا مسافات؛ والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. | `am start -W -a android.intent.action.VIEW -d URL APP`؛ سطر `Error:` هو `DRIVER_ERROR` | `xcrun simctl openurl` |
 | `press_key` | يضغط مفتاح نظام `repeat` مرة. | `enter` و`back` و`home` و`backspace` و`tab` و`search` | `home` و`enter` و`backspace` و`tab`؛ و`back` و`search` هما `UNSUPPORTED_CAPABILITY` |
+| `hide_keyboard` | يُخفي لوحة المفاتيح الظاهرة على الشاشة إن وُجدت، ولا يفعل شيئًا إن لم تكن ظاهرة، فلا يغادر الشاشة أبدًا. وفي Android يفشل إذا بقيت اللوحة ظاهرة بعد الرجوع. وفي iOS تبقى اللوحة التي ليس فيها مفتاح Done أو Hide ظاهرة (ولا يُضغط Return أبدًا): تنجح الخطوة مع التحذير `keyboard still shown` في `run.json` والتقرير، ويفشل بعدها `tap` أو `long_press` على نقطة تحت اللوحة بالخطأ `PRECONDITION_FAILED`. وكثيرًا ما يغيب العنصر الذي تحت تلك اللوحة عن شجرة إمكانية الوصول: فإذا لم تجد خطوة `tap` أو `long_press` أو `fill` أو `erase_text` لاحقة هدفها فشلت بالخطأ `ELEMENT_NOT_FOUND`، وتضيف رسالتها أن لوحة مفاتيح ظاهرة على الشاشة وأن الهدف قد يكون تحتها. | ضغطة رجوع واحدة، فقط واللوحة ظاهرة | إخفاء لوحة WDA بمفتاح Done أو Hide keyboard (لا Return أبدًا) |
 | `erase_text` | بدون `chars` يمسح الحقل؛ ومع `chars` ينقر عليه وينتقل إلى النهاية ويحذف هذا العدد من المحارف. يحتاج قدرة `fill`. | مسح العنصر / مفتاح الحذف | مسح العنصر / backspace |
 | `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | مدعوم: يعيد تثبيت التطبيق (تُمحى البيانات والإعدادات والأذونات، وتبقى عناصر سلسلة المفاتيح) |
 | `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | مدعوم (كما في `clear_state`) |
