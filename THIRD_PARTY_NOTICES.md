@@ -26,3 +26,5 @@ Each dependency is listed with its version, license and source. Updated with eve
 | github.com/inconshreveable/mousetrap (Windows only) | v1.1.0 | Apache-2.0 | https://github.com/inconshreveable/mousetrap |
 | github.com/yusufpapurcu/wmi (Windows only) | v1.2.4 | MIT | https://github.com/yusufpapurcu/wmi |
 | Lucide (site icons, docs/site/icons.svg) | 0.468.0 | ISC | https://lucide.dev |
+| mobile-agent-testers (test fixtures: internal/ecr/testdata/upstream, tests/qa/ecr/testdata/upstream) | 9c921cb | MIT | https://github.com/pierridotite/mobile-agent-testers |
+| explore-compile-replay (test fixtures: internal/ecr/testdata/upstream, tests/qa/ecr/testdata/upstream) | 96b41f0 | Apache-2.0 | https://github.com/pierridotite/explore-compile-replay |
