@@ -1,0 +1,97 @@
+schemaVersion: 1
+name: "iOS parity: new actions (TestingBot: no home, permissions or media)"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-by-link
+    run_flow:
+      file: flows/open-parity.fahis-flow.yaml
+      params:
+        query: "a=1&b=2"
+
+  - id: link-params
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: link_params}
+        expected: "a=1&b=2"
+
+  - id: fill-field
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "مرحبا بالعالم"
+      replace: true
+
+  - id: erase-seven
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+      chars: 7
+
+  - id: field-trimmed
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: field}
+        expected: "مرحبا"
+
+  - id: erase-all
+    erase_text:
+      target:
+        selector: {accessibilityId: field}
+
+  - id: fill-again
+    fill:
+      target:
+        selector: {accessibilityId: field}
+      text: "سلام"
+      replace: true
+
+  - id: press-enter
+    press_key:
+      key: enter
+
+  - id: submitted
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: submitted}
+        expected: "تم: سلام"
+
+  - id: back-by-link
+    open_link:
+      url: "fahisdemo://parity?back=1"
+
+  - id: link-visible-again
+    wait:
+      predicate:
+        kind: visible
+        selector: {accessibilityId: link_params}
+
+  - id: back-link-params
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: link_params}
+        expected: "back=1"
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

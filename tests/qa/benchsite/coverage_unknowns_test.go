@@ -241,9 +241,10 @@ func TestQACoverageUnknowns(t *testing.T) {
 				continue
 			}
 			if old.Value != "unknown" || strings.HasPrefix(k, "fahis.") {
-				// fahis.android may move past its 2026-12-06 value only to the TestingBot real-device qualification
-				// (qualification/testingbot-real-devices.md, 2026-12-08); its content is checked by benchsite AC10.
-				if k == "fahis.android" {
+				// fahis.android and fahis.ios may move past their 2026-12-06 value only to the TestingBot real-device
+				// qualification (qualification/testingbot-real-devices.md: Android 2026-12-08, iOS 2026-12-15); their
+				// content is checked by benchsite AC10.
+				if k == "fahis.android" || k == "fahis.ios" {
 					if c := decodeCell(t, raw); c.Value == old.Value && strings.Contains(c.Level, "qualified on TestingBot real devices") {
 						continue
 					}

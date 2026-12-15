@@ -11,7 +11,7 @@ title: التشغيل على أجهزة TestingBot الحقيقية
 
 يستطيع فاحِص (Fahis) تشغيل هاتف Android فعلي أو iPhone في سحابة TestingBot الأوروبية. يتصل بمحور Appium الخاص بـ TestingBot عبر HTTPS، فلا تحتاج إلى Android SDK محلي ولا `adb` ولا Appium ولا Java. الملف التنفيذي `fahis` هو كل ما تثبّته.
 
-Android متاح ومُختبَر على أجهزة TestingBot الفعلية ([حالة التأهيل](#12-حالة-الاختبار-والتأهيل)). أما iOS (`platform: "ios"`، وملف `.ipa`) فمُنفَّذ وغير مُختبَر بعد: انظر [أجهزة iOS الحقيقية](#13-أجهزة-ios-الحقيقية).
+Android وiOS متاحان ومُختبَران على أجهزة TestingBot الفعلية ([حالة التأهيل](#12-حالة-الاختبار-والتأهيل)). ويشغّل iOS (`platform: "ios"`) ملف `.ipa`: إما غير موقَّع (يعيد TestingBot توقيعه) أو موقَّعًا بشهادة Enterprise مع `resigningEnabled: false`؛ انظر [أجهزة iOS الحقيقية](#13-أجهزة-ios-الحقيقية).
 
 ## 2. الحساب وبيانات الاعتماد
 
@@ -227,6 +227,8 @@ jobs:
 
 هواتف Android على TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية`: اجتازت مجموعة اختبارات حية على هاتف Pixel 8 فعلي (Android 17) في 2026-12-08 ([الأدلة](../../qualification/testingbot-real-devices.md)). لم تُشغَّل طرازات أو إصدارات أخرى، ولا يشمل ذلك الهواتف الموصولة محلياً عبر USB. انظر [مصفوفة الدعم](support-matrix.md).
 
+أجهزة iPhone على TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية`: اجتازت مجموعة اختبارات عقد العرض التجريبي لـ iOS على iPhone 16 فعلي (iOS 26.5) في 2026-12-15 ([الأدلة](../../qualification/testingbot-real-devices.md#ios-run-2026-12-15-on-fc7b89f)). لم تُجتَز طرازات أو إصدارات أخرى، ولا يشمل ذلك أجهزة iPhone الموصولة محلياً عبر USB.
+
 ## 13. أجهزة iOS الحقيقية
 
 يستطيع فاحِص أيضاً تشغيل جهاز iPhone حقيقي على TestingBot (XCUITest عبر موزّع TestingBot). لا تحتاج إلى حساب Apple Developer، ولا إلى جهاز Mac في التكامل المستمر سوى للبناء.
@@ -270,7 +272,7 @@ mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ &&
 | الروابط العميقة (Deep links) | مدعومة (`mobile: deepLink`). |
 | `app_reset` | مدعومة (`removeApp` + `installApp` برابط التطبيق الخاص بالجلسة). |
 | `key_press` | محدودة: زر الرئيسية (home) لا يُخرج التطبيق إلى الشاشة الرئيسية على أجهزة iPhone الحقيقية في TestingBot. |
-| إدخال Unicode | محدود: `set_value` مع التحقق بالقراءة الراجعة؛ ولا يُعتمد مؤهَّلاً إلا بعد اجتياز الاختبار الحي. |
+| إدخال Unicode | محدود: `set_value` مع التحقق بالقراءة الراجعة؛ واجتاز النص العربي الاختبار الحي على iPhone 16 (iOS 26.5). |
 | `app_install` | غير مدعوم: يثبّت TestingBot التطبيق عند بدء الجلسة؛ ولا تثبيت أثناء الجلسة. |
 | `media_push` | غير مدعوم: دفع الملفات غير متاح على أجهزة iPhone الحقيقية في TestingBot. |
 | `permissions` | غير مدعوم: تغيير الأذونات يتطلب محاكياً؛ ولا يمنح TestingBot أي إذن أثناء التشغيل على أجهزة iPhone الحقيقية. |
@@ -278,4 +280,4 @@ mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ &&
 
 **الأجهزة المشغولة.** إذا كان الجهاز الذي سمّيته بالاسم الدقيق قيد الاستعمال، يستسلم TestingBot بعد نحو 390 ثانية برسالة «device is currently in use». فضّل نمطًا في `device` (`iPhone*`) على اسم واحد محدد: يختار Fahis حينها جهازًا مطابقًا متاحًا. ويُبلغ فاحِص عن الفشل بالخطأ `RESOURCE_LIMIT`.
 
-**الحالة.** دعم iOS على TestingBot منفَّذ وغير مؤهَّل بعد على جهاز حي.
+**الحالة.** دعم iOS على TestingBot بمستوى `مُختبَر على أجهزة TestingBot الفعلية` (iPhone 16، iOS 26.5): انظر [حالة التأهيل](#12-حالة-الاختبار-والتأهيل).

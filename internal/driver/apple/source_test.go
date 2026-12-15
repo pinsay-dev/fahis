@@ -361,3 +361,74 @@ func TestParseSourceSwiftUIWrapperKeepsOnlyChildIdentity(t *testing.T) {
 		}
 	}
 }
+
+// layeredWrapperXML is the iOS 26.5 toolbar shape: a labelled Other, an anonymous Other with layerRect, then the control.
+func layeredWrapperXML(pc, layerRect, layerAttrs, cc string) []byte {
+	return []byte(`<AppiumAUT><XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" label="App" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">` +
+		`<XCUIElementType` + pc + ` type="XCUIElementType` + pc + `" name="back" label="رجوع" enabled="true" visible="true" accessible="false" x="313" y="63" width="60" height="36" index="0" traits="">` +
+		`<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" ` + layerRect + layerAttrs + ` index="0" traits="">` +
+		`<XCUIElementType` + cc + ` type="XCUIElementType` + cc + `" name="back" label="رجوع" enabled="true" visible="true" accessible="true" x="313" y="63" width="60" height="36" index="0" traits="Button"/>` +
+		`</XCUIElementTypeOther></XCUIElementType` + pc + `></XCUIElementTypeApplication></AppiumAUT>`)
+}
+
+func TestParseSourceWrapperLooksThroughAnonymousLayer(t *testing.T) {
+	cases := []struct {
+		name                   string
+		xml                    []byte
+		pc, cc                 string
+		outerKept, controlKept bool
+	}{
+		{"iOS 26.5 toolbar (live shape)", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, "", "Button"), "Other", "Button", false, true},
+		{"layer with another frame", layeredWrapperXML("Other", `x="313" y="63" width="50" height="36"`, "", "Button"), "Other", "Button", true, true},
+		{"Button over a layer over its StaticText", layeredWrapperXML("Button", `x="313" y="63" width="60" height="36"`, "", "StaticText"), "Button", "StaticText", true, true},
+		{"layer with a value", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` value="confidential note"`, "Button"), "Other", "Button", true, true},
+		{"layer with a placeholder", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` placeholderValue="note"`, "Button"), "Other", "Button", true, true},
+		{"selected layer", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` selected="true"`, "Button"), "Other", "Button", true, true},
+		{"focused layer", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` focused="true"`, "Button"), "Other", "Button", true, true},
+	}
+	for _, c := range cases {
+		root, _, err := ParseSource(c.xml, SourceOptions{Scale: 2})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		outer, ctl := find(root, c.pc)[0], find(root, c.cc)[0]
+		if c.pc == c.cc {
+			ctl = find(root, c.cc)[1]
+		}
+		for _, e := range []struct {
+			who  string
+			n    *driver.RawNode
+			kept bool
+		}{{"outer", outer, c.outerKept}, {"control", ctl, c.controlKept}} {
+			kept := e.n.ResourceID == "back" && e.n.AccessibilityLabel == "رجوع"
+			if kept != e.kept || (!kept && (e.n.ResourceID != "" || e.n.AccessibilityLabel != "")) {
+				t.Errorf("%s: %s = %q %q, want kept=%v", c.name, e.who, e.n.ResourceID, e.n.AccessibilityLabel, e.kept)
+			}
+		}
+	}
+}
+
+func TestParseSourceIOS265ToolbarBackMatchesOnce(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "appium_source_ios26_5_toolbar.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _, err := ParseSource(b, SourceOptions{Scale: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []*driver.RawNode
+	var walk func(n *driver.RawNode)
+	walk = func(n *driver.RawNode) {
+		if n.ResourceID == "back" {
+			got = append(got, n)
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	if len(got) != 1 || got[0].Class != "XCUIElementTypeButton" {
+		t.Fatalf("want exactly one back node of class XCUIElementTypeButton, got %d: %+v", len(got), got)
+	}
+}
