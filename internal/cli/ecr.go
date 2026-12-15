@@ -254,8 +254,6 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 	return cmd
 }
 
-// replayParams reads the replay's parameter values: environment ECR_PARAM_<NAME> first, then the --params file.
-// fromFile lists the names whose value came from the file.
 // envNameKey is how the host compares environment names: Windows ignores case, Linux and macOS do not.
 func envNameKey(goos, name string) string {
 	if goos == "windows" {
@@ -280,6 +278,8 @@ func secretEnvGuard(goos string, params []ecr.Param, fromFile map[string]bool, a
 	return nil
 }
 
+// replayParams reads the replay's parameter values: environment ECR_PARAM_<NAME> first, then the --params file.
+// fromFile lists the names whose value came from the file.
 func replayParams(declared []ecr.Param, file string) (values map[string]string, fromFile map[string]bool, err error) {
 	var given map[string]string
 	if file != "" {

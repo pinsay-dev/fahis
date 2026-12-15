@@ -54,7 +54,8 @@ if [ "$platform" = "android" ]; then engines="fahis maestro"; else engines="fahi
 mkdir -p "$OUT_DIR/logs" "$PROJECT_DIR"
 cp "$here/fahis.config.$platform.json" "$PROJECT_DIR/fahis.config.json"
 
-# mobile-agent-testers' own public test values (traces/demo-app/*/NAME.params.json). Passed, never printed.
+# mobile-agent-testers' own public test values (traces/demo-app/*/NAME.params.json). Passed, and the secret one is never
+# printed; a failed Fahis step's message appended to its log (measure.sh) can quote the ordinary ones (NAME, EMAIL).
 printf '%s\n' '{"NAME": "Anna", "EMAIL": "anna@example.com", "PASSWORD": "only-for-this-test"}' >"$PARAMS_FILE"
 chmod 600 "$PARAMS_FILE"
 

@@ -77,7 +77,9 @@ elif [ "$engine" = "fahis" ]; then
   if [ "$compile_only" = 1 ]; then
     cmd=(fahis ecr compile "$trace_abs" --platform "$platform" --out "$attempt/compiled")
   else
-    cmd=(fahis ecr replay "$trace_abs" --target "$platform" --platform "$platform"
+    # --timeout: the per-test deadline (default 2 min) covers the session start (about a minute on a CI simulator)
+    # and an app reset that can take up to 2 min more on a busy runner (T37).
+    cmd=(fahis ecr replay "$trace_abs" --target "$platform" --platform "$platform" --timeout 10m
       --params "$PARAMS_FILE" --out "$attempt/compiled" --report "$attempt/report.json")
   fi
 else

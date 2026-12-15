@@ -52,8 +52,17 @@ func TestAppResetStepGetsItsBudget(t *testing.T) {
 		dir := t.TempDir()
 		launch := "  - id: open\n    launch:\n      appId: \"$app\"\n      clearState: true\n"
 		p := writeTest(t, dir, "a.fahis.yaml", "", launch+assertTitle)
-		b, _ := os.ReadFile(p)
-		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "actionTimeoutMs: 300", "actionTimeoutMs: 1000", 1)), 0o644)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := strings.Replace(string(b), "actionTimeoutMs: 300", "actionTimeoutMs: 1000", 1)
+		if body == string(b) {
+			t.Fatal("the fixture header no longer sets actionTimeoutMs: 300")
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		res, err := Run(context.Background(), []string{p}, o)
 		if err != nil {
 			t.Fatal(err)
