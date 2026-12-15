@@ -33,7 +33,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `scrollUntilVisible: {element: X, direction: DOWN}` | `swipe` with `until: {selector: X}`, `maxSwipes` | Stops when the element is fully visible, at the end of the list, or after `maxSwipes`. See below. |
 | `swipe: {start: "90%,50%", end: "10%,50%"}` | `swipe` with `direction` and a `target` element | No coordinates or percentages: the swipe is on an element's scroll container. See the example below. |
 | `swipe: {direction: UP}` | `swipe: {direction: up}` | Without a target, the viewport. `distance` 0.1 to 0.9, `durationMs` 50 to 5000. |
-| `tapOn: "text"` / `{id: x}` | `tap` with `target.selector` | The target must be one element; Fahis waits for it to be stable, then taps once. |
+| `tapOn: "text"` / `{id: x}` | `tap` with `target.selector` | The target must be one element; Fahis waits for it to be stable, then taps once. `selector.label` matches text or accessibility label, as Maestro's `text` does. |
 | `tapOn: {point: "50%,50%"}` | no equivalent | No coordinate taps. Select an element. |
 | `tapOn: {text: "Cancel\|إلغاء", optional: true}` | `tap` with `selector.text.regex: "Cancel\|إلغاء"` and `skipIfAbsent: true` | Tolerates **absence only** (after `absentTimeoutMs`, default 3000). An ambiguous or disabled target still fails. Fahis's own `optional` means something else (unsupported capability). |
 | `repeat: {times: 5, commands: […]}` | `repeat: {times: 5, steps: […]}` | `times` is required (1 to 100). |

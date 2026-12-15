@@ -949,7 +949,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "accessibilityIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
-        "name":{"$ref":"#/$defs/TextMatch"}
+        "name":{"$ref":"#/$defs/TextMatch"},
+        "label":{"$ref":"#/$defs/TextMatch"}
       }
     },
     "Selector": {
@@ -957,7 +958,7 @@ The generated JSON files are committed and checked against this contract. Runtim
       "anyOf":[
         {"required":["resourceId"]},{"required":["resourceIdRegex"]},
         {"required":["accessibilityId"]},{"required":["accessibilityIdRegex"]},
-        {"required":["role"]},{"required":["text"]},{"required":["name"]}
+        {"required":["role"]},{"required":["text"]},{"required":["name"]},{"required":["label"]}
       ],
       "properties":{
         "resourceId":{"type":"string","minLength":1},
@@ -967,6 +968,7 @@ The generated JSON files are committed and checked against this contract. Runtim
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
         "name":{"$ref":"#/$defs/TextMatch"},
+        "label":{"$ref":"#/$defs/TextMatch"},
         "within":{"$ref":"#/$defs/SelectorAtom"},
         "state":{
           "type":"object","additionalProperties":false,"minProperties":1,

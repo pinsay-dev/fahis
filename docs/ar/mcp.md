@@ -122,7 +122,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 
-تستخدم مطابقة النص الافتراضي نفسه في YAML: غياب `match` يعني `textMatch` في المشروع (`ar` ما لم يُضبط غيره)، فيقارن المحدّد الذي تستكشف به النص كما سيفعل الاختبار المصدَّر ([ملفات المطابقة العربية](arabic-profiles.md)). تقبل المحدّدات `resourceIdRegex` و`accessibilityIdRegex`، ويقبل `text` و`name` الحقلين `contains` و`regex`، ويقبل شرط `text` الحقول `contains` و`regex` و`negate`؛ والشرط `digits` متاح في `wait_for` و`assert_state` والدفعات.
+تستخدم مطابقة النص الافتراضي نفسه في YAML: غياب `match` يعني `textMatch` في المشروع (`ar` ما لم يُضبط غيره)، فيقارن المحدّد الذي تستكشف به النص كما سيفعل الاختبار المصدَّر ([ملفات المطابقة العربية](arabic-profiles.md)). تقبل المحدّدات `resourceIdRegex` و`accessibilityIdRegex`، ويقبل `text` و`name` و`label` الحقلين `contains` و`regex` (يطابق `label` عنصرًا يطابق نصُّه أو اسمُه)، ويقبل شرط `text` الحقول `contains` و`regex` و`negate`؛ والشرط `digits` متاح في `wait_for` و`assert_state` والدفعات.
 
 ## الإجراءات الجديدة
 

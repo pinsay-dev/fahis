@@ -122,7 +122,7 @@ Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp
 
 Actions allowed in `execute_batch`: `tap`, `long_press`, `fill`, `swipe`, `navigate`, `press_dpad`, `launch`, `terminate`, `wait`, `assert`, and the [new actions](#new-actions) `open_link`, `press_key`, `erase_text`, `clear_state`, `add_media`. Their fields are the same as the YAML step bodies (see [YAML Tests](yaml-tests.md)), written as `{"op": "tap", "target": {...}}`.
 
-Text matching uses the same default as YAML: an omitted `match` takes the project's `textMatch` (`ar` unless configured), so a selector you explore with compares text the way the exported test will ([Arabic Matching Profiles](arabic-profiles.md)). Selectors accept `resourceIdRegex` and `accessibilityIdRegex`, `text` and `name` accept `contains` and `regex`, and the `text` predicate accepts `contains`, `regex` and `negate`; the `digits` predicate is available in `wait_for`, `assert_state` and batches.
+Text matching uses the same default as YAML: an omitted `match` takes the project's `textMatch` (`ar` unless configured), so a selector you explore with compares text the way the exported test will ([Arabic Matching Profiles](arabic-profiles.md)). Selectors accept `resourceIdRegex` and `accessibilityIdRegex`, `text`, `name` and `label` accept `contains` and `regex` (`label` matches an element whose text or name matches), and the `text` predicate accepts `contains`, `regex` and `negate`; the `digits` predicate is available in `wait_for`, `assert_state` and batches.
 
 ## New Actions
 

@@ -181,7 +181,7 @@ finally:
 
 كل خطوة `tap` أو `long_press` أو `fill` أو `erase_text` أو `copy_text` أو `wait`، وكل `swipe` له `target`، تقبل أيضاً `skipIfAbsent` و`absentTimeoutMs`. ويقبل `swipe` كذلك `until` و`maxSwipes` ([الانتظار والتحقق](waits-assertions.md#السحب-حتى-الظهور)). لكل خطوة مفتاح إجراء واحد بالضبط؛ ومفتاحا الكتلتين و`copy_text` يمنعان وجود مفتاح إجراء معهما.
 
-الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `resourceIdRegex` أو `accessibilityId` أو `accessibilityIdRegex` أو `role` أو `text` أو `name`:
+الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `resourceIdRegex` أو `accessibilityId` أو `accessibilityIdRegex` أو `role` أو `text` أو `name` أو `label`:
 
 ```yaml
 selector:
@@ -194,6 +194,8 @@ selector:
   within:
     accessibilityId: login-form
 ```
+
+يطابق `label` عنصرًا يطابق نصُّه **أو** اسمُه (التسمية التي تقرؤها أدوات الإتاحة، أو التلميح في حقل الإدخال) القيمةَ، كما يفعل `text` في Maestro. وإذا كانت كل العناصر المطابقة عنصرَ تحكم واحدًا مع تسميته (كلٌّ منها داخل الذي قبله) استُخدم أعمقها؛ أما العناصر المتجاورة فتبقى مطابقة ملتبسة.
 
 قيم `role` الصالحة هي `button` و`input` و`text` و`heading` و`link` و`checkbox` و`radio` و`switch` و`image` و`list` و`list_item` و`scroll_container` و`container`.
 

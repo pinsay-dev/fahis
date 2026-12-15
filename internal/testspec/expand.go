@@ -337,7 +337,7 @@ func regexFields(a *action.Action) []*string {
 	for _, sel := range selectorsOf(a) {
 		for _, at := range atomsOf(sel) {
 			out = append(out, &at.ResourceIDRegex, &at.AccessibilityIDRegex)
-			for _, tm := range []*selector.TextMatch{at.Text, at.Name} {
+			for _, tm := range []*selector.TextMatch{at.Text, at.Name, at.Label} {
 				if tm != nil {
 					out = append(out, &tm.Regex)
 				}
@@ -547,7 +547,7 @@ func mapStrings(a *action.Action, f func(string, bool) (string, error)) error {
 					return err
 				}
 			}
-			for _, tm := range []*selector.TextMatch{at.Text, at.Name} {
+			for _, tm := range []*selector.TextMatch{at.Text, at.Name, at.Label} {
 				if tm == nil {
 					continue
 				}
@@ -701,6 +701,14 @@ func cloneAtom(a selector.Atom) selector.Atom {
 	if a.Name != nil {
 		n := *a.Name
 		a.Name = &n
+	}
+	if a.Label != nil {
+		l := *a.Label
+		a.Label = &l
+	}
+	if a.Label != nil {
+		l := *a.Label
+		a.Label = &l
 	}
 	return a
 }

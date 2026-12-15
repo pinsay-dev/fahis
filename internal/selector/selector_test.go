@@ -580,3 +580,74 @@ func TestFindWithinSingleChildIDContainer(t *testing.T) {
 		}
 	}
 }
+
+func labelEls() []distiller.Element {
+	return []distiller.Element{
+		{Role: distiller.RoleText, Text: "OnlyText", Visible: true, Enabled: true, ParentIndex: -1},
+		{Role: distiller.RoleButton, Name: "OnlyName", Visible: true, Enabled: true, ParentIndex: -1},
+		{Role: distiller.RoleInput, Name: "Email hint", Visible: true, Enabled: true, ParentIndex: -1},
+	}
+}
+
+func TestLabelMatchesTextOrName(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  int
+	}{
+		{"text only", "OnlyText", 0},
+		{"name only", "OnlyName", 1},
+		{"hint of an input", "Email hint", 2},
+		{"neither", "Nothing", -1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			idx, err := Resolve(Selector{Atom: Atom{Label: &TextMatch{Value: tc.value}}}, labelEls())
+			if tc.want < 0 {
+				if code := errcode.CodeOf(err); code != errcode.ElementNotFound {
+					t.Fatalf("code = %q, want %q", code, errcode.ElementNotFound)
+				}
+				return
+			}
+			if err != nil || idx != tc.want {
+				t.Fatalf("idx = %d, err = %v, want %d", idx, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestLabelControlAndItsOwnLabelResolveDeepest(t *testing.T) {
+	els := []distiller.Element{
+		{Role: distiller.RoleButton, Name: "Continue", Visible: true, Enabled: true, ParentIndex: -1},
+		{Role: distiller.RoleText, Text: "Continue", Visible: true, Enabled: true, ParentIndex: 0},
+	}
+	idx, err := Resolve(Selector{Atom: Atom{Label: &TextMatch{Value: "Continue"}}}, els)
+	if err != nil || idx != 1 {
+		t.Fatalf("label: idx = %d, err = %v, want 1", idx, err)
+	}
+	idx, err = Resolve(Selector{Atom: Atom{Name: &TextMatch{Value: "Continue"}}}, els)
+	if err != nil || idx != 0 {
+		t.Fatalf("name: idx = %d, err = %v, want 0", idx, err)
+	}
+}
+
+func TestLabelSiblingsStayAmbiguous(t *testing.T) {
+	els := []distiller.Element{
+		{Role: distiller.RoleText, Text: "Add", Visible: true, Enabled: true, ParentIndex: -1},
+		{Role: distiller.RoleText, Text: "Add", Visible: true, Enabled: true, ParentIndex: -1},
+	}
+	_, err := Resolve(Selector{Atom: Atom{Label: &TextMatch{Value: "Add"}}}, els)
+	if code := errcode.CodeOf(err); code != errcode.AmbiguousSelector {
+		t.Fatalf("code = %q, want %q", code, errcode.AmbiguousSelector)
+	}
+}
+
+func TestLabelValidate(t *testing.T) {
+	if err := (Selector{Atom: Atom{Label: &TextMatch{Value: "x"}}}).Validate(); err != nil {
+		t.Fatalf("label only: %v", err)
+	}
+	err := Selector{}.Validate()
+	if err == nil || !strings.Contains(err.Error(), "role, text, name, label") {
+		t.Fatalf("empty selector err = %v", err)
+	}
+}

@@ -181,7 +181,7 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 
 Any `tap`, `long_press`, `fill`, `erase_text`, `copy_text` or `wait` step, and a `swipe` that has a `target`, also accepts `skipIfAbsent` and `absentTimeoutMs`. A `swipe` also accepts `until` and `maxSwipes` ([Waits and Assertions](waits-assertions.md#swipe-until-visible)). Each step has exactly one action key; the block keys and `copy_text` are exclusive with the action keys.
 
-A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text` or `name`:
+A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text`, `name` or `label`:
 
 ```yaml
 selector:
@@ -194,6 +194,8 @@ selector:
   within:
     accessibilityId: login-form
 ```
+
+`label` matches an element whose text **or** name (its accessibility label, or an input's hint) matches, like Maestro's `text`. When every element it matches is one control and its own label (each inside the one before), the deepest one is used; matches side by side stay ambiguous.
 
 Valid `role` values are `button`, `input`, `text`, `heading`, `link`, `checkbox`, `radio`, `switch`, `image`, `list`, `list_item`, `scroll_container` and `container`.
 

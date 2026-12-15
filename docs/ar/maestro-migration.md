@@ -33,7 +33,7 @@ title: الانتقال من Maestro
 | `scrollUntilVisible: {element: X, direction: DOWN}` | `swipe` مع `until: {selector: X}` و`maxSwipes` | يتوقف حين يظهر العنصر كاملاً، أو عند نهاية القائمة، أو بعد `maxSwipes`. انظر أدناه. |
 | `swipe: {start: "90%,50%", end: "10%,50%"}` | `swipe` مع `direction` وعنصر `target` | لا إحداثيات ولا نسب: السحب على حاوية التمرير لعنصر. انظر المثال أدناه. |
 | `swipe: {direction: UP}` | `swipe: {direction: up}` | بدون هدف يكون السحب على نافذة العرض. و`distance` من 0.1 إلى 0.9، و`durationMs` من 50 إلى 5000. |
-| `tapOn: "text"` / `{id: x}` | `tap` مع `target.selector` | يجب أن يكون الهدف عنصراً واحداً؛ وينتظر فاحِص استقراره ثم ينقر مرة واحدة. |
+| `tapOn: "text"` / `{id: x}` | `tap` مع `target.selector` | يجب أن يكون الهدف عنصراً واحداً؛ وينتظر فاحِص استقراره ثم ينقر مرة واحدة. يطابق `selector.label` النص أو تسمية الإتاحة، كما يفعل `text` في Maestro. |
 | `tapOn: {point: "50%,50%"}` | لا مقابل | لا نقر بالإحداثيات. اختر عنصراً. |
 | `tapOn: {text: "Cancel\|إلغاء", optional: true}` | `tap` مع `selector.text.regex: "Cancel\|إلغاء"` و`skipIfAbsent: true` | يتحمل **الغياب وحده** (بعد `absentTimeoutMs`، الافتراضي 3000). والهدف الملتبس أو المعطّل يفشل أيضاً. أما `optional` في فاحِص فله معنى آخر (قدرة غير مدعومة). |
 | `repeat: {times: 5, commands: […]}` | `repeat: {times: 5, steps: […]}` | `times` مطلوب (من 1 إلى 100). |
