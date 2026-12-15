@@ -51,10 +51,25 @@ type tbSession struct {
 	tb      config.TestingBot
 
 	warnings []string
+	// queued is the "devices are busy" line of the test that created the session; queuedShown is set once an Open has carried it.
+	queued      string
+	queuedShown bool
 
 	mu       sync.Mutex
 	busy     bool
 	outcomes map[string]CloudOutcome
+}
+
+// openWarnings returns the warnings for one Open: the queued line only the first time, then the session's own.
+func (s *tbSession) openWarnings() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var w []string
+	if s.queued != "" && !s.queuedShown {
+		s.queuedShown = true
+		w = append(w, s.queued)
+	}
+	return append(w, s.warnings...)
 }
 
 func (s *tbSession) record(o CloudOutcome) {
@@ -420,7 +435,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		Platform:     platform,
 		AppID:        driver.AppID(t.App),
 		Serial:       info.Serial,
-		Warnings:     slices.Clone(tbs.warnings),
+		Warnings:     tbs.openWarnings(),
 		Launch:       func(ctx context.Context) error { return scrubErr(launch(ctx), policy) },
 		Cloud:        &cloud,
 		Report:       func(ctx context.Context, oc CloudOutcome) { tbs.record(oc) },
@@ -475,12 +490,13 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		return nil, err
 	}
 	var warnings []string
+	var queued string
 	alloc := tb.Allocation()
 	if x.allocOverride > 0 {
 		alloc = x.allocOverride
 	}
 	if sel.AllBusy {
-		warnings = append(warnings, fmt.Sprintf("all matching TestingBot devices are busy; TestingBot queues the session (up to %d s)", int(alloc.Seconds())))
+		queued = fmt.Sprintf("all matching TestingBot devices are busy; TestingBot queues the session (up to %d s)", int(alloc.Seconds()))
 	}
 
 	var apps *testingbot.Apps
@@ -525,7 +541,11 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		return nil, err
 	}
 	if platform == "ios" {
-		return x.createIOS(ctx, name, t, hub, api, hubURL, creds, sel, appURL, sname, build, now(), policy, tb, warnings)
+		ts, err := x.createIOS(ctx, name, t, hub, api, hubURL, creds, sel, appURL, sname, build, now(), policy, tb, warnings)
+		if err == nil {
+			ts.queued = queued
+		}
+		return ts, err
 	}
 
 	var sc struct {
@@ -568,6 +588,7 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		policy:   policy,
 		tb:       tb,
 		warnings: warnings,
+		queued:   queued,
 		outcomes: map[string]CloudOutcome{},
 	}, nil
 }

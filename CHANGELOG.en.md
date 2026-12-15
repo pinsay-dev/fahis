@@ -6,6 +6,7 @@
 
 ### Fixed
 - iOS: a SwiftUI toolbar button on iOS 26.5 no longer matches twice (wrapper rule looks through anonymous layers).
+- TestingBot: the "devices are busy, session queued" warning is shown only on the test that waited for the device, not on every test that reuses the session.
 
 ## 0.1.8 (2026-12-13)
 
