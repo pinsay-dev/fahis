@@ -120,9 +120,10 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	clearWrappers = func(n *driver.RawNode) {
 		if len(n.Children) == 1 && (n.ResourceID != "" || n.AccessibilityLabel != "") {
 			c := n.Children[0]
-			// SwiftUI may put anonymous layers (no name, label, value or placeholder, the same frame) between a labelled wrapper and the control
-			// that repeats its identity (an iOS 26.5 toolbar button): look through them.
-			for c.ResourceID == "" && c.AccessibilityLabel == "" && c.Text == "" && c.Hint == "" && c.Bounds == n.Bounds && len(c.Children) == 1 {
+			// SwiftUI may put anonymous layers between a labelled wrapper and the control that repeats its identity (an iOS 26.5
+			// toolbar button): look through them. Only a plain layer qualifies (see anonymousLayer), so nothing the distiller
+			// keeps or prunes on its own leaves the wrapper's privacy scope.
+			for anonymousLayer(c, n.Bounds) {
 				c = c.Children[0]
 			}
 			if c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&
@@ -141,6 +142,14 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 		return nil, 0, errcode.New(errcode.InvalidInput, "source has no root element")
 	}
 	return root, nodes, nil
+}
+
+// anonymousLayer reports whether c is a plain layer clearWrappers may look through: a visible, unselected, unfocused Other
+// with one child, the given frame, and no name, label, value or placeholder.
+func anonymousLayer(c *driver.RawNode, frame driver.Bounds) bool {
+	return c.Class == typeNS+"Other" && c.ResourceID == "" && c.AccessibilityLabel == "" && c.Text == "" && c.Hint == "" &&
+		c.Bounds == frame && len(c.Children) == 1 &&
+		(c.Displayed == nil || *c.Displayed) && (c.Selected == nil || !*c.Selected) && (c.Focused == nil || !*c.Focused)
 }
 
 // controlClass reports whether an XCUIElementType is a control a selector means by itself (it keeps its identity over a

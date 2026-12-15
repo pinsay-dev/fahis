@@ -383,6 +383,8 @@ func TestParseSourceWrapperLooksThroughAnonymousLayer(t *testing.T) {
 		{"Button over a layer over its StaticText", layeredWrapperXML("Button", `x="313" y="63" width="60" height="36"`, "", "StaticText"), "Button", "StaticText", true, true},
 		{"layer with a value", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` value="confidential note"`, "Button"), "Other", "Button", true, true},
 		{"layer with a placeholder", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` placeholderValue="note"`, "Button"), "Other", "Button", true, true},
+		{"selected layer", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` selected="true"`, "Button"), "Other", "Button", true, true},
+		{"focused layer", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` focused="true"`, "Button"), "Other", "Button", true, true},
 	}
 	for _, c := range cases {
 		root, _, err := ParseSource(c.xml, SourceOptions{Scale: 2})
