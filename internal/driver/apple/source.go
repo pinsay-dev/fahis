@@ -205,6 +205,12 @@ func buildNode(el xml.StartElement, pos int, scale float64) (*driver.RawNode, er
 	switch strings.TrimPrefix(n.Class, typeNS) {
 	case "SecureTextField":
 		n.Password, n.Editable = true, true
+		// An empty secure field reports its placeholder as its value (WDA: value = placeholderValue; a typed one reads
+		// as bullets). The placeholder is app copy, not a value: clear Text so redaction does not collect it as a
+		// secret and blank the field's name (its Name is the placeholder), as on Android (T21 probe, iOS 26.5).
+		if n.Hint != "" && n.Text == n.Hint {
+			n.Text = ""
+		}
 	case "TextField", "SearchField", "TextView":
 		n.Editable = true
 	case "Button", "Cell", "Link", "Tab", "Key", "MenuItem":

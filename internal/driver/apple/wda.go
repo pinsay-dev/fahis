@@ -704,6 +704,12 @@ func (c *Client) SetValue(ctx context.Context, elementID, text string) error {
 	return c.elementPost(ctx, elementID, "/value", map[string]string{"text": text})
 }
 
+// SetValueAt is SetValue at a typing speed of frequency keys per second (WDA's per-request "frequency"; WDA's own
+// default is 60). text may be a secret and is never put in an error.
+func (c *Client) SetValueAt(ctx context.Context, elementID, text string, frequency int) error {
+	return c.elementPost(ctx, elementID, "/value", map[string]any{"text": text, "frequency": frequency})
+}
+
 // Clear calls POST /session/{id}/element/{eid}/clear.
 func (c *Client) Clear(ctx context.Context, elementID string) error {
 	return c.elementPost(ctx, elementID, "/clear", nil)

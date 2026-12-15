@@ -10,6 +10,10 @@
 - **Step `hide_keyboard`** in YAML and MCP (a Schema 1 addition): hides the on-screen keyboard when one is shown, and does nothing when none is ([YAML Tests](docs/en/yaml-tests.md)).
 - **iOS simulators:** `clear_state` and `launch` with `clearState` now work; they reinstall the installed app, and keychain items stay ([Apple Setup](docs/en/apple-setup.md)).
 
+### Fixed
+- iOS: when the text a `fill` typed reads back wrong, Fahis clears the field and types it once more at a slower speed before it fails. A React Native field in a just-installed app dropped a repeated letter at the default typing speed ("Anna" became "Ana"). A field that does not read back empty after the clear is never retyped, and a fill that still does not verify now fails with `INPUT_VERIFICATION_UNAVAILABLE` ("did not verify, also after one slower retype") instead of a bare `DRIVER_ERROR` "the action failed".
+- iOS: an empty secure field no longer counts its placeholder as a secret value, so a `label` selector on it (for example `label: Password`) finds it; before, the placeholder was redacted and the selector matched nothing (as on Android).
+
 ## 0.1.8 (2026-12-13)
 
 ### Added

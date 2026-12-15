@@ -482,6 +482,7 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 		}
 	}
 	expected := norm.NFC.String(a.Text)
+	retype := a.Text // what a retype after a dropped character types into the cleared field
 	expectedKnown := true
 	if !a.Replace && !secret {
 		// Typing appends: the expected result is the initial content plus the text. A placeholder is not content.
@@ -490,6 +491,7 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 			initial = ""
 		}
 		expected = norm.NFC.String(initial + a.Text)
+		retype = initial + a.Text
 		expectedKnown = ok
 	}
 	if err := p.mutate(func() error { return d.c.SetValue(ctx, target, a.Text) }); err != nil {
@@ -509,10 +511,39 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 		res.Verification = driver.VerificationVerified
 		return nil
 	}
-	res.Verification = driver.VerificationMismatch
-	res.Outcome = driver.OutcomeFailed
-	return nil
+	// One retype, slower: a React Native field in a just-installed app drops a repeated character at WDA's default
+	// typing speed about 7 times in 10 ("Anna" reads back "Ana"); at 15 keys per second it never did (T21 probe).
+	// The retype goes only into a field read back empty (or showing just its placeholder) after the clear.
+	mismatch := func(why string) error {
+		return errcode.New(errcode.InputVerificationUnavailable, why).WithOutcome(errcode.Failed)
+	}
+	if err := p.mutate(func() error { return d.c.Clear(ctx, target) }); err != nil {
+		return err
+	}
+	cleared, ok := d.readValue(ctx, target)
+	if ph, pok := d.readAttr(ctx, target, "placeholderValue"); ok && pok && ph == cleared {
+		cleared = ""
+	}
+	if !ok || cleared != "" {
+		return mismatch("the entered text did not verify and the field could not be cleared for a retype")
+	}
+	if err := p.mutate(func() error { return d.c.SetValueAt(ctx, target, retype, retypeFrequency) }); err != nil {
+		return err
+	}
+	got, ok = d.readValue(ctx, target)
+	if !ok {
+		res.Verification = driver.VerificationUnavailable
+		return nil
+	}
+	if norm.NFC.String(got) == expected {
+		res.Verification = driver.VerificationVerified
+		return nil
+	}
+	return mismatch("the entered text did not verify, also after one slower retype")
 }
+
+// retypeFrequency is the typing speed (keys per second) of fill's one retype after a mismatch.
+const retypeFrequency = 15
 
 func (d *Driver) readAttr(ctx context.Context, id, name string) (string, bool) {
 	v, ok, err := d.c.Attribute(ctx, id, name)
