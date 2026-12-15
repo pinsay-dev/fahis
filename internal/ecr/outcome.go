@@ -73,6 +73,11 @@ func Outcome(m *Map, t *runner.TestResult) (outcome string, r ReplayResult) {
 	r.Divergences = append(r.Divergences, *d)
 
 	if hasBug && d.Type == "oracle_failed" && d.OracleID == bug.OracleID && d.StepID == bug.ECRStepID {
+		if t.CleanupError != "" {
+			// The teardown failed: the bug is not reported as known. The cleanup error text can hold app text.
+			r.Divergences = append(r.Divergences, infrastructure(m, string(errcode.DriverError)+" (cleanup failed)"))
+			return OutcomeFail, r
+		}
 		return OutcomeKnownBug, r
 	}
 	return OutcomeFail, r
@@ -86,9 +91,12 @@ func divergenceOf(ref StepRef, s runner.StepResult) *Divergence {
 	}
 	d := &Divergence{StepID: ref.ECRStepID, Message: code + " (fahis step " + ref.FahisStepID + ")"}
 	if ref.OracleID != "" {
-		d.Type = "oracle_failed"
 		d.OracleID = ref.OracleID
-		return d
+		switch errcode.Code(s.ErrorCode) {
+		case errcode.WaitTimeout, errcode.AssertionFailed:
+			d.Type = "oracle_failed"
+			return d
+		}
 	}
 	switch errcode.Code(s.ErrorCode) {
 	case errcode.ElementNotFound, errcode.AmbiguousSelector:

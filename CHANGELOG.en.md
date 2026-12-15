@@ -12,6 +12,7 @@
 - **Support matrix:** iPhones in TestingBot's cloud are now `qualified on TestingBot real devices` (iPhone 16, iOS 26.5; [evidence](qualification/testingbot-real-devices.md)). iPhones on a local USB port stay `unqualified on hardware`.
 
 ### Fixed
+- `fahis ecr replay` reports `bug` only when the oracle was evaluated and failed (`WAIT_TIMEOUT` or `ASSERTION_FAILED`) and the teardown succeeded; any other failure at that step, or a failed teardown, is `FAIL`.
 - `fahis ecr compile` refuses a `tapOn` with an `at` offset before `eraseText` unless its x is 90% or more (the trailing end of the field); before, any offset became a plain tap.
 - `fahis ecr compile` refuses an `inputText` or `eraseText` after an earlier edit of a field that its `tapOn` finds by `text` (the edit changed the text); give the field an id in the trace.
 - `fahis ecr compile` refuses two traces whose compiled tests would be written to the same file with different content (for example the ids `a b` and `a/b` with one `--out`); before, the later one silently replaced the earlier.

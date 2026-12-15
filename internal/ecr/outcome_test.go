@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/runner"
@@ -79,6 +80,38 @@ func TestOutcome(t *testing.T) {
 				t.Fatalf("durationMs = %d", r.DurationMs)
 			}
 		})
+	}
+}
+
+func TestOutcomeKnownBugNeedsAnEvaluatedOracle(t *testing.T) {
+	m := oneTasksMap(t)
+	outcome, r := Outcome(m, attempt(runner.Failed, "", failed("s11-c2-wait", "DRIVER_ERROR")))
+	want := []Divergence{{Type: "action_failed", StepID: "search", OracleID: "counter-singular", Message: "DRIVER_ERROR (fahis step s11-c2-wait)"}}
+	if outcome != OutcomeFail || !reflect.DeepEqual(r.Divergences, want) {
+		t.Fatalf("outcome %s, divergences %+v", outcome, r.Divergences)
+	}
+	for _, code := range []string{"ASSERTION_FAILED", "WAIT_TIMEOUT"} {
+		if outcome, _ := Outcome(m, attempt(runner.Failed, "", failed("s11-c2-wait", code))); outcome != OutcomeKnownBug {
+			t.Fatalf("%s: outcome %s", code, outcome)
+		}
+	}
+}
+
+func TestOutcomeKnownBugNeedsACleanTeardown(t *testing.T) {
+	m := oneTasksMap(t)
+	tr := attempt(runner.Failed, "", failed("s11-c2-wait", "WAIT_TIMEOUT"))
+	tr.CleanupError = "close session: x"
+	outcome, r := Outcome(m, tr)
+	if outcome != OutcomeFail || len(r.Divergences) != 2 {
+		t.Fatalf("outcome %s, divergences %+v", outcome, r.Divergences)
+	}
+	if got := r.Divergences[1].Message; got != "DRIVER_ERROR (cleanup failed)" {
+		t.Fatalf("message %q", got)
+	}
+	for _, d := range r.Divergences {
+		if strings.Contains(d.Message, "x") && strings.Contains(d.Message, "close session") {
+			t.Fatalf("cleanup text leaked: %+v", d)
+		}
 	}
 }
 

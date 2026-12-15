@@ -53,7 +53,7 @@ fahis ecr replay traces/anna-first-item-mobile.trace.json --target android-dev -
 | Line | Exit code | Meaning |
 |---|---|---|
 | `pass  <id> (fahis, <ms> ms)` | 0 | Every step and every oracle held. |
-| `bug   <id> (fahis, <ms> ms)` | 0 | An oracle recorded as a bug (`"observed": "failed"`) failed again. The bug is still there. The steps after it did not run. |
+| `bug   <id> (fahis, <ms> ms)` | 0 | An oracle recorded as a bug (`"observed": "failed"`) failed again (its wait timed out or its assertion failed) and the teardown succeeded. The bug is still there. The steps after it did not run. Any other failure at that step, or a failed teardown, is `FAIL`. |
 | `fixed <id> (fahis, <ms> ms)` | 0 | The trace records a bug, and the test passes now. Remove `"observed": "failed"` from the trace to keep it as a guard. |
 | `FAIL  <id> (fahis, <ms> ms)` | 1 (a test failure), 3 (a missing prerequisite or an unsupported capability), 4 (device or infrastructure) | Anything else: an oracle failed that was recorded as held, or a step could not run. See [Exit Codes](cli.md#exit-codes). |
 
