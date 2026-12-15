@@ -12,7 +12,7 @@
 Fahis is an open-source, Arabic-first mobile and Smart TV test automation framework distributed as a single Go binary, with first-class Arabic matching profiles, Unicode input, and RTL diagnostics. An AI agent explores the app through MCP, and the tests it exports replay deterministically from YAML without calling an LLM. It works with or without the app's source code: black-box testing needs neither the source nor a test build, and giving the agent read access to the source makes writing tests faster ([measured](https://pinsay-dev.github.io/fahis/results/#round-2026-12-13-antennapod-ai-authoring)).
 
 <p align="center">
-  <a href="https://pinsay-dev.github.io/fahis/"><img src="docs/media/fahis-demo.gif" width="880" alt="An AI agent writes a Fahis test over MCP on an Android emulator, then fahis run replays it and passes"></a>
+  <a href="https://pinsay-dev.github.io/fahis/"><img src="docs/media/fahis-demo.gif" width="880" alt="An AI agent writes two Fahis tests over MCP, with the app in English and then in Arabic, then fahis run replays both and they pass"></a>
 </p>
 
 Status: Fahis 0.1.8 is the current release (December 2026; 0.1.0 was the first). Phases 1 to 6 are implemented; see the [Support Matrix](docs/en/support-matrix.md) for what is qualified.
@@ -62,6 +62,21 @@ See [Quick Start](docs/en/quick-start.md) for the steps in order.
 
 - [Documentation Index (English)](docs/en/index.md)
 - [فهرس التوثيق (العربية)](docs/ar/index.md)
+
+## Support Fahis
+
+If Fahis helps you, press **Star** at the top of this page. It is the simplest way to support it, and a star helps others find it.
+
+<p align="center">
+  <a href="https://github.com/pinsay-dev/fahis/stargazers"><img src="docs/media/fahis-star.gif" width="480" alt="Press Star at the top of this page"></a>
+</p>
+
+Follow Fahis:
+
+- News and updates on [LinkedIn](https://www.linkedin.com/in/moamen)
+- New releases: **Watch → Custom → Releases** at the top of this page
+- The site: https://pinsay-dev.github.io/fahis/
+- Bugs and ideas: [Issues](https://github.com/pinsay-dev/fahis/issues)
 
 ## License
 
