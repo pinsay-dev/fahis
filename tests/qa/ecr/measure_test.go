@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -178,6 +179,7 @@ func TestQAMeasureDemoApp(t *testing.T) {
 					if cond != "always()" {
 						t.Errorf("job %s: the scan step runs if %q, want always()", job, cond)
 					}
+					checkScanRuns(t, job, run)
 				case strings.Contains(run, "GITHUB_STEP_SUMMARY") || strings.HasPrefix(uses, "actions/upload-artifact@v4"):
 					if strings.Contains(run, "GITHUB_STEP_SUMMARY") {
 						summary = i
@@ -417,6 +419,13 @@ func TestQAMeasureDemoApp(t *testing.T) {
 						if !sameRounded(row[col], sp.Median) {
 							t.Errorf("%s %s × %s: %s median %q, summary.json %v", label, g.Platform, g.Engine, m, row[col], sp.Median)
 						}
+						// The report has no agreeing-attempts columns (measureHeader); when every attempt agreed, the
+						// agreeing median is the same set's median, so the quoted cell must match it too.
+						if ag := g.Metrics[m].Agreeing; g.Agree == g.N && g.N > 0 {
+							if ag == nil || !sameRounded(row[col], ag.Median) {
+								t.Errorf("%s %s × %s: all %d attempts agree, but %s agreeing median %v differs from the quoted %q", label, g.Platform, g.Engine, g.N, m, ag, row[col])
+							}
+						}
 					}
 				}
 			}
@@ -459,6 +468,52 @@ const (
 	measureColRSS   = 8
 )
 
+// measureHeader is the result tables' header. MEASURE-DEMO-APP.md quotes medians over all attempts only;
+// stats.py's agreeing-attempts medians stay in each run's summary.md. A table with another header (say, one that
+// adds agreeing columns) is not read, so the report check fails until it checks the new columns too.
+var measureHeader = []string{"Engine", "Trace", "n", "Verdicts", "Agree with BUGS.md", "Median wall s", "Min-max wall s",
+	"Median host CPU s", "Median peak host memory MB"}
+
+// checkScanRuns runs a job's scan step body with bash, as the runner would, against a measure-<job> folder that
+// holds the test password (the step must fail) and one that does not (it must pass). A scan that is bypassed (an
+// early `exit 0`, a body replaced with `true`) or that greps another folder fails here.
+func checkScanRuns(t *testing.T, job, body string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		// `bash` there may be WSL's, which cannot read a Windows temp path; the Linux and macOS jobs run it.
+		t.Log("scan step not executed on Windows")
+		return
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Log("bash not on PATH: scan step not executed here")
+		return
+	}
+	for _, leak := range []bool{true, false} {
+		tmp := t.TempDir()
+		dir := filepath.Join(tmp, "measure-"+job, "run")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		content := "no secrets here\n"
+		if leak {
+			content = `{"PASSWORD": "` + secretValue + `"}` + "\n"
+		}
+		if err := os.WriteFile(filepath.Join(dir, "params.json"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cmd := command(t, bash, "-e", "-c", body)
+		cmd.Env = append(os.Environ(), "RUNNER_TEMP="+filepath.ToSlash(tmp))
+		out, err := cmd.CombinedOutput()
+		if leak && err == nil {
+			t.Errorf("job %s: the scan step passed with the test password in measure-%s: %s", job, job, out)
+		}
+		if !leak && err != nil {
+			t.Errorf("job %s: the scan step failed on a clean measure-%s: %v\n%s", job, job, err, out)
+		}
+	}
+}
+
 // measureSection is the text of the `## <label> (`<id>`, ...)` section, up to the next `## ` heading.
 func measureSection(md, label, id string) string {
 	start := strings.Index(md, "\n## "+label+" (`"+id+"`")
@@ -483,12 +538,16 @@ func measureOverallRow(section, platform, engine string) []string {
 		if !strings.HasPrefix("### "+sub, head) {
 			continue
 		}
+		header := false
 		for _, l := range strings.Split(sub, "\n") {
 			cells := strings.Split(strings.Trim(strings.TrimSpace(l), "|"), "|")
 			for i := range cells {
 				cells[i] = strings.TrimSpace(cells[i])
 			}
-			if len(cells) > measureColRSS && cells[0] == engine && cells[1] == "all traces" {
+			if len(cells) > 0 && cells[0] == "Engine" {
+				header = strings.Join(cells, "|") == strings.Join(measureHeader, "|")
+			}
+			if header && len(cells) == len(measureHeader) && cells[0] == engine && cells[1] == "all traces" {
 				return cells
 			}
 		}
