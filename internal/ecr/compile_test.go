@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
 var update = flag.Bool("update", false, "write the golden files")
@@ -167,7 +168,7 @@ func TestSecretsStayOut(t *testing.T) {
 		if n := strings.Count(out, "PASSWORD"); n != 3 {
 			t.Errorf("PASSWORD appears %d times, want 3 (name and value under secrets, the name in the fill)\n%s", n, out)
 		}
-		for _, want := range []string{`  PASSWORD: "ECR_PARAM_PASSWORD"`, `      secret: "PASSWORD"`} {
+		for _, want := range []string{`  "PASSWORD": "ECR_PARAM_PASSWORD"`, `      secret: "PASSWORD"`} {
 			if !strings.Contains(string(art.YAML), want) {
 				t.Errorf("missing %q", want)
 			}
@@ -526,5 +527,47 @@ func TestLiteralDollarBrace(t *testing.T) {
 	}
 	if !strings.Contains(string(art.YAML), `value: "Pay $${5}"`) {
 		t.Errorf("\n%s", art.YAML)
+	}
+}
+
+func TestCompileMatchReachesLabelSelector(t *testing.T) {
+	art := compileFixture(t, "mat-tiny-todo-one-tasks.trace.json", Options{Match: "nfc"})
+	if !strings.Contains(string(art.YAML), "  match: \"nfc\"") {
+		t.Fatalf("defaults.match is not nfc:\n%s", art.YAML)
+	}
+	test, err := testspec.Parse(art.YAML, art.Name+".fahis.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	var walk func([]testspec.Step)
+	walk = func(steps []testspec.Step) {
+		for _, s := range steps {
+			if tg := s.Action.Target; tg != nil && tg.Selector != nil && tg.Selector.Label != nil {
+				n++
+				if m := tg.Selector.Label.Match; m != "nfc" {
+					t.Errorf("step %s: label match = %q, want nfc", s.ID, m)
+				}
+			}
+			if s.Block != nil {
+				walk(s.Block.Steps)
+			}
+		}
+	}
+	walk(test.Steps)
+	if n == 0 {
+		t.Fatal("no label selector found in the compiled test")
+	}
+}
+
+func TestParamNamesThatAreYAMLKeywords(t *testing.T) {
+	js := strings.Replace(traceJSON(stepJSON("t", tap(`{"text":"Done"}`))), `"params":[{"name":"USER","secret":false},{"name":"PASSWORD","secret":true}]`,
+		`"params":[{"name":"true","secret":false},{"name":"null","secret":true}]`, 1)
+	art, err := compileInline(t, js, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testspec.Parse(art.YAML, "kw.fahis.yaml"); err != nil {
+		t.Fatalf("the compiled YAML does not validate: %v\n%s", err, art.YAML)
 	}
 }

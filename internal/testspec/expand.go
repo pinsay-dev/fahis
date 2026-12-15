@@ -706,10 +706,6 @@ func cloneAtom(a selector.Atom) selector.Atom {
 		l := *a.Label
 		a.Label = &l
 	}
-	if a.Label != nil {
-		l := *a.Label
-		a.Label = &l
-	}
 	return a
 }
 

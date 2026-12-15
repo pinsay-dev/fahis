@@ -11,10 +11,10 @@ platforms: ["android"]
 app:
   android: "com.example.tinytodo"
 variables:
-  EMAIL: ""
-  NAME: ""
+  "EMAIL": ""
+  "NAME": ""
 secrets:
-  PASSWORD: "ECR_PARAM_PASSWORD"
+  "PASSWORD": "ECR_PARAM_PASSWORD"
 defaults:
   match: "exact"
 setup:

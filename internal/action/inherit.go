@@ -35,6 +35,9 @@ func (a *Action) InheritMatch(p arabic.Profile) {
 			if at.Name != nil && at.Name.Match == "" {
 				at.Name.Match = p
 			}
+			if at.Label != nil && at.Label.Match == "" {
+				at.Label.Match = p
+			}
 		}
 	}
 	if a.Predicate == nil {

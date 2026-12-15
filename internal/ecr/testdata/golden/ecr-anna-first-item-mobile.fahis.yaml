@@ -11,9 +11,9 @@ platforms: ["android"]
 app:
   android: "com.example.todo"
 variables:
-  ITEM_TITLE: ""
+  "ITEM_TITLE": ""
 secrets:
-  ACCOUNT_PASSWORD: "ECR_PARAM_ACCOUNT_PASSWORD"
+  "ACCOUNT_PASSWORD": "ECR_PARAM_ACCOUNT_PASSWORD"
 defaults:
   match: "exact"
 setup:

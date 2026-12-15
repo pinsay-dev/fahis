@@ -25,3 +25,19 @@ func TestLabelSelectorExpandsAndValidates(t *testing.T) {
 		t.Fatalf("schema: %v", err)
 	}
 }
+
+func TestLabelSelectorInheritsDefaultsMatch(t *testing.T) {
+	doc := t308Head + "defaults: {match: exact}\nsteps:\n" +
+		"  - id: s\n    tap: {target: {selector: {label: {value: x}}}}\n" + t308Assert
+	test, err := Parse([]byte(doc), "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, _, err := test.Expand(driver.Android)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := steps[0].Action.Target.Selector.Label; l == nil || l.Match != "exact" {
+		t.Fatalf("label = %+v, want match exact", l)
+	}
+}

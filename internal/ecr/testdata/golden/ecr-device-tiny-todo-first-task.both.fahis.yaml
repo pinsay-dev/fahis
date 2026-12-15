@@ -12,11 +12,11 @@ app:
   android: "com.example.tinytodo"
   ios: "com.example.tinytodo"
 variables:
-  EMAIL: ""
-  NAME: ""
-  TASK_TITLE: ""
+  "EMAIL": ""
+  "NAME": ""
+  "TASK_TITLE": ""
 secrets:
-  PASSWORD: "ECR_PARAM_PASSWORD"
+  "PASSWORD": "ECR_PARAM_PASSWORD"
 defaults:
   match: "exact"
 setup:

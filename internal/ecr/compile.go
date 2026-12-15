@@ -303,13 +303,13 @@ func (c *compiler) paramBlocks() {
 	if len(vars) > 0 {
 		c.line("variables:")
 		for _, n := range vars {
-			c.line("  " + n + `: ""`)
+			c.line("  " + q(n) + `: ""`)
 		}
 	}
 	if len(secrets) > 0 {
 		c.line("secrets:")
 		for _, n := range secrets {
-			c.line("  " + n + ": " + q("ECR_PARAM_"+n))
+			c.line("  " + q(n) + ": " + q("ECR_PARAM_"+n))
 		}
 	}
 }
