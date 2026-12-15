@@ -19,7 +19,7 @@ The credentials were read from the macOS Keychain inside the command and never p
 
 ```sh
 TESTINGBOT_KEY=$TESTINGBOT_KEY TESTINGBOT_SECRET=$TESTINGBOT_SECRET FAHIS_T10_SECRET=<test secret> \
-  ./fahis run qualification/testingbot-ios-suite --config fahis.config.json --target tb --lang en --report json,junit,html,md --output <dir>
+  ./fahis run <suite> --config fahis.config.json --target tb --lang en --report json,junit,html,md --output <dir>
 ```
 
 The config had one target with a `testingbot` object: `appFile` (the APK), `deviceId: 46`, `name`. It also set
@@ -142,7 +142,7 @@ the command and never printed:
 
 ```sh
 TESTINGBOT_KEY=$TESTINGBOT_KEY TESTINGBOT_SECRET=$TESTINGBOT_SECRET FAHIS_DEMO_PASSWORD=<test secret> \
-  ./fahis run <suite> --config fahis.config.json --target tbios --lang en --report json,junit,html,md --output <dir> --timeout 5m
+  ./fahis run qualification/testingbot-ios-suite --config fahis.config.json --target tbios --lang en --report json,junit,html,md --output <dir> --timeout 5m
 ```
 
 The config had one target, `platform: "ios"`, with a `testingbot` object: `appFile` (the `.ipa`), `device: "iPhone*"`,
