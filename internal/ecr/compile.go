@@ -270,8 +270,6 @@ func (c *compiler) refuse(loc, field, why, todo string) error {
 
 func (c *compiler) line(s string) { c.lines = append(c.lines, s) }
 
-func (c *compiler) linef(format string, args ...any) { c.line(fmt.Sprintf(format, args...)) }
-
 func (c *compiler) header(hash string, hasOracle bool) {
 	c.line("# Compiled by Fahis from an Explore-Compile-Replay trace: https://github.com/pierridotite/explore-compile-replay")
 	c.line("# Trace: " + oneLine(c.t.ID))

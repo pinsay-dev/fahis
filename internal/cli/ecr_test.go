@@ -164,7 +164,7 @@ func TestECRReplayRefusals(t *testing.T) {
 	}
 	partial := write("partial.json", `{"USER": "layla"}`)
 	t.Setenv("ECR_PARAM_PASSWORD", "from-env")
-	code, _, stderr = runECR(t, deps{opener: failingOpener{msg: "no device"}}, "--config", cfg, "ecr", "replay", withParams, "--target", "dev", "--out", out, "--output", filepath.Join(dir, "runs"), "--params", partial)
+	_, _, stderr = runECR(t, deps{opener: failingOpener{msg: "no device"}}, "--config", cfg, "ecr", "replay", withParams, "--target", "dev", "--out", out, "--output", filepath.Join(dir, "runs"), "--params", partial)
 	if strings.Contains(stderr, "were not given") {
 		t.Fatalf("params were given but reported missing: %s", stderr)
 	}
