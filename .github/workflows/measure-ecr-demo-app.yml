@@ -91,6 +91,7 @@ jobs:
 
       - name: Fahis Unicode IME (secret parameters are typed through it)
         run: |
+          # yes ends with SIGPIPE (141); fine under the default bash -e, would fail under pipefail.
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-37.0" >/dev/null
           sh android/unicode-ime/build.sh
           mkdir -p "$HOME/.fahis/cache/ime"

@@ -656,6 +656,19 @@ func TestLabelLossyCollisionOnOneChainIsAmbiguous(t *testing.T) {
 	}
 }
 
+func TestLabelChainSurvivesWhitespaceAndBidiDifferences(t *testing.T) {
+	for _, child := range []string{"Continue ", "\u200fContinue", "  Continue\u200e "} {
+		els := []distiller.Element{
+			{Role: distiller.RoleButton, Name: "Continue", Visible: true, Enabled: true, ParentIndex: -1},
+			{Role: distiller.RoleText, Text: child, Visible: true, Enabled: true, ParentIndex: 0},
+		}
+		idx, err := Resolve(Selector{Atom: Atom{Label: &TextMatch{Value: "Continue", Match: arabic.AR}}}, els)
+		if err != nil || idx != 1 {
+			t.Fatalf("child %q: idx = %d, err = %v, want 1", child, idx, err)
+		}
+	}
+}
+
 func TestLabelValidate(t *testing.T) {
 	if err := (Selector{Atom: Atom{Label: &TextMatch{Value: "x"}}}).Validate(); err != nil {
 		t.Fatalf("label only: %v", err)

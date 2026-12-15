@@ -109,7 +109,7 @@ func TestOutcomeKnownBugNeedsACleanTeardown(t *testing.T) {
 		t.Fatalf("message %q", got)
 	}
 	for _, d := range r.Divergences {
-		if strings.Contains(d.Message, "x") && strings.Contains(d.Message, "close session") {
+		if strings.Contains(d.Message, "x") {
 			t.Fatalf("cleanup text leaked: %+v", d)
 		}
 	}

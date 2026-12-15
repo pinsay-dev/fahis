@@ -64,16 +64,6 @@ type ecrCompiled struct {
 	tr  *ecr.Trace
 }
 
-// compileTrace reads and compiles one trace and writes its two files into dir (the trace's folder when dir is
-// empty). A file is written only when its bytes differ; nothing is written for a refused trace.
-func compileTrace(file, dir string, opts ecr.Options) (*ecrCompiled, error) {
-	tr, art, err := compileOnly(file, opts)
-	if err != nil {
-		return nil, err
-	}
-	return writeCompiled(file, dir, tr, art)
-}
-
 // compileOnly reads, decodes and compiles a trace and writes nothing.
 func compileOnly(file string, opts ecr.Options) (*ecr.Trace, *ecr.Artifact, error) {
 	data, err := os.ReadFile(file)
@@ -150,28 +140,32 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 			}
 			var done []*ecrCompiled
 			type failure struct {
+				idx  int
 				file string
 				err  error
 			}
 			var failures []failure
 			type pending struct {
+				idx  int
 				file string
 				tr   *ecr.Trace
 				art  *ecr.Artifact
+				path string
 				key  string
 			}
 			var todo []pending
-			for _, file := range args {
+			for ai, file := range args {
 				tr, art, err := compileOnly(file, opts)
 				if err != nil {
-					failures = append(failures, failure{file, err})
+					failures = append(failures, failure{ai, file, err})
 					continue
 				}
 				dir := out
 				if dir == "" {
 					dir = filepath.Dir(file)
 				}
-				todo = append(todo, pending{file, tr, art, filepath.Clean(filepath.Join(dir, art.Name+".fahis.yaml"))})
+				path := filepath.Clean(filepath.Join(dir, art.Name+".fahis.yaml"))
+				todo = append(todo, pending{ai, file, tr, art, path, strings.ToLower(path)})
 			}
 			groups := map[string][]int{}
 			for i, p := range todo {
@@ -204,16 +198,17 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 						others = append(others, todo[j].file)
 					}
 				}
-				failures = append(failures, failure{p.file, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: its compiled test %s would also be written by %s; give the traces different ids or --out folders", p.file, p.key, strings.Join(others, ", ")))})
+				failures = append(failures, failure{p.idx, p.file, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: its compiled test %s would also be written by %s; give the traces different ids or --out folders", p.file, p.path, strings.Join(others, ", ")))})
 			}
 			for _, p := range written {
 				c, err := writeCompiled(p.file, out, p.tr, p.art)
 				if err != nil {
-					failures = append(failures, failure{p.file, err})
+					failures = append(failures, failure{p.idx, p.file, err})
 					continue
 				}
 				done = append(done, c)
 			}
+			sort.SliceStable(failures, func(i, j int) bool { return failures[i].idx < failures[j].idx })
 			if !a.jsonOut && len(done) == 0 && len(failures) == 1 {
 				return failures[0].err
 			}

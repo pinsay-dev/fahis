@@ -189,6 +189,43 @@ func TestECRCompileCollidingOutputs(t *testing.T) {
 	}
 }
 
+func TestECRCompileCollisionIgnoresCaseAndKeepsArgumentOrder(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	write := func(name, id string) string {
+		p := filepath.Join(dir, name)
+		body := strings.Replace(ecrWithOK, `"id":"login"`, `"id":"`+id+`"`, 1)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	upper, lower := write("upper.trace.json", "Login"), write("lower.trace.json", "login")
+	out := filepath.Join(dir, "out")
+	code, _, stderr := runECR(t, deps{}, "ecr", "compile", upper, lower, "--out", out)
+	if code != errcode.ExitInvalidInput || strings.Count(stderr, "would also be written by") != 2 {
+		t.Fatalf("case-folded collision: exit %d stderr %q", code, stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("a refused trace wrote into --out: %v", err)
+	}
+
+	collideA, collideB := write("a.trace.json", "a b"), write("b.trace.json", "a/b")
+	missing := filepath.Join(dir, "missing.trace.json")
+	code, stdout, _ := runECR(t, deps{}, "--json", "ecr", "compile", collideA, missing, collideB, "--out", out)
+	var d struct {
+		Refused []struct {
+			Trace string `json:"trace"`
+		} `json:"refused"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &d); err != nil || code != errcode.ExitInvalidInput {
+		t.Fatalf("exit %d err %v: %s", code, err, stdout)
+	}
+	if len(d.Refused) != 3 || d.Refused[0].Trace != collideA || d.Refused[1].Trace != missing || d.Refused[2].Trace != collideB {
+		t.Fatalf("refused order %+v, want [%s %s %s]", d.Refused, collideA, missing, collideB)
+	}
+}
+
 func TestECRReplaySecretEnvIsNotAnOrdinaryParameter(t *testing.T) {
 	isolateEnv(t)
 	dir := t.TempDir()

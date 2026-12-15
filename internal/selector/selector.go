@@ -4,6 +4,7 @@ package selector
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
@@ -129,7 +130,9 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 	}
 	if len(matches) > 1 {
 		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
-		if s.Label != nil && !labelCollision && onOneChain(matches, els) {
+		// A control and its own label may differ only in whitespace or bidi marks: that is not a collision.
+		chainCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, func(el distiller.Element) string { return lightFold(labelValue(s.Label)(el)) })
+		if s.Label != nil && !chainCollision && onOneChain(matches, els) {
 			return matches[len(matches)-1], nil
 		}
 		msg := fmt.Sprintf("selector matched %d elements", len(matches))
@@ -162,6 +165,17 @@ func isAncestor(anc, idx int, els []distiller.Element) bool {
 		parent = els[parent].ParentIndex
 	}
 	return false
+}
+
+// lightFold collapses whitespace runs to one space, trims, and drops bidi controls; it folds no letters.
+func lightFold(v string) string {
+	v = strings.Map(func(r rune) rune {
+		if arabic.IsBidiControl(r) {
+			return -1
+		}
+		return r
+	}, v)
+	return strings.Join(strings.Fields(v), " ")
 }
 
 func labelValue(m *TextMatch) func(distiller.Element) string {

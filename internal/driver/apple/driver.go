@@ -801,8 +801,8 @@ func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) err
 
 // requireKeyboardClear refuses a tap or long-press at pt (screenshot pixels) while hide_keyboard has left a keyboard
 // on screen and pt is inside its frame: the touch would reach a key, not the target (Android's T13 guard). The check
-// runs only after such a hide_keyboard; a check that finds no keyboard ends it. A source that cannot be read is no
-// evidence: the touch goes on.
+// runs only after such a hide_keyboard; a check that finds no keyboard ends it. A source that cannot be read fails
+// the touch with that error before anything is dispatched; the guard stays armed.
 func (d *Driver) requireKeyboardClear(ctx context.Context, op string, pt [2]int) error {
 	if !d.keyboardLeft.Load() {
 		return nil
