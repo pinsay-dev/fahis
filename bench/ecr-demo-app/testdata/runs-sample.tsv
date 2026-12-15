@@ -1,0 +1,13 @@
+run_id	platform	iter	order	engine	trace	exit	verdict	expected	agree	wall_s	host_cpu_s	peak_rss_mb	load1	started_at
+1001-1	android	1	1	fahis	tiny-todo-first-task	0	pass	pass	yes	21.40	3.10	58.2	1.20	2026-12-15T10:00:00Z
+1001-1	android	1	2	maestro	tiny-todo-first-task	0	pass	pass	yes	48.10	41.50	412.6	1.90	2026-12-15T10:00:40Z
+1001-1	android	1	1	fahis	tiny-todo-one-tasks	0	bug	bug	yes	19.80	2.90	57.4	1.40	2026-12-15T10:01:40Z
+1001-1	android	1	2	maestro	tiny-todo-one-tasks	0	bug	bug	yes	45.60	39.80	405.0	2.10	2026-12-15T10:02:20Z
+1001-1	android	2	1	maestro	tiny-todo-first-task	1	FAIL	pass	no	52.30	44.20	420.3	2.30	2026-12-15T10:03:10Z
+1001-1	android	2	2	fahis	tiny-todo-first-task	0	pass	pass	yes	22.60	3.30	59.0	1.50	2026-12-15T10:04:00Z
+1001-1	android	2	1	maestro	tiny-todo-one-tasks	0	bug	bug	yes	46.90	40.60	409.8	1.70	2026-12-15T10:04:45Z
+1001-1	android	2	2	fahis	tiny-todo-one-tasks	0	bug	bug	yes	20.20	3.00	57.9	1.30	2026-12-15T10:05:25Z
+1002-1	ios	1	1	fahis	tiny-todo-first-task	0	pass	pass	yes	14.70	2.10	71.5	3.10	2026-12-15T10:10:00Z
+1002-1	ios	1	1	fahis	tiny-todo-one-tasks	0	bug	bug	yes	13.90	2.00	70.8	3.30	2026-12-15T10:10:30Z
+1002-1	ios	2	1	fahis	tiny-todo-first-task	0	pass	pass	yes	15.30	2.20	72.1	2.90	2026-12-15T10:11:00Z
+1002-1	ios	2	1	fahis	tiny-todo-one-tasks	0	bug	bug	yes	14.10	2.00	71.0	3.00	2026-12-15T10:11:30Z

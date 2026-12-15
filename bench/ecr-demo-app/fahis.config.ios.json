@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "ios": {
+      "platform": "ios",
+      "device": "fahis-iphone",
+      "app": "com.example.tinytodo"
+    }
+  },
+  "allowedApps": ["com.example.tinytodo"],
+  "allowedSecretEnv": ["ECR_PARAM_PASSWORD"],
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  }
+}
