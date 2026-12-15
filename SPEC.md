@@ -861,7 +861,7 @@ New actions and capabilities:
 
 - `open_link` needs `deep_link`; `press_key` and `hide_keyboard` need `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
 - `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow`, `deny` or `unset` (back to never asked, so the app can ask again). Android: `pm grant` / `pm revoke` of the mapped runtime permissions, and for `unset` `pm revoke` then `pm clear-permission-flags <pkg> <perm> user-set user-fixed` (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy grant|revoke|reset` (notifications unsupported).
-- `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
+- `clear_state` and `clearState` clear data with `pm clear` on Android and by reinstalling the installed bundle on iOS simulators (keychain items stay); tvOS returns `UNSUPPORTED_CAPABILITY` (section 11.1).
 - `launch` `arguments`: 1 to 32 entries; key `[A-Za-z_][A-Za-z0-9_.]*` (at most 128 bytes); value a string (UTF-8, at most 4096 bytes, no control characters), an integer (int64), a boolean, or a secret (`{secretEnv}` in an action, `{secret: name}` in a test file; needs `allowedSecretEnv`). Android: intent extras (`--es`, `--ei` within int32 else `--el`, `--ez`) on the launcher activity started with `am start -W -S` (a running app is stopped first). Apple simulators: `simctl launch --terminate-running-process` with `-key value` arguments. No activity name; not available in `setup`. Values are never logged or recorded. The schemas cannot express the 4096-**byte** limit (their `maxLength` counts characters) or, for JSON, the 64-bit integer range and the integer spelling (no fraction or exponent): those are checked at run time.
 - `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
 - `erase_text` with `chars` taps the field, moves to the end, and deletes that many characters; without `chars` it clears the element.
@@ -1655,7 +1655,7 @@ Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as te
 - `launch`: boolean, default true.
 - `locale`: BCP-47 string (`ar`, `ar-SA`), android and ios only. Set after `clear_data` and before launch (Android 13+: `cmd locale set-app-locales`; iOS: `-AppleLanguages` and `-AppleLocale` launch arguments).
 
-`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
+`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. On iOS simulators reset reinstalls the installed app from a copy of its bundle; tvOS reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
 
 Cleanup supports only `terminate` and `press_dpad`. Cleanup assertions cannot satisfy test assertion coverage.
 

@@ -159,7 +159,7 @@ func capabilitiesFor(p driver.Platform, simulator, remote bool) driver.Capabilit
 		driver.CapLayoutDirection:   driver.Unsupported("WDA source has no layout direction"),
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
-		driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+		driver.CapAppReset:          simOnly(simulator),
 		driver.CapDeepLink:          simOnly(simulator),
 		driver.CapKeyPress:          driver.Supported(),
 		driver.CapMediaPush:         simOnly(simulator),

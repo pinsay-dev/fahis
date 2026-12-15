@@ -151,3 +151,7 @@ On a host other than macOS all five report `not_applicable`.
 - Enough disk space to build WDA (hundreds of megabytes).
 
 See also: [Support Matrix](support-matrix.md) and [Troubleshooting](troubleshooting.md).
+
+## Clearing app data
+
+On a simulator, `clear_state` and `launch` with `clearState: true` reinstall the app from a copy of its installed bundle. The app's data, defaults and privacy answers start fresh; keychain items stay, as after a real uninstall. The app must already be installed.

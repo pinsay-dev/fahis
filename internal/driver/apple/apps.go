@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,7 +93,39 @@ func (a *Apps) Terminate(ctx context.Context, id driver.AppID) error {
 	return a.Sim.Terminate(ctx, a.UDID, string(id))
 }
 
-// Reset is unsupported: Fahis never labels terminate-and-relaunch as clearing data.
-func (a *Apps) Reset(context.Context, driver.AppID) error {
-	return errcode.New(errcode.UnsupportedCapability, "app reset is not supported on Apple simulators")
+// Reset clears an app's data on a simulator by reinstalling the installed bundle: data container, defaults and
+// privacy answers start fresh; keychain items stay, as after a real uninstall (D3).
+func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
+	bundleID := string(id)
+	src, err := a.Sim.AppPath(ctx, a.UDID, bundleID)
+	if err != nil {
+		if code := errcode.CodeOf(err); code == errcode.InvalidInput || code == errcode.PolicyDenied {
+			return err
+		}
+		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+	}
+	if src == "" {
+		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+	}
+	tmp, err := os.MkdirTemp("", "fahis-reset-*")
+	if err != nil {
+		return errcode.New(errcode.DriverError, "app reset: temp dir: "+err.Error())
+	}
+	defer os.RemoveAll(tmp)
+	copyPath := filepath.Join(tmp, filepath.Base(src))
+	var run Runner = ExecRunner{}
+	if a.Run != nil {
+		run = a.Run
+	}
+	if _, _, err := run.Run(ctx, "ditto", []string{src, copyPath}, nil); err != nil {
+		return errcode.New(errcode.DriverError, "app reset: copy of the installed app failed: "+err.Error())
+	}
+	_ = a.Sim.Terminate(ctx, a.UDID, bundleID) // not running is fine
+	if err := a.Sim.Uninstall(ctx, a.UDID, bundleID); err != nil {
+		return errcode.New(errcode.DriverError, "app reset: uninstall failed: "+err.Error())
+	}
+	if err := a.Sim.Install(ctx, a.UDID, copyPath); err != nil {
+		return errcode.New(errcode.DriverError, "app reset: reinstall failed, the app is no longer installed: "+err.Error())
+	}
+	return nil
 }

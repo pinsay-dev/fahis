@@ -326,7 +326,7 @@ func TestRemoteCapabilityTable(t *testing.T) {
 	}
 	// the simulator table is unchanged
 	sim := capabilitiesFor(driver.IOS, true, false)
-	if sim[driver.CapAppReset].Status != driver.StatusUnsupported || sim[driver.CapDeepLink].Status != driver.StatusSupported ||
+	if sim[driver.CapAppReset].Status != driver.StatusSupported || sim[driver.CapDeepLink].Status != driver.StatusSupported ||
 		sim[driver.CapVideo].Status != driver.StatusSupported || sim[driver.CapKeyPress].Status != driver.StatusSupported {
 		t.Errorf("simulator table changed: %+v", sim)
 	}

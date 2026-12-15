@@ -296,6 +296,42 @@ func (s Simctl) Install(ctx context.Context, udid, appPath string) error {
 	return nil
 }
 
+// Uninstall uninstalls bundleID, deleting its data container.
+func (s Simctl) Uninstall(ctx context.Context, udid, bundleID string) error {
+	if err := checkUDID(udid); err != nil {
+		return err
+	}
+	if err := checkBundleID(bundleID); err != nil {
+		return err
+	}
+	if _, err := s.owned(ctx, udid, "uninstall from"); err != nil {
+		return err
+	}
+	_, stderr, err := s.simctl(ctx, "uninstall", udid, bundleID)
+	if err != nil {
+		return failure("simctl uninstall", stderr, err)
+	}
+	return nil
+}
+
+// AppPath returns the path of bundleID's installed .app bundle on the Mac (simctl get_app_container ... app).
+func (s Simctl) AppPath(ctx context.Context, udid, bundleID string) (string, error) {
+	if err := checkUDID(udid); err != nil {
+		return "", err
+	}
+	if err := checkBundleID(bundleID); err != nil {
+		return "", err
+	}
+	if _, err := s.owned(ctx, udid, "read an app on"); err != nil {
+		return "", err
+	}
+	stdout, stderr, err := s.simctl(ctx, "get_app_container", udid, bundleID, "app")
+	if err != nil {
+		return "", failure("simctl get_app_container", stderr, err)
+	}
+	return strings.TrimSpace(string(stdout)), nil
+}
+
 func checkBundleID(id string) error {
 	if !bundleIDRE.MatchString(id) {
 		return errcode.New(errcode.InvalidInput, "bundle ID is not valid")
