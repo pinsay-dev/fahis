@@ -217,6 +217,35 @@ func TestTapUnderAKeyboardHideKeyboardLeft(t *testing.T) {
 			t.Fatal("the element was looked up or clicked")
 		}
 	})
+	t.Run("a keyboard-frame read that fails fails the touch undispatched and keeps the guard armed", func(t *testing.T) {
+		d, f := leftKeyboard(t)
+		f.sessionSourceError("unknown error")
+		n := countPaths(f, "/actions")
+		_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: above})
+		if err == nil {
+			t.Fatal("the tap succeeded although the keyboard frame could not be read")
+		}
+		if countPaths(f, "/actions") != n {
+			t.Fatal("a touch was dispatched")
+		}
+		f.mu.Lock()
+		f.override = nil
+		f.sourceXML = hkNoKeyboard
+		f.mu.Unlock()
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: above}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/actions") != n+1 {
+			t.Fatal("the following tap was not dispatched")
+		}
+		m := countPaths(f, "/source")
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: above}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/source") != m {
+			t.Fatal("the guard stayed armed after a read showed no keyboard")
+		}
+	})
 	t.Run("a point above the keyboard is tapped", func(t *testing.T) {
 		d, f := leftKeyboard(t)
 		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: above}); err != nil {

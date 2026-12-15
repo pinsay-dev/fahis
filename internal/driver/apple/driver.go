@@ -809,7 +809,7 @@ func (d *Driver) requireKeyboardClear(ctx context.Context, op string, pt [2]int)
 	}
 	frames, err := d.keyboardFrames(ctx)
 	if err != nil {
-		return nil
+		return err
 	}
 	if len(frames) == 0 {
 		d.keyboardLeft.Store(false)

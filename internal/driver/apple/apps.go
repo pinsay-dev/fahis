@@ -94,7 +94,8 @@ func (a *Apps) Terminate(ctx context.Context, id driver.AppID) error {
 }
 
 // Reset clears an app's data on a simulator by reinstalling the installed bundle: data container, defaults and
-// privacy answers start fresh; keychain items stay, as after a real uninstall (D3).
+// privacy answers start fresh; keychain items stay, as after a real uninstall (D3). On a reinstall failure the copy
+// is kept and its path is in the error.
 func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	bundleID := string(id)
 	src, err := a.Sim.AppPath(ctx, a.UDID, bundleID)
@@ -115,7 +116,12 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	if err != nil {
 		return errcode.New(errcode.DriverError, "app reset: temp dir: "+err.Error())
 	}
-	defer os.RemoveAll(tmp)
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
 	copyPath := filepath.Join(tmp, filepath.Base(src))
 	var run Runner = ExecRunner{}
 	if a.Run != nil {
@@ -129,7 +135,8 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 		return errcode.New(errcode.DriverError, "app reset: uninstall failed: "+err.Error())
 	}
 	if err := a.Sim.Install(ctx, a.UDID, copyPath); err != nil {
-		return errcode.New(errcode.DriverError, "app reset: reinstall failed, the app is no longer installed: "+err.Error())
+		keep = true
+		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: reinstall failed, the app is no longer installed; a copy of it is kept at %s (install it again with `fahis app install %s`): %s", copyPath, copyPath, err.Error()))
 	}
 	return nil
 }

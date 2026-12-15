@@ -75,6 +75,16 @@ func TestAppsResetReinstallsInOrder(t *testing.T) {
 	}
 }
 
+func TestAppsResetUninstallFailureRemovesTheCopy(t *testing.T) {
+	a, _, copyPath := resetApps("uninstall")
+	if err := a.Reset(t.Context(), "dev.pinsay.fahis.demo"); err == nil {
+		t.Fatal("want an error")
+	}
+	if _, err := os.Stat(filepath.Dir(*copyPath)); !os.IsNotExist(err) {
+		t.Errorf("temp dir not removed: %v", err)
+	}
+}
+
 func TestAppsResetNotInstalled(t *testing.T) {
 	a, r, _ := resetApps("get_app_container")
 	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
@@ -97,10 +107,17 @@ func TestAppsResetReadFailureIsDriverError(t *testing.T) {
 }
 
 func TestAppsResetInstallFailure(t *testing.T) {
-	a, _, _ := resetApps("install")
+	a, _, copyPath := resetApps("install")
 	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
 	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "no longer installed") {
 		t.Fatalf("err = %v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(*copyPath)) })
+	if !strings.Contains(err.Error(), *copyPath) {
+		t.Errorf("error does not name the kept copy %s: %v", *copyPath, err)
+	}
+	if _, serr := os.Stat(*copyPath); serr != nil {
+		t.Errorf("the copy was not kept: %v", serr)
 	}
 }
 
