@@ -118,15 +118,14 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	// Anonymous layers with the same frame between the two are looked through.
 	var clearWrappers func(n *driver.RawNode)
 	clearWrappers = func(n *driver.RawNode) {
-		if len(n.Children) == 1 {
+		if len(n.Children) == 1 && (n.ResourceID != "" || n.AccessibilityLabel != "") {
 			c := n.Children[0]
 			// SwiftUI may put anonymous layers (no name, no label, the same frame) between a labelled wrapper and the control
 			// that repeats its identity (an iOS 26.5 toolbar button): look through them.
 			for c.ResourceID == "" && c.AccessibilityLabel == "" && c.Bounds == n.Bounds && len(c.Children) == 1 {
 				c = c.Children[0]
 			}
-			if (n.ResourceID != "" || n.AccessibilityLabel != "") &&
-				c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&
+			if c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&
 				(!controlClass(n.Class) || n.Class == c.Class) {
 				n.ResourceID, n.AccessibilityLabel = "", ""
 			}
