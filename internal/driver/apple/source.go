@@ -115,7 +115,7 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	// A parent whose only child repeats its identity and bounds carries none of its own (SwiftUI wraps controls in an
 	// Other, or on iOS 26.2 a labelled container, with the control's name, label and frame): selectors match the child.
 	// A control keeps its identity over a child of another type (a Button over its own StaticText label).
-	// Anonymous layers (no name, label, value or placeholder, the same frame) between the two are looked through.
+	// Plain layers between the two (anonymousLayer) are looked through. A wrapper never gives its identity to a hidden child.
 	var clearWrappers func(n *driver.RawNode)
 	clearWrappers = func(n *driver.RawNode) {
 		// A wrapper with its own value or placeholder keeps its identity, so a sensitive id still redacts that text.
@@ -127,8 +127,9 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 			for anonymousLayer(c, n.Bounds) {
 				c = c.Children[0]
 			}
+			// A hidden child would be pruned with its subtree, leaving the frame without a sensitive element to mask.
 			if c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&
-				(!controlClass(n.Class) || n.Class == c.Class) {
+				(c.Displayed == nil || *c.Displayed) && (!controlClass(n.Class) || n.Class == c.Class) {
 				n.ResourceID, n.AccessibilityLabel = "", ""
 			}
 		}
