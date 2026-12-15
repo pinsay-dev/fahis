@@ -116,6 +116,26 @@
 <h2 id="reading-title">كيف تُقرأ خانة العربية / RTL</h2>
 <p class="cov-legend"><strong>العربية / RTL:</strong> نعم = يُطابَق النص العربي بصيغه المكتوبة (التشكيل وأشكال الألف والتطويل والأرقام) دون أنماط مكتوبة يدوياً؛ جزئي = تعمل الاختبارات على تطبيق بالعربية أو من اليمين إلى اليسار، بمطابقة حرفية للنص فقط (قسناه)، أو يذكر توثيقها تشغيل التطبيق بلغة أخرى دون مطابقة كهذه.</p>
 </section>
+<section id="explore" aria-labelledby="explore-title">
+<h2 id="explore-title">استكشِف بوكلاء الذكاء الاصطناعي، وأعِد التشغيل بفاحص</h2>
+<p class="section-lede">يعيد فاحص تشغيل اختبارات تستطيع قراءتها. أما mobile-agent-testers، وهو مشروع مفتوح المصدر برخصة MIT، فيرسل وكلاء ذكاء اصطناعي بشخصيات مختلفة داخل تطبيقك ليجدوا ما لم يكتب له أحد اختبارًا. يجيب كلٌّ منهما عن سؤال مختلف، ويعملان معًا.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="استكشِف بوكلاء الذكاء الاصطناعي، وأعِد التشغيل بفاحص">
+<table class="coverage explore">
+<caption>استكشِف بوكلاء الذكاء الاصطناعي، وأعِد التشغيل بفاحص</caption>
+<thead><tr><th scope="col">السؤال</th><th scope="col">مشروع mobile-agent-testers</th><th scope="col">فاحص</th></tr></thead>
+<tbody>
+<tr><th scope="row">ما الذي تكتبه</th><td>شخصيات وهدفًا، بكلمات عادية</td><td>اختبار YAML، أو جلسة وكيل محفوظة عبر MCP</td></tr>
+<tr><th scope="row">ما الذي يجده</th><td>مشكلات لم يتوقعها أحد: نصوص مربكة، وتخطيط، ونص من اليمين إلى اليسار، وإتاحة</td><td>تراجعات في سلوك تعرفه مسبقًا، بفحوص دقيقة</td></tr>
+<tr><th scope="row">النتيجة نفسها في كل تشغيل</th><td>لا: كل استكشاف يسلك طريقه الخاص</td><td>نعم: الخطوات والفحوص نفسها في كل مرة</td></tr>
+<tr><th scope="row">نموذج ذكاء اصطناعي وقت التشغيل</th><td>نعم: وكيل ذكاء اصطناعي في كل تشغيل</td><td>لا شيء: إعادة التشغيل لا تستدعي أي نموذج</td></tr>
+<tr><th scope="row">المنصات والعربية</th><td>محاكيات Android ومحاكيات iOS، وشخصيات عربية من اليمين إلى اليسار</td><td>Android وiOS، مع مطابقة النص العربي وإدخاله مدمجَين</td></tr>
+</tbody>
+</table>
+</div>
+<h3>استخدمهما معًا</h3>
+<ol class="explore-steps"><li>استكشف: يختبر الوكلاء تطبيقك ويسجّلون كل مسار في أثر بصيغة Explore-Compile-Replay.</li><li>حوِّل: يحوّل فاحص الأثر إلى اختبار ويحتفظ بكل فحص فيه.</li><li>أعِد التشغيل: يشغّل فاحص الاختبار على محاكي Android أو محاكي iOS دون أي نموذج، ويخبرك إن كان خلل مسجَّل ما زال موجودًا.</li></ol>
+<p class="explore-sources">المصادر: <a href="https://github.com/pierridotite/mobile-agent-testers" rel="noopener">mobile-agent-testers</a>، <a href="https://github.com/pierridotite/explore-compile-replay" rel="noopener">Explore-Compile-Replay</a>، <a href="https://github.com/pinsay-dev/fahis/blob/main/docs/ar/ecr-replay.md" rel="noopener">كيف يعيد فاحص تشغيل أثر</a></p>
+</section>
 </div>
 <section class="cta" aria-labelledby="cta-title"><div class="wrap">
 <h2 id="cta-title">جرّبه على تطبيقك</h2>

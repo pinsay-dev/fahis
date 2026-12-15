@@ -286,6 +286,26 @@
 <h2 id="reading-title">{{t "v2.compare.reading"}}</h2>
 <p class="cov-legend">{{t "cov.legend.arabic_rtl"}}</p>
 </section>
+<section id="explore" aria-labelledby="explore-title">
+<h2 id="explore-title">{{t "v2.compare.explore.title"}}</h2>
+<p class="section-lede">{{t "v2.compare.explore.intro"}}</p>
+<div class="scroll" tabindex="0" role="group" aria-label="{{tx "v2.compare.explore.title"}}">
+<table class="coverage explore">
+<caption>{{t "v2.compare.explore.title"}}</caption>
+<thead><tr><th scope="col">{{t "v2.compare.explore.col.question"}}</th><th scope="col">{{t "v2.compare.explore.col.mat"}}</th><th scope="col">{{t "v2.compare.explore.col.fahis"}}</th></tr></thead>
+<tbody>
+<tr><th scope="row">{{t "v2.compare.explore.row.write"}}</th><td>{{t "v2.compare.explore.row.write.mat"}}</td><td>{{t "v2.compare.explore.row.write.fahis"}}</td></tr>
+<tr><th scope="row">{{t "v2.compare.explore.row.find"}}</th><td>{{t "v2.compare.explore.row.find.mat"}}</td><td>{{t "v2.compare.explore.row.find.fahis"}}</td></tr>
+<tr><th scope="row">{{t "v2.compare.explore.row.same"}}</th><td>{{t "v2.compare.explore.row.same.mat"}}</td><td>{{t "v2.compare.explore.row.same.fahis"}}</td></tr>
+<tr><th scope="row">{{t "v2.compare.explore.row.model"}}</th><td>{{t "v2.compare.explore.row.model.mat"}}</td><td>{{t "v2.compare.explore.row.model.fahis"}}</td></tr>
+<tr><th scope="row">{{t "v2.compare.explore.row.platforms"}}</th><td>{{t "v2.compare.explore.row.platforms.mat"}}</td><td>{{t "v2.compare.explore.row.platforms.fahis"}}</td></tr>
+</tbody>
+</table>
+</div>
+<h3>{{t "v2.compare.explore.both"}}</h3>
+<ol class="explore-steps"><li>{{t "v2.compare.explore.step.explore"}}</li><li>{{t "v2.compare.explore.step.compile"}}</li><li>{{t "v2.compare.explore.step.replay"}}</li></ol>
+<p class="explore-sources">{{t "v2.compare.explore.sources"}}: <a href="https://github.com/pierridotite/mobile-agent-testers" rel="noopener">mobile-agent-testers</a>{{if eq .Lang "ar"}}، {{else}}, {{end}}<a href="https://github.com/pierridotite/explore-compile-replay" rel="noopener">Explore-Compile-Replay</a>{{if eq .Lang "ar"}}، {{else}}, {{end}}<a href="https://github.com/pinsay-dev/fahis/blob/main/docs/{{.Lang}}/ecr-replay.md" rel="noopener">{{t "v2.compare.explore.docs"}}</a></p>
+</section>
 </div>
 {{template "cta" .}}</main>
 {{template "v2footer" .}}{{end}}

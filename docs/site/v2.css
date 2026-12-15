@@ -111,6 +111,7 @@ td[data-value=unknown]{color:var(--muted)}
 @supports not selector(:popover-open){.info-btn{display:none}.tip{display:block;inline-size:auto;max-inline-size:none;margin:.25rem 0 0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted)}}
 .source{font-size:.8rem;display:inline-block;padding-block:.25rem}
 .cov-legend{color:var(--muted);font-size:.85rem;max-inline-size:70ch;margin-block:.5rem 0}
+.explore-sources{color:var(--muted);font-size:.85rem;max-inline-size:70ch;margin-block:.5rem 0}
 .bar-na{font-size:.75rem;color:var(--muted)}
 .page{padding-block:3rem 4.5rem}
 .page section[id]{padding-block:3rem 0}
@@ -153,6 +154,12 @@ td[data-value=unknown]{color:var(--muted)}
 .coverage th a{color:var(--ink);font-weight:600}
 .coverage td .icon{margin-inline-end:.3em}
 #coverage .scroll{margin-block-start:2rem;border:1px solid var(--line);border-radius:.5rem}
+#explore .scroll{margin-block-start:1.25rem;border:1px solid var(--line);border-radius:.5rem}
+.coverage.explore{min-inline-size:0}
+.coverage.explore td,.coverage.explore tbody th[scope=row]{overflow-wrap:anywhere}
+#explore h3{margin-block-start:1.5rem}
+.explore-steps{max-inline-size:70ch;padding-inline-start:1.5rem}
+.explore-steps li{margin-block-start:.5rem}
 .planned{margin-block-start:1.25rem}
 .planned h3{font-size:1.0625rem}
 .planned p{color:var(--muted);margin-block-start:.25rem}

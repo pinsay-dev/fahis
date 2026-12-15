@@ -965,3 +965,49 @@ func TestV2ArabicNoMaqis(t *testing.T) {
 		}
 	}
 }
+
+// TestV2CompareExplore: the #explore section on both compare pages (EN, AR): once, both upstream links, the docs link
+// of its language, no digit in its text, and #coverage keeps one row per measured tool.
+func TestV2CompareExplore(t *testing.T) {
+	cov, err := LoadCoverage(filepath.Join("..", "..", "docs", "benchmark", "coverage.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := 0
+	for _, e := range cov.Entries {
+		if e.Measured {
+			rows++
+		}
+	}
+	pages := rendered(t)
+	secRe := regexp.MustCompile(`(?s)<section id="explore".*?</section>`)
+	covRe := regexp.MustCompile(`(?s)<section id="coverage".*?</section>`)
+	tagRe := regexp.MustCompile(`(?s)<[^>]*>`)
+	digitRe := regexp.MustCompile(`[0-9٠-٩۰-۹]`)
+	for _, c := range []struct{ file, lang string }{
+		{"docs/compare/index.html", "en"},
+		{"docs/ar/compare/index.html", "ar"},
+	} {
+		s := string(pages[c.file])
+		if n := strings.Count(s, `id="explore"`); n != 1 {
+			t.Fatalf("%s: %d id=\"explore\", want 1", c.file, n)
+		}
+		sec := secRe.FindString(s)
+		for _, want := range []string{
+			`href="https://github.com/pierridotite/mobile-agent-testers"`,
+			`href="https://github.com/pierridotite/explore-compile-replay"`,
+			`href="https://github.com/pinsay-dev/fahis/blob/main/docs/` + c.lang + `/ecr-replay.md"`,
+		} {
+			if !strings.Contains(sec, want) {
+				t.Errorf("%s: #explore missing %s", c.file, want)
+			}
+		}
+		text := html.UnescapeString(tagRe.ReplaceAllString(sec, " "))
+		if d := digitRe.FindString(text); d != "" {
+			t.Errorf("%s: #explore text has digit %q", c.file, d)
+		}
+		if n := strings.Count(covRe.FindString(s), `<tr data-entry=`); n != rows {
+			t.Errorf("%s: #coverage has %d rows, want %d", c.file, n, rows)
+		}
+	}
+}
