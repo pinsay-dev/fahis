@@ -88,7 +88,7 @@ func TestHideKeyboard(t *testing.T) {
 	t.Run("keyboard then none dismisses once with Done keys", func(t *testing.T) {
 		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, true)
 		res, err := d.Execute(t.Context(), act)
-		if err != nil || res.Outcome != driver.OutcomeConfirmed {
+		if err != nil || res.Outcome != driver.OutcomeConfirmed || len(res.Warnings) != 0 {
 			t.Fatalf("res=%+v err=%v", res, err)
 		}
 		reqs := dismissRequests(f)
@@ -102,17 +102,20 @@ func TestHideKeyboard(t *testing.T) {
 			t.Fatalf("keys = %v", dismissKeyNames)
 		}
 	})
-	t.Run("keyboard stays is DRIVER_ERROR", func(t *testing.T) {
+	t.Run("keyboard stays passes with the warning", func(t *testing.T) {
 		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
-		_, err := d.Execute(t.Context(), act)
-		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "keyboard still shown; no Done or Hide keyboard key") {
-			t.Fatalf("err = %v", err)
+		res, err := d.Execute(t.Context(), act)
+		if err != nil || res.Outcome != driver.OutcomeConfirmed {
+			t.Fatalf("res=%+v err=%v", res, err)
+		}
+		if !reflect.DeepEqual(res.Warnings, []string{keyboardStaysWarning}) || !strings.HasPrefix(res.Warnings[0], "keyboard still shown") {
+			t.Fatalf("warnings = %q", res.Warnings)
 		}
 		if n := len(dismissRequests(f)); n != 1 {
 			t.Fatalf("dismiss calls = %d, want 1", n)
 		}
 	})
-	t.Run("WDA dismiss error keeps the message and adds the cause", func(t *testing.T) {
+	t.Run("WDA dismiss error and the keyboard stays passes with the warning", func(t *testing.T) {
 		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
 		inner := f.override
 		f.override = func(w http.ResponseWriter, r *http.Request) bool {
@@ -122,9 +125,9 @@ func TestHideKeyboard(t *testing.T) {
 			}
 			return inner(w, r)
 		}
-		_, err := d.Execute(t.Context(), act)
-		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "no Done or Hide keyboard key: ") {
-			t.Fatalf("err = %v", err)
+		res, err := d.Execute(t.Context(), act)
+		if err != nil || len(res.Warnings) != 1 || res.Warnings[0] != keyboardStaysWarning {
+			t.Fatalf("res=%+v err=%v", res, err)
 		}
 	})
 	dismiss500 := func(t *testing.T, f *fakeWDA, goneAfter bool) {
@@ -153,12 +156,12 @@ func TestHideKeyboard(t *testing.T) {
 			t.Fatalf("dismiss calls = %d, want 1", n)
 		}
 	})
-	t.Run("dismiss 500 and the keyboard still on screen is DRIVER_ERROR", func(t *testing.T) {
+	t.Run("dismiss 500 and the keyboard still on screen passes with the warning", func(t *testing.T) {
 		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
 		dismiss500(t, f, false)
-		_, err := d.Execute(t.Context(), act)
-		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), keyboardStaysMsg+": ") {
-			t.Fatalf("err = %v", err)
+		res, err := d.Execute(t.Context(), act)
+		if err != nil || len(res.Warnings) != 1 || res.Warnings[0] != keyboardStaysWarning {
+			t.Fatalf("res=%+v err=%v", res, err)
 		}
 	})
 	t.Run("tvOS is unsupported and reaches nothing", func(t *testing.T) {
@@ -170,6 +173,95 @@ func TestHideKeyboard(t *testing.T) {
 		}
 		if len(f.requests()) != n {
 			t.Fatal("tvOS reached WDA")
+		}
+	})
+}
+
+// Keyboard frame of hkKeyboard in screenshot pixels (scale 2): x 0..786, y 1000..1704.
+func TestTapUnderAKeyboardHideKeyboardLeft(t *testing.T) {
+	hide := driver.ResolvedAction{Kind: driver.KindHideKeyboard}
+	under := [2]int{400, 1200}
+	above := [2]int{400, 300}
+	leftKeyboard := func(t *testing.T) (*Driver, *fakeWDA) {
+		t.Helper()
+		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
+		if res, err := d.Execute(t.Context(), hide); err != nil || len(res.Warnings) != 1 {
+			t.Fatalf("hide_keyboard res=%+v err=%v", res, err)
+		}
+		return d, f
+	}
+	for _, kind := range []driver.ActionKind{driver.KindTap, driver.KindLongPress} {
+		t.Run(string(kind)+" at a point under the keyboard is PRECONDITION_FAILED and dispatches nothing", func(t *testing.T) {
+			d, f := leftKeyboard(t)
+			n := countPaths(f, "/actions")
+			_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: kind, Point: under})
+			if errcode.CodeOf(err) != errcode.PreconditionFailed || !strings.Contains(err.Error(), "covered by the on-screen keyboard") {
+				t.Fatalf("err = %v", err)
+			}
+			if e, ok := err.(*errcode.Error); !ok || e.Outcome != errcode.NotStarted {
+				t.Fatalf("outcome of %v is not not_started", err)
+			}
+			if countPaths(f, "/actions") != n {
+				t.Fatal("a touch was dispatched")
+			}
+		})
+	}
+	t.Run("a handle whose observed centre is under the keyboard is refused before the lookup", func(t *testing.T) {
+		d, f := leftKeyboard(t)
+		h := handleFor("XCUIElementTypeButton", "add", "", driver.Bounds{300, 1100, 500, 1300})
+		_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Handle: h})
+		if errcode.CodeOf(err) != errcode.PreconditionFailed {
+			t.Fatalf("err = %v", err)
+		}
+		if countPaths(f, "/elements") != 0 || countPaths(f, "/click") != 0 {
+			t.Fatal("the element was looked up or clicked")
+		}
+	})
+	t.Run("a point above the keyboard is tapped", func(t *testing.T) {
+		d, f := leftKeyboard(t)
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: above}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/actions") != 1 {
+			t.Fatal("tap not dispatched")
+		}
+	})
+	t.Run("once the keyboard is gone the guard ends and reads no more source", func(t *testing.T) {
+		d, f := leftKeyboard(t)
+		f.mu.Lock()
+		f.sourceXML = hkNoKeyboard
+		f.mu.Unlock()
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: under}); err != nil {
+			t.Fatal(err)
+		}
+		n := countPaths(f, "/source")
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: under}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/source") != n {
+			t.Fatal("the guard read the source after the keyboard was gone")
+		}
+	})
+	t.Run("without a hide_keyboard that left a keyboard a tap reads no source", func(t *testing.T) {
+		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: under}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/source") != 0 {
+			t.Fatal("the guard read the source with no keyboard left by hide_keyboard")
+		}
+	})
+	t.Run("a hide_keyboard that hides the keyboard does not arm the guard", func(t *testing.T) {
+		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, true)
+		if _, err := d.Execute(t.Context(), hide); err != nil {
+			t.Fatal(err)
+		}
+		n := countPaths(f, "/source")
+		if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Point: under}); err != nil {
+			t.Fatal(err)
+		}
+		if countPaths(f, "/source") != n {
+			t.Fatal("guard armed after the keyboard was hidden")
 		}
 	})
 }

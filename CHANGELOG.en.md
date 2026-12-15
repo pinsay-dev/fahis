@@ -7,7 +7,7 @@
 ### Added
 - **Explore-Compile-Replay:** `fahis ecr compile` turns [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) traces (for example from mobile-agent-testers) into Fahis tests with a source map, and `fahis ecr replay` runs one on an Android or iOS target with no model and prints `pass`, `bug`, `fixed` or `FAIL` like `ecr replay` ([Replay Explore-Compile-Replay Traces](docs/en/ecr-replay.md)).
 - **Selector `label`** (a Schema 1 addition): matches an element's text or its accessibility label, as Maestro's `text` does ([YAML Tests](docs/en/yaml-tests.md)).
-- **Step `hide_keyboard`** in YAML and MCP (a Schema 1 addition): hides the on-screen keyboard when one is shown, and does nothing when none is ([YAML Tests](docs/en/yaml-tests.md)).
+- **Step `hide_keyboard`** in YAML and MCP (a Schema 1 addition): hides the on-screen keyboard when one is shown, and does nothing when none is. On iOS a keyboard with no Done or Hide key stays (Return is never pressed): the step passes with the warning "keyboard still shown", and a later `tap` or `long_press` under the keyboard is refused with `PRECONDITION_FAILED` ([YAML Tests](docs/en/yaml-tests.md)).
 - **iOS simulators:** `clear_state` and `launch` with `clearState` now work; they reinstall the installed app, and keychain items stay ([Apple Setup](docs/en/apple-setup.md)).
 
 ### Fixed
