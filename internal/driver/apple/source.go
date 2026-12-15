@@ -118,7 +118,8 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	// Anonymous layers (no name, label, value or placeholder, the same frame) between the two are looked through.
 	var clearWrappers func(n *driver.RawNode)
 	clearWrappers = func(n *driver.RawNode) {
-		if len(n.Children) == 1 && (n.ResourceID != "" || n.AccessibilityLabel != "") {
+		// A wrapper with its own value or placeholder keeps its identity, so a sensitive id still redacts that text.
+		if len(n.Children) == 1 && (n.ResourceID != "" || n.AccessibilityLabel != "") && n.Text == "" && n.Hint == "" {
 			c := n.Children[0]
 			// SwiftUI may put anonymous layers between a labelled wrapper and the control that repeats its identity (an iOS 26.5
 			// toolbar button): look through them. Only a plain layer qualifies (see anonymousLayer), so nothing the distiller
