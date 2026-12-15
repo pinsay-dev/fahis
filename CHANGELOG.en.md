@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.9 (2026-12-15)
 
 ### Added
 - **Explore-Compile-Replay:** `fahis ecr compile` turns [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) traces (for example from mobile-agent-testers) into Fahis tests with a source map, and `fahis ecr replay` runs one on an Android or iOS target with no model and prints `pass`, `bug`, `fixed` or `FAIL` like `ecr replay` ([Replay Explore-Compile-Replay Traces](docs/en/ecr-replay.md)).

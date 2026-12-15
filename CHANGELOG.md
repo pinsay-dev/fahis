@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## Unreleased
+## 0.1.9 (2026-12-15)
 
 ### أُضيف
 - **Explore-Compile-Replay:** يحوّل `fahis ecr compile` آثار [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) (مثلاً من mobile-agent-testers) إلى اختبارات فاحِص مع خريطة مصدر، ويشغّل `fahis ecr replay` أثراً على هدف Android أو iOS دون أي نموذج ويطبع `pass` أو `bug` أو `fixed` أو `FAIL` كما يفعل `ecr replay` ([إعادة تشغيل آثار Explore-Compile-Replay](docs/ar/ecr-replay.md)).
