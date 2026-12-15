@@ -11,7 +11,7 @@ title: Running on TestingBot Real Devices
 
 Fahis can drive a physical Android phone or iPhone in TestingBot's EU cloud. It talks to TestingBot's Appium hub over HTTPS, so you need no local Android SDK, `adb`, Appium or Java. The `fahis` binary is all you install.
 
-Android is available and qualified on TestingBot's real devices ([Qualification Status](#12-qualification-status)). iOS (`platform: "ios"`, an `.ipa`) is implemented and not yet qualified: see [iOS Real Devices](#13-ios-real-devices).
+Android and iOS are available and qualified on TestingBot's real devices ([Qualification Status](#12-qualification-status)). iOS (`platform: "ios"`) needs an unsigned `.ipa`: see [iOS Real Devices](#13-ios-real-devices).
 
 ## 2. Account and Credentials
 
@@ -227,6 +227,8 @@ Replace `0.1.0` with the Fahis release you install. Pull requests from forks get
 
 Android phones on TestingBot are `qualified on TestingBot real devices`: a live suite passed on a physical Pixel 8 (Android 17) on 2026-12-08 ([evidence](../../qualification/testingbot-real-devices.md)). Other models and versions have not been run, and this does not cover phones on a local USB port. See the [Support Matrix](support-matrix.md).
 
+iPhones on TestingBot are `qualified on TestingBot real devices`: the iOS demo contract suite passed on a physical iPhone 16 (iOS 26.5) on 2026-12-15 ([evidence](../../qualification/testingbot-real-devices.md#ios-run-2026-12-15-on-fc7b89f)). Other models and versions have not been passed, and this does not cover iPhones on a local USB port.
+
 ## 13. iOS Real Devices
 
 Fahis can also drive a real iPhone on TestingBot (XCUITest through TestingBot's hub). You need no Apple Developer account and no Mac in CI beyond the build.
@@ -270,7 +272,7 @@ mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ &&
 | Deep links | Supported (`mobile: deepLink`). |
 | `app_reset` | Supported (`removeApp` + `installApp` with the session's app URL). |
 | `key_press` | Limited: home does not leave the app on TestingBot real iPhones. |
-| Unicode input | Limited: set_value with read-back verification; qualified only after a live pass on a device. |
+| Unicode input | Limited: `set_value` with read-back verification; Arabic text passed live on an iPhone 16 (iOS 26.5). |
 | `app_install` | Unsupported: TestingBot installs the app at session start; no installs during a session. |
 | `media_push` | Unsupported: pushing files is not available on TestingBot real iPhones. |
 | `permissions` | Unsupported: permission changes need a simulator; TestingBot grants nothing at runtime on real iPhones. |
@@ -278,4 +280,4 @@ mkdir Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ &&
 
 **Busy devices.** When the exact device you named is in use, TestingBot gives up after about 390 seconds with "device is currently in use". Prefer a `device` pattern (`iPhone*`) over one exact name: Fahis then picks a matching device that is free. Fahis reports the failure as `RESOURCE_LIMIT`.
 
-**Status.** iOS on TestingBot is implemented and not yet qualified on a live device.
+**Status.** iOS on TestingBot is `qualified on TestingBot real devices` (iPhone 16, iOS 26.5): see [Qualification Status](#12-qualification-status).

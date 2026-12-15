@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Added
+- **Support matrix:** iPhones in TestingBot's cloud are now `qualified on TestingBot real devices` (iPhone 16, iOS 26.5; [evidence](qualification/testingbot-real-devices.md)). iPhones on a local USB port stay `unqualified on hardware`.
+
 ### Fixed
 - iOS: a SwiftUI toolbar button on iOS 26.5 no longer matches twice (wrapper rule looks through anonymous layers).
 - iOS: a tap on an element whose SwiftUI wrapper repeats its identifier and frame is no longer refused as ambiguous (the lookup tells them apart by type).

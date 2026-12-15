@@ -29,7 +29,8 @@ title: مصفوفة الدعم
 | Android TV (محاكي) | أصلي، DPAD والتركيز | مُختبَر (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | صورة التلفاز API 34 (`fahis-tv-34`)؛ شُغّل في 2026-12-03 ولم يُعَد على الالتزام الأخير ([Android TV](android-tv.md)) |
 | Android TV (فعلي) | كل الواجهات | غير مُختبَر على العتاد الفعلي | لا يوجد | يتطلب الاختبار على تلفاز Android TV فعلي |
 | iOS (محاكي) | أصلي | مُختبَر (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | `fahis run` وإعادة التشغيل وجلسات MCP على محاكيات `fahis-*` (macOS فقط)؛ جهّزها مرة واحدة بـ `fahis doctor --fix --platform ios` ([إعداد Apple](apple-setup.md)) |
-| iOS (iPhone فعلي) | كل الواجهات | غير مُختبَر على العتاد الفعلي | لا يوجد | يتطلب التوقيع و`iproxy` واختبارات الجهاز الفعلي |
+| iOS (iPhone فعلي، سحابة TestingBot) | أصلي | مُختبَر على أجهزة TestingBot الفعلية | [أجهزة TestingBot الفعلية](../../qualification/testingbot-real-devices.md) | iPhone 16 بنظام iOS 26.5 عبر أهداف `testingbot` بملف `.ipa` غير موقَّع ([TestingBot](testingbot.md#13-أجهزة-ios-الحقيقية))؛ الطرازات والإصدارات الأخرى غير مُختبَرة |
+| iOS (iPhone فعلي، USB محلي) | كل الواجهات | غير مُختبَر على العتاد الفعلي | لا يوجد | يتطلب التوقيع و`iproxy` واختبارات الجهاز الفعلي؛ أدلة TestingBot لا تشمل أجهزة iPhone الموصولة محلياً عبر USB |
 | tvOS (محاكي) | أصلي، التركيز والمفاتيح | مُختبَر (محاكي) | [محاكي Apple](../../qualification/apple-simulator.md) | على مستوى المشغّل: لم يُربط `fahis run` وMCP بأهداف tvOS بعد؛ نجح التركيز وSELECT وBACK على محاكي tvOS 27.2 |
 | tvOS (Apple TV فعلي) | كل الواجهات | غير مُختبَر على العتاد الفعلي | لا يوجد | يتطلب مسار شبكة تطوير مُختبَر واختبارات العتاد |
 | Samsung Tizen | مشغّل تطبيقات الويب في Chrome | مُختبَر (Chrome بلا واجهة) | [ويب التلفاز بلا واجهة](../../qualification/tv-web-headless.md) | المشغّل على `examples/demo-web` فقط؛ لم يُشغَّل أي تلفاز ([توافق التلفاز](tv-compatibility.md)) |
