@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -255,6 +256,30 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 
 // replayParams reads the replay's parameter values: environment ECR_PARAM_<NAME> first, then the --params file.
 // fromFile lists the names whose value came from the file.
+// envNameKey is how the host compares environment names: Windows ignores case, Linux and macOS do not.
+func envNameKey(goos, name string) string {
+	if goos == "windows" {
+		return strings.ToUpper(name)
+	}
+	return name
+}
+
+// secretEnvGuard refuses an ordinary parameter whose value would come from an ECR_PARAM_<NAME> variable listed in
+// allowedSecretEnv: Fahis passes such a value only as a secret. The names match as the host's environment does
+// (on Windows without regard to case, as os.Getenv reads them). A value from --params is an ordinary value.
+func secretEnvGuard(goos string, params []ecr.Param, fromFile map[string]bool, allowedSecretEnv []string) error {
+	allowed := map[string]bool{}
+	for _, n := range allowedSecretEnv {
+		allowed[envNameKey(goos, n)] = true
+	}
+	for _, p := range params {
+		if !p.Secret && !fromFile[p.Name] && allowed[envNameKey(goos, "ECR_PARAM_"+p.Name)] {
+			return errcode.New(errcode.PolicyDenied, fmt.Sprintf("ECR_PARAM_%s is a secret in allowedSecretEnv, but the trace declares %s as an ordinary parameter: Fahis passes that value only as a secret", p.Name, p.Name))
+		}
+	}
+	return nil
+}
+
 func replayParams(declared []ecr.Param, file string) (values map[string]string, fromFile map[string]bool, err error) {
 	var given map[string]string
 	if file != "" {
@@ -334,14 +359,8 @@ func (a *app) newECRReplayCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			allowed := map[string]bool{}
-			for _, n := range a.loaded.Config.AllowedSecretEnv {
-				allowed[n] = true
-			}
-			for _, p := range c.tr.Params {
-				if !p.Secret && !fromFile[p.Name] && allowed["ECR_PARAM_"+p.Name] {
-					return errcode.New(errcode.PolicyDenied, fmt.Sprintf("ECR_PARAM_%s is a secret in allowedSecretEnv, but the trace declares %s as an ordinary parameter: Fahis passes that value only as a secret", p.Name, p.Name))
-				}
+			if err := secretEnvGuard(runtime.GOOS, c.tr.Params, fromFile, a.loaded.Config.AllowedSecretEnv); err != nil {
+				return err
 			}
 			vars := map[string]string{}
 			for _, p := range c.tr.Params {
