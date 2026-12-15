@@ -102,7 +102,11 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 		if code := errcode.CodeOf(err); code == errcode.InvalidInput || code == errcode.PolicyDenied {
 			return err
 		}
-		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+		msg := err.Error()
+		if strings.Contains(msg, "NSPOSIXErrorDomain, code=2") || strings.Contains(msg, "No such file or directory") || strings.Contains(msg, "Unable to locate") {
+			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+		}
+		return errcode.New(errcode.DriverError, "app reset: cannot read the installed app: "+msg)
 	}
 	if src == "" {
 		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))

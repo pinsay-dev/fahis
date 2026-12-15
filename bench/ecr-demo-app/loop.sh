@@ -31,6 +31,10 @@ if [ "$iterations" -lt 1 ] || [ "$iterations" -gt 100 ]; then
   echo "loop.sh: iterations must be between 1 and 100" >&2
   exit 2
 fi
+if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
+  echo "loop.sh: runs only on GitHub Actions (it drives the runner's own emulator-5554 / simulator)" >&2
+  exit 2
+fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-$(cd "$here/../.." && pwd)}

@@ -62,6 +62,8 @@ Inputs: `iterations` (default 10), `upstream_ref` (mobile-agent-testers commit),
 `maestro_version` (default 2.13.0). A pull request that changes this folder or the workflow runs a smoke measurement
 with 2 iterations. Fahis is built from the checked-out commit.
 
+loop.sh refuses to run outside GitHub Actions.
+
 Each job uploads an artifact `measure-<platform>-<run id>-<attempt>` (90 days) with `runs.tsv`, `compile.tsv`,
 `expected.tsv`, `spec.json`, `summary.md`, `summary.json` and `logs/` (one log per attempt), and writes `summary.md` to the
 job summary. `spec.json` records the runner image, CPU, memory, tool versions, the emulator profile or simulator, the

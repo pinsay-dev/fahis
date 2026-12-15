@@ -117,6 +117,44 @@ func TestECRCompileRefusedWritesNothing(t *testing.T) {
 	}
 }
 
+func TestECRCompileJSONOneDocument(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	good := filepath.Join("..", "ecr", "testdata", "upstream", "mat-tiny-todo-one-tasks.trace.json")
+	bad := filepath.Join("..", "ecr", "testdata", "upstream", "ecr-anna-renames-an-item-mobile.trace.json")
+	type doc struct {
+		OK       bool              `json:"ok"`
+		Compiled []json.RawMessage `json:"compiled"`
+		Refused  []struct {
+			Trace   string `json:"trace"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"refused"`
+	}
+	run := func(wantCode int, args ...string) doc {
+		t.Helper()
+		code, stdout, _ := runECR(t, deps{}, append([]string{"--json", "ecr", "compile", "--out", filepath.Join(dir, "out")}, args...)...)
+		var d doc
+		if err := json.Unmarshal([]byte(stdout), &d); err != nil || code != wantCode || d.Compiled == nil || d.Refused == nil {
+			t.Fatalf("exit %d err %v: %s", code, err, stdout)
+		}
+		return d
+	}
+	d := run(errcode.ExitInvalidInput, good, bad)
+	if d.OK || len(d.Compiled) != 1 || len(d.Refused) != 1 || d.Refused[0].Code != "INVALID_INPUT" || d.Refused[0].Trace != bad || d.Refused[0].Message == "" {
+		t.Fatalf("one good, one refused: %+v", d)
+	}
+	if d = run(errcode.ExitInvalidInput, bad, bad); d.OK || len(d.Compiled) != 0 || len(d.Refused) != 2 {
+		t.Fatalf("two refused: %+v", d)
+	}
+	if d = run(errcode.ExitInvalidInput, bad); d.OK || len(d.Refused) != 1 {
+		t.Fatalf("one refused: %+v", d)
+	}
+	if d = run(0, good); !d.OK || len(d.Compiled) != 1 || len(d.Refused) != 0 {
+		t.Fatalf("one good: %+v", d)
+	}
+}
+
 func replayConfig(t *testing.T) string {
 	t.Helper()
 	return writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
@@ -141,6 +179,9 @@ func TestECRReplayRefusals(t *testing.T) {
 	code, _, stderr := runECR(t, deps{}, "--config", cfg, "ecr", "replay", noOracle, "--target", "dev", "--out", out)
 	if code != errcode.ExitInvalidInput || !strings.Contains(stderr, "the trace has no oracle: Fahis replays only a trace that checks something") {
 		t.Fatalf("no oracle: exit %d stderr %q", code, stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("replay wrote into --out before refusing a no-oracle trace: %v", err)
 	}
 	if code, _, stderr = runECR(t, deps{}, "--config", cfg, "ecr", "replay", withParams, "--out", out); code != errcode.ExitInvalidInput || !strings.Contains(stderr, "--target") {
 		t.Fatalf("no target: exit %d stderr %q", code, stderr)

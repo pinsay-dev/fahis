@@ -31,7 +31,10 @@ func resetApps(fail string) (*Apps, *scriptRunner, *string) {
 		case name == "xcrun" && len(args) > 1:
 			if args[1] == "get_app_container" {
 				if fail == "get_app_container" {
-					return nil, []byte("No such app"), errors.New("exit 2")
+					return nil, []byte("An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=2)"), errors.New("exit 2")
+				}
+				if fail == "shutting_down" {
+					return nil, []byte("Unable to boot device in current state: Shutting Down"), errors.New("exit 1")
 				}
 				return []byte(resetSrc + "\n"), nil, nil
 			}
@@ -82,6 +85,14 @@ func TestAppsResetNotInstalled(t *testing.T) {
 		if len(c.Args) > 1 && c.Args[1] == "uninstall" {
 			t.Fatal("uninstall ran")
 		}
+	}
+}
+
+func TestAppsResetReadFailureIsDriverError(t *testing.T) {
+	a, _, _ := resetApps("shutting_down")
+	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
+	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "cannot read the installed app") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

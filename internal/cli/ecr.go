@@ -67,18 +67,31 @@ type ecrCompiled struct {
 // compileTrace reads and compiles one trace and writes its two files into dir (the trace's folder when dir is
 // empty). A file is written only when its bytes differ; nothing is written for a refused trace.
 func compileTrace(file, dir string, opts ecr.Options) (*ecrCompiled, error) {
+	tr, art, err := compileOnly(file, opts)
+	if err != nil {
+		return nil, err
+	}
+	return writeCompiled(file, dir, tr, art)
+}
+
+// compileOnly reads, decodes and compiles a trace and writes nothing.
+func compileOnly(file string, opts ecr.Options) (*ecr.Trace, *ecr.Artifact, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read the trace", file), err)
+		return nil, nil, errcode.Wrap(errcode.InvalidInput, fmt.Sprintf("%s: cannot read the trace", file), err)
 	}
 	tr, err := ecr.Decode(data, file)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	art, err := ecr.Compile(tr, opts)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	return tr, art, nil
+}
+
+func writeCompiled(file, dir string, tr *ecr.Trace, art *ecr.Artifact) (*ecrCompiled, error) {
 	if dir == "" {
 		dir = filepath.Dir(file)
 	}
@@ -136,24 +149,40 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 				return err
 			}
 			var done []*ecrCompiled
-			var failures []error
+			type failure struct {
+				file string
+				err  error
+			}
+			var failures []failure
 			for _, file := range args {
 				c, err := compileTrace(file, out, opts)
 				if err != nil {
-					failures = append(failures, err)
+					failures = append(failures, failure{file, err})
 					continue
 				}
 				done = append(done, c)
 			}
-			if len(done) == 0 && len(failures) == 1 {
-				return failures[0]
+			if !a.jsonOut && len(done) == 0 && len(failures) == 1 {
+				return failures[0].err
 			}
 			if a.jsonOut {
-				if len(done) > 0 {
-					if err := writeJSON(a.stdout, map[string]any{"ok": true, "compiled": done}); err != nil {
-						return err
-					}
+				refused := []map[string]any{}
+				codes := make([]int, 0, len(failures))
+				for _, f := range failures {
+					refused = append(refused, map[string]any{"trace": f.file, "code": string(errorCode(f.err)), "message": a.errorMessage(f.err)})
+					codes = append(codes, errorExitCode(f.err))
 				}
+				if done == nil {
+					done = []*ecrCompiled{}
+				}
+				if err := writeJSON(a.stdout, map[string]any{"ok": len(refused) == 0, "compiled": done, "refused": refused}); err != nil {
+					return err
+				}
+				if len(codes) > 0 {
+					a.suppressJSONError = true
+					return exitOnlyError{code: errcode.Aggregate(codes)}
+				}
+				return nil
 			} else {
 				for _, c := range done {
 					_, _ = fmt.Fprintf(a.stdout, "compiled %s -> %s (%d steps, %d oracles)\n", c.Trace, c.Path, c.Steps, c.Oracles)
@@ -164,7 +193,7 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 			}
 			codes := make([]int, 0, len(failures))
 			for _, f := range failures {
-				codes = append(codes, a.reportError(f))
+				codes = append(codes, a.reportError(f.err))
 			}
 			if len(codes) > 0 {
 				return exitOnlyError{code: errcode.Aggregate(codes)}
@@ -243,12 +272,16 @@ func (a *app) newECRReplayCmd() *cobra.Command {
 			if out == "" {
 				out = filepath.Join(".fahis", "ecr")
 			}
-			c, err := compileTrace(args[0], out, opts)
+			tr0, art0, err := compileOnly(args[0], opts)
 			if err != nil {
 				return err
 			}
-			if !c.art.HasOracle {
+			if !art0.HasOracle {
 				return errcode.New(errcode.InvalidInput, "the trace has no oracle: Fahis replays only a trace that checks something")
+			}
+			c, err := writeCompiled(args[0], out, tr0, art0)
+			if err != nil {
+				return err
 			}
 			values, fromFile, err := replayParams(c.tr.Params, params)
 			if err != nil {
