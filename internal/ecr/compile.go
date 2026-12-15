@@ -473,8 +473,11 @@ func (c *compiler) action(i int, base, where string) error {
 		}
 		if a.At != nil {
 			if a.Kind == "tapOn" && i+1 < len(c.t.Steps) && c.t.Steps[i+1].Action.Kind == "eraseText" {
+				if x, _ := splitPercent(*a.At); x < 90 {
+					return c.refuse(where, "at "+q(*a.At), "erase_text deletes from the end of the field, so a cursor placed inside the text cannot be replayed", "tap the field at its trailing end (x of 90% or more) before eraseText, or tap the element itself")
+				}
 				c.m.Diagnostics = append(c.m.Diagnostics, Diagnostic{StepID: s.ID, Code: "tap_offset_dropped_before_erase",
-					Message: fmt.Sprintf("tapOn at %s was written as a tap on the element: erase_text moves to the end of the field itself", *a.At)})
+					Message: fmt.Sprintf("tapOn at %s (the trailing end of the field) was written as a tap on the element: erase_text deletes from the end of the field", *a.At)})
 			} else {
 				todo := "tap the element itself; an offset is only accepted on a tapOn right before eraseText"
 				if a.Kind == "longPressOn" {
@@ -561,15 +564,23 @@ func (c *compiler) perVariant(base, desc string, ref StepRef, vs []variant, body
 }
 
 // bound finds the field a typed or erased text goes to: the nearest earlier tapOn or longPressOn, past other
-// inputText, eraseText and hideKeyboard steps.
+// inputText, eraseText and hideKeyboard steps. A field found by its text is refused once an edit came before,
+// because the edit changed the text the selector looks for.
 func (c *compiler) bound(i int, where string) ([]variant, error) {
 	kind := c.t.Steps[i].Action.Kind
+	edited := false
 	for j := i - 1; j >= 0; j-- {
 		a := c.t.Steps[j].Action
 		switch a.Kind {
-		case "inputText", "eraseText", "hideKeyboard":
+		case "hideKeyboard":
+			continue
+		case "inputText", "eraseText":
+			edited = true
 			continue
 		case "tapOn", "longPressOn":
+			if edited && a.Target != nil && a.Target.Text != nil {
+				return nil, c.refuse(where, "action.kind "+q(kind), "step "+c.t.Steps[j].ID+" finds the field by its text, which an earlier edit changed", "give the field an id in the trace (resource id or accessibility id)")
+			}
 			return c.target(a.Target, "step "+c.t.Steps[j].ID, "target")
 		}
 		break

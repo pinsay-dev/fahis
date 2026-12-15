@@ -85,7 +85,8 @@ Each compiled step carries a `description` that names its ECR step or oracle. St
 Fahis refuses a trace it cannot replay faithfully. It writes nothing for that trace and exits with 2, and the message names the file and the step. It never drops a step silently.
 
 - **A point target, or any `index`.** Fahis does not tap coordinates and never picks the n-th of several matches. Give the element a name or an ID.
-- **`tapOn` with `at`.** Fahis cannot tap an offset inside an element. The one exception is a tap that comes right before `eraseText`: Fahis taps the element and `erase_text` moves to the end of the field itself. Fahis notes this as `tap_offset_dropped_before_erase`.
+- **`tapOn` with `at`.** Fahis cannot tap an offset inside an element. The one exception is a tap that comes right before `eraseText` with an `x` of 90% or more (the trailing end of the field): Fahis taps the element and `erase_text` deletes from the end of the field. Fahis notes this as `tap_offset_dropped_before_erase`. Any other offset before `eraseText` is refused, because a cursor placed inside the text cannot be replayed.
+- **A field found by its text, edited twice.** When an `inputText` or `eraseText` follows an earlier edit of the same field and the `tapOn` that chose the field finds it by `text`, Fahis refuses: the first edit changed the text, so the label may no longer find the field. Give the field an id (resource id or accessibility id) in the trace.
 - **Keys with no Fahis key.** `Escape`, `Power`, `Lock`, `Volume Up` and `Volume Down`.
 - **`Back` on iOS.** iOS has no Back key. Compile with `--platform android`.
 - **A secret on the screen.** A secret parameter in a selector or an oracle would put the secret in the test and the reports.

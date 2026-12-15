@@ -380,6 +380,49 @@ func TestBackOnAndroidIsFine(t *testing.T) {
 	}
 }
 
+func TestEraseOffsetAndEditedTextSelector(t *testing.T) {
+	refused := []struct {
+		name  string
+		steps []string
+		want  []string
+	}{
+		{"offset inside the text", []string{
+			stepJSON("a", `{"kind":"tapOn","target":{"text":"Field"},"at":"50%,50%"}`),
+			stepJSON("b", `{"kind":"eraseText","characters":1}`, oracle("o", "visible", `{"text":"Done"}`)),
+		}, []string{"step a", "cursor placed inside the text"}},
+		{"text selector after an erase", []string{
+			stepJSON("a", tap(`{"text":"abc"}`)),
+			stepJSON("b", `{"kind":"eraseText","characters":1}`),
+			stepJSON("c", `{"kind":"inputText","text":"x"}`, oracle("o", "visible", `{"text":"Done"}`)),
+		}, []string{"step c", "step a finds the field by its text, which an earlier edit changed"}},
+		{"text selector after an input", []string{
+			stepJSON("a", tap(`{"text":"Name"}`)),
+			stepJSON("b", `{"kind":"inputText","text":"x"}`),
+			stepJSON("c", `{"kind":"inputText","text":"y"}`, oracle("o", "visible", `{"text":"Done"}`)),
+		}, []string{"step c", "finds the field by its text"}},
+	}
+	for _, tc := range refused {
+		t.Run(tc.name, func(t *testing.T) {
+			art, err := compileInline(t, traceJSON(tc.steps...), Options{})
+			if err == nil {
+				t.Fatalf("compiled:\n%s", art.YAML)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("%q lacks %q", err, w)
+				}
+			}
+		})
+	}
+	if _, err := compileInline(t, traceJSON(
+		stepJSON("a", tap(`{"id":"f"}`)),
+		stepJSON("b", `{"kind":"eraseText","characters":1}`),
+		stepJSON("c", `{"kind":"inputText","text":"x"}`, oracle("o", "visible", `{"text":"Done"}`)),
+	), Options{}); err != nil {
+		t.Errorf("an id target edited twice: %v", err)
+	}
+}
+
 func TestDiagnostics(t *testing.T) {
 	art, err := compileInline(t, traceJSON(
 		stepJSON("f", `{"kind":"tapOn","target":{"text":"Field"},"at":"90%,50%"}`),
