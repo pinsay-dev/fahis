@@ -103,7 +103,7 @@ func (d *decoder) fail(loc, format string, args ...any) error {
 }
 
 func (d *decoder) trace(top object) (*Trace, error) {
-	t := &Trace{}
+	t := &Trace{File: d.file}
 	var err error
 	if t.Schema, err = d.reqString(top, "", "", "schema", false); err != nil {
 		return nil, err

@@ -1,0 +1,482 @@
+# Compiled by Fahis from an Explore-Compile-Replay trace: https://github.com/pierridotite/explore-compile-replay
+# Trace: tiny-todo-first-task
+# Trace hash: sha256:48927630e78d0d1f708a749cb9921a4046d2f58f0824dd1b16e8f5e4fa2d41ba
+# Do not edit by hand. Change the trace and compile again.
+# Replay: fahis ecr replay <trace file> --target <target>
+schemaVersion: 1
+name: "anna: Create her account and add a first task."
+status: validated
+tags: ["ecr"]
+platforms: ["android"]
+app:
+  android: "com.example.tinytodo"
+variables:
+  EMAIL: ""
+  NAME: ""
+secrets:
+  PASSWORD: "ECR_PARAM_PASSWORD"
+defaults:
+  match: "exact"
+setup:
+  reset: "none"
+  launch: false
+steps:
+  # ECR step open: She opens the app for the first time.
+  - id: "s01-terminate"
+    description: "ECR step open"
+    terminate:
+      appId: "$app"
+  - id: "s01"
+    description: "ECR step open"
+    launch:
+      appId: "$app"
+      clearState: true
+  # ECR oracle sign-up-shown
+  - id: "s01-c1-wait"
+    description: "ECR oracle sign-up-shown"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Create your account"
+          state:
+            visible: true
+  - id: "s01-c1"
+    description: "ECR oracle sign-up-shown"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Create your account"
+          state:
+            visible: true
+  # ECR oracle no-vague-error
+  - id: "s01-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s01-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step name-field
+  - id: "s02"
+    description: "ECR step name-field"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Name"
+  # ECR oracle no-vague-error
+  - id: "s02-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s02-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step name
+  - id: "s03"
+    description: "ECR step name"
+    fill:
+      target:
+        selector:
+          label:
+            value: "Name"
+      text: "${NAME}"
+      replace: false
+  # ECR oracle no-vague-error
+  - id: "s03-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s03-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step email-field
+  - id: "s04"
+    description: "ECR step email-field"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Email"
+  # ECR oracle no-vague-error
+  - id: "s04-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s04-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step email
+  - id: "s05"
+    description: "ECR step email"
+    fill:
+      target:
+        selector:
+          label:
+            value: "Email"
+      text: "${EMAIL}"
+      replace: false
+  # ECR oracle no-vague-error
+  - id: "s05-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s05-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step password-field
+  - id: "s06"
+    description: "ECR step password-field"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Password"
+  # ECR oracle no-vague-error
+  - id: "s06-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s06-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step password
+  - id: "s07"
+    description: "ECR step password"
+    fill:
+      target:
+        selector:
+          label:
+            value: "Password"
+      secret: "PASSWORD"
+      replace: false
+  # ECR oracle no-vague-error
+  - id: "s07-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s07-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step keyboard: The keyboard may cover the button, so she closes it.
+  - id: "s08"
+    description: "ECR step keyboard"
+    hide_keyboard: {}
+  # ECR oracle no-vague-error
+  - id: "s08-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s08-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step continue: She sends the form.
+  - id: "s09"
+    description: "ECR step continue"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Continue"
+  # ECR oracle four-tasks
+  - id: "s09-c1-wait"
+    description: "ECR oracle four-tasks"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "4 tasks"
+          state:
+            visible: true
+  - id: "s09-c1"
+    description: "ECR oracle four-tasks"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "4 tasks"
+          state:
+            visible: true
+  # ECR oracle first-task-listed
+  - id: "s09-c2-wait"
+    description: "ECR oracle first-task-listed"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Buy apples"
+          state:
+            visible: true
+  - id: "s09-c2"
+    description: "ECR oracle first-task-listed"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Buy apples"
+          state:
+            visible: true
+  # ECR oracle no-vague-error
+  - id: "s09-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s09-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step task-field
+  - id: "s10"
+    description: "ECR step task-field"
+    tap:
+      target:
+        selector:
+          label:
+            value: "New task"
+  # ECR oracle no-vague-error
+  - id: "s10-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s10-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step task
+  - id: "s11"
+    description: "ECR step task"
+    fill:
+      target:
+        selector:
+          label:
+            value: "New task"
+      text: "Buy milk"
+      replace: false
+  # ECR oracle no-vague-error
+  - id: "s11-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s11-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  # ECR step add: She adds the task.
+  - id: "s12"
+    description: "ECR step add"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Add"
+  # ECR oracle task-listed
+  - id: "s12-c1-wait"
+    description: "ECR oracle task-listed"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Buy milk"
+          state:
+            visible: true
+  - id: "s12-c1"
+    description: "ECR oracle task-listed"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Buy milk"
+          state:
+            visible: true
+  # ECR oracle five-tasks
+  - id: "s12-c2-wait"
+    description: "ECR oracle five-tasks"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "5 tasks"
+          state:
+            visible: true
+  - id: "s12-c2"
+    description: "ECR oracle five-tasks"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "5 tasks"
+          state:
+            visible: true
+  # ECR oracle no-vague-error
+  - id: "s12-i1-wait"
+    description: "ECR oracle no-vague-error"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true
+  - id: "s12-i1"
+    description: "ECR oracle no-vague-error"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Something went wrong"
+          state:
+            visible: true

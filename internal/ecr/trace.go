@@ -10,6 +10,7 @@ const SchemaV0 = "ecr.trace/0"
 // Trace is a decoded ecr.trace/0 trace. Optional strings are pointers: ECR's hash tells an absent key from an
 // empty string.
 type Trace struct {
+	File       string // the file the trace was read from, for messages; not part of the trace or its hash
 	Schema     string
 	ID         string
 	Adapter    Adapter

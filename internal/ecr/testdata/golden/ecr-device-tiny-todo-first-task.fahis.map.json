@@ -1,0 +1,341 @@
+{
+  "schema": "fahis.ecr.map/1",
+  "trace": "tiny-todo-first-task",
+  "traceHash": "sha256:a1322fcaae9bbb7dd7a0b30604582ba1162bee30a6436440a630b14c915b25d9",
+  "target": "fahis",
+  "path": "tiny-todo-first-task.fahis.yaml",
+  "sourceMap": [
+    {
+      "stepId": "open",
+      "startLine": 25,
+      "endLine": 76
+    },
+    {
+      "stepId": "name-field",
+      "startLine": 77,
+      "endLine": 105
+    },
+    {
+      "stepId": "name",
+      "startLine": 106,
+      "endLine": 136
+    },
+    {
+      "stepId": "email-field",
+      "startLine": 137,
+      "endLine": 165
+    },
+    {
+      "stepId": "email",
+      "startLine": 166,
+      "endLine": 196
+    },
+    {
+      "stepId": "password-field",
+      "startLine": 197,
+      "endLine": 225
+    },
+    {
+      "stepId": "password",
+      "startLine": 226,
+      "endLine": 256
+    },
+    {
+      "stepId": "keyboard",
+      "startLine": 257,
+      "endLine": 281
+    },
+    {
+      "stepId": "continue",
+      "startLine": 282,
+      "endLine": 352
+    },
+    {
+      "stepId": "task-field",
+      "startLine": 353,
+      "endLine": 381
+    },
+    {
+      "stepId": "task",
+      "startLine": 382,
+      "endLine": 412
+    },
+    {
+      "stepId": "add",
+      "startLine": 413,
+      "endLine": 483
+    }
+  ],
+  "steps": [
+    {
+      "fahisStepId": "s01-terminate",
+      "ecrStepId": "open",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s01",
+      "ecrStepId": "open",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s01-c1-wait",
+      "ecrStepId": "open",
+      "oracleId": "sign-up-shown",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s01-c1",
+      "ecrStepId": "open",
+      "oracleId": "sign-up-shown",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s01-i1-wait",
+      "ecrStepId": "open",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s01-i1",
+      "ecrStepId": "open",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s02",
+      "ecrStepId": "name-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s02-i1-wait",
+      "ecrStepId": "name-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s02-i1",
+      "ecrStepId": "name-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s03",
+      "ecrStepId": "name",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s03-i1-wait",
+      "ecrStepId": "name",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s03-i1",
+      "ecrStepId": "name",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s04",
+      "ecrStepId": "email-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s04-i1-wait",
+      "ecrStepId": "email-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s04-i1",
+      "ecrStepId": "email-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s05",
+      "ecrStepId": "email",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s05-i1-wait",
+      "ecrStepId": "email",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s05-i1",
+      "ecrStepId": "email",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s06",
+      "ecrStepId": "password-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s06-i1-wait",
+      "ecrStepId": "password-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s06-i1",
+      "ecrStepId": "password-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s07",
+      "ecrStepId": "password",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s07-i1-wait",
+      "ecrStepId": "password",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s07-i1",
+      "ecrStepId": "password",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s08",
+      "ecrStepId": "keyboard",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s08-i1-wait",
+      "ecrStepId": "keyboard",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s08-i1",
+      "ecrStepId": "keyboard",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s09",
+      "ecrStepId": "continue",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s09-c1-wait",
+      "ecrStepId": "continue",
+      "oracleId": "four-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c1",
+      "ecrStepId": "continue",
+      "oracleId": "four-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c2-wait",
+      "ecrStepId": "continue",
+      "oracleId": "first-task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c2",
+      "ecrStepId": "continue",
+      "oracleId": "first-task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-i1-wait",
+      "ecrStepId": "continue",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s09-i1",
+      "ecrStepId": "continue",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s10",
+      "ecrStepId": "task-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s10-i1-wait",
+      "ecrStepId": "task-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s10-i1",
+      "ecrStepId": "task-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s11",
+      "ecrStepId": "task",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s11-i1-wait",
+      "ecrStepId": "task",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s11-i1",
+      "ecrStepId": "task",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s12",
+      "ecrStepId": "add",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s12-c1-wait",
+      "ecrStepId": "add",
+      "oracleId": "task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s12-c1",
+      "ecrStepId": "add",
+      "oracleId": "task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s12-c2-wait",
+      "ecrStepId": "add",
+      "oracleId": "five-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s12-c2",
+      "ecrStepId": "add",
+      "oracleId": "five-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s12-i1-wait",
+      "ecrStepId": "add",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s12-i1",
+      "ecrStepId": "add",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    }
+  ],
+  "diagnostics": []
+}
