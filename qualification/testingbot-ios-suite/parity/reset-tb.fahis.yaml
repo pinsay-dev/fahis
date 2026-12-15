@@ -1,0 +1,35 @@
+schemaVersion: 1
+name: "iOS on TestingBot: clear_state reinstalls the app"
+status: validated
+tags: [ios, native, testingbot]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+defaults:
+  actionTimeoutMs: 15000
+  waitTimeoutMs: 15000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: clear-state
+    clear_state:
+      appId: $app
+
+  - id: relaunch
+    launch:
+      appId: $app
+
+  - id: home-screen
+    assert:
+      predicate: {kind: exists, selector: {accessibilityId: open_parity}}
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

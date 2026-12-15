@@ -115,14 +115,14 @@ func ParseSource(data []byte, opts SourceOptions) (root *driver.RawNode, nodes i
 	// A parent whose only child repeats its identity and bounds carries none of its own (SwiftUI wraps controls in an
 	// Other, or on iOS 26.2 a labelled container, with the control's name, label and frame): selectors match the child.
 	// A control keeps its identity over a child of another type (a Button over its own StaticText label).
-	// Anonymous layers with the same frame between the two are looked through.
+	// Anonymous layers (no name, label, value or placeholder, the same frame) between the two are looked through.
 	var clearWrappers func(n *driver.RawNode)
 	clearWrappers = func(n *driver.RawNode) {
 		if len(n.Children) == 1 && (n.ResourceID != "" || n.AccessibilityLabel != "") {
 			c := n.Children[0]
-			// SwiftUI may put anonymous layers (no name, no label, the same frame) between a labelled wrapper and the control
+			// SwiftUI may put anonymous layers (no name, label, value or placeholder, the same frame) between a labelled wrapper and the control
 			// that repeats its identity (an iOS 26.5 toolbar button): look through them.
-			for c.ResourceID == "" && c.AccessibilityLabel == "" && c.Bounds == n.Bounds && len(c.Children) == 1 {
+			for c.ResourceID == "" && c.AccessibilityLabel == "" && c.Text == "" && c.Hint == "" && c.Bounds == n.Bounds && len(c.Children) == 1 {
 				c = c.Children[0]
 			}
 			if c.ResourceID == n.ResourceID && c.AccessibilityLabel == n.AccessibilityLabel && c.Bounds == n.Bounds &&

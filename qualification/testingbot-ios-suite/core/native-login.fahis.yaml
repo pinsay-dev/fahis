@@ -1,0 +1,128 @@
+schemaVersion: 1
+name: iOS native demo login
+status: validated
+tags: [ios, native]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+secrets:
+  password: FAHIS_DEMO_PASSWORD
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+  match: exact
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  # SwiftUI Text reaches the tree as an accessible name (no text), so Text content is checked with `exists` on the
+  # name; an empty Text (the cleared error) is not in the tree at all, so it is checked with `absent`.
+  - id: login-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: login
+
+  - id: tap-login-empty
+    tap:
+      target:
+        selector:
+          accessibilityId: login
+
+  - id: error-shown
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: error
+          name:
+            value: "اسم المستخدم مطلوب"
+            match: exact
+
+  - id: fill-user
+    fill:
+      target:
+        selector:
+          accessibilityId: user
+      text: "مستخدم تجريبي"
+      replace: true
+
+  - id: echo-shows-user
+    assert:
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: echo
+          name:
+            value: "مستخدم تجريبي"
+            match: exact
+
+  - id: fill-password
+    fill:
+      target:
+        selector:
+          accessibilityId: password
+      secret: password
+
+  - id: tap-login
+    tap:
+      target:
+        selector:
+          accessibilityId: login
+
+  - id: error-cleared
+    assert:
+      predicate:
+        kind: absent
+        selector:
+          accessibilityId: error
+
+  - id: start-delay
+    tap:
+      target:
+        selector:
+          accessibilityId: delay_start
+
+  - id: delayed-ready
+    wait:
+      timeoutMs: 5000
+      predicate:
+        kind: exists
+        selector:
+          accessibilityId: delayed
+          name:
+            value: "جاهز"
+            match: exact
+
+  - id: open-list
+    tap:
+      target:
+        selector:
+          accessibilityId: open_list
+
+  - id: list-visible
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: item-1
+
+  - id: back-to-login
+    tap:
+      target:
+        selector:
+          accessibilityId: back
+
+  - id: login-visible-again
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: login

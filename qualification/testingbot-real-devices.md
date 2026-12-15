@@ -19,7 +19,7 @@ The credentials were read from the macOS Keychain inside the command and never p
 
 ```sh
 TESTINGBOT_KEY=$TESTINGBOT_KEY TESTINGBOT_SECRET=$TESTINGBOT_SECRET FAHIS_T10_SECRET=<test secret> \
-  ./fahis run <suite> --config fahis.config.json --target tb --lang en --report json,junit,html,md --output <dir>
+  ./fahis run qualification/testingbot-ios-suite --config fahis.config.json --target tb --lang en --report json,junit,html,md --output <dir>
 ```
 
 The config had one target with a `testingbot` object: `appFile` (the APK), `deviceId: 46`, `name`. It also set
@@ -175,6 +175,7 @@ TestingBot verdict: `success`, "11 passed, 0 failed".
 iPhones on TestingBot differ (see the capability table in [iOS Real Devices](../docs/en/testingbot.md#13-ios-real-devices)).
 `actions-tb` has no `home` key, no `permissions` and no `add_media` step. `edit-menu-tb` accepts the Arabic menu label.
 `reset-tb` is new and checks `app_reset`. `digits-fail.expect` and `swipe-end.expect` are the designed-failure twins.
+The suite as it ran is in [testingbot-ios-suite](testingbot-ios-suite/).
 
 Not run: `parity-ios/actions`, replaced by `actions-tb`. `parity-ios/permissions`: permissions are unsupported on real
 iPhones, and an `expect` twin cannot check `UNSUPPORTED_CAPABILITY`. `parity-ios/unsupported`: `clear_state` is

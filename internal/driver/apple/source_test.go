@@ -363,10 +363,10 @@ func TestParseSourceSwiftUIWrapperKeepsOnlyChildIdentity(t *testing.T) {
 }
 
 // layeredWrapperXML is the iOS 26.5 toolbar shape: a labelled Other, an anonymous Other with layerRect, then the control.
-func layeredWrapperXML(pc, layerRect, cc string) []byte {
+func layeredWrapperXML(pc, layerRect, layerAttrs, cc string) []byte {
 	return []byte(`<AppiumAUT><XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" label="App" enabled="true" visible="true" accessible="false" x="0" y="0" width="393" height="852" index="0">` +
 		`<XCUIElementType` + pc + ` type="XCUIElementType` + pc + `" name="back" label="رجوع" enabled="true" visible="true" accessible="false" x="313" y="63" width="60" height="36" index="0" traits="">` +
-		`<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" ` + layerRect + ` index="0" traits="">` +
+		`<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" visible="true" accessible="false" ` + layerRect + layerAttrs + ` index="0" traits="">` +
 		`<XCUIElementType` + cc + ` type="XCUIElementType` + cc + `" name="back" label="رجوع" enabled="true" visible="true" accessible="true" x="313" y="63" width="60" height="36" index="0" traits="Button"/>` +
 		`</XCUIElementTypeOther></XCUIElementType` + pc + `></XCUIElementTypeApplication></AppiumAUT>`)
 }
@@ -378,9 +378,11 @@ func TestParseSourceWrapperLooksThroughAnonymousLayer(t *testing.T) {
 		pc, cc                 string
 		outerKept, controlKept bool
 	}{
-		{"iOS 26.5 toolbar (live shape)", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, "Button"), "Other", "Button", false, true},
-		{"layer with another frame", layeredWrapperXML("Other", `x="313" y="63" width="50" height="36"`, "Button"), "Other", "Button", true, true},
-		{"Button over a layer over its StaticText", layeredWrapperXML("Button", `x="313" y="63" width="60" height="36"`, "StaticText"), "Button", "StaticText", true, true},
+		{"iOS 26.5 toolbar (live shape)", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, "", "Button"), "Other", "Button", false, true},
+		{"layer with another frame", layeredWrapperXML("Other", `x="313" y="63" width="50" height="36"`, "", "Button"), "Other", "Button", true, true},
+		{"Button over a layer over its StaticText", layeredWrapperXML("Button", `x="313" y="63" width="60" height="36"`, "", "StaticText"), "Button", "StaticText", true, true},
+		{"layer with a value", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` value="confidential note"`, "Button"), "Other", "Button", true, true},
+		{"layer with a placeholder", layeredWrapperXML("Other", `x="313" y="63" width="60" height="36"`, ` placeholderValue="note"`, "Button"), "Other", "Button", true, true},
 	}
 	for _, c := range cases {
 		root, _, err := ParseSource(c.xml, SourceOptions{Scale: 2})

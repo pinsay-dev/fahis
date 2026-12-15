@@ -11,7 +11,7 @@ title: Running on TestingBot Real Devices
 
 Fahis can drive a physical Android phone or iPhone in TestingBot's EU cloud. It talks to TestingBot's Appium hub over HTTPS, so you need no local Android SDK, `adb`, Appium or Java. The `fahis` binary is all you install.
 
-Android and iOS are available and qualified on TestingBot's real devices ([Qualification Status](#12-qualification-status)). iOS (`platform: "ios"`) needs an unsigned `.ipa`: see [iOS Real Devices](#13-ios-real-devices).
+Android and iOS are available and qualified on TestingBot's real devices ([Qualification Status](#12-qualification-status)). iOS (`platform: "ios"`) runs an `.ipa`: unsigned (TestingBot re-signs it) or Enterprise-signed with `resigningEnabled: false`; see [iOS Real Devices](#13-ios-real-devices).
 
 ## 2. Account and Credentials
 
