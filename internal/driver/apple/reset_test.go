@@ -228,3 +228,46 @@ func TestAppsResetFinishesWhenTheStepContextEnds(t *testing.T) {
 		t.Fatalf("the copy was not removed after a successful reset: %v", err)
 	}
 }
+
+// T38: a step that ends while the app is being terminated stops the reset before the uninstall; the app is unchanged.
+func TestAppsResetStopsWhenTheStepEndsBeforeTheUninstall(t *testing.T) {
+	a, sr, copyPath := resetApps("")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	r := &ctxRunner{scriptRunner: sr, ended: map[string]bool{}}
+	r.onVerb = func(verb string) {
+		if verb == "terminate" {
+			cancel() // the step's deadline passes while simctl terminates
+		}
+	}
+	a.Sim, a.Run = Simctl{Run: r}, r
+	err := a.Reset(ctx, "dev.pinsay.fahis.demo")
+	if errcode.CodeOf(err) != errcode.ActionTimeout || !strings.Contains(err.Error(), "unchanged") {
+		t.Fatalf("err = %v, want ACTION_TIMEOUT saying the app is unchanged", err)
+	}
+	for _, c := range sr.got() {
+		if c.Name == "xcrun" && len(c.Args) > 1 && (c.Args[1] == "uninstall" || c.Args[1] == "install") {
+			t.Fatalf("%s ran after the step ended before the uninstall", c.Args[1])
+		}
+	}
+	if _, serr := os.Stat(filepath.Dir(*copyPath)); !os.IsNotExist(serr) {
+		t.Errorf("temp dir not removed: %v", serr)
+	}
+}
+
+// T38: a failed terminate is returned and the app is not uninstalled.
+func TestAppsResetTerminateFailure(t *testing.T) {
+	a, r, copyPath := resetApps("terminate")
+	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
+	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "terminate") || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("err = %v, want DRIVER_ERROR naming terminate", err)
+	}
+	for _, c := range r.got() {
+		if c.Name == "xcrun" && len(c.Args) > 1 && c.Args[1] == "uninstall" {
+			t.Fatal("uninstall ran after a failed terminate")
+		}
+	}
+	if _, serr := os.Stat(filepath.Dir(*copyPath)); !os.IsNotExist(serr) {
+		t.Errorf("temp dir not removed: %v", serr)
+	}
+}

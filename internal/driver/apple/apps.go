@@ -132,11 +132,21 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	if _, _, err := run.Run(ctx, "ditto", []string{src, copyPath}, nil); err != nil {
 		return errcode.New(errcode.DriverError, "app reset: copy of the installed app failed: "+err.Error())
 	}
-	// From the uninstall on, the step's deadline or cancellation must not stop the reset half-way: that left the app
-	// uninstalled for every later run (CI, T37). The uninstall and the reinstall get their own budget instead.
+	// Up to the uninstall, the step's deadline or cancellation is honoured and the app is left as it was. From the
+	// uninstall on, they must not stop the reset half-way: that left the app uninstalled for every later run (CI,
+	// T37). The uninstall and the reinstall run to their end instead, bounded by reinstallBudget.
+	if err := a.Sim.Terminate(ctx, a.UDID, bundleID); err != nil { // Simctl.Terminate: nil when the app is not running
+		code, msg := errcode.DriverError, err.Error()
+		if e, ok := errcode.As(err); ok {
+			code, msg = e.Code, e.Message
+		}
+		return errcode.Wrap(code, "app reset: terminate failed, the app is unchanged: "+msg, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return errcode.Wrap(errcode.ActionTimeout, "app reset: the step ended before the uninstall; the app is unchanged", err)
+	}
 	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), reinstallBudget)
 	defer scancel()
-	_ = a.Sim.Terminate(sctx, a.UDID, bundleID) // not running is fine
 	if err := a.Sim.Uninstall(sctx, a.UDID, bundleID); err != nil {
 		keep = true
 		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: uninstall failed; a copy of the app is kept at %s (%s): %s", copyPath, reinstallHint(copyPath), err.Error()))
@@ -148,7 +158,7 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	return nil
 }
 
-// reinstallBudget bounds the terminate, uninstall and reinstall of Reset, which ignore the caller's deadline.
+// reinstallBudget bounds the uninstall and reinstall of Reset, which ignore the caller's deadline.
 var reinstallBudget = 3 * time.Minute
 
 // reinstallHint is the command that installs a kept copy again. The path is single-quoted for a POSIX shell (a
