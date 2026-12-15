@@ -665,7 +665,9 @@ var dismissKeyNames = []string{"Done", "done", "Hide keyboard"}
 
 const keyboardStaysMsg = "keyboard still shown; no Done or Hide keyboard key"
 
-// keyboardShown reports whether the source has an XCUIElementTypeKeyboard element.
+// keyboardShown reports whether the source has an XCUIElementTypeKeyboard element that is on screen: displayed
+// (WDA visible), with a frame of positive width and height whose top is above the root's bottom. A hardware
+// keyboard leaves a Keyboard node that is not visible or has an empty or off-screen frame; it does not count.
 func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
 	src, _, err := d.source(ctx)
 	if err != nil {
@@ -677,7 +679,8 @@ func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
 	}
 	var has func(n *driver.RawNode) bool
 	has = func(n *driver.RawNode) bool {
-		if n.Class == typeNS+"Keyboard" {
+		if n.Class == typeNS+"Keyboard" && n.Displayed != nil && *n.Displayed &&
+			n.Bounds[2] > n.Bounds[0] && n.Bounds[3] > n.Bounds[1] && n.Bounds[1] < root.Bounds[3] {
 			return true
 		}
 		for _, c := range n.Children {
@@ -706,13 +709,15 @@ func (d *Driver) hideKeyboard(ctx context.Context) error {
 		return nil
 	}
 	var p progress
-	if err := p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) }); err != nil {
-		return errcode.New(errcode.DriverError, keyboardStaysMsg+": "+err.Error())
-	}
+	dismissErr := p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) })
+	// Observe again after a dismiss error too: the keyboard may have gone away, or never been really there.
 	if shown, err = d.keyboardShown(ctx); err != nil {
 		return err
 	}
 	if shown {
+		if dismissErr != nil {
+			return errcode.New(errcode.DriverError, keyboardStaysMsg+": "+dismissErr.Error())
+		}
 		return errcode.New(errcode.DriverError, keyboardStaysMsg)
 	}
 	return nil

@@ -14,6 +14,15 @@ const (
 	hkNoKeyboard = `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
   <XCUIElementTypeTextField visible="true" x="10" y="100" width="300" height="40"/>
 </XCUIElementTypeApplication>`
+	hkKeyboardHidden = `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
+  <XCUIElementTypeKeyboard visible="false" x="0" y="500" width="393" height="352"/>
+</XCUIElementTypeApplication>`
+	hkKeyboardZeroHeight = `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
+  <XCUIElementTypeKeyboard visible="true" x="0" y="852" width="393" height="0"/>
+</XCUIElementTypeApplication>`
+	hkKeyboardBelowScreen = `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
+  <XCUIElementTypeKeyboard visible="true" x="0" y="900" width="393" height="352"/>
+</XCUIElementTypeApplication>`
 	hkKeyboard = `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
   <XCUIElementTypeTextField visible="true" x="10" y="100" width="300" height="40"/>
   <XCUIElementTypeKeyboard visible="true" x="0" y="500" width="393" height="352"/>
@@ -60,6 +69,22 @@ func TestHideKeyboard(t *testing.T) {
 			t.Fatalf("dismiss calls = %d, want 0", n)
 		}
 	})
+	for _, c := range []struct{ name, xml string }{
+		{"a keyboard that is not visible", hkKeyboardHidden},
+		{"a visible keyboard with zero height", hkKeyboardZeroHeight},
+		{"a keyboard frame below the screen", hkKeyboardBelowScreen},
+	} {
+		t.Run(c.name+" passes with no dismiss call", func(t *testing.T) {
+			d, f := hideKeyboardFixture(t, driver.IOS, c.xml, true)
+			res, err := d.Execute(t.Context(), act)
+			if err != nil || res.Outcome != driver.OutcomeConfirmed {
+				t.Fatalf("res=%+v err=%v", res, err)
+			}
+			if n := len(dismissRequests(f)); n != 0 {
+				t.Fatalf("dismiss calls = %d, want 0", n)
+			}
+		})
+	}
 	t.Run("keyboard then none dismisses once with Done keys", func(t *testing.T) {
 		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, true)
 		res, err := d.Execute(t.Context(), act)
@@ -99,6 +124,40 @@ func TestHideKeyboard(t *testing.T) {
 		}
 		_, err := d.Execute(t.Context(), act)
 		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "no Done or Hide keyboard key: ") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	dismiss500 := func(t *testing.T, f *fakeWDA, goneAfter bool) {
+		inner := f.override
+		f.override = func(w http.ResponseWriter, r *http.Request) bool {
+			if strings.HasSuffix(r.URL.Path, "/wda/keyboard/dismiss") {
+				if goneAfter {
+					f.mu.Lock()
+					f.sourceXML = hkNoKeyboard
+					f.mu.Unlock()
+				}
+				writeJSON(w, 500, map[string]any{"value": map[string]any{"error": "unknown error", "message": "server error"}})
+				return true
+			}
+			return inner(w, r)
+		}
+	}
+	t.Run("dismiss 500 and the keyboard is gone passes", func(t *testing.T) {
+		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
+		dismiss500(t, f, true)
+		res, err := d.Execute(t.Context(), act)
+		if err != nil || res.Outcome != driver.OutcomeConfirmed {
+			t.Fatalf("res=%+v err=%v", res, err)
+		}
+		if n := len(dismissRequests(f)); n != 1 {
+			t.Fatalf("dismiss calls = %d, want 1", n)
+		}
+	})
+	t.Run("dismiss 500 and the keyboard still on screen is DRIVER_ERROR", func(t *testing.T) {
+		d, f := hideKeyboardFixture(t, driver.IOS, hkKeyboard, false)
+		dismiss500(t, f, false)
+		_, err := d.Execute(t.Context(), act)
+		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), keyboardStaysMsg+": ") {
 			t.Fatalf("err = %v", err)
 		}
 	})
