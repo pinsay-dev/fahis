@@ -12,7 +12,7 @@
 فاحِص (Fahis) إطار مفتوح المصدر لأتمتة اختبارات تطبيقات الجوال والتلفاز الذكي، عربي أولاً ومبني بلغة Go في ملف ثنائي واحد، مع دعم دقيق للنصوص العربية وإدخال Unicode والاتجاه من اليمين إلى اليسار (RTL). يستكشف وكيل الذكاء الاصطناعي التطبيق عبر MCP، وتُعاد الاختبارات التي يصدّرها بحتمية من YAML دون استدعاء أي نموذج لغوي. ويعمل مع الشيفرة المصدرية للتطبيق أو من دونها: الاختبار من الخارج لا يحتاج إلى الشيفرة ولا إلى نسخة بناء خاصة بالاختبار، ومنح الوكيل صلاحية قراءة الشيفرة يجعل كتابة الاختبارات أسرع ([القياس](https://pinsay-dev.github.io/fahis/ar/results/#round-2026-12-13-antennapod-ai-authoring)).
 
 <p align="center">
-  <a href="https://pinsay-dev.github.io/fahis/ar/"><img src="docs/media/fahis-demo.gif" width="880" alt="وكيل ذكاء اصطناعي يكتب اختبار فاحِص عبر MCP على محاكي Android، ثم يعيد fahis run تشغيله وينجح"></a>
+  <a href="https://pinsay-dev.github.io/fahis/ar/"><img src="docs/media/fahis-demo.gif" width="880" alt="وكيل ذكاء اصطناعي يكتب اختبارين لفاحِص عبر MCP، والتطبيق بالإنجليزية ثم بالعربية، ثم يعيد fahis run تشغيلهما وينجحان"></a>
 </p>
 
 الحالة: فاحِص 0.1.8 هو الإصدار الحالي (ديسمبر 2026؛ 0.1.0 كان الأول). المراحل من 1 إلى 6 منفّذة؛ راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لمعرفة ما اعتُمد منها.
@@ -62,6 +62,21 @@ fahis run tests/ --target android-dev
 
 - [فهرس التوثيق (العربية)](docs/ar/index.md)
 - [Documentation Index (English)](docs/en/index.md)
+
+## ادعم فاحِص
+
+إن أفادك فاحِص، اضغط **Star** أعلى هذه الصفحة. هذه أبسط طريقة لدعمه، والنجمة تساعد غيرك على إيجاده.
+
+<p align="center">
+  <a href="https://github.com/pinsay-dev/fahis/stargazers"><img src="docs/media/fahis-star.gif" width="480" alt="اضغط Star أعلى الصفحة"></a>
+</p>
+
+تابِعنا:
+
+- الأخبار والتحديثات على [LinkedIn](https://www.linkedin.com/in/moamen)
+- الإصدارات الجديدة: **Watch** ثم **Custom** ثم **Releases** أعلى هذه الصفحة
+- الموقع: https://pinsay-dev.github.io/fahis/ar/
+- الأخطاء والأفكار: [Issues](https://github.com/pinsay-dev/fahis/issues)
 
 ## الرخصة
 
