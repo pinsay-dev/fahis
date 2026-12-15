@@ -75,13 +75,24 @@ func TestAppsResetReinstallsInOrder(t *testing.T) {
 	}
 }
 
-func TestAppsResetUninstallFailureRemovesTheCopy(t *testing.T) {
+func TestAppsResetUninstallFailureKeepsTheCopy(t *testing.T) {
 	a, _, copyPath := resetApps("uninstall")
-	if err := a.Reset(t.Context(), "dev.pinsay.fahis.demo"); err == nil {
+	err := a.Reset(t.Context(), "dev.pinsay.fahis.demo")
+	if err == nil {
 		t.Fatal("want an error")
 	}
-	if _, err := os.Stat(filepath.Dir(*copyPath)); !os.IsNotExist(err) {
-		t.Errorf("temp dir not removed: %v", err)
+	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(*copyPath)) })
+	if !strings.Contains(err.Error(), *copyPath) || !strings.Contains(err.Error(), "--target <ios-target>") {
+		t.Errorf("error lacks the copy path or --target: %v", err)
+	}
+	if _, serr := os.Stat(*copyPath); serr != nil {
+		t.Errorf("the copy was not kept: %v", serr)
+	}
+}
+
+func TestReinstallHintQuotes(t *testing.T) {
+	if got := reinstallHint("/tmp/a b/It's.app"); !strings.Contains(got, `'/tmp/a b/It'\''s.app'`) {
+		t.Errorf("hint = %s", got)
 	}
 }
 
@@ -115,6 +126,9 @@ func TestAppsResetInstallFailure(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(*copyPath)) })
 	if !strings.Contains(err.Error(), *copyPath) {
 		t.Errorf("error does not name the kept copy %s: %v", *copyPath, err)
+	}
+	if !strings.Contains(err.Error(), "--target <ios-target>") || !strings.Contains(err.Error(), "'"+*copyPath+"'") {
+		t.Errorf("error lacks --target or the quoted path: %v", err)
 	}
 	if _, serr := os.Stat(*copyPath); serr != nil {
 		t.Errorf("the copy was not kept: %v", serr)

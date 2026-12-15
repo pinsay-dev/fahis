@@ -14,7 +14,7 @@
 
 ### Fixed
 - Selector `label` with lossy Arabic matching: when normalization makes two different texts equal on one chain (an element and its own label), the match stays `AMBIGUOUS_SELECTOR` instead of picking the deepest one, and the error says normalization made distinct texts equal.
-- iOS: `clear_state` (and `launch` with `clearState`) keeps the copy of the app when the reinstall fails and names its path in the error, so the app can be installed again; before, the copy was deleted and the app was lost.
+- iOS simulators: `clear_state` (and `launch` with `clearState`) keeps the copy of the app when the uninstall or the reinstall fails and names its path in the error with the command that installs it again; before, the copy was deleted and the app could be lost. (On TestingBot iPhones the app is installed again from the session's app URL; no local copy is made.)
 - iOS: a `tap` or `long_press` after a `hide_keyboard` that left the keyboard fails with the read error when the keyboard frame cannot be read, and dispatches nothing; before, the touch went on.
 - `fahis ecr replay` reports `bug` only when the oracle was evaluated and failed (`WAIT_TIMEOUT` or `ASSERTION_FAILED`) and the teardown succeeded; any other failure at that step, or a failed teardown, is `FAIL`.
 - `fahis ecr compile` refuses a `tapOn` with an `at` offset before `eraseText` unless its x is 90% or more (the trailing end of the field); before, any offset became a plain tap.
