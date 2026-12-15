@@ -11,6 +11,8 @@ A re-runnable GitHub Actions measurement. It takes the Explore-Compile-Replay (E
 
 Nothing of mobile-agent-testers or ECR is committed here: the workflow checks both out, read-only, at pinned commits.
 
+The Android job also builds the Fahis Unicode IME, because secret parameters (the password) are typed through it.
+
 ## What one attempt is
 
 One engine replaying one trace end to end, as a mobile-agent-testers user runs it:

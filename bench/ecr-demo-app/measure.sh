@@ -99,13 +99,14 @@ else
 fi
 load1=${load1:-NA}
 
-# `env` carries the parameter values for Maestro only; Fahis reads them from the params file.
-# bash 3.2 (macOS) rejects an empty array under set -u, so the Fahis command gets a plain `env`.
+# Maestro reads the parameter values from the environment; Fahis reads them from the params file.
+# The values go into the environment of the subshell, never onto time's command line (GNU time -v prints it).
+# bash 3.2 (macOS) rejects an empty array under set -u, hence the length test and the ${arr[@]+...} form.
 code=0
 if [ "$engine" = "maestro" ]; then
-  (cd "$workdir" && "$TIME_BIN" "${time_flags[@]}" -o "$time_file" env "${param_env[@]}" "${cmd[@]}") >"$log" 2>&1 || code=$?
+  (cd "$workdir" && { [ "${#param_env[@]}" -eq 0 ] || export ${param_env[@]+"${param_env[@]}"}; } && "$TIME_BIN" "${time_flags[@]}" -o "$time_file" "${cmd[@]}") >"$log" 2>&1 || code=$?
 else
-  (cd "$workdir" && "$TIME_BIN" "${time_flags[@]}" -o "$time_file" env "${cmd[@]}") >"$log" 2>&1 || code=$?
+  (cd "$workdir" && "$TIME_BIN" "${time_flags[@]}" -o "$time_file" "${cmd[@]}") >"$log" 2>&1 || code=$?
 fi
 
 # wall_s, host_cpu_s (user + sys), peak_rss_mb from the time file; NA when it cannot be read.

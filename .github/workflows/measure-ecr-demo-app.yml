@@ -89,6 +89,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Fahis Unicode IME (secret parameters are typed through it)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-37.0" >/dev/null
+          sh android/unicode-ime/build.sh
+          mkdir -p "$HOME/.fahis/cache/ime"
+          cp android/unicode-ime/build/fahis-ime.apk "$HOME/.fahis/cache/ime/fahis-ime.apk"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -127,14 +134,8 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
           script: bash bench/ecr-demo-app/loop.sh android "$ITER"
 
-      - name: Summary
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/measure-android/summary.md" ]; then
-            cat "$RUNNER_TEMP/measure-android/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
       - name: No test password in the artifact
+        id: scan
         if: always()
         run: |
           if grep -rl "only-for-this-test" "$RUNNER_TEMP/measure-android"; then
@@ -142,8 +143,15 @@ jobs:
             exit 1
           fi
 
+      - name: Summary
+        if: always() && steps.scan.outcome == 'success'
+        run: |
+          if [ -f "$RUNNER_TEMP/measure-android/summary.md" ]; then
+            cat "$RUNNER_TEMP/measure-android/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.scan.outcome == 'success'
         with:
           name: measure-android-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -207,7 +215,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/project-ios"
           cp bench/ecr-demo-app/fahis.config.ios.json "$RUNNER_TEMP/project-ios/fahis.config.json"
           config="$RUNNER_TEMP/project-ios/fahis.config.json"
-          fahis --config "$config" device start fahis-iphone --platform ios
+          fahis --config "$config" device start fahis-iphone --platform ios --timeout 10m
           udid=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           for devices in json.load(sys.stdin)["devices"].values():
@@ -224,14 +232,8 @@ jobs:
       - name: Measure on an iOS simulator
         run: bash bench/ecr-demo-app/loop.sh ios "$ITER"
 
-      - name: Summary
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/measure-ios/summary.md" ]; then
-            cat "$RUNNER_TEMP/measure-ios/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
       - name: No test password in the artifact
+        id: scan
         if: always()
         run: |
           if grep -rl "only-for-this-test" "$RUNNER_TEMP/measure-ios"; then
@@ -239,8 +241,15 @@ jobs:
             exit 1
           fi
 
+      - name: Summary
+        if: always() && steps.scan.outcome == 'success'
+        run: |
+          if [ -f "$RUNNER_TEMP/measure-ios/summary.md" ]; then
+            cat "$RUNNER_TEMP/measure-ios/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.scan.outcome == 'success'
         with:
           name: measure-ios-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
