@@ -216,6 +216,7 @@ func checkDuplicateAttrs(se xml.StartElement) error {
 func buildRawNode(se xml.StartElement) (*driver.RawNode, error) {
 	node := &driver.RawNode{}
 	var editableAttr bool
+	var showingHint *bool
 
 	for _, a := range se.Attr {
 		switch a.Name.Local {
@@ -305,7 +306,19 @@ func buildRawNode(se xml.StartElement) (*driver.RawNode, error) {
 			if a.Value == "true" {
 				editableAttr = true
 			}
+		case "showing-hint":
+			if b, ok := parseBoolAttr(a.Value); ok {
+				v := b
+				showingHint = &v
+			}
 		}
+	}
+
+	// An empty secure field reports its hint as its text (UIA2 text = hint, showing-hint="true"). The hint is app
+	// copy, not a value: clear Text so redaction does not collect it as a secret and blank the field's label (its
+	// Name is the hint). Without showing-hint, the text equal to a non-empty hint is taken as the hint shown.
+	if node.Password && secureShowsHint(node, showingHint) {
+		node.Text = ""
 	}
 
 	if node.Class == "" {
@@ -316,6 +329,15 @@ func buildRawNode(se xml.StartElement) (*driver.RawNode, error) {
 		strings.HasSuffix(node.Class, "AutoCompleteTextView")
 
 	return node, nil
+}
+
+// secureShowsHint reports whether a secure field shows its hint instead of a value: showing-hint when UIA2 gives it,
+// else a non-empty hint equal to the text.
+func secureShowsHint(node *driver.RawNode, showingHint *bool) bool {
+	if showingHint != nil {
+		return *showingHint
+	}
+	return node.Hint != "" && node.Text == node.Hint
 }
 
 func parseBoolAttr(v string) (bool, bool) {
