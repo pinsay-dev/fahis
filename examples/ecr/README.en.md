@@ -39,8 +39,8 @@ fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-
 ```
 
 `fahis.config.json` in this folder is found automatically. Build and install the demos first (see their READMEs). The
-secret reaches Fahis only through the environment variable `ECR_PARAM_PASSWORD`; the compiled test and its map never
-contain the value.
+secret comes from the params file, or from the environment variable `ECR_PARAM_PASSWORD`, which wins. Fahis passes it to
+the app only through that variable (listed in `allowedSecretEnv`); the compiled test and its map never contain the value.
 
 ## Tiny Todo traces from mobile-agent-testers
 

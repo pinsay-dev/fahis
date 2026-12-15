@@ -37,8 +37,9 @@ fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-
 fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-ar.params.json --target ios --app-ios dev.pinsay.fahis.demo.nativeios
 ```
 
-يُكتشف `fahis.config.json` في هذا المجلد تلقائيًا. ابنِ التطبيقين وثبّتهما أولًا (انظر README كل منهما). يصل السر إلى
-فاحص عبر متغير البيئة `ECR_PARAM_PASSWORD` فقط، ولا يحتوي الاختبار المترجم ولا خريطته على القيمة.
+يُكتشف `fahis.config.json` في هذا المجلد تلقائيًا. ابنِ التطبيقين وثبّتهما أولًا (انظر README كل منهما). يأتي السر من ملف المعاملات،
+أو من متغير البيئة `ECR_PARAM_PASSWORD` الذي يتقدّم عليه. ولا يمرّره فاحص إلى التطبيق إلا عبر هذا المتغير (المذكور في
+`allowedSecretEnv`)، ولا يحتوي الاختبار المترجم ولا خريطته على القيمة.
 
 ## آثار Tiny Todo من mobile-agent-testers
 
