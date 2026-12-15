@@ -6,7 +6,7 @@ On iOS, the iOS demo contract suite passed on a physical iPhone 16 with iOS 26.5
 TestingBot's own pass/fail verdict agreed with Fahis in each final run. It is cloud evidence only: no phone or iPhone
 connected to a local USB port was driven.
 
-## Android run 2026-12-08 on 92a21b7
+## Android run 2026-12-08 on a59427b
 
 Device: TestingBot `deviceId` 46, `Pixel 8`, model number `GKWS6`, Android 17, real device. TestingBot gave a different
 physical unit to each session (serials `3B200DLJH0000X` and `3A201FDJH0035C`). TestingBot plan: Free Trial,
@@ -116,17 +116,17 @@ seeding cannot run there:
 
 ### Trial minutes
 
-The two sessions above, the earlier run on 12c33fa (below) and the plan-time and keyboard probes used about 27 of
+The two sessions above, the earlier run on 44a20b5 (below) and the plan-time and keyboard probes used about 27 of
 the trial's 60 minutes (3600 s at the start, 1971 s left after the last run).
 
-### Earlier run on 12c33fa (part 1): two bugs found and fixed
+### Earlier run on 44a20b5 (part 1): two bugs found and fixed
 
-The first live run on the same device class found two Fahis bugs. Both are fixed on 92a21b7 and the run above checks both:
+The first live run on the same device class found two Fahis bugs. Both are fixed on a59427b and the run above checks both:
 
 - TestingBot's verdict counted an expected failure (`expect`) as a failure. Fahis reported 17/20 and TestingBot
-  `9 passed, 11 failed` (session `9bd44497…-11521096`). Fixed in 35b1724: the cloud verdict uses the test's own result.
+  `9 passed, 11 failed` (session `9bd44497…-11521096`). Fixed in 26b7ef6: the cloud verdict uses the test's own result.
 - A tap on a target under the stock on-screen keyboard went to the keyboard and was reported `confirmed`. On emulators the
-  Fahis IME shows no keyboard, so this was never seen there. Fixed in 92a21b7: before a tap or long-press, the Android
+  Fahis IME shows no keyboard, so this was never seen there. Fixed in a59427b: before a tap or long-press, the Android
   driver reads the keyboard's touchable region (`dumpsys window InputMethod`) and refuses the action when the point is
   inside it. This works the same way on local devices.
 
@@ -183,17 +183,17 @@ supported on TestingBot, and `reset-tb` replaces it. `parity-ios/picker`: it nee
 
 ### Bugs found live and fixed before this run
 
-- 2026-12-08, be57ed5: device and version patterns were sent to TestingBot unchanged, so no device was given (fixed in
-  2ec3907). `erase_text` erased nothing and `clear_state` broke the session (fixed in 5b7c213).
-- 2026-12-08, 5b7c213: `finally: terminate` overran its cleanup time on a slow iPhone Air (fixed in ed9a8f0).
-- 2026-12-15, a55b6f5 (session `6266b0f5…-87835318`, 10 passed, 1 failed): `back` in the list screen's toolbar matched
+- 2026-12-08, 6b943fc: device and version patterns were sent to TestingBot unchanged, so no device was given (fixed in
+  b81373b). `erase_text` erased nothing and `clear_state` broke the session (fixed in cdfd736).
+- 2026-12-08, cdfd736: `finally: terminate` overran its cleanup time on a slow iPhone Air (fixed in 7869a54).
+- 2026-12-15, 81e6182 (session `6266b0f5…-87835318`, 10 passed, 1 failed): `back` in the list screen's toolbar matched
   2 elements. iOS 26.5 puts an unnamed layer between SwiftUI's labelled wrapper and the button, so the wrapper rule did
-  not see the repeat (fixed in e0defb8).
-- 2026-12-15, 4fb48a6 (session `222a4134…-94548634`, 10 passed, 1 failed): the tap on that `back` still failed, because
+  not see the repeat (fixed in 3616f23).
+- 2026-12-15, d088cb7 (session `222a4134…-94548634`, 10 passed, 1 failed): the tap on that `back` still failed, because
   WDA's lookup by identifier returns both the wrapper and the button with the same frame. The driver now tells them apart
   by element type (fixed in fc7b89f).
 - The "devices are busy, session queued" warning was printed on every test that reused the pooled session. It now
-  appears only on the test that waited for the device (4fb48a6).
+  appears only on the test that waited for the device (d088cb7).
 
 ### Privacy checks
 
