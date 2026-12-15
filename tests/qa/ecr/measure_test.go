@@ -404,14 +404,15 @@ func TestQAMeasureDemoApp(t *testing.T) {
 					if want := fmt.Sprintf("%d of %d", g.Agree, g.AgreeOf); row[measureColAgree] != want {
 						t.Errorf("%s %s × %s: agree %q, summary.json %s", label, g.Platform, g.Engine, row[measureColAgree], want)
 					}
+					// The table's n is the group's attempt count; a metric's own n can be lower (NA timings).
+					if row[measureColN] != strconv.Itoa(g.N) {
+						t.Errorf("%s %s × %s: n %q, summary.json n %d", label, g.Platform, g.Engine, row[measureColN], g.N)
+					}
 					for m, col := range map[string]int{"wall_s": measureColWall, "host_cpu_s": measureColCPU, "peak_rss_mb": measureColRSS} {
 						sp := g.Metrics[m].All
 						if sp == nil {
 							t.Errorf("%s %s × %s: no %s median in summary.json", label, g.Platform, g.Engine, m)
 							continue
-						}
-						if row[measureColN] != strconv.Itoa(sp.N) {
-							t.Errorf("%s %s × %s: n %q, summary.json %s n %d", label, g.Platform, g.Engine, row[measureColN], m, sp.N)
 						}
 						if !sameRounded(row[col], sp.Median) {
 							t.Errorf("%s %s × %s: %s median %q, summary.json %v", label, g.Platform, g.Engine, m, row[col], sp.Median)
@@ -438,6 +439,7 @@ type measureGroup struct {
 	Platform string         `json:"platform"`
 	Engine   string         `json:"engine"`
 	Trace    string         `json:"trace"`
+	N        int            `json:"n"`
 	Agree    int            `json:"agree"`
 	AgreeOf  int            `json:"agree_of"`
 	Verdicts map[string]int `json:"verdicts"`
