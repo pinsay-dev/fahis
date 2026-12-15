@@ -247,6 +247,10 @@ func TestECRReplaySecretEnvIsNotAnOrdinaryParameter(t *testing.T) {
 	if files, _ := filepath.Glob(filepath.Join(runs, "*")); len(files) != 0 {
 		t.Fatalf("a run started: %v", files)
 	}
+	// T39: the refusal comes before anything is written (no compiled test, no source map).
+	if files, _ := filepath.Glob(filepath.Join(dir, "ecr", "*")); len(files) != 0 {
+		t.Fatalf("a refused replay wrote compiled files: %v", files)
+	}
 
 	// The same parameter from the --params file is not refused.
 	t.Setenv("ECR_PARAM_WORD", "")

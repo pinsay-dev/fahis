@@ -351,15 +351,17 @@ func (a *app) newECRReplayCmd() *cobra.Command {
 			if !art0.HasOracle {
 				return errcode.New(errcode.InvalidInput, "the trace has no oracle: Fahis replays only a trace that checks something")
 			}
+			// The parameters and the secret-env guard come before anything is written (T39); writeCompiled keeps
+			// tr0 as c.tr, so these are the params the run uses.
+			values, fromFile, err := replayParams(tr0.Params, params)
+			if err != nil {
+				return err
+			}
+			if err := secretEnvGuard(runtime.GOOS, tr0.Params, fromFile, a.loaded.Config.AllowedSecretEnv); err != nil {
+				return err
+			}
 			c, err := writeCompiled(args[0], out, tr0, art0)
 			if err != nil {
-				return err
-			}
-			values, fromFile, err := replayParams(c.tr.Params, params)
-			if err != nil {
-				return err
-			}
-			if err := secretEnvGuard(runtime.GOOS, c.tr.Params, fromFile, a.loaded.Config.AllowedSecretEnv); err != nil {
 				return err
 			}
 			vars := map[string]string{}
