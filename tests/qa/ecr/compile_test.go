@@ -2,6 +2,7 @@ package ecr
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -138,18 +139,36 @@ func TestQAECRCompile(t *testing.T) {
 		if r := fahis(t, dir, "ecr", "compile", trace, "--out", dir); r.code != 0 {
 			t.Fatal(r)
 		}
+		// Every output file gets a fixed time in the past; a rewrite would replace it with the current time.
+		past := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
 		before := map[string]time.Time{}
 		for _, f := range files(t, dir) {
-			st, _ := os.Stat(filepath.Join(dir, f))
+			p := filepath.Join(dir, f)
+			if err := os.Chtimes(p, past, past); err != nil {
+				t.Fatal(err)
+			}
+			st, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !st.ModTime().Equal(past) {
+				t.Fatalf("%s: modification time %v after Chtimes, want %v", f, st.ModTime(), past)
+			}
 			before[f] = st.ModTime()
 		}
-		time.Sleep(1100 * time.Millisecond)
+		if len(before) == 0 {
+			t.Fatal("the first compile wrote no file")
+		}
 		if r := fahis(t, dir, "ecr", "compile", trace, "--out", dir); r.code != 0 {
 			t.Fatal(r)
 		}
 		for f, mt := range before {
-			if st, _ := os.Stat(filepath.Join(dir, f)); !st.ModTime().Equal(mt) {
-				t.Errorf("%s was written again with the same bytes", f)
+			st, err := os.Stat(filepath.Join(dir, f))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !st.ModTime().Equal(mt) {
+				t.Errorf("%s was written again with the same bytes (modified %v)", f, st.ModTime())
 			}
 		}
 	})
@@ -221,8 +240,15 @@ func TestQAECRCompile(t *testing.T) {
 			}
 			// One ECR unit may compile to several Fahis steps (terminate + launch; wait + assert; per platform):
 			// collapse runs of the same unit.
+			// Walk the YAML in its own order and look each step up in the map by id.
 			var got []unit
-			for _, s := range c.m.Steps {
+			for _, ys := range c.steps {
+				id, _ := ys["id"].(string)
+				s, ok := c.meta(id)
+				if !ok {
+					t.Errorf("%s: compiled step %q is not in the map", name, id)
+					continue
+				}
 				u := unit{s.Kind, s.ECRStepID, s.OracleID}
 				if len(got) == 0 || got[len(got)-1] != u {
 					got = append(got, u)
@@ -565,7 +591,9 @@ func TestQAECRCompile(t *testing.T) {
 	})
 
 	t.Run("mobile-agent-testers AC8 — no model SDK in the binary; compile works with no keys and no network", func(t *testing.T) {
-		cmd := exec.Command("go", "list", "-deps", "./cmd/fahis")
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "go", "list", "-deps", "./cmd/fahis")
 		cmd.Dir = repoRoot()
 		out, err := cmd.Output()
 		if err != nil {

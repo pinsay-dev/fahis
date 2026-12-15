@@ -7,8 +7,11 @@ package ecr
 // QA_MEASURE_DIR names the folder that holds MEASURE-DEMO-APP.md and measure-demo-app/run1, run2.
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -43,6 +47,14 @@ func readRepoFile(t *testing.T, rel string) string {
 	return string(b)
 }
 
+// command is exec.CommandContext bounded by the test's context and a two-minute limit.
+func command(t *testing.T, name string, args ...string) *exec.Cmd {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	t.Cleanup(cancel)
+	return exec.CommandContext(ctx, name, args...)
+}
+
 func needTool(t *testing.T, name string) string {
 	t.Helper()
 	p, err := exec.LookPath(name)
@@ -66,7 +78,7 @@ func TestQAMeasureDemoApp(t *testing.T) {
 		}
 		bash := needTool(t, "bash")
 		for _, f := range []string{"measure.sh", "loop.sh"} {
-			if out, err := exec.Command(bash, "-n", filepath.Join(repoRoot(), benchDir, f)).CombinedOutput(); err != nil || len(out) > 0 {
+			if out, err := command(t, bash, "-n", filepath.Join(repoRoot(), benchDir, f)).CombinedOutput(); err != nil || len(out) > 0 {
 				t.Errorf("bash -n %s: %v %s", f, err, out)
 			}
 			if s := readRepoFile(t, benchDir+"/"+f); !strings.Contains(s, "set -euo pipefail") {
@@ -74,7 +86,7 @@ func TestQAMeasureDemoApp(t *testing.T) {
 			}
 		}
 		py := needTool(t, "python3")
-		cmd := exec.Command(py, "-m", "unittest", "-v", "stats_test.py")
+		cmd := command(t, py, "-m", "unittest", "-v", "stats_test.py")
 		cmd.Dir = filepath.Join(repoRoot(), benchDir)
 		out, err := cmd.CombinedOutput()
 		if err != nil || !strings.Contains(string(out), "OK") {
@@ -94,7 +106,7 @@ func TestQAMeasureDemoApp(t *testing.T) {
 	t.Run("mobile-agent-testers AC26 — the workflow lints, runs on dispatch with pinned inputs and on its own PR paths, read-only, both jobs, artifacts checked for the test password", func(t *testing.T) {
 		raw := readRepoFile(t, measureFlow)
 		if p, err := exec.LookPath("actionlint"); err == nil {
-			cmd := exec.Command(p, measureFlow)
+			cmd := command(t, p, measureFlow)
 			cmd.Dir = repoRoot()
 			if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
 				t.Errorf("actionlint: %v\n%s", err, out)
@@ -140,10 +152,51 @@ func TestQAMeasureDemoApp(t *testing.T) {
 			}
 		}
 		for _, s := range []string{"reactivecircus/android-emulator-runner@v2", "api-level: 34", "x86_64",
-			"actions/upload-artifact@v4", "retention-days: 90", "GITHUB_STEP_SUMMARY", "only-for-this-test",
-			"loop.sh android", "loop.sh ios", "pierridotite/mobile-agent-testers"} {
+			"retention-days: 90", "loop.sh android", "loop.sh ios", "pierridotite/mobile-agent-testers"} {
 			if !strings.Contains(raw, s) {
 				t.Errorf("workflow lacks %q", s)
+			}
+		}
+		// Each job scans its own artifact folder for the test password, and its summary and upload run only after
+		// that scan succeeded.
+		for _, job := range []string{"android", "ios"} {
+			steps, _ := get(wf, "jobs", job, "steps").([]any)
+			scan, summary, upload := -1, -1, -1
+			for i, s := range steps {
+				run := fmt.Sprint(get(s, "run"))
+				uses := fmt.Sprint(get(s, "uses"))
+				cond := fmt.Sprint(get(s, "if"))
+				switch {
+				case fmt.Sprint(get(s, "id")) == "scan":
+					if scan >= 0 {
+						t.Errorf("job %s: two steps with id scan", job)
+					}
+					scan = i
+					if !strings.Contains(run, secretValue) || !strings.Contains(run, "measure-"+job) || !strings.Contains(run, "exit 1") {
+						t.Errorf("job %s: the scan step does not fail on the test password in measure-%s: %s", job, job, run)
+					}
+					if cond != "always()" {
+						t.Errorf("job %s: the scan step runs if %q, want always()", job, cond)
+					}
+				case strings.Contains(run, "GITHUB_STEP_SUMMARY") || strings.HasPrefix(uses, "actions/upload-artifact@v4"):
+					if strings.Contains(run, "GITHUB_STEP_SUMMARY") {
+						summary = i
+					} else {
+						upload = i
+						if p := fmt.Sprint(get(s, "with", "path")); !strings.Contains(p, "measure-"+job) {
+							t.Errorf("job %s: uploads %q, not the scanned measure-%s folder", job, p, job)
+						}
+					}
+					if scan < 0 || i < scan {
+						t.Errorf("job %s: step %d publishes before the scan", job, i)
+					}
+					if !strings.Contains(cond, "steps.scan.outcome == 'success'") || strings.Contains(cond, "||") {
+						t.Errorf("job %s: step %d publishes if %q, want it to require steps.scan.outcome == 'success'", job, i, cond)
+					}
+				}
+			}
+			if scan < 0 || summary < 0 || upload < 0 {
+				t.Errorf("job %s: scan step %d, summary step %d, upload step %d: want all three", job, scan, summary, upload)
 			}
 		}
 		if strings.Contains(raw, "secrets.") {
@@ -181,7 +234,7 @@ func TestQAMeasureDemoApp(t *testing.T) {
 			}
 		}
 		out := filepath.Join(dir, "out")
-		cmd := exec.Command(py, filepath.Join(repoRoot(), benchDir, "stats.py"),
+		cmd := command(t, py, filepath.Join(repoRoot(), benchDir, "stats.py"),
 			filepath.Join(dir, "runs.tsv"), filepath.Join(dir, "compile.tsv"), filepath.Join(dir, "spec.json"),
 			filepath.Join(dir, "expected.tsv"), "--out", out)
 		if o, err := cmd.CombinedOutput(); err != nil {
@@ -248,9 +301,16 @@ func TestQAMeasureDemoApp(t *testing.T) {
 		if !strings.Contains(oneLine(readRepoFile(t, benchDir+"/README.md")), measureLimit) {
 			t.Errorf("README.md lacks the limits text verbatim")
 		}
-		cmd := exec.Command("git", "grep", "-nE", privPrefix+"|"+secretValue, "--", "bench/", measureFlow)
+		cmd := command(t, "git", "grep", "-nE", privPrefix+"|"+secretValue, "--", "bench/", measureFlow)
 		cmd.Dir = repoRoot()
-		out, _ := cmd.Output()
+		out, err := cmd.Output()
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && ee.ExitCode() == 1 && len(out) == 0 {
+			err = nil // git grep: no match
+		}
+		if err != nil {
+			t.Fatalf("git grep: %v", err)
+		}
 		for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			if l == "" || strings.HasPrefix(l, benchDir+"/loop.sh:") && strings.Contains(l, "PASSWORD") {
 				continue
@@ -281,50 +341,81 @@ func TestQAMeasureDemoApp(t *testing.T) {
 		if !strings.Contains(md, "https://github.com/pinsay-dev/fahis/blob/main/"+measureFlow) {
 			t.Errorf("MEASURE-DEMO-APP.md lacks the workflow file link on main")
 		}
-		ids := map[string]bool{}
-		for _, m := range regexp.MustCompile(`https://github\.com/pinsay-dev/fahis/actions/runs/(\d+)`).FindAllStringSubmatch(md, -1) {
-			ids[m[1]] = true
-		}
-		if len(ids) < 2 {
-			t.Fatalf("MEASURE-DEMO-APP.md links %d workflow run(s), want 2", len(ids))
-		}
-		for _, k := range []string{"run1", "run2"} {
+		// Run N: the link `- Run N (...): .../actions/runs/<id>` and the section `## Run N (`<id>`, ...)`.
+		seen := map[string]string{}
+		for n, k := range []string{"run1", "run2"} {
+			label := fmt.Sprintf("Run %d", n+1)
+			link := regexp.MustCompile(`(?m)^- ` + label + ` \([^)]*\): https://github\.com/pinsay-dev/fahis/actions/runs/(\d+)\s*$`).FindStringSubmatch(md)
+			if link == nil {
+				t.Errorf("MEASURE-DEMO-APP.md has no `- %s (...): <run link>` line", label)
+				continue
+			}
+			id := link[1]
+			if prev, dup := seen[id]; dup {
+				t.Errorf("%s and %s link the same workflow run %s", prev, label, id)
+			}
+			seen[id] = label
+			section := measureSection(md, label, id)
+			if section == "" {
+				t.Errorf("MEASURE-DEMO-APP.md has no `## %s (`%s`` section", label, id)
+				continue
+			}
 			var sums []string
-			filepath.WalkDir(filepath.Join(wf, "measure-demo-app", k), func(p string, d os.DirEntry, err error) error {
-				if err == nil && !d.IsDir() && d.Name() == "summary.json" {
+			err := filepath.WalkDir(filepath.Join(wf, "measure-demo-app", k), func(p string, d os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if !d.IsDir() && d.Name() == "summary.json" {
 					sums = append(sums, p)
 				}
 				return nil
 			})
+			if err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
 			sort.Strings(sums)
 			if len(sums) == 0 {
 				t.Errorf("%s: no summary.json downloaded", k)
 				continue
 			}
 			for _, p := range sums {
-				spec, _ := os.ReadFile(filepath.Join(filepath.Dir(p), "spec.json"))
 				var sp map[string]any
-				json.Unmarshal(spec, &sp)
-				if id := fmt.Sprint(sp["GITHUB_RUN_ID"]); !ids[id] {
-					t.Errorf("%s: run %s is not linked in MEASURE-DEMO-APP.md", p, id)
+				if err := json.Unmarshal(read(t, filepath.Join(filepath.Dir(p), "spec.json")), &sp); err != nil {
+					t.Fatalf("%s: spec.json: %v", p, err)
+				}
+				if got := fmt.Sprint(sp["GITHUB_RUN_ID"]); got != id {
+					t.Errorf("%s: GITHUB_RUN_ID %s, but %s links run %s", p, got, label, id)
 				}
 				var sum measureSummary
-				sb, _ := os.ReadFile(p)
-				if err := json.Unmarshal(sb, &sum); err != nil {
-					t.Errorf("%s: %v", p, err)
-					continue
+				if err := json.Unmarshal(read(t, p), &sum); err != nil {
+					t.Fatalf("%s: %v", p, err)
 				}
-				// every overall median (platform × engine × metric, all and agreeing attempts) as summary.json holds it
-				var meds []float64
+				if len(sum.Overall) == 0 {
+					t.Errorf("%s: no overall group", p)
+				}
+				// Each overall group's cells are checked in that run's section, on that platform's overall table,
+				// on that engine's `all traces` row, in that metric's column.
 				for _, g := range sum.Overall {
-					meds = append(meds, sum.metricsOf(g)...)
-				}
-				if len(meds) == 0 {
-					t.Errorf("%s: no overall median found", p)
-				}
-				for _, v := range meds {
-					if !strings.Contains(md, strconv.FormatFloat(v, 'f', -1, 64)) {
-						t.Errorf("%s: overall median %v is not in MEASURE-DEMO-APP.md", p, v)
+					row := measureOverallRow(section, g.Platform, g.Engine)
+					if row == nil {
+						t.Errorf("%s: %s has no overall row for %s × %s", p, label, g.Platform, g.Engine)
+						continue
+					}
+					if want := fmt.Sprintf("%d of %d", g.Agree, g.AgreeOf); row[measureColAgree] != want {
+						t.Errorf("%s %s × %s: agree %q, summary.json %s", label, g.Platform, g.Engine, row[measureColAgree], want)
+					}
+					for m, col := range map[string]int{"wall_s": measureColWall, "host_cpu_s": measureColCPU, "peak_rss_mb": measureColRSS} {
+						sp := g.Metrics[m].All
+						if sp == nil {
+							t.Errorf("%s %s × %s: no %s median in summary.json", label, g.Platform, g.Engine, m)
+							continue
+						}
+						if row[measureColN] != strconv.Itoa(sp.N) {
+							t.Errorf("%s %s × %s: n %q, summary.json %s n %d", label, g.Platform, g.Engine, row[measureColN], m, sp.N)
+						}
+						if !sameRounded(row[col], sp.Median) {
+							t.Errorf("%s %s × %s: %s median %q, summary.json %v", label, g.Platform, g.Engine, m, row[col], sp.Median)
+						}
 					}
 				}
 			}
@@ -356,6 +447,66 @@ type measureGroup struct {
 	} `json:"metrics"`
 }
 
+// Columns of MEASURE-DEMO-APP.md's result tables: Engine | Trace | n | Verdicts | Agree | Median wall | Min-max |
+// Median host CPU | Median peak host memory.
+const (
+	measureColN     = 2
+	measureColAgree = 4
+	measureColWall  = 5
+	measureColCPU   = 7
+	measureColRSS   = 8
+)
+
+// measureSection is the text of the `## <label> (`<id>`, ...)` section, up to the next `## ` heading.
+func measureSection(md, label, id string) string {
+	start := strings.Index(md, "\n## "+label+" (`"+id+"`")
+	if start < 0 {
+		return ""
+	}
+	rest := md[start+1:]
+	if end := strings.Index(rest[3:], "\n## "); end >= 0 {
+		rest = rest[:end+3]
+	}
+	return rest
+}
+
+// measureOverallRow returns the cells of the `| <engine> | all traces | ...` row in the platform's overall table of
+// one run's section (`### Android overall` or `### iOS ...`), or nil.
+func measureOverallRow(section, platform, engine string) []string {
+	head := map[string]string{"android": "### Android overall", "ios": "### iOS"}[platform]
+	if head == "" {
+		return nil
+	}
+	for _, sub := range strings.Split(section, "\n### ")[1:] {
+		if !strings.HasPrefix("### "+sub, head) {
+			continue
+		}
+		for _, l := range strings.Split(sub, "\n") {
+			cells := strings.Split(strings.Trim(strings.TrimSpace(l), "|"), "|")
+			for i := range cells {
+				cells[i] = strings.TrimSpace(cells[i])
+			}
+			if len(cells) > measureColRSS && cells[0] == engine && cells[1] == "all traces" {
+				return cells
+			}
+		}
+	}
+	return nil
+}
+
+// sameRounded reports whether cell is v rounded to the cell's own number of decimals.
+func sameRounded(cell string, v float64) bool {
+	f, err := strconv.ParseFloat(cell, 64)
+	if err != nil {
+		return false
+	}
+	dec := 0
+	if i := strings.IndexByte(cell, '.'); i >= 0 {
+		dec = len(cell) - i - 1
+	}
+	return math.Abs(f-v) <= 0.5*math.Pow(10, -float64(dec))+1e-9
+}
+
 func findGroup(gs []measureGroup, platform, engine string) *measureGroup {
 	for i := range gs {
 		if gs[i].Platform == platform && gs[i].Engine == engine {
@@ -363,17 +514,4 @@ func findGroup(gs []measureGroup, platform, engine string) *measureGroup {
 		}
 	}
 	return nil
-}
-
-// metricsOf lists a group's medians (all and agreeing attempts) in a fixed order.
-func (measureSummary) metricsOf(g measureGroup) []float64 {
-	var out []float64
-	for _, m := range []string{"wall_s", "host_cpu_s", "peak_rss_mb"} {
-		for _, sp := range []*measureSpread{g.Metrics[m].All, g.Metrics[m].Agreeing} {
-			if sp != nil {
-				out = append(out, sp.Median)
-			}
-		}
-	}
-	return out
 }

@@ -19,6 +19,10 @@ var exploreSources = []string{
 	"https://github.com/pierridotite/explore-compile-replay",
 }
 
+// untranslatedNames are the only values the Arabic copy may keep as written: tool and product names
+// (SPEC AC15). Any other text, such as "Use both", must be in Arabic.
+var untranslatedNames = map[string]bool{"Fahis": true, "mobile-agent-testers": true, "Maestro": true}
+
 func TestQAExploreSection(t *testing.T) {
 	root := repoRoot(t)
 	ps := v2Pages(t, root)
@@ -189,9 +193,9 @@ func TestQAExploreSection(t *testing.T) {
 				t.Errorf("%s is empty in one language", k)
 				continue
 			}
-			// A key that is only a tool or product name may stay as written; every other value is Arabic.
-			if ar == en && !regexp.MustCompile(`^[A-Za-z][A-Za-z -]*$`).MatchString(en) {
-				t.Errorf("%s: the Arabic copy is the English text", k)
+			// Only a value that is just a tool or product name may stay as written; every other value is Arabic.
+			if ar == en && !untranslatedNames[en] {
+				t.Errorf("%s: the Arabic copy is the English text %q", k, ar)
 			} else if ar != en && !reArabic.MatchString(ar) {
 				t.Errorf("%s: the Arabic copy %q has no Arabic letter", k, ar)
 			}

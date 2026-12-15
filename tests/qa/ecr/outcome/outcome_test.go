@@ -24,6 +24,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/ecr"
+	"github.com/pinsay-dev/fahis/internal/reporter"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/target"
@@ -42,7 +43,8 @@ func repoRoot() string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", "..", ".."))
 }
 
-func fahisBin(t *testing.T) string {
+// fahisBin returns the fahis binary: FAHIS_QA_FAHIS_BIN, else ./cmd/fahis built once under ctx.
+func fahisBin(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	binOnce.Do(func() {
 		if p := os.Getenv("FAHIS_QA_FAHIS_BIN"); p != "" {
@@ -58,10 +60,10 @@ func fahisBin(t *testing.T) string {
 		if runtime.GOOS == "windows" {
 			binPath += ".exe"
 		}
-		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/fahis")
+		cmd := exec.CommandContext(ctx, "go", "build", "-o", binPath, "./cmd/fahis")
 		cmd.Dir = repoRoot()
 		if out, err := cmd.CombinedOutput(); err != nil {
-			binErr = fmt.Errorf("go build ./cmd/fahis: %s", out)
+			binErr = fmt.Errorf("go build ./cmd/fahis: %w\n%s", err, out)
 		}
 	})
 	if binErr != nil {
@@ -74,7 +76,10 @@ func fahisBin(t *testing.T) string {
 func compile(t *testing.T, trace string) (string, *ecr.Map) {
 	t.Helper()
 	out := t.TempDir()
-	cmd := exec.Command(fahisBin(t), "ecr", "compile", trace, "--out", out, "--platform", "android")
+	// One deadline for the build (first call) and the compile.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, fahisBin(t, ctx), "ecr", "compile", trace, "--out", out, "--platform", "android")
 	cmd.Dir = out
 	cmd.Env = append(os.Environ(), "FAHIS_HOME="+t.TempDir())
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -109,6 +114,15 @@ func compile(t *testing.T, trace string) (string, *ecr.Map) {
 		t.Fatal(err)
 	}
 	return yml, &m
+}
+
+func readFile(t *testing.T, p string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func upstream(name string) string {
@@ -184,14 +198,19 @@ func (o *opener) Open(_ context.Context, opt target.Options) (*target.Opened, er
 	}, nil
 }
 
-type testWriter struct{ t *testing.T }
+// testWriter logs each line to the test and keeps a copy (the run's log, checked for secrets).
+type testWriter struct {
+	t   *testing.T
+	buf *bytes.Buffer
+}
 
 func (w testWriter) Write(p []byte) (int, error) {
 	w.t.Log(strings.TrimRight(string(p), "\n"))
-	return len(p), nil
+	return w.buf.Write(p)
 }
 
-// replay runs the compiled test on a screen showing texts and returns the outcome, the result and the device.
+// replay runs the compiled test on a screen showing texts, writes the run's JSON report as `fahis ecr replay` does
+// (<home>/runs/<runId>) and its log (<home>/run.log), and returns the outcome, the result, the device and home.
 func replay(t *testing.T, yml string, m *ecr.Map, app string, texts []string, vars map[string]string) (string, ecr.ReplayResult, *device, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -203,11 +222,19 @@ func replay(t *testing.T, yml string, m *ecr.Map, app string, texts []string, va
 	d := &device{app: app, texts: texts}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	var log bytes.Buffer
 	res, err := runner.Run(ctx, []string{yml}, runner.Options{Config: cfg, Opener: &opener{d}, Home: home,
 		RunsDir: filepath.Join(home, "runs"), Timeout: time.Minute, Targets: []string{"dev"}, Healing: "off",
-		Vars: vars, Log: testWriter{t}})
+		Vars: vars, Log: testWriter{t, &log}})
 	if err != nil {
 		t.Fatalf("runner.Run: %v", err)
+	}
+	runDir := filepath.Join(home, "runs", res.RunID)
+	if _, err := reporter.Write(runDir, res, []string{"json"}, reporter.RenderOptions{Lang: "en", LoadArtifact: reporter.RunDirLoader(runDir)}); err != nil {
+		t.Fatalf("reporter.Write: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "run.log"), log.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	if len(res.Tests) != 1 {
 		t.Fatalf("%d test results, want 1", len(res.Tests))
@@ -237,23 +264,76 @@ func TestQAECROutcome(t *testing.T) {
 	oneTasks := upstream("mat-tiny-todo-one-tasks.trace.json")
 
 	t.Run("mobile-agent-testers AC4 — the recorded bug still there is known_bug at its oracle; the steps after it do not run", func(t *testing.T) {
-		yml, m := compile(t, oneTasks)
-		outcome, r, _, home := replay(t, yml, m, "com.example.tinytodo", tinyTodo("1 tasks"), tinyVars)
+		// The upstream trace plus a sentinel step after `search`, the step whose oracle records the bug: a key press,
+		// which no other step of the trace sends.
+		var tr map[string]any
+		if err := json.Unmarshal(readFile(t, oneTasks), &tr); err != nil {
+			t.Fatal(err)
+		}
+		steps, _ := tr["steps"].([]any)
+		if last, _ := steps[len(steps)-1].(map[string]any); last["id"] != "search" {
+			t.Fatalf("the upstream trace's last step is %v, want search", last["id"])
+		}
+		tr["steps"] = append(steps, map[string]any{"id": "after-bug", "action": map[string]any{"kind": "pressKey", "key": "Enter"}})
+		raw, err := json.Marshal(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(t.TempDir(), "tiny-todo-one-tasks.trace.json")
+		if err := os.WriteFile(p, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		yml, m := compile(t, p)
+		outcome, r, d, home := replay(t, yml, m, "com.example.tinytodo", tinyTodo("1 tasks"), tinyVars)
 		if outcome != "known_bug" || divergence(r) != "oracle_failed search counter-singular" {
 			t.Errorf("Bug #8 present: %s / %v, want known_bug, oracle_failed step search oracle counter-singular", outcome, r)
 		}
 		if r.Verdict != "fail" {
 			t.Errorf("verdict %q, want fail (ECR: a known bug is a failed replay with the recorded divergence)", r.Verdict)
 		}
-		// AC5: the secret was typed, and no file of the run holds it.
-		_ = filepath.Walk(home, func(p string, info os.FileInfo, err error) error {
-			if err == nil && !info.IsDir() {
-				if b, _ := os.ReadFile(p); bytes.Contains(b, []byte(secretValue)) {
-					t.Errorf("mobile-agent-testers AC5: %s holds the secret value", p)
-				}
+		typedSecret := false
+		for _, a := range d.executed {
+			if a.Kind == driver.KindPressKey {
+				t.Errorf("the step after the failed oracle ran (%+v)", a)
+			}
+			if a.Kind == driver.KindFill && strings.Contains(a.Text, secretValue) {
+				typedSecret = true
+			}
+		}
+		// AC5: the secret was typed on the device, and no file of the run (report, log, artifacts) holds it.
+		if !typedSecret {
+			t.Errorf("mobile-agent-testers AC5: the PASSWORD step did not type the secret value")
+		}
+		var seen []string
+		err = filepath.Walk(home, func(p string, info os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			if info.IsDir() {
+				return nil
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(home, p)
+			seen = append(seen, filepath.ToSlash(rel))
+			if bytes.Contains(b, []byte(secretValue)) {
+				t.Errorf("mobile-agent-testers AC5: %s holds the secret value", rel)
 			}
 			return nil
 		})
+		if err != nil {
+			t.Fatalf("scanning the run's files: %v", err)
+		}
+		report, log := false, false
+		for _, f := range seen {
+			report = report || strings.HasPrefix(f, "runs/") && strings.HasSuffix(f, ".json")
+			log = log || f == "run.log"
+		}
+		if !report || !log {
+			t.Errorf("the scan saw %v: want the run's JSON report under runs/ and run.log", seen)
+		}
 	})
 
 	t.Run("mobile-agent-testers AC4 — the recorded bug fixed is fixed, never pass", func(t *testing.T) {

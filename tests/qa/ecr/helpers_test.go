@@ -68,7 +68,9 @@ func fahisBin(t *testing.T) string {
 		if runtime.GOOS == "windows" {
 			binPath += ".exe"
 		}
-		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/fahis")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "go", "build", "-o", binPath, "./cmd/fahis")
 		cmd.Dir = repoRoot()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			binErr = fmt.Errorf("go build ./cmd/fahis: %s", out)
@@ -92,12 +94,13 @@ func (r result) String() string {
 	return fmt.Sprintf("exit %d\n--- stdout\n%s--- stderr\n%s", r.code, r.stdout, r.stderr)
 }
 
-// cleanEnv is a minimal environment with no model, API or cloud keys (SPEC AC8), an empty FAHIS_HOME and no
-// Android SDK, plus extra ("NAME=value").
+// cleanEnv is a minimal environment with no model, API or cloud keys (SPEC AC8), an empty FAHIS_HOME, no Android
+// SDK and an empty PATH, so Fahis cannot find a host adb (PATH, ANDROID_*, the OS default SDK under the home or
+// LOCALAPPDATA) or reach a real device; plus extra ("NAME=value").
 func cleanEnv(t *testing.T, extra ...string) []string {
 	t.Helper()
 	env := []string{
-		"PATH=" + os.Getenv("PATH"),
+		"PATH=" + t.TempDir(),
 		"HOME=" + t.TempDir(),
 		"TMPDIR=" + os.TempDir(),
 		"FAHIS_HOME=" + t.TempDir(),
@@ -108,8 +111,12 @@ func cleanEnv(t *testing.T, extra ...string) []string {
 		"FAHIS_LANG=en",
 	}
 	if runtime.GOOS == "windows" {
-		for _, k := range []string{"SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP"} {
+		for _, k := range []string{"SystemRoot", "TEMP", "TMP"} {
 			env = append(env, k+"="+os.Getenv(k))
+		}
+		// The user home and app-data folders are empty ones: no SDK under %LOCALAPPDATA%\Android\Sdk.
+		for _, k := range []string{"USERPROFILE", "LOCALAPPDATA", "APPDATA"} {
+			env = append(env, k+"="+t.TempDir())
 		}
 	}
 	return append(env, extra...)
@@ -118,9 +125,10 @@ func cleanEnv(t *testing.T, extra ...string) []string {
 // fahis runs the binary in dir with cleanEnv(extraEnv) and returns what it printed and its exit code.
 func fahisIn(t *testing.T, dir string, extraEnv []string, args ...string) result {
 	t.Helper()
+	bin := fahisBin(t) // built (or found) before this invocation's own timeout starts
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, fahisBin(t), args...)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.Env = cleanEnv(t, extraEnv...)
 	var out, errb bytes.Buffer
@@ -177,17 +185,32 @@ func read(t *testing.T, p string) []byte {
 	return b
 }
 
-// files lists every regular file under dir (relative, slash-separated, sorted).
+// files lists every regular file under dir (relative, slash-separated, sorted). A dir that does not exist has no
+// files (a refusal writes no output folder); any other walk error fails the test, so a scan never passes on a
+// partial listing.
 func files(t *testing.T, dir string) []string {
 	t.Helper()
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	var out []string
-	_ = filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err == nil && !info.IsDir() {
-			rel, _ := filepath.Rel(dir, p)
-			out = append(out, filepath.ToSlash(rel))
+	err := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
 		}
+		if info.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		out = append(out, filepath.ToSlash(rel))
 		return nil
 	})
+	if err != nil {
+		t.Fatalf("listing %s: %v", dir, err)
+	}
 	sort.Strings(out)
 	return out
 }
@@ -280,13 +303,7 @@ type mapFile struct {
 		StartLine int    `json:"startLine"`
 		EndLine   int    `json:"endLine"`
 	} `json:"sourceMap"`
-	Steps []struct {
-		FahisStepID string `json:"fahisStepId"`
-		ECRStepID   string `json:"ecrStepId"`
-		OracleID    string `json:"oracleId"`
-		Kind        string `json:"kind"`
-		Observed    string `json:"observed"`
-	} `json:"steps"`
+	Steps       []mapStep `json:"steps"`
 	Diagnostics []struct {
 		StepID  string `json:"stepId"`
 		Code    string `json:"code"`
@@ -353,14 +370,33 @@ func (c compiled) stepByID(id string) map[string]any {
 	return nil
 }
 
-// compiledFor returns the compiled steps of one ECR step, in YAML order, by kind (action, checkpoint, invariant).
+// mapStep is one entry of the map file's steps.
+type mapStep = struct {
+	FahisStepID string `json:"fahisStepId"`
+	ECRStepID   string `json:"ecrStepId"`
+	OracleID    string `json:"oracleId"`
+	Kind        string `json:"kind"`
+	Observed    string `json:"observed"`
+}
+
+// meta returns the map entry of the compiled step with that id.
+func (c compiled) meta(fahisStepID string) (mapStep, bool) {
+	for _, r := range c.m.Steps {
+		if r.FahisStepID == fahisStepID {
+			return r, true
+		}
+	}
+	return mapStep{}, false
+}
+
+// compiledFor returns the compiled steps of one ECR step by kind (action, checkpoint, invariant), in YAML order:
+// it walks the YAML and resolves each step in the map, so a reversed pair in the YAML shows up reversed here.
 func (c compiled) compiledFor(ecrStep, kind string) []map[string]any {
 	var out []map[string]any
-	for _, r := range c.m.Steps {
-		if r.ECRStepID == ecrStep && r.Kind == kind {
-			if s := c.stepByID(r.FahisStepID); s != nil {
-				out = append(out, s)
-			}
+	for _, s := range c.steps {
+		id, _ := s["id"].(string)
+		if r, ok := c.meta(id); ok && r.ECRStepID == ecrStep && r.Kind == kind {
+			out = append(out, s)
 		}
 	}
 	return out

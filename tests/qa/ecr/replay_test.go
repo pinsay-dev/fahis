@@ -89,15 +89,17 @@ func TestQAECRReplayCLI(t *testing.T) {
 		if !regexp.MustCompile(`(?m)^run: .+run\.json$`).MatchString(r.stdout) {
 			t.Errorf("no `run: <run.json>` line:\n%s", r)
 		}
-		if raw, err := os.ReadFile(report); err == nil {
-			var rep struct {
-				OK      bool   `json:"ok"`
-				Trace   string `json:"trace"`
-				Outcome string `json:"outcome"`
-			}
-			if err := json.Unmarshal(raw, &rep); err != nil || rep.Trace != "tiny-todo-one-tasks" || rep.Outcome != "fail" {
-				t.Errorf("--report %s: %v %+v", raw, err, rep)
-			}
+		raw, err := os.ReadFile(report)
+		if err != nil {
+			t.Fatalf("--report %s was not written: %v", report, err)
+		}
+		var rep struct {
+			OK      bool   `json:"ok"`
+			Trace   string `json:"trace"`
+			Outcome string `json:"outcome"`
+		}
+		if err := json.Unmarshal(raw, &rep); err != nil || rep.Trace != "tiny-todo-one-tasks" || rep.Outcome != "fail" {
+			t.Errorf("--report %s: %v %+v, want trace tiny-todo-one-tasks, outcome fail", raw, err, rep)
 		}
 	})
 
