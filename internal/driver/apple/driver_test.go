@@ -297,25 +297,54 @@ func TestLookupMatchCounts(t *testing.T) {
 		name  string
 		ids   []string
 		rects map[string]Rect
+		types map[string]string
 		code  errcode.Code
 	}{
-		{"zero results", nil, nil, errcode.StaleReference},
-		{"one result, moved", []string{"a"}, map[string]Rect{"a": other}, errcode.StaleReference},
-		{"two results, one matches", []string{"a", "b"}, map[string]Rect{"a": other, "b": same}, ""},
-		{"two results, both match", []string{"a", "b"}, map[string]Rect{"a": same, "b": same}, errcode.AmbiguousSelector},
-		{"tolerance 2px edge", []string{"a"}, map[string]Rect{"a": {X: 11, Y: 100, Width: 100, Height: 40}}, ""},
-		{"tolerance 3px edge", []string{"a"}, map[string]Rect{"a": {X: 11.5, Y: 100, Width: 100, Height: 40}}, errcode.StaleReference},
+		{"zero results", nil, nil, nil, errcode.StaleReference},
+		{"one result, moved", []string{"a"}, map[string]Rect{"a": other}, nil, errcode.StaleReference},
+		{"two results, one matches", []string{"a", "b"}, map[string]Rect{"a": other, "b": same}, nil, ""},
+		{"two results, both match", []string{"a", "b"}, map[string]Rect{"a": same, "b": same}, nil, errcode.AmbiguousSelector},
+		{"two match, types tell them apart", []string{"a", "b"}, map[string]Rect{"a": same, "b": same},
+			map[string]string{"a": "XCUIElementTypeOther", "b": "XCUIElementTypeButton"}, ""},
+		{"two match, same type", []string{"a", "b"}, map[string]Rect{"a": same, "b": same},
+			map[string]string{"a": "XCUIElementTypeButton", "b": "XCUIElementTypeButton"}, errcode.AmbiguousSelector},
+		{"tolerance 2px edge", []string{"a"}, map[string]Rect{"a": {X: 11, Y: 100, Width: 100, Height: 40}}, nil, ""},
+		{"tolerance 3px edge", []string{"a"}, map[string]Rect{"a": {X: 11.5, Y: 100, Width: 100, Height: 40}}, nil, errcode.StaleReference},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			d, _, s := newTestDriver(t, driver.IOS, nil)
+			d, f, s := newTestDriver(t, driver.IOS, nil)
 			s.found["accessibility id|x"] = c.ids
 			s.rects = c.rects
+			s.types = c.types
 			_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap, Handle: h})
 			if errcode.CodeOf(err) != c.code {
 				t.Fatalf("err = %v, want %q", err, c.code)
 			}
+			if c.name == "two match, types tell them apart" && countPaths(f, "/element/b/click") != 1 {
+				t.Fatalf("click did not go to b: %v", f.requests())
+			}
 		})
+	}
+}
+
+func TestLookupSingleMatchReadsNoType(t *testing.T) {
+	d, f, s := newTestDriver(t, driver.IOS, nil)
+	s.found["accessibility id|x"] = []string{"a"}
+	s.rects["a"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
+	var typeReads int
+	s.hook = func(method, path string) {
+		if strings.HasSuffix(path, "/attribute/type") {
+			typeReads++
+		}
+	}
+	_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTap,
+		Handle: handleFor("XCUIElementTypeButton", "x", "", driver.Bounds{20, 200, 220, 280})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if typeReads != 0 || countPaths(f, "/attribute/type") != 0 {
+		t.Fatalf("type reads = %d", typeReads)
 	}
 }
 

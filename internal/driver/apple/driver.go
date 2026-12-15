@@ -390,7 +390,8 @@ func predicateEscape(s string) string {
 }
 
 // lookup finds the one element the handle describes: identifier first, else class and label, then keeps the
-// candidates whose frame matches the observed bounds.
+// candidates whose frame matches the observed bounds; several such candidates are told apart by their type
+// (a SwiftUI wrapper repeats its control's identifier and frame).
 func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error) {
 	var ids []string
 	var err error
@@ -406,23 +407,39 @@ func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error)
 	if len(ids) > maxLookupChecked {
 		return "", Rect{}, errcode.New(errcode.AmbiguousSelector, "too many elements match the handle to tell which one was observed")
 	}
-	var found []string
-	var rect Rect
+	type candidate struct {
+		id string
+		r  Rect
+	}
+	var found []candidate
 	for _, id := range ids {
 		r, err := d.c.Rect(ctx, id)
 		if err != nil {
 			return "", Rect{}, err
 		}
 		if d.matches(r, h.B) {
-			found = append(found, id)
-			rect = r
+			found = append(found, candidate{id, r})
 		}
 	}
-	switch len(found) {
-	case 1:
-		return found[0], rect, nil
-	case 0:
+	switch {
+	case len(found) == 1:
+		return found[0].id, found[0].r, nil
+	case len(found) == 0:
 		return "", Rect{}, errcode.New(errcode.StaleReference, "no element matches the handle in the current screen")
+	case h.C != "":
+		var same []candidate
+		for _, c := range found {
+			typ, _, err := d.c.Attribute(ctx, c.id, "type")
+			if err != nil {
+				return "", Rect{}, err
+			}
+			if typ == h.C {
+				same = append(same, c)
+			}
+		}
+		if len(same) == 1 {
+			return same[0].id, same[0].r, nil
+		}
 	}
 	return "", Rect{}, errcode.New(errcode.AmbiguousSelector, "more than one element matches the handle")
 }
