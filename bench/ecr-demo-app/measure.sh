@@ -145,6 +145,37 @@ peak_rss_mb=$(printf '%s' "$stats" | cut -f3)
 verdict=$(awk '/^(pass|bug|fixed|FAIL|diverged)[ \t]+[^ \t]+ \(/ { print $1; exit }' "$log")
 verdict=${verdict:-error}
 
+# A Fahis failure: the replay's lines name only the error code (they never print app text). This bench's app is the
+# public demo app, so its log also gets the failed step's message from run.json (secret values are already scrubbed
+# there), so a CI log shows why without the run folder.
+if [ "$engine" = "fahis" ] && [ "$verdict" = "FAIL" ]; then
+  run_json=$(awk '/^run: / { print $2 }' "$log" | tail -n 1)
+  case $run_json in
+    "") ;;
+    /*) ;;
+    *) run_json=$workdir/$run_json ;;
+  esac
+  if [ -n "$run_json" ] && [ -r "$run_json" ]; then
+    python3 - "$run_json" >>"$log" 2>&1 <<'PY' || true
+import json, sys
+doc = json.load(open(sys.argv[1]))
+for t in doc.get("tests", []):
+    attempts = t.get("attempts") or []
+    if not attempts:
+        continue
+    last = attempts[-1]
+    for w in last.get("warnings") or []:
+        print("      warning: %s" % w)
+    failed = [s for s in last.get("steps") or [] if s.get("status") == "failed" and not s.get("cleanup")]
+    if failed:
+        s = failed[0]
+        print("      fahis step %s (%s): %s: %s" % (s.get("id"), s.get("op"), s.get("errorCode"), s.get("message", "")))
+    elif last.get("errorCode"):
+        print("      attempt: %s" % last.get("errorCode"))
+PY
+  fi
+fi
+
 expected=$(awk -F'\t' -v t="$trace" 'NR > 1 && $1 == t { print $2; exit }' "$EXPECTED_FILE" 2>/dev/null || true)
 expected=${expected:-unknown}
 if [ "$expected" = "unknown" ]; then

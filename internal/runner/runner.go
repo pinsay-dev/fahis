@@ -101,6 +101,21 @@ var opCapability = map[string]driver.CapabilityName{
 	action.OpAddMedia:     driver.CapMediaPush,
 }
 
+// appResetBudget is added to the driver bound of a step that resets the app (clear_state, launch with clearState):
+// on an iOS simulator the reset copies, uninstalls and reinstalls the app, which takes far longer than a tap on a
+// busy machine (T37: a 3-core CI runner).
+const appResetBudget = 120 * time.Second
+
+// needsAppReset reports whether a step resets the app under test.
+func needsAppReset(s testspec.Step) bool {
+	for _, c := range capabilitiesOf(s) {
+		if c == driver.CapAppReset {
+			return true
+		}
+	}
+	return false
+}
+
 // capabilitiesOf returns the capabilities a step needs.
 func capabilitiesOf(s testspec.Step) []driver.CapabilityName {
 	var out []driver.CapabilityName
@@ -1147,8 +1162,12 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			sr.ErrorCode = codeCancelled
 		case dispatchTimeout > 0 && ctx.Err() == nil:
 			sr.ErrorCode, sr.Outcome = string(errcode.ActionTimeout), string(errcode.Unknown)
-			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (actionTimeoutMs + 5 s); the action may or may not have happened",
-				dispatchTimeout.Seconds())
+			budget := "actionTimeoutMs + 5 s"
+			if needsAppReset(s) {
+				budget = fmt.Sprintf("actionTimeoutMs + 5 s + %.0f s for the app reset", appResetBudget.Seconds())
+			}
+			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (%s); the action may or may not have happened",
+				dispatchTimeout.Seconds(), budget)
 		case ctx.Err() != nil:
 			sr.ErrorCode, sr.Message = string(errcode.ActionTimeout), "deadline exceeded"
 		default:
@@ -1303,7 +1322,11 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	if actionTimeout <= 0 {
 		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
 	}
-	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
+	bound := actionTimeout + 5*time.Second
+	if needsAppReset(s) {
+		bound += appResetBudget
+	}
+	dctx, dcancel := context.WithTimeout(ctx, bound)
 	var res driver.ActionResult
 	var err error
 	var after *snapshot.Snapshot
@@ -1330,7 +1353,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
-		dispatchTimeout = actionTimeout + 5*time.Second
+		dispatchTimeout = bound
 	}
 	dcancel()
 	sr.Outcome = res.Outcome

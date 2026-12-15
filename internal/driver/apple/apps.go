@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -95,7 +96,8 @@ func (a *Apps) Terminate(ctx context.Context, id driver.AppID) error {
 
 // Reset clears an app's data on a simulator by reinstalling the installed bundle: data container, defaults and
 // privacy answers start fresh; keychain items stay, as after a real uninstall (D3). When the uninstall or the reinstall
-// fails, the copy is kept and its path is in the error.
+// fails, the copy is kept and its path is in the error. Once the uninstall starts, the reset runs to its end (up to
+// reinstallBudget) even when ctx ends, so the app is never left uninstalled by a step's deadline.
 func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	bundleID := string(id)
 	src, err := a.Sim.AppPath(ctx, a.UDID, bundleID)
@@ -130,17 +132,24 @@ func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
 	if _, _, err := run.Run(ctx, "ditto", []string{src, copyPath}, nil); err != nil {
 		return errcode.New(errcode.DriverError, "app reset: copy of the installed app failed: "+err.Error())
 	}
-	_ = a.Sim.Terminate(ctx, a.UDID, bundleID) // not running is fine
-	if err := a.Sim.Uninstall(ctx, a.UDID, bundleID); err != nil {
+	// From the uninstall on, the step's deadline or cancellation must not stop the reset half-way: that left the app
+	// uninstalled for every later run (CI, T37). The uninstall and the reinstall get their own budget instead.
+	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), reinstallBudget)
+	defer scancel()
+	_ = a.Sim.Terminate(sctx, a.UDID, bundleID) // not running is fine
+	if err := a.Sim.Uninstall(sctx, a.UDID, bundleID); err != nil {
 		keep = true
 		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: uninstall failed; a copy of the app is kept at %s (%s): %s", copyPath, reinstallHint(copyPath), err.Error()))
 	}
-	if err := a.Sim.Install(ctx, a.UDID, copyPath); err != nil {
+	if err := a.Sim.Install(sctx, a.UDID, copyPath); err != nil {
 		keep = true
 		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: reinstall failed, the app is no longer installed; a copy of it is kept at %s (%s): %s", copyPath, reinstallHint(copyPath), err.Error()))
 	}
 	return nil
 }
+
+// reinstallBudget bounds the terminate, uninstall and reinstall of Reset, which ignore the caller's deadline.
+var reinstallBudget = 3 * time.Minute
 
 // reinstallHint is the command that installs a kept copy again. The path is single-quoted for a POSIX shell (a
 // bundle name can hold spaces); --target names the project's iOS target, needed when it has several targets.

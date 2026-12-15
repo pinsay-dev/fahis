@@ -1,7 +1,9 @@
 package apple
 
 import (
+	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -174,5 +176,55 @@ func TestLaunchClearStateResetsBeforeLaunch(t *testing.T) {
 	}
 	if got := r.got(); got[len(got)-1].Args[1] != "install" {
 		t.Errorf("clear_state calls = %+v", got)
+	}
+}
+
+// ctxRunner records, per simctl verb, whether the context it got had already ended.
+type ctxRunner struct {
+	*scriptRunner
+	onVerb func(verb string)
+	ended  map[string]bool
+}
+
+func (r *ctxRunner) Run(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+	if name == "xcrun" && len(args) > 1 && args[1] != "list" {
+		r.ended[args[1]] = ctx.Err() != nil
+		if r.onVerb != nil {
+			r.onVerb(args[1])
+		}
+	}
+	return r.scriptRunner.Run(ctx, name, args, in)
+}
+
+// T37: a step deadline that ends during the uninstall must not stop the reinstall: on CI that left the app
+// uninstalled, and every later run failed "not installed on the simulator".
+func TestAppsResetFinishesWhenTheStepContextEnds(t *testing.T) {
+	a, sr, copyPath := resetApps("")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	r := &ctxRunner{scriptRunner: sr, ended: map[string]bool{}}
+	r.onVerb = func(verb string) {
+		if verb == "uninstall" {
+			cancel() // the step's deadline passes while simctl uninstalls
+		}
+	}
+	a.Sim, a.Run = Simctl{Run: r}, r
+	if err := a.Reset(ctx, "dev.pinsay.fahis.demo"); err != nil {
+		t.Fatalf("reset with the step context ended during the uninstall: %v", err)
+	}
+	if r.ended["uninstall"] || r.ended["install"] {
+		t.Fatalf("uninstall/install ran on an ended context: %v", r.ended)
+	}
+	var installed bool
+	for _, c := range sr.got() {
+		if c.Name == "xcrun" && len(c.Args) > 1 && c.Args[1] == "install" {
+			installed = true
+		}
+	}
+	if !installed {
+		t.Fatal("the app was not installed again")
+	}
+	if _, err := os.Stat(*copyPath); !os.IsNotExist(err) {
+		t.Fatalf("the copy was not removed after a successful reset: %v", err)
 	}
 }

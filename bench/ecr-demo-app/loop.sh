@@ -193,6 +193,9 @@ for engine in $engines; do
   OUT_DIR=$OUT_DIR/warmup bash "$here/measure.sh" "$engine" "${traces[0]}" "$platform" 0 0 >/dev/null || true
   force_stop
 done
+# Keep the warm-up logs (not its rows): a warm-up that breaks the device explains every row after it.
+mkdir -p "$OUT_DIR/logs/warmup"
+cp "$OUT_DIR/warmup/logs/"*.log "$OUT_DIR/logs/warmup/" 2>/dev/null || true
 rm -rf "$OUT_DIR/warmup"
 
 # ---- compile-only time, 3 times per trace and engine ----
