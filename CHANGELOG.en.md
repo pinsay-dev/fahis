@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- iOS: a SwiftUI toolbar button on iOS 26.5 no longer matches twice (wrapper rule looks through anonymous layers).
+
 ## 0.1.8 (2026-12-13)
 
 ### Added
