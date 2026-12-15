@@ -2,9 +2,11 @@ package apple
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -92,7 +94,78 @@ func (a *Apps) Terminate(ctx context.Context, id driver.AppID) error {
 	return a.Sim.Terminate(ctx, a.UDID, string(id))
 }
 
-// Reset is unsupported: Fahis never labels terminate-and-relaunch as clearing data.
-func (a *Apps) Reset(context.Context, driver.AppID) error {
-	return errcode.New(errcode.UnsupportedCapability, "app reset is not supported on Apple simulators")
+// Reset clears an app's data on a simulator by reinstalling the installed bundle: data container, defaults and
+// privacy answers start fresh; keychain items stay, as after a real uninstall (D3). When the uninstall or the reinstall
+// fails, the copy is kept and its path is in the error. Once the uninstall starts, the reset runs to its end (up to
+// reinstallBudget) even when ctx ends, so the app is never left uninstalled by a step's deadline.
+func (a *Apps) Reset(ctx context.Context, id driver.AppID) error {
+	bundleID := string(id)
+	src, err := a.Sim.AppPath(ctx, a.UDID, bundleID)
+	if err != nil {
+		if code := errcode.CodeOf(err); code == errcode.InvalidInput || code == errcode.PolicyDenied {
+			return err
+		}
+		msg := err.Error()
+		if strings.Contains(msg, "NSPOSIXErrorDomain, code=2") || strings.Contains(msg, "No such file or directory") || strings.Contains(msg, "Unable to locate") {
+			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+		}
+		return errcode.New(errcode.DriverError, "app reset: cannot read the installed app: "+msg)
+	}
+	if src == "" {
+		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("app %s is not installed on the simulator", bundleID))
+	}
+	tmp, err := os.MkdirTemp("", "fahis-reset-*")
+	if err != nil {
+		return errcode.New(errcode.DriverError, "app reset: temp dir: "+err.Error())
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+	copyPath := filepath.Join(tmp, filepath.Base(src))
+	var run Runner = ExecRunner{}
+	if a.Run != nil {
+		run = a.Run
+	}
+	if _, _, err := run.Run(ctx, "ditto", []string{src, copyPath}, nil); err != nil {
+		return errcode.New(errcode.DriverError, "app reset: copy of the installed app failed: "+err.Error())
+	}
+	// Up to the uninstall, the step's deadline or cancellation is honoured and the app is left as it was. From the
+	// uninstall on, they must not stop the reset half-way: that left the app uninstalled for every later run (CI,
+	// T37). The uninstall and the reinstall run to their end instead, bounded by reinstallBudget.
+	if err := a.Sim.Terminate(ctx, a.UDID, bundleID); err != nil { // Simctl.Terminate: nil when the app is not running
+		// Keep the code and the inner cause of a coded error, so its message is not printed twice.
+		code, msg, cause := errcode.DriverError, err.Error(), error(nil)
+		if e, ok := errcode.As(err); ok {
+			code, msg, cause = e.Code, e.Message, e.Cause
+		}
+		return errcode.Wrap(code, "app reset: terminate failed; the app is still installed with its data: "+msg, cause)
+	}
+	if err := ctx.Err(); err != nil {
+		return errcode.Wrap(errcode.ActionTimeout, "app reset: the step ended before the uninstall; the app is still installed with its data", err)
+	}
+	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), reinstallBudget)
+	defer scancel()
+	if err := a.Sim.Uninstall(sctx, a.UDID, bundleID); err != nil {
+		keep = true
+		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: uninstall failed; a copy of the app is kept at %s (%s): %s", copyPath, reinstallHint(copyPath), err.Error()))
+	}
+	if err := a.Sim.Install(sctx, a.UDID, copyPath); err != nil {
+		keep = true
+		return errcode.New(errcode.DriverError, fmt.Sprintf("app reset: reinstall failed, the app is no longer installed; a copy of it is kept at %s (%s): %s", copyPath, reinstallHint(copyPath), err.Error()))
+	}
+	return nil
 }
+
+// reinstallBudget bounds the uninstall and reinstall of Reset, which ignore the caller's deadline.
+var reinstallBudget = 3 * time.Minute
+
+// reinstallHint is the command that installs a kept copy again. The path is single-quoted for a POSIX shell (a
+// bundle name can hold spaces); --target names the project's iOS target, needed when it has several targets.
+func reinstallHint(path string) string {
+	return "install it again with `fahis app install --target <ios-target> " + shellQuote(path) + "`"
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

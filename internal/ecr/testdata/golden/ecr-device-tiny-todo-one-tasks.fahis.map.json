@@ -1,0 +1,321 @@
+{
+  "schema": "fahis.ecr.map/1",
+  "trace": "tiny-todo-one-tasks",
+  "traceHash": "sha256:189f1b6fe00bc49dbb5dbcce208ad9b9b3421597fc696f9d0088241d9c0a6b75",
+  "target": "fahis",
+  "path": "tiny-todo-one-tasks.fahis.yaml",
+  "sourceMap": [
+    {
+      "stepId": "open",
+      "startLine": 24,
+      "endLine": 75
+    },
+    {
+      "stepId": "name-field",
+      "startLine": 76,
+      "endLine": 104
+    },
+    {
+      "stepId": "name",
+      "startLine": 105,
+      "endLine": 135
+    },
+    {
+      "stepId": "email-field",
+      "startLine": 136,
+      "endLine": 164
+    },
+    {
+      "stepId": "email",
+      "startLine": 165,
+      "endLine": 195
+    },
+    {
+      "stepId": "password-field",
+      "startLine": 196,
+      "endLine": 224
+    },
+    {
+      "stepId": "password",
+      "startLine": 225,
+      "endLine": 255
+    },
+    {
+      "stepId": "keyboard",
+      "startLine": 256,
+      "endLine": 280
+    },
+    {
+      "stepId": "continue",
+      "startLine": 281,
+      "endLine": 351
+    },
+    {
+      "stepId": "search-field",
+      "startLine": 352,
+      "endLine": 380
+    },
+    {
+      "stepId": "search",
+      "startLine": 381,
+      "endLine": 454
+    }
+  ],
+  "steps": [
+    {
+      "fahisStepId": "s01-terminate",
+      "ecrStepId": "open",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s01",
+      "ecrStepId": "open",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s01-c1-wait",
+      "ecrStepId": "open",
+      "oracleId": "sign-up-shown",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s01-c1",
+      "ecrStepId": "open",
+      "oracleId": "sign-up-shown",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s01-i1-wait",
+      "ecrStepId": "open",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s01-i1",
+      "ecrStepId": "open",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s02",
+      "ecrStepId": "name-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s02-i1-wait",
+      "ecrStepId": "name-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s02-i1",
+      "ecrStepId": "name-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s03",
+      "ecrStepId": "name",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s03-i1-wait",
+      "ecrStepId": "name",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s03-i1",
+      "ecrStepId": "name",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s04",
+      "ecrStepId": "email-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s04-i1-wait",
+      "ecrStepId": "email-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s04-i1",
+      "ecrStepId": "email-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s05",
+      "ecrStepId": "email",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s05-i1-wait",
+      "ecrStepId": "email",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s05-i1",
+      "ecrStepId": "email",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s06",
+      "ecrStepId": "password-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s06-i1-wait",
+      "ecrStepId": "password-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s06-i1",
+      "ecrStepId": "password-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s07",
+      "ecrStepId": "password",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s07-i1-wait",
+      "ecrStepId": "password",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s07-i1",
+      "ecrStepId": "password",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s08",
+      "ecrStepId": "keyboard",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s08-i1-wait",
+      "ecrStepId": "keyboard",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s08-i1",
+      "ecrStepId": "keyboard",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s09",
+      "ecrStepId": "continue",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s09-c1-wait",
+      "ecrStepId": "continue",
+      "oracleId": "four-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c1",
+      "ecrStepId": "continue",
+      "oracleId": "four-tasks",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c2-wait",
+      "ecrStepId": "continue",
+      "oracleId": "first-task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-c2",
+      "ecrStepId": "continue",
+      "oracleId": "first-task-listed",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s09-i1-wait",
+      "ecrStepId": "continue",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s09-i1",
+      "ecrStepId": "continue",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s10",
+      "ecrStepId": "search-field",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s10-i1-wait",
+      "ecrStepId": "search-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s10-i1",
+      "ecrStepId": "search-field",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s11",
+      "ecrStepId": "search",
+      "kind": "action"
+    },
+    {
+      "fahisStepId": "s11-c1-wait",
+      "ecrStepId": "search",
+      "oracleId": "apples-found",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s11-c1",
+      "ecrStepId": "search",
+      "oracleId": "apples-found",
+      "kind": "checkpoint"
+    },
+    {
+      "fahisStepId": "s11-c2-wait",
+      "ecrStepId": "search",
+      "oracleId": "counter-singular",
+      "kind": "checkpoint",
+      "observed": "failed"
+    },
+    {
+      "fahisStepId": "s11-c2",
+      "ecrStepId": "search",
+      "oracleId": "counter-singular",
+      "kind": "checkpoint",
+      "observed": "failed"
+    },
+    {
+      "fahisStepId": "s11-i1-wait",
+      "ecrStepId": "search",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    },
+    {
+      "fahisStepId": "s11-i1",
+      "ecrStepId": "search",
+      "oracleId": "no-vague-error",
+      "kind": "invariant"
+    }
+  ],
+  "diagnostics": []
+}

@@ -889,7 +889,7 @@ func TestQAGrowthReview(t *testing.T) {
 		}
 	})
 
-	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s; Arabic pages preload the two Thmanyah fonts from pinsay.dev, English none", func(t *testing.T) {
+	t.Run("growth-review AC14 — compare H1 names Espresso, Maestro and Appium, three H2s (four with the exploration section); Arabic pages preload the two Thmanyah fonts from pinsay.dev, English none", func(t *testing.T) {
 		for _, p := range ps {
 			if p.kind == "compare" {
 				h1 := elements(p.src, `<h1\b`)
@@ -906,7 +906,14 @@ func TestQAGrowthReview(t *testing.T) {
 				for _, h := range elements(p.src, `<h2\b`) {
 					h2 = append(h2, text(h))
 				}
-				want := []string{text(copies[p.lang]["cov.title"]), text(copies[p.lang]["v2.compare.reading"]), text(copies[p.lang]["v2.cta.title"])}
+				want := []string{text(copies[p.lang]["cov.title"]), text(copies[p.lang]["v2.compare.reading"])}
+				// 2026-12-15-fahis-mobile-agent-testers (PLAN D9, task T09): the "exploration vs deterministic tests"
+				// section (#explore) adds a fourth H2 between #reading and the CTA. Once its copy key exists, the page
+				// must carry it there; before that the page keeps three.
+				if ex := text(copies[p.lang]["v2.compare.explore.title"]); ex != "" {
+					want = append(want, ex)
+				}
+				want = append(want, text(copies[p.lang]["v2.cta.title"]))
 				if strings.Join(h2, "|") != strings.Join(want, "|") {
 					t.Errorf("%s: H2s %q, want %q", p.name, h2, want)
 				}

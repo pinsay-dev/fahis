@@ -197,6 +197,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		a.newInitCmd(),
 		a.newMCPCmd(),
 		a.newSaveCmd(),
+		a.newECRCmd(),
 		a.newValidateCmd(),
 		a.newRunCmd(),
 		a.newHealCmd(),
@@ -282,6 +283,31 @@ func (a *app) initRuntime(cmd *cobra.Command) error {
 	}
 
 	return nil
+}
+
+// errorCode is the code reportError reports for err.
+func errorCode(err error) errcode.Code {
+	if e, ok := errcode.As(err); ok {
+		return e.Code
+	}
+	return errcode.InvalidInput
+}
+
+// errorExitCode is the exit code reportError gives err, without printing.
+func errorExitCode(err error) int {
+	if e, ok := errcode.As(err); ok {
+		return errcode.ExitCode(e.Code)
+	}
+	return errcode.ExitInvalidInput
+}
+
+// errorMessage is the message reportError prints for err.
+func (a *app) errorMessage(err error) string {
+	code, detail := errcode.InvalidInput, err.Error()
+	if e, ok := errcode.As(err); ok {
+		code, detail = e.Code, e.Message
+	}
+	return i18n.T(a.lang, "error."+string(code), detail)
 }
 
 func (a *app) reportError(err error) int {

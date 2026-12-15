@@ -33,7 +33,7 @@ title: الانتقال من Maestro
 | `scrollUntilVisible: {element: X, direction: DOWN}` | `swipe` مع `until: {selector: X}` و`maxSwipes` | يتوقف حين يظهر العنصر كاملاً، أو عند نهاية القائمة، أو بعد `maxSwipes`. انظر أدناه. |
 | `swipe: {start: "90%,50%", end: "10%,50%"}` | `swipe` مع `direction` وعنصر `target` | لا إحداثيات ولا نسب: السحب على حاوية التمرير لعنصر. انظر المثال أدناه. |
 | `swipe: {direction: UP}` | `swipe: {direction: up}` | بدون هدف يكون السحب على نافذة العرض. و`distance` من 0.1 إلى 0.9، و`durationMs` من 50 إلى 5000. |
-| `tapOn: "text"` / `{id: x}` | `tap` مع `target.selector` | يجب أن يكون الهدف عنصراً واحداً؛ وينتظر فاحِص استقراره ثم ينقر مرة واحدة. |
+| `tapOn: "text"` / `{id: x}` | `tap` مع `target.selector` | يجب أن يكون الهدف عنصراً واحداً؛ وينتظر فاحِص استقراره ثم ينقر مرة واحدة. يطابق `selector.label` النص أو تسمية الإتاحة، كما يفعل `text` في Maestro. |
 | `tapOn: {point: "50%,50%"}` | لا مقابل | لا نقر بالإحداثيات. اختر عنصراً. |
 | `tapOn: {text: "Cancel\|إلغاء", optional: true}` | `tap` مع `selector.text.regex: "Cancel\|إلغاء"` و`skipIfAbsent: true` | يتحمل **الغياب وحده** (بعد `absentTimeoutMs`، الافتراضي 3000). والهدف الملتبس أو المعطّل يفشل أيضاً. أما `optional` في فاحِص فله معنى آخر (قدرة غير مدعومة). |
 | `repeat: {times: 5, commands: […]}` | `repeat: {times: 5, steps: […]}` | `times` مطلوب (من 1 إلى 100). |
@@ -45,12 +45,13 @@ title: الانتقال من Maestro
 | `runFlow: {when: {platform: Android}, …}` | `run_flow: {when: {platform: [android]}, …}` | |
 | `runFlow: {when: {true: "${js}"}, …}` | لا مقابل | لا تعابير. استخدم `visible` أو `absent` أو `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
-| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | أذونات مسمّاة فقط (`location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`)؛ ولا يوجد `all`. و`clearState` لـ Android فقط. و`permissions: {camera: unset}` تعمل كما في Maestro (العودة إلى «لم يُسأل»). |
+| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | أذونات مسمّاة فقط (`location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`)؛ ولا يوجد `all`. و`permissions: {camera: unset}` تعمل كما في Maestro (العودة إلى «لم يُسأل»). |
 | `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | نصوص وأعداد صحيحة وقيم منطقية؛ والسر هو `{secret: name}`. في Android: إضافات Intent على نشاط الإطلاق؛ وفي محاكيات iOS: وسائط تشغيل. يُوقَف التطبيق أولاً كما في Maestro. ولا يستطيع فاحِص تسمية نشاط آخر. وليست متاحة في `setup`: استخدم `setup.launch: false` وخطوة `launch` أولى. |
-| `clearState` | `clear_state: {}` (أو `appId`) | Android فقط. و`setup.reset: clear_data` يفعل الأمر نفسه قبل الاختبار. |
+| `clearState` | `clear_state: {}` (أو `appId`) | Android ومحاكيات iOS. و`setup.reset: clear_data` يفعل الأمر نفسه قبل الاختبار. |
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | يفتح في `appId` (الافتراضي `$app`). والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. |
 | `pressKey: Home` / `Enter` / `Back` | `press_key: {key: home}` / `enter` / `back` | وأيضاً `backspace` و`tab` و`search`. مفاتيح الصوت والطاقة والريموت غير متاحة. وعلى محاكيات iOS `back` و`search` غير مدعومين. |
+| `hideKeyboard` | `hide_keyboard: {}` | لا يضغط رجوع أبدًا دون لوحة مفاتيح ظاهرة. |
 | `back` | `press_key: {key: back}` | Android فقط. |
 | `eraseText: 5` | `erase_text: {target: …, chars: 5}` | يحتاج فاحِص حقلاً هدفاً. وبدون `chars` يُمسح الحقل. |
 | `inputText: "..."` | `fill: {target: …, text: "..."}` | يمر النص العربي عبر لوحة مفاتيح فاحِص (`inputMode: auto`)، انظر [إدخال Unicode](unicode-input.md). |

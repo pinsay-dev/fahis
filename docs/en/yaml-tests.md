@@ -136,7 +136,7 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `tags` | no | Unique non-empty strings; `fahis run --tag` selects by them. |
 | `platforms` | yes | Non-empty list of unique platforms: `android`, `android-tv`, `ios`, `tvos`, `tizen`, `webos`. |
 | `app` | yes | Exactly one app ID for each declared platform, and no other. |
-| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
+| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`, `hide_keyboard`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
 | `variables` | no | Name to string value. |
 | `secrets` | no | Secret name to environment variable name. |
 | `defaults` | no | `actionTimeoutMs`, `waitTimeoutMs` (each 0 to 120000, default 10000), `pollMs` (50 to 5000, default 200), `match` (default: the project's `textMatch`, which defaults to `ar`), `foregroundGuardMs` (0 or 1000 to 60000, default 3000; see [Negative Tests](negative-tests.md#the-foreground-guard)). |
@@ -171,6 +171,7 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `terminate` | `appId` (an `allowedApps` entry, or `$app`); the Maestro `stopApp` |
 | `open_link` | `url`, `appId` (default `$app`) |
 | `press_key` | `key` (`enter`, `back`, `home`, `backspace`, `tab`, `search`), `repeat` (1 to 20, default 1) |
+| `hide_keyboard` | none |
 | `erase_text` | `target`, `chars` (1 to 1000, optional) |
 | `clear_state` | `appId` (default `$app`) |
 | `add_media` | `files` (1 to 10 paths) |
@@ -181,7 +182,7 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 
 Any `tap`, `long_press`, `fill`, `erase_text`, `copy_text` or `wait` step, and a `swipe` that has a `target`, also accepts `skipIfAbsent` and `absentTimeoutMs`. A `swipe` also accepts `until` and `maxSwipes` ([Waits and Assertions](waits-assertions.md#swipe-until-visible)). Each step has exactly one action key; the block keys and `copy_text` are exclusive with the action keys.
 
-A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text` or `name`:
+A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text`, `name` or `label`:
 
 ```yaml
 selector:
@@ -194,6 +195,8 @@ selector:
   within:
     accessibilityId: login-form
 ```
+
+`label` matches an element whose text **or** name (its accessibility label, or an input's hint) matches, like Maestro's `text`. When every element it matches is one control and its own label (each inside the one before), the deepest one is used; matches side by side stay ambiguous.
 
 Valid `role` values are `button`, `input`, `text`, `heading`, `link`, `checkbox`, `radio`, `switch`, `image`, `list`, `list_item`, `scroll_container` and `container`.
 
@@ -209,9 +212,10 @@ Valid `role` values are `button`, `input`, `text`, `heading`, `link`, `checkbox`
 |---|---|---|---|
 | `open_link` | Opens a URL in the app `appId` (an allowed app). The URL is at most 2048 bytes, has a scheme and no whitespace; the schemes `file`, `content`, `javascript`, `intent` and `data` are refused. | `am start -W -a android.intent.action.VIEW -d URL APP`; an `Error:` line is `DRIVER_ERROR` | `xcrun simctl openurl` |
 | `press_key` | Presses a system key, `repeat` times. | `enter`, `back`, `home`, `backspace`, `tab`, `search` | `home`, `enter`, `backspace`, `tab`; `back` and `search` are `UNSUPPORTED_CAPABILITY` |
+| `hide_keyboard` | Hides the on-screen keyboard if one is shown; does nothing when none is, so it never leaves the screen. On Android it fails when the keyboard stays after Back. On iOS a keyboard with no Done or Hide key stays (Return is never pressed): the step passes with the warning `keyboard still shown` in `run.json` and the report, and a later `tap` or `long_press` on a point under the keyboard fails with `PRECONDITION_FAILED`. An element under that keyboard is often missing from the accessibility tree: a later `tap`, `long_press`, `fill` or `erase_text` whose target is not found then fails with `ELEMENT_NOT_FOUND`, and its message adds that an on-screen keyboard is shown and the target may be under it. | One Back, only while a keyboard is shown | WDA keyboard dismiss with Done or Hide keyboard (never Return) |
 | `erase_text` | Without `chars`, clears the field; with `chars`, taps it, moves to the end and deletes that many characters. Needs the `fill` capability. | element clear / delete key | element clear / backspace |
-| `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | `UNSUPPORTED_CAPABILITY` |
-| `launch` with `clearState: true` | Clears the data first, then launches. | Supported | `UNSUPPORTED_CAPABILITY` |
+| `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | Supported: reinstalls the app (data, defaults and permissions reset; keychain items stay) |
+| `launch` with `clearState: true` | Clears the data first, then launches. | Supported | Supported (as `clear_state`) |
 | `launch` with `permissions` | Grants (`allow`), revokes (`deny`) or resets to "not asked" (`unset`) before launching: `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`. A permission the app never declared is ignored and recorded as a warning. | `pm grant` / `pm revoke`; `unset`: `pm revoke` and `pm clear-permission-flags … user-set user-fixed` | `simctl privacy grant\|revoke\|reset`; `notifications` is `UNSUPPORTED_CAPABILITY` |
 | `launch` with `arguments` | Passes 1 to 32 values to the app: strings, integers, booleans or secrets. The app is always started fresh. | Intent extras on the launcher activity: `am start -W -S` with `--es` / `--ei` (or `--el` beyond 32 bits) / `--ez` | `simctl launch --terminate-running-process`, arguments `-key value` |
 | `add_media` | Copies 1 to 10 files (`jpg`, `jpeg`, `png`, `gif`, `webp`, `mp4`, `mov`; each at most 50 MiB) into the device's gallery. Paths are relative to the test file's folder and cannot leave it; each file must exist when the file is validated. | `adb push` to `/sdcard/Pictures/Fahis/` and a media scan | `xcrun simctl addmedia` |
@@ -568,7 +572,7 @@ steps:
 `status: validated` is a promise: static validation must find nothing, or the file is rejected. The static rules are:
 
 1. Every declared platform needs at least one required assertion: an `assert` step that is not `optional` and applies to that platform. Waits never count as assertions.
-2. `setup.reset: clear_data` is not supported on `ios` or `tvos`.
+2. `setup.reset: clear_data` is not supported on `tvos`.
 
 `status: draft` parses even when these rules find something, so an exporter can hand you a file to finish:
 

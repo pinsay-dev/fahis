@@ -131,7 +131,7 @@ func TestAppsInstallPlutilFailure(t *testing.T) {
 	}
 }
 
-func TestAppsLaunchTerminateReset(t *testing.T) {
+func TestAppsLaunchTerminate(t *testing.T) {
 	a, r := newApps("x.y")
 	if err := a.Launch(t.Context(), "dev.pinsay.fahis.demo"); err != nil {
 		t.Fatal(err)
@@ -142,9 +142,6 @@ func TestAppsLaunchTerminateReset(t *testing.T) {
 	c := r.got()
 	if len(c) != 2 || c[0].Args[1] != "launch" || c[1].Args[1] != "terminate" || c[0].Args[3] != "dev.pinsay.fahis.demo" {
 		t.Fatalf("calls = %+v", c)
-	}
-	if err := a.Reset(t.Context(), "x.y"); errcode.CodeOf(err) != errcode.UnsupportedCapability {
-		t.Fatalf("Reset err = %v", err)
 	}
 }
 

@@ -7,13 +7,14 @@ type ActionKind string
 
 // Action kinds. Waits and assertions never reach a driver.
 const (
-	KindTap       ActionKind = "tap"
-	KindLongPress ActionKind = "long_press"
-	KindFill      ActionKind = "fill"
-	KindSwipe     ActionKind = "swipe"
-	KindPressKey  ActionKind = "press_key"
-	KindLaunch    ActionKind = "launch"
-	KindTerminate ActionKind = "terminate"
+	KindTap          ActionKind = "tap"
+	KindLongPress    ActionKind = "long_press"
+	KindFill         ActionKind = "fill"
+	KindSwipe        ActionKind = "swipe"
+	KindPressKey     ActionKind = "press_key"
+	KindHideKeyboard ActionKind = "hide_keyboard"
+	KindLaunch       ActionKind = "launch"
+	KindTerminate    ActionKind = "terminate"
 
 	KindOpenLink   ActionKind = "open_link"
 	KindEraseText  ActionKind = "erase_text"
@@ -125,6 +126,10 @@ type ActionResult struct {
 	Duration        time.Duration
 	Warnings        []string // non-fatal notes of the action (for example a permission the app does not declare)
 }
+
+// WarnKeyboardStillShown starts the warning of a hide_keyboard that passed but left the on-screen keyboard shown
+// (an iOS keyboard with no Done or Hide key). The runner reads it to hint at a target hidden under the keyboard.
+const WarnKeyboardStillShown = "keyboard still shown"
 
 // Image is a PNG screenshot in screenshot pixels.
 type Image struct {

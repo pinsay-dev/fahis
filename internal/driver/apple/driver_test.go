@@ -32,11 +32,14 @@ type script struct {
 	value     string          // answer of attribute/value
 	nullValue map[string]bool // element ids whose value attribute is null
 
-	focus       string            // element holding the focus; set by a click
-	redirect    map[string]string // element id -> element that takes the focus when it is clicked
-	types       map[string]string // element id -> type attribute
-	placeholder map[string]string // element id -> placeholderValue attribute
-	vals        map[string]string // when non-nil: stateful values; Clear empties, SetValue appends
+	focus       string                          // element holding the focus; set by a click
+	redirect    map[string]string               // element id -> element that takes the focus when it is clicked
+	types       map[string]string               // element id -> type attribute
+	placeholder map[string]string               // element id -> placeholderValue attribute
+	vals        map[string]string               // when non-nil: stateful values; Clear empties, SetValue appends
+	mangle      func(n int, text string) string // when set: what the n-th SetValue (from 1) really types
+	keepOnClear string                          // when set: what Clear leaves in a stateful field
+	typed       int                             // SetValue calls seen
 	hook        func(method, path string)
 }
 
@@ -71,12 +74,17 @@ func (s *script) handler(w http.ResponseWriter, r *http.Request) bool {
 		}
 		return ok(nil)
 	case r.Method == "POST" && s.vals != nil && strings.HasSuffix(p, "/value"):
-		var body map[string]string
+		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		s.vals[elemID(p)] += body["text"]
+		text, _ := body["text"].(string)
+		s.typed++
+		if s.mangle != nil {
+			text = s.mangle(s.typed, text)
+		}
+		s.vals[elemID(p)] += text
 		return ok(nil)
 	case r.Method == "POST" && s.vals != nil && strings.HasSuffix(p, "/clear"):
-		s.vals[elemID(p)] = ""
+		s.vals[elemID(p)] = s.keepOnClear
 		return ok(nil)
 	case r.Method == "POST" && strings.HasSuffix(p, "/click"):
 		id := elemID(p)
@@ -488,14 +496,13 @@ func TestFillVerified(t *testing.T) {
 }
 
 func TestFillWithoutReplaceDoesNotClear(t *testing.T) {
-	d, f, s := newTestDriver(t, driver.IOS, nil)
-	s.found["accessibility id|f"] = []string{"e3"}
-	s.rects["e3"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
-	s.value = "abc"
-	a := fillAction(handleFor("XCUIElementTypeTextField", "f", "", driver.Bounds{20, 200, 220, 280}), "abc")
+	d, f, s, h := fillRig(t)
+	s.vals["e3"] = "ab"
+	a := fillAction(h, "c")
 	a.Replace = false
-	if _, err := d.Execute(t.Context(), a); err != nil {
-		t.Fatal(err)
+	res, err := d.Execute(t.Context(), a)
+	if err != nil || res.Verification != driver.VerificationVerified || s.vals["e3"] != "abc" {
+		t.Fatalf("res = %+v, %v, field %q", res, err, s.vals["e3"])
 	}
 	if countPaths(f, "/clear") != 0 {
 		t.Fatal("cleared without Replace")
@@ -513,17 +520,123 @@ func TestFillNFCEquivalentIsVerified(t *testing.T) {
 	}
 }
 
-func TestFillMismatchFailsWithoutError(t *testing.T) {
-	d, _, s := newTestDriver(t, driver.IOS, nil)
-	s.found["accessibility id|f"] = []string{"e3"}
-	s.rects["e3"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
-	s.value = "wrong"
-	res, err := d.Execute(t.Context(), fillAction(handleFor("XCUIElementTypeTextField", "f", "", driver.Bounds{20, 200, 220, 280}), "right"))
-	if err != nil {
-		t.Fatalf("mismatch must not be an error: %v", err)
+// dropRepeat types text with its first doubled letter typed once ("Anna" -> "Ana"), as WDA did on a React Native
+// field of a just-installed app at its default typing speed (T21 probe).
+func dropRepeat(text string) string {
+	for i := 1; i < len(text); i++ {
+		if text[i] == text[i-1] {
+			return text[:i] + text[i+1:]
+		}
 	}
-	if res.Outcome != driver.OutcomeFailed || res.Verification != driver.VerificationMismatch || res.InputMode != "set_text" {
-		t.Fatalf("res = %+v", res)
+	return text
+}
+
+// valueBodies returns the bodies of the SetValue requests, in order.
+func valueBodies(f *fakeWDA) []string {
+	var out []string
+	for _, r := range f.requests() {
+		if r.Method == "POST" && strings.HasSuffix(r.Path, "/value") && strings.Contains(r.Path, "/element/") {
+			out = append(out, r.Body)
+		}
+	}
+	return out
+}
+
+func TestFillRetypesSlowerAfterADroppedCharacter(t *testing.T) {
+	d, f, s, h := fillRig(t)
+	s.vals["e3"] = "Name" // empty React Native field: its value is the placeholder
+	s.placeholder = map[string]string{"e3": "Name"}
+	s.mangle = func(n int, text string) string {
+		if n == 1 {
+			return dropRepeat(text)
+		}
+		return text
+	}
+	a := fillAction(h, "Anna")
+	a.Replace = false
+	res, err := d.Execute(t.Context(), a)
+	if err != nil || res.Outcome != driver.OutcomeConfirmed || res.Verification != driver.VerificationVerified {
+		t.Fatalf("res = %+v, %v", res, err)
+	}
+	if s.vals["e3"] != "Anna" {
+		t.Fatalf("field = %q", s.vals["e3"])
+	}
+	bodies := valueBodies(f)
+	if len(bodies) != 2 || bodies[0] != `{"text":"Anna"}` || bodies[1] != `{"frequency":15,"text":"Anna"}` {
+		t.Fatalf("SetValue bodies = %q", bodies)
+	}
+	if countPaths(f, "/clear") != 1 {
+		t.Fatal("the retype must clear the field once")
+	}
+}
+
+func TestFillRetypeKeepsTheInitialContentOfAnAppend(t *testing.T) {
+	d, f, s, h := fillRig(t)
+	s.vals["e3"] = "ab"
+	s.mangle = func(n int, text string) string {
+		if n == 1 {
+			return "c" // "cc" lost a character
+		}
+		return text
+	}
+	a := fillAction(h, "cc")
+	a.Replace = false
+	res, err := d.Execute(t.Context(), a)
+	if err != nil || res.Verification != driver.VerificationVerified || s.vals["e3"] != "abcc" {
+		t.Fatalf("res = %+v, %v, field %q", res, err, s.vals["e3"])
+	}
+	if b := valueBodies(f); len(b) != 2 || b[1] != `{"frequency":15,"text":"abcc"}` {
+		t.Fatalf("SetValue bodies = %q", b)
+	}
+}
+
+func TestFillMismatchAfterTheRetypeFails(t *testing.T) {
+	d, f, s, h := fillRig(t)
+	s.mangle = func(_ int, text string) string { return dropRepeat(text) }
+	_, err := d.Execute(t.Context(), fillAction(h, "Anna"))
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.InputVerificationUnavailable || e.Outcome != errcode.Failed {
+		t.Fatalf("err = %#v", err)
+	}
+	if !strings.Contains(e.Message, "also after one slower retype") || strings.Contains(e.Error(), "Anna") {
+		t.Fatalf("message = %q", e.Error())
+	}
+	if n := len(valueBodies(f)); n != 2 {
+		t.Fatalf("SetValue calls = %d, want 2 (one retype only)", n)
+	}
+}
+
+func TestFillNoRetypeIntoAFieldTheClearDidNotEmpty(t *testing.T) {
+	d, f, s, h := fillRig(t)
+	s.mangle = func(_ int, text string) string { return dropRepeat(text) }
+	s.keepOnClear = "x"
+	_, err := d.Execute(t.Context(), fillAction(h, "Anna"))
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.InputVerificationUnavailable || e.Outcome != errcode.Failed ||
+		!strings.Contains(e.Message, "could not be cleared") {
+		t.Fatalf("err = %#v", err)
+	}
+	if n := len(valueBodies(f)); n != 1 {
+		t.Fatalf("SetValue calls = %d, want 1 (no retype)", n)
+	}
+}
+
+func TestFillUnreadableAfterTheRetypeIsUnavailable(t *testing.T) {
+	d, f, s, h := fillRig(t)
+	s.mangle = func(_ int, text string) string { return dropRepeat(text) }
+	inner := f.override // the retype (second SetValue) leaves a field whose value reads null
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/value") && s.typed == 1 {
+			s.typed++
+			delete(s.vals, "e3")
+			writeJSON(w, 200, map[string]any{"value": nil})
+			return true
+		}
+		return inner(w, r)
+	}
+	res, err := d.Execute(t.Context(), fillAction(h, "Anna"))
+	if err != nil || res.Verification != driver.VerificationUnavailable {
+		t.Fatalf("res = %+v, %v", res, err)
 	}
 }
 
@@ -1194,5 +1307,36 @@ func TestNewSetsSnapshotDepth(t *testing.T) {
 	wantCode(t, err, errcode.DriverError)
 	if !strings.Contains(err.Error(), "snapshot depth") {
 		t.Fatalf("message = %v", err)
+	}
+}
+
+func placeholderHandle(placeholder string) string {
+	return encodeHandle(&driver.RawNode{Class: "XCUIElementTypeTextField", Hint: placeholder, Bounds: driver.Bounds{20, 200, 220, 280}})
+}
+
+func TestFillFindsFieldByPlaceholder(t *testing.T) {
+	d, f, s := newTestDriver(t, driver.IOS, nil)
+	s.found["predicate string|type == 'XCUIElementTypeTextField' AND placeholderValue == 'Na\\'me'"] = []string{"e9"}
+	s.rects["e9"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
+	s.value = "Ann"
+	if _, err := d.Execute(t.Context(), fillAction(placeholderHandle("Na'me"), "Ann")); err != nil {
+		t.Fatal(err)
+	}
+	if countPaths(f, "/element/e9/click") != 1 || countPaths(f, "/element/e9/value") != 1 {
+		t.Fatalf("requests = %+v", f.requests())
+	}
+}
+
+func TestFillFindsFieldByTypeAloneAndBounds(t *testing.T) {
+	d, f, s := newTestDriver(t, driver.IOS, nil)
+	s.found["predicate string|type == 'XCUIElementTypeTextField'"] = []string{"a", "b"}
+	s.rects["a"] = Rect{X: 100, Y: 300, Width: 100, Height: 40}
+	s.rects["b"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
+	s.value = "x"
+	if _, err := d.Execute(t.Context(), fillAction(placeholderHandle(""), "x")); err != nil {
+		t.Fatal(err)
+	}
+	if countPaths(f, "/element/b/click") != 1 || countPaths(f, "/element/a/click") != 0 {
+		t.Fatalf("requests = %+v", f.requests())
 	}
 }

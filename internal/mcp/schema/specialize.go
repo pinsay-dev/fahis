@@ -108,6 +108,7 @@ func actionBranches(p map[string]any) []any {
 		op("assert", []string{"predicate"}, pick(p, "predicate")),
 		op("open_link", []string{"url", "appId"}, pick(p, "url", "appId")),
 		op("press_key", []string{"key"}, pressKeyProps),
+		op("hide_keyboard", nil, map[string]any{}),
 		op("erase_text", []string{"target"}, pick(p, "target", "chars")),
 		op("clear_state", []string{"appId"}, pick(p, "appId")),
 		op("add_media", []string{"files"}, pick(p, "files")),

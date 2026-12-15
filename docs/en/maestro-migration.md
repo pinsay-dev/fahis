@@ -33,7 +33,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `scrollUntilVisible: {element: X, direction: DOWN}` | `swipe` with `until: {selector: X}`, `maxSwipes` | Stops when the element is fully visible, at the end of the list, or after `maxSwipes`. See below. |
 | `swipe: {start: "90%,50%", end: "10%,50%"}` | `swipe` with `direction` and a `target` element | No coordinates or percentages: the swipe is on an element's scroll container. See the example below. |
 | `swipe: {direction: UP}` | `swipe: {direction: up}` | Without a target, the viewport. `distance` 0.1 to 0.9, `durationMs` 50 to 5000. |
-| `tapOn: "text"` / `{id: x}` | `tap` with `target.selector` | The target must be one element; Fahis waits for it to be stable, then taps once. |
+| `tapOn: "text"` / `{id: x}` | `tap` with `target.selector` | The target must be one element; Fahis waits for it to be stable, then taps once. `selector.label` matches text or accessibility label, as Maestro's `text` does. |
 | `tapOn: {point: "50%,50%"}` | no equivalent | No coordinate taps. Select an element. |
 | `tapOn: {text: "Cancel\|إلغاء", optional: true}` | `tap` with `selector.text.regex: "Cancel\|إلغاء"` and `skipIfAbsent: true` | Tolerates **absence only** (after `absentTimeoutMs`, default 3000). An ambiguous or disabled target still fails. Fahis's own `optional` means something else (unsupported capability). |
 | `repeat: {times: 5, commands: […]}` | `repeat: {times: 5, steps: […]}` | `times` is required (1 to 100). |
@@ -45,12 +45,13 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `runFlow: {when: {platform: Android}, …}` | `run_flow: {when: {platform: [android]}, …}` | |
 | `runFlow: {when: {true: "${js}"}, …}` | no equivalent | No expressions. Use `visible`, `absent` or `platform`. |
 | `runFlow: {commands: […]}` | `run_flow: {steps: […]}` | |
-| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `clearState` is Android only. `permissions: {camera: unset}` works the same as in Maestro (back to "not asked"). |
+| `launchApp: {clearState: true, permissions: {location: allow}}` | `launch: {appId: "$app", clearState: true, permissions: {location: allow}}` | Named permissions only (`location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar`); there is no `all`. `permissions: {camera: unset}` works the same as in Maestro (back to "not asked"). |
 | `launchApp: {arguments: {key: value}}` | `launch: {appId: "$app", arguments: {key: value}}` | Strings, integers and booleans; a secret is `{secret: name}`. Android: intent extras on the launcher activity; iOS simulators: launch arguments. The app is stopped first, as in Maestro. Fahis cannot name another activity. Not in `setup`: use `setup.launch: false` and a first `launch` step. |
-| `clearState` | `clear_state: {}` (or `appId`) | Android only. `setup.reset: clear_data` does the same before a test. |
+| `clearState` | `clear_state: {}` (or `appId`) | Android and iOS simulators. `setup.reset: clear_data` does the same before a test. |
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | Opens in `appId` (default `$app`). `file`, `content`, `javascript`, `intent` and `data` schemes are refused. |
 | `pressKey: Home` / `Enter` / `Back` | `press_key: {key: home}` / `enter` / `back` | Also `backspace`, `tab`, `search`. Volume, power and remote keys are not available. On iOS simulators `back` and `search` are unsupported. |
+| `hideKeyboard` | `hide_keyboard: {}` | Never presses Back without a keyboard on screen. |
 | `back` | `press_key: {key: back}` | Android only. |
 | `eraseText: 5` | `erase_text: {target: …, chars: 5}` | Fahis needs a target field. Without `chars` the field is cleared. |
 | `inputText: "..."` | `fill: {target: …, text: "..."}` | Arabic text goes through the Fahis keyboard (`inputMode: auto`), see [Unicode Input](unicode-input.md). |

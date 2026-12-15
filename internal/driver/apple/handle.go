@@ -20,15 +20,20 @@ const (
 // handleData is what a stateless handle carries: enough to find the element again in a later WDA call and to
 // check that the element found is the one that was observed.
 type handleData struct {
-	C string        `json:"c"` // class
-	I string        `json:"i"` // accessibility identifier
-	L string        `json:"l"` // label
-	B driver.Bounds `json:"b"` // observed bounds in screenshot pixels
+	C string        `json:"c"`           // class
+	I string        `json:"i"`           // accessibility identifier
+	L string        `json:"l"`           // label
+	P string        `json:"p,omitempty"` // placeholder, only when there is no identifier and no label
+	B driver.Bounds `json:"b"`           // observed bounds in screenshot pixels
 }
 
 // encodeHandle returns the handle of n, or "" when it would exceed 2 KiB (the node is then coordinates only).
 func encodeHandle(n *driver.RawNode) string {
-	b, err := json.Marshal(handleData{C: n.Class, I: n.ResourceID, L: n.AccessibilityLabel, B: n.Bounds})
+	hd := handleData{C: n.Class, I: n.ResourceID, L: n.AccessibilityLabel, B: n.Bounds}
+	if n.ResourceID == "" && n.AccessibilityLabel == "" {
+		hd.P = n.Hint
+	}
+	b, err := json.Marshal(hd)
 	if err != nil {
 		return ""
 	}
@@ -44,6 +49,7 @@ type rawHandle struct {
 	C *string `json:"c"`
 	I *string `json:"i"`
 	L *string `json:"l"`
+	P *string `json:"p"`
 	B *[]*int `json:"b"`
 }
 
@@ -86,5 +92,9 @@ func decodeHandle(h string) (handleData, error) {
 	if b[0] > b[2] || b[1] > b[3] {
 		return bad()
 	}
-	return handleData{C: *r.C, I: *r.I, L: *r.L, B: driver.Bounds{b[0], b[1], b[2], b[3]}}, nil
+	var p string
+	if r.P != nil {
+		p = *r.P
+	}
+	return handleData{C: *r.C, I: *r.I, L: *r.L, P: p, B: driver.Bounds{b[0], b[1], b[2], b[3]}}, nil
 }

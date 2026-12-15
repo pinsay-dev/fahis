@@ -136,7 +136,7 @@ finally:
 | `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها. |
 | `platforms` | نعم | قائمة غير فارغة من منصات فريدة: `android` و`android-tv` و`ios` و`tvos` و`tizen` و`webos`. |
 | `app` | نعم | معرّف تطبيق واحد بالضبط لكل منصة مُعلنة، ولا غيرها. |
-| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
+| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key` و`hide_keyboard`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
 | `variables` | لا | اسم إلى قيمة نصية. |
 | `secrets` | لا | اسم السر إلى اسم متغير البيئة. |
 | `defaults` | لا | `actionTimeoutMs` و`waitTimeoutMs` (كل منهما من 0 إلى 120000، الافتراضي 10000)، و`pollMs` (من 50 إلى 5000، الافتراضي 200)، و`match` (الافتراضي: `textMatch` في المشروع، وافتراضيه `ar`)، و`foregroundGuardMs` (0 أو من 1000 إلى 60000، الافتراضي 3000؛ انظر [الاختبارات السلبية](negative-tests.md#حارس-الواجهة-الأمامية)). |
@@ -171,6 +171,7 @@ finally:
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
 | `press_key` | `key` (`enter` و`back` و`home` و`backspace` و`tab` و`search`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
+| `hide_keyboard` | لا شيء |
 | `erase_text` | `target` و`chars` (من 1 إلى 1000، اختياري) |
 | `clear_state` | `appId` (الافتراضي `$app`) |
 | `add_media` | `files` (من 1 إلى 10 مسارات) |
@@ -181,7 +182,7 @@ finally:
 
 كل خطوة `tap` أو `long_press` أو `fill` أو `erase_text` أو `copy_text` أو `wait`، وكل `swipe` له `target`، تقبل أيضاً `skipIfAbsent` و`absentTimeoutMs`. ويقبل `swipe` كذلك `until` و`maxSwipes` ([الانتظار والتحقق](waits-assertions.md#السحب-حتى-الظهور)). لكل خطوة مفتاح إجراء واحد بالضبط؛ ومفتاحا الكتلتين و`copy_text` يمنعان وجود مفتاح إجراء معهما.
 
-الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `resourceIdRegex` أو `accessibilityId` أو `accessibilityIdRegex` أو `role` أو `text` أو `name`:
+الهدف `target` في الملف هو `selector:` فقط (فالمرجع `ref` يخص جلسة واحدة ويُرفض). يحتاج المحدّد إلى واحد على الأقل من `resourceId` أو `resourceIdRegex` أو `accessibilityId` أو `accessibilityIdRegex` أو `role` أو `text` أو `name` أو `label`:
 
 ```yaml
 selector:
@@ -194,6 +195,8 @@ selector:
   within:
     accessibilityId: login-form
 ```
+
+يطابق `label` عنصرًا يطابق نصُّه **أو** اسمُه (التسمية التي تقرؤها أدوات الإتاحة، أو التلميح في حقل الإدخال) القيمةَ، كما يفعل `text` في Maestro. وإذا كانت كل العناصر المطابقة عنصرَ تحكم واحدًا مع تسميته (كلٌّ منها داخل الذي قبله) استُخدم أعمقها؛ أما العناصر المتجاورة فتبقى مطابقة ملتبسة.
 
 قيم `role` الصالحة هي `button` و`input` و`text` و`heading` و`link` و`checkbox` و`radio` و`switch` و`image` و`list` و`list_item` و`scroll_container` و`container`.
 
@@ -209,9 +212,10 @@ selector:
 |---|---|---|---|
 | `open_link` | يفتح رابطاً في التطبيق `appId` (تطبيق مسموح). يبلغ الرابط 2048 بايتاً كحد أقصى، وله مخطط (scheme) وبلا مسافات؛ والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. | `am start -W -a android.intent.action.VIEW -d URL APP`؛ سطر `Error:` هو `DRIVER_ERROR` | `xcrun simctl openurl` |
 | `press_key` | يضغط مفتاح نظام `repeat` مرة. | `enter` و`back` و`home` و`backspace` و`tab` و`search` | `home` و`enter` و`backspace` و`tab`؛ و`back` و`search` هما `UNSUPPORTED_CAPABILITY` |
+| `hide_keyboard` | يُخفي لوحة المفاتيح الظاهرة على الشاشة إن وُجدت، ولا يفعل شيئًا إن لم تكن ظاهرة، فلا يغادر الشاشة أبدًا. وفي Android يفشل إذا بقيت اللوحة ظاهرة بعد الرجوع. وفي iOS تبقى اللوحة التي ليس فيها مفتاح Done أو Hide ظاهرة (ولا يُضغط Return أبدًا): تنجح الخطوة مع التحذير `keyboard still shown` في `run.json` والتقرير، ويفشل بعدها `tap` أو `long_press` على نقطة تحت اللوحة بالخطأ `PRECONDITION_FAILED`. وكثيرًا ما يغيب العنصر الذي تحت تلك اللوحة عن شجرة إمكانية الوصول: فإذا لم تجد خطوة `tap` أو `long_press` أو `fill` أو `erase_text` لاحقة هدفها فشلت بالخطأ `ELEMENT_NOT_FOUND`، وتضيف رسالتها أن لوحة مفاتيح ظاهرة على الشاشة وأن الهدف قد يكون تحتها. | ضغطة رجوع واحدة، فقط واللوحة ظاهرة | إخفاء لوحة WDA بمفتاح Done أو Hide keyboard (لا Return أبدًا) |
 | `erase_text` | بدون `chars` يمسح الحقل؛ ومع `chars` ينقر عليه وينتقل إلى النهاية ويحذف هذا العدد من المحارف. يحتاج قدرة `fill`. | مسح العنصر / مفتاح الحذف | مسح العنصر / backspace |
-| `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | `UNSUPPORTED_CAPABILITY` |
-| `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | `UNSUPPORTED_CAPABILITY` |
+| `clear_state` | يمسح بيانات التطبيق (`pm clear`). يحتاج `app_reset`؛ ويجب أن يكون التطبيق في `allowedApps`. | مدعوم | مدعوم: يعيد تثبيت التطبيق (تُمحى البيانات والإعدادات والأذونات، وتبقى عناصر سلسلة المفاتيح) |
+| `launch` مع `clearState: true` | يمسح البيانات أولاً ثم يشغّل. | مدعوم | مدعوم (كما في `clear_state`) |
 | `launch` مع `permissions` | يمنح (`allow`) أو يسحب (`deny`) أو يعيد إلى «لم يُسأل» (`unset`) قبل التشغيل: `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar`. الإذن الذي لم يعلنه التطبيق يُتجاهل ويُسجَّل تحذيراً. | `pm grant` / `pm revoke`؛ و`unset`: `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed` | `simctl privacy grant\|revoke\|reset`؛ و`notifications` هو `UNSUPPORTED_CAPABILITY` |
 | `launch` مع `arguments` | يمرّر من 1 إلى 32 قيمة إلى التطبيق: نصوصاً أو أعداداً صحيحة أو قيماً منطقية أو أسراراً. ويبدأ التطبيق دائماً من جديد. | إضافات Intent على نشاط الإطلاق: `am start -W -S` مع `--es` / `--ei` (أو `--el` لما يتجاوز 32 بتاً) / `--ez` | `simctl launch --terminate-running-process` والوسائط `-key value` |
 | `add_media` | ينسخ من 1 إلى 10 ملفات (`jpg` و`jpeg` و`png` و`gif` و`webp` و`mp4` و`mov`؛ كل منها 50 MiB كحد أقصى) إلى معرض الجهاز. المسارات نسبية لمجلد ملف الاختبار ولا تخرج منه؛ ويجب أن يوجد كل ملف عند التحقق من الملف. | `adb push` إلى `/sdcard/Pictures/Fahis/` ثم فحص الوسائط | `xcrun simctl addmedia` |
@@ -567,7 +571,7 @@ steps:
 `status: validated` وعد: يجب ألا يجد التحقق الساكن شيئاً وإلا رُفض الملف. القواعد الساكنة:
 
 1. تحتاج كل منصة معلنة إلى تحقق مطلوب واحد على الأقل: خطوة `assert` ليست `optional` وتنطبق على تلك المنصة. ولا يُحتسب الانتظار تحققاً أبداً.
-2. `setup.reset: clear_data` غير مدعوم على `ios` أو `tvos`.
+2. `setup.reset: clear_data` غير مدعوم على `tvos`.
 
 `status: draft` يُحلَّل حتى لو وجدت هذه القواعد شيئاً، ليتمكن المصدِّر من تسليمك ملفاً تكمله:
 

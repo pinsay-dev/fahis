@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/text/unicode/norm"
@@ -60,6 +61,10 @@ type Driver struct {
 
 	approvedMu sync.Mutex
 	approved   map[string]bool // link schemes approved by approveLinkScheme
+
+	// keyboardLeft is set when hide_keyboard left a keyboard on screen (no Done or Hide key): taps and long-presses
+	// then check the keyboard's frame first (requireKeyboardClear), until a check finds no keyboard.
+	keyboardLeft atomic.Bool
 }
 
 var _ driver.Driver = (*Driver)(nil)
@@ -159,7 +164,7 @@ func capabilitiesFor(p driver.Platform, simulator, remote bool) driver.Capabilit
 		driver.CapLayoutDirection:   driver.Unsupported("WDA source has no layout direction"),
 		driver.CapDOM:               driver.Unsupported("WebView DOM not inspected in schema 1"),
 		driver.CapAppInstall:        driver.Supported(),
-		driver.CapAppReset:          driver.Unsupported("not tested; never terminate-and-relaunch labelled clear-data"),
+		driver.CapAppReset:          simOnly(simulator),
 		driver.CapDeepLink:          simOnly(simulator),
 		driver.CapKeyPress:          driver.Supported(),
 		driver.CapMediaPush:         simOnly(simulator),
@@ -325,6 +330,8 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		err = d.swipe(ctx, a)
 	case driver.KindPressKey:
 		err = d.pressKey(ctx, a)
+	case driver.KindHideKeyboard:
+		err = d.hideKeyboard(ctx, &res)
 	case driver.KindLaunch, driver.KindTerminate:
 		err = d.app(ctx, a)
 	case driver.KindOpenLink:
@@ -360,9 +367,17 @@ func (d *Driver) touch(ctx context.Context, a driver.ResolvedAction, res *driver
 	if ms <= 0 {
 		ms = 800
 	}
+	op := "tap"
+	if a.Kind == driver.KindLongPress {
+		op = "long-press"
+	}
 	if a.Handle != "" {
 		h, err := decodeHandle(a.Handle)
 		if err != nil {
+			return err
+		}
+		cx, cy := h.B.Center()
+		if err := d.requireKeyboardClear(ctx, op, [2]int{cx, cy}); err != nil {
 			return err
 		}
 		if h.I != "" || h.L != "" {
@@ -375,7 +390,9 @@ func (d *Driver) touch(ctx context.Context, a driver.ResolvedAction, res *driver
 			}
 			return d.c.PerformActions(ctx, LongPress(rect.X+rect.Width/2, rect.Y+rect.Height/2, ms))
 		}
-		a.Point[0], a.Point[1] = h.B.Center()
+		a.Point[0], a.Point[1] = cx, cy
+	} else if err := d.requireKeyboardClear(ctx, op, a.Point); err != nil {
+		return err
 	}
 	res.UsedCoordinates = true
 	x, y := d.points(a.Point)
@@ -389,7 +406,7 @@ func predicateEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s)
 }
 
-// lookup finds the one element the handle describes: identifier first, else class and label, then keeps the
+// lookup finds the one element the handle describes: identifier first, else class and label (or placeholder, or class alone), then keeps the
 // candidates whose frame matches the observed bounds; several such candidates are told apart by their type
 // (a SwiftUI wrapper repeats its control's identifier and frame).
 func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error) {
@@ -398,7 +415,13 @@ func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error)
 	if h.I != "" {
 		ids, err = d.c.FindElements(ctx, "accessibility id", h.I)
 	} else {
-		pred := "type == '" + predicateEscape(h.C) + "' AND label == '" + predicateEscape(h.L) + "'"
+		pred := "type == '" + predicateEscape(h.C) + "'"
+		switch {
+		case h.L != "":
+			pred += " AND label == '" + predicateEscape(h.L) + "'"
+		case h.P != "":
+			pred += " AND placeholderValue == '" + predicateEscape(h.P) + "'"
+		}
 		ids, err = d.c.FindElements(ctx, "predicate string", pred)
 	}
 	if err != nil {
@@ -472,9 +495,6 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 	if err != nil {
 		return err
 	}
-	if h.I == "" && h.L == "" {
-		return errcode.New(errcode.InvalidInput, "fill target has no identifier or label to find it by")
-	}
 	id, _, err := d.lookup(ctx, h)
 	if err != nil {
 		return err
@@ -494,6 +514,7 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 		}
 	}
 	expected := norm.NFC.String(a.Text)
+	retype := a.Text // what a retype after a dropped character types into the cleared field
 	expectedKnown := true
 	if !a.Replace && !secret {
 		// Typing appends: the expected result is the initial content plus the text. A placeholder is not content.
@@ -502,6 +523,7 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 			initial = ""
 		}
 		expected = norm.NFC.String(initial + a.Text)
+		retype = initial + a.Text
 		expectedKnown = ok
 	}
 	if err := p.mutate(func() error { return d.c.SetValue(ctx, target, a.Text) }); err != nil {
@@ -521,10 +543,39 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 		res.Verification = driver.VerificationVerified
 		return nil
 	}
-	res.Verification = driver.VerificationMismatch
-	res.Outcome = driver.OutcomeFailed
-	return nil
+	// One retype, slower: a React Native field in a just-installed app drops a repeated character at WDA's default
+	// typing speed about 7 times in 10 ("Anna" reads back "Ana"); at 15 keys per second it never did (T21 probe).
+	// The retype goes only into a field read back empty (or showing just its placeholder) after the clear.
+	mismatch := func(why string) error {
+		return errcode.New(errcode.InputVerificationUnavailable, why).WithOutcome(errcode.Failed)
+	}
+	if err := p.mutate(func() error { return d.c.Clear(ctx, target) }); err != nil {
+		return err
+	}
+	cleared, ok := d.readValue(ctx, target)
+	if ph, pok := d.readAttr(ctx, target, "placeholderValue"); ok && pok && ph == cleared {
+		cleared = ""
+	}
+	if !ok || cleared != "" {
+		return mismatch("the entered text did not verify and the field could not be cleared for a retype")
+	}
+	if err := p.mutate(func() error { return d.c.SetValueAt(ctx, target, retype, retypeFrequency) }); err != nil {
+		return err
+	}
+	got, ok = d.readValue(ctx, target)
+	if !ok {
+		res.Verification = driver.VerificationUnavailable
+		return nil
+	}
+	if norm.NFC.String(got) == expected {
+		res.Verification = driver.VerificationVerified
+		return nil
+	}
+	return mismatch("the entered text did not verify, also after one slower retype")
 }
+
+// retypeFrequency is the typing speed (keys per second) of fill's one retype after a mismatch.
+const retypeFrequency = 15
 
 func (d *Driver) readAttr(ctx context.Context, id, name string) (string, bool) {
 	v, ok, err := d.c.Attribute(ctx, id, name)
@@ -674,6 +725,106 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	return nil
 }
 
+// dismissKeyNames are the keys hide_keyboard asks WDA to tap to hide the keyboard; never Return (it can submit a
+// form or add a line).
+var dismissKeyNames = []string{"Done", "done", "Hide keyboard"}
+
+const keyboardStaysMsg = driver.WarnKeyboardStillShown + "; no Done or Hide keyboard key"
+
+// keyboardStaysWarning is hide_keyboard's warning when no safe key hides the keyboard: the step passes (as upstream
+// hideKeyboard: close it if it can, never leave the screen) and a later tap under the keyboard is refused.
+const keyboardStaysWarning = keyboardStaysMsg + " (Return is never pressed); a later tap or long-press under the keyboard fails with PRECONDITION_FAILED"
+
+// keyboardFrames returns the frames (screenshot pixels) of the XCUIElementTypeKeyboard elements that are on screen:
+// displayed (WDA visible), with a frame of positive width and height whose top is above the root's bottom. A
+// hardware keyboard leaves a Keyboard node that is not visible or has an empty or off-screen frame; it does not count.
+func (d *Driver) keyboardFrames(ctx context.Context) ([]driver.Bounds, error) {
+	src, _, err := d.source(ctx)
+	if err != nil {
+		return nil, err
+	}
+	root, _, err := ParseSource(src, SourceOptions{Scale: d.scale, Platform: d.opts.Platform})
+	if err != nil {
+		return nil, err
+	}
+	var out []driver.Bounds
+	var walk func(n *driver.RawNode)
+	walk = func(n *driver.RawNode) {
+		if n.Class == typeNS+"Keyboard" && n.Displayed != nil && *n.Displayed &&
+			n.Bounds[2] > n.Bounds[0] && n.Bounds[3] > n.Bounds[1] && n.Bounds[1] < root.Bounds[3] {
+			out = append(out, n.Bounds)
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	return out, nil
+}
+
+// keyboardShown reports whether an on-screen keyboard is shown (keyboardFrames).
+func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
+	f, err := d.keyboardFrames(ctx)
+	return len(f) > 0, err
+}
+
+// hideKeyboard hides a shown keyboard through WDA's keyboard dismiss and does nothing when none is shown (D2). When
+// the keyboard has no Done or Hide key it stays: the step passes with keyboardStaysWarning and arms the
+// tap-under-keyboard guard (requireKeyboardClear). Return is never pressed: it can submit a form or add a line.
+func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) error {
+	if d.opts.Platform == driver.TVOS {
+		return unsupported("hide_keyboard is not supported on tvOS")
+	}
+	if err := d.require(driver.CapKeyPress); err != nil {
+		return err
+	}
+	shown, err := d.keyboardShown(ctx)
+	if err != nil {
+		return err
+	}
+	if !shown {
+		d.keyboardLeft.Store(false)
+		return nil
+	}
+	var p progress
+	_ = p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) })
+	// Observe again after a dismiss error too: the keyboard may have gone away, or never been really there.
+	if shown, err = d.keyboardShown(ctx); err != nil {
+		return err
+	}
+	d.keyboardLeft.Store(shown)
+	if shown {
+		res.Warnings = append(res.Warnings, keyboardStaysWarning)
+	}
+	return nil
+}
+
+// requireKeyboardClear refuses a tap or long-press at pt (screenshot pixels) while hide_keyboard has left a keyboard
+// on screen and pt is inside its frame: the touch would reach a key, not the target (Android's T13 guard). The check
+// runs only after such a hide_keyboard; a check that finds no keyboard ends it. A source that cannot be read fails
+// the touch with that error before anything is dispatched; the guard stays armed.
+func (d *Driver) requireKeyboardClear(ctx context.Context, op string, pt [2]int) error {
+	if !d.keyboardLeft.Load() {
+		return nil
+	}
+	frames, err := d.keyboardFrames(ctx)
+	if err != nil {
+		return err
+	}
+	if len(frames) == 0 {
+		d.keyboardLeft.Store(false)
+		return nil
+	}
+	for _, r := range frames {
+		if pt[0] >= r[0] && pt[0] < r[2] && pt[1] >= r[1] && pt[1] < r[3] {
+			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
+				"%s target is covered by the on-screen keyboard at its tap point; nothing was dispatched (the keyboard has no Done or Hide key and hide_keyboard never presses Return)", op)).
+				WithOutcome(errcode.NotStarted)
+		}
+	}
+	return nil
+}
+
 // homeLeaveWait bounds waitLeftApp; the poll is how often it asks which app is in front.
 const (
 	homeLeaveWait = 3 * time.Second
@@ -802,9 +953,6 @@ func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
 	h, err := decodeHandle(a.Handle)
 	if err != nil {
 		return err
-	}
-	if h.I == "" && h.L == "" {
-		return errcode.New(errcode.InvalidInput, "erase_text target has no identifier or label to find it by")
 	}
 	id, _, err := d.lookup(ctx, h)
 	if err != nil {

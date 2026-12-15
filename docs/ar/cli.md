@@ -48,6 +48,8 @@ title: مرجع سطر الأوامر CLI
 | `fahis heal apply PATCH` | متاح ([إصلاح المحدّدات](repair.md)) | `--check`، و`--choose STEP=N` |
 | `fahis worker serve` | متاح ([العمّال عن بُعد](workers.md)) | `--listen`, `--tls-cert` (مطلوب), `--tls-key` (مطلوب), `--client-ca` (مطلوب), `--policy` (مطلوب), `--max-sessions` |
 | `fahis worker check NAME` | متاح ([العمّال عن بُعد](workers.md)) | `--timeout` |
+| `fahis ecr compile TRACE...` | متاح ([أدناه](#fahis-ecr))؛ يحوّل آثار Explore-Compile-Replay إلى اختبارات فاحِص ([إعادة تشغيل آثار Explore-Compile-Replay](ecr-replay.md)) | `--out`, `--platform`, `--app-android`, `--app-ios`, `--match`, `--locale` |
+| `fahis ecr replay TRACE` | متاح ([أدناه](#fahis-ecr))؛ يحوّل أثراً ويعيد تشغيله على هدف دون أي نموذج | `--target` (مطلوب), `--params`, `--out`, `--output`, `--timeout`, `--report`، وخيارات التحويل |
 | `fahis cache list` | متاح ([الخصوصية](privacy.md)) | `--older-than` |
 | `fahis cache prune` | متاح ([الخصوصية](privacy.md)) | `--older-than`, `--dry-run` |
 | `fahis version` | متاح | `--dependencies` |
@@ -98,6 +100,15 @@ fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخ
 - يجب أن يطابق الاسم `[A-Za-z_][A-Za-z0-9_]*`. وتسري قيمة المتغير على كل اختبار مختار يعلنه.
 - الاسم الذي لا يعلنه أي اختبار مختار متغيراً (واسم السر لا يُحتسب) يُفشل التشغيل بالرمز `INVALID_INPUT` قبل لمس أي جهاز: `--var city: no selected test declares it`.
 - تستبدل القيمةُ المُعلنةَ فقط؛ وتمرّ بالتوسيع نفسه `${name}` في تمريرة واحدة، فقد تظهر في نص `fill` وقيم المحدّد و`resourceId` و`accessibilityId` وتعابير المعرّفات النمطية و`contains` و`regex` و`url` و`appId` و`files` ([اختبارات YAML](yaml-tests.md#المتغيرات-والأسرار)). ولا يضبط `--var` سراً ولا التقاطاً ولا معاملاً لتدفق.
+
+### `fahis ecr`
+
+```sh
+fahis ecr compile TRACE... [--out DIR] [--platform android,ios] [--app-android ID] [--app-ios ID] [--match PROFILE] [--locale TAG]
+fahis ecr replay TRACE --target NAME [--params FILE] [--out DIR] [--output DIR] [--timeout DURATION] [--report FILE] [compile flags]
+```
+
+يحوّل `compile` آثار [Explore-Compile-Replay](https://github.com/pierridotite/explore-compile-replay) إلى اختبارات `*.fahis.yaml` مع خريطة مصدر. ويحوّل `replay` أثراً واحداً ويشغّله مرة واحدة على هدف، ثم يطبع `pass` أو `bug` أو `fixed` أو `FAIL` كما يفعل `ecr replay`. الخيارات والمعاملات والنتائج وما يُرفض: [إعادة تشغيل آثار Explore-Compile-Replay](ecr-replay.md).
 
 يقبل `fahis device stop` الخيار `--platform` كما يقبله `fahis device start`، لتسمية منصة الجهاز الذي معرّفه ID.
 

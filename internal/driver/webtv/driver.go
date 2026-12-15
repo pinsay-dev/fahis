@@ -105,6 +105,8 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 			return driver.ActionResult{}, err
 		}
 		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: start, Duration: d.opts.Now().Sub(start)}, nil
+	case driver.KindHideKeyboard:
+		return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability, "hide_keyboard is unsupported on TV web")
 	case driver.KindFill:
 		if err := d.need(driver.CapFill, false); err != nil {
 			return driver.ActionResult{}, err

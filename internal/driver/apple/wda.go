@@ -704,6 +704,12 @@ func (c *Client) SetValue(ctx context.Context, elementID, text string) error {
 	return c.elementPost(ctx, elementID, "/value", map[string]string{"text": text})
 }
 
+// SetValueAt is SetValue at a typing speed of frequency keys per second (WDA's per-request "frequency"; WDA's own
+// default is 60). text may be a secret and is never put in an error.
+func (c *Client) SetValueAt(ctx context.Context, elementID, text string, frequency int) error {
+	return c.elementPost(ctx, elementID, "/value", map[string]any{"text": text, "frequency": frequency})
+}
+
 // Clear calls POST /session/{id}/element/{eid}/clear.
 func (c *Client) Clear(ctx context.Context, elementID string) error {
 	return c.elementPost(ctx, elementID, "/clear", nil)
@@ -912,6 +918,22 @@ func (c *Client) Keys(ctx context.Context, keys []string) error {
 		return c.Execute(ctx, "mobile: keys", map[string]any{"keys": keys}, nil)
 	}
 	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keys", body: map[string][]string{"value": keys}, session: true, limit: smallResponseLimit})
+	return err
+}
+
+// DismissKeyboard asks WDA to hide the keyboard with one of keyNames (never Return: it can submit a form):
+// POST /session/{id}/wda/keyboard/dismiss with {"keyNames": [...]}.
+func (c *Client) DismissKeyboard(ctx context.Context, keyNames []string) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	if len(keyNames) == 0 {
+		return errcode.New(errcode.InvalidInput, "no keyboard keys to try")
+	}
+	if c.remote != nil {
+		return c.Execute(ctx, "mobile: hideKeyboard", map[string]any{"keys": keyNames}, nil)
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keyboard/dismiss", body: map[string][]string{"keyNames": keyNames}, session: true, limit: smallResponseLimit})
 	return err
 }
 

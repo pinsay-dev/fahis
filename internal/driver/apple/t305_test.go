@@ -21,8 +21,8 @@ func TestSimulatorCapabilities(t *testing.T) {
 			t.Errorf("simulator %s = %s", n, caps.Get(n).Status)
 		}
 	}
-	if caps.Get(driver.CapAppReset).Status != driver.StatusUnsupported {
-		t.Error("app_reset must stay unsupported")
+	if caps.Get(driver.CapAppReset).Status != driver.StatusSupported {
+		t.Error("app_reset must be supported on a simulator")
 	}
 }
 
@@ -199,34 +199,17 @@ func TestLaunchUnsupportedOptionsRunNothing(t *testing.T) {
 	d, _, _ := newTestDriver(t, driver.IOS, apps)
 	for name, a := range map[string]driver.ResolvedAction{
 		"notifications": {Kind: driver.KindLaunch, Permissions: map[string]string{"camera": "allow", "notifications": "allow"}},
-		"clearState":    {Kind: driver.KindLaunch, ClearState: true},
 	} {
 		_, err := d.Execute(t.Context(), a)
 		if errcode.CodeOf(err) != errcode.UnsupportedCapability {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindLaunch, ClearState: true}); err == nil ||
-		!strings.Contains(err.Error(), "clear_state is not supported on Apple") {
-		t.Errorf("clearState message: %v", err)
-	}
 	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindLaunch, Permissions: map[string]string{"camera": "maybe"}}); errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Errorf("bad value: %v", err)
 	}
 	if c := r.got(); len(c) != 0 {
 		t.Fatalf("simctl ran: %+v", c)
-	}
-}
-
-func TestClearStateUnsupported(t *testing.T) {
-	apps, r := newApps("x.y")
-	d, _, _ := newTestDriver(t, driver.IOS, apps)
-	_, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindClearState, TargetApp: "x.y"})
-	if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "clear_state is not supported on Apple") {
-		t.Fatalf("err = %v", err)
-	}
-	if len(r.got()) != 0 {
-		t.Fatal("simctl ran")
 	}
 }
 

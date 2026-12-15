@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "allowedApps": [
+    "dev.pinsay.fahis.demo.nativeapp",
+    "dev.pinsay.fahis.demo.nativeios",
+    "com.example.tinytodo"
+  ],
+  "allowedSecretEnv": [
+    "ECR_PARAM_PASSWORD"
+  ],
+  "targets": {
+    "android": {
+      "platform": "android",
+      "device": "emulator-5580",
+      "app": "dev.pinsay.fahis.demo.nativeapp"
+    },
+    "ios": {
+      "platform": "ios",
+      "device": "SIMULATOR-UUID",
+      "app": "dev.pinsay.fahis.demo.nativeios"
+    }
+  }
+}

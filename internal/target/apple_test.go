@@ -40,6 +40,7 @@ type fakeSimRunner struct {
 	calls       []string
 	wdaAddr     string // what lsof prints after n
 	listenerCmd string // what ps prints
+	appPath     string // what simctl get_app_container prints; when set, ditto and the simctl reset commands succeed
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -60,6 +61,19 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 	}
 	if name == "ps" && f.listenerCmd != "" {
 		return []byte(f.listenerCmd + "\n"), nil, nil
+	}
+	if f.appPath != "" {
+		if name == "ditto" {
+			return nil, nil, nil
+		}
+		if name == "xcrun" && len(args) >= 2 && args[0] == "simctl" {
+			switch args[1] {
+			case "get_app_container":
+				return []byte(f.appPath + "\n"), nil, nil
+			case "terminate", "uninstall", "install":
+				return nil, nil, nil
+			}
+		}
 	}
 	return nil, []byte("unexpected command"), io.ErrUnexpectedEOF
 }
@@ -264,7 +278,7 @@ func TestAppleOpenLaunchTrue(t *testing.T) {
 	if o.Session == nil || o.Stepper == nil || o.Platform != driver.IOS || o.AppID != driver.AppID(appleApp) || o.Serial != appleUDID {
 		t.Fatalf("opened = %+v", o)
 	}
-	if o.ClearData != nil || o.Launch == nil || o.Video == nil || len(o.Warnings) != 0 || len(o.Capabilities) == 0 {
+	if o.ClearData == nil || o.Launch == nil || o.Video == nil || len(o.Warnings) != 0 || len(o.Capabilities) == 0 {
 		t.Fatalf("opened = %+v", o)
 	}
 	if body := fx.wda.bodies["POST /session"]; !strings.Contains(body, `"bundleId":"`+appleApp+`"`) {
@@ -597,4 +611,42 @@ func TestAppleOpenDoesNotReuseAForeignListener(t *testing.T) {
 	if err := o2.Session.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestAppleOpenClearDataReinstallsFromBundleCopy(t *testing.T) {
+	fx := newAppleFixture(t)
+	fx.opener.NoReuse = true
+	fx.opts.Launch = false
+	fx.run.appPath = "/sim/Containers/Bundle/Application/1/Demo.app"
+	o, err := fx.opener.Open(t.Context(), fx.opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.ClearData == nil {
+		t.Fatal("ClearData is nil")
+	}
+	if body := fx.wda.bodies["POST /session"]; strings.Contains(body, appleApp) {
+		t.Fatalf("a Launch=false open must not launch the app: POST /session body = %s", body)
+	}
+	if err := o.ClearData(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fx.run.mu.Lock()
+	calls := strings.Join(fx.run.calls, "\n")
+	fx.run.mu.Unlock()
+	for _, want := range []string{
+		"get_app_container " + appleUDID + " " + appleApp + " app",
+		"ditto /sim/Containers/Bundle/Application/1/Demo.app ",
+		"simctl terminate " + appleUDID + " " + appleApp,
+		"simctl uninstall " + appleUDID + " " + appleApp,
+		"simctl install " + appleUDID + " ",
+	} {
+		if !strings.Contains(calls, want) {
+			t.Errorf("missing %q in calls:\n%s", want, calls)
+		}
+	}
+	if ti, ui, ii := strings.Index(calls, "simctl terminate"), strings.Index(calls, "simctl uninstall"), strings.Index(calls, "simctl install"); !(ti < ui && ui < ii) {
+		t.Errorf("order terminate/uninstall/install wrong:\n%s", calls)
+	}
+	_ = o.Session.Close(t.Context())
 }

@@ -4,6 +4,7 @@ package selector
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
@@ -19,6 +20,7 @@ type Atom struct {
 	Role                 string     `json:"role,omitempty"`
 	Text                 *TextMatch `json:"text,omitempty"`
 	Name                 *TextMatch `json:"name,omitempty"`
+	Label                *TextMatch `json:"label,omitempty"`
 }
 
 // State constrains boolean element state fields.
@@ -58,8 +60,8 @@ func (s Selector) Validate() error {
 
 func validateAtom(a Atom, label string) error {
 	if a.ResourceID == "" && a.ResourceIDRegex == "" && a.AccessibilityID == "" && a.AccessibilityIDRegex == "" &&
-		a.Role == "" && a.Text == nil && a.Name == nil {
-		return errcode.New(errcode.InvalidInput, label+" must set at least one of resourceId, accessibilityId, role, text, name")
+		a.Role == "" && a.Text == nil && a.Name == nil && a.Label == nil {
+		return errcode.New(errcode.InvalidInput, label+" must set at least one of resourceId, accessibilityId, role, text, name, label")
 	}
 	if a.ResourceID != "" && a.ResourceIDRegex != "" {
 		return errcode.New(errcode.InvalidInput, label+" must not set both resourceId and resourceIdRegex")
@@ -89,6 +91,11 @@ func validateAtom(a Atom, label string) error {
 	if a.Name != nil {
 		if err := a.Name.Validate(); err != nil {
 			return errcode.New(errcode.CodeOf(err), label+" name: "+errMsg(err))
+		}
+	}
+	if a.Label != nil {
+		if err := a.Label.Validate(); err != nil {
+			return errcode.New(errcode.CodeOf(err), label+" label: "+errMsg(err))
 		}
 	}
 	return nil
@@ -122,15 +129,62 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 		return -1, errcode.New(errcode.ElementNotFound, "selector matched 0 elements")
 	}
 	if len(matches) > 1 {
+		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
+		// A control and its own label may differ only in whitespace or bidi marks: that is not a collision.
+		chainCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, func(el distiller.Element) string { return lightFold(labelValue(s.Label)(el)) })
+		if s.Label != nil && !chainCollision && onOneChain(matches, els) {
+			return matches[len(matches)-1], nil
+		}
 		msg := fmt.Sprintf("selector matched %d elements", len(matches))
 		textCollision := s.Text != nil && matchProfile(s.Text.Match).Lossy() && hasDistinctValues(matches, els, elementText)
 		nameCollision := s.Name != nil && matchProfile(s.Name.Match).Lossy() && hasDistinctValues(matches, els, elementName)
-		if textCollision || nameCollision {
+		if textCollision || nameCollision || labelCollision {
 			msg += ": normalization made distinct texts equal"
 		}
 		return -1, errcode.New(errcode.AmbiguousSelector, msg)
 	}
 	return matches[0], nil
+}
+
+// onOneChain reports whether every match is an ancestor of the next one: a control and its own label.
+func onOneChain(matches []int, els []distiller.Element) bool {
+	for i := 1; i < len(matches); i++ {
+		if !isAncestor(matches[i-1], matches[i], els) {
+			return false
+		}
+	}
+	return true
+}
+
+func isAncestor(anc, idx int, els []distiller.Element) bool {
+	parent := els[idx].ParentIndex
+	for steps := 0; parent >= 0 && parent < len(els) && steps < len(els); steps++ {
+		if parent == anc {
+			return true
+		}
+		parent = els[parent].ParentIndex
+	}
+	return false
+}
+
+// lightFold collapses whitespace runs to one space, trims, and drops bidi controls; it folds no letters.
+func lightFold(v string) string {
+	v = strings.Map(func(r rune) rune {
+		if arabic.IsBidiControl(r) {
+			return -1
+		}
+		return r
+	}, v)
+	return strings.Join(strings.Fields(v), " ")
+}
+
+func labelValue(m *TextMatch) func(distiller.Element) string {
+	return func(el distiller.Element) string {
+		if m.Matches(elementText(el)) {
+			return elementText(el)
+		}
+		return elementName(el)
+	}
 }
 
 func matchSelector(s Selector, idx int, els []distiller.Element) bool {
@@ -171,6 +225,9 @@ func matchAtom(a Atom, el distiller.Element) bool {
 		return false
 	}
 	if a.Name != nil && !a.Name.Matches(elementName(el)) {
+		return false
+	}
+	if a.Label != nil && !a.Label.Matches(elementText(el)) && !a.Label.Matches(elementName(el)) {
 		return false
 	}
 	return true

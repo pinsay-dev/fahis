@@ -844,6 +844,7 @@ A selector must contain at least one identity or role constraint; `within` or st
 | `terminate` | appId | — |
 | `open_link` | `url`, appId | `url` ≤ 2048 bytes, has a scheme, no whitespace or control characters; schemes `file`, `content`, `javascript`, `intent`, `data` refused; YAML `appId` defaults to `$app`, MCP requires it |
 | `press_key` | `key`: `enter`, `back`, `home`, `backspace`, `tab`, `search` | `repeat:1`, range 1–20 |
+| `hide_keyboard` | none | |
 | `erase_text` | target | `chars` 1–1000; without it the field is cleared |
 | `clear_state` | appId | YAML `appId` defaults to `$app` |
 | `add_media` | `files`: 1–10 paths | each ≤ 50 MiB; extensions jpg, jpeg, png, gif, webp, mp4, mov; confined to the test file's folder (YAML) or the project folder (MCP) |
@@ -858,9 +859,9 @@ All mutation app IDs must be allowed by policy.
 
 New actions and capabilities:
 
-- `open_link` needs `deep_link`; `press_key` needs `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
+- `open_link` needs `deep_link`; `press_key` and `hide_keyboard` need `key_press`; `add_media` needs `media_push`; `erase_text` needs `fill`; `clear_state` and `launch` with `clearState` need `app_reset`; `launch` with `permissions` needs `permissions`.
 - `launch.permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow`, `deny` or `unset` (back to never asked, so the app can ask again). Android: `pm grant` / `pm revoke` of the mapped runtime permissions, and for `unset` `pm revoke` then `pm clear-permission-flags <pkg> <perm> user-set user-fixed` (notifications only from API 33); a permission the app does not request is ignored with a warning. iOS simulators: `simctl privacy grant|revoke|reset` (notifications unsupported).
-- `clear_state` and `clearState` are Android only (`pm clear`); Apple returns `UNSUPPORTED_CAPABILITY` (section 11.1).
+- `clear_state` and `clearState` clear data with `pm clear` on Android and by reinstalling the installed bundle on iOS simulators (keychain items stay); tvOS returns `UNSUPPORTED_CAPABILITY` (section 11.1).
 - `launch` `arguments`: 1 to 32 entries; key `[A-Za-z_][A-Za-z0-9_.]*` (at most 128 bytes); value a string (UTF-8, at most 4096 bytes, no control characters), an integer (int64), a boolean, or a secret (`{secretEnv}` in an action, `{secret: name}` in a test file; needs `allowedSecretEnv`). Android: intent extras (`--es`, `--ei` within int32 else `--el`, `--ez`) on the launcher activity started with `am start -W -S` (a running app is stopped first). Apple simulators: `simctl launch --terminate-running-process` with `-key value` arguments. No activity name; not available in `setup`. Values are never logged or recorded. The schemas cannot express the 4096-**byte** limit (their `maxLength` counts characters) or, for JSON, the 64-bit integer range and the integer spelling (no fraction or exponent): those are checked at run time.
 - `press_key` on iOS simulators supports `home`, `enter`, `backspace`, `tab`; `back` and `search` return `UNSUPPORTED_CAPABILITY`.
 - `erase_text` with `chars` taps the field, moves to the end, and deletes that many characters; without `chars` it clears the element.
@@ -949,7 +950,8 @@ The generated JSON files are committed and checked against this contract. Runtim
         "accessibilityIdRegex":{"type":"string","minLength":1,"maxLength":1024},
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
-        "name":{"$ref":"#/$defs/TextMatch"}
+        "name":{"$ref":"#/$defs/TextMatch"},
+        "label":{"$ref":"#/$defs/TextMatch"}
       }
     },
     "Selector": {
@@ -957,7 +959,7 @@ The generated JSON files are committed and checked against this contract. Runtim
       "anyOf":[
         {"required":["resourceId"]},{"required":["resourceIdRegex"]},
         {"required":["accessibilityId"]},{"required":["accessibilityIdRegex"]},
-        {"required":["role"]},{"required":["text"]},{"required":["name"]}
+        {"required":["role"]},{"required":["text"]},{"required":["name"]},{"required":["label"]}
       ],
       "properties":{
         "resourceId":{"type":"string","minLength":1},
@@ -967,6 +969,7 @@ The generated JSON files are committed and checked against this contract. Runtim
         "role":{"type":"string","minLength":1},
         "text":{"$ref":"#/$defs/TextMatch"},
         "name":{"$ref":"#/$defs/TextMatch"},
+        "label":{"$ref":"#/$defs/TextMatch"},
         "within":{"$ref":"#/$defs/SelectorAtom"},
         "state":{
           "type":"object","additionalProperties":false,"minProperties":1,
@@ -1013,7 +1016,7 @@ The generated JSON files are committed and checked against this contract. Runtim
     "Action": {
       "type":"object","additionalProperties":false,"required":["op"],
       "properties":{
-        "op":{"enum":["tap","long_press","fill","swipe","navigate","press_dpad","launch","terminate","wait","assert","open_link","press_key","erase_text","clear_state","add_media"]},
+        "op":{"enum":["tap","long_press","fill","swipe","navigate","press_dpad","launch","terminate","wait","assert","open_link","press_key","hide_keyboard","erase_text","clear_state","add_media"]},
         "target":{"$ref":"#/$defs/Target"},
         "text":{"type":"string","maxLength":65536},
         "secretEnv":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},
@@ -1652,7 +1655,7 @@ Flow files are named `*.fahis-flow.yaml` or `.yml` and are never collected as te
 - `launch`: boolean, default true.
 - `locale`: BCP-47 string (`ar`, `ar-SA`), android and ios only. Set after `clear_data` and before launch (Android 13+: `cmd locale set-app-locales`; iOS: `-AppleLanguages` and `-AppleLocale` launch arguments).
 
-`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. Apple reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
+`clear_data` requires app-reset capability and an allowed application. Unsupported reset fails preflight. On iOS simulators reset reinstalls the installed app from a copy of its bundle; tvOS reset is unsupported until a tested implementation exists; terminate/relaunch is never labeled clear-data. The `clear_state` action and `launch` with `clearState` follow the same rule.
 
 Cleanup supports only `terminate` and `press_dpad`. Cleanup assertions cannot satisfy test assertion coverage.
 

@@ -114,6 +114,26 @@
 <h2 id="reading-title">How to read the Arabic / RTL column</h2>
 <p class="cov-legend"><strong>Arabic / RTL:</strong> yes = Arabic text matched in its written forms (diacritics, alef forms, tatweel, digits) without hand-written patterns; partial = tests run on an app in Arabic or right-to-left, with exact text only (measured), or its documentation covers running the app in another language but not such matching.</p>
 </section>
+<section id="explore" aria-labelledby="explore-title">
+<h2 id="explore-title">Explore with AI agents, replay with Fahis</h2>
+<p class="section-lede">Fahis replays tests you can read. mobile-agent-testers, an open-source project under the MIT licence, sends AI agents with personas through your app to find what nobody wrote a test for. The two answer different questions, and they work together.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Explore with AI agents, replay with Fahis">
+<table class="coverage explore">
+<caption>Explore with AI agents, replay with Fahis</caption>
+<thead><tr><th scope="col">Question</th><th scope="col">mobile-agent-testers</th><th scope="col">Fahis</th></tr></thead>
+<tbody>
+<tr><th scope="row">What you write</th><td>Personas and a goal, in plain words</td><td>A YAML test, or an agent&#39;s session saved over MCP</td></tr>
+<tr><th scope="row">What it finds</th><td>Problems nobody expected: confusing copy, layout, right-to-left text, accessibility</td><td>Regressions in behaviour you already know, with exact checks</td></tr>
+<tr><th scope="row">Same result every run</th><td>No: each exploration takes its own path</td><td>Yes: the same steps and checks every time</td></tr>
+<tr><th scope="row">AI model at run time</th><td>Yes: an AI agent on every run</td><td>None: a replay calls no model</td></tr>
+<tr><th scope="row">Platforms and Arabic</th><td>Android emulators and iOS Simulators; Arabic right-to-left personas</td><td>Android and iOS; Arabic matching and input built in</td></tr>
+</tbody>
+</table>
+</div>
+<h3>Use both</h3>
+<ol class="explore-steps"><li>Explore: the agents test your app and record each path as an Explore-Compile-Replay trace.</li><li>Compile: Fahis turns a trace into a test and keeps every check the trace holds.</li><li>Replay: Fahis runs the test on an Android emulator or an iOS Simulator with no model, and says whether a recorded bug is still there.</li></ol>
+<p class="explore-sources">Sources: <a href="https://github.com/pierridotite/mobile-agent-testers" rel="noopener">mobile-agent-testers</a>, <a href="https://github.com/pierridotite/explore-compile-replay" rel="noopener">Explore-Compile-Replay</a>, <a href="https://github.com/pinsay-dev/fahis/blob/main/docs/en/ecr-replay.md" rel="noopener">How Fahis replays a trace</a></p>
+</section>
 </div>
 <section class="cta" aria-labelledby="cta-title"><div class="wrap">
 <h2 id="cta-title">Try it on your app</h2>

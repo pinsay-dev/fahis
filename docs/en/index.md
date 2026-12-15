@@ -32,6 +32,7 @@ Arabic documentation: [فهرس التوثيق](../ar/index.md)
 - [Waits and Assertions](waits-assertions.md) — Predicate kinds (`text` contains/regex/negate, `digits`), the pass rule, wait timing, and swipe until visible.
 - [Negative Tests and Failure Evidence](negative-tests.md) — Positive error-path checks versus `expect`, the failure report and screenshot, the foreground guard, and a comparison with Maestro.
 - [Migrating from Maestro](maestro-migration.md) — A "Maestro → Fahis" table for every construct, the no-Latin-digits subflow before and after, and what Fahis does not do.
+- [Replay Explore-Compile-Replay Traces](ecr-replay.md) — Turn traces from AI exploration (such as mobile-agent-testers) into Fahis tests and replay them on Android and iOS with no model.
 - [Continuous Integration](ci.md) — A GitHub Actions example, exit codes, and the run folder.
 
 ## Arabic, Unicode, and Privacy

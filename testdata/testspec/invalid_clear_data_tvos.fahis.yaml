@@ -1,10 +1,9 @@
 schemaVersion: 1
 name: T
 status: validated
-platforms: [android, ios]
+platforms: [tvos]
 app:
-  android: com.example.app
-  ios: com.example.app
+  tvos: com.example.app
 setup:
   reset: clear_data
 steps:

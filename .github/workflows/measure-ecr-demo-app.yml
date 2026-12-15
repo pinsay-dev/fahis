@@ -1,0 +1,264 @@
+name: measure-ecr-demo-app
+
+# Maestro vs Fahis: replay mobile-agent-testers' own demo-app traces on one Android emulator (interleaved, repeated)
+# and Fahis alone on an iOS simulator. See bench/ecr-demo-app/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Iterations per trace and engine
+        type: number
+        default: 10
+      upstream_ref:
+        description: Commit of pierridotite/mobile-agent-testers
+        type: string
+        default: 9c921cbf3fcb0012d61cb6aa94cc4f94e1714cac
+      ecr_ref:
+        description: Commit of pierridotite/explore-compile-replay
+        type: string
+        default: 96b41f0072a1e8ad55e4cb2f32a51b197e20f845
+      maestro_version:
+        description: Maestro version
+        type: string
+        default: 2.13.0
+  pull_request:
+    paths:
+      - .github/workflows/measure-ecr-demo-app.yml
+      - bench/ecr-demo-app/**
+
+permissions:
+  contents: read
+
+concurrency: measure-ecr-demo-app-${{ github.ref }}
+
+env:
+  # A pull request is a smoke run (2 iterations); a manual run takes the inputs.
+  ITER: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.iterations) || '2' }}
+  UPSTREAM_REF: ${{ inputs.upstream_ref || '9c921cbf3fcb0012d61cb6aa94cc4f94e1714cac' }}
+  ECR_REF: ${{ inputs.ecr_ref || '96b41f0072a1e8ad55e4cb2f32a51b197e20f845' }}
+  MAESTRO_VERSION: ${{ inputs.maestro_version || '2.13.0' }}
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: ${{ env.UPSTREAM_REF }}
+          path: mat
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/explore-compile-replay
+          ref: ${{ env.ECR_REF }}
+          path: ecr
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build Fahis from this commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -o "$RUNNER_TEMP/bin/fahis" ./cmd/fahis
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "FAHIS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/bin/fahis" version
+
+      - name: GNU time
+        run: sudo apt-get install -y time
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Fahis Unicode IME (secret parameters are typed through it)
+        run: |
+          # yes ends with SIGPIPE (141); fine under the default bash -e, would fail under pipefail.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-37.0" >/dev/null
+          sh android/unicode-ime/build.sh
+          mkdir -p "$HOME/.fahis/cache/ime"
+          cp android/unicode-ime/build/fahis-ime.apk "$HOME/.fahis/cache/ime/fahis-ime.apk"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Tiny Todo (release APK, JS bundle embedded)
+        working-directory: mat/demo-app
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+          (cd android && ./gradlew assembleRelease)
+          echo "APK_PATH=$PWD/android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Explore-Compile-Replay (what mobile-agent-testers' Maestro replay runs)
+        run: npm install -g --silent pnpm@10 && (cd ecr && pnpm install --frozen-lockfile --silent)
+
+      - name: Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION="$MAESTRO_VERSION" bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Measure on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
+          script: bash bench/ecr-demo-app/loop.sh android "$ITER"
+
+      - name: No test password in the artifact
+        id: scan
+        if: always()
+        run: |
+          if grep -rl "only-for-this-test" "$RUNNER_TEMP/measure-android"; then
+            echo "::error::the test password is in the files to upload"
+            exit 1
+          fi
+
+      - name: Summary
+        if: always() && steps.scan.outcome == 'success'
+        run: |
+          if [ -f "$RUNNER_TEMP/measure-android/summary.md" ]; then
+            cat "$RUNNER_TEMP/measure-android/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scan.outcome == 'success'
+        with:
+          name: measure-android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/measure-android/runs.tsv
+            ${{ runner.temp }}/measure-android/compile.tsv
+            ${{ runner.temp }}/measure-android/expected.tsv
+            ${{ runner.temp }}/measure-android/spec.json
+            ${{ runner.temp }}/measure-android/summary.md
+            ${{ runner.temp }}/measure-android/summary.json
+            ${{ runner.temp }}/measure-android/logs/
+          retention-days: 90
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: ${{ env.UPSTREAM_REF }}
+          path: mat
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build Fahis from this commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -o "$RUNNER_TEMP/bin/fahis" ./cmd/fahis
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "FAHIS_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/bin/fahis" version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Tiny Todo for the simulator
+        working-directory: mat/demo-app
+        run: |
+          npm ci
+          npx expo prebuild -p ios
+          set -- ios/*.xcworkspace
+          workspace=$1
+          scheme=$(basename "$workspace" .xcworkspace)
+          env -u CPATH xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
+          echo "APP_PATH=$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/$scheme.app" >> "$GITHUB_ENV"
+
+      # apple-setup.md: Fahis drives only fahis-* simulators, so Fahis creates and boots its own
+      # (newest iOS runtime on the image), builds WebDriverAgent once and installs the app.
+      - name: Simulator, WebDriverAgent and app (docs/en/apple-setup.md)
+        run: |
+          mkdir -p "$RUNNER_TEMP/project-ios"
+          cp bench/ecr-demo-app/fahis.config.ios.json "$RUNNER_TEMP/project-ios/fahis.config.json"
+          config="$RUNNER_TEMP/project-ios/fahis.config.json"
+          fahis --config "$config" device start fahis-iphone --platform ios --timeout 10m
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for devices in json.load(sys.stdin)["devices"].values():
+              for d in devices:
+                  if d["name"] == "fahis-iphone":
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit("no fahis-iphone simulator")
+          ')
+          xcrun simctl bootstatus "$udid" -b
+          fahis --config "$config" doctor --fix --platform ios --device fahis-iphone --yes
+          fahis --config "$config" app install "$APP_PATH" --target ios
+
+      - name: Measure on an iOS simulator
+        run: bash bench/ecr-demo-app/loop.sh ios "$ITER"
+
+      - name: No test password in the artifact
+        id: scan
+        if: always()
+        run: |
+          if grep -rl "only-for-this-test" "$RUNNER_TEMP/measure-ios"; then
+            echo "::error::the test password is in the files to upload"
+            exit 1
+          fi
+
+      - name: Summary
+        if: always() && steps.scan.outcome == 'success'
+        run: |
+          if [ -f "$RUNNER_TEMP/measure-ios/summary.md" ]; then
+            cat "$RUNNER_TEMP/measure-ios/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scan.outcome == 'success'
+        with:
+          name: measure-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/measure-ios/runs.tsv
+            ${{ runner.temp }}/measure-ios/compile.tsv
+            ${{ runner.temp }}/measure-ios/expected.tsv
+            ${{ runner.temp }}/measure-ios/spec.json
+            ${{ runner.temp }}/measure-ios/summary.md
+            ${{ runner.temp }}/measure-ios/summary.json
+            ${{ runner.temp }}/measure-ios/logs/
+          retention-days: 90

@@ -30,14 +30,10 @@ func (s Simctl) AppURLSchemes(ctx context.Context, udid, bundleID string) ([]str
 	if err := checkBundleID(bundleID); err != nil {
 		return nil, err
 	}
-	if _, err := s.owned(ctx, udid, "read an app on"); err != nil {
+	app, err := s.AppPath(ctx, udid, bundleID)
+	if err != nil {
 		return nil, err
 	}
-	stdout, stderr, err := s.simctl(ctx, "get_app_container", udid, bundleID, "app")
-	if err != nil {
-		return nil, failure("simctl get_app_container", stderr, err)
-	}
-	app := strings.TrimSpace(string(stdout))
 	if app == "" {
 		return nil, errcode.New(errcode.DriverError, "could not find the app's bundle")
 	}

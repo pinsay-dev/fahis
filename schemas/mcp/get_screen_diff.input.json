@@ -407,6 +407,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "op": {
+              "const": "hide_keyboard"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "chars": {
               "maximum": 1000,
               "minimum": 1,
@@ -1296,6 +1308,11 @@
           "required": [
             "name"
           ]
+        },
+        {
+          "required": [
+            "label"
+          ]
         }
       ],
       "properties": {
@@ -1307,6 +1324,9 @@
           "maxLength": 1024,
           "minLength": 1,
           "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/TextMatch"
         },
         "name": {
           "$ref": "#/$defs/TextMatch"
@@ -1367,6 +1387,9 @@
           "maxLength": 1024,
           "minLength": 1,
           "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/TextMatch"
         },
         "name": {
           "$ref": "#/$defs/TextMatch"

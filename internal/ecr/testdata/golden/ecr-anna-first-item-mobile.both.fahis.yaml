@@ -1,0 +1,357 @@
+# Compiled by Fahis from an Explore-Compile-Replay trace: https://github.com/pierridotite/explore-compile-replay
+# Trace: anna-first-item-mobile
+# Trace hash: sha256:fba3d6dd9cad86745d143810879e070472f838020ab38c614c25dd0b0891e77c
+# Do not edit by hand. Change the trace and compile again.
+# Replay: fahis ecr replay <trace file> --target <target>
+schemaVersion: 1
+name: "anna: Add her first item without help."
+status: validated
+tags: ["ecr"]
+platforms: ["android", "ios"]
+app:
+  android: "com.example.todo"
+  ios: "com.example.todo"
+variables:
+  "ITEM_TITLE": ""
+secrets:
+  "ACCOUNT_PASSWORD": "ECR_PARAM_ACCOUNT_PASSWORD"
+defaults:
+  match: "exact"
+setup:
+  reset: "none"
+  launch: false
+steps:
+  # ECR step s1: She opens the app for the first time.
+  - id: "s01-terminate"
+    description: "ECR step s1"
+    terminate:
+      appId: "$app"
+  - id: "s01"
+    description: "ECR step s1"
+    launch:
+      appId: "$app"
+      clearState: true
+  # ECR oracle sign-in-shown
+  - id: "s01-c1-wait"
+    description: "ECR oracle sign-in-shown"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Sign in"
+          state:
+            visible: true
+  - id: "s01-c1"
+    description: "ECR oracle sign-in-shown"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Sign in"
+          state:
+            visible: true
+  # ECR oracle no-crash-dialog
+  - id: "s01-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s01-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s2: She taps the password field. It has no label, only an id.
+  - id: "s02-android"
+    description: "ECR step s2"
+    platforms: ["android"]
+    tap:
+      target:
+        selector:
+          resourceIdRegex: "(?:[A-Za-z0-9._]+:id/)?password_field"
+  - id: "s02-ios"
+    description: "ECR step s2"
+    platforms: ["ios"]
+    tap:
+      target:
+        selector:
+          accessibilityId: "password_field"
+  # ECR oracle no-crash-dialog
+  - id: "s02-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s02-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s3
+  - id: "s03-android"
+    description: "ECR step s3"
+    platforms: ["android"]
+    fill:
+      target:
+        selector:
+          resourceIdRegex: "(?:[A-Za-z0-9._]+:id/)?password_field"
+      secret: "ACCOUNT_PASSWORD"
+      replace: false
+  - id: "s03-ios"
+    description: "ECR step s3"
+    platforms: ["ios"]
+    fill:
+      target:
+        selector:
+          accessibilityId: "password_field"
+      secret: "ACCOUNT_PASSWORD"
+      replace: false
+  # ECR oracle no-crash-dialog
+  - id: "s03-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s03-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s4
+  - id: "s04"
+    description: "ECR step s4"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Sign in"
+  # ECR oracle list-empty
+  - id: "s04-c1-wait"
+    description: "ECR oracle list-empty"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Nothing here yet (0 items)"
+          state:
+            visible: true
+  - id: "s04-c1"
+    description: "ECR oracle list-empty"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "Nothing here yet (0 items)"
+          state:
+            visible: true
+  # ECR oracle no-crash-dialog
+  - id: "s04-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s04-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s5: The list is empty, so she looks for a way to add something.
+  - id: "s05"
+    description: "ECR step s5"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Add item"
+  # ECR oracle no-crash-dialog
+  - id: "s05-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s05-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s6
+  - id: "s06"
+    description: "ECR step s6"
+    fill:
+      target:
+        selector:
+          label:
+            value: "Add item"
+      text: "${ITEM_TITLE}"
+      replace: false
+  # ECR oracle no-crash-dialog
+  - id: "s06-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s06-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s7: The keyboard hides the Save button, so she closes it.
+  - id: "s07"
+    description: "ECR step s7"
+    hide_keyboard: {}
+  # ECR oracle no-crash-dialog
+  - id: "s07-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s07-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  # ECR step s8
+  - id: "s08"
+    description: "ECR step s8"
+    tap:
+      target:
+        selector:
+          label:
+            value: "Save"
+  # ECR oracle item-listed
+  - id: "s08-c1-wait"
+    description: "ECR oracle item-listed"
+    wait:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "${ITEM_TITLE}"
+          state:
+            visible: true
+  - id: "s08-c1"
+    description: "ECR oracle item-listed"
+    assert:
+      predicate:
+        kind: "exists"
+        selector:
+          label:
+            value: "${ITEM_TITLE}"
+          state:
+            visible: true
+  # ECR oracle empty-message-gone
+  - id: "s08-c2-wait"
+    description: "ECR oracle empty-message-gone"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Nothing here yet (0 items)"
+          state:
+            visible: true
+  - id: "s08-c2"
+    description: "ECR oracle empty-message-gone"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "Nothing here yet (0 items)"
+          state:
+            visible: true
+  # ECR oracle no-crash-dialog
+  - id: "s08-i1-wait"
+    description: "ECR oracle no-crash-dialog"
+    wait:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true
+  - id: "s08-i1"
+    description: "ECR oracle no-crash-dialog"
+    assert:
+      predicate:
+        kind: "absent"
+        selector:
+          label:
+            value: "App keeps stopping"
+          state:
+            visible: true

@@ -167,6 +167,10 @@ func TestElementActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkReq(t, f.last(), "POST", base+"/value", "", `{"text":"مرحبا"}`)
+	if err := c.SetValueAt(t.Context(), "e1", "Anna", 15); err != nil {
+		t.Fatal(err)
+	}
+	checkReq(t, f.last(), "POST", base+"/value", "", `{"frequency":15,"text":"Anna"}`)
 	for _, fn := range []func(string) error{
 		func(id string) error { return c.Click(t.Context(), id) },
 		func(id string) error { return c.Clear(t.Context(), id) },

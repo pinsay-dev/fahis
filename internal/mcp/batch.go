@@ -38,7 +38,7 @@ type batchData struct {
 func mutating(op string) bool {
 	switch op {
 	case action.OpTap, action.OpLongPress, action.OpFill, action.OpSwipe, action.OpNavigate,
-		action.OpPressDPad, action.OpLaunch, action.OpTerminate, action.OpOpenLink, action.OpPressKey,
+		action.OpPressDPad, action.OpLaunch, action.OpTerminate, action.OpOpenLink, action.OpPressKey, action.OpHideKeyboard,
 		action.OpEraseText, action.OpClearState, action.OpAddMedia:
 		return true
 	}

@@ -749,6 +749,8 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		return d.execSwipe(ctx, a)
 	case driver.KindPressKey:
 		return d.execPressKey(ctx, a)
+	case driver.KindHideKeyboard:
+		return d.execHideKeyboard(ctx)
 	case driver.KindLaunch:
 		return d.execLaunch(ctx, a)
 	case driver.KindTerminate:

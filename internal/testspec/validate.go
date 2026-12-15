@@ -23,7 +23,7 @@ func (i Issue) String() string {
 
 // Validate runs the static rules of SPEC §11.3 and returns every finding (nil means valid): each declared
 // platform needs one required assertion among the steps that apply to it (waits and cleanup steps never count),
-// and Apple platforms cannot use setup.reset clear_data. The findings are the same for either value of strict;
+// and tvOS cannot use setup.reset clear_data. The findings are the same for either value of strict;
 // it states the caller's policy: strict (the CLI default) fails on any finding, non-strict reports a draft's
 // findings and goes on. A validated test never has findings: Parse rejects it.
 func (t *Test) Validate(strict bool) []Issue {
@@ -36,7 +36,7 @@ func (t *Test) Validate(strict bool) []Issue {
 	}
 	if t.Setup.Reset == ResetClearData {
 		for _, p := range t.Platforms {
-			if p == driver.IOS || p == driver.TVOS {
+			if p == driver.TVOS {
 				issues = append(issues, Issue{Message: fmt.Sprintf("setup.reset clear_data is not supported on %s", p)})
 			}
 		}

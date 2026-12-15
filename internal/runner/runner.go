@@ -93,11 +93,27 @@ var opCapability = map[string]driver.CapabilityName{
 	action.OpWait:      driver.CapTree,
 	action.OpAssert:    driver.CapTree,
 
-	action.OpOpenLink:   driver.CapDeepLink,
-	action.OpPressKey:   driver.CapKeyPress,
-	action.OpEraseText:  driver.CapFill,
-	action.OpClearState: driver.CapAppReset,
-	action.OpAddMedia:   driver.CapMediaPush,
+	action.OpOpenLink:     driver.CapDeepLink,
+	action.OpPressKey:     driver.CapKeyPress,
+	action.OpHideKeyboard: driver.CapKeyPress,
+	action.OpEraseText:    driver.CapFill,
+	action.OpClearState:   driver.CapAppReset,
+	action.OpAddMedia:     driver.CapMediaPush,
+}
+
+// appResetBudget is added to the driver bound of a step that resets the app (clear_state, launch with clearState):
+// on an iOS simulator the reset copies, uninstalls and reinstalls the app, which takes far longer than a tap on a
+// busy machine (T37: a 3-core CI runner).
+const appResetBudget = 120 * time.Second
+
+// needsAppReset reports whether a step resets the app under test.
+func needsAppReset(s testspec.Step) bool {
+	for _, c := range capabilitiesOf(s) {
+		if c == driver.CapAppReset {
+			return true
+		}
+	}
+	return false
 }
 
 // capabilitiesOf returns the capabilities a step needs.
@@ -1069,6 +1085,10 @@ type executor struct {
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
 	depth    int               // block nesting of the step being run; 0 = top level
+
+	// keyboardLeft is set when a hide_keyboard step passed with driver.WarnKeyboardStillShown and no later
+	// hide_keyboard, launch or terminate has passed: a target not found may be under that keyboard (KeyboardHint).
+	keyboardLeft bool
 }
 
 // newGuard makes the foreground guard of one step: defaults.foregroundGuardMs (nil = 3000, 0 = off).
@@ -1142,8 +1162,12 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			sr.ErrorCode = codeCancelled
 		case dispatchTimeout > 0 && ctx.Err() == nil:
 			sr.ErrorCode, sr.Outcome = string(errcode.ActionTimeout), string(errcode.Unknown)
-			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (actionTimeoutMs + 5 s); the action may or may not have happened",
-				dispatchTimeout.Seconds())
+			budget := "actionTimeoutMs + 5 s"
+			if needsAppReset(s) {
+				budget = fmt.Sprintf("actionTimeoutMs + 5 s + %.0f s for the app reset", appResetBudget.Seconds())
+			}
+			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (%s); the action may or may not have happened",
+				dispatchTimeout.Seconds(), budget)
 		case ctx.Err() != nil:
 			sr.ErrorCode, sr.Message = string(errcode.ActionTimeout), "deadline exceeded"
 		default:
@@ -1280,6 +1304,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 				return sr, false
 			}
 			failStep(err, string(errcode.NotStarted))
+			if sr.ErrorCode == string(errcode.ElementNotFound) && e.keyboardLeft {
+				sr.Message += "; " + KeyboardHint
+			}
 			if sr.ErrorCode == string(errcode.ElementNotFound) && e.lastSnap != nil {
 				sr.Detail = nearestDetail(*s.Action.Target.Selector, e.lastSnap.Elements)
 			}
@@ -1295,7 +1322,11 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	if actionTimeout <= 0 {
 		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
 	}
-	dctx, dcancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
+	bound := actionTimeout + 5*time.Second
+	if needsAppReset(s) {
+		bound += appResetBudget
+	}
+	dctx, dcancel := context.WithTimeout(ctx, bound)
 	var res driver.ActionResult
 	var err error
 	var after *snapshot.Snapshot
@@ -1322,11 +1353,14 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
-		dispatchTimeout = actionTimeout + 5*time.Second
+		dispatchTimeout = bound
 	}
 	dcancel()
 	sr.Outcome = res.Outcome
 	sr.Warnings = res.Warnings
+	if err == nil {
+		e.noteKeyboard(s.Action.Op, res.Warnings)
+	}
 	if err != nil {
 		if skipUnsupported(err) {
 			return sr, false
@@ -1384,6 +1418,26 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 // observations (Flutter moves elements about 0.5 s after navigation), bounded by defaults.actionTimeoutMs.
 func (e *executor) actionable(ctx context.Context, sel selector.Selector) error {
 	return e.awaitActionable(ctx, sel, "")
+}
+
+// KeyboardHint ends the message of an ELEMENT_NOT_FOUND after a hide_keyboard that left the keyboard shown: on iOS
+// an element under the keyboard is not in the accessibility tree, so it reads as missing, not as covered.
+const KeyboardHint = "an on-screen keyboard is shown (hide_keyboard found no Done or Hide key); the target may be under it"
+
+// noteKeyboard keeps keyboardLeft after a dispatched step: hide_keyboard sets it from its warning, launch and
+// terminate clear it (the app's screen is gone).
+func (e *executor) noteKeyboard(op string, warnings []string) {
+	switch op {
+	case action.OpHideKeyboard:
+		e.keyboardLeft = false
+		for _, w := range warnings {
+			if strings.HasPrefix(w, driver.WarnKeyboardStillShown) {
+				e.keyboardLeft = true
+			}
+		}
+	case action.OpLaunch, action.OpTerminate:
+		e.keyboardLeft = false
+	}
 }
 
 // awaitActionable is actionable; a non-empty coverOp (tap, long-press) also treats a target whose tap point is

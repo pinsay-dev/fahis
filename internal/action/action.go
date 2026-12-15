@@ -30,11 +30,12 @@ const (
 	OpWait      = "wait"
 	OpAssert    = "assert"
 
-	OpOpenLink   = "open_link"
-	OpPressKey   = "press_key"
-	OpEraseText  = "erase_text"
-	OpClearState = "clear_state"
-	OpAddMedia   = "add_media"
+	OpOpenLink     = "open_link"
+	OpPressKey     = "press_key"
+	OpHideKeyboard = "hide_keyboard"
+	OpEraseText    = "erase_text"
+	OpClearState   = "clear_state"
+	OpAddMedia     = "add_media"
 )
 
 // Default parameter values and bounds from SPEC §9.2 and §10.1.
@@ -463,6 +464,9 @@ func (a *Action) Normalize() error {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("press_key repeat must be between %d and %d", MinRepeat, MaxRepeat))
 		}
 		return nil
+
+	case OpHideKeyboard:
+		return a.rejectFields(0)
 
 	case OpEraseText:
 		if err := a.rejectFields(fieldTarget | fieldChars); err != nil {
