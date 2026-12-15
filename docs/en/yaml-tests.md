@@ -572,7 +572,7 @@ steps:
 `status: validated` is a promise: static validation must find nothing, or the file is rejected. The static rules are:
 
 1. Every declared platform needs at least one required assertion: an `assert` step that is not `optional` and applies to that platform. Waits never count as assertions.
-2. `setup.reset: clear_data` is not supported on `ios` or `tvos`.
+2. `setup.reset: clear_data` is not supported on `tvos`.
 
 `status: draft` parses even when these rules find something, so an exporter can hand you a file to finish:
 

@@ -54,7 +54,8 @@ var fixtures = []struct{ name, wantErr, schema string }{
 	{"invalid_app_in_string", "$app is only allowed as the whole appId", "-"},
 	{"invalid_step_platform_not_declared", `platform "ios" is not declared`, "-"},
 	{"invalid_validated_without_assertion", "platform android has no required assertion", "-"},
-	{"invalid_clear_data_ios", "clear_data is not supported on ios", "-"},
+	{"invalid_clear_data_tvos", "clear_data is not supported on tvos", "-"},
+	{"valid_clear_data_ios", "", "valid"},
 }
 
 func TestFixtures(t *testing.T) {
@@ -158,8 +159,8 @@ func TestDraftWithoutAssertion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if issues := tt.Validate(true); len(issues) != 1 {
-		t.Fatalf("clear_data: %v", issues)
+	if issues := tt.Validate(true); len(issues) != 0 {
+		t.Fatalf("clear_data on ios is allowed: %v", issues)
 	}
 }
 

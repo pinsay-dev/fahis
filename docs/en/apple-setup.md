@@ -63,7 +63,7 @@ On macOS, `fahis run`, replay and MCP sessions drive an iOS simulator named `fah
 
 What differs from Android:
 
-- `setup.reset: clear_data` is not supported on Apple. Fahis never fakes it by terminating and relaunching the app.
+- `setup.reset: clear_data` works on iOS simulators: Fahis reinstalls the installed app from a copy of its bundle (data, defaults and privacy answers start fresh; keychain items stay). It is not supported on tvOS. Fahis never fakes it by terminating and relaunching the app.
 - `launch: true` starts the app fresh through WebDriverAgent (the app is relaunched for each session).
 - No Unicode input method is needed: text is set directly in the field.
 - One WebDriverAgent per simulator is reused for the whole `fahis run` or MCP server process, and it is stopped when that process exits.
