@@ -9,10 +9,14 @@
 - **Selector `label`** (a Schema 1 addition): matches an element's text or its accessibility label, as Maestro's `text` does ([YAML Tests](docs/en/yaml-tests.md)).
 - **Step `hide_keyboard`** in YAML and MCP (a Schema 1 addition): hides the on-screen keyboard when one is shown, and does nothing when none is. On iOS a keyboard with no Done or Hide key stays (Return is never pressed): the step passes with the warning "keyboard still shown", and a later `tap` or `long_press` under the keyboard is refused with `PRECONDITION_FAILED`; a target not found after it fails with `ELEMENT_NOT_FOUND` and a message saying the keyboard may cover it ([YAML Tests](docs/en/yaml-tests.md)).
 - **iOS simulators:** `clear_state` and `launch` with `clearState` now work; they reinstall the installed app, and keychain items stay ([Apple Setup](docs/en/apple-setup.md)).
+- **Support matrix:** iPhones in TestingBot's cloud are now `qualified on TestingBot real devices` (iPhone 16, iOS 26.5; [evidence](qualification/testingbot-real-devices.md)). iPhones on a local USB port stay `unqualified on hardware`.
 
 ### Fixed
 - iOS: when the text a `fill` typed reads back wrong, Fahis clears the field and types it once more at a slower speed before it fails. A React Native field in a just-installed app dropped a repeated letter at the default typing speed ("Anna" became "Ana"). A field that does not read back empty after the clear is never retyped, and a fill that still does not verify now fails with `INPUT_VERIFICATION_UNAVAILABLE` ("did not verify, also after one slower retype") instead of a bare `DRIVER_ERROR` "the action failed".
 - iOS: an empty secure field no longer counts its placeholder as a secret value, so a `label` selector on it (for example `label: Password`) finds it; before, the placeholder was redacted and the selector matched nothing (as on Android).
+- iOS: a SwiftUI toolbar button on iOS 26.5 no longer matches twice (wrapper rule looks through anonymous layers).
+- iOS: a tap on an element whose SwiftUI wrapper repeats its identifier and frame is no longer refused as ambiguous (the lookup tells them apart by type).
+- TestingBot: the "devices are busy, session queued" warning is shown only on the test that waited for the device, not on every test that reuses the session.
 
 ## 0.1.8 (2026-12-13)
 

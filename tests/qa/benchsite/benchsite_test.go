@@ -543,6 +543,30 @@ func TestQABenchsite(t *testing.T) {
 				}
 			}
 		}
+		// TestingBot real iPhones (fahis-testingbot Phase B, 2026-12-15): when the matrix qualifies the TestingBot iPhone
+		// row, the Fahis ios cell says so, keeps local USB iPhones unqualified, and no longer says the physical iPhone
+		// is not yet qualified. The Arabic cell names TestingBot too.
+		if levelOf["iOS (physical iPhone, TestingBot cloud)"] == "qualified on TestingBot real devices" {
+			c := strings.ToLower(text(cellOf["ios"]))
+			if !strings.Contains(c, "testingbot") || !strings.Contains(c, "qualified on testingbot real devices") {
+				t.Errorf("support matrix qualifies iOS on TestingBot real devices; the Fahis ios cell does not show it: %q", text(cellOf["ios"]))
+			}
+			if strings.Contains(c, "physical iphone not yet qualified") {
+				t.Errorf("Fahis ios cell still says the physical iPhone is not yet qualified: %q", text(cellOf["ios"]))
+			}
+			if strings.HasPrefix(levelOf["iOS (physical iPhone, local USB)"], "unqualified") && !strings.Contains(c, "usb") {
+				t.Errorf("Fahis ios cell does not keep local USB iPhones unqualified: %q", text(cellOf["ios"]))
+			}
+			if rs := elements(element(ar.src, "coverage"), `<tr\b[^>]*data-entry="fahis"`); len(rs) == 1 {
+				if tds, i := elements(rs[0], `<td\b`), indexOf(attrIDs, "ios"); i >= 0 && i < len(tds) && !strings.Contains(text(tds[i]), "TestingBot") {
+					t.Errorf("Arabic Fahis ios cell does not name TestingBot: %q", text(tds[i]))
+				}
+			}
+		} else if strings.HasPrefix(levelOf["iOS (physical iPhone)"], "unqualified") {
+			if c := strings.ToLower(text(cellOf["ios"])); !strings.Contains(c, "physical") || !strings.Contains(c, "not yet qualified") {
+				t.Errorf("Fahis ios cell does not say the physical iPhone is not yet qualified: %q", text(cellOf["ios"]))
+			}
+		}
 		tvc := strings.ToLower(text(cellOf["smart_tv"]))
 		if levelOf["LG webOS"] == "unsupported" && !strings.Contains(tvc, "webos unsupported") && !strings.Contains(tvc, "unsupported") {
 			t.Errorf("Fahis smart-TV cell does not show LG webOS as unsupported: %q", tvc)

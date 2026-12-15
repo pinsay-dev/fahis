@@ -1,0 +1,117 @@
+schemaVersion: 1
+name: "iOS parity: control flow"
+status: validated
+tags: [ios, native, parity]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+captures: [before]
+
+defaults:
+  actionTimeoutMs: 10000
+  waitTimeoutMs: 10000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-parity
+    tap:
+      target:
+        selector:
+          accessibilityId: open_parity
+
+  - id: parity-ready
+    wait:
+      predicate:
+        kind: visible
+        selector:
+          accessibilityId: link_params
+
+  - id: show-later
+    tap:
+      target:
+        selector: {accessibilityId: show_later}
+
+  - id: banner-not-yet
+    run_flow:
+      when:
+        visible: {accessibilityId: late_banner}
+      steps:
+        - id: unexpected
+          assert:
+            predicate: {kind: exists, selector: {accessibilityId: ar_step}}
+
+  - id: banner-wait
+    wait:
+      timeoutMs: 30000
+      predicate:
+        kind: visible
+        selector: {accessibilityId: late_banner}
+
+  - id: banner-now
+    run_flow:
+      when:
+        visible: {accessibilityId: late_banner}
+      steps:
+        - id: seen
+          assert:
+            predicate: {kind: exists, selector: {accessibilityId: ar_step}}
+
+  - id: until-three
+    repeat:
+      times: 10
+      while:
+        kind: absent
+        selector:
+          accessibilityId: counter
+          text: {regex: ".*٣.*"}
+      steps:
+        - id: tap-inc
+          tap:
+            target:
+              selector: {accessibilityId: inc}
+
+  - id: counter-three
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: counter}
+        expected: "العدد ٣"
+
+  - id: cancel-if-shown
+    tap:
+      target:
+        selector:
+          name: {regex: "Cancel|إلغاء"}
+    skipIfAbsent: true
+    absentTimeoutMs: 500
+
+  - id: remember-counter
+    copy_text:
+      target:
+        selector: {accessibilityId: counter}
+      from: text
+      into: before
+
+  - id: inc-again
+    tap:
+      target:
+        selector: {accessibilityId: inc}
+
+  - id: counter-changed
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: counter}
+        expected: "${before}"
+        negate: true
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app

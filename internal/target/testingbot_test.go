@@ -208,6 +208,61 @@ func TestTestingBotPoolReusesSession(t *testing.T) {
 	}
 }
 
+func TestTestingBotPoolQueuedWarningOnlyOnFirstOpen(t *testing.T) {
+	for _, platform := range []string{"android", "ios"} {
+		t.Run(platform, func(t *testing.T) {
+			srv, x := tbSetup(t)
+			x.Pool = NewTestingBotPool(func(string) {})
+			c := tbConfig(srv, nil)
+			if platform == "ios" {
+				front := iosApp
+				iosHub(t, srv, &front)
+				srv.CreateCaps = `{"platformName":"iOS","deviceName":"iPhone 17 Pro","platformVersion":"26.5","udid":"00008150-001234567890401C"}`
+				srv.Devices = append(srv.Devices, testingbot.Device{ID: 77, Name: "iPhone 17 Pro", ModelNumber: "A3101", PlatformName: "iOS", Version: "26.5"})
+				c = tbIOSConfig(srv)
+			}
+			for i := range srv.Devices {
+				srv.Devices[i].Available = false
+			}
+			ctx := context.Background()
+			busy := func(w []string) bool {
+				for _, l := range w {
+					if strings.HasPrefix(l, "all matching TestingBot devices are busy") {
+						return true
+					}
+				}
+				return false
+			}
+			a, err := x.Open(ctx, tbOpts(t, c, "sess_q_1", "a.fahis.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !busy(a.Warnings) {
+				t.Fatalf("first open warnings: %v", a.Warnings)
+			}
+			a.Report(ctx, CloudOutcome{TestName: "a.fahis.yaml", Passed: true})
+			if err := a.Session.Close(ctx); err != nil {
+				t.Fatal(err)
+			}
+			b, err := x.Open(ctx, tbOpts(t, c, "sess_q_2", "b.fahis.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if busy(b.Warnings) {
+				t.Fatalf("second open warnings: %v", b.Warnings)
+			}
+			if n := count(srv)("POST", "/wd/hub/session"); n != 1 {
+				t.Fatalf("creates: %d", n)
+			}
+			b.Report(ctx, CloudOutcome{TestName: "b.fahis.yaml", Passed: true})
+			if err := b.Session.Close(ctx); err != nil {
+				t.Fatal(err)
+			}
+			x.Pool.Shutdown(ctx)
+		})
+	}
+}
+
 func TestTestingBotPoolRetiresFailingSession(t *testing.T) {
 	srv, x := tbSetup(t)
 	var warns []string

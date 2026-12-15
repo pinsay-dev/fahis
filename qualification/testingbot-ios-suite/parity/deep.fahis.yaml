@@ -1,0 +1,37 @@
+schemaVersion: 1
+name: "iOS: element below WDA's default depth"
+status: validated
+tags: [ios, native, picker]
+platforms: [ios]
+
+app:
+  ios: dev.pinsay.fahis.demo.nativeios
+
+captures: [before]
+
+defaults:
+  actionTimeoutMs: 15000
+  waitTimeoutMs: 15000
+  pollMs: 200
+
+setup:
+  reset: none
+  launch: true
+
+steps:
+  - id: open-picker-screen
+    tap:
+      target:
+        selector: {accessibilityId: open_picker}
+
+  - id: deep-end
+    assert:
+      predicate:
+        kind: text
+        selector: {accessibilityId: deep_end}
+        expected: "عميق"
+
+finally:
+  - id: stop
+    terminate:
+      appId: $app
