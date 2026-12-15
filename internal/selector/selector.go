@@ -128,13 +128,13 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 		return -1, errcode.New(errcode.ElementNotFound, "selector matched 0 elements")
 	}
 	if len(matches) > 1 {
-		if s.Label != nil && onOneChain(matches, els) {
+		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
+		if s.Label != nil && !labelCollision && onOneChain(matches, els) {
 			return matches[len(matches)-1], nil
 		}
 		msg := fmt.Sprintf("selector matched %d elements", len(matches))
 		textCollision := s.Text != nil && matchProfile(s.Text.Match).Lossy() && hasDistinctValues(matches, els, elementText)
 		nameCollision := s.Name != nil && matchProfile(s.Name.Match).Lossy() && hasDistinctValues(matches, els, elementName)
-		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
 		if textCollision || nameCollision || labelCollision {
 			msg += ": normalization made distinct texts equal"
 		}

@@ -642,6 +642,20 @@ func TestLabelSiblingsStayAmbiguous(t *testing.T) {
 	}
 }
 
+func TestLabelLossyCollisionOnOneChainIsAmbiguous(t *testing.T) {
+	els := []distiller.Element{
+		{Role: distiller.RoleButton, Name: "أمل", Visible: true, Enabled: true, ParentIndex: -1},
+		{Role: distiller.RoleText, Text: "امل", Visible: true, Enabled: true, ParentIndex: 0},
+	}
+	_, err := Resolve(Selector{Atom: Atom{Label: &TextMatch{Value: "امل", Match: arabic.AR}}}, els)
+	if code := errcode.CodeOf(err); code != errcode.AmbiguousSelector {
+		t.Fatalf("code = %q, want %q (err %v)", code, errcode.AmbiguousSelector, err)
+	}
+	if !strings.Contains(err.Error(), "normalization made distinct texts equal") {
+		t.Fatalf("err = %v, want the normalization note", err)
+	}
+}
+
 func TestLabelValidate(t *testing.T) {
 	if err := (Selector{Atom: Atom{Label: &TextMatch{Value: "x"}}}).Validate(); err != nil {
 		t.Fatalf("label only: %v", err)
