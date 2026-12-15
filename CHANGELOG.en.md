@@ -12,6 +12,8 @@
 - **Support matrix:** iPhones in TestingBot's cloud are now `qualified on TestingBot real devices` (iPhone 16, iOS 26.5; [evidence](qualification/testingbot-real-devices.md)). iPhones on a local USB port stay `unqualified on hardware`.
 
 ### Fixed
+- `fahis ecr compile` refuses two traces whose compiled tests would be written to the same file with different content (for example the ids `a b` and `a/b` with one `--out`); before, the later one silently replaced the earlier.
+- `fahis ecr replay` refuses an ordinary parameter whose `ECR_PARAM_<NAME>` is listed in `allowedSecretEnv` (`POLICY_DENIED`); Fahis passes such a value only as a secret.
 - iOS: when the text a `fill` typed reads back wrong, Fahis clears the field and types it once more at a slower speed before it fails. A React Native field in a just-installed app dropped a repeated letter at the default typing speed ("Anna" became "Ana"). A field that does not read back empty after the clear is never retyped, and a fill that still does not verify now fails with `INPUT_VERIFICATION_UNAVAILABLE` ("did not verify, also after one slower retype") instead of a bare `DRIVER_ERROR` "the action failed".
 - iOS: an empty secure field no longer counts its placeholder as a secret value, so a `label` selector on it (for example `label: Password`) finds it; before, the placeholder was redacted and the selector matched nothing (as on Android).
 - Android: an empty password field's hint is no longer taken for a secret value, so a `label` selector on it (for example `label: Password`) finds it.

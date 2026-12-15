@@ -154,10 +154,62 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 				err  error
 			}
 			var failures []failure
+			type pending struct {
+				file string
+				tr   *ecr.Trace
+				art  *ecr.Artifact
+				key  string
+			}
+			var todo []pending
 			for _, file := range args {
-				c, err := compileTrace(file, out, opts)
+				tr, art, err := compileOnly(file, opts)
 				if err != nil {
 					failures = append(failures, failure{file, err})
+					continue
+				}
+				dir := out
+				if dir == "" {
+					dir = filepath.Dir(file)
+				}
+				todo = append(todo, pending{file, tr, art, filepath.Clean(filepath.Join(dir, art.Name+".fahis.yaml"))})
+			}
+			groups := map[string][]int{}
+			for i, p := range todo {
+				groups[p.key] = append(groups[p.key], i)
+			}
+			refuse := map[int]bool{}
+			for _, idx := range groups {
+				same := true
+				for _, i := range idx[1:] {
+					if !bytes.Equal(todo[i].art.YAML, todo[idx[0]].art.YAML) || !bytes.Equal(todo[i].art.MapJSON, todo[idx[0]].art.MapJSON) {
+						same = false
+					}
+				}
+				if same {
+					continue
+				}
+				for _, i := range idx {
+					refuse[i] = true
+				}
+			}
+			var written []pending
+			for i, p := range todo {
+				if !refuse[i] {
+					written = append(written, p)
+					continue
+				}
+				var others []string
+				for _, j := range groups[p.key] {
+					if j != i {
+						others = append(others, todo[j].file)
+					}
+				}
+				failures = append(failures, failure{p.file, errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: its compiled test %s would also be written by %s; give the traces different ids or --out folders", p.file, p.key, strings.Join(others, ", ")))})
+			}
+			for _, p := range written {
+				c, err := writeCompiled(p.file, out, p.tr, p.art)
+				if err != nil {
+					failures = append(failures, failure{p.file, err})
 					continue
 				}
 				done = append(done, c)
@@ -286,6 +338,15 @@ func (a *app) newECRReplayCmd() *cobra.Command {
 			values, fromFile, err := replayParams(c.tr.Params, params)
 			if err != nil {
 				return err
+			}
+			allowed := map[string]bool{}
+			for _, n := range a.loaded.Config.AllowedSecretEnv {
+				allowed[n] = true
+			}
+			for _, p := range c.tr.Params {
+				if !p.Secret && !fromFile[p.Name] && allowed["ECR_PARAM_"+p.Name] {
+					return errcode.New(errcode.PolicyDenied, fmt.Sprintf("ECR_PARAM_%s is a secret in allowedSecretEnv, but the trace declares %s as an ordinary parameter: Fahis passes that value only as a secret", p.Name, p.Name))
+				}
 			}
 			vars := map[string]string{}
 			for _, p := range c.tr.Params {

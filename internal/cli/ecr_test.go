@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -54,12 +55,12 @@ func TestECRCompile(t *testing.T) {
 			t.Fatal(err)
 		}
 		st, _ := os.Stat(p)
-		if st.Mode().Perm() != 0o644 {
+		if runtime.GOOS != "windows" && st.Mode().Perm() != 0o644 {
 			t.Errorf("%s mode %v", p, st.Mode().Perm())
 		}
 		before[p], mtimes[p] = b, st.ModTime()
 	}
-	if st, _ := os.Stat(out); st.Mode().Perm() != 0o755 {
+	if st, _ := os.Stat(out); runtime.GOOS != "windows" && st.Mode().Perm() != 0o755 {
 		t.Errorf("folder mode %v", st.Mode().Perm())
 	}
 	// A second compile leaves the same bytes and does not touch the files.
@@ -152,6 +153,74 @@ func TestECRCompileJSONOneDocument(t *testing.T) {
 	}
 	if d = run(0, good); !d.OK || len(d.Compiled) != 1 || len(d.Refused) != 0 {
 		t.Fatalf("one good: %+v", d)
+	}
+}
+
+func TestECRCompileCollidingOutputs(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	write := func(name, id string) string {
+		p := filepath.Join(dir, name)
+		body := strings.Replace(ecrWithOK, `"id":"login"`, `"id":"`+id+`"`, 1)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	a, b := write("a.trace.json", "a b"), write("b.trace.json", "a/b")
+	out := filepath.Join(dir, "out")
+	code, _, stderr := runECR(t, deps{}, "ecr", "compile", a, b, "--out", out)
+	if code != errcode.ExitInvalidInput || strings.Count(stderr, "would also be written by") != 2 ||
+		!strings.Contains(stderr, "a.trace.json: its compiled test") || !strings.Contains(stderr, "b.trace.json: its compiled test") {
+		t.Fatalf("collision: exit %d stderr %q", code, stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("a refused trace wrote into --out: %v", err)
+	}
+
+	// The same trace file twice compiles to the same bytes: written once, reported twice.
+	code, stdout, stderr := runECR(t, deps{}, "ecr", "compile", a, a, "--out", out)
+	if code != 0 || strings.Count(stdout, "compiled a b -> ") != 2 {
+		t.Fatalf("same file twice: exit %d stdout %q stderr %q", code, stdout, stderr)
+	}
+	files, _ := filepath.Glob(filepath.Join(out, "*.fahis.yaml"))
+	if len(files) != 1 {
+		t.Fatalf("yaml files %v, want one", files)
+	}
+}
+
+func TestECRReplaySecretEnvIsNotAnOrdinaryParameter(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	body := strings.Replace(ecrWithOK, `"steps":[`, `"params":[{"name":"WORD","secret":false}],"steps":[`, 1)
+	trace := filepath.Join(dir, "word.trace.json")
+	if err := os.WriteFile(trace, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"], "allowedSecretEnv": ["ECR_PARAM_WORD"],
+		"targets": {"dev": {"platform": "android", "device": "emulator-5580", "app": "com.example.app"}}}`)
+	runs := filepath.Join(dir, "runs")
+	t.Setenv("ECR_PARAM_WORD", "x")
+	code, _, stderr := runECR(t, deps{opener: failingOpener{msg: "no device"}}, "--config", cfg, "ecr", "replay", trace,
+		"--target", "dev", "--out", filepath.Join(dir, "ecr"), "--output", runs)
+	want := "ECR_PARAM_WORD is a secret in allowedSecretEnv, but the trace declares WORD as an ordinary parameter: Fahis passes that value only as a secret"
+	if code != errcode.ExitSecurity || !strings.Contains(stderr, want) {
+		t.Fatalf("exit %d stderr %q", code, stderr)
+	}
+	if files, _ := filepath.Glob(filepath.Join(runs, "*")); len(files) != 0 {
+		t.Fatalf("a run started: %v", files)
+	}
+
+	// The same parameter from the --params file is not refused.
+	t.Setenv("ECR_PARAM_WORD", "")
+	file := filepath.Join(dir, "params.json")
+	if err := os.WriteFile(file, []byte(`{"WORD": "x"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, stderr = runECR(t, deps{opener: failingOpener{msg: "no device"}}, "--config", cfg, "ecr", "replay", trace,
+		"--target", "dev", "--out", filepath.Join(dir, "ecr"), "--output", runs, "--params", file)
+	if strings.Contains(stderr, "is a secret in allowedSecretEnv") {
+		t.Fatalf("a file value was refused: %s", stderr)
 	}
 }
 

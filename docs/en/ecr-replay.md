@@ -42,7 +42,7 @@ fahis ecr replay traces/anna-first-item-mobile.trace.json --target android-dev -
 | `--timeout DURATION` | The deadline for the test. Default: `2m`. |
 | `--report FILE` | Also write the result as JSON to this file. |
 
-**Parameters.** A trace can declare parameters, such as an item title or a password. Fahis reads each value from the environment variable `ECR_PARAM_<NAME>` first, then from `--params`. The environment wins. A declared parameter with no value stops the replay with `INVALID_INPUT` (exit 2) and names the parameter. Values are never printed. A parameter marked `secret` reaches the app through the environment variable only, so it must be listed in `allowedSecretEnv` in `fahis.config.json`, or Fahis refuses it with `POLICY_DENIED`:
+**Parameters.** A trace can declare parameters, such as an item title or a password. Fahis reads each value from the environment variable `ECR_PARAM_<NAME>` first, then from `--params`. The environment wins. A declared parameter with no value stops the replay with `INVALID_INPUT` (exit 2) and names the parameter. Values are never printed. An ordinary parameter whose `ECR_PARAM_<NAME>` is listed in `allowedSecretEnv` is refused with `POLICY_DENIED`: that value is passed only as a secret. A parameter marked `secret` reaches the app through the environment variable only, so it must be listed in `allowedSecretEnv` in `fahis.config.json`, or Fahis refuses it with `POLICY_DENIED`:
 
 ```json fahis-config
 {"schemaVersion": 1, "allowedApps": ["com.example.tinytodo"], "allowedSecretEnv": ["ECR_PARAM_PASSWORD"]}
@@ -287,3 +287,5 @@ steps:
 - ECR laws L5 and L6 are not claimed.
 - On an iOS simulator, `clear_state` reinstalls the installed app. Keychain items survive, as they do after a real uninstall.
 - On iOS, a keyboard with no Done or Hide key stays on screen after `hideKeyboard`: Fahis never presses Return, which can submit a form. A button under that keyboard is not in the accessibility tree, so the next `tap`, `long_press`, `fill` or `erase_text` on it fails with `ELEMENT_NOT_FOUND`, and the message says the keyboard may cover the target. The sign-up screen of mobile-agent-testers' Tiny Todo app is such a case (its `Continue` button sits under the keyboard): its traces replay on Android but not on iOS.
+- One compile or replay per `--out` folder at a time: two runs that share it can replace each other's compiled test.
+- On Android a secret parameter is typed through the Fahis Unicode IME (a protected field is never read back); without it the step fails with `UNSUPPORTED_CAPABILITY`.
