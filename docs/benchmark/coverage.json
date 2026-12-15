@@ -82,16 +82,20 @@
         },
         "ios": {
           "value": "yes",
-          "text_en": "Qualified on simulator; physical iPhone not yet qualified",
-          "text_ar": "مُختبَر على المحاكي؛ iPhone الفعلي غير مُختبَر بعد",
+          "text_en": "Qualified on simulator and on TestingBot real iPhones; local USB iPhones not yet qualified",
+          "text_ar": "مُختبَر على المحاكي وعلى أجهزة iPhone الفعلية في TestingBot؛ أجهزة iPhone الموصولة محلياً عبر USB غير مُختبَرة بعد",
           "source": "",
           "matrix": [
             [
               "iOS (simulator)",
               "Native"
+            ],
+            [
+              "iOS (physical iPhone, TestingBot cloud)",
+              "Native"
             ]
           ],
-          "level": "qualified (emulator/simulator)"
+          "level": "qualified (emulator/simulator) / qualified on TestingBot real devices"
         },
         "smart_tv": {
           "value": "partial",
