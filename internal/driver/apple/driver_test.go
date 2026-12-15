@@ -1167,3 +1167,34 @@ func TestNewSetsSnapshotDepth(t *testing.T) {
 		t.Fatalf("message = %v", err)
 	}
 }
+
+func placeholderHandle(placeholder string) string {
+	return encodeHandle(&driver.RawNode{Class: "XCUIElementTypeTextField", Hint: placeholder, Bounds: driver.Bounds{20, 200, 220, 280}})
+}
+
+func TestFillFindsFieldByPlaceholder(t *testing.T) {
+	d, f, s := newTestDriver(t, driver.IOS, nil)
+	s.found["predicate string|type == 'XCUIElementTypeTextField' AND placeholderValue == 'Na\\'me'"] = []string{"e9"}
+	s.rects["e9"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
+	s.value = "Ann"
+	if _, err := d.Execute(t.Context(), fillAction(placeholderHandle("Na'me"), "Ann")); err != nil {
+		t.Fatal(err)
+	}
+	if countPaths(f, "/element/e9/click") != 1 || countPaths(f, "/element/e9/value") != 1 {
+		t.Fatalf("requests = %+v", f.requests())
+	}
+}
+
+func TestFillFindsFieldByTypeAloneAndBounds(t *testing.T) {
+	d, f, s := newTestDriver(t, driver.IOS, nil)
+	s.found["predicate string|type == 'XCUIElementTypeTextField'"] = []string{"a", "b"}
+	s.rects["a"] = Rect{X: 100, Y: 300, Width: 100, Height: 40}
+	s.rects["b"] = Rect{X: 10, Y: 100, Width: 100, Height: 40}
+	s.value = "x"
+	if _, err := d.Execute(t.Context(), fillAction(placeholderHandle(""), "x")); err != nil {
+		t.Fatal(err)
+	}
+	if countPaths(f, "/element/b/click") != 1 || countPaths(f, "/element/a/click") != 0 {
+		t.Fatalf("requests = %+v", f.requests())
+	}
+}

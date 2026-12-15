@@ -96,3 +96,36 @@ func TestInvalidHandlesSendNoWDARequestAndLeakNothing(t *testing.T) {
 		t.Fatal("an invalid handle reached WDA")
 	}
 }
+
+func TestHandlePlaceholderRoundTripAndRule(t *testing.T) {
+	b := driver.Bounds{1, 2, 30, 40}
+	d, err := decodeHandle(encodeHandle(&driver.RawNode{Class: "XCUIElementTypeTextField", Hint: "Name", Bounds: b}))
+	if err != nil || d.P != "Name" {
+		t.Fatalf("decoded = %+v, %v", d, err)
+	}
+	for _, n := range []*driver.RawNode{
+		{Class: "XCUIElementTypeTextField", ResourceID: "id", Hint: "Name", Bounds: b},
+		{Class: "XCUIElementTypeTextField", AccessibilityLabel: "Name", Hint: "Name", Bounds: b},
+	} {
+		if d, err := decodeHandle(encodeHandle(n)); err != nil || d.P != "" {
+			t.Fatalf("p kept with id or label: %+v, %v", d, err)
+		}
+	}
+}
+
+func TestDecodeHandleWithoutPlaceholder(t *testing.T) {
+	enc := func(s string) string { return "wda1:" + base64.RawURLEncoding.EncodeToString([]byte(s)) }
+	d, err := decodeHandle(enc(`{"c":"XCUIElementTypeTextField","i":"","l":"","b":[1,2,3,4]}`))
+	if err != nil || d.P != "" {
+		t.Fatalf("old handle: %+v, %v", d, err)
+	}
+	for name, h := range map[string]string{
+		"p number":    enc(`{"c":"XCUIElementTypeTextField","i":"","l":"","p":1,"b":[1,2,3,4]}`),
+		"duplicate p": enc(`{"c":"XCUIElementTypeTextField","i":"","l":"","p":"a","p":"a","b":[1,2,3,4]}`),
+		"case P vs p": enc(`{"c":"XCUIElementTypeTextField","i":"","l":"","p":"a","P":"a","b":[1,2,3,4]}`),
+	} {
+		if _, err := decodeHandle(h); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}

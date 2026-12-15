@@ -391,7 +391,7 @@ func predicateEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s)
 }
 
-// lookup finds the one element the handle describes: identifier first, else class and label, then keeps the
+// lookup finds the one element the handle describes: identifier first, else class and label (or placeholder, or class alone), then keeps the
 // candidates whose frame matches the observed bounds.
 func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error) {
 	var ids []string
@@ -399,7 +399,13 @@ func (d *Driver) lookup(ctx context.Context, h handleData) (string, Rect, error)
 	if h.I != "" {
 		ids, err = d.c.FindElements(ctx, "accessibility id", h.I)
 	} else {
-		pred := "type == '" + predicateEscape(h.C) + "' AND label == '" + predicateEscape(h.L) + "'"
+		pred := "type == '" + predicateEscape(h.C) + "'"
+		switch {
+		case h.L != "":
+			pred += " AND label == '" + predicateEscape(h.L) + "'"
+		case h.P != "":
+			pred += " AND placeholderValue == '" + predicateEscape(h.P) + "'"
+		}
 		ids, err = d.c.FindElements(ctx, "predicate string", pred)
 	}
 	if err != nil {
@@ -456,9 +462,6 @@ func (d *Driver) fill(ctx context.Context, a driver.ResolvedAction, res *driver.
 	h, err := decodeHandle(a.Handle)
 	if err != nil {
 		return err
-	}
-	if h.I == "" && h.L == "" {
-		return errcode.New(errcode.InvalidInput, "fill target has no identifier or label to find it by")
 	}
 	id, _, err := d.lookup(ctx, h)
 	if err != nil {
@@ -851,9 +854,6 @@ func (d *Driver) eraseText(ctx context.Context, a driver.ResolvedAction) error {
 	h, err := decodeHandle(a.Handle)
 	if err != nil {
 		return err
-	}
-	if h.I == "" && h.L == "" {
-		return errcode.New(errcode.InvalidInput, "erase_text target has no identifier or label to find it by")
 	}
 	id, _, err := d.lookup(ctx, h)
 	if err != nil {
