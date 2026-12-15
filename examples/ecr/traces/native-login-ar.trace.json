@@ -1,0 +1,121 @@
+{
+  "schema": "ecr.trace/0",
+  "id": "native-login-ar",
+  "adapter": {
+    "id": "mobile-maestro"
+  },
+  "persona": {
+    "id": "layla",
+    "profile": "Arabic speaker who reads right to left.",
+    "goal": "Sign in with her Arabic name.",
+    "locale": "ar-SA"
+  },
+  "params": [
+    {
+      "name": "PASSWORD",
+      "secret": true,
+      "description": "Any non-empty password: the demo accepts it"
+    }
+  ],
+  "invariants": [],
+  "steps": [
+    {
+      "id": "open",
+      "action": {
+        "kind": "launchApp",
+        "appId": "dev.pinsay.fahis.demo.nativeapp",
+        "clearState": true
+      },
+      "checkpoints": [
+        {
+          "id": "login-shown",
+          "check": {
+            "kind": "visible",
+            "target": {
+              "text": "تسجيل الدخول"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "user-field",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "id": "user"
+        }
+      },
+      "checkpoints": []
+    },
+    {
+      "id": "user",
+      "action": {
+        "kind": "inputText",
+        "text": "مستخدم تجريبي"
+      },
+      "checkpoints": [
+        {
+          "id": "name-echoed",
+          "check": {
+            "kind": "visible",
+            "target": {
+              "text": "مستخدم تجريبي"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "password-field",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "id": "password"
+        }
+      },
+      "checkpoints": []
+    },
+    {
+      "id": "password",
+      "action": {
+        "kind": "inputText",
+        "text": {
+          "param": "PASSWORD"
+        }
+      },
+      "checkpoints": []
+    },
+    {
+      "id": "keyboard",
+      "action": {
+        "kind": "hideKeyboard"
+      },
+      "checkpoints": []
+    },
+    {
+      "id": "login",
+      "action": {
+        "kind": "tapOn",
+        "target": {
+          "id": "login"
+        }
+      },
+      "checkpoints": [
+        {
+          "id": "no-error",
+          "check": {
+            "kind": "notVisible",
+            "target": {
+              "text": "اسم المستخدم مطلوب"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "exploredAt": "2026-12-15T00:00:00.000Z",
+    "agent": "written by hand from the source of the Fahis native demos"
+  }
+}
