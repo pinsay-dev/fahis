@@ -51,6 +51,7 @@ title: الانتقال من Maestro
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | يفتح في `appId` (الافتراضي `$app`). والمخططات `file` و`content` و`javascript` و`intent` و`data` مرفوضة. |
 | `pressKey: Home` / `Enter` / `Back` | `press_key: {key: home}` / `enter` / `back` | وأيضاً `backspace` و`tab` و`search`. مفاتيح الصوت والطاقة والريموت غير متاحة. وعلى محاكيات iOS `back` و`search` غير مدعومين. |
+| `hideKeyboard` | `hide_keyboard: {}` | لا يضغط رجوع أبدًا دون لوحة مفاتيح ظاهرة. |
 | `back` | `press_key: {key: back}` | Android فقط. |
 | `eraseText: 5` | `erase_text: {target: …, chars: 5}` | يحتاج فاحِص حقلاً هدفاً. وبدون `chars` يُمسح الحقل. |
 | `inputText: "..."` | `fill: {target: …, text: "..."}` | يمر النص العربي عبر لوحة مفاتيح فاحِص (`inputMode: auto`)، انظر [إدخال Unicode](unicode-input.md). |

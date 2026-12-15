@@ -37,7 +37,7 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 	// notification can change it), so that app must be allowed; an unknown foreground app never authorizes input.
 	// launch and terminate check their own target app below instead.
 	switch a.Op {
-	case OpTap, OpLongPress, OpFill, OpSwipe, OpNavigate, OpPressDPad, OpPressKey, OpEraseText:
+	case OpTap, OpLongPress, OpFill, OpSwipe, OpNavigate, OpPressDPad, OpPressKey, OpHideKeyboard, OpEraseText:
 		if !policy.AllowsApp(fresh.AppID) {
 			return driver.ResolvedAction{}, errcode.New(errcode.PolicyDenied,
 				fmt.Sprintf("foreground app %q is not allowed by policy", fresh.AppID))
@@ -198,6 +198,10 @@ func Resolve(a Action, snap *snapshot.Snapshot, store *snapshot.Store, fresh *sn
 		ra.Kind = driver.KindPressKey
 		ra.Key = pressKeyNames[a.Key]
 		ra.Repeat = *a.Repeat
+		return ra, nil
+
+	case OpHideKeyboard:
+		ra.Kind = driver.KindHideKeyboard
 		return ra, nil
 
 	case OpEraseText:

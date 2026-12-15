@@ -407,6 +407,18 @@
         {
           "additionalProperties": false,
           "properties": {
+            "op": {
+              "const": "hide_keyboard"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
             "chars": {
               "maximum": 1000,
               "minimum": 1,

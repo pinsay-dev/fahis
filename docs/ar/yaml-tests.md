@@ -136,7 +136,7 @@ finally:
 | `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها. |
 | `platforms` | نعم | قائمة غير فارغة من منصات فريدة: `android` و`android-tv` و`ios` و`tvos` و`tizen` و`webos`. |
 | `app` | نعم | معرّف تطبيق واحد بالضبط لكل منصة مُعلنة، ولا غيرها. |
-| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
+| `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key` و`hide_keyboard`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
 | `variables` | لا | اسم إلى قيمة نصية. |
 | `secrets` | لا | اسم السر إلى اسم متغير البيئة. |
 | `defaults` | لا | `actionTimeoutMs` و`waitTimeoutMs` (كل منهما من 0 إلى 120000، الافتراضي 10000)، و`pollMs` (من 50 إلى 5000، الافتراضي 200)، و`match` (الافتراضي: `textMatch` في المشروع، وافتراضيه `ar`)، و`foregroundGuardMs` (0 أو من 1000 إلى 60000، الافتراضي 3000؛ انظر [الاختبارات السلبية](negative-tests.md#حارس-الواجهة-الأمامية)). |
@@ -171,6 +171,8 @@ finally:
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
 | `press_key` | `key` (`enter` و`back` و`home` و`backspace` و`tab` و`search`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
+| `hide_keyboard` | يُخفي لوحة المفاتيح الظاهرة على الشاشة إن وُجدت، ولا يفعل شيئًا إن لم تكن ظاهرة، فلا يغادر الشاشة أبدًا. ويفشل إذا بقيت اللوحة ظاهرة. | ضغطة رجوع واحدة، فقط واللوحة ظاهرة | إخفاء لوحة WDA بمفتاح Done أو Hide keyboard (لا Return أبدًا) |
+| `hide_keyboard` | لا شيء |
 | `erase_text` | `target` و`chars` (من 1 إلى 1000، اختياري) |
 | `clear_state` | `appId` (الافتراضي `$app`) |
 | `add_media` | `files` (من 1 إلى 10 مسارات) |

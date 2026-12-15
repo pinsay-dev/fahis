@@ -855,6 +855,9 @@
           "$ref": "#/$defs/stepPressKey"
         },
         {
+          "$ref": "#/$defs/stepHideKeyboard"
+        },
+        {
           "$ref": "#/$defs/stepEraseText"
         },
         {
@@ -1694,6 +1697,33 @@
               "maximum": 20
             }
           }
+        }
+      }
+    },
+    "stepHideKeyboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "hide_keyboard"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/stepId"
+        },
+        "description": {
+          "type": "string"
+        },
+        "platforms": {
+          "$ref": "#/$defs/stepPlatforms"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "hide_keyboard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
         }
       }
     },

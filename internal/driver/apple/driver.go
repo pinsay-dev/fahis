@@ -325,6 +325,8 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		err = d.swipe(ctx, a)
 	case driver.KindPressKey:
 		err = d.pressKey(ctx, a)
+	case driver.KindHideKeyboard:
+		err = d.hideKeyboard(ctx)
 	case driver.KindLaunch, driver.KindTerminate:
 		err = d.app(ctx, a)
 	case driver.KindOpenLink:
@@ -653,6 +655,65 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 		if button == "" && typed == "" {
 			d.waitLeftApp(ctx)
 		}
+	}
+	return nil
+}
+
+// dismissKeyNames are the keys hide_keyboard asks WDA to tap to hide the keyboard; never Return (it can submit a
+// form or add a line).
+var dismissKeyNames = []string{"Done", "done", "Hide keyboard"}
+
+const keyboardStaysMsg = "keyboard still shown; no Done or Hide keyboard key"
+
+// keyboardShown reports whether the source has an XCUIElementTypeKeyboard element.
+func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
+	src, _, err := d.source(ctx)
+	if err != nil {
+		return false, err
+	}
+	root, _, err := ParseSource(src, SourceOptions{Scale: d.scale, Platform: d.opts.Platform})
+	if err != nil {
+		return false, err
+	}
+	var has func(n *driver.RawNode) bool
+	has = func(n *driver.RawNode) bool {
+		if n.Class == typeNS+"Keyboard" {
+			return true
+		}
+		for _, c := range n.Children {
+			if has(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return has(root), nil
+}
+
+// hideKeyboard hides a shown keyboard through WDA's keyboard dismiss and does nothing when none is shown (D2).
+func (d *Driver) hideKeyboard(ctx context.Context) error {
+	if d.opts.Platform == driver.TVOS {
+		return unsupported("hide_keyboard is not supported on tvOS")
+	}
+	if err := d.require(driver.CapKeyPress); err != nil {
+		return err
+	}
+	shown, err := d.keyboardShown(ctx)
+	if err != nil {
+		return err
+	}
+	if !shown {
+		return nil
+	}
+	var p progress
+	if err := p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) }); err != nil {
+		return errcode.New(errcode.DriverError, keyboardStaysMsg+": "+err.Error())
+	}
+	if shown, err = d.keyboardShown(ctx); err != nil {
+		return err
+	}
+	if shown {
+		return errcode.New(errcode.DriverError, keyboardStaysMsg)
 	}
 	return nil
 }

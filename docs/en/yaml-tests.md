@@ -136,7 +136,7 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `tags` | no | Unique non-empty strings; `fahis run --tag` selects by them. |
 | `platforms` | yes | Non-empty list of unique platforms: `android`, `android-tv`, `ios`, `tvos`, `tizen`, `webos`. |
 | `app` | yes | Exactly one app ID for each declared platform, and no other. |
-| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
+| `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`, `hide_keyboard`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
 | `variables` | no | Name to string value. |
 | `secrets` | no | Secret name to environment variable name. |
 | `defaults` | no | `actionTimeoutMs`, `waitTimeoutMs` (each 0 to 120000, default 10000), `pollMs` (50 to 5000, default 200), `match` (default: the project's `textMatch`, which defaults to `ar`), `foregroundGuardMs` (0 or 1000 to 60000, default 3000; see [Negative Tests](negative-tests.md#the-foreground-guard)). |
@@ -171,6 +171,8 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `terminate` | `appId` (an `allowedApps` entry, or `$app`); the Maestro `stopApp` |
 | `open_link` | `url`, `appId` (default `$app`) |
 | `press_key` | `key` (`enter`, `back`, `home`, `backspace`, `tab`, `search`), `repeat` (1 to 20, default 1) |
+| `hide_keyboard` | Hides the on-screen keyboard if one is shown; does nothing when none is, so it never leaves the screen. Fails when the keyboard stays. | One Back, only while a keyboard is shown | WDA keyboard dismiss with Done or Hide keyboard (never Return) |
+| `hide_keyboard` | none |
 | `erase_text` | `target`, `chars` (1 to 1000, optional) |
 | `clear_state` | `appId` (default `$app`) |
 | `add_media` | `files` (1 to 10 paths) |

@@ -7,13 +7,14 @@ type ActionKind string
 
 // Action kinds. Waits and assertions never reach a driver.
 const (
-	KindTap       ActionKind = "tap"
-	KindLongPress ActionKind = "long_press"
-	KindFill      ActionKind = "fill"
-	KindSwipe     ActionKind = "swipe"
-	KindPressKey  ActionKind = "press_key"
-	KindLaunch    ActionKind = "launch"
-	KindTerminate ActionKind = "terminate"
+	KindTap          ActionKind = "tap"
+	KindLongPress    ActionKind = "long_press"
+	KindFill         ActionKind = "fill"
+	KindSwipe        ActionKind = "swipe"
+	KindPressKey     ActionKind = "press_key"
+	KindHideKeyboard ActionKind = "hide_keyboard"
+	KindLaunch       ActionKind = "launch"
+	KindTerminate    ActionKind = "terminate"
 
 	KindOpenLink   ActionKind = "open_link"
 	KindEraseText  ActionKind = "erase_text"

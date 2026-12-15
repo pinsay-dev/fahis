@@ -472,7 +472,7 @@ func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, re
 		return require(driver.CapDPad)
 	case action.OpOpenLink:
 		return require(driver.CapDeepLink)
-	case action.OpPressKey:
+	case action.OpPressKey, action.OpHideKeyboard:
 		return require(driver.CapKeyPress)
 	case action.OpEraseText:
 		return require(driver.CapFill)

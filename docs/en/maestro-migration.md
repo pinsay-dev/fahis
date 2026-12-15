@@ -51,6 +51,7 @@ This page maps each [Maestro](https://maestro.mobile.dev) construct to its Fahis
 | `stopApp` | `terminate: {appId: "$app"}` | |
 | `openLink: "scheme://path"` | `open_link: {url: "…"}` | Opens in `appId` (default `$app`). `file`, `content`, `javascript`, `intent` and `data` schemes are refused. |
 | `pressKey: Home` / `Enter` / `Back` | `press_key: {key: home}` / `enter` / `back` | Also `backspace`, `tab`, `search`. Volume, power and remote keys are not available. On iOS simulators `back` and `search` are unsupported. |
+| `hideKeyboard` | `hide_keyboard: {}` | Never presses Back without a keyboard on screen. |
 | `back` | `press_key: {key: back}` | Android only. |
 | `eraseText: 5` | `erase_text: {target: …, chars: 5}` | Fahis needs a target field. Without `chars` the field is cleared. |
 | `inputText: "..."` | `fill: {target: …, text: "..."}` | Arabic text goes through the Fahis keyboard (`inputMode: auto`), see [Unicode Input](unicode-input.md). |

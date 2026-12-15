@@ -11,6 +11,39 @@ import (
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
+// execHideKeyboard hides a visible on-screen keyboard with one Back, and does nothing when none is shown: a Back
+// without a keyboard would leave the screen (D2).
+func (d *Driver) execHideKeyboard(ctx context.Context) (driver.ActionResult, error) {
+	shown, err := d.keyboardShown(ctx)
+	if err != nil {
+		return driver.ActionResult{}, err
+	}
+	if !shown {
+		return driver.ActionResult{Outcome: driver.OutcomeConfirmed}, nil // no keyboard: nothing dispatched
+	}
+	if err := d.cfg.UIA2.PressKeyCode(ctx, 4); err != nil { // KEYCODE_BACK
+		return driver.ActionResult{}, err
+	}
+	if shown, err = d.keyboardShown(ctx); err != nil {
+		return driver.ActionResult{}, err
+	}
+	if shown {
+		return driver.ActionResult{}, errcode.New(errcode.DriverError, "on-screen keyboard still shown after Back")
+	}
+	return driver.ActionResult{Outcome: driver.OutcomeConfirmed}, nil
+}
+
+func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
+	if d.cfg.ADB == nil {
+		return false, errcode.New(errcode.DriverError, "hide_keyboard needs adb")
+	}
+	out, err := d.cfg.ADB.FastShell(ctx, d.cfg.Serial, "dumpsys window InputMethod")
+	if err != nil {
+		return false, err
+	}
+	return len(parseKeyboardRects(string(out))) > 0, nil
+}
+
 // skRegionRect matches one "(left,top,right,bottom)" rectangle of an SkRegion as dumpsys prints it.
 var skRegionRect = regexp.MustCompile(`\((-?\d+),(-?\d+),(-?\d+),(-?\d+)\)`)
 

@@ -234,11 +234,12 @@ type stepV1 struct {
 	Wait      *bodyV1 `json:"wait"`
 	Assert    *bodyV1 `json:"assert"`
 
-	OpenLink   *bodyV1 `json:"open_link"`
-	PressKey   *bodyV1 `json:"press_key"`
-	EraseText  *bodyV1 `json:"erase_text"`
-	ClearState *bodyV1 `json:"clear_state"`
-	AddMedia   *bodyV1 `json:"add_media"`
+	OpenLink     *bodyV1 `json:"open_link"`
+	PressKey     *bodyV1 `json:"press_key"`
+	HideKeyboard *bodyV1 `json:"hide_keyboard"`
+	EraseText    *bodyV1 `json:"erase_text"`
+	ClearState   *bodyV1 `json:"clear_state"`
+	AddMedia     *bodyV1 `json:"add_media"`
 
 	RunFlow      *runFlowV1  `json:"run_flow"`
 	Repeat       *repeatV1   `json:"repeat"`
@@ -347,7 +348,7 @@ func (s *stepV1) actions() []struct {
 		{action.OpTap, s.Tap}, {action.OpLongPress, s.LongPress}, {action.OpFill, s.Fill},
 		{action.OpSwipe, s.Swipe}, {action.OpNavigate, s.Navigate}, {action.OpPressDPad, s.PressDPad},
 		{action.OpLaunch, s.Launch}, {action.OpTerminate, s.Terminate}, {action.OpWait, s.Wait},
-		{action.OpAssert, s.Assert}, {action.OpOpenLink, s.OpenLink}, {action.OpPressKey, s.PressKey},
+		{action.OpAssert, s.Assert}, {action.OpOpenLink, s.OpenLink}, {action.OpPressKey, s.PressKey}, {action.OpHideKeyboard, s.HideKeyboard},
 		{action.OpEraseText, s.EraseText}, {action.OpClearState, s.ClearState}, {action.OpAddMedia, s.AddMedia},
 	}
 }

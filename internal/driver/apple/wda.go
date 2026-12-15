@@ -915,6 +915,22 @@ func (c *Client) Keys(ctx context.Context, keys []string) error {
 	return err
 }
 
+// DismissKeyboard asks WDA to hide the keyboard with one of keyNames (never Return: it can submit a form):
+// POST /session/{id}/wda/keyboard/dismiss with {"keyNames": [...]}.
+func (c *Client) DismissKeyboard(ctx context.Context, keyNames []string) error {
+	if _, err := c.session(); err != nil {
+		return err
+	}
+	if len(keyNames) == 0 {
+		return errcode.New(errcode.InvalidInput, "no keyboard keys to try")
+	}
+	if c.remote != nil {
+		return c.Execute(ctx, "mobile: hideKeyboard", map[string]any{"keys": keyNames}, nil)
+	}
+	_, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/keyboard/dismiss", body: map[string][]string{"keyNames": keyNames}, session: true, limit: smallResponseLimit})
+	return err
+}
+
 // Screenshot calls GET /screenshot and returns the decoded PNG (no session needed).
 func (c *Client) Screenshot(ctx context.Context) ([]byte, error) {
 	r, err := c.call(ctx, request{method: http.MethodGet, route: "/screenshot", session: c.remote != nil, limit: bigResponseLimit})

@@ -120,7 +120,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 مخططات المدخلات والمخرجات في `schemas/mcp/<tool>.input.json` و`schemas/mcp/<tool>.output.json`؛ ويتحقق الخادم من كل استدعاء مقابل مخطط مدخلاته ويرفض الحقول غير المعروفة.
 
-الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
+الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 
 تستخدم مطابقة النص الافتراضي نفسه في YAML: غياب `match` يعني `textMatch` في المشروع (`ar` ما لم يُضبط غيره)، فيقارن المحدّد الذي تستكشف به النص كما سيفعل الاختبار المصدَّر ([ملفات المطابقة العربية](arabic-profiles.md)). تقبل المحدّدات `resourceIdRegex` و`accessibilityIdRegex`، ويقبل `text` و`name` و`label` الحقلين `contains` و`regex` (يطابق `label` عنصرًا يطابق نصُّه أو اسمُه)، ويقبل شرط `text` الحقول `contains` و`regex` و`negate`؛ والشرط `digits` متاح في `wait_for` و`assert_state` والدفعات.
 
@@ -130,6 +130,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 |---|---|---|
 | `open_link` | `url` و`appId` | كلاهما مطلوب؛ ويجب أن يكون `appId` في `allowedApps` (وإلا `POLICY_DENIED`). قواعد الرابط نفسها كما في YAML. |
 | `press_key` | `key` و`repeat` | `key` واحد من `enter` و`back` و`home` و`backspace` و`tab` و`search` (بأحرف صغيرة؛ وتحتفظ أداة `press_dpad` بمفاتيح التلفاز بأحرف كبيرة). |
+| `hide_keyboard` | لا شيء | يُخفي لوحة المفاتيح إن كانت ظاهرة، ولا يفعل شيئًا إن لم تكن. يحتاج `key_press`. |
 | `erase_text` | `target` و`chars` | بدون `chars` يُمسح الحقل. |
 | `clear_state` | `appId` | يحتاج `appId` ضمن `allowedApps`. Android فقط. |
 | `launch` | `appId` و`clearState` و`permissions` و`arguments` | تربط `permissions` كلاً من `location` و`camera` و`microphone` و`photos` و`notifications` و`contacts` و`calendar` بـ `allow` أو `deny` أو `unset`. على Android يكون `unset` هو `pm revoke` ثم `pm clear-permission-flags … user-set user-fixed`؛ وعلى محاكيات iOS هو `simctl privacy reset`؛ وتربط `arguments` الأسماء بنص أو عدد صحيح أو قيمة منطقية أو `{"secretEnv": "NAME"}` (انظر [اختبارات YAML](yaml-tests.md#وسائط-التشغيل)). |
@@ -199,7 +200,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 ## وضع القراءة فقط
 
-مع `--read-only`: تتطلب `start_session` القيمة `launch: false` (وإلا `INVALID_INPUT`)؛ و`press_dpad` و`save_test` تعطيان `POLICY_DENIED`؛ وترفض `execute_batch` الإجراءات `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`open_link` و`press_key` و`erase_text` و`clear_state` و`add_media` بالرمز `POLICY_DENIED` قبل تنفيذ أي شيء. تعمل المراقبة و`wait_for` و`assert_state` و`get_focused_element`. وتبقى `capture_screenshot` خاضعة لسياسة الخصوصية.
+مع `--read-only`: تتطلب `start_session` القيمة `launch: false` (وإلا `INVALID_INPUT`)؛ و`press_dpad` و`save_test` تعطيان `POLICY_DENIED`؛ وترفض `execute_batch` الإجراءات `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media` بالرمز `POLICY_DENIED` قبل تنفيذ أي شيء. تعمل المراقبة و`wait_for` و`assert_state` و`get_focused_element`. وتبقى `capture_screenshot` خاضعة لسياسة الخصوصية.
 
 ## السياسة والأسرار
 

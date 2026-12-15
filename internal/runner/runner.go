@@ -93,11 +93,12 @@ var opCapability = map[string]driver.CapabilityName{
 	action.OpWait:      driver.CapTree,
 	action.OpAssert:    driver.CapTree,
 
-	action.OpOpenLink:   driver.CapDeepLink,
-	action.OpPressKey:   driver.CapKeyPress,
-	action.OpEraseText:  driver.CapFill,
-	action.OpClearState: driver.CapAppReset,
-	action.OpAddMedia:   driver.CapMediaPush,
+	action.OpOpenLink:     driver.CapDeepLink,
+	action.OpPressKey:     driver.CapKeyPress,
+	action.OpHideKeyboard: driver.CapKeyPress,
+	action.OpEraseText:    driver.CapFill,
+	action.OpClearState:   driver.CapAppReset,
+	action.OpAddMedia:     driver.CapMediaPush,
 }
 
 // capabilitiesOf returns the capabilities a step needs.
