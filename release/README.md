@@ -24,6 +24,21 @@ Install the following tools on the release host before cutting a release:
 4. **No automated signing in GoReleaser.** Manifest signing is intentionally excluded from `.goreleaser.yaml` (`after` hooks) so the private key is only handled during the explicit signing step.
 5. **Key rotation.** When rotating keys, keep the previous public key in `internal/trust/keys.go` during the overlap window so existing clients can verify prior releases, and update `scripts/install.sh` with the active key ID and PEM public key.
 
+## The Android Keyboard (Fahis Unicode IME)
+
+Every Fahis binary embeds `internal/imeapk/apk/fahis-ime.apk`, signed with its own Android key. The APK is signed once and committed, not built per release. Sign it again only when `android/unicode-ime` changes; a Go test and the `ime-apk` gate fail until then.
+
+The keystore (PKCS12) is kept beside the release-signing key, outside every repository, with mode `0600`. Its password is in the macOS Keychain (service `fahis-ime-signing`). Neither ever goes to GitHub, CI or npm. To sign:
+
+```sh
+pass=$(mktemp) && chmod 600 "$pass"
+security find-generic-password -s fahis-ime-signing -w >"$pass"
+FAHIS_IME_KEYSTORE=/secure/path/fahis-ime-signing.p12 FAHIS_IME_KS_PASS_FILE="$pass" sh android/unicode-ime/sign-release.sh
+rm -f "$pass"
+```
+
+Commit the three files it writes (`fahis-ime.apk`, `SOURCE.sha256`, `CERT.sha256`). When the key is lost or leaked, make a new one and add `--rotate`: Fahis replaces a keyboard signed with another key on the device.
+
 ## Release Workflow
 
 All publishing actions require explicit maintainer approval. Never push tags or publish a release without approval.

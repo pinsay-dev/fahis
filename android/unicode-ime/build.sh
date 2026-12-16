@@ -6,7 +6,9 @@
 #   sh android/unicode-ime/build.sh probe    -> android/unicode-ime/build/fahis-ime-probe.apk (live-test helper only;
 #                                               never shipped: an ordinary app UID that tries the IME's boundary)
 #
-# Signing: a debug keystore generated into build/ when missing and never committed. Release signing is devops'.
+# Signing: a debug keystore generated into build/ when missing and never committed. Release signing: sign-release.sh.
+# --version-code stays 1 for good: with a higher one, an older Fahis could not put its own keyboard back (Android
+# refuses a downgrade). Fahis tells keyboards apart by their SHA-256.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
