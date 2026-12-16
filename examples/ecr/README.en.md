@@ -44,13 +44,5 @@ the app only through that variable (listed in `allowedSecretEnv`); the compiled 
 
 ## Tiny Todo traces from mobile-agent-testers
 
-[mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) ships ECR traces for its Tiny Todo
-app in [`traces/demo-app/malik/`](https://github.com/pierridotite/mobile-agent-testers/tree/main/traces/demo-app/malik).
-The app is not in this repo: clone mobile-agent-testers, build its `demo-app` yourself and install it on the
-emulator. Then replay a trace from your clone of that repo (its values for the parameters are in its own params files):
-
-```sh
-fahis ecr replay <path to the trace> --params <params.json> --target android
-```
-
-`com.example.tinytodo` is already in `allowedApps` of `fahis.config.json`.
+The example [Replay mobile-agent-testers traces with Fahis](../mobile-agent-testers/README.en.md) replays the traces of
+their demo app, locally and on GitHub Actions.

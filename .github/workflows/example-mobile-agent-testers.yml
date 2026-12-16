@@ -1,0 +1,117 @@
+name: example-mobile-agent-testers
+
+# Replays mobile-agent-testers' Tiny Todo traces on an Android emulator with Fahis from npm, and no model.
+# The `app` job builds their demo app; the `replay` job is a fresh runner that only installs Fahis with npm.
+# See examples/mobile-agent-testers/README.en.md. Not affiliated with mobile-agent-testers.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fahis_version:
+        description: Fahis version on npm (0.1.11 or later)
+        type: string
+        default: 0.1.11
+  pull_request:
+    paths:
+      - .github/workflows/example-mobile-agent-testers.yml
+      - examples/mobile-agent-testers/**
+
+permissions:
+  contents: read
+
+concurrency: example-mobile-agent-testers-${{ github.ref }}
+
+env:
+  FAHIS_VERSION: ${{ inputs.fahis_version || '0.1.11' }}
+  MAT_REF: 9c921cbf3fcb0012d61cb6aa94cc4f94e1714cac
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: ${{ env.MAT_REF }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build Tiny Todo
+        working-directory: demo-app
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+          (cd android && ./gradlew assembleRelease)
+
+      # Their MIT license goes with the app.
+      - name: Collect
+        run: |
+          mkdir out
+          cp demo-app/android/app/build/outputs/apk/release/app-release.apk out/tiny-todo.apk
+          cp LICENSE out/LICENSE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-todo
+          path: out/
+          retention-days: 7
+
+  replay:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          repository: pierridotite/mobile-agent-testers
+          ref: ${{ env.MAT_REF }}
+          path: mat
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-todo
+          path: app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Fahis from npm
+        run: npm install -g "@pinsay/fahis@$FAHIS_VERSION"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # hide_error_dialogs: the launcher of an emulator that just booted can stop responding, and Android would then put a
+      # window over the app.
+      - name: Replay on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
+          script: |
+            adb -s emulator-5554 shell settings put global hide_error_dialogs 1
+            sh examples/mobile-agent-testers/replay.sh mat app/tiny-todo.apk

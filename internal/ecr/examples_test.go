@@ -54,12 +54,16 @@ func TestExampleTraces(t *testing.T) {
 }
 
 func TestExampleConfigLoads(t *testing.T) {
-	_, err := config.Load(config.Options{
-		ExplicitPath: filepath.Join("..", "..", "examples", "ecr", "fahis.config.json"),
-		WorkDir:      t.TempDir(),
-		Env:          func(k string) string { return map[string]string{"FAHIS_HOME": t.TempDir()}[k] },
-	})
-	if err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{"ecr", "mobile-agent-testers"} {
+		t.Run(dir, func(t *testing.T) {
+			_, err := config.Load(config.Options{
+				ExplicitPath: filepath.Join("..", "..", "examples", dir, "fahis.config.json"),
+				WorkDir:      t.TempDir(),
+				Env:          func(k string) string { return map[string]string{"FAHIS_HOME": t.TempDir()}[k] },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
