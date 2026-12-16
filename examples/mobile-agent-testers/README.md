@@ -66,7 +66,8 @@ gh workflow run example-mobile-agent-testers.yml -f fahis_version=0.1.11
 `ECR_PARAM_<NAME>`، ثم أعد التشغيل:
 
 ```sh
-fahis ecr replay my.trace.json --target android --params my.params.json
+fahis ecr replay my.trace.json --config fahis/examples/mobile-agent-testers/fahis.config.json \
+  --target android --params my.params.json
 ```
 
 يُرفض الأثر الذي لا يحتوي على أي فحص: فالمسار الخام للوكيل يحتاج أولًا إلى فحص واحد على الأقل. تسرد صفحة

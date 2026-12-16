@@ -15,11 +15,13 @@ rm -rf .fahis
 mkdir .fahis
 failed=0
 
+# --config: a FAHIS_CONFIG in the environment must not send the replay to another device than the one the app is on.
 # replay <trace name> <expected result>
 replay() {
-	fahis ecr compile "$traces/$1.trace.json" --platform android --out .fahis/compiled
+	fahis ecr compile "$traces/$1.trace.json" --config fahis.config.json --platform android --out .fahis/compiled
 	code=0
-	fahis ecr replay "$traces/$1.trace.json" --platform android --target android --params "$traces/$1.params.json" \
+	fahis ecr replay "$traces/$1.trace.json" --config fahis.config.json --platform android --target android \
+		--params "$traces/$1.params.json" \
 		--timeout 5m >".fahis/$1.log" 2>&1 || code=$?
 	cat ".fahis/$1.log"
 	result=$(awk -v id="$1" '$2 == id && $1 ~ /^(pass|bug|fixed|FAIL)$/ { print $1; exit }' ".fahis/$1.log")

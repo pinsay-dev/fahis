@@ -65,7 +65,8 @@ Put your app's ID in `allowedApps` and in the target's `app`, list each secret p
 `ECR_PARAM_<NAME>`, and replay:
 
 ```sh
-fahis ecr replay my.trace.json --target android --params my.params.json
+fahis ecr replay my.trace.json --config fahis/examples/mobile-agent-testers/fahis.config.json \
+  --target android --params my.params.json
 ```
 
 A trace with no check is refused: a raw path of an agent needs at least one check first.
