@@ -2064,6 +2064,8 @@ Protected fields can succeed with `verification:"unavailable"` after an acknowle
 
 Package: `dev.pinsay.fahis.ime`. Protocol: 1.
 
+Delivery: the signed APK is embedded in the Fahis binary and written to the cache on first use. A file the user placed at `$FAHIS_HOME/cache/ime/fahis-ime.apk` is used first.
+
 Components:
 
 - `InputMethodService`, exported as required for system binding and protected by `android.permission.BIND_INPUT_METHOD`.

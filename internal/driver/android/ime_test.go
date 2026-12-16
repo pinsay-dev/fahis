@@ -583,11 +583,11 @@ func TestIMEUntrustedPeerIsNotSuccess(t *testing.T) {
 	m, _ := newTestIME(t, dev, srv)
 	err := m.Connect(context.Background())
 	imeWantCode(t, err, errcode.DriverError, errcode.NotStarted)
-	if srv.connCount() != imeConnectTries {
-		t.Fatalf("connection attempts = %d, want %d", srv.connCount(), imeConnectTries)
+	if srv.connCount() < 2 {
+		t.Fatalf("connection attempts = %d, want retries until imeBindWait ends", srv.connCount())
 	}
-	if len(dev.tokens) != imeConnectTries {
-		t.Fatalf("each attempt must use a fresh token; provisioned %d", len(dev.tokens))
+	if len(dev.tokens) != srv.connCount() {
+		t.Fatalf("each attempt must use a fresh token; provisioned %d for %d attempts", len(dev.tokens), srv.connCount())
 	}
 	if len(dev.forwards) != 0 {
 		t.Fatalf("forwards left: %v", dev.forwards)
@@ -597,14 +597,37 @@ func TestIMEUntrustedPeerIsNotSuccess(t *testing.T) {
 	}
 }
 
+// A reconnect inside a step gives up before the step's own time limit, so the user reads the real error.
+func TestIMECommitReconnectGivesUpEarly(t *testing.T) {
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000}
+	m, clk := newTestIME(t, dev, srv)
+	if err := m.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	m.dial = func(context.Context, string) (net.Conn, error) { // the keyboard stopped answering
+		c, s := net.Pipe()
+		_ = s.Close()
+		return c, nil
+	}
+	clk.add(imeIdleReconnect + time.Second)
+	start := clk.now()
+	_, err := m.Commit(context.Background(), "a", "x", false)
+	imeWantCode(t, err, errcode.DriverError, errcode.NotStarted)
+	if took := clk.now().Sub(start); took > imeReconnectWait+time.Second {
+		t.Fatalf("the reconnect took %s, want about %s", took, imeReconnectWait)
+	}
+}
+
 func TestIMEConnectRetriesUntilServiceBound(t *testing.T) {
 	dev := newIMEFakeDevice()
-	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 2}
+	// A device that has just booted took more than 2 s to start the IME after its first install.
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 20}
 	m, _ := newTestIME(t, dev, srv)
 	if err := m.Connect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if srv.connCount() != 3 {
+	if srv.connCount() != 21 {
 		t.Fatalf("attempts = %d", srv.connCount())
 	}
 }

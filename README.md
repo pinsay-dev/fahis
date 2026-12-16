@@ -21,7 +21,7 @@
 
 ## ما يعمل الآن
 
-- أساس محاكي Android عبر `adb` وملفات APK المقفلة لخادم `appium-uiautomator2-server`، ومحرّك إدخال Unicode آمن (`dev.pinsay.fahis.ime`) لا يستخدم `adb shell input text`.
+- أساس محاكي Android عبر `adb` وملفات APK المقفلة لخادم `appium-uiautomator2-server`، ومحرّك إدخال Unicode آمن (`dev.pinsay.fahis.ime`) لا يستخدم `adb shell input text`. الإصدارات بعد 0.1.9 تحتوي على لوحة المفاتيح هذه، أما 0.1.9 وما قبله فلا ([التفاصيل](docs/ar/unicode-input.md)).
 - استخلاص شجرة الواجهة، والتنقيح التلقائي للبيانات الحساسة، والمحدّدات الصارمة، وملفات المطابقة العربية (`exact` و`nfc` و`ar-search` و`ar-legacy`).
 - `fahis doctor` (للقراءة فقط) و`fahis doctor --fix` (مثبّت Android SDK مُدار مع قبول صريح للتراخيص)، و`fahis devices`، و`fahis device start/stop`، و`fahis app install/launch/stop`، و`fahis completion`.
 - Android TV على المحاكي: تنقّل DPAD والتركيز، مع تثبيت `fahis doctor --fix --image --avd` لصورة التلفاز ([Android TV](docs/ar/android-tv.md)).

@@ -6,7 +6,9 @@
 #   sh android/unicode-ime/build.sh probe    -> android/unicode-ime/build/fahis-ime-probe.apk (live-test helper only;
 #                                               never shipped: an ordinary app UID that tries the IME's boundary)
 #
-# Signing: a debug keystore generated into build/ when missing and never committed. Release signing is devops'.
+# Signing: a debug keystore generated into build/ when missing and never committed. Release signing: sign-release.sh.
+# --version-code stays 1 for good: with a higher one, an older Fahis could not put its own keyboard back (Android
+# refuses a downgrade). Fahis tells keyboards apart by their SHA-256.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -84,7 +86,8 @@ fi
 	--min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 1 $link_res
 
 # Code.
-find "$src" -name '*.java' > "$work/sources.txt"
+# Not dot files: the source hash (internal/imeapk) leaves them out.
+find "$src" -name '*.java' ! -name '.*' > "$work/sources.txt"
 "$javac_bin" --release 11 -Xlint:all,-options -Werror -classpath "$jar" -d "$work/classes" @"$work/sources.txt"
 find "$work/classes" -name '*.class' > "$work/classes.txt"
 "$bt/d8" --release --min-api 26 --lib "$jar" --output "$work/dex" @"$work/classes.txt"

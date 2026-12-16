@@ -2,7 +2,11 @@
 package target
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +21,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/imeapk"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/session"
 )
@@ -37,7 +42,7 @@ type Options struct {
 	Home       string // FAHIS_HOME (UIA2 cache, IME recovery dir)
 	SDKRoot    string // as cli.discoverAndroidSDKRoot found it
 	Lock       buildinfo.Lock
-	IMEAPK     string // path of the Unicode IME APK; "" -> Home/cache/ime/fahis-ime.apk; missing file -> no IME
+	IMEAPK     string // path of the Unicode IME APK; "" -> resolveIMEAPK's lookup; missing file -> no IME
 	TestName   string // test path for cloud session names; "" for MCP
 }
 
@@ -84,9 +89,63 @@ type Android struct {
 
 var _ Opener = Android{}
 
-// DefaultIMEAPK is the Unicode IME APK path used when Options.IMEAPK is empty.
+// DefaultIMEAPK is where a user may place an IME APK; it wins over the embedded one.
 func DefaultIMEAPK(home string) string {
 	return filepath.Join(home, "cache", "ime", "fahis-ime.apk")
+}
+
+// embeddedIME is a seam for tests.
+var embeddedIME = imeapk.Bytes
+
+// resolveIMEAPK returns the IME APK to install: Options.IMEAPK, else a file the user placed at DefaultIMEAPK, else
+// the APK embedded in this binary, written once to the cache under its hash.
+func resolveIMEAPK(o Options) (string, error) {
+	if o.IMEAPK != "" {
+		if !isRegular(o.IMEAPK) {
+			return "", errcode.New(errcode.PrerequisiteMissing, "APK not found at "+o.IMEAPK)
+		}
+		return o.IMEAPK, nil
+	}
+	placed := DefaultIMEAPK(o.Home)
+	if isRegular(placed) {
+		return placed, nil
+	}
+	data, ok := embeddedIME()
+	if !ok {
+		return "", errcode.New(errcode.PrerequisiteMissing, "this build of Fahis does not contain it and there is no APK at "+placed)
+	}
+	sum := sha256.Sum256(data)
+	path := filepath.Join(filepath.Dir(placed), "fahis-ime-"+hex.EncodeToString(sum[:])[:16]+".apk")
+	if sameContent(path, data) {
+		return path, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", errcode.Wrap(errcode.DriverError, "creating the keyboard cache folder failed", err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "fahis-ime-*.tmp")
+	if err != nil {
+		return "", errcode.Wrap(errcode.DriverError, "creating the cached keyboard file failed", err)
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, werr := tmp.Write(data)
+	if err := errors.Join(werr, tmp.Close()); err != nil {
+		return "", errcode.Wrap(errcode.DriverError, "writing the cached keyboard file failed", err)
+	}
+	// Another session may have written it meanwhile (on Windows the rename then fails while the file is open).
+	if err := os.Rename(tmp.Name(), path); err != nil && !sameContent(path, data) {
+		return "", errcode.Wrap(errcode.DriverError, "replacing the cached keyboard file failed", err)
+	}
+	return path, nil
+}
+
+func isRegular(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func sameContent(path string, data []byte) bool {
+	got, err := os.ReadFile(path)
+	return err == nil && bytes.Equal(got, data)
 }
 
 // sessionPolicy is RedactPolicy plus the values of the allowed secret environment variables, so a configured secret
@@ -470,15 +529,11 @@ func readyIME(ctx context.Context, adb *android.ADB, serial string, o Options, w
 // setupIME installs, activates and connects the Unicode IME. Any failure restores the previous IME and the
 // session goes on without it, with a warning; the IME never fails a session.
 func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string, o Options) (*android.IME, []string) {
-	apk := o.IMEAPK
-	if apk == "" {
-		apk = DefaultIMEAPK(o.Home)
-	}
-	if info, err := os.Stat(apk); err != nil || !info.Mode().IsRegular() {
-		return nil, []string{"unicode IME not available: APK not found at " + apk}
+	apk, err := resolveIMEAPK(o)
+	if err != nil {
+		return nil, []string{"unicode IME not available: " + err.Error()}
 	}
 	ime := android.NewIME(adb, serial, 0, recoveryDir)
-	var err error
 	if err = ime.Ensure(ctx, apk); err == nil {
 		if err = ime.Activate(ctx); err == nil {
 			err = ime.Connect(ctx)

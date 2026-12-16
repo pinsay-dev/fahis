@@ -190,12 +190,72 @@ else
 	skip manifest-signature "no --dist"
 fi
 
-# Gate: no binary media tracked by git (no path is allowed today).
+# Gate: no binary media tracked by git. One path is allowed: the signed keyboard, which the ime-apk gate checks.
 media_clean() {
-	files=$(git ls-files '*.apk' '*.mp4' '*.ipa') || { echo "git ls-files failed"; return 1; }
+	files=$(git ls-files '*.apk' '*.mp4' '*.ipa' ':(exclude)internal/imeapk/apk/fahis-ime.apk') || { echo "git ls-files failed"; return 1; }
 	[ -z "$files" ] || { echo "tracked: $files"; return 1; }
 }
 gate_cmd no-binary-media media_clean
+
+# Gate: the signed Android keyboard is in the release (SPEC 13.3). Without it a normal install cannot type a secret on
+# Android. The APK is committed, signed with the certificate in CERT.sha256 (never the debug key), built from the
+# current source, and, with --dist, inside the binary of each of the six npm platform packages and six GitHub archives
+# (install.sh and install.ps1 install the archives).
+ime_dir=internal/imeapk/apk
+ime_ok() {
+	for f in fahis-ime.apk SOURCE.sha256 CERT.sha256; do
+		[ -f "$ime_dir/$f" ] || { echo "$ime_dir/$f is missing: run android/unicode-ime/sign-release.sh"; return 1; }
+		git ls-files --error-unmatch "$ime_dir/$f" >/dev/null 2>&1 || { echo "$ime_dir/$f is not committed"; return 1; }
+	done
+	git diff --quiet HEAD -- "$ime_dir" || { echo "$ime_dir has uncommitted changes"; return 1; }
+	sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+	if [ -z "$sdk" ]; then
+		if [ -d "$HOME/Library/Android/sdk" ]; then sdk=$HOME/Library/Android/sdk; else sdk=$HOME/Android/Sdk; fi
+	fi
+	signer=$sdk/build-tools/36.0.0/apksigner
+	[ -x "$signer" ] || { echo "no $signer (install build-tools 36.0.0, or set ANDROID_HOME)"; return 1; }
+	certs=$("$signer" verify --print-certs "$ime_dir/fahis-ime.apk" 2>&1) || { echo "apksigner refuses the APK: $certs"; return 1; }
+	printf '%s\n' "$certs" | grep -Eq 'certificate DN: CN=Fahis Unicode IME(,|$)' || { echo "not signed with the release key (CN=Fahis Unicode IME), a debug key?"; return 1; }
+	cert=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: *\([0-9a-f]\{64\}\).*/\1/p' | sort -u)
+	[ -n "$cert" ] && [ "$cert" = "$(cat "$ime_dir/CERT.sha256")" ] || { echo "signed with another certificate than CERT.sha256: ${cert:-none}"; return 1; }
+	src=$(go run ./android/unicode-ime/sourcehash) || { echo "sourcehash failed: $src"; return 1; }
+	[ "$src" = "$(cat "$ime_dir/SOURCE.sha256")" ] || { echo "android/unicode-ime changed after the APK was signed: run sign-release.sh"; return 1; }
+	[ -n "$DIST" ] || return 0
+	command -v python3 >/dev/null 2>&1 || { echo "python3 not found"; return 1; }
+	python3 -I -c '
+import glob, sys, tarfile, zipfile
+apk = open(sys.argv[1], "rb").read()
+bad = []
+want = []
+for o in ("darwin", "linux", "windows"):
+    exe, ext = ("fahis.exe", "zip") if o == "windows" else ("fahis", "tar.gz")
+    npm_os = "win32" if o == "windows" else o
+    for arch, npm_arch in (("arm64", "arm64"), ("amd64", "x64")):
+        want.append(("npm/pinsay-fahis-%s-%s-*.tgz" % (npm_os, npm_arch), "package/bin/" + exe))
+        want.append(("fahis_*_%s_%s.%s" % (o, arch, ext), exe))
+for pattern, name in want:
+    found = glob.glob(glob.escape(sys.argv[2]) + "/" + pattern)
+    if len(found) != 1:
+        bad.append("%s: %d files, want 1" % (pattern, len(found)))
+        continue
+    try:
+        if found[0].endswith(".zip"):
+            with zipfile.ZipFile(found[0]) as z:
+                binary = z.read(name)
+        else:
+            with tarfile.open(found[0]) as t:
+                binary = t.extractfile(name).read()
+    except Exception as e:
+        bad.append("%s: cannot read %s: %s" % (pattern, name, e))
+        continue
+    if apk not in binary:
+        bad.append("%s: the binary does not contain the keyboard" % pattern)
+if bad:
+    print("\n".join(bad))
+    sys.exit(1)
+' "$ime_dir/fahis-ime.apk" "$DIST"
+}
+gate_cmd ime-apk ime_ok
 
 # Gate: no module from the deny list (release/deny-vendors.txt).
 deny_clean() {

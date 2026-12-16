@@ -1,0 +1,147 @@
+name: packaged-android
+
+# Proves the npm packages work on a machine that never had Fahis: the `package` job builds them from this commit,
+# the `install` job (a bare runner: it builds nothing) installs them with npm and types a password on an Android emulator,
+# which needs the keyboard embedded in the binary. Run by hand with npm_version=0.1.9 (a release without the
+# keyboard): it must fail.
+
+on:
+  workflow_dispatch:
+    inputs:
+      npm_version:
+        description: Test this published version instead of the packages of this commit
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/packaged-android.yml
+      - tests/distribution/packaged-android.sh
+      - internal/imeapk/**
+      - internal/target/**
+      - internal/driver/android/**
+      - android/unicode-ime/**
+      - npm/**
+      - scripts/npm-pack.sh
+      - internal/ecr/**
+      - examples/ecr/**
+      - examples/demo-native-android/**
+      - .goreleaser.yaml
+
+permissions:
+  contents: read
+
+concurrency: packaged-android-${{ github.ref }}-${{ inputs.npm_version }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Android SDK packages
+        run: |
+          # yes ends with SIGPIPE (141); fine under the default bash -e, would fail under pipefail.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-37.0" >/dev/null
+
+      - name: Keyboard for this build
+        run: |
+          if [ -f internal/imeapk/apk/fahis-ime.apk ]; then
+            echo "the signed keyboard is committed"
+          else
+            echo "::warning::no signed keyboard is committed; this run packs a debug-signed one"
+            sh android/unicode-ime/build.sh
+            cp android/unicode-ime/build/fahis-ime.apk internal/imeapk/apk/fahis-ime.apk
+          fi
+
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=publish,sbom,before
+
+      - name: npm packages
+        run: sh scripts/npm-pack.sh dist "$(node -p 'require("./dist/metadata.json").version')"
+
+      - name: Demo app
+        run: sh examples/demo-native-android/build.sh
+
+      - name: Collect
+        run: |
+          mkdir out
+          cp dist/npm/pinsay-fahis-[0-9]*.tgz out/
+          cp dist/npm/pinsay-fahis-linux-x64-*.tgz out/
+          cp examples/demo-native-android/build/fahis-native-demo.apk out/
+          cp examples/ecr/fahis.config.json out/
+          cp examples/ecr/traces/native-login-ar.* out/
+          cp tests/distribution/packaged-android.sh out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packaged-android
+          path: out/
+          retention-days: 7
+
+  install:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packaged-android
+          path: t
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install from npm packages
+        env:
+          NPM_VERSION: ${{ inputs.npm_version }}
+        run: |
+          if [ -n "$NPM_VERSION" ]; then npm install -g "@pinsay/fahis@$NPM_VERSION"; else npm install -g ./t/*.tgz; fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Type a password on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
+          script: sh t/packaged-android.sh t
+
+      - name: Keep the failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-run
+          path: t/.fahis/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

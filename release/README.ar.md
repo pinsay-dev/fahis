@@ -48,6 +48,12 @@ go run ./internal/benchsite/gen
 sh scripts/check.sh
 ```
 
+نفّذ الالتزام، ثم شغّل بوابة الإصدار على ذلك الالتزام. لا تُنشئ الوسم إذا طبعت سطر `FAIL`:
+
+```sh
+sh scripts/release-readiness.sh
+```
+
 أنشئ وسماً موثّقاً `vX.Y.Z` على الالتزام المعتمد في فرع `main`، ثم شغّل GoReleaser لبناء الأرشيفات وقيم التحقق وملفات SBOM ومسودة إصدار GitHub (`release.draft: true`):
 
 ```sh
@@ -82,6 +88,10 @@ go run ./release/signmanifest \
    ```
 2. تحقّق من تطابق جميع قيم SHA-256 في `dist/checksums.txt` مع ما ورد في `dist/manifest.json`.
 3. اختبر `scripts/install.sh` محلياً مقابل `dist/` (باستخدام `FAHIS_INSTALL_BASE_URL=http://127.0.0.1:8799`) وفي حاوية Linux نظيفة (`alpine:3.21`).
+4. ابنِ حزم npm داخل `dist/npm` (`sh scripts/npm-pack.sh dist X.Y.Z`)، ثم شغّل البوابة على كل ما سيُنشر. يجب ألا تطبع أي سطر `FAIL`:
+   ```sh
+   sh scripts/release-readiness.sh --dist dist
+   ```
 
 ### 5. رفع البيان الموقَّع والنشر
 

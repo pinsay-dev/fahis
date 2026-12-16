@@ -34,3 +34,16 @@ Notes:
 - Windows cells without `node`, `scoop` or `winget` on the VM are `skip` with a reason; Winget installs only when
   `LocalManifestFiles` is enabled, otherwise the cell is `pass` with reason `validate only`.
 - `install.sh --version` takes the snapshot version, e.g. `0.0.0-SNAPSHOT-<sha>`.
+
+## Packaged install on Android
+
+```sh
+sh tests/distribution/packaged-android.sh <dir>
+```
+
+Runs only on GitHub Actions (`.github/workflows/packaged-android.yml`): it drives the runner's own `emulator-5554`. The
+workflow packs the npm packages of the commit, and a second job with no checkout, Go or Java installs them with `npm`
+and runs the script, which replays `native-login-ar` (a password typed through the Fahis keyboard) with an installed
+`fahis`. `<dir>` holds `fahis-native-demo.apk`, `fahis.config.json` and the trace with its params. The script fails when
+`$HOME/.fahis` or `FAHIS_HOME` exists before the first run, when the keyboard is already on the device, when the replay
+does not pass, or when the keyboard was not installed afterwards. Run the workflow by hand with `npm_version=0.1.9` (a release without the keyboard): it must fail with `no keyboard in this package`; any other failure proves nothing.

@@ -15,10 +15,12 @@ line says `FAIL` (SPEC section 19.5). Run it in a full clone: a shallow checkout
 | Hashes, signatures or notices are missing | `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, contributing files and code of conduct exist | `PASS legal-files` |
 | Hashes, signatures or notices are missing | The signed manifest verifies against the release key | `PASS manifest-signature` (needs `--dist`; `SKIP` is not a pass) |
 | Hashes, signatures or notices are missing | SBOM produced and provenance attached | Manual (devops): `syft` on the release host |
+| The Android keyboard is missing | `internal/imeapk/apk/fahis-ime.apk` is committed, signed with the release certificate (not a debug one), built from the current source, and inside the binaries of all six npm packages and all six GitHub archives | `PASS ime-apk` (packages and archives are checked only with `--dist`; needs Android build-tools 36.0.0) |
+| The Android keyboard is missing | A clean install types a password on Android | Manual, after publishing: run the `packaged-android` workflow with `npm_version` set to the release |
 | npm versions diverge | Wrapper, every optional dependency and every packed package carry one version | `PASS npm-versions` (with `--dist`, it also reads the packed tarballs) |
 | Arabic or English docs are missing | Every required topic exists in both languages | `PASS docs-test` |
 | A stable platform lacks evidence | Every `qualified` row of both support matrices links an existing file in `qualification/` | `PASS docs-test` (`TestSupportMatrixClaimsHaveEvidence`) |
-| Dependency provenance violates the policy | No module on the deny list; no tracked `.apk`, `.ipa` or `.mp4` | `PASS deny-vendors`, `PASS no-binary-media` |
+| Dependency provenance violates the policy | No module on the deny list; no tracked `.apk`, `.ipa` or `.mp4` except the signed Android keyboard | `PASS deny-vendors`, `PASS no-binary-media` |
 | Security regressions remain unresolved | The security review's findings are fixed and its fix pass is approved | Manual: `REVIEW-p6-fix-gpt.md` and the reviewer's verdict on the release commit |
 
 ## Release steps
