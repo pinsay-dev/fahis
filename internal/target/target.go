@@ -544,6 +544,9 @@ func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string,
 		restoreIME(ime)
 		return nil, []string{"unicode IME not available: " + err.Error()}
 	}
+	if ime.Pending() {
+		return ime, []string{"the Fahis keyboard has not started yet (the app in front may not be responding); Fahis connects to it at the first step that needs it"}
+	}
 	return ime, nil
 }
 

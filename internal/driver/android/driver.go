@@ -1558,6 +1558,10 @@ func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.
 
 func (d *Driver) execFillIME(ctx context.Context, handle string, a driver.ResolvedAction, protected bool, pre string) (driver.ActionResult, error) {
 	dispatchedAt := time.Now().UTC()
+	// Ready first: it may wait for the keyboard to start, and the app can move focus or the cursor meanwhile.
+	if err := d.cfg.IME.Ready(ctx); err != nil {
+		return fillResult(firstWriteOutcome(err), "", "ime", false, dispatchedAt), err
+	}
 	usedCoords, err := d.focusEditor(ctx, handle)
 	if err != nil {
 		return fillResult(firstWriteOutcome(err), "", "ime", usedCoords, dispatchedAt), err

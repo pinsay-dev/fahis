@@ -48,10 +48,10 @@ types_password() {
 		adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
 		adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
 		adb -s emulator-5554 logcat -b all -d >.fahis/logcat.txt || true
-		if grep -q UNSUPPORTED_CAPABILITY replay.log; then
+		if grep -rqE 'Fahis IME is not reachable|IME is not connected' .fahis/runs --include=run.json || grep -q UNSUPPORTED_CAPABILITY replay.log; then
 			adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime ||
 				fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
-			fail "the keyboard is installed but Fahis could not use it: see 'unicode IME not available' above"
+			fail "the keyboard is installed but Fahis could not use it: see the messages above"
 		fi
 		fail "the replay failed for another reason: this run proves nothing about the keyboard"
 	fi
@@ -92,9 +92,12 @@ adb -s emulator-5554 shell am freeze --sticky "$launcher"
 		[ "$n" -le 200 ] || break
 		sleep 0.3
 	done
-	sleep 16.5
+	sleep 19
 	adb -s emulator-5554 shell am force-stop "$launcher"
 ) &
+restart=$!
 types_password
-wait
+wait "$restart" || fail "the launcher was not restarted"
+grep -rq 'the Fahis keyboard has not started yet' .fahis/runs --include=run.json ||
+	fail "the keyboard started at once: this run did not test a late start"
 echo "packaged-android: ok: the same with a launcher that did not respond while the session opened"

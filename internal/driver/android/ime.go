@@ -449,7 +449,8 @@ func (m *IME) Pending() bool {
 	return m.pending
 }
 
-// Ready connects a pending IME. Call it before an edit that relies on a later Commit, such as clearing the field.
+// Ready makes sure the channel is open: it connects a pending IME and renews an idle channel. It can take seconds, so call
+// it before reading anything a later Commit relies on (input focus, the cursor) and before clearing a field for one.
 func (m *IME) Ready(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -457,10 +458,20 @@ func (m *IME) Ready(ctx context.Context) error {
 }
 
 func (m *IME) readyLocked(ctx context.Context) error {
-	if !m.pending {
+	wait := imeLateBindWait
+	switch {
+	case m.conn != nil && m.now().Sub(m.lastUsed) <= imeIdleReconnect:
 		return nil
+	case m.conn != nil:
+		// The IME closes idle channels after 60 s; reconnect before sending rather than discover it after.
+		wait = imeReconnectWait
+	case !m.pending:
+		return errcode.New(errcode.DriverError, "the IME is not connected")
 	}
-	return m.connectLocked(ctx, imeLateBindWait)
+	err := m.connectLocked(ctx, wait)
+	// Only a refusal is final. A step that ended while connecting, or a failed adb call, must not lose the keyboard.
+	m.pending = err != nil && errcode.CodeOf(err) != errcode.PolicyDenied
+	return err
 }
 
 // connectLocked refuses to start while an earlier forward's removal is outstanding: it retries that cleanup first
@@ -619,17 +630,8 @@ func (m *IME) Commit(ctx context.Context, requestID, text string, replace bool) 
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.conn != nil && m.now().Sub(m.lastUsed) > imeIdleReconnect {
-		// The IME closes idle channels after 60 s; reconnect before sending rather than discover it after.
-		if err := m.connectLocked(ctx, imeReconnectWait); err != nil {
-			return 0, err
-		}
-	}
 	if err := m.readyLocked(ctx); err != nil {
 		return 0, err
-	}
-	if m.conn == nil {
-		return 0, errcode.New(errcode.DriverError, "the IME is not connected")
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, errcode.Wrap(errcode.ActionTimeout, "IME command cancelled before sending", err)

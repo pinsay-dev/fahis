@@ -668,6 +668,32 @@ func TestIMECommitConnectsPendingIME(t *testing.T) {
 	}
 }
 
+// A step that ends during the late connect does not lose the keyboard: the next step connects.
+func TestIMELateConnectInterruptedStaysPending(t *testing.T) {
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30}
+	m, _ := newTestIME(t, dev, srv)
+	if err := m.Connect(context.Background()); err == nil || !m.Pending() {
+		t.Fatalf("Connect = %v, want a pending IME", err)
+	}
+	dial := m.dial
+	ctx, cancel := context.WithCancel(context.Background())
+	m.dial = func(context.Context, string) (net.Conn, error) { cancel(); return nil, context.Canceled }
+	if _, err := m.Commit(ctx, "a", "x", false); err == nil || !m.Pending() {
+		t.Fatalf("Commit = %v, pending = %v, want an error and a pending IME", err, m.Pending())
+	}
+	m.dial = dial
+	srv.mu.Lock()
+	srv.dropBefore = 0
+	srv.mu.Unlock()
+	if err := m.Ready(context.Background()); err != nil || m.Pending() {
+		t.Fatalf("Ready = %v, pending = %v", err, m.Pending())
+	}
+	if _, err := m.Commit(context.Background(), "b", "x", false); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Only a service that does not answer is pending: a refusal is final, and a closed IME is never connected again.
 func TestIMENotPending(t *testing.T) {
 	dev := newIMEFakeDevice()
@@ -684,6 +710,9 @@ func TestIMENotPending(t *testing.T) {
 	}
 	if err := m.Close(context.Background()); err != nil || m.Pending() {
 		t.Fatalf("after Close: err = %v, pending = %v", err, m.Pending())
+	}
+	if m.Ready(context.Background()) == nil {
+		t.Fatal("a closed IME is ready")
 	}
 }
 

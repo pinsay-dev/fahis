@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -663,6 +664,56 @@ func TestDriver_Execute_FillMismatch_IMEFallbackAfterVerifiedClear(t *testing.T)
 	}
 	if !strings.HasPrefix(commits[0].ID, "fahis-") || len(commits[0].ID) != len("fahis-")+16 {
 		t.Errorf("IME request ID = %q, want fahis-<16 hex>", commits[0].ID)
+	}
+}
+
+// Input focus is read after the wait for a keyboard that starts late: when the app moves focus meanwhile, the secret is not
+// typed into the other field.
+func TestDriver_Execute_FillIME_FocusLostDuringLateConnect(t *testing.T) {
+	dumpsys := readDumpsysFixture(t)
+	runner := &driverFakeRunner{
+		handler: func(_ context.Context, _ []string) ([]byte, []byte, error) { return dumpsys, nil, nil },
+	}
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30}
+	ime, _ := newTestIME(t, dev, srv)
+	if err := ime.Connect(context.Background()); err == nil || !ime.Pending() {
+		t.Fatalf("Connect = %v, want a pending IME", err)
+	}
+	srv.mu.Lock()
+	srv.dropBefore = 0
+	srv.mu.Unlock()
+	var moved atomic.Bool
+	dial := ime.dial
+	ime.dial = func(ctx context.Context, addr string) (net.Conn, error) { moved.Store(true); return dial(ctx, addr) }
+	uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/wd/hub/session/sess-1/element/el-user/attribute/focused":
+			writeUIA2JSON(w, strconv.FormatBool(!moved.Load()))
+		case "/wd/hub/session/sess-1/element/el-user/attribute/class":
+			writeUIA2JSON(w, "android.widget.EditText")
+		case "/wd/hub/session/sess-1/element/el-user/attribute/password":
+			writeUIA2JSON(w, "true")
+		case "/wd/hub/session/sess-1/element/el-user/click":
+			writeUIA2JSON(w, nil)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	d := New(Config{ADB: NewADB("adb", runner), Serial: "emulator-5580", UIA2: uia2, IME: ime})
+	_, err := d.Execute(context.Background(), driver.ResolvedAction{
+		Kind:      driver.KindFill,
+		Window:    "dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.MainActivity",
+		Handle:    "el-user",
+		Text:      "demo-only",
+		Secret:    true,
+		InputMode: "auto",
+	})
+	if err == nil {
+		t.Fatal("the fill passed although the field lost focus")
+	}
+	if got := srv.commands(); len(got) != 0 {
+		t.Fatalf("typed into another field: %d commits", len(got))
 	}
 }
 
