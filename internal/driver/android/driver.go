@@ -1474,7 +1474,8 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", false, dispatchedAt), nil
 	}
 
-	if mode == "set_text" || d.cfg.IME == nil {
+	// Ready first: without a keyboard that answers there is no fallback, and the field is not cleared for one.
+	if mode == "set_text" || d.cfg.IME == nil || d.cfg.IME.Ready(ctx) != nil {
 		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text did not match after set_text")
 	}
 

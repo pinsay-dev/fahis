@@ -632,6 +632,61 @@ func TestIMEConnectRetriesUntilServiceBound(t *testing.T) {
 	}
 }
 
+// While the app in front does not respond, Android never starts the keyboard's service, however long Fahis waits. Connect
+// then leaves it pending, and the first commit, with the app under test in front, connects.
+func TestIMECommitConnectsPendingIME(t *testing.T) {
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30}
+	m, clk := newTestIME(t, dev, srv)
+	ctx := context.Background()
+	imeWantCode(t, m.Connect(ctx), errcode.DriverError, errcode.NotStarted)
+	if !m.Pending() {
+		t.Fatal("an IME whose service did not answer is not pending")
+	}
+
+	start := clk.now()
+	_, err := m.Commit(ctx, "a", "x", false)
+	imeWantCode(t, err, errcode.DriverError, errcode.NotStarted)
+	if took := clk.now().Sub(start); took > imeLateBindWait+time.Second {
+		t.Fatalf("the late connect took %s, want about %s", took, imeLateBindWait)
+	}
+	if !m.Pending() || m.Ready(ctx) == nil {
+		t.Fatal("a late connect that failed must stay pending and Ready must report it")
+	}
+
+	srv.mu.Lock()
+	srv.dropBefore = 2
+	srv.mu.Unlock()
+	if n, err := m.Commit(ctx, "b", "سر", false); err != nil || n != 2 {
+		t.Fatalf("Commit = %d, %v", n, err)
+	}
+	if m.Pending() || m.Ready(ctx) != nil {
+		t.Fatal("still pending after it connected")
+	}
+	if got := srv.commands(); len(got) != 1 || got[0].ID != "b" {
+		t.Fatalf("commands = %+v", got)
+	}
+}
+
+// Only a service that does not answer is pending: a refusal is final, and a closed IME is never connected again.
+func TestIMENotPending(t *testing.T) {
+	dev := newIMEFakeDevice()
+	dev.provOut = "java.lang.SecurityException"
+	m, _ := newTestIME(t, dev, &imeFakeServer{dev: dev, peerUID: 2000})
+	if err := m.Connect(context.Background()); err == nil || m.Pending() {
+		t.Fatalf("err = %v, pending = %v", err, m.Pending())
+	}
+
+	dev = newIMEFakeDevice()
+	m, _ = newTestIME(t, dev, &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30})
+	if err := m.Connect(context.Background()); err == nil || !m.Pending() {
+		t.Fatalf("err = %v, pending = %v", err, m.Pending())
+	}
+	if err := m.Close(context.Background()); err != nil || m.Pending() {
+		t.Fatalf("after Close: err = %v, pending = %v", err, m.Pending())
+	}
+}
+
 func TestIMEUnsupportedReplace(t *testing.T) {
 	dev := newIMEFakeDevice()
 	srv := &imeFakeServer{dev: dev, peerUID: 2000, behave: func(c imeCommand) (*imeResponse, bool) {

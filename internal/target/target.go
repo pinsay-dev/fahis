@@ -527,7 +527,8 @@ func readyIME(ctx context.Context, adb *android.ADB, serial string, o Options, w
 }
 
 // setupIME installs, activates and connects the Unicode IME. Any failure restores the previous IME and the
-// session goes on without it, with a warning; the IME never fails a session.
+// session goes on without it, with a warning; the IME never fails a session. An IME that is selected but has not
+// started yet is no failure: it connects at the first step that needs it.
 func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string, o Options) (*android.IME, []string) {
 	apk, err := resolveIMEAPK(o)
 	if err != nil {
@@ -536,7 +537,7 @@ func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string,
 	ime := android.NewIME(adb, serial, 0, recoveryDir)
 	if err = ime.Ensure(ctx, apk); err == nil {
 		if err = ime.Activate(ctx); err == nil {
-			err = ime.Connect(ctx)
+			err = connectIME(ctx, ime)
 		}
 	}
 	if err != nil {
@@ -544,6 +545,17 @@ func setupIME(ctx context.Context, adb *android.ADB, serial, recoveryDir string,
 		return nil, []string{"unicode IME not available: " + err.Error()}
 	}
 	return ime, nil
+}
+
+func connectIME(ctx context.Context, ime interface {
+	Connect(context.Context) error
+	Pending() bool
+}) error {
+	err := ime.Connect(ctx)
+	if ime.Pending() && ctx.Err() == nil {
+		return nil
+	}
+	return err
 }
 
 func restoreIME(ime *android.IME) {

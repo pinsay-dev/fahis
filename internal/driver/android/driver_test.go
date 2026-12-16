@@ -666,6 +666,54 @@ func TestDriver_Execute_FillMismatch_IMEFallbackAfterVerifiedClear(t *testing.T)
 	}
 }
 
+// A keyboard that does not answer is no fallback: the field keeps what set_text left in it and is not cleared.
+func TestDriver_Execute_FillMismatch_PendingIMEDoesNotClear(t *testing.T) {
+	dumpsys := readDumpsysFixture(t)
+	runner := &driverFakeRunner{
+		handler: func(_ context.Context, _ []string) ([]byte, []byte, error) { return dumpsys, nil, nil },
+	}
+	dev := newIMEFakeDevice()
+	ime, _ := newTestIME(t, dev, &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30})
+	if err := ime.Connect(context.Background()); err == nil || !ime.Pending() {
+		t.Fatalf("Connect = %v, want a pending IME", err)
+	}
+	var cleared atomic.Bool
+	uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/wd/hub/session/sess-1/element/el-user/attribute/focused":
+			writeUIA2JSON(w, "true")
+		case "/wd/hub/session/sess-1/element/el-user/attribute/class":
+			writeUIA2JSON(w, "android.widget.EditText")
+		case "/wd/hub/session/sess-1/element/el-user/attribute/password":
+			writeUIA2JSON(w, "false")
+		case "/wd/hub/session/sess-1/element/el-user/value":
+			writeUIA2JSON(w, nil)
+		case "/wd/hub/session/sess-1/element/el-user/clear":
+			cleared.Store(true)
+			writeUIA2JSON(w, nil)
+		case "/wd/hub/session/sess-1/element/el-user/text":
+			writeUIA2JSON(w, "garbled???")
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	d := New(Config{ADB: NewADB("adb", runner), Serial: "emulator-5580", UIA2: uia2, IME: ime})
+	res, err := d.Execute(context.Background(), driver.ResolvedAction{
+		Kind:      driver.KindFill,
+		Window:    "dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.MainActivity",
+		Handle:    "el-user",
+		Text:      "مرحبا",
+		Replace:   true,
+		InputMode: "auto",
+	})
+	if err == nil || res.Verification != driver.VerificationMismatch || res.InputMode != "set_text" {
+		t.Fatalf("res = %+v, err = %v, want a set_text mismatch", res, err)
+	}
+	if cleared.Load() {
+		t.Fatal("the field was cleared for a keyboard that does not answer")
+	}
+}
+
 func TestDriver_Execute_FillClearNotVerifiable_NoIMECommit(t *testing.T) {
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{

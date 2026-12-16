@@ -35,38 +35,66 @@ while [ "$steady" -lt 8 ]; do
 done
 echo "packaged-android: the launcher is settled"
 sed 's/emulator-5580/emulator-5554/' fahis.config.json >config.tmp && mv config.tmp fahis.config.json
-if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android --report replay.json >replay.log 2>&1; then
+# Replays the demo login and checks that the password is in its field.
+types_password() {
+	if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android --report replay.json >replay.log 2>&1; then
+		cat replay.log
+		[ ! -f replay.json ] || cat replay.json
+		# The replay prints only the error code; the step's message is in run.json.
+		echo "packaged-android: failed steps:"
+		grep -rhE '"(message|errorCode)"|not available' .fahis/runs --include=run.json | sort | uniq -c || true
+		echo "packaged-android: on the device:"
+		adb -s emulator-5554 shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+		adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
+		adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
+		adb -s emulator-5554 logcat -b all -d >.fahis/logcat.txt || true
+		if grep -q UNSUPPORTED_CAPABILITY replay.log; then
+			adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime ||
+				fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
+			fail "the keyboard is installed but Fahis could not use it: see 'unicode IME not available' above"
+		fi
+		fail "the replay failed for another reason: this run proves nothing about the keyboard"
+	fi
 	cat replay.log
-	[ ! -f replay.json ] || cat replay.json
-	# The replay prints only the error code; the step's message is in run.json.
-	echo "packaged-android: failed steps:"
-	grep -rhE '"(message|errorCode)"|not available' .fahis/runs --include=run.json | sort | uniq -c || true
-	echo "packaged-android: on the device:"
-	adb -s emulator-5554 shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
-	adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
-	adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
-	if grep -q UNSUPPORTED_CAPABILITY replay.log; then
-		adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime ||
-			fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
-		fail "the keyboard is installed but Fahis could not use it: see 'unicode IME not available' above"
-	fi
-	fail "the replay failed for another reason: this run proves nothing about the keyboard"
-fi
-cat replay.log
-adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fail "the keyboard was not installed"
-# The demo app accepts any password, so read the field back: one dot for each character of "demo-only", the password in
-# native-login-ar.params.json.
-field='text="•••••••••" resource-id="dev.pinsay.fahis.demo.nativeapp:id/password"'
-n=0
-: >window.xml
-until adb -s emulator-5554 shell uiautomator dump /sdcard/fahis-window.xml >/dev/null 2>&1 &&
-	adb -s emulator-5554 exec-out cat /sdcard/fahis-window.xml >window.xml && grep -qF "$field" window.xml; do
-	n=$((n + 1))
-	if [ "$n" -ge 5 ]; then
-		[ -s window.xml ] || fail "the replay passed but the screen could not be read"
-		grep -oE '<node [^>]*id/password"[^>]*>' window.xml || echo "no password field on the screen"
-		fail "the replay passed but the password is not in its field"
-	fi
-	sleep 2
-done
+	adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fail "the keyboard was not installed"
+	# The demo app accepts any password, so read the field back: one dot for each character of "demo-only", the password in
+	# native-login-ar.params.json.
+	field='text="•••••••••" resource-id="dev.pinsay.fahis.demo.nativeapp:id/password"'
+	n=0
+	: >window.xml
+	until adb -s emulator-5554 shell uiautomator dump /sdcard/fahis-window.xml >/dev/null 2>&1 &&
+		adb -s emulator-5554 exec-out cat /sdcard/fahis-window.xml >window.xml && grep -qF "$field" window.xml; do
+		n=$((n + 1))
+		if [ "$n" -ge 5 ]; then
+			[ -s window.xml ] || fail "the replay passed but the screen could not be read"
+			grep -oE '<node [^>]*id/password"[^>]*>' window.xml || echo "no password field on the screen"
+			fail "the replay passed but the password is not in its field"
+		fi
+		sleep 2
+	done
+}
+types_password
 echo "packaged-android: ok: the keyboard was installed and typed the password"
+
+# Again as a first install, while the launcher does not respond: Android then starts no keyboard until another app is in
+# front, so Fahis must not give it up. The launcher is restarted after the 15 s Fahis waits when a session opens.
+launcher=com.google.android.apps.nexuslauncher
+adb -s emulator-5554 shell am force-stop dev.pinsay.fahis.demo.nativeapp
+adb -s emulator-5554 uninstall dev.pinsay.fahis.ime
+rm -rf .fahis
+adb -s emulator-5554 shell input keyevent HOME
+sleep 6
+adb -s emulator-5554 shell am freeze --sticky "$launcher"
+(
+	n=0
+	until adb -s emulator-5554 shell settings get secure default_input_method | grep -q dev.pinsay.fahis.ime; do
+		n=$((n + 1))
+		[ "$n" -le 200 ] || break
+		sleep 0.3
+	done
+	sleep 16.5
+	adb -s emulator-5554 shell am force-stop "$launcher"
+) &
+types_password
+wait
+echo "packaged-android: ok: the same with a launcher that did not respond while the session opened"

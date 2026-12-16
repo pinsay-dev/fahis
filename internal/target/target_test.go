@@ -264,6 +264,32 @@ func TestSetupIMEMissingAPKWarns(t *testing.T) {
 	}
 }
 
+type fakeIMEConn struct {
+	err     error
+	pending bool
+}
+
+func (f fakeIMEConn) Connect(context.Context) error { return f.err }
+func (f fakeIMEConn) Pending() bool                 { return f.pending }
+
+func TestConnectIMEKeepsPending(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	boom := errors.New("boom")
+	if err := connectIME(ctx, fakeIMEConn{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := connectIME(ctx, fakeIMEConn{err: boom, pending: true}); err != nil {
+		t.Fatalf("a pending IME was given up: %v", err)
+	}
+	if err := connectIME(ctx, fakeIMEConn{err: boom}); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want boom", err)
+	}
+	cancel()
+	if err := connectIME(ctx, fakeIMEConn{err: boom, pending: true}); !errors.Is(err, boom) {
+		t.Fatalf("cancelled: err = %v, want boom", err)
+	}
+}
+
 func TestResolveIMEAPKUsesEmbedded(t *testing.T) {
 	o := Options{Home: t.TempDir()}
 	prev := embeddedIME

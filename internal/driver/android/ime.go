@@ -37,6 +37,7 @@ const (
 	imeIdleReconnect = 45 * time.Second // the IME closes a channel after 60 s without traffic
 	imeBindWait      = 15 * time.Second // IME selected -> its service answers; slow after a first install on a device that just booted
 	imeReconnectWait = 2 * time.Second  // the same for a keyboard that already ran in this session; a step's time limit is near
+	imeLateBindWait  = 5 * time.Second  // the same at the first use of a pending keyboard, with the app under test in front
 	imeRetryDelay    = 500 * time.Millisecond
 	imeCleanupWait   = 10 * time.Second // forward removal, independent of the action's context
 )
@@ -63,6 +64,7 @@ type IME struct {
 	conn     net.Conn
 	local    string // owned forward spec, e.g. "tcp:51234"; kept until its removal succeeds
 	lastUsed time.Time
+	pending  bool // the service did not answer Connect; the next Ready or Commit tries again
 
 	// Seams for tests.
 	dial     func(ctx context.Context, addr string) (net.Conn, error)
@@ -430,10 +432,35 @@ var errIMENotReady = errors.New("IME socket closed before authentication")
 // Connect provisions a fresh 32-byte token (crypto/rand) through adb stdin, opens an owned forward to the IME's
 // abstract socket and authenticates. Any previous channel is closed first. The token never appears in argv,
 // logs or errors, and is wiped from memory after use.
+//
+// Android starts the IME's service only when the app in front asks for its new input method. While that app does not
+// respond (for example the launcher of a device that just booted), no wait is long enough; the service starts when
+// another app comes to the front. An IME that did not answer is therefore left pending.
 func (m *IME) Connect(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.connectLocked(ctx, imeBindWait)
+}
+
+// Pending reports whether the IME is selected but its service has not answered yet: the next Ready or Commit connects.
+func (m *IME) Pending() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.pending
+}
+
+// Ready connects a pending IME. Call it before an edit that relies on a later Commit, such as clearing the field.
+func (m *IME) Ready(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.readyLocked(ctx)
+}
+
+func (m *IME) readyLocked(ctx context.Context) error {
+	if !m.pending {
+		return nil
+	}
+	return m.connectLocked(ctx, imeLateBindWait)
 }
 
 // connectLocked refuses to start while an earlier forward's removal is outstanding: it retries that cleanup first
@@ -451,7 +478,8 @@ func (m *IME) connectLocked(ctx context.Context, wait time.Duration) error {
 		}
 		err := m.connectWith(ctx, token, token)
 		clear(token)
-		if !errors.Is(err, errIMENotReady) {
+		m.pending = errors.Is(err, errIMENotReady)
+		if !m.pending {
 			return err
 		}
 		if !m.now().Before(deadline) {
@@ -597,6 +625,9 @@ func (m *IME) Commit(ctx context.Context, requestID, text string, replace bool) 
 			return 0, err
 		}
 	}
+	if err := m.readyLocked(ctx); err != nil {
+		return 0, err
+	}
 	if m.conn == nil {
 		return 0, errcode.New(errcode.DriverError, "the IME is not connected")
 	}
@@ -659,6 +690,7 @@ func imeUncertain(msg string, cause error) error {
 func (m *IME) Close(_ context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.pending = false
 	return m.closeLocked()
 }
 
