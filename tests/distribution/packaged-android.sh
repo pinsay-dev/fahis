@@ -17,6 +17,13 @@ sed 's/emulator-5580/emulator-5554/' fahis.config.json >config.tmp && mv config.
 if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android --report replay.json >replay.log 2>&1; then
 	cat replay.log
 	[ ! -f replay.json ] || cat replay.json
+	# The replay prints only the error code; the step's message is in run.json.
+	echo "packaged-android: failed steps:"
+	grep -rhE '"(message|errorCode)"' .fahis/runs --include=run.json | sort | uniq -c || true
+	echo "packaged-android: on the device:"
+	adb -s emulator-5554 shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+	adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
+	adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
 	if cat replay.log replay.json 2>/dev/null | grep -q UNSUPPORTED_CAPABILITY; then
 		fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
 	fi

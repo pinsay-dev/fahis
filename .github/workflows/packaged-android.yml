@@ -135,3 +135,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
           script: sh t/packaged-android.sh t
+
+      - name: Keep the failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-run
+          path: t/.fahis/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
