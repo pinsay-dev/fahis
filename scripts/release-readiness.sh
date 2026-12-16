@@ -199,7 +199,8 @@ gate_cmd no-binary-media media_clean
 
 # Gate: the signed Android keyboard is in the release (SPEC 13.3). Without it a normal install cannot type a secret on
 # Android. The APK is committed, signed with the certificate in CERT.sha256 (never the debug key), built from the
-# current source, and, with --dist, inside the binary of each of the six npm platform packages.
+# current source, and, with --dist, inside the binary of each of the six npm platform packages and six GitHub archives
+# (install.sh and install.ps1 install the archives).
 ime_dir=internal/imeapk/apk
 ime_ok() {
 	for f in fahis-ime.apk SOURCE.sha256 CERT.sha256; do
@@ -214,7 +215,7 @@ ime_ok() {
 	signer=$sdk/build-tools/36.0.0/apksigner
 	[ -x "$signer" ] || { echo "no $signer (install build-tools 36.0.0, or set ANDROID_HOME)"; return 1; }
 	certs=$("$signer" verify --print-certs "$ime_dir/fahis-ime.apk" 2>&1) || { echo "apksigner refuses the APK: $certs"; return 1; }
-	case "$certs" in *"CN=Fahis Debug"*) echo "the APK is debug-signed"; return 1 ;; esac
+	printf '%s\n' "$certs" | grep -Eq 'certificate DN: CN=Fahis Unicode IME(,|$)' || { echo "not signed with the release key (CN=Fahis Unicode IME), a debug key?"; return 1; }
 	cert=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: *\([0-9a-f]\{64\}\).*/\1/p' | sort -u)
 	[ -n "$cert" ] && [ "$cert" = "$(cat "$ime_dir/CERT.sha256")" ] || { echo "signed with another certificate than CERT.sha256: ${cert:-none}"; return 1; }
 	src=$(go run ./android/unicode-ime/sourcehash) || { echo "sourcehash failed: $src"; return 1; }
@@ -222,24 +223,33 @@ ime_ok() {
 	[ -n "$DIST" ] || return 0
 	command -v python3 >/dev/null 2>&1 || { echo "python3 not found"; return 1; }
 	python3 -I -c '
-import glob, sys, tarfile
+import glob, sys, tarfile, zipfile
 apk = open(sys.argv[1], "rb").read()
 bad = []
-platforms = [o + "-" + a for o in ("darwin", "linux", "win32") for a in ("arm64", "x64")]
-for p in platforms:
-    found = glob.glob("%s/npm/pinsay-fahis-%s-*.tgz" % (sys.argv[2], p))
+want = []
+for o in ("darwin", "linux", "windows"):
+    exe, ext = ("fahis.exe", "zip") if o == "windows" else ("fahis", "tar.gz")
+    npm_os = "win32" if o == "windows" else o
+    for arch, npm_arch in (("arm64", "arm64"), ("amd64", "x64")):
+        want.append(("npm/pinsay-fahis-%s-%s-*.tgz" % (npm_os, npm_arch), "package/bin/" + exe))
+        want.append(("fahis_*_%s_%s.%s" % (o, arch, ext), exe))
+for pattern, name in want:
+    found = glob.glob(glob.escape(sys.argv[2]) + "/" + pattern)
     if len(found) != 1:
-        bad.append("%s: %d packages, want 1" % (p, len(found)))
+        bad.append("%s: %d files, want 1" % (pattern, len(found)))
         continue
-    name = "package/bin/fahis.exe" if p.startswith("win32") else "package/bin/fahis"
     try:
-        with tarfile.open(found[0]) as t:
-            binary = t.extractfile(name).read()
+        if found[0].endswith(".zip"):
+            with zipfile.ZipFile(found[0]) as z:
+                binary = z.read(name)
+        else:
+            with tarfile.open(found[0]) as t:
+                binary = t.extractfile(name).read()
     except Exception as e:
-        bad.append("%s: cannot read %s: %s" % (p, name, e))
+        bad.append("%s: cannot read %s: %s" % (pattern, name, e))
         continue
     if apk not in binary:
-        bad.append("%s: the binary does not contain the keyboard" % p)
+        bad.append("%s: the binary does not contain the keyboard" % pattern)
 if bad:
     print("\n".join(bad))
     sys.exit(1)

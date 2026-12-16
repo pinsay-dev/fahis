@@ -28,13 +28,12 @@ Install the following tools on the release host before cutting a release:
 
 Every Fahis binary embeds `internal/imeapk/apk/fahis-ime.apk`, signed with its own Android key. The APK is signed once and committed, not built per release. Sign it again only when `android/unicode-ime` changes; a Go test and the `ime-apk` gate fail until then.
 
-The keystore (PKCS12) is kept beside the release-signing key, outside every repository, with mode `0600`. Its password is in the macOS Keychain (service `fahis-ime-signing`). Neither ever goes to GitHub, CI or npm. To sign:
+Keep the keystore (PKCS12, certificate name `CN=Fahis Unicode IME`) outside every repository with mode `0600`, and its password in a secret store. Neither goes to GitHub, CI or npm. To sign, put the password on the first line of a temporary file with mode `0600`, and delete that file afterwards:
 
 ```sh
-pass=$(mktemp) && chmod 600 "$pass"
-security find-generic-password -s fahis-ime-signing -w >"$pass"
-FAHIS_IME_KEYSTORE=/secure/path/fahis-ime-signing.p12 FAHIS_IME_KS_PASS_FILE="$pass" sh android/unicode-ime/sign-release.sh
-rm -f "$pass"
+FAHIS_IME_KEYSTORE=/secure/path/fahis-ime-signing.p12 \
+FAHIS_IME_KS_PASS_FILE=/secure/path/password-file \
+  sh android/unicode-ime/sign-release.sh
 ```
 
 Commit the three files it writes (`fahis-ime.apk`, `SOURCE.sha256`, `CERT.sha256`). When the key is lost or leaked, make a new one and add `--rotate`: Fahis replaces a keyboard signed with another key on the device.
@@ -61,6 +60,12 @@ The release commit moves the first heading of `CHANGELOG.en.md` (`Unreleased`) a
 ```sh
 go run ./internal/benchsite/gen
 sh scripts/check.sh
+```
+
+Commit, then run the release gate on that commit. Do not tag when it prints a `FAIL` line:
+
+```sh
+sh scripts/release-readiness.sh
 ```
 
 Create an annotated tag `vX.Y.Z` on the approved commit on `main`, then run GoReleaser to build archives, checksums, SBOMs, and the draft GitHub release (`release.draft: true`):
@@ -97,6 +102,10 @@ This writes `dist/manifest.json`, `dist/manifest.json.sig` (`fahis-signature-v1 
    ```
 2. Verify every archive SHA-256 in `dist/checksums.txt` matches `dist/manifest.json`.
 3. Test `scripts/install.sh` against the local `dist/` directory (using `FAHIS_INSTALL_BASE_URL=http://127.0.0.1:8799`) and in a clean Linux container (`alpine:3.21`).
+4. Build the npm packages into `dist/npm` (`sh scripts/npm-pack.sh dist X.Y.Z`) and run the gate on everything that will be published. It must print no `FAIL` line:
+   ```sh
+   sh scripts/release-readiness.sh --dist dist
+   ```
 
 ### 5. Upload Signed Manifest and Publish
 

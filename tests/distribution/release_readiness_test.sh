@@ -50,7 +50,7 @@ CERT=$(printf '%064d' 1)
 # fake_apk <file> <certificate name> <certificate hash>
 fake_apk() { printf 'Signer #1 certificate DN: CN=%s\nSigner #1 certificate SHA-256 digest: %s\n' "$2" "$3" >"$1"; }
 IME=internal/imeapk/apk
-fake_apk "$SRC/$IME/fahis-ime.apk" "Fahis Test" "$CERT"
+fake_apk "$SRC/$IME/fahis-ime.apk" "Fahis Unicode IME, O=PinSay" "$CERT"
 echo "$CERT" >"$SRC/$IME/CERT.sha256"
 (cd "$SRC" && go run ./android/unicode-ime/sourcehash) >"$SRC/$IME/SOURCE.sha256"
 
@@ -122,8 +122,13 @@ fake_apk "$TMP/debugapk/$IME/fahis-ime.apk" "Fahis Debug" "$CERT"
 commit_all debugapk
 expect_fail "$TMP/debugapk" ime-apk "debug-signed APK"
 
+variant androiddebug
+fake_apk "$TMP/androiddebug/$IME/fahis-ime.apk" "Android Debug, O=Android, C=US" "$CERT"
+commit_all androiddebug
+expect_fail "$TMP/androiddebug" ime-apk "APK signed with Android Studio's debug key"
+
 variant othercert
-fake_apk "$TMP/othercert/$IME/fahis-ime.apk" "Fahis Test" "$(printf '%064d' 2)"
+fake_apk "$TMP/othercert/$IME/fahis-ime.apk" "Fahis Unicode IME, O=PinSay" "$(printf '%064d' 2)"
 commit_all othercert
 expect_fail "$TMP/othercert" ime-apk "APK with another certificate"
 
@@ -141,8 +146,8 @@ echo x >"$TMP/otherpath/docs/other.apk"
 commit_all otherpath
 expect_fail "$TMP/otherpath" no-binary-media "APK at another path"
 
-# With --dist the keyboard must be inside every platform binary. Only the ime-apk line is checked: these packages
-# are made here and have no signed manifest.
+# With --dist the keyboard must be inside every platform binary, in the npm packages and in the GitHub archives. Only
+# the ime-apk line is checked: these files are made here and have no signed manifest.
 DISTDIR="$TMP/dist"
 mkdir -p "$DISTDIR/npm"
 # pack <platform> <file that the binary contains>
@@ -154,13 +159,37 @@ pack() {
 	{ echo before; cat "$2"; echo after; } >"$TMP/pack/package/bin/$bin"
 	tar -czf "$DISTDIR/npm/pinsay-fahis-$1-0.0.0.tgz" -C "$TMP/pack" package
 }
+# archive <os> <arch> <file that the binary contains>
+archive() {
+	rm -rf "$TMP/pack"
+	mkdir -p "$TMP/pack"
+	out="$DISTDIR/fahis_0.0.0_$1_$2"
+	if [ "$1" = windows ]; then
+		{ echo before; cat "$3"; echo after; } >"$TMP/pack/fahis.exe"
+		python3 -I -c 'import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z: z.write(sys.argv[2], "fahis.exe")' "$out.zip" "$TMP/pack/fahis.exe"
+	else
+		{ echo before; cat "$3"; echo after; } >"$TMP/pack/fahis"
+		tar -czf "$out.tar.gz" -C "$TMP/pack" fahis
+	fi
+}
 # dist_gate <PASS or FAIL> <label>
 dist_gate() {
 	(cd "$TMP/full" && sh scripts/release-readiness.sh --skip-tests --dist "$DISTDIR") >"$TMP/out.txt" 2>"$TMP/err.txt" || true
 	grep -q "^$1 ime-apk\$" "$TMP/out.txt" || { cat "$TMP/out.txt" "$TMP/err.txt"; fail "$2: no '$1 ime-apk' line"; }
 }
 for p in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-arm64 win32-x64; do pack "$p" "$SRC/$IME/fahis-ime.apk"; done
-dist_gate PASS "keyboard in all six packages"
+for o in darwin linux windows; do for a in arm64 amd64; do archive "$o" "$a" "$SRC/$IME/fahis-ime.apk"; done; done
+dist_gate PASS "keyboard in all six packages and archives"
+archive linux amd64 "$SRC/LICENSE"
+dist_gate FAIL "one tar.gz archive without the keyboard"
+archive linux amd64 "$SRC/$IME/fahis-ime.apk"
+archive windows arm64 "$SRC/LICENSE"
+dist_gate FAIL "one zip archive without the keyboard"
+rm "$DISTDIR/fahis_0.0.0_windows_arm64.zip"
+dist_gate FAIL "one archive missing"
+archive windows arm64 "$SRC/$IME/fahis-ime.apk"
+dist_gate PASS "archives restored"
 pack win32-arm64 "$SRC/LICENSE"
 dist_gate FAIL "one package without the keyboard"
 rm "$DISTDIR/npm/pinsay-fahis-win32-arm64-0.0.0.tgz"

@@ -46,7 +46,7 @@ work=android/unicode-ime/build/fahis-ime.work
 signed=$work/release.apk
 "$signer" sign --ks "$ks" --ks-pass "file:$pass" --v4-signing-enabled false --out "$signed" "$work/aligned.apk"
 certs=$("$signer" verify --print-certs "$signed") || die "the signed APK does not verify"
-case "$certs" in *"CN=Fahis Debug"*) die "this is the debug key" ;; esac
+printf '%s\n' "$certs" | grep -Eq 'certificate DN: CN=Fahis Unicode IME(,|$)' || die "not the release key: its name must be CN=Fahis Unicode IME"
 cert=$(printf '%s\n' "$certs" | sed -n 's/.*certificate SHA-256 digest: *\([0-9a-f]\{64\}\).*/\1/p' | sort -u)
 [ "${#cert}" -eq 64 ] || die "expected one signing certificate"
 
