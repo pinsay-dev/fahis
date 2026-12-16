@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.10 (2026-12-16)
 
 ### Fixed
 - Android emulators and devices connected with adb: a normal install can now type a secret such as a password with `ecr replay`, or with a `fill` that has `replace: false` or `inputMode: ime`. The Fahis keyboard app is inside the binary and the first session installs it. Fahis 0.1.9 and earlier did not contain it, so these steps failed with `UNSUPPORTED_CAPABILITY` unless the keyboard was built from source ([Unicode Input](docs/en/unicode-input.md)). A secret `fill` with the default `replace: true` was not affected. TestingBot's cloud devices still cannot use the keyboard.
