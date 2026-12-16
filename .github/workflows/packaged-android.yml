@@ -21,12 +21,16 @@ on:
       - internal/driver/android/**
       - android/unicode-ime/**
       - npm/**
+      - scripts/npm-pack.sh
+      - internal/ecr/**
+      - examples/ecr/**
+      - examples/demo-native-android/**
       - .goreleaser.yaml
 
 permissions:
   contents: read
 
-concurrency: packaged-android-${{ github.ref }}
+concurrency: packaged-android-${{ github.ref }}-${{ inputs.npm_version }}
 
 jobs:
   package:

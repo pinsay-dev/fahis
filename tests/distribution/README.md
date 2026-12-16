@@ -46,5 +46,4 @@ workflow packs the npm packages of the commit, and a second job with no checkout
 and runs the script, which replays `native-login-ar` (a password typed through the Fahis keyboard) with an installed
 `fahis`. `<dir>` holds `fahis-native-demo.apk`, `fahis.config.json` and the trace with its params. The script fails when
 `$HOME/.fahis` or `FAHIS_HOME` exists before the first run, when the keyboard is already on the device, when the replay
-does not pass, or when the keyboard was not installed afterwards. Run the workflow by hand with `npm_version=0.1.9`
-(a release without the keyboard): it must fail.
+does not pass, or when the keyboard was not installed afterwards. Run the workflow by hand with `npm_version=0.1.9` (a release without the keyboard): it must fail with `no keyboard in this package`; any other failure proves nothing.

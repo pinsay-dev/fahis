@@ -9,9 +9,9 @@ title: إدخال Unicode
 
 ## الإصدارات التي تحتوي على لوحة المفاتيح
 
-يكتب فاحِص القيم السرية (خطوة `fill` مع `secret` أو `secretEnv`، مثل كلمة المرور) على Android عبر تطبيق لوحة مفاتيح خاص به، هو محرّك فاحِص لإدخال Unicode.
+يكتب فاحِص القيمة السرية (خطوة `fill` مع `secret` أو `secretEnv`، مثل كلمة المرور) على Android عبر تطبيق لوحة مفاتيح خاص به، هو محرّك فاحِص لإدخال Unicode، عندما تضيف الخطوة إلى محتوى الحقل (`replace: false`، وهو ما يستخدمه `ecr replay` دائماً) أو تحدد `inputMode: ime`. أما خطوة `fill` بالقيم الافتراضية (`replace: true` و`inputMode: auto`) فتكتب القيمة السرية دون لوحة المفاتيح.
 
-- **الإصدار 0.1.9 وما قبله لا يحتوي عليه.** مع التثبيت العادي تفشل خطوة `fill` السرية على Android بالخطأ `UNSUPPORTED_CAPABILITY`. لاستخدام أحد هذه الإصدارات، ابنِ لوحة المفاتيح من المصدر (`sh android/unicode-ime/build.sh`، ويحتاج إلى JDK 17 وAndroid build-tools 36.0.0 ومنصة `android-37.0`) ثم انسخ `android/unicode-ime/build/fahis-ime.apk` إلى `~/.fahis/cache/ime/fahis-ime.apk`.
+- **الإصدار 0.1.9 وما قبله لا يحتوي عليه.** مع التثبيت العادي تفشل خطوة `fill` السرية التي تحتاج إلى لوحة المفاتيح بالخطأ `UNSUPPORTED_CAPABILITY`. لاستخدام أحد هذه الإصدارات، ابنِ لوحة المفاتيح من المصدر (`sh android/unicode-ime/build.sh`، ويحتاج إلى JDK 17 وAndroid build-tools 36.0.0 ومنصة `android-37.0`) ثم انسخ `android/unicode-ime/build/fahis-ime.apk` إلى `~/.fahis/cache/ime/fahis-ime.apk`.
 - **الإصدارات بعد 0.1.9 تحتوي عليه.** تثبّته أول جلسة على الجهاز دون أي خطوة منك. وإذا وضعت ملفاً في `~/.fahis/cache/ime/fahis-ime.apk` فسيُستخدم أولاً؛ احذفه لاستخدام اللوحة المضمَّنة.
 
 ## مسار الإدخال

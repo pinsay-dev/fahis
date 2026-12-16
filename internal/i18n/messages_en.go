@@ -136,7 +136,7 @@ var en = map[string]string{
 	"doctor.android.ime.summary.recovery": "Leftover IME recovery record found for the target device.",
 	"doctor.android.ime.summary.fail":     "Could not inspect IME state on the target device.",
 	"doctor.android.ime.summary.na":       "IME check skipped (no --device specified or adb unavailable).",
-	"doctor.android.ime.fix":              "Nothing to do if this Fahis contains the keyboard (releases after 0.1.9): the first session installs it. Otherwise see docs/en/unicode-input.md.",
+	"doctor.android.ime.fix":              "Nothing to do if this Fahis contains the keyboard (releases after 0.1.9): the first session installs it. Otherwise see https://github.com/pinsay-dev/fahis/blob/main/docs/en/unicode-input.md",
 	"doctor.android.ime.fix.recovery":     "Leftover IME recovery record found; run any fahis session to restore the previous keyboard.",
 
 	"doctor.worker.tls.summary":      "No remote worker is configured; nothing to check.",

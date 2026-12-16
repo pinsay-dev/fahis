@@ -136,7 +136,7 @@ var ar = map[string]string{
 	"doctor.android.ime.summary.recovery": "تم العثور على سجل استعادة متبقٍ للوحة المفاتيح للجهاز المستهدف.",
 	"doctor.android.ime.summary.fail":     "تعذر فحص حالة لوحة المفاتيح على الجهاز المستهدف.",
 	"doctor.android.ime.summary.na":       "تم تخطي فحص لوحة المفاتيح (لم يُحدد --device أو adb غير متاح).",
-	"doctor.android.ime.fix":              "لا يلزم شيء إذا كان إصدار فاحِص يحتوي على لوحة المفاتيح (الإصدارات بعد 0.1.9)؛ تثبّتها أول جلسة. وإلا فراجع docs/ar/unicode-input.md.",
+	"doctor.android.ime.fix":              "لا يلزم شيء إذا كان إصدار فاحِص يحتوي على لوحة المفاتيح (الإصدارات بعد 0.1.9)؛ تثبّتها أول جلسة. وإلا فراجع https://github.com/pinsay-dev/fahis/blob/main/docs/ar/unicode-input.md",
 	"doctor.android.ime.fix.recovery":     "تم العثور على سجل استعادة متبقٍ للوحة المفاتيح؛ شغّل أي جلسة فاحص لاستعادة لوحة المفاتيح السابقة.",
 
 	"doctor.worker.tls.summary":      "لا يوجد عامل (worker) بعيد مُعدّ؛ لا شيء للفحص.",

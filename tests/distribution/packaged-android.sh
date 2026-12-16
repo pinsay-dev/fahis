@@ -14,7 +14,14 @@ fahis version
 adb -s emulator-5554 install -r fahis-native-demo.apk
 if adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime; then fail "the keyboard is already on the device"; fi
 sed 's/emulator-5580/emulator-5554/' fahis.config.json >config.tmp && mv config.tmp fahis.config.json
-fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android ||
-	fail "the replay did not pass (a password step that fails with UNSUPPORTED_CAPABILITY means: no keyboard in this package)"
+if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android --report replay.json >replay.log 2>&1; then
+	cat replay.log
+	[ ! -f replay.json ] || cat replay.json
+	if cat replay.log replay.json 2>/dev/null | grep -q UNSUPPORTED_CAPABILITY; then
+		fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
+	fi
+	fail "the replay failed for another reason: this run proves nothing about the keyboard"
+fi
+cat replay.log
 adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fail "the keyboard was not installed"
 echo "packaged-android: ok"
