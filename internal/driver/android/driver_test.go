@@ -765,6 +765,107 @@ func TestDriver_Execute_FillMismatch_PendingIMEDoesNotClear(t *testing.T) {
 	}
 }
 
+// Some devices start a keyboard only for a focused text field: the auto fallback focuses the field before it waits for a
+// pending keyboard, and clears the field only after that.
+func TestDriver_Execute_FillMismatch_PendingIMEStartsOnFocus(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		replace   bool
+		pre, text string
+	}{
+		{name: "replace", replace: true, pre: "old", text: "مرحبا"},
+		{name: "append", pre: "old", text: "مرحبا"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dumpsys := readDumpsysFixture(t)
+			runner := &driverFakeRunner{
+				handler: func(_ context.Context, _ []string) ([]byte, []byte, error) { return dumpsys, nil, nil },
+			}
+			dev := newIMEFakeDevice()
+			srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30}
+			ime, _ := newTestIME(t, dev, srv)
+			if err := ime.Connect(context.Background()); err == nil || !ime.Pending() {
+				t.Fatalf("Connect = %v, want a pending IME", err)
+			}
+			var (
+				mu      sync.Mutex
+				focused bool
+				field   = tc.pre
+				events  []string
+			)
+			dial := ime.dial
+			ime.dial = func(ctx context.Context, addr string) (net.Conn, error) {
+				mu.Lock()
+				if n := len(events); n == 0 || events[n-1] != "connect" {
+					events = append(events, "connect")
+				}
+				mu.Unlock()
+				return dial(ctx, addr)
+			}
+			uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				cursor := strconv.Itoa(len(tc.pre))
+				switch r.URL.Path {
+				case "/wd/hub/session/sess-1/element/el-user/attribute/focused":
+					writeUIA2JSON(w, strconv.FormatBool(focused))
+				case "/wd/hub/session/sess-1/element/el-user/attribute/class":
+					writeUIA2JSON(w, "android.widget.EditText")
+				case "/wd/hub/session/sess-1/element/el-user/attribute/password":
+					writeUIA2JSON(w, "false")
+				case "/wd/hub/session/sess-1/element/el-user/attribute/selection-start",
+					"/wd/hub/session/sess-1/element/el-user/attribute/selection-end":
+					writeUIA2JSON(w, cursor)
+				case "/wd/hub/session/sess-1/element/el-user/attribute/showing-hint":
+					writeUIA2JSON(w, "false")
+				case "/wd/hub/session/sess-1/element/el-user/value": // set_text changes nothing
+					writeUIA2JSON(w, nil)
+				case "/wd/hub/session/sess-1/element/el-user/click":
+					focused = true
+					events = append(events, "focus")
+					srv.mu.Lock()
+					srv.dropBefore = 0
+					srv.mu.Unlock()
+					writeUIA2JSON(w, nil)
+				case "/wd/hub/session/sess-1/element/el-user/clear":
+					events = append(events, "clear")
+					field = ""
+					writeUIA2JSON(w, nil)
+				case "/wd/hub/session/sess-1/element/el-user/text":
+					got := field
+					if c := srv.commands(); len(c) > 0 {
+						got += c[len(c)-1].Text
+					}
+					writeUIA2JSON(w, got)
+				default:
+					http.NotFound(w, r)
+				}
+			})
+			d := New(Config{ADB: NewADB("adb", runner), Serial: "emulator-5580", UIA2: uia2, IME: ime})
+			res, err := d.Execute(context.Background(), driver.ResolvedAction{
+				Kind:      driver.KindFill,
+				Window:    "dev.pinsay.fahis.demo.nativeapp/dev.pinsay.fahis.demo.nativeapp.MainActivity",
+				Handle:    "el-user",
+				Text:      tc.text,
+				Replace:   tc.replace,
+				InputMode: "auto",
+			})
+			if err != nil || res.InputMode != "ime" || res.Verification != driver.VerificationVerified {
+				t.Fatalf("res = %+v, err = %v, want a verified ime fill", res, err)
+			}
+			want := "focus connect"
+			if tc.replace {
+				want += " clear"
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if got := strings.Join(events, " "); got != want {
+				t.Errorf("order = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestDriver_Execute_FillClearNotVerifiable_NoIMECommit(t *testing.T) {
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{
