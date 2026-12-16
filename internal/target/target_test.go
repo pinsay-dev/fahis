@@ -359,7 +359,7 @@ func TestResolveIMEAPKCacheNotWritable(t *testing.T) {
 	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
 	t.Cleanup(func() { embeddedIME = prev })
 	_, err := resolveIMEAPK(o)
-	if err == nil || errcode.CodeOf(err) != errcode.DriverError {
+	if e, ok := errcode.As(err); !ok || e.Code != errcode.DriverError { // CodeOf calls an uncoded error DRIVER_ERROR too
 		t.Fatalf("err %v: want a DRIVER_ERROR", err)
 	}
 }
