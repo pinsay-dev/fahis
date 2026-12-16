@@ -102,7 +102,7 @@ var embeddedIME = imeapk.Bytes
 func resolveIMEAPK(o Options) (string, error) {
 	if o.IMEAPK != "" {
 		if !isRegular(o.IMEAPK) {
-			return "", fmt.Errorf("APK not found at %s", o.IMEAPK)
+			return "", errcode.New(errcode.PrerequisiteMissing, "APK not found at "+o.IMEAPK)
 		}
 		return o.IMEAPK, nil
 	}
@@ -112,7 +112,7 @@ func resolveIMEAPK(o Options) (string, error) {
 	}
 	data, ok := embeddedIME()
 	if !ok {
-		return "", fmt.Errorf("this build of Fahis does not contain it and there is no APK at %s", placed)
+		return "", errcode.New(errcode.PrerequisiteMissing, "this build of Fahis does not contain it and there is no APK at "+placed)
 	}
 	sum := sha256.Sum256(data)
 	path := filepath.Join(filepath.Dir(placed), "fahis-ime-"+hex.EncodeToString(sum[:])[:16]+".apk")
@@ -120,20 +120,20 @@ func resolveIMEAPK(o Options) (string, error) {
 		return path, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return "", err
+		return "", errcode.Wrap(errcode.DriverError, "creating the keyboard cache folder failed", err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "fahis-ime-*.tmp")
 	if err != nil {
-		return "", err
+		return "", errcode.Wrap(errcode.DriverError, "creating the cached keyboard file failed", err)
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
 	_, werr := tmp.Write(data)
 	if err := errors.Join(werr, tmp.Close()); err != nil {
-		return "", err
+		return "", errcode.Wrap(errcode.DriverError, "writing the cached keyboard file failed", err)
 	}
 	// Another session may have written it meanwhile (on Windows the rename then fails while the file is open).
 	if err := os.Rename(tmp.Name(), path); err != nil && !sameContent(path, data) {
-		return "", err
+		return "", errcode.Wrap(errcode.DriverError, "replacing the cached keyboard file failed", err)
 	}
 	return path, nil
 }

@@ -11,8 +11,9 @@ Fahis treats Arabic and arbitrary Unicode text as first-class input. General Uni
 
 Fahis types a secret (a `fill` with `secret` or `secretEnv`, such as a password) on Android through its own keyboard app, the Fahis Unicode IME, when the `fill` adds to the field (`replace: false`, which `ecr replay` always uses) or sets `inputMode: ime`. A `fill` with the defaults (`replace: true`, `inputMode: auto`) sets a secret without the keyboard.
 
-- **Fahis 0.1.9 and earlier do not contain it.** On a normal install, a secret `fill` that needs the keyboard fails with `UNSUPPORTED_CAPABILITY`. To use one of these versions, build the keyboard from the source (`sh android/unicode-ime/build.sh`; it needs JDK 17, Android build-tools 36.0.0 and the `android-37.0` platform) and copy `android/unicode-ime/build/fahis-ime.apk` to `~/.fahis/cache/ime/fahis-ime.apk`.
-- **Releases after 0.1.9 contain it.** The first session on a device installs it; you do nothing. A file you placed at `~/.fahis/cache/ime/fahis-ime.apk` is still used first: delete it to use the built-in one.
+- **Fahis 0.1.9 and earlier do not contain it.** On a normal install, a secret `fill` that needs the keyboard fails with `UNSUPPORTED_CAPABILITY`. To use one of these versions, build the keyboard from the source (`sh android/unicode-ime/build.sh`; it needs JDK 17, Android build-tools 36.0.0 and the `android-37.0` platform) and copy `android/unicode-ime/build/fahis-ime.apk` to `~/.fahis/cache/ime/fahis-ime.apk` (`$FAHIS_HOME/cache/ime/fahis-ime.apk` when `FAHIS_HOME` is set).
+- **Releases after 0.1.9 contain it.** The first session on a device installs it; you do nothing. A file you placed at that path is still used first: delete it to use the built-in one.
+- **TestingBot's cloud devices never have it**, in any release: there a secret `fill` that needs the keyboard fails with `UNSUPPORTED_CAPABILITY` ([TestingBot](testingbot.md)).
 
 ## Input Flow
 

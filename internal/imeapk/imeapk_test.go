@@ -52,10 +52,25 @@ func TestSourceHash(t *testing.T) {
 		"CRLF":         {func(m fstest.MapFS) { m["src/a/A.java"].Data = []byte("class A {}\r\n") }, true},
 		"other folder": {func(m fstest.MapFS) { m["build/fahis-ime.apk"] = &fstest.MapFile{Data: []byte("x")} }, true},
 		"dot file":     {func(m fstest.MapFS) { m["src/.DS_Store"] = &fstest.MapFile{Data: []byte("x")} }, true},
+		"lone CR":      {func(m fstest.MapFS) { m["src/a/A.java"].Data = []byte("class A {\r}\n") }, false},
 	} {
 		if got := source(tc.change); (got == base) != tc.same {
 			t.Errorf("%s: same hash = %v, want %v", name, got == base, tc.same)
 		}
+	}
+	// A file whose bytes look like a second file is not the same source as two files.
+	one := source(func(m fstest.MapFS) { m["res/raw/a.bin"] = &fstest.MapFile{Data: []byte("X\x00res/raw/b.bin\x00Y")} })
+	two := source(func(m fstest.MapFS) {
+		m["res/raw/a.bin"] = &fstest.MapFile{Data: []byte("X")}
+		m["res/raw/b.bin"] = &fstest.MapFile{Data: []byte("Y")}
+	})
+	if one == two {
+		t.Error("one file and two files give the same hash")
+	}
+	// Text rules do not apply to a binary resource.
+	if source(func(m fstest.MapFS) { m["res/raw/a.bin"] = &fstest.MapFile{Data: []byte("\r\n")} }) ==
+		source(func(m fstest.MapFS) { m["res/raw/a.bin"] = &fstest.MapFile{Data: []byte("\n")} }) {
+		t.Error("CRLF in a binary resource was normalized")
 	}
 	if _, err := SourceHash(fstest.MapFS{"build.sh": {Data: []byte("x")}}); err == nil {
 		t.Error("an incomplete source folder must be an error")

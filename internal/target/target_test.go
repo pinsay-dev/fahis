@@ -333,7 +333,7 @@ func TestResolveIMEAPKNone(t *testing.T) {
 	embeddedIME = func() ([]byte, bool) { return nil, false }
 	t.Cleanup(func() { embeddedIME = prev })
 	_, err := resolveIMEAPK(o)
-	if err == nil || !strings.Contains(err.Error(), "does not contain it") {
+	if err == nil || !strings.Contains(err.Error(), "does not contain it") || errcode.CodeOf(err) != errcode.PrerequisiteMissing {
 		t.Fatalf("err %v: want one that says this build does not contain it", err)
 	}
 }
@@ -344,8 +344,23 @@ func TestResolveIMEAPKExplicitMissing(t *testing.T) {
 	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
 	t.Cleanup(func() { embeddedIME = prev })
 	_, err := resolveIMEAPK(o)
-	if err == nil || !strings.Contains(err.Error(), "APK not found") {
+	if err == nil || !strings.Contains(err.Error(), "APK not found") || errcode.CodeOf(err) != errcode.PrerequisiteMissing {
 		t.Fatalf("err %v: want APK not found", err)
+	}
+}
+
+func TestResolveIMEAPKCacheNotWritable(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "home-is-a-file")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Home: file}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
+	t.Cleanup(func() { embeddedIME = prev })
+	_, err := resolveIMEAPK(o)
+	if err == nil || errcode.CodeOf(err) != errcode.DriverError {
+		t.Fatalf("err %v: want a DRIVER_ERROR", err)
 	}
 }
 
