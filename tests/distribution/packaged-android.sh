@@ -31,4 +31,17 @@ if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params
 fi
 cat replay.log
 adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fail "the keyboard was not installed"
-echo "packaged-android: ok"
+# The demo app accepts any password, so read the field back: one dot for each character of "demo-only", the password in
+# native-login-ar.params.json.
+field='text="•••••••••" resource-id="dev.pinsay.fahis.demo.nativeapp:id/password"'
+n=0
+until adb -s emulator-5554 shell uiautomator dump /sdcard/fahis-window.xml >/dev/null 2>&1 &&
+	adb -s emulator-5554 exec-out cat /sdcard/fahis-window.xml >window.xml && grep -qF "$field" window.xml; do
+	n=$((n + 1))
+	if [ "$n" -ge 5 ]; then
+		grep -oE '<node [^>]*id/password"[^>]*>' window.xml || echo "no password field on the screen"
+		fail "the replay passed but the password is not in its field"
+	fi
+	sleep 2
+done
+echo "packaged-android: ok: the keyboard was installed and typed the password"

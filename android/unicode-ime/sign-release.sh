@@ -39,8 +39,9 @@ if [ -z "$sdk" ]; then
 fi
 signer=$sdk/build-tools/36.0.0/apksigner
 
-sh android/unicode-ime/build.sh
 source_hash=$(go run ./android/unicode-ime/sourcehash)
+sh android/unicode-ime/build.sh
+[ "$(go run ./android/unicode-ime/sourcehash)" = "$source_hash" ] || die "the source changed during the build; run it again"
 
 work=android/unicode-ime/build/fahis-ime.work
 signed=$work/release.apk
