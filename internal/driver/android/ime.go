@@ -35,7 +35,7 @@ const (
 	imeAckTimeout    = 15 * time.Second // the IME bounds an edit at 5 s
 	imeSendTimeout   = 10 * time.Second
 	imeIdleReconnect = 45 * time.Second // the IME closes a channel after 60 s without traffic
-	imeConnectTries  = 4
+	imeBindWait      = 15 * time.Second // IME selected -> its service answers; slow after a first install on a device that just booted
 	imeRetryDelay    = 500 * time.Millisecond
 	imeCleanupWait   = 10 * time.Second // forward removal, independent of the action's context
 )
@@ -441,24 +441,24 @@ func (m *IME) connectLocked(ctx context.Context) error {
 	if err := m.closeLocked(); err != nil {
 		return err
 	}
-	var err error
-	for try := 0; try < imeConnectTries; try++ {
-		if try > 0 {
-			if serr := m.sleep(ctx, imeRetryDelay); serr != nil {
-				return errcode.Wrap(errcode.DriverError, "connecting to the IME was cancelled", serr)
-			}
-		}
+	deadline := m.now().Add(imeBindWait)
+	for {
 		token := make([]byte, imeTokenBytes)
 		if _, rerr := io.ReadFull(m.random, token); rerr != nil {
 			return errcode.Wrap(errcode.DriverError, "generating the IME token failed", rerr)
 		}
-		err = m.connectWith(ctx, token, token)
+		err := m.connectWith(ctx, token, token)
 		clear(token)
 		if !errors.Is(err, errIMENotReady) {
 			return err
 		}
+		if !m.now().Before(deadline) {
+			return errcode.Wrap(errcode.DriverError, "the Fahis IME is not reachable; is it the active input method?", err)
+		}
+		if serr := m.sleep(ctx, imeRetryDelay); serr != nil {
+			return errcode.Wrap(errcode.DriverError, "connecting to the IME was cancelled", serr)
+		}
 	}
-	return errcode.Wrap(errcode.DriverError, "the Fahis IME is not reachable; is it the active input method?", err)
 }
 
 // connectWith provisions provision (unless nil) and authenticates with auth. Separate arguments let tests prove

@@ -583,11 +583,11 @@ func TestIMEUntrustedPeerIsNotSuccess(t *testing.T) {
 	m, _ := newTestIME(t, dev, srv)
 	err := m.Connect(context.Background())
 	imeWantCode(t, err, errcode.DriverError, errcode.NotStarted)
-	if srv.connCount() != imeConnectTries {
-		t.Fatalf("connection attempts = %d, want %d", srv.connCount(), imeConnectTries)
+	if srv.connCount() < 2 {
+		t.Fatalf("connection attempts = %d, want retries until imeBindWait ends", srv.connCount())
 	}
-	if len(dev.tokens) != imeConnectTries {
-		t.Fatalf("each attempt must use a fresh token; provisioned %d", len(dev.tokens))
+	if len(dev.tokens) != srv.connCount() {
+		t.Fatalf("each attempt must use a fresh token; provisioned %d for %d attempts", len(dev.tokens), srv.connCount())
 	}
 	if len(dev.forwards) != 0 {
 		t.Fatalf("forwards left: %v", dev.forwards)
@@ -599,12 +599,13 @@ func TestIMEUntrustedPeerIsNotSuccess(t *testing.T) {
 
 func TestIMEConnectRetriesUntilServiceBound(t *testing.T) {
 	dev := newIMEFakeDevice()
-	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 2}
+	// A device that has just booted took more than 2 s to start the IME after its first install.
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 20}
 	m, _ := newTestIME(t, dev, srv)
 	if err := m.Connect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if srv.connCount() != 3 {
+	if srv.connCount() != 21 {
 		t.Fatalf("attempts = %d", srv.connCount())
 	}
 }

@@ -13,18 +13,37 @@ echo "packaged-android: no $HOME/.fahis before the first run"
 fahis version
 adb -s emulator-5554 install -r fahis-native-demo.apk
 if adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime; then fail "the keyboard is already on the device"; fi
+# A fresh emulator's launcher can be too slow for its first key press; Android then keeps a "not responding" window over
+# every app. Wait until the launcher has been in front for 16 s, and stop it when that window shows.
+steady=0
+n=0
+while [ "$steady" -lt 8 ]; do
+	n=$((n + 1))
+	[ "$n" -le 60 ] || fail "the emulator's launcher did not settle within 2 minutes"
+	case "$(adb -s emulator-5554 shell dumpsys window | grep mCurrentFocus)" in
+		*"Not Responding"*)
+			echo "packaged-android: the launcher is not responding; stopping it"
+			adb -s emulator-5554 shell am force-stop com.google.android.apps.nexuslauncher
+			steady=0
+			;;
+		*NexusLauncherActivity*) steady=$((steady + 1)) ;;
+		*) steady=0 ;;
+	esac
+	sleep 2
+done
+echo "packaged-android: the launcher is settled"
 sed 's/emulator-5580/emulator-5554/' fahis.config.json >config.tmp && mv config.tmp fahis.config.json
 if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android --report replay.json >replay.log 2>&1; then
 	cat replay.log
 	[ ! -f replay.json ] || cat replay.json
 	# The replay prints only the error code; the step's message is in run.json.
 	echo "packaged-android: failed steps:"
-	grep -rhE '"(message|errorCode)"' .fahis/runs --include=run.json | sort | uniq -c || true
+	grep -rhE '"(message|errorCode)"|not available' .fahis/runs --include=run.json | sort | uniq -c || true
 	echo "packaged-android: on the device:"
 	adb -s emulator-5554 shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
 	adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
 	adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
-	if cat replay.log replay.json 2>/dev/null | grep -q UNSUPPORTED_CAPABILITY; then
+	if grep -q UNSUPPORTED_CAPABILITY replay.log && ! adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime; then
 		fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
 	fi
 	fail "the replay failed for another reason: this run proves nothing about the keyboard"
