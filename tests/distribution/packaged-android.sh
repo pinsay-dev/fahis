@@ -1,0 +1,20 @@
+#!/bin/sh
+# Types a secret on an Android emulator with an installed `fahis` (npm), on a machine that never had Fahis.
+# Usage: sh packaged-android.sh <dir with fahis-native-demo.apk, fahis.config.json, the trace and its params>
+# Runs only on GitHub Actions: it drives the runner's own emulator-5554.
+set -eu
+fail() { echo "packaged-android: FAIL: $*" >&2; exit 1; }
+[ "${GITHUB_ACTIONS:-}" = "true" ] || fail "runs only on GitHub Actions"
+[ "$#" -eq 1 ] || fail "usage: packaged-android.sh <dir>"
+cd "$1"
+[ -z "${FAHIS_HOME:-}" ] || fail "FAHIS_HOME is set"
+[ ! -e "$HOME/.fahis" ] || fail "$HOME/.fahis exists: this machine is not clean"
+echo "packaged-android: no $HOME/.fahis before the first run"
+fahis version
+adb -s emulator-5554 install -r fahis-native-demo.apk
+if adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime; then fail "the keyboard is already on the device"; fi
+sed 's/emulator-5580/emulator-5554/' fahis.config.json >config.tmp && mv config.tmp fahis.config.json
+fahis ecr replay native-login-ar.trace.json --params native-login-ar.params.json --target android ||
+	fail "the replay did not pass (a password step that fails with UNSUPPORTED_CAPABILITY means: no keyboard in this package)"
+adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fail "the keyboard was not installed"
+echo "packaged-android: ok"
