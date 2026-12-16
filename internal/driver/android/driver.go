@@ -1528,15 +1528,15 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 // input focus proven on the target, the cursor is collapsed at the end of pre. Every other case is a mismatch
 // with no clear and no IME commit, so the field keeps whatever it holds.
 func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.ResolvedAction, pre, got string, readErr error, dispatchedAt time.Time) (driver.ActionResult, error) {
-	refuse := func(why string) (driver.ActionResult, error) {
-		return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, "set_text", false, dispatchedAt),
+	refuse := func(usedCoords bool, why string) (driver.ActionResult, error) {
+		return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, "set_text", usedCoords, dispatchedAt),
 			errcode.New(errcode.InputVerificationUnavailable, why).WithOutcome(errcode.Failed)
 	}
 	if readErr != nil {
 		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text did not match after set_text; no IME fallback, nothing cleared")
 	}
 	if got != pre {
-		return refuse("entered text did not match after set_text, and the field no longer holds only its earlier content; no IME fallback, nothing cleared")
+		return refuse(false, "entered text did not match after set_text, and the field no longer holds only its earlier content; no IME fallback, nothing cleared")
 	}
 	usedCoords, err := d.focusEditor(ctx, handle)
 	if err != nil {
@@ -1544,11 +1544,11 @@ func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.
 	}
 	// Ready after the focus and before the cursor is read, as in execFillIME.
 	if d.cfg.IME.Ready(ctx) != nil {
-		return refuse("entered text did not match after set_text, and the keyboard does not answer; no IME fallback, nothing cleared")
+		return refuse(usedCoords, "entered text did not match after set_text, and the keyboard does not answer; no IME fallback, nothing cleared")
 	}
 	n := len(utf16.Encode([]rune(pre)))
 	if s, e, ok := d.selection(ctx, handle); !ok || s != n || e != n {
-		return refuse("entered text did not match after set_text, and the cursor is not proven at the end of the field; no IME fallback, nothing cleared")
+		return refuse(usedCoords, "entered text did not match after set_text, and the cursor is not proven at the end of the field; no IME fallback, nothing cleared")
 	}
 	cursorAtEnd := func() error {
 		if s, e, ok := d.selection(ctx, handle); !ok || s != n || e != n {

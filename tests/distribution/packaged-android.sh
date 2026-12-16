@@ -89,7 +89,7 @@ sleep 6
 pid=$(adb -s emulator-5554 shell pidof "$launcher" | tr -d '\r')
 [ -n "$pid" ] || fail "the launcher is not running"
 launcher_stopped() { adb -s emulator-5554 shell su 0 cat "/proc/$pid/status" 2>/dev/null | grep -q '^State:[[:space:]]*T'; }
-adb -s emulator-5554 shell su 0 kill -STOP "$pid"
+adb -s emulator-5554 shell su 0 kill -STOP "$pid" || fail "the launcher could not be stopped"
 launcher_stopped || fail "the launcher could not be stopped"
 (
 	n=0

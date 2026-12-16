@@ -866,6 +866,29 @@ func TestDriver_Execute_FillMismatch_PendingIMEStartsOnFocus(t *testing.T) {
 	}
 }
 
+// A field that takes focus only by a tap, and a keyboard that never answers: nothing is cleared and the tap is reported.
+func TestFillAuto_SilentIMEAfterTap_NotClearedReportsTap(t *testing.T) {
+	shortFillWaits(t)
+	for _, replace := range []bool{true, false} {
+		f := &webFieldFake{focusOn: "tap", mangle: replace, setTextNoop: !replace}
+		d, srv := newWebFillDriver(t, f, true)
+		dev := newIMEFakeDevice()
+		ime, _ := newTestIME(t, dev, &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30})
+		if err := ime.Connect(context.Background()); err == nil || !ime.Pending() {
+			t.Fatalf("Connect = %v, want a pending IME", err)
+		}
+		d.cfg.IME = ime
+		res, err := d.Execute(context.Background(), webFill("مرحبا", "auto", replace))
+		if errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
+			t.Errorf("replace=%v: err = %v, want INPUT_VERIFICATION_UNAVAILABLE", replace, err)
+		}
+		if f.clears != 0 || len(imeCmds(srv)) != 0 || len(f.taps) != 1 || !res.UsedCoordinates {
+			t.Errorf("replace=%v: clears=%d commits=%d taps=%d usedCoords=%v, want one reported tap and nothing cleared",
+				replace, f.clears, len(imeCmds(srv)), len(f.taps), res.UsedCoordinates)
+		}
+	}
+}
+
 func TestDriver_Execute_FillClearNotVerifiable_NoIMECommit(t *testing.T) {
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{

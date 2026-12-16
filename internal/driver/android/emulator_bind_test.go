@@ -430,13 +430,14 @@ func TestEmulatorBootTimeoutBoundsBlockingProbe(t *testing.T) {
 
 	// The boot timeout covers the work before the launch too (ListAVDs, the port claim), and a loaded machine can spend it
 	// all there: then nothing was launched, and the test tries again with more time.
-	var elapsed time.Duration
+	var elapsed, used time.Duration
 	var err error
 	for timeout := time.Second; ; timeout *= 4 {
 		start := time.Now()
 		_, err = emu.StartAVD(context.Background(), "fahis-api-34", false, timeout)
 		elapsed = time.Since(start)
 		if launched.Load() {
+			used = timeout
 			break
 		}
 		if timeout > 10*time.Second {
@@ -446,7 +447,7 @@ func TestEmulatorBootTimeoutBoundsBlockingProbe(t *testing.T) {
 	if errcode.CodeOf(err) != errcode.ActionTimeout {
 		t.Fatalf("code = %v, want ACTION_TIMEOUT (err=%v)", errcode.CodeOf(err), err)
 	}
-	if elapsed > 50*time.Second { // the probe alone blocks for 60 s when nothing cancels it
+	if elapsed > used+30*time.Second { // the rollback takes seconds; the probe alone blocks for 60 s when nothing cancels it
 		t.Fatalf("StartAVD took %s: the boot timeout did not cancel the probe", elapsed)
 	}
 	assertChildGone(t, child)
