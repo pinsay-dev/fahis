@@ -78,13 +78,19 @@ echo "packaged-android: ok: the keyboard was installed and typed the password"
 
 # Again as a first install, while the launcher does not respond: Android then starts no keyboard until another app is in
 # front, so Fahis must not give it up. The launcher is restarted after the 15 s Fahis waits when a session opens.
+# It is stopped with a signal, not with `am freeze`: Android kills a frozen app as soon as another app calls it (the search
+# index of a device that just booted does), and the new launcher starts the keyboard at once.
 launcher=com.google.android.apps.nexuslauncher
 adb -s emulator-5554 shell am force-stop dev.pinsay.fahis.demo.nativeapp
 adb -s emulator-5554 uninstall dev.pinsay.fahis.ime
 rm -rf .fahis
 adb -s emulator-5554 shell input keyevent HOME
 sleep 6
-adb -s emulator-5554 shell am freeze --sticky "$launcher"
+pid=$(adb -s emulator-5554 shell pidof "$launcher" | tr -d '\r')
+[ -n "$pid" ] || fail "the launcher is not running"
+launcher_stopped() { adb -s emulator-5554 shell su 0 cat "/proc/$pid/status" 2>/dev/null | grep -q '^State:[[:space:]]*T'; }
+adb -s emulator-5554 shell su 0 kill -STOP "$pid"
+launcher_stopped || fail "the launcher could not be stopped"
 (
 	n=0
 	until adb -s emulator-5554 shell settings get secure default_input_method | grep -q dev.pinsay.fahis.ime; do
@@ -93,11 +99,14 @@ adb -s emulator-5554 shell am freeze --sticky "$launcher"
 		sleep 0.3
 	done
 	sleep 19
+	stayed=0
+	launcher_stopped || stayed=1
 	adb -s emulator-5554 shell am force-stop "$launcher"
+	exit "$stayed"
 ) &
 restart=$!
 types_password
-wait "$restart" || fail "the launcher was not restarted"
+wait "$restart" || fail "the launcher did not stay stopped, or was not restarted: this run did not test a late start"
 grep -rq 'the Fahis keyboard has not started yet' .fahis/runs --include=run.json ||
 	fail "the keyboard started at once: this run did not test a late start"
 echo "packaged-android: ok: the same with a launcher that did not respond while the session opened"
