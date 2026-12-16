@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -260,6 +261,91 @@ func TestSetupIMEMissingAPKWarns(t *testing.T) {
 	}
 	if len(f.calls) != 0 {
 		t.Fatalf("adb used without an APK: %v", f.calls)
+	}
+}
+
+func TestResolveIMEAPKUsesEmbedded(t *testing.T) {
+	o := Options{Home: t.TempDir()}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
+	t.Cleanup(func() { embeddedIME = prev })
+	path, err := resolveIMEAPK(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(o.Home, "cache", "ime")
+	if filepath.Dir(path) != dir || !regexp.MustCompile(`^fahis-ime-[0-9a-f]{16}\.apk$`).MatchString(filepath.Base(path)) {
+		t.Fatalf("path %s: want fahis-ime-<16 hex>.apk in %s", path, dir)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "apk-1" {
+		t.Fatalf("content %q err %v: want apk-1", got, err)
+	}
+	again, err := resolveIMEAPK(o)
+	if err != nil || again != path {
+		t.Fatalf("second call: path %s err %v: want %s", again, err, path)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Base(path) {
+		t.Fatalf("folder entries %v err %v: want only %s", entries, err, filepath.Base(path))
+	}
+}
+
+func TestResolveIMEAPKRewritesDamagedCopy(t *testing.T) {
+	o := Options{Home: t.TempDir()}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
+	t.Cleanup(func() { embeddedIME = prev })
+	path, err := resolveIMEAPK(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveIMEAPK(o); err != nil || got != path {
+		t.Fatalf("after the damage: path %s err %v: want %s", got, err, path)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "apk-1" {
+		t.Fatalf("content %q err %v: want apk-1", got, err)
+	}
+}
+
+func TestResolveIMEAPKPlacedFileWins(t *testing.T) {
+	o := Options{Home: t.TempDir()}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
+	t.Cleanup(func() { embeddedIME = prev })
+	placed := DefaultIMEAPK(o.Home)
+	if err := os.MkdirAll(filepath.Dir(placed), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(placed, []byte("placed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveIMEAPK(o); err != nil || got != placed {
+		t.Fatalf("path %s err %v: want the placed file %s", got, err, placed)
+	}
+}
+
+func TestResolveIMEAPKNone(t *testing.T) {
+	o := Options{Home: t.TempDir()}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return nil, false }
+	t.Cleanup(func() { embeddedIME = prev })
+	_, err := resolveIMEAPK(o)
+	if err == nil || !strings.Contains(err.Error(), "does not contain it") {
+		t.Fatalf("err %v: want one that says this build does not contain it", err)
+	}
+}
+
+func TestResolveIMEAPKExplicitMissing(t *testing.T) {
+	o := Options{Home: t.TempDir(), IMEAPK: filepath.Join(t.TempDir(), "absent.apk")}
+	prev := embeddedIME
+	embeddedIME = func() ([]byte, bool) { return []byte("apk-1"), true }
+	t.Cleanup(func() { embeddedIME = prev })
+	_, err := resolveIMEAPK(o)
+	if err == nil || !strings.Contains(err.Error(), "APK not found") {
+		t.Fatalf("err %v: want APK not found", err)
 	}
 }
 
