@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "android": {
+      "platform": "android",
+      "device": "emulator-5554",
+      "app": "com.example.tinytodo"
+    }
+  },
+  "allowedApps": ["com.example.tinytodo"],
+  "allowedSecretEnv": ["ECR_PARAM_PASSWORD"],
+  "privacy": {
+    "screenshots": "off",
+    "video": false
+  }
+}

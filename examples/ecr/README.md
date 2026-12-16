@@ -43,13 +43,5 @@ fahis ecr replay traces/native-login-ar.trace.json --params traces/native-login-
 
 ## آثار Tiny Todo من mobile-agent-testers
 
-يضم [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) آثار ECR لتطبيقه Tiny Todo في
-[`traces/demo-app/malik/`](https://github.com/pierridotite/mobile-agent-testers/tree/main/traces/demo-app/malik).
-التطبيق ليس في هذا المستودع: انسخ mobile-agent-testers، وابنِ `demo-app` بنفسك، وثبّته على المحاكي. ثم أعد تشغيل
-أثر من نسختك من ذلك المستودع (قيم معاملاته في ملفات params الخاصة به):
-
-```sh
-fahis ecr replay <مسار الأثر> --params <params.json> --target android
-```
-
-`com.example.tinytodo` موجود أصلًا في `allowedApps` ضمن `fahis.config.json`.
+يعيد المثال [إعادة تشغيل آثار mobile-agent-testers بفاحص](../mobile-agent-testers/README.md) تشغيل آثار تطبيقهم التجريبي،
+محليًا وعلى GitHub Actions.
