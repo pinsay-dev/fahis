@@ -48,7 +48,7 @@ types_password() {
 		adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
 		adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
 		adb -s emulator-5554 logcat -b all -d >.fahis/logcat.txt || true
-		if grep -rqE 'Fahis IME is not reachable|IME is not connected' .fahis/runs --include=run.json || grep -q UNSUPPORTED_CAPABILITY replay.log; then
+		if grep -rqE 'Fahis IME is not reachable|IME is not connected|connecting to the IME' .fahis/runs --include=run.json || grep -q UNSUPPORTED_CAPABILITY replay.log; then
 			adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime ||
 				fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
 			fail "the keyboard is installed but Fahis could not use it: see the messages above"
