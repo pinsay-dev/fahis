@@ -889,6 +889,80 @@ func TestFillAuto_SilentIMEAfterTap_NotClearedReportsTap(t *testing.T) {
 	}
 }
 
+// pendingIMEFill runs an auto fill whose set_text did not take, on a keyboard that starts late; onConnect runs when Fahis
+// connects to it.
+func pendingIMEFill(t *testing.T, f *webFieldFake, replace bool, onConnect func(dev *imeFakeDevice)) (driver.ActionResult, error, []imeCommand) {
+	t.Helper()
+	shortFillWaits(t)
+	d, _ := newWebFillDriver(t, f, true)
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000, dropBefore: 1 << 30}
+	ime, _ := newTestIME(t, dev, srv)
+	if err := ime.Connect(context.Background()); err == nil || !ime.Pending() {
+		t.Fatalf("Connect = %v, want a pending IME", err)
+	}
+	srv.mu.Lock()
+	srv.dropBefore = 0
+	srv.mu.Unlock()
+	dial := ime.dial
+	ime.dial = func(ctx context.Context, addr string) (net.Conn, error) { onConnect(dev); return dial(ctx, addr) }
+	d.cfg.IME = ime
+	res, err := d.Execute(context.Background(), webFill("new", "auto", replace))
+	return res, err, srv.commands()
+}
+
+// The app can change the field while Fahis waits for a keyboard that starts late, so the field is read again before the
+// fallback edits it.
+func TestFillAuto_FieldChangedDuringLateConnect(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		replace  bool
+		now      string
+		verified bool
+	}{
+		{name: "replace: the text arrived", replace: true, now: "new", verified: true},
+		{name: "append: the text arrived", now: "oldnew", verified: true},
+		{name: "append: other content", now: "other"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &webFieldFake{setTextNoop: true, text: "old", shown: "old"}
+			res, err, cmds := pendingIMEFill(t, f, tc.replace, func(*imeFakeDevice) {
+				f.mu.Lock()
+				f.text, f.shown = tc.now, tc.now
+				f.mu.Unlock()
+			})
+			if tc.verified {
+				if err != nil || res.Verification != driver.VerificationVerified || res.InputMode != "set_text" {
+					t.Errorf("res = %+v, err = %v, want a verified set_text", res, err)
+				}
+			} else if errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
+				t.Errorf("err = %v, want INPUT_VERIFICATION_UNAVAILABLE", err)
+			}
+			if f.clears != 0 || len(cmds) != 0 || f.text != tc.now {
+				t.Errorf("clears=%d commits=%d text=%q, want the field left as it is", f.clears, len(cmds), f.text)
+			}
+		})
+	}
+}
+
+// A keyboard that refuses the session token is reported as that, not as a text that did not match.
+func TestFillAuto_LateConnectRefused_KeepsPolicyDenied(t *testing.T) {
+	for _, replace := range []bool{true, false} {
+		f := &webFieldFake{setTextNoop: true, text: "old", shown: "old"}
+		res, err, cmds := pendingIMEFill(t, f, replace, func(dev *imeFakeDevice) {
+			dev.mu.Lock()
+			dev.token = nil
+			dev.mu.Unlock()
+		})
+		if errcode.CodeOf(err) != errcode.PolicyDenied || res.Outcome != driver.OutcomeFailed {
+			t.Errorf("replace=%v: res = %+v, err = %v, want POLICY_DENIED, failed", replace, res, err)
+		}
+		if f.clears != 0 || len(cmds) != 0 {
+			t.Errorf("replace=%v: clears=%d commits=%d, want none", replace, f.clears, len(cmds))
+		}
+	}
+}
+
 func TestDriver_Execute_FillClearNotVerifiable_NoIMECommit(t *testing.T) {
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{

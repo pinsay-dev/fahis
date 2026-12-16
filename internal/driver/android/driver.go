@@ -1493,8 +1493,16 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 	if err != nil {
 		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, dispatchedAt), err
 	}
-	if d.cfg.IME.Ready(ctx) != nil {
-		return verifyFailed(nil, "set_text", usedCoords, dispatchedAt, "entered text did not match after set_text")
+	if err := d.cfg.IME.Ready(ctx); err != nil {
+		return noKeyboard(err, usedCoords, dispatchedAt)
+	}
+	// Ready can take seconds: when the text arrived meanwhile, nothing is cleared.
+	now, err := d.cfg.UIA2.Text(ctx, handle)
+	if err != nil {
+		return verifyFailed(err, "set_text", usedCoords, dispatchedAt, "entered text could not be verified after set_text; no IME fallback, nothing cleared")
+	}
+	if now == want {
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", usedCoords, dispatchedAt), nil
 	}
 
 	// auto fallback to IME for a replace: clear and verify empty first; never append on top.
@@ -1543,8 +1551,18 @@ func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.
 		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, dispatchedAt), err
 	}
 	// Ready after the focus and before the cursor is read, as in execFillIME.
-	if d.cfg.IME.Ready(ctx) != nil {
-		return refuse(usedCoords, "entered text did not match after set_text, and the keyboard does not answer; no IME fallback, nothing cleared")
+	if err := d.cfg.IME.Ready(ctx); err != nil {
+		return noKeyboard(err, usedCoords, dispatchedAt)
+	}
+	// Ready can take seconds: the field must still hold only pre.
+	now, err := d.readValue(ctx, handle)
+	switch {
+	case err != nil:
+		return verifyFailed(err, "set_text", usedCoords, dispatchedAt, "entered text could not be verified after set_text; no IME fallback, nothing cleared")
+	case now == pre+a.Text:
+		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", usedCoords, dispatchedAt), nil
+	case now != pre:
+		return refuse(usedCoords, "entered text did not match after set_text, and the field no longer holds only its earlier content; no IME fallback, nothing cleared")
 	}
 	n := len(utf16.Encode([]rune(pre)))
 	if s, e, ok := d.selection(ctx, handle); !ok || s != n || e != n {
@@ -1608,6 +1626,16 @@ func (d *Driver) execFillIME(ctx context.Context, handle string, a driver.Resolv
 		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "ime", usedCoords, dispatchedAt), nil
 	}
 	return verifyFailed(readErr, "ime", usedCoords, dispatchedAt, "entered text did not match after IME commit")
+}
+
+// noKeyboard is the result of an auto fill whose set_text did not match and whose fallback keyboard is not ready: a refusal
+// keeps its code, anything else is the set_text mismatch with its cause. Nothing was cleared.
+func noKeyboard(err error, usedCoords bool, at time.Time) (driver.ActionResult, error) {
+	if errcode.CodeOf(err) == errcode.PolicyDenied {
+		return fillResult(actionOutcomeFromErr(err), "", "ime", usedCoords, at), err
+	}
+	return fillResult(driver.OutcomeFailed, driver.VerificationMismatch, "set_text", usedCoords, at),
+		errcode.Wrap(errcode.InputVerificationUnavailable, "entered text did not match after set_text, and the keyboard does not answer; no IME fallback, nothing cleared", err).WithOutcome(errcode.Failed)
 }
 
 // verifyFailed is the result of a fill whose read-back did not show the wanted text: an observed mismatch is a
