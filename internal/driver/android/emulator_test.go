@@ -181,7 +181,7 @@ func TestEmulatorStartUnknownAVD(t *testing.T) {
 		},
 	}
 
-	_, err := emu.StartAVD(context.Background(), "Missing_AVD", false, time.Second)
+	_, err := emu.StartAVD(context.Background(), "Missing_AVD", false, time.Minute)
 	if errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Fatalf("unknown AVD code = %q, want %q", errcode.CodeOf(err), errcode.InvalidInput)
 	}
@@ -227,7 +227,8 @@ func TestEmulatorPortSkipsBoundPort(t *testing.T) {
 		Launch:       func(string, []string, []string) (*os.Process, error) { return child, nil },
 	}
 
-	dev, err := emu.StartAVD(context.Background(), "Pixel_8", false, time.Second)
+	// Nothing here waits for the timeout; 1 s was too short for a slow Windows runner.
+	dev, err := emu.StartAVD(context.Background(), "Pixel_8", false, time.Minute)
 	if err != nil {
 		t.Fatalf("StartAVD: %v", err)
 	}

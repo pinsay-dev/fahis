@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: a session that opens while the app in front does not respond (for example the launcher of a device that just booted) no longer runs without the Fahis keyboard. Android does not start a new keyboard until a responding app is in front, so Fahis now connects to it at the first step that needs it. Before, such a session failed with `UNSUPPORTED_CAPABILITY` when a step typed a secret such as a password without replacing the field's content (as `ecr replay` does), also in 0.1.10.
+
 ## 0.1.10 (2026-12-16)
 
 ### Fixed

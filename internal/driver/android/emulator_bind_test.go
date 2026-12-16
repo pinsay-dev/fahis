@@ -413,7 +413,7 @@ func TestEmulatorBootTimeoutBoundsBlockingProbe(t *testing.T) {
 			select {
 			case <-ctx.Done():
 				return nil, nil, ctx.Err()
-			case <-time.After(3 * time.Second): // bound for code that never cancels the probe
+			case <-time.After(60 * time.Second): // bound for code that never cancels the probe
 				return nil, nil, errors.New("probe gave up")
 			}
 		case argsHave(args, "avd", "name"):
@@ -428,21 +428,27 @@ func TestEmulatorBootTimeoutBoundsBlockingProbe(t *testing.T) {
 		stopTimeout: 2 * time.Second, stopPoll: 5 * time.Millisecond,
 		Launch: func(string, []string, []string) (*os.Process, error) { launched.Store(true); return child, nil }}
 
-	// The boot timeout covers the work before the launch too (ListAVDs, the port claim). 100 ms was short enough
-	// that a loaded machine spent it all there, StartAVD returned before launching, and the child the test had
-	// started was never stopped. 1 s leaves room; the probe blocks for 3 s, so a 2.5 s bound still proves the
-	// timeout cancels it.
-	start := time.Now()
-	_, err := emu.StartAVD(context.Background(), "fahis-api-34", false, time.Second)
-	elapsed := time.Since(start)
-	if !launched.Load() {
-		t.Fatalf("the boot timeout ended before the emulator was launched (took %s): nothing to roll back (err=%v)", elapsed, err)
+	// The boot timeout covers the work before the launch too (ListAVDs, the port claim), and a loaded machine can spend it
+	// all there: then nothing was launched, and the test tries again with more time.
+	var elapsed, used time.Duration
+	var err error
+	for timeout := time.Second; ; timeout *= 4 {
+		start := time.Now()
+		_, err = emu.StartAVD(context.Background(), "fahis-api-34", false, timeout)
+		elapsed = time.Since(start)
+		if launched.Load() {
+			used = timeout
+			break
+		}
+		if timeout > 10*time.Second {
+			t.Fatalf("the emulator was not launched within %s (err=%v)", timeout, err)
+		}
 	}
 	if errcode.CodeOf(err) != errcode.ActionTimeout {
 		t.Fatalf("code = %v, want ACTION_TIMEOUT (err=%v)", errcode.CodeOf(err), err)
 	}
-	if elapsed > 2500*time.Millisecond {
-		t.Fatalf("StartAVD took %s with a 1s boot timeout", elapsed)
+	if elapsed > used+30*time.Second { // the rollback takes seconds; the probe alone blocks for 60 s when nothing cancels it
+		t.Fatalf("StartAVD took %s: the boot timeout did not cancel the probe", elapsed)
 	}
 	assertChildGone(t, child)
 	assertNoRecordOrClaim(t, store, serial)

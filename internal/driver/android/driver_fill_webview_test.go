@@ -308,8 +308,9 @@ func TestFill_ClearNeverVerified_NoIMECommit(t *testing.T) {
 	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
 		t.Fatalf("err = %v, want INPUT_VERIFICATION_UNAVAILABLE", err)
 	}
-	if n := len(imeCmds(srv)); n != 0 || f.clicks != 0 || f.tapped() {
-		t.Errorf("IME commits=%d clicks=%d tapped=%v, want nothing after an unverified clear", n, f.clicks, f.tapped())
+	// The one click gives the field focus before the clear.
+	if n := len(imeCmds(srv)); n != 0 || f.clicks != 1 || f.tapped() {
+		t.Errorf("IME commits=%d clicks=%d tapped=%v, want one click and nothing after an unverified clear", n, f.clicks, f.tapped())
 	}
 }
 
