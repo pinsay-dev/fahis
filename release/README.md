@@ -28,12 +28,11 @@ Install the following tools on the release host before cutting a release:
 
 Every Fahis binary embeds `internal/imeapk/apk/fahis-ime.apk`, signed with its own Android key. The APK is signed once and committed, not built per release. Sign it again only when `android/unicode-ime` changes; a Go test and the `ime-apk` gate fail until then.
 
-Keep the keystore (PKCS12, certificate name `CN=Fahis Unicode IME`) outside every repository with mode `0600`, and its password in a secret store. Neither goes to GitHub, CI or npm. To sign, put the password on the first line of a temporary file with mode `0600`, and delete that file afterwards:
+Keep the keystore (PKCS12, certificate name `CN=Fahis Unicode IME`) outside every repository with mode `0600`, and its password in a secret store. Neither goes to GitHub, CI or npm. The signing script reads the password from standard input, so it is never in a file or an argument. With the password in the macOS Keychain:
 
 ```sh
-FAHIS_IME_KEYSTORE=/secure/path/fahis-ime-signing.p12 \
-FAHIS_IME_KS_PASS_FILE=/secure/path/password-file \
-  sh android/unicode-ime/sign-release.sh
+security find-generic-password -s fahis-ime-signing -w |
+  FAHIS_IME_KEYSTORE=/secure/path/fahis-ime-signing.p12 sh android/unicode-ime/sign-release.sh
 ```
 
 Commit the three files it writes (`fahis-ime.apk`, `SOURCE.sha256`, `CERT.sha256`). When the key is lost or leaked, make a new one and add `--rotate`: Fahis replaces a keyboard signed with another key on the device.
