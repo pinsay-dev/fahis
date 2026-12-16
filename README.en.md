@@ -21,7 +21,7 @@ Benchmark and comparison with other UI test tools: https://pinsay-dev.github.io/
 
 ## What Works Now
 
-- Android emulator foundation via `adb` and locked `appium-uiautomator2-server` APKs, and a secure Unicode IME (`dev.pinsay.fahis.ime`) that never uses `adb shell input text`.
+- Android emulator foundation via `adb` and locked `appium-uiautomator2-server` APKs, and a secure Unicode IME (`dev.pinsay.fahis.ime`) that never uses `adb shell input text`. Releases after 0.1.9 contain this keyboard; 0.1.9 and earlier do not ([details](docs/en/unicode-input.md)).
 - Observation distillation, automatic sensitive-data redaction, strict selectors, and Arabic matching profiles (`exact`, `nfc`, `ar-search`, `ar-legacy`).
 - `fahis doctor` (read-only) and `fahis doctor --fix` (managed Android SDK installer with explicit licence acceptance), `fahis devices`, `fahis device start/stop`, `fahis app install/launch/stop`, `fahis completion`.
 - Android TV on the emulator: DPAD navigation and focus, with `fahis doctor --fix --image --avd` installing the TV image ([Android TV](docs/en/android-tv.md)).

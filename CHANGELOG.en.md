@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: a normal install can now type secrets such as passwords. The Fahis keyboard app is inside the binary and the first session installs it. Fahis 0.1.9 and earlier did not contain it, so a secret `fill` (and an `ecr replay` with a secret parameter) failed with `UNSUPPORTED_CAPABILITY` unless the keyboard was built from source ([Unicode Input](docs/en/unicode-input.md)).
+
 ## 0.1.9 (2026-12-15)
 
 ### Added

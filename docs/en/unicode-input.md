@@ -7,6 +7,13 @@ title: Unicode Input
 
 Fahis treats Arabic and arbitrary Unicode text as first-class input. General Unicode input **never** uses `adb shell input text`, which breaks on non-ASCII characters and shell escaping.
 
+## Which releases contain the keyboard
+
+Fahis types secrets (a `fill` with `secret` or `secretEnv`, such as a password) on Android through its own keyboard app, the Fahis Unicode IME.
+
+- **Fahis 0.1.9 and earlier do not contain it.** On a normal install, a secret `fill` on Android fails with `UNSUPPORTED_CAPABILITY`. To use one of these versions, build the keyboard from the source (`sh android/unicode-ime/build.sh`; it needs JDK 17, Android build-tools 36.0.0 and the `android-37.0` platform) and copy `android/unicode-ime/build/fahis-ime.apk` to `~/.fahis/cache/ime/fahis-ime.apk`.
+- **Releases after 0.1.9 contain it.** The first session on a device installs it; you do nothing. A file you placed at `~/.fahis/cache/ime/fahis-ime.apk` is still used first: delete it to use the built-in one.
+
 ## Input Flow
 
 1. Resolve and focus the exact target field.

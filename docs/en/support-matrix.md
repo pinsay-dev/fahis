@@ -23,7 +23,7 @@ Levels:
 | Platform | Surface | Level | Evidence | Notes |
 |---|---|---|---|---|
 | Android phone (emulator) | Native views | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | Measured on the API 37 emulator image only; other versions are not qualified |
-| Android phone (emulator) | Flutter | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | Flutter demo app; UIA2 semantics with the Fahis Unicode IME |
+| Android phone (emulator) | Flutter | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | Flutter demo app; UIA2 semantics with the Fahis Unicode IME (built from source for this run; not in 0.1.9 and earlier) |
 | Android phone (emulator) | WebView | qualified (emulator/simulator) | [Android emulator](../../qualification/android-emulator.md) | The native demo's WebView screen |
 | Android phone (emulator) | React Native | not benchmarked | [Benchmarks](../../qualification/benchmarks.md) | No React Native app was measured |
 | Android phone (physical, TestingBot cloud) | Native views | qualified on TestingBot real devices | [TestingBot real devices](../../qualification/testingbot-real-devices.md) | Pixel 8, Android 17, through `testingbot` targets ([TestingBot](testingbot.md)); other models and versions are not qualified |

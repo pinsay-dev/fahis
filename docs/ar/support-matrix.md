@@ -21,7 +21,7 @@ title: مصفوفة الدعم
 | المنصة | الواجهة | المستوى | الأدلة | ملاحظات |
 |---|---|---|---|---|
 | هاتف Android (محاكي) | واجهات أصلية | مُختبَر (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | قِيس على صورة محاكي API 37 فقط؛ الإصدارات الأخرى غير مُختبَرة |
-| هاتف Android (محاكي) | Flutter | مُختبَر (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | تطبيق Flutter التجريبي؛ دلالات UIA2 مع محرّك فاحِص لـ Unicode |
+| هاتف Android (محاكي) | Flutter | مُختبَر (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | تطبيق Flutter التجريبي؛ دلالات UIA2 مع محرّك فاحِص لـ Unicode (لوحة مفاتيح فاحِص بُنيت من المصدر لهذا القياس؛ وليست في 0.1.9 وما قبله) |
 | هاتف Android (محاكي) | WebView | مُختبَر (محاكي) | [محاكي Android](../../qualification/android-emulator.md) | شاشة WebView في التطبيق الأصلي التجريبي |
 | هاتف Android (محاكي) | React Native | لم يُقَس | [اختبارات الأداء](../../qualification/benchmarks.md) | لم يُقَس أي تطبيق React Native |
 | هاتف Android (فعلي، سحابة TestingBot) | واجهات أصلية | مُختبَر على أجهزة TestingBot الفعلية | [أجهزة TestingBot الفعلية](../../qualification/testingbot-real-devices.md) | Pixel 8 بنظام Android 17 عبر أهداف `testingbot` ([TestingBot](testingbot.md))؛ الطرازات والإصدارات الأخرى غير مُختبَرة |
