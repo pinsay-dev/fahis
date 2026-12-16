@@ -86,7 +86,8 @@ fi
 	--min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 1 $link_res
 
 # Code.
-find "$src" -name '*.java' > "$work/sources.txt"
+# Not dot files: the source hash (internal/imeapk) leaves them out.
+find "$src" -name '*.java' ! -name '.*' > "$work/sources.txt"
 "$javac_bin" --release 11 -Xlint:all,-options -Werror -classpath "$jar" -d "$work/classes" @"$work/sources.txt"
 find "$work/classes" -name '*.class' > "$work/classes.txt"
 "$bt/d8" --release --min-api 26 --lib "$jar" --output "$work/dex" @"$work/classes.txt"

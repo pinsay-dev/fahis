@@ -19,13 +19,15 @@ steady=0
 n=0
 while [ "$steady" -lt 8 ]; do
 	n=$((n + 1))
-	[ "$n" -le 60 ] || fail "the emulator's launcher did not settle within 2 minutes"
-	case "$(adb -s emulator-5554 shell dumpsys window | grep mCurrentFocus)" in
-		*"Not Responding"*)
+	[ "$n" -le 60 ] || fail "the emulator's launcher did not settle within 2 minutes; in front: $focus"
+	focus=$(adb -s emulator-5554 shell dumpsys window | grep mCurrentFocus || true)
+	case "$focus" in
+		*"Not Responding: com.google.android.apps.nexuslauncher"*)
 			echo "packaged-android: the launcher is not responding; stopping it"
 			adb -s emulator-5554 shell am force-stop com.google.android.apps.nexuslauncher
 			steady=0
 			;;
+		*"Not Responding"*) steady=0 ;;
 		*NexusLauncherActivity*) steady=$((steady + 1)) ;;
 		*) steady=0 ;;
 	esac
@@ -43,8 +45,10 @@ if ! fahis ecr replay native-login-ar.trace.json --params native-login-ar.params
 	adb -s emulator-5554 shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
 	adb -s emulator-5554 logcat -d | grep -E 'ANR in|FATAL EXCEPTION|am_crash|am_anr|Displayed' | tail -n 30 || true
 	adb -s emulator-5554 exec-out screencap -p >.fahis/failed-screen.png || true
-	if grep -q UNSUPPORTED_CAPABILITY replay.log && ! adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime; then
-		fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
+	if grep -q UNSUPPORTED_CAPABILITY replay.log; then
+		adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime ||
+			fail "no keyboard in this package: a step failed with UNSUPPORTED_CAPABILITY"
+		fail "the keyboard is installed but Fahis could not use it: see 'unicode IME not available' above"
 	fi
 	fail "the replay failed for another reason: this run proves nothing about the keyboard"
 fi
@@ -54,10 +58,12 @@ adb -s emulator-5554 shell pm list packages | grep -q dev.pinsay.fahis.ime || fa
 # native-login-ar.params.json.
 field='text="•••••••••" resource-id="dev.pinsay.fahis.demo.nativeapp:id/password"'
 n=0
+: >window.xml
 until adb -s emulator-5554 shell uiautomator dump /sdcard/fahis-window.xml >/dev/null 2>&1 &&
 	adb -s emulator-5554 exec-out cat /sdcard/fahis-window.xml >window.xml && grep -qF "$field" window.xml; do
 	n=$((n + 1))
 	if [ "$n" -ge 5 ]; then
+		[ -s window.xml ] || fail "the replay passed but the screen could not be read"
 		grep -oE '<node [^>]*id/password"[^>]*>' window.xml || echo "no password field on the screen"
 		fail "the replay passed but the password is not in its field"
 	fi

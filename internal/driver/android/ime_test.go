@@ -597,6 +597,28 @@ func TestIMEUntrustedPeerIsNotSuccess(t *testing.T) {
 	}
 }
 
+// A reconnect inside a step gives up before the step's own time limit, so the user reads the real error.
+func TestIMECommitReconnectGivesUpEarly(t *testing.T) {
+	dev := newIMEFakeDevice()
+	srv := &imeFakeServer{dev: dev, peerUID: 2000}
+	m, clk := newTestIME(t, dev, srv)
+	if err := m.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	m.dial = func(context.Context, string) (net.Conn, error) { // the keyboard stopped answering
+		c, s := net.Pipe()
+		_ = s.Close()
+		return c, nil
+	}
+	clk.add(imeIdleReconnect + time.Second)
+	start := clk.now()
+	_, err := m.Commit(context.Background(), "a", "x", false)
+	imeWantCode(t, err, errcode.DriverError, errcode.NotStarted)
+	if took := clk.now().Sub(start); took > imeReconnectWait+time.Second {
+		t.Fatalf("the reconnect took %s, want about %s", took, imeReconnectWait)
+	}
+}
+
 func TestIMEConnectRetriesUntilServiceBound(t *testing.T) {
 	dev := newIMEFakeDevice()
 	// A device that has just booted took more than 2 s to start the IME after its first install.
