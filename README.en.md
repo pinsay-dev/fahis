@@ -1,8 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold-white.png">
-    <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold.png" alt="فاحِص (Fahis): اختبار تطبيقات الجوال والتلفاز، بالعربية" width="320">
-  </picture>
+  <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold.png#gh-light-mode-only" alt="فاحِص (Fahis): اختبار تطبيقات الجوال والتلفاز، بالعربية" width="320">
+  <img src="https://raw.githubusercontent.com/pinsay-dev/fahis/main/docs/brand/fahis-lockup-gold-white.png#gh-dark-mode-only" alt="فاحِص (Fahis): اختبار تطبيقات الجوال والتلفاز، بالعربية" width="320">
 </p>
 
 # Fahis (فاحِص)
