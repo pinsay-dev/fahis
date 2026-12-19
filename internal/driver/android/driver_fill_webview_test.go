@@ -57,6 +57,16 @@ type webFieldFake struct {
 	setTextApply   func(old, text string, replace bool) string
 	setTextReplace []bool  // the replace flag of every set_text
 	tapSelection   *[2]int // when set, a centre tap moves the cursor here (a tap on a filled field)
+
+	// Gap audit L1/L5: a Flutter text field ignores set_text while it is not focused, but its accessibility bridge
+	// reports the requested text at once (a prediction), so a read-back shows it although the app holds nothing.
+	flutter         bool
+	echo            *string // the predicted text a read shows, set by an ignored set_text
+	password        bool    // the password attribute
+	notFocusable    bool    // the focusable attribute reads false
+	focusText       *string // PR #20 review: when set, the app writes this into the field when it gains focus
+	staleAfterClick bool    // PR #20 review: after the first click every text read answers stale element reference
+	textReads       int     // text attribute reads so far
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -80,6 +90,9 @@ func (f *webFieldFake) insert(text string) {
 
 func (f *webFieldFake) gainFocus(by string) {
 	if f.focusOn == "" || f.focusOn == "both" || f.focusOn == by {
+		if !f.focused && f.focusText != nil {
+			f.edit(*f.focusText)
+		}
 		f.focused = true
 	}
 }
@@ -95,7 +108,9 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 	const el = "/wd/hub/session/sess-1/element/el-web/"
 	switch r.URL.Path {
 	case el + "attribute/password":
-		writeUIA2JSON(w, "false")
+		writeUIA2JSON(w, strconv.FormatBool(f.password))
+	case el + "attribute/focusable":
+		writeUIA2JSON(w, strconv.FormatBool(!f.notFocusable))
 	case el + "attribute/class":
 		if f.class == "" {
 			writeUIA2JSON(w, "android.widget.EditText")
@@ -134,6 +149,14 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.setTexts++
+		if f.flutter && !f.focused {
+			echo := body.Text
+			f.echo = &echo
+			f.setTextReplace = append(f.setTextReplace, body.Replace)
+			writeUIA2JSON(w, nil)
+			return
+		}
+		f.echo = nil
 		switch {
 		case f.setTextNoop:
 		case f.mangle:
@@ -173,6 +196,16 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 		f.gainFocus("tap")
 		writeUIA2JSON(w, nil)
 	case el + "text":
+		f.textReads++
+		if f.staleAfterClick && f.clicks > 0 {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"value":{"error":"stale element reference","message":"element is no longer attached"}}`))
+			return
+		}
+		if f.echo != nil {
+			writeUIA2JSON(w, *f.echo)
+			return
+		}
 		if f.pending > 0 {
 			f.pending--
 		} else {

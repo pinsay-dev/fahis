@@ -91,19 +91,18 @@ func TestFillIME_TargetNeverFocused_NothingCommitted(t *testing.T) {
 			a := webFill(t23bSecret, mode, true)
 			a.Secret = secret
 			res, err := d.Execute(context.Background(), a)
-			if secret && mode == "auto" {
-				// A protected auto fill ends after set_text (no read-back, no IME fallback).
-				if err != nil || res.InputMode != "set_text" {
-					t.Errorf("auto/secret: res=%+v err=%v, want set_text only", res, err)
-				}
-			} else if errcode.CodeOf(err) != errcode.PreconditionFailed {
-				t.Errorf("%s/secret=%v: err = %v, want PRECONDITION_FAILED", mode, secret, err)
+			// Gap audit L5: a protected auto fill no longer sends set_text to a field that never took focus.
+			if errcode.CodeOf(err) != errcode.PreconditionFailed || res.Outcome == driver.OutcomeConfirmed {
+				t.Errorf("%s/secret=%v: res=%+v err = %v, want PRECONDITION_FAILED", mode, secret, res, err)
+			}
+			if f.setTexts != 0 {
+				t.Errorf("%s/secret=%v: %d set_text calls on a field that never took focus, want 0", mode, secret, f.setTexts)
 			}
 			if n := len(imeCmds(srv)); n != 0 {
 				t.Errorf("%s/secret=%v: %d IME commits, want 0", mode, secret, n)
 			}
-			if mode == "ime" && (f.clicks != 1 || len(f.taps) != 1) {
-				t.Errorf("ime/secret=%v: clicks=%d taps=%d, want one click and one tap", secret, f.clicks, len(f.taps))
+			if f.clicks != 1 || len(f.taps) != 1 {
+				t.Errorf("%s/secret=%v: clicks=%d taps=%d, want one click and one tap", mode, secret, f.clicks, len(f.taps))
 			}
 			noSecretDelivered(t, srv, other)
 		}

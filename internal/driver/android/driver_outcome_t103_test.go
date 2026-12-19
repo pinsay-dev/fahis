@@ -119,7 +119,8 @@ func TestT104_IMELosesFocusBeforeFirstCommit_NotStarted(t *testing.T) {
 // a mismatch, cleared to empty, then finds focus gone before the IME commit.
 func TestT104_AutoReplaceLosesFocusAfterClear_Failed(t *testing.T) {
 	shortFillWaits(t)
-	f := &webFieldFake{text: "old", shown: "old", mangle: true, focused: true, loseFocusAt: 2}
+	// Read 1: before set_text (gap audit L1/L5); read 2: before the clear; from read 3 on focus is lost.
+	f := &webFieldFake{text: "old", shown: "old", mangle: true, focused: true, loseFocusAt: 3}
 	d, _, srv := newT101Driver(t, f, true, func(next http.HandlerFunc) http.HandlerFunc { return next })
 	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
 	res, err := d.Execute(context.Background(), webFill("new", "auto", true))
