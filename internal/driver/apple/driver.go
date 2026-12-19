@@ -240,9 +240,13 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	own := d.opts.BundleID
 	front, pid, ferr := d.c.ActiveApp(ctx)
-	crash := ""
+	var crash string
 	if ferr == nil {
 		crash = d.checkCrash(ctx, front, pid)
+	} else {
+		d.pidMu.Lock()
+		crash = d.crash // the front app is unknown: a latched crash is still reported
+		d.pidMu.Unlock()
 	}
 	if ferr == nil && front != "" && own != "" && front != own {
 		src, err := d.c.FrontSource(ctx)

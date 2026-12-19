@@ -109,8 +109,8 @@ func TestAbsentWaitAppComesBack(t *testing.T) {
 	}
 }
 
-// launchDriver serves the app under test until the first Execute (the launch), then front(k) for the k-th
-// observation after it.
+// launchDriver serves the launcher until the first Execute (the launch: a test that starts from the home screen),
+// then front(k) for the k-th observation after it.
 type launchDriver struct {
 	*fakeDriver
 	mu    sync.Mutex
@@ -121,6 +121,7 @@ type launchDriver struct {
 func (l *launchDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
 	obs, err := l.fakeDriver.Observe(ctx, o)
 	if l.executeCount() == 0 {
+		obs.AppID = launcher
 		return obs, err
 	}
 	l.mu.Lock()
@@ -174,6 +175,20 @@ func TestLaunchConfirmsAppInFront(t *testing.T) {
 		t.Fatalf("late: result=%s step=%+v", tr.Result, s)
 	}
 
+	// The app asks for a permission at start: the system dialog is in front, not the screen from before the launch.
+	dialog := func(int) (string, string) { return "com.google.android.permissioncontroller", "" }
+	tr = guardRun(t, guardOptions(nil).withOpener(launchOpener{dialog}), "1000", launchStep+assertTitle, "")
+	if s := stepByID(lastAttempt(tr), "open"); tr.Result != Passed || s.Status != StepPassed {
+		t.Fatalf("permission dialog: result=%s step=%+v", tr.Result, s)
+	}
+
+	// The front app is never known: the launch is not refused for it.
+	unknown := func(int) (string, string) { return "", "" }
+	tr = guardRun(t, guardOptions(nil).withOpener(launchOpener{unknown}), "1000", launchStep+assertTitle, "")
+	if s := stepByID(lastAttempt(tr), "open"); s.Status != StepPassed {
+		t.Fatalf("unknown front app: step=%+v", s)
+	}
+
 	// Guard off: a launch is not checked (today's behaviour).
 	tr = guardRun(t, guardOptions(nil).withOpener(launchOpener{never}), "0", launchStep+assertTitle, "")
 	if s := stepByID(lastAttempt(tr), "open"); s.Status != StepPassed {
@@ -182,3 +197,36 @@ func TestLaunchConfirmsAppInFront(t *testing.T) {
 }
 
 func (o Options) withOpener(op target.Opener) Options { o.Opener = op; return o }
+
+// A wait with timeoutMs 0 judges one observation: another app's screen fails it.
+func TestAbsentWaitZeroTimeoutOnForeignApp(t *testing.T) {
+	tr := guardRun(t, guardOptions(appSwitch(0, launcher)), "3000", waitStep(0, "absent", "nothing")+assertTitle, "")
+	if s := stepByID(lastAttempt(tr), "w"); tr.Result != Failed || s.ErrorCode != string(errcode.PreconditionFailed) {
+		t.Fatalf("result=%s step=%+v", tr.Result, s)
+	}
+}
+
+// Time on another app's screen never counts toward stableForMs: the app is in front, then another app for ~1.2 s
+// (under the guard's grace), then the app again; a 1 s stable window cannot be complete before the 1.5 s timeout.
+func TestAbsentWaitStableWindowRestartsAfterForeignApp(t *testing.T) {
+	var mu sync.Mutex
+	var first time.Time
+	away := func(int) *fakeDriver {
+		return &fakeDriver{scene: staticScene(titleNode, goNode), appAt: func(int) string {
+			mu.Lock()
+			defer mu.Unlock()
+			if first.IsZero() {
+				first = time.Now()
+			}
+			if d := time.Since(first); d >= 50*time.Millisecond && d < 1200*time.Millisecond {
+				return launcher
+			}
+			return testApp
+		}}
+	}
+	body := "  - id: w\n    wait:\n      timeoutMs: 1500\n      stableForMs: 1000\n      predicate: {kind: absent, selector: {accessibilityId: nothing}}\n"
+	tr := guardRun(t, guardOptions(away), "3000", body+assertTitle, "")
+	if s := stepByID(lastAttempt(tr), "w"); tr.Result != Failed || s.ErrorCode != string(errcode.WaitTimeout) {
+		t.Fatalf("result=%s step=%+v", tr.Result, s)
+	}
+}

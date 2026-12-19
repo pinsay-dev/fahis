@@ -93,3 +93,15 @@ func isAbsence(p assertion.Predicate) bool {
 	}
 	return false
 }
+
+// foreignFrame is an absence wait's observation of another app's screen: a DRIVER_ERROR to assertion.Wait (one
+// unsatisfied poll), and step (notInFront) when the wait ends on it.
+type foreignFrame struct {
+	error
+	step error
+}
+
+func (f foreignFrame) Unwrap() error { return f.error }
+
+// on reports whether the guard is on (a nil guard is off).
+func (g *fgGuard) on() bool { return g != nil && g.grace > 0 }

@@ -133,3 +133,49 @@ func TestNoCrashControls(t *testing.T) {
 		})
 	}
 }
+
+// A latched crash stays reported when activeAppInfo fails.
+func TestCrashLatchedWhenActiveAppInfoFails(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	observeCrash(t, d)
+	f.setFront(springboard, 77, 1)
+	_, crash := observeCrash(t, d)
+	f.setFront("", 0, 0) // activeAppInfo is no longer answered; the session source still is
+	if _, again := observeCrash(t, d); crash == "" || again != crash {
+		t.Fatalf("crash=%q, then %q", crash, again)
+	}
+}
+
+// The driver's own open_link and clear_state of the app reset the pid; a launch or terminate of another app does not.
+func TestCrashResetOnlyForTheAppUnderTest(t *testing.T) {
+	for _, a := range []driver.ResolvedAction{{Kind: driver.KindOpenLink, URL: "demo://x"}, {Kind: driver.KindClearState}} {
+		t.Run(string(a.Kind), func(t *testing.T) {
+			d, f := crashDriver(t)
+			d.caps[driver.CapDeepLink], d.caps[driver.CapAppReset] = driver.Supported(), driver.Supported()
+			f.setFront(crashApp, 4242, 4)
+			observeCrash(t, d)
+			if _, err := d.Execute(t.Context(), a); err != nil {
+				t.Fatal(err)
+			}
+			f.setFront(crashApp, 5151, 4)
+			if _, crash := observeCrash(t, d); crash != "" {
+				t.Fatalf("crash=%q", crash)
+			}
+		})
+	}
+	for _, kind := range []driver.ActionKind{driver.KindLaunch, driver.KindTerminate} {
+		t.Run(string(kind)+" of another app", func(t *testing.T) {
+			d, f := crashDriver(t)
+			f.setFront(crashApp, 4242, 4)
+			observeCrash(t, d)
+			if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: kind, TargetApp: "com.apple.Preferences"}); err != nil {
+				t.Fatal(err)
+			}
+			f.setFront(springboard, 77, 1)
+			if _, crash := observeCrash(t, d); !strings.Contains(crash, "process 4242 ended") {
+				t.Fatalf("crash=%q", crash)
+			}
+		})
+	}
+}
