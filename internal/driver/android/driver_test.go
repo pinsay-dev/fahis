@@ -468,7 +468,7 @@ func TestDriver_Execute_FillFlutterWrapperWritesInnerEditText(t *testing.T) {
 		case "/wd/hub/session/sess-1/element/el-inner/attribute/showing-hint":
 			writeUIA2JSON(w, "true")
 		case "/wd/hub/session/sess-1/element/el-inner/attribute/focused":
-			writeUIA2JSON(w, "false")
+			writeUIA2JSON(w, strconv.FormatBool(clickedOn != ""))
 		case "/wd/hub/session/sess-1/element/el-inner/click":
 			clickedOn = "el-inner"
 			writeUIA2JSON(w, nil)
@@ -809,6 +809,8 @@ func TestDriver_Execute_FillMismatch_PendingIMEStartsOnFocus(t *testing.T) {
 				switch r.URL.Path {
 				case "/wd/hub/session/sess-1/element/el-user/attribute/focused":
 					writeUIA2JSON(w, strconv.FormatBool(focused))
+				case "/wd/hub/session/sess-1/element/el-user/attribute/focusable":
+					writeUIA2JSON(w, "true")
 				case "/wd/hub/session/sess-1/element/el-user/attribute/class":
 					writeUIA2JSON(w, "android.widget.EditText")
 				case "/wd/hub/session/sess-1/element/el-user/attribute/password":
@@ -1043,7 +1045,9 @@ func TestDriver_Execute_FillPassword_UnavailableVerification(t *testing.T) {
 					attrCalled = true
 					writeUIA2JSON(w, tc.pwAttr)
 				case "/wd/hub/session/sess-1/element/el-pw/attribute/focused":
-					writeUIA2JSON(w, "false")
+					writeUIA2JSON(w, strconv.FormatBool(clicked))
+				case "/wd/hub/session/sess-1/element/el-pw/attribute/focusable":
+					writeUIA2JSON(w, "true")
 				case "/wd/hub/session/sess-1/element/el-pw/click":
 					clicked = true
 					writeUIA2JSON(w, nil)
@@ -1079,8 +1083,9 @@ func TestDriver_Execute_FillPassword_UnavailableVerification(t *testing.T) {
 			if attrCalled != tc.wantAttr {
 				t.Errorf("attrCalled = %v, want %v", attrCalled, tc.wantAttr)
 			}
-			if clicked {
-				t.Errorf("a protected field was clicked; protected fields get no unfocused retry")
+			// Gap audit L5: an unfocused protected field is focused before set_text, like any other field.
+			if !clicked {
+				t.Errorf("the unfocused protected field was not clicked before set_text")
 			}
 		})
 	}

@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: a `fill` with `inputMode` `auto` (the default) or `set_text` on a text field that was not focused no longer passes when nothing was typed. A Flutter field ignores the text until it is focused, but still reports the text as entered, so the step passed, and a later `text` check of the field passed too, while the app held nothing (also for passwords). Fahis now focuses every field that can take focus before it types, and the step fails with `PRECONDITION_FAILED` when the field does not take focus. Before, only a Flutter field with a `Semantics` identifier was focused first; a `tap` on the field before the `fill` is no longer needed.
+
 ## 0.1.11 (2026-12-16)
 
 ### Fixed
