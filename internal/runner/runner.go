@@ -1234,8 +1234,8 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
 		var ff foreignFrame
-		if errors.As(err, &ff) {
-			err = ff.step // the wait ended on another app's screen: never DRIVER_ERROR
+		if errors.As(err, &ff) && ctx.Err() == nil {
+			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
 		}
 		if check.Kind != "" {
 			c := check
@@ -1348,9 +1348,10 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	// A launch of the app under test is confirmed after dispatch against the app that was in front before it
 	// (confirmLaunched); a valid capture is reused, otherwise one is taken here and the launch resolves against it.
+	// A session that cannot reuse it (a worker's) is not read twice: its pre-launch app stays unknown.
 	confirmLaunch := s.Action.Op == action.OpLaunch && s.Action.AppID == e.appID && e.guard.on()
 	var preLaunch *snapshot.Snapshot
-	if confirmLaunch {
+	if _, reusable := e.sess.(target.OptionDoer); confirmLaunch && reusable {
 		if lo, ok := e.sess.(target.LatestObserver); ok {
 			if snap, valid := lo.Latest(); valid {
 				preLaunch = snap
@@ -1467,7 +1468,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 // allowed app) is in front, or another app than pre (a system dialog the app asked for at start: Android's permission
 // controller, iOS's SpringBoard alert over the app); it fails on a crash, or when pre is still in front at the end of
 // the guard's grace (the launch did not bring the app to the front). A front app never known ends as passed: the
-// absence rule and the crash detector still judge the next steps.
+// absence rule and the crash detector still judge the next steps. Limit: a relaunch of the app while it is in front
+// (pre = the app) is confirmed by any other screen, the home screen of a crash at start included; the next step judges
+// that screen.
 func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot, pre string) error {
 	deadline := time.Now().Add(e.guard.grace)
 	var lastErr error
@@ -1479,8 +1482,11 @@ func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot,
 			}
 			switch app := snap.AppID; {
 			case app == "":
+				still = "" // unknown, as if never known
 			case e.guard.foreign(snap) == "", pre == "", app != pre:
 				return nil
+			case e.appBehind(ctx):
+				return nil // iOS: a system alert (named SpringBoard, like the home screen) over the running app
 			default:
 				still = app
 			}
@@ -1508,6 +1514,26 @@ func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot,
 			snap, lastErr = nil, err // a read failing while the app starts is one more poll
 		}
 	}
+}
+
+// appBehindProber is a driver that can tell whether the app under test runs in front behind another app's window
+// (the Apple driver: a system alert is named SpringBoard, as the home screen is).
+type appBehindProber interface {
+	AppUnderTestInFront(ctx context.Context) (bool, error)
+}
+
+// appBehind reports whether the session's driver says the app under test is in front behind the observed app.
+func (e *executor) appBehind(ctx context.Context) bool {
+	ss, ok := e.sess.(*session.Session)
+	if !ok {
+		return false
+	}
+	p, ok := ss.Driver.(appBehindProber)
+	if !ok {
+		return false
+	}
+	in, err := p.AppUnderTestInFront(ctx)
+	return err == nil && in
 }
 
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive

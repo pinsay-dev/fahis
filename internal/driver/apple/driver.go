@@ -307,6 +307,16 @@ func (d *Driver) checkCrash(ctx context.Context, front string, pid int) string {
 	return detail
 }
 
+// AppUnderTestInFront reports whether WDA says the app under test runs in the foreground (apps/state 4). With
+// SpringBoard named in front, that tells a system alert over the app from the home screen (the runner's launch check).
+func (d *Driver) AppUnderTestInFront(ctx context.Context) (bool, error) {
+	if d.opts.BundleID == "" {
+		return false, nil
+	}
+	state, err := d.c.AppState(ctx, d.opts.BundleID)
+	return state == AppStateRunningForeground, err
+}
+
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or reset the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()

@@ -620,8 +620,9 @@ func (c *Client) ActiveApp(ctx context.Context) (string, int, error) {
 
 // App states of POST /wda/apps/state (XCUIApplicationState).
 const (
-	AppStateUnknown    = 0
-	AppStateNotRunning = 1
+	AppStateUnknown           = 0
+	AppStateNotRunning        = 1
+	AppStateRunningForeground = 4
 )
 
 // AppState calls POST /session/{id}/wda/apps/state (mobile: queryAppState on a hub) for bundleID: 1 = not running,

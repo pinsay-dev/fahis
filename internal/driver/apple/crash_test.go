@@ -179,3 +179,18 @@ func TestCrashResetOnlyForTheAppUnderTest(t *testing.T) {
 		})
 	}
 }
+
+// A system alert over the running app is named SpringBoard, like the home screen; apps/state tells them apart.
+func TestAppUnderTestInFront(t *testing.T) {
+	d, f := crashDriver(t)
+	for state, want := range map[int]bool{4: true, 3: false, 1: false} {
+		f.setFront(springboard, 77, state)
+		if in, err := d.AppUnderTestInFront(t.Context()); err != nil || in != want {
+			t.Fatalf("state %d: %v, %v", state, in, err)
+		}
+	}
+	f.setFront(springboard, 77, 0) // apps/state not answered
+	if in, err := d.AppUnderTestInFront(t.Context()); err == nil || in {
+		t.Fatalf("unknown state: %v, %v", in, err)
+	}
+}
