@@ -101,8 +101,8 @@ func TestFillIME_TargetNeverFocused_NothingCommitted(t *testing.T) {
 			if n := len(imeCmds(srv)); n != 0 {
 				t.Errorf("%s/secret=%v: %d IME commits, want 0", mode, secret, n)
 			}
-			if mode == "ime" && (f.clicks != 1 || len(f.taps) != 1) {
-				t.Errorf("ime/secret=%v: clicks=%d taps=%d, want one click and one tap", secret, f.clicks, len(f.taps))
+			if f.clicks != 1 || len(f.taps) != 1 {
+				t.Errorf("%s/secret=%v: clicks=%d taps=%d, want one click and one tap", mode, secret, f.clicks, len(f.taps))
 			}
 			noSecretDelivered(t, srv, other)
 		}

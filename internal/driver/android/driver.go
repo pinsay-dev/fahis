@@ -1479,7 +1479,7 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 	// Only an observed mismatch enters the replace fallback: when the field could not be read back, set_text may
 	// have taken effect, so nothing more is written and the outcome stays unknown (T103, REVIEW-p2-mcp-fix3-gpt 1).
 	if readErr != nil {
-		return verifyFailed(readErr, "set_text", false, dispatchedAt, "entered text could not be verified after set_text; no IME fallback, nothing cleared")
+		return verifyFailed(readErr, "set_text", focusCoords, dispatchedAt, "entered text could not be verified after set_text; no IME fallback, nothing cleared")
 	}
 
 	// Focus, then Ready, then clear: some devices start a keyboard only for a focused text field, and without a keyboard
@@ -1874,8 +1874,12 @@ func (d *Driver) focusForSetText(ctx context.Context, handle string, inner bool)
 	}
 	usedCoords, err = d.focusEditor(ctx, handle)
 	if errcode.CodeOf(err) == errcode.PreconditionFailed {
-		return usedCoords, errcode.New(errcode.PreconditionFailed,
-			"the fill target could not be focused, so set_text was not sent (a Flutter field ignores set_text while it is not focused); nothing was typed").WithOutcome(errcode.Failed)
+		msg := "the fill target could not be focused, so set_text was not sent (a Flutter field ignores set_text while it is not focused); nothing was typed"
+		if !usedCoords {
+			// focusEditor taps the centre unless the rect is empty.
+			msg += "; its rect is empty, so it was not tapped (the field may be off-screen: scroll it into view)"
+		}
+		return usedCoords, errcode.New(errcode.PreconditionFailed, msg).WithOutcome(errcode.Failed)
 	}
 	return usedCoords, err
 }

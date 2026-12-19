@@ -2,6 +2,7 @@ package android
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -57,7 +58,11 @@ func TestFillSetText_FocusOnlyAfterTap_UsesCoordinates(t *testing.T) {
 func TestFillSetText_FocusNeverProven_FailsWithoutSetText(t *testing.T) {
 	for _, mode := range []string{"auto", "set_text"} {
 		for _, pw := range []bool{false, true} {
-			t.Run(mode, func(t *testing.T) {
+			name := mode + "/text"
+			if pw {
+				name = mode + "/password"
+			}
+			t.Run(name, func(t *testing.T) {
 				shortFillWaits(t)
 				f := &webFieldFake{flutter: true, focusOn: "never", password: pw}
 				d, srv := newWebFillDriver(t, f, true)
@@ -65,8 +70,11 @@ func TestFillSetText_FocusNeverProven_FailsWithoutSetText(t *testing.T) {
 				if errcode.CodeOf(err) != errcode.PreconditionFailed {
 					t.Fatalf("err = %v res = %+v (app holds %q), want PRECONDITION_FAILED", err, res, f.text)
 				}
-				if res.Outcome == driver.OutcomeConfirmed || f.setTexts != 0 || len(imeCmds(srv)) != 0 {
-					t.Errorf("res=%+v set_text=%d IME commits=%d, want no write and no confirmed outcome", res, f.setTexts, len(imeCmds(srv)))
+				if res.Outcome != driver.OutcomeFailed || !res.UsedCoordinates || f.setTexts != 0 || len(imeCmds(srv)) != 0 {
+					t.Errorf("res=%+v set_text=%d IME commits=%d, want outcome failed, the tap reported, no write", res, f.setTexts, len(imeCmds(srv)))
+				}
+				if f.clicks != 1 || len(f.taps) != 1 {
+					t.Errorf("clicks=%d taps=%d, want one click and one centre tap", f.clicks, len(f.taps))
 				}
 			})
 		}
@@ -86,5 +94,36 @@ func TestFillSetText_FocusedOrNotFocusable_NoClick(t *testing.T) {
 		if f.clicks != 0 || len(f.taps) != 0 || f.setTexts != 1 {
 			t.Errorf("focused=%v notFocusable=%v: clicks=%d taps=%d set_text=%d, want 0, 0, 1", f.focused, f.notFocusable, f.clicks, len(f.taps), f.setTexts)
 		}
+	}
+}
+
+// A field with an empty rect cannot be tapped: the fill fails and says why (review fix 1, nit 4).
+func TestFillSetText_EmptyRect_SaysWhy(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{flutter: true, focusOn: "tap", rect: map[string]int{"x": 0, "y": 0, "width": 0, "height": 0}}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("Blue river 42", "set_text", true))
+	if errcode.CodeOf(err) != errcode.PreconditionFailed || !strings.Contains(err.Error(), "rect is empty") {
+		t.Fatalf("err = %v, want PRECONDITION_FAILED naming the empty rect", err)
+	}
+	if res.UsedCoordinates || len(f.taps) != 0 || f.setTexts != 0 {
+		t.Errorf("res=%+v taps=%d set_text=%d, want no tap and no write", res, len(f.taps), f.setTexts)
+	}
+}
+
+// A field focused before set_text that loses focus before the auto fallback: the fallback's own focusEditor tries to
+// focus it again (one click, one centre tap) and, when focus stays lost, stops before any clear or IME commit.
+func TestFillAuto_FallbackRefocusesAfterFocusLost(t *testing.T) {
+	shortFillWaits(t)
+	// Read 1 (before set_text) is true; from read 2 (the fallback's focus check) on, the field reads unfocused.
+	f := &webFieldFake{mangle: true, focused: true, loseFocusAt: 2}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("مرحبا", "auto", true))
+	if errcode.CodeOf(err) != errcode.PreconditionFailed || res.Outcome != driver.OutcomeFailed {
+		t.Fatalf("res=%+v err=%v, want PRECONDITION_FAILED with outcome failed", res, err)
+	}
+	if f.setTexts != 1 || f.clicks != 1 || len(f.taps) != 1 || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("set_text=%d clicks=%d taps=%d clears=%d commits=%d, want 1/1/1/0/0", f.setTexts, f.clicks, len(f.taps), f.clears, len(imeCmds(srv)))
 	}
 }

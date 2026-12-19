@@ -765,8 +765,8 @@ func TestDriver_Execute_FillMismatch_PendingIMEDoesNotClear(t *testing.T) {
 	}
 }
 
-// Some devices start a keyboard only for a focused text field: the auto fallback focuses the field before it waits for a
-// pending keyboard, and clears the field only after that.
+// Some devices start a keyboard only for a focused text field: the field is focused before set_text (gap audit L1/L5), so
+// the pending keyboard starts on that focus before the auto fallback waits for it, and the field is cleared only after.
 func TestDriver_Execute_FillMismatch_PendingIMEStartsOnFocus(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
