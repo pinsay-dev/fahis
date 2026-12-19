@@ -127,3 +127,44 @@ func TestFillAuto_FallbackRefocusesAfterFocusLost(t *testing.T) {
 		t.Errorf("set_text=%d clicks=%d taps=%d clears=%d commits=%d, want 1/1/1/0/0", f.setTexts, f.clicks, len(f.taps), f.clears, len(imeCmds(srv)))
 	}
 }
+
+// PR #20 review (CodeRabbit): an append reads the field's content before the focus step, and the app can change the
+// content while it takes focus. The append must build on the content the field holds after focus, not overwrite it.
+func TestFillSetText_AppendRereadsBaseAfterFocus(t *testing.T) {
+	shortFillWaits(t)
+	onFocus := "new-"
+	f := &webFieldFake{text: "old-", focusText: &onFocus}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("Blue river 42", "set_text", false))
+	if err != nil {
+		t.Fatalf("fill: res=%+v err=%v", res, err)
+	}
+	if f.text != "new-Blue river 42" {
+		t.Errorf("the app holds %q, want %q (the content set on focus kept, the text appended)", f.text, "new-Blue river 42")
+	}
+}
+
+// PR #20 review (CodeRabbit): when the click does not focus the field and its centre lies under the visible on-screen
+// keyboard, the centre tap would reach the keyboard. It is not sent: the fill fails, nothing is tapped or written.
+func TestFillSetText_CentreUnderKeyboard_NoTap(t *testing.T) {
+	shortFillWaits(t)
+	gboard := []byte(readADBFixture(t, gboardFixture))
+	windows := readDumpsysFixture(t)
+	runner := &driverFakeRunner{handler: func(_ context.Context, args []string) ([]byte, []byte, error) {
+		if strings.Contains(strings.Join(args, " "), "dumpsys window InputMethod") {
+			return gboard, nil, nil
+		}
+		return windows, nil, nil
+	}}
+	// Centre (540, 1800) is inside the keyboard's touchable region (0,1496)-(1080,2400).
+	f := &webFieldFake{flutter: true, focusOn: "tap", rect: map[string]int{"x": 42, "y": 1749, "width": 996, "height": 102}}
+	uia2, _ := newDriverTestUIA2Server(t, f.handler)
+	d := New(Config{ADB: NewADB("adb", runner), Serial: "emulator-5580", UIA2: uia2})
+	res, err := d.Execute(context.Background(), webFill("Blue river 42", "set_text", true))
+	if errcode.CodeOf(err) != errcode.PreconditionFailed || !strings.Contains(err.Error(), "keyboard") {
+		t.Fatalf("err = %v, want PRECONDITION_FAILED naming the keyboard", err)
+	}
+	if len(f.taps) != 0 || f.setTexts != 0 || res.UsedCoordinates || res.Outcome != driver.OutcomeFailed {
+		t.Errorf("res=%+v taps=%d set_text=%d, want outcome failed, no tap, no write", res, len(f.taps), f.setTexts)
+	}
+}

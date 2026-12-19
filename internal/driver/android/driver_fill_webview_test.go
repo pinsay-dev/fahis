@@ -64,6 +64,7 @@ type webFieldFake struct {
 	echo         *string // the predicted text a read shows, set by an ignored set_text
 	password     bool    // the password attribute
 	notFocusable bool    // the focusable attribute reads false
+	focusText    *string // PR #20 review: when set, the app writes this into the field when it gains focus
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -87,6 +88,9 @@ func (f *webFieldFake) insert(text string) {
 
 func (f *webFieldFake) gainFocus(by string) {
 	if f.focusOn == "" || f.focusOn == "both" || f.focusOn == by {
+		if !f.focused && f.focusText != nil {
+			f.edit(*f.focusText)
+		}
 		f.focused = true
 	}
 }
