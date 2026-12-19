@@ -168,3 +168,41 @@ func TestFillSetText_CentreUnderKeyboard_NoTap(t *testing.T) {
 		t.Errorf("res=%+v taps=%d set_text=%d, want outcome failed, no tap, no write", res, len(f.taps), f.setTexts)
 	}
 }
+
+// PR #20 review (CodeRabbit, internal review nit 1): when the append base cannot be read again after the focus step,
+// the field was already clicked, so the result says failed and the message says so (it said not_started, "nothing
+// was changed"). A field the focus step did not touch is read once, as before.
+func TestFillSetText_AppendRereadFails_AfterClickSaysFailed(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{text: "old-", staleAfterClick: true}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("Blue river 42", "set_text", false))
+	if err == nil || !strings.Contains(err.Error(), "after the focus step") {
+		t.Fatalf("err = %v, want the re-read failure naming the focus step", err)
+	}
+	if res.Outcome != driver.OutcomeFailed || f.clicks != 1 || f.setTexts != 0 {
+		t.Errorf("res=%+v clicks=%d set_text=%d, want outcome failed after one click, no write", res, f.clicks, f.setTexts)
+	}
+	if e, ok := errcode.As(err); !ok || e.Outcome != errcode.Failed {
+		t.Errorf("error outcome = %+v, want failed", e)
+	}
+}
+
+func TestFillSetText_AppendNoFocusStep_ReadsBaseOnce(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{text: "old-", notFocusable: true}
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("Blue river 42", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	reads := f.textReads
+	f2 := &webFieldFake{text: "old-", focused: true}
+	d2, _ := newWebFillDriver(t, f2, false)
+	if _, err := d2.Execute(context.Background(), webFill("Blue river 42", "set_text", false)); err != nil {
+		t.Fatalf("fill (focused): %v", err)
+	}
+	// One base read plus the read-back; a second base read would make it three.
+	if reads != 2 || f2.textReads != 2 || f.text != "old-Blue river 42" {
+		t.Errorf("text reads = %d (not focusable), %d (focused); want 2 each; app %q", reads, f2.textReads, f.text)
+	}
+}

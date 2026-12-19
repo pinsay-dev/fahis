@@ -1446,15 +1446,17 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 	// passed). Every focusable target that is not focused is therefore focused first, with the focus proven, before
 	// set_text is sent; when focus cannot be proven nothing is written and the fill fails. A target that cannot
 	// take focus (e.g. a native field that opens a picker) keeps the plain set_text.
-	focusCoords, err := d.focusForSetText(ctx, handle, inner)
+	focusStep, focusCoords, err := d.focusForSetText(ctx, handle, inner)
 	if err != nil {
 		return fillResult(firstWriteOutcome(err), "", "set_text", focusCoords, dispatchedAt), err
 	}
-	if !a.Replace && !protected {
-		// The app can change the field's content while it takes focus (PR #20 review), so the append base is
-		// read again after the focus step: set_text writes pre + text as a replacement.
-		if pre, err = d.readPre(ctx, handle); err != nil {
-			return fillResult(firstWriteOutcome(err), "", "set_text", focusCoords, dispatchedAt), err
+	if !a.Replace && !protected && focusStep {
+		// The app can change the field's content while it takes focus (PR #20 review), so after a focus step the
+		// append base is read again: set_text writes pre + text as a replacement. The field was already clicked,
+		// so a failed read is a failed fill, not one that never started.
+		if pre, err = d.readValue(ctx, handle); err != nil {
+			err = errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read again after the focus step (the field was clicked); nothing was typed", err).WithOutcome(errcode.Failed)
+			return fillResult(driver.OutcomeFailed, "", "set_text", focusCoords, dispatchedAt), err
 		}
 	}
 
@@ -1864,22 +1866,23 @@ func (d *Driver) focusEditor(ctx context.Context, handle string, guardKeyboard b
 // focused target is left alone; a target whose focusable attribute is not "true" is left alone, except the
 // clickable EditText found below a Flutter identifier wrapper (inner), which is always a Flutter field; any other
 // target goes through focusEditor (click, then one centre tap, focus polled after each). When focus cannot be
-// proven it returns PRECONDITION_FAILED and set_text must not be sent. usedCoords reports the tap.
-func (d *Driver) focusForSetText(ctx context.Context, handle string, inner bool) (usedCoords bool, err error) {
+// proven it returns PRECONDITION_FAILED and set_text must not be sent. focusStep reports that focusEditor ran (the
+// field may have been clicked), usedCoords the tap.
+func (d *Driver) focusForSetText(ctx context.Context, handle string, inner bool) (focusStep, usedCoords bool, err error) {
 	focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if focused == "true" {
-		return false, nil
+		return false, false, nil
 	}
 	if !inner {
 		focusable, err := d.cfg.UIA2.Attribute(ctx, handle, "focusable")
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		if focusable != "true" {
-			return false, nil
+			return false, false, nil
 		}
 	}
 	usedCoords, err = d.focusEditor(ctx, handle, true)
@@ -1889,9 +1892,9 @@ func (d *Driver) focusForSetText(ctx context.Context, handle string, inner bool)
 			// focusEditor taps the centre unless the rect is empty.
 			msg += "; its rect is empty, so it was not tapped (the field may be off-screen: scroll it into view)"
 		}
-		return usedCoords, errcode.New(errcode.PreconditionFailed, msg).WithOutcome(errcode.Failed)
+		return true, usedCoords, errcode.New(errcode.PreconditionFailed, msg).WithOutcome(errcode.Failed)
 	}
-	return usedCoords, err
+	return true, usedCoords, err
 }
 
 // errTapUnderKeyboard marks a centre tap refused because the on-screen keyboard covers the point.

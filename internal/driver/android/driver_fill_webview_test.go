@@ -60,11 +60,13 @@ type webFieldFake struct {
 
 	// Gap audit L1/L5: a Flutter text field ignores set_text while it is not focused, but its accessibility bridge
 	// reports the requested text at once (a prediction), so a read-back shows it although the app holds nothing.
-	flutter      bool
-	echo         *string // the predicted text a read shows, set by an ignored set_text
-	password     bool    // the password attribute
-	notFocusable bool    // the focusable attribute reads false
-	focusText    *string // PR #20 review: when set, the app writes this into the field when it gains focus
+	flutter         bool
+	echo            *string // the predicted text a read shows, set by an ignored set_text
+	password        bool    // the password attribute
+	notFocusable    bool    // the focusable attribute reads false
+	focusText       *string // PR #20 review: when set, the app writes this into the field when it gains focus
+	staleAfterClick bool    // PR #20 review: after the first click every text read answers stale element reference
+	textReads       int     // text attribute reads so far
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -194,6 +196,12 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 		f.gainFocus("tap")
 		writeUIA2JSON(w, nil)
 	case el + "text":
+		f.textReads++
+		if f.staleAfterClick && f.clicks > 0 {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"value":{"error":"stale element reference","message":"element is no longer attached"}}`))
+			return
+		}
 		if f.echo != nil {
 			writeUIA2JSON(w, *f.echo)
 			return
