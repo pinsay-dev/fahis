@@ -65,6 +65,12 @@ type Driver struct {
 	// keyboardLeft is set when hide_keyboard left a keyboard on screen (no Done or Hide key): taps and long-presses
 	// then check the keyboard's frame first (requireKeyboardClear), until a check finds no keyboard.
 	keyboardLeft atomic.Bool
+
+	// pidMu guards pidBase and crash: the app under test's process id learned while it was in front (0 = not yet),
+	// and the latched crash detail ("" = none). Both are cleared when the driver itself starts or stops the app.
+	pidMu   sync.Mutex
+	pidBase int
+	crash   string
 }
 
 var _ driver.Driver = (*Driver)(nil)
@@ -204,7 +210,7 @@ func (d *Driver) Capabilities(context.Context) (driver.Capabilities, error) {
 
 // Observe reads the WDA source into a RawObservation with a handle on every node.
 func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
-	src, appID, err := d.source(ctx)
+	src, appID, crash, err := d.source(ctx)
 	if err != nil {
 		return driver.RawObservation{}, err
 	}
@@ -216,6 +222,7 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 	return driver.RawObservation{
 		Platform:   d.opts.Platform,
 		AppID:      appID,
+		AppCrash:   crash,
 		Context:    driver.ContextNative,
 		Window:     appID,
 		Viewport:   driver.Viewport{Width: d.width, Height: d.height, Unit: "px"},
@@ -225,31 +232,82 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 	}, nil
 }
 
-// source reads the tree of the app in front and names it. The session's own /source describes the session's app,
+// source reads the tree of the app in front and names it, with the crash checkCrash finds. The session's own /source describes the session's app,
 // which is gone after a terminate and blocks after home, so the front app is asked first (session-less
 // activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
 // dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
 // source that says its app is gone, falls back (the first to the old path, the second to the front tree).
-func (d *Driver) source(ctx context.Context) ([]byte, string, error) {
+func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	own := d.opts.BundleID
-	front, ferr := d.c.ActiveBundleID(ctx)
+	front, pid, ferr := d.c.ActiveApp(ctx)
+	crash := ""
+	if ferr == nil {
+		crash = d.checkCrash(ctx, front, pid)
+	}
 	if ferr == nil && front != "" && own != "" && front != own {
 		src, err := d.c.FrontSource(ctx)
 		if err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
-		return src, front, nil
+		return src, front, crash, nil
 	}
 	src, err := d.c.Source(ctx)
 	if err == nil {
-		return src, own, nil
+		return src, own, crash, nil
 	}
 	if ferr == nil && front != "" && sourceGone(err) {
 		if fsrc, ferr2 := d.c.FrontSource(ctx); ferr2 == nil {
-			return fsrc, front, nil
+			return fsrc, front, crash, nil
 		}
 	}
-	return nil, "", err
+	return nil, "", "", err
+}
+
+// checkCrash compares the app under test's process with the one learned while it was in front (front and pid are
+// this observation's front app): the same app in front with another pid, or another app in front while WDA says the
+// app is not running, is a crash (ASR-02: iOS crashes were never reported, so an absence check passed on the home
+// screen). A crash stays reported until resetPID. Nothing is reported before the app was seen in front, nor when WDA
+// names no pid or cannot tell the app's state.
+func (d *Driver) checkCrash(ctx context.Context, front string, pid int) string {
+	own := d.opts.BundleID
+	if own == "" || front == "" {
+		return ""
+	}
+	d.pidMu.Lock()
+	base, latched := d.pidBase, d.crash
+	if latched == "" && front == own && pid > 0 && base == 0 {
+		d.pidBase = pid
+	}
+	d.pidMu.Unlock()
+	if latched != "" || base == 0 {
+		return latched
+	}
+	var detail string
+	switch {
+	case front == own && pid > 0 && pid != base:
+		detail = fmt.Sprintf("process %d ended; iOS started the app again as process %d", base, pid)
+	case front != own:
+		if state, err := d.c.AppState(ctx, own); err != nil || state != AppStateNotRunning {
+			return ""
+		}
+		detail = fmt.Sprintf("process %d ended", base)
+	default:
+		return ""
+	}
+	d.pidMu.Lock()
+	defer d.pidMu.Unlock()
+	if d.pidBase != base { // resetPID ran meanwhile: the driver itself restarted the app
+		return ""
+	}
+	d.crash, d.pidBase = detail, 0
+	return detail
+}
+
+// resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or reset the app.
+func (d *Driver) resetPID() {
+	d.pidMu.Lock()
+	d.pidBase, d.crash = 0, ""
+	d.pidMu.Unlock()
 }
 
 // sourceGone reports the errors WDA gives for the session's app having stopped: a stale element reference or its
@@ -344,6 +402,12 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 		err = d.addMedia(ctx, a)
 	default:
 		err = unsupported("action kind " + string(a.Kind) + " is not supported")
+	}
+	switch a.Kind {
+	case driver.KindLaunch, driver.KindTerminate, driver.KindClearState, driver.KindOpenLink:
+		if a.TargetApp == "" || string(a.TargetApp) == d.opts.BundleID {
+			d.resetPID() // the driver itself (re)started or stopped the app: its next process is not a crash
+		}
 	}
 	if err != nil {
 		return driver.ActionResult{}, err
@@ -739,7 +803,7 @@ const keyboardStaysWarning = keyboardStaysMsg + " (Return is never pressed); a l
 // displayed (WDA visible), with a frame of positive width and height whose top is above the root's bottom. A
 // hardware keyboard leaves a Keyboard node that is not visible or has an empty or off-screen frame; it does not count.
 func (d *Driver) keyboardFrames(ctx context.Context) ([]driver.Bounds, error) {
-	src, _, err := d.source(ctx)
+	src, _, _, err := d.source(ctx)
 	if err != nil {
 		return nil, err
 	}

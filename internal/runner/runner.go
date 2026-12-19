@@ -1204,20 +1204,46 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
+		absence := isAbsence(*s.Action.Predicate)
+		waitEnd := time.Now().Add(wo.Timeout)
+		poll := wo.Poll
+		if poll == 0 {
+			poll = e.pollInterval()
+		}
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
-			snap, err := e.sess.Observe(ctx)
-			if err == nil {
-				if gerr := e.guard.see(snap); gerr != nil {
-					if isCrash(gerr) {
+			for {
+				snap, err := e.sess.Observe(ctx)
+				if err != nil {
+					return snap, err
+				}
+				gerr := e.guard.see(snap)
+				if gerr != nil && isCrash(gerr) {
+					return nil, gerr
+				}
+				if other := e.guard.foreign(snap); absence && other != "" {
+					// ASR-02: another app's screen never satisfies an absence; poll until the app is back, the
+					// guard's grace ends or the wait's own timeout does.
+					if gerr != nil {
 						return nil, gerr
 					}
-					// A satisfied predicate wins over the guard.
+					if !time.Now().Before(waitEnd) {
+						return nil, notInFront(absenceWhat, other)
+					}
+					select {
+					case <-time.After(min(poll, time.Until(waitEnd))):
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+					continue
+				}
+				if gerr != nil {
+					// A satisfied (presence) predicate wins over the guard.
 					if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
 						return nil, gerr
 					}
 				}
+				return snap, nil
 			}
-			return snap, err
 		}
 		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
 		if check.Kind != "" {
@@ -1248,6 +1274,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		var check assertion.Check
 		if err == nil {
 			err = e.guard.crashed(snap)
+		}
+		if other := e.guard.foreign(snap); err == nil && other != "" && isAbsence(*s.Action.Predicate) {
+			err = notInFront(absenceWhat, other) // ASR-02
 		}
 		if err == nil {
 			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
@@ -1350,7 +1379,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
 	} else {
-		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
+		res, after, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
@@ -1397,6 +1426,12 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.InputVerificationUnavailable), "the entered text did not verify"
 		return sr, false
 	}
+	if s.Action.Op == action.OpLaunch && s.Action.AppID == e.appID {
+		if err := e.confirmLaunched(ctx, after); err != nil {
+			failStep(err, sr.Outcome) // the launch was sent: its outcome stays the driver's
+			return sr, false
+		}
+	}
 	if swipeSettles {
 		// The swipe happened (sr.Outcome stays the driver's): the next step starts on a screen that stopped moving.
 		var sel selector.Selector
@@ -1412,6 +1447,47 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	sr.Status = StepPassed
 	return sr, false
+}
+
+// confirmLaunched returns once the app under test (or an allowed app) is in front after its launch step, starting
+// from the post-launch observation snap (nil: observe). A crash, or another app in front for the guard's grace,
+// fails the launch (ASR-02: a launch was `confirmed` once the start command was sent, also for an app that died while
+// starting). With the guard off nothing is checked.
+func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot) error {
+	if e.guard == nil || e.guard.grace <= 0 {
+		return nil
+	}
+	deadline := time.Now().Add(e.guard.grace)
+	var lastErr error
+	for {
+		if snap != nil {
+			if err := e.guard.crashed(snap); err != nil {
+				return err
+			}
+			other := e.guard.foreign(snap)
+			if other == "" {
+				return nil
+			}
+			if !time.Now().Before(deadline) {
+				return notInFront(fmt.Sprintf("it did not come to the front within %.1f s of its launch", e.guard.grace.Seconds()), other)
+			}
+		} else if lastErr != nil && !time.Now().Before(deadline) {
+			return lastErr
+		}
+		select {
+		case <-time.After(min(e.pollInterval(), max(time.Until(deadline), 0))):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		var err error
+		snap, err = e.sess.Observe(ctx)
+		if err != nil {
+			if errcode.CodeOf(err) != errcode.DriverError || ctx.Err() != nil {
+				return err
+			}
+			snap, lastErr = nil, err // a read failing while the app starts is one more poll
+		}
+	}
 }
 
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive

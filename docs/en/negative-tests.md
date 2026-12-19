@@ -166,7 +166,7 @@ If the app crashes, or a step jumps to another app, the next wait would otherwis
 the app under test is not in front for 3.0 s (in front: com.android.launcher3); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
 ```
 
-On Android the guard also fails the step at once when the app's process ended or was replaced (a crash Android recovered into an earlier screen, so the app is still in front): the message names the exception class (never its message), and `0` turns this off too.
+The guard also fails the step at once when the app's process ended or was replaced after Fahis saw the app in front: on Android also when Android recovered the crash into an earlier screen, so the app is still in front, and the message names the exception class (never its message); on iOS when the app's process is gone and the home screen or another app is in front, and the message names the process. A crash before Fahis first saw the app is caught by the rules below. `0` turns this off too.
 
 | Value | Meaning |
 |---|---|
@@ -174,7 +174,9 @@ On Android the guard also fails the step at once when the app's process ended or
 | `0` | The guard is off |
 | `1000` to `60000` | The grace period in milliseconds |
 
-A predicate that is satisfied always wins: a `wait` for a button of a system dialog still passes while that dialog is in front. Set `0` for a test that leaves the app on purpose for longer than the grace period (a browser sign-in, a share sheet you wait on with a different predicate), or add the other app to `allowedApps`.
+A predicate that is satisfied wins: a `wait` for a button of a system dialog still passes while that dialog is in front. An absence check is the exception: `absent`, and `count` with `expected: 0`, are satisfied by any screen that lacks the element, so another app's screen (the home screen after a crash) never satisfies them. An `assert` of one fails at once with `PRECONDITION_FAILED` ("the app under test is not in front …"); a `wait` for one keeps polling until the app is back in front, and fails the same way when the grace period or its own timeout ends first.
+
+A `launch` step of the app under test also waits until the app is in front: it fails with `PRECONDITION_FAILED` when the app crashed or another app stayed in front for the grace period (before, the step passed once the start command was sent). Set `0` for a test that leaves the app on purpose for longer than the grace period (a browser sign-in, a share sheet you wait on with a different predicate), or add the other app to `allowedApps`.
 
 On Android, a popup the app opens itself is the app, not another app: Fahis names a focused popup (for example the spell-check suggestions a tap on a focused text field opens) after the app whose window it is attached to, when it declares that app and runs under its user id. An overlay, a system window or another app's window is still another app for the guard and for `allowedApps`. On a device with more than one display the popup is not recognized and counts as another app, as before.
 

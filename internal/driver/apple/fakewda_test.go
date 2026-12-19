@@ -39,6 +39,17 @@ type fakeWDA struct {
 	activeBundle string
 	frontXML     string
 	png          []byte
+	// activePid is the pid activeAppInfo reports (0 = 1); appState answers POST /wda/apps/state (0 = the route is
+	// unknown). Set them with setFront.
+	activePid int
+	appState  int
+}
+
+// setFront sets what activeAppInfo and /wda/apps/state answer from now on.
+func (f *fakeWDA) setFront(bundle string, pid, state int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.activeBundle, f.activePid, f.appState = bundle, pid, state
 }
 
 const fakeSession = "sess-1"
@@ -85,7 +96,11 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.reqs = append(f.reqs, recorded{r.Method, r.URL.Path, r.URL.RawQuery, string(b), r.URL.EscapedPath()})
 	errName, errMsg, errCode, override := f.errName, f.errMsg, f.errCode, f.override
+	activeBundle, activePid, appState := f.activeBundle, f.activePid, f.appState
 	f.mu.Unlock()
+	if activePid == 0 {
+		activePid = 1
+	}
 
 	if override != nil && override(w, r) {
 		return
@@ -107,8 +122,10 @@ func (f *fakeWDA) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/source" && f.frontXML != "":
 		value(f.frontXML)
-	case key == "GET /wda/activeAppInfo" && f.activeBundle != "":
-		value(map[string]any{"pid": 1, "bundleId": f.activeBundle, "name": "x", "processArguments": map[string]any{}})
+	case key == "GET /wda/activeAppInfo" && activeBundle != "":
+		value(map[string]any{"pid": activePid, "bundleId": activeBundle, "name": "x", "processArguments": map[string]any{}})
+	case key == "POST /wda/apps/state" && appState != 0:
+		value(appState)
 	case key == "GET /status":
 		value(map[string]any{"ready": true, "message": "WDA is ready", "build": map[string]any{"version": "16.16.0"}})
 	case key == "POST /session":

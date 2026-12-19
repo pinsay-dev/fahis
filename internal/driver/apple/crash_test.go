@@ -1,0 +1,135 @@
+package apple
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+)
+
+// ASR-02: the Apple driver never reported a crash, so an "absent" check passed on the home screen an iOS app had
+// crashed to, even after Fahis had seen the app. The driver now learns the app's pid while it is in front and
+// reports the crash (RawObservation.AppCrash) once that process is gone or replaced, as the Android driver does.
+
+const (
+	crashApp    = "dev.pinsay.fahis.demo"
+	springboard = "com.apple.springboard"
+)
+
+// fakeApps is an AppOps that only records calls.
+type fakeApps struct{ calls []string }
+
+func (a *fakeApps) Launch(_ context.Context, id driver.AppID) error {
+	a.calls = append(a.calls, "launch "+string(id))
+	return nil
+}
+func (a *fakeApps) LaunchWithArguments(_ context.Context, id driver.AppID, _ []string) error {
+	return a.Launch(context.Background(), id)
+}
+func (a *fakeApps) Terminate(_ context.Context, id driver.AppID) error {
+	a.calls = append(a.calls, "terminate "+string(id))
+	return nil
+}
+func (a *fakeApps) OpenURL(context.Context, string, string) error { return nil }
+func (a *fakeApps) Reset(context.Context, driver.AppID) error     { return nil }
+
+func crashDriver(t *testing.T) (*Driver, *fakeWDA) {
+	t.Helper()
+	f := newFakeWDA(t)
+	f.png = pngOf(786, 1704)
+	f.sourceXML, f.frontXML = sampleXML, springboardXML
+	d, err := New(t.Context(), f.session(), Options{Platform: driver.IOS, BundleID: crashApp, Apps: &fakeApps{},
+		Now: func() time.Time { return time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, f
+}
+
+func observeCrash(t *testing.T, d *Driver) (app, crash string) {
+	t.Helper()
+	obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return obs.AppID, obs.AppCrash
+}
+
+func TestCrashAfterAppWasSeen(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
+		t.Fatalf("app in front: app=%q crash=%q", app, crash)
+	}
+	f.setFront(springboard, 77, 1) // the app's process is gone: iOS shows the home screen
+	app, crash := observeCrash(t, d)
+	if app != springboard || !strings.Contains(crash, "process 4242 ended") {
+		t.Fatalf("after the crash: app=%q crash=%q", app, crash)
+	}
+	f.setFront(springboard, 77, 1)
+	if _, again := observeCrash(t, d); again != crash {
+		t.Fatalf("the crash must stay reported: %q", again)
+	}
+}
+
+func TestCrashAppReplaced(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	observeCrash(t, d)
+	f.setFront(crashApp, 5151, 4)
+	if _, crash := observeCrash(t, d); !strings.Contains(crash, "process 4242 ended") || !strings.Contains(crash, "5151") {
+		t.Fatalf("crash=%q", crash)
+	}
+}
+
+// Controls: no crash is reported for an app sent to the background, an app never seen in front, a WDA that names
+// no pid or cannot tell the app's state, and after the driver itself launched or terminated the app.
+func TestNoCrashControls(t *testing.T) {
+	t.Run("backgrounded", func(t *testing.T) {
+		d, f := crashDriver(t)
+		f.setFront(crashApp, 4242, 4)
+		observeCrash(t, d)
+		for _, state := range []int{2, 3} {
+			f.setFront(springboard, 77, state)
+			if _, crash := observeCrash(t, d); crash != "" {
+				t.Fatalf("state %d: crash=%q", state, crash)
+			}
+		}
+	})
+	t.Run("never seen in front", func(t *testing.T) {
+		d, f := crashDriver(t)
+		f.setFront(springboard, 77, 1)
+		if _, crash := observeCrash(t, d); crash != "" {
+			t.Fatalf("crash=%q", crash)
+		}
+	})
+	t.Run("state unknown", func(t *testing.T) {
+		d, f := crashDriver(t)
+		f.setFront(crashApp, 4242, 4)
+		observeCrash(t, d)
+		f.setFront(springboard, 77, 0) // POST /wda/apps/state is not answered
+		if _, crash := observeCrash(t, d); crash != "" {
+			t.Fatalf("crash=%q", crash)
+		}
+	})
+	for _, kind := range []driver.ActionKind{driver.KindLaunch, driver.KindTerminate} {
+		t.Run("after "+string(kind), func(t *testing.T) {
+			d, f := crashDriver(t)
+			f.setFront(crashApp, 4242, 4)
+			observeCrash(t, d)
+			if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: kind}); err != nil {
+				t.Fatal(err)
+			}
+			f.setFront(crashApp, 5151, 4)
+			if _, crash := observeCrash(t, d); crash != "" {
+				t.Fatalf("new process after %s: crash=%q", kind, crash)
+			}
+			f.setFront(springboard, 77, 1)
+			if _, crash := observeCrash(t, d); !strings.Contains(crash, "process 5151 ended") {
+				t.Fatalf("the new process is watched: crash=%q", crash)
+			}
+		})
+	}
+}

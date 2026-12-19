@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
@@ -60,4 +61,35 @@ func (g *fgGuard) crashed(snap *snapshot.Snapshot) error {
 	}
 	return crashError{errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash+
 		"). Set defaults.foregroundGuardMs: 0 if that is expected")}
+}
+
+// foreign returns the app in front when the guard is on and snap names an app that is neither the app under test
+// nor allowed; "" otherwise (an unknown app id never counts).
+func (g *fgGuard) foreign(snap *snapshot.Snapshot) string {
+	if g == nil || g.grace <= 0 || snap == nil || snap.AppID == "" || g.allowed[snap.AppID] {
+		return ""
+	}
+	return snap.AppID
+}
+
+// notInFront is the error of a check that cannot be judged on another app's screen (an absence check) or of a
+// launch whose app did not come to the front.
+func notInFront(what, other string) error {
+	return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test is not in front (in front: %s); %s. "+
+		"It may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected", other, what))
+}
+
+// absenceWhat ends notInFront's message for an absence check.
+const absenceWhat = "an absence check is only judged on its screen"
+
+// isAbsence reports whether p is satisfied by an empty screen: absent, or count 0. Such a check cannot tell the app's
+// screen from another app's (ASR-02), so the guard judges it before the predicate does.
+func isAbsence(p assertion.Predicate) bool {
+	switch p.Kind {
+	case assertion.KindAbsent:
+		return true
+	case assertion.KindCount:
+		return p.Expected != nil && p.Expected.Int != nil && *p.Expected.Int == 0
+	}
+	return false
 }
