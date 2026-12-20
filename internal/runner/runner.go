@@ -478,15 +478,22 @@ func quoteTags(tags []string) string {
 	return strings.Join(q, ", ")
 }
 
-// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does.
+// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does. A piece that a shell
+// would split or that holds a quote, backslash or control character is quoted, so the hint pastes and stays one line.
 func commaHint(tags []string) string {
 	for _, tag := range tags {
 		if strings.Contains(tag, ",") {
 			var parts []string
 			for _, p := range strings.Split(tag, ",") {
 				if p = strings.TrimSpace(p); p != "" {
+					if q := strconv.Quote(p); q != `"`+p+`"` || strings.ContainsAny(p, " '$`") {
+						p = q
+					}
 					parts = append(parts, "--tag "+p)
 				}
+			}
+			if len(parts) == 0 {
+				return fmt.Sprintf(" (%q is one tag: give one tag per flag)", tag)
 			}
 			return fmt.Sprintf(" (%q is one tag: give one tag per flag, %s)", tag, strings.Join(parts, " "))
 		}

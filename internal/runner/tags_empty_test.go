@@ -53,11 +53,39 @@ func TestTagsSelectingNothingIsInvalidInput(t *testing.T) {
 		`("smoke,login" is one tag: give one tag per flag, --tag smoke --tag login)`) {
 		t.Fatalf("err = %v", err)
 	}
+
+	// Only commas: no flags to suggest, and no dangling ", )".
+	o.Tags = []string{", ,"}
+	_, err = Run(context.Background(), []string{pa, pb}, o)
+	if codeOf(err) != errcode.InvalidInput || !strings.HasSuffix(err.Error(), `(", ," is one tag: give one tag per flag)`) {
+		t.Fatalf("err = %v", err)
+	}
+
+	// A piece with a space or a newline is quoted, so the suggestion pastes into a shell and stays on one line.
+	o.Tags = []string{"my tag,lo\ngin,smoke"}
+	_, err = Run(context.Background(), []string{pa, pb}, o)
+	if codeOf(err) != errcode.InvalidInput || strings.Contains(err.Error(), "\n") ||
+		!strings.Contains(err.Error(), `give one tag per flag, --tag "my tag" --tag "lo\ngin" --tag smoke)`) {
+		t.Fatalf("err = %v", err)
+	}
 }
 
 // The tags the files have are listed up to 20, then counted.
 func TestTagsSelectingNothingCapsTheList(t *testing.T) {
 	dir := t.TempDir()
+	// Exactly 20: all listed, no count.
+	var twenty []string
+	for i := range 20 {
+		twenty = append(twenty, fmt.Sprintf("t%02d", i))
+	}
+	p20 := writeTest(t, dir, "b.fahis.yaml", "tags: ["+strings.Join(twenty, ", ")+"]\n", assertTitle)
+	o20 := testOptions(newOpener(staticScene(titleNode)))
+	o20.Tags = []string{"x"}
+	if _, err := Run(context.Background(), []string{p20}, o20); codeOf(err) != errcode.InvalidInput ||
+		!strings.Contains(err.Error(), "t18, t19)") || strings.Contains(err.Error(), "more") {
+		t.Fatalf("20 tags: err = %v", err)
+	}
+
 	var tags []string
 	for i := range 25 {
 		tags = append(tags, fmt.Sprintf("t%02d", i))
