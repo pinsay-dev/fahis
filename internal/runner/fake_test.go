@@ -49,6 +49,8 @@ type fakeDriver struct {
 	shots           int    // Screenshot calls
 	// appAt, when set, is the AppID of observation n (default testApp).
 	appAt func(n int) string
+	// platform is the observations' platform (default Android).
+	platform driver.Platform
 }
 
 func defaultCaps() driver.Capabilities {
@@ -91,8 +93,12 @@ func (f *fakeDriver) Observe(_ context.Context, opts driver.ObserveOptions) (dri
 	if f.appAt != nil {
 		app = f.appAt(n)
 	}
+	platform := driver.Android
+	if f.platform != "" {
+		platform = f.platform
+	}
 	return driver.RawObservation{
-		Platform: driver.Android, AppID: app, Context: driver.ContextNative, Window: "Main",
+		Platform: platform, AppID: app, Context: driver.ContextNative, Window: "Main",
 		Viewport: driver.Viewport{Width: 1080, Height: 2400, Unit: "px"}, Root: root, CapturedAt: time.Now().UTC(),
 	}, nil
 }

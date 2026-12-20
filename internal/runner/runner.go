@@ -1513,6 +1513,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	} else {
 		res, after, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
+	done := dispatchEnded(res)
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
 	}
@@ -1580,6 +1581,11 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			return sr, false
 		}
 		e.lastSnap = snap
+	}
+	if s.Action.Op == action.OpTap && awaited != nil && awaited.Platform == driver.IOS &&
+		e.tapUnchanged(ctx, awaited, after, done) {
+		// L4: the step passes; the warning says the tap may have gone to a layer Fahis cannot see.
+		sr.Warnings = append(append([]string(nil), sr.Warnings...), tapNoChangeWarning)
 	}
 	sr.Status = StepPassed
 	return sr, false

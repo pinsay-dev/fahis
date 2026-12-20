@@ -639,6 +639,7 @@ All files are parsed and validated before any device is touched. A test runs on 
 
 - A `wait` or `assert` step observes the screen and evaluates the predicate; it never changes the app.
 - A mutating step with a selector first waits until the selector resolves to exactly one element whose bounds are identical in two consecutive observations (bounded by `defaults.actionTimeoutMs`), then dispatches the action exactly once.
+- On iOS, a `tap` on an element after which the app's tree does not change within about 1 second passes with the warning `the screen did not change within about 1 s of the tap`: a touchable layer that is not in the accessibility tree may have taken it ([Accessibility Limits](accessibility-limits.md)).
 - A failed step stops the attempt; the remaining steps are recorded as `not_run`. Cleanup still runs.
 - A step whose capability the target does not support fails the attempt before any step runs, unless it is `optional` and `--allow-optional` is given: then it is skipped.
 
