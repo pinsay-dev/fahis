@@ -70,7 +70,7 @@ func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assert
 // returns that error, no check, and that screen's snapshot. The internal DRIVER_ERROR of a foreign read never
 // escapes: a context that ended right after one gives the context's error.
 func (s *Server) absenceWait(ctx context.Context, e *entry, p assertion.Predicate, wo assertion.WaitOptions) (assertion.Check, *snapshot.Snapshot, error) {
-	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, e.sess.Observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
+	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, e.sess.Observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()}, assertion.SystemClock)
 	var fp foreignPoll
 	var cp crashPoll
 	switch {

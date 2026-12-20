@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html id="page-root" lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>qa: a focusable body</title>
+</head>
+<body id="page-body" tabindex="0">
+<!-- qa fixture (tizen AC 11): <body> is made focusable (tabindex 0) and focused, so it is the focused element. -->
+<h1 id="heading">The body has focus</h1>
+<output id="status"></output>
+<script>
+(function () {
+  'use strict';
+  document.body.focus();
+  document.getElementById('status').textContent = document.activeElement === document.body ? 'body-focused' : 'other';
+})();
+</script>
+</body>
+</html>

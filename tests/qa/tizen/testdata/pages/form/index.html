@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html id="page-root" lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>qa: form events</title>
+</head>
+<body id="page-body">
+<!-- qa fixture (tizen AC 10): counts the input and change events fill and erase_text must fire, and shows the value;
+     #upper rewrites its value so a fill cannot verify. -->
+<label for="field">الاسم</label>
+<input id="field" type="text">
+<textarea id="notes" aria-label="ملاحظات"></textarea>
+<div id="rich" contenteditable="true" aria-label="Rich"></div>
+<input id="secret" type="password" aria-label="PIN">
+<input id="upper" type="text" aria-label="Upper">
+<output id="inputs">0</output>
+<output id="changes">0</output>
+<output id="value"></output>
+<output id="value-len">0</output>
+<script>
+(function () {
+  'use strict';
+  var inputs = 0;
+  var changes = 0;
+  function byId(id) { return document.getElementById(id); }
+  function show(el) {
+    var v = el.isContentEditable ? el.textContent : el.value;
+    byId('value').textContent = v;
+    byId('value-len').textContent = String(v.length);
+  }
+  var watched = ['field', 'notes', 'rich'];
+  for (var i = 0; i < watched.length; i++) {
+    (function (el) {
+      el.addEventListener('input', function () { inputs += 1; byId('inputs').textContent = String(inputs); show(el); });
+      el.addEventListener('change', function () { changes += 1; byId('changes').textContent = String(changes); show(el); });
+    })(byId(watched[i]));
+  }
+  // upper rewrites its value on input, so a fill never reads back as its text (verification "mismatch").
+  byId('upper').addEventListener('input', function (e) { e.target.value = e.target.value.toUpperCase(); });
+  byId('field').focus();
+})();
+</script>
+</body>
+</html>

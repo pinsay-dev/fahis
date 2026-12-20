@@ -55,6 +55,7 @@
   var echoEl = byId('echo');
   var selectedEl = byId('selected');
   var lastKeyEl = byId('last-key');
+  var lastKeyNameEl = byId('last-key-name');
   var backStatusEl = byId('back-status');
 
   function applyLang() {
@@ -132,6 +133,7 @@
   document.addEventListener('keydown', function (e) {
     var code = e.keyCode;
     lastKeyEl.textContent = String(code);
+    lastKeyNameEl.textContent = String(e.key || '');
     var active = document.activeElement;
 
     if (code === KEY_LEFT || code === KEY_UP || code === KEY_RIGHT || code === KEY_DOWN) {

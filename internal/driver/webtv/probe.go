@@ -59,15 +59,14 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 	caps := driver.Capabilities{
 		driver.CapTree: rt(), driver.CapDOM: rt(), driver.CapFocus: rt(),
 		driver.CapLayoutDirection: rt(), driver.CapFill: rt(),
-		driver.CapTap:               driver.Unsupported("touch is unsupported on TV web"),
-		driver.CapLongPress:         driver.Unsupported("touch is unsupported on TV web"),
+		driver.CapTap:               driver.Unsupported("touch is unsupported on TV web; move focus with press_dpad and press SELECT"),
+		driver.CapLongPress:         driver.Unsupported("touch is unsupported on TV web; move focus with press_dpad and press SELECT"),
 		driver.CapPhysicalSwipe:     driver.Unsupported("touch swipe and navigation are unsupported on TV web"),
 		driver.CapLogicalNavigation: driver.Unsupported("touch swipe and navigation are unsupported on TV web"),
 		driver.CapVideo:             driver.Unsupported("not available on TV web"),
 		driver.CapAppInstall:        driver.Unsupported("app lifecycle belongs to the vendor CLI"),
 		driver.CapAppReset:          driver.Unsupported("app lifecycle belongs to the vendor CLI"),
 		driver.CapDeepLink:          driver.Unsupported("not available on TV web"),
-		driver.CapKeyPress:          driver.Unsupported("not available on TV web"),
 		driver.CapMediaPush:         driver.Unsupported("not available on TV web"),
 		driver.CapPermissions:       driver.Unsupported("not available on TV web"),
 	}
@@ -83,6 +82,11 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 		caps[driver.CapDPad] = driver.Limited("BACK key not configured for this vendor")
 	default:
 		caps[driver.CapDPad] = driver.Supported()
+	}
+	if input {
+		caps[driver.CapKeyPress] = driver.Limited("enter, back, backspace and tab only")
+	} else {
+		caps[driver.CapKeyPress] = driver.Unsupported("Input.dispatchKeyEvent unavailable")
 	}
 	if shot {
 		caps[driver.CapScreenshot] = driver.Supported()

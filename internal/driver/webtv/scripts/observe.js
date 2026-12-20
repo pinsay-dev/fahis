@@ -112,7 +112,8 @@
       displayed: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility === 'visible',
       enabled: !el.disabled,
       focusable: focusable,
-      focused: el === document.activeElement,
+      focused: el === document.activeElement && el !== document.documentElement &&
+        !(el === document.body && !el.hasAttribute('tabindex')),
       editable: editable,
       password: type === 'password',
       checkable: checkable,

@@ -28,28 +28,30 @@ func (a *app) newTargetCmd() *cobra.Command {
 
 func (a *app) newTargetAddCmd() *cobra.Command {
 	var (
-		platform, apk, appID, device, avd string
-		force                             bool
+		platform, apk, appID, device, avd, devtools, page string
+		force                                             bool
 	)
 	cmd := &cobra.Command{
 		Use:   "add NAME",
 		Short: "Add the app under test as a target in fahis.config.json",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.runTargetAdd(args[0], platform, apk, appID, device, avd, force)
+			return a.runTargetAdd(args[0], platform, apk, appID, device, avd, devtools, page, force)
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&platform, "platform", "android", "Target platform: android, android-tv, ios or tvos")
+	f.StringVar(&platform, "platform", "android", "Target platform: android, android-tv, ios, tvos or tizen")
 	f.StringVar(&apk, "apk", "", "APK file; its package becomes the app id (android platforms)")
 	f.StringVar(&appID, "app", "", "Application id (instead of --apk)")
 	f.StringVar(&device, "device", "", "Device serial (or simulator name)")
 	f.StringVar(&avd, "avd", "", "AVD name, resolved to the running emulator at session start (android platforms)")
+	f.StringVar(&devtools, "devtools", "", "Browser DevTools endpoint, e.g. http://127.0.0.1:9222 (tizen browser targets)")
+	f.StringVar(&page, "page", "", "Page matcher: a URL path segment or an http(s) URL prefix (tizen)")
 	f.BoolVar(&force, "force", false, "Replace an existing target of this name")
 	return cmd
 }
 
-func (a *app) runTargetAdd(name, platform, apk, appID, device, avd string, force bool) error {
+func (a *app) runTargetAdd(name, platform, apk, appID, device, avd, devtools, page string, force bool) error {
 	if (apk == "") == (appID == "") {
 		return errcode.New(errcode.InvalidInput, "set exactly one of --apk <file> or --app <id>")
 	}
@@ -57,11 +59,26 @@ func (a *app) runTargetAdd(name, platform, apk, appID, device, avd string, force
 	if apk != "" && !isAndroid {
 		return errcode.New(errcode.InvalidInput, "--apk is only for android and android-tv targets; use --app <id>")
 	}
-	if device == "" && avd == "" {
-		return errcode.New(errcode.InvalidInput, "set --device <serial> or --avd <name>")
+	if platform != "tizen" && (devtools != "" || page != "") {
+		return errcode.New(errcode.InvalidInput, "--devtools and --page are only for --platform tizen")
 	}
-	if device != "" && avd != "" {
-		return errcode.New(errcode.InvalidInput, "set --device or --avd, not both")
+	if platform == "tizen" {
+		if avd != "" {
+			return errcode.New(errcode.InvalidInput, "--avd is for android targets")
+		}
+		if device != "" && devtools != "" {
+			return errcode.New(errcode.InvalidInput, "set --device <serial> (a TV through sdb) or --devtools <url> (a browser), not both")
+		}
+		if device == "" && devtools == "" {
+			return errcode.New(errcode.InvalidInput, "set --device <serial> (a TV through sdb) or --devtools <url> (a browser)")
+		}
+	} else {
+		if device == "" && avd == "" {
+			return errcode.New(errcode.InvalidInput, "set --device <serial> or --avd <name>")
+		}
+		if device != "" && avd != "" {
+			return errcode.New(errcode.InvalidInput, "set --device or --avd, not both")
+		}
 	}
 
 	cwd, err := os.Getwd()
@@ -104,10 +121,16 @@ func (a *app) runTargetAdd(name, platform, apk, appID, device, avd string, force
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("target %q exists; use --force to replace it", name))
 	}
 	entry := map[string]any{"platform": platform, "app": appID}
-	if device != "" {
+	switch {
+	case device != "":
 		entry["device"] = device
-	} else {
+	case devtools != "":
+		entry["devtools"] = devtools
+	default:
 		entry["avd"] = avd
+	}
+	if page != "" {
+		entry["page"] = page
 	}
 	targets[name] = entry
 	doc["targets"] = targets

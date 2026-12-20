@@ -104,6 +104,8 @@ type Device struct {
 	Serial string `json:"serial,omitempty"`
 	OS     string `json:"os,omitempty"`
 	Model  string `json:"model,omitempty"`
+	Mode   string `json:"mode,omitempty"`   // tizen: "devtools" (a browser) or "sdb" (a TV); "" elsewhere
+	Engine string `json:"engine,omitempty"` // the web engine driven, e.g. a DevTools Browser string "Chrome/63.0.3239.0"
 
 	Name         string `json:"name,omitempty"`         // cloud catalog name, e.g. "Galaxy S23"
 	Provider     string `json:"provider,omitempty"`     // "testingbot"; "" for local and worker devices

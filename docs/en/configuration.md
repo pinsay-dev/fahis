@@ -88,6 +88,10 @@ Each entry of `targets` names one device and app. `fahis target add` writes it (
 | `targets.NAME.app` | The app ID. It must also be in `allowedApps`. |
 | `targets.NAME.device` | A fixed device serial (or simulator name). |
 | `targets.NAME.avd` | An AVD name (letters, digits, `.`, `_`, `-`) instead of `device`. At the start of each session and run Fahis looks for the running emulator of that AVD and uses its current serial, so the target keeps working when the emulator restarts under a new serial. No running emulator for it: `PREREQUISITE_MISSING`, with the `fahis device start NAME` command to fix it. |
+| `targets.NAME.devtools` | A `tizen` target only: the DevTools endpoint of a Chromium-based browser, `http://127.0.0.1:PORT` (`localhost` and `[::1]` also work). It makes the target a browser target ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)). Not with `device`, and refused with `worker`. A non-loopback endpoint is `POLICY_DENIED`. |
+| `targets.NAME.page` | A `tizen` target only: picks the browser page, as a path segment or an http(s) URL prefix. Without it Fahis matches the path segment from the app id. No match: `PREREQUISITE_MISSING`, naming the open pages; more than one: `AMBIGUOUS_SELECTOR`. |
+
+A `tizen` target sets exactly one of `device` and `devtools`.
 
 Set `device` or `avd`, not both. Point one emulator at one target only: a target with `avd` and another with that emulator's `device` serial are run at the same time and one fails on the lease. The MCP server re-reads `fahis.config.json` at every `start_session`, so a change to a target or to `allowedApps` applies to the next session without restarting the server.
 

@@ -892,6 +892,9 @@ const (
 )
 
 func (d *Driver) execPressKey(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
+	if strings.HasPrefix(a.Key, "MEDIA_") {
+		return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("key %s is not supported on %s", a.Key, d.cfg.Platform))
+	}
 	code, ok := dpadKeyCodes[a.Key]
 	if !ok {
 		return driver.ActionResult{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown key %q", a.Key))

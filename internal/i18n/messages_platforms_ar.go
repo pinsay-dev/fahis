@@ -15,6 +15,7 @@ var arPlatforms = map[string]string{
 	"doctor.tv.status.fail":                "%s: فشل.",
 	"doctor.tv.status.not_applicable":      "%s: غير منطبق.",
 	"doctor.tizen.tools.install":           "ثبّت Tizen Studio مع إضافة التلفاز بنفسك وضع sdb وtizen في PATH؛ فاحِص لا يثبّتهما ولا يضمّنهما أبدًا.",
+	"doctor.tizen.devtools.start":          "شغّل المتصفح مع --remote-debugging-port=<port> (المنفذ المذكور في targets.NAME.devtools) وافتح صفحة التطبيق فيه.",
 	"doctor.tizen.tools.unqualified":       "أتمتة Tizen TV غير مُختبَرة على أجهزة فعلية؛ قد تختلف النتائج على تلفازك.",
 	"doctor.webos.tools.install":           "ثبّت @webos-tools/cli بالإصدار 3.2.6 بنفسك (npm install -g @webos-tools/cli@3.2.6)؛ فاحِص لا يثبّت Node.js ولا حزم npm العامة أبدًا.",
 	"doctor.webos.tools.version":           "ثبّت @webos-tools/cli بالإصدار 3.2.6، وهو الإصدار المُختبَر.",

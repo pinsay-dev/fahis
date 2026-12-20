@@ -122,3 +122,27 @@ func TestParseObservationErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestParseObservationForeignDocument(t *testing.T) {
+	opts := Options{Platform: driver.Tizen, AppID: "demo-web", Page: PageMatcher{Prefix: "http://127.0.0.1:8080/app/"}}
+	child := nodeJSON(map[string]any{"handle": "0", "tag": "button"})
+	in, _, err := parseObservation(payload(t, map[string]any{"url": "http://127.0.0.1:8080/app/index.html"}, child), opts, time.Now())
+	if err != nil || in.AppID != "demo-web" || in.Root.Package != "demo-web" || len(in.Warnings) != 0 {
+		t.Fatalf("%v %+v", err, in)
+	}
+	out, _, err := parseObservation(payload(t, map[string]any{"url": "http://127.0.0.1:8080/other/?q=1#f"}, child), opts, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "web:http://127.0.0.1:8080/other/"
+	if out.AppID != want || out.Root.Package != want || out.Root.Children[0].Package != want {
+		t.Fatalf("%+v", out)
+	}
+	if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "left the target's document") || strings.Contains(out.Warnings[0], "q=1") {
+		t.Fatalf("%v", out.Warnings)
+	}
+	zero, _, err := parseObservation(payload(t, map[string]any{"url": "http://elsewhere/"}, child), testOpts, time.Now())
+	if err != nil || zero.AppID != "demo-web" {
+		t.Fatalf("%v %+v", err, zero)
+	}
+}

@@ -18,15 +18,12 @@ title: توافق التلفاز
 | ما يُختبر | اختبارات بمحاكٍ لأوامر `sdb` و`tizen`، وتحليل ملف `.wgt`، واختبارات الجلسة | اختبارات بمحاكٍ لأوامر الأدوات، وخرج `--help` و`--version` المسجَّل من الإصدار 3.2.6، وجدول `ares-setup-device --list` المسجَّل، ورفض نفق المفتش (`PolicyDenied`)، وتحليل ملف `.ipk` |
 | زر الرجوع (BACK) | `XF86Back` (10009) | `GoBack` (461) |
 | اختبار المتصفح | `demo-web` في Chrome بلا واجهة عبر CDP عند تحديد `FAHIS_CHROME` | `demo-web` في Chrome بلا واجهة عبر CDP عند تحديد `FAHIS_CHROME` |
+| هدف متصفح | `fahis run` وMCP على Chrome 159 بلا واجهة وChromium 63.0.3239.0 (مُختبَر، بلا تلفاز) | غير متاح |
 
 لم يُختبر أي من المسارين على تلفاز أو أداة شركة حقيقية. الاختبارات بمحاكٍ تتحقق من سلوك فاحِص عند تشغيل الأدوات،
 ولا تتحقق من سلوك الأدوات نفسها.
 
-في هذا الإصدار يرفض `fahis run` وجلسات MCP أهداف Tizen (`UNSUPPORTED_CAPABILITY`: `platform tizen is not supported
-yet`)، ويفشل `fahis app install|launch|stop` على هدف Tizen و`fahis device start --platform tizen` بالرمز
-`UNAVAILABLE_FEATURE`، ولا يعرض `fahis devices --platform tizen` أي جهاز بل ملاحظةً بأنه غير متاح في هذا الإصدار. ولا
-يستخدم شيفرة Tizen إلا `fahis doctor --platform tizen`. اختبارات المشغّل والمتصفح أعلاه هي اختبارات Go الخاصة
-بفاحِص، وليست تشغيلاً لـ`fahis run` أو MCP.
+يشغّل `fahis run` وMCP هدف `tizen` الذي يحدد `devtools` (هدف متصفح): راجع [متصفح Tizen، Chrome بلا واجهة](../../qualification/tizen-browser-headless.md) و[متصفح Tizen، Chromium 63](../../qualification/tizen-browser-chromium63.md). ويرفضان هدف `tizen` الذي يحدد `device` (تلفاز عبر `sdb`) بالرمز `UNSUPPORTED_CAPABILITY` ("tizen TV targets (a device through sdb) are not supported yet; …"). ويرفض `fahis app install|launch|stop` هدف المتصفح بالرمز `UNSUPPORTED_CAPABILITY`؛ وعلى هدف `device` يفشل هو و`fahis device start --platform tizen` بالرمز `UNAVAILABLE_FEATURE`، ولا يعرض `fahis devices --platform tizen` أي جهاز. اختبارات المحاكي (fake CLI) والمشغّل أعلاه هي اختبارات Go الخاصة بفاحِص، وليست تشغيلاً على تلفاز.
 
 ## القدرات كما يكتشفها فاحِص
 
@@ -42,11 +39,45 @@ yet`)، ويفشل `fahis app install|launch|stop` على هدف Tizen و`fahis 
 | `fill` | مدعوم | تعديل قيم الحقول عبر DOM |
 | `unicode_input` | محدود | تعديل قيمة DOM فقط، بلا محاكاة كاملة للوحة المفاتيح |
 | `dpad` | مدعوم | يحتاج `Input.dispatchKeyEvent` وزر BACK معرّفاً؛ محدود إذا لم يكن BACK معرّفاً |
+| `key_press` | محدود | الإدخال والرجوع والحذف للخلف وTab فقط؛ يحتاج `Input.dispatchKeyEvent`، وغير مدعوم إن غاب |
 | `screenshot` | مدعوم | يحتاج `Page.captureScreenshot` |
 | `tap` و`long_press` | غير مدعوم | اللمس غير مدعوم على واجهة الويب للتلفاز |
 | `physical_swipe` و`logical_navigation` | غير مدعوم | الإيماءات والتنقل بالسحب غير مدعومين |
 | `video` | غير مدعوم | غير متاح على واجهة الويب للتلفاز |
 | `app_install` و`app_reset` | غير مدعوم | دورة حياة التطبيق تتم بأداة الشركة المصنِّعة |
+
+## أهداف متصفح Tizen: المفاتيح والنص والتركيز
+
+تسري هذه القواعد على هدف `tizen` الذي يحدد `devtools` ([إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)).
+
+يضيف `press_dpad` (في YAML وMCP) مفاتيح الوسائط أدناه، على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`.
+
+| مفتاح `press_dpad` | رمز المفتاح | `key` |
+|---|---|---|
+| `MEDIA_PLAY` | 415 | `MediaPlay` |
+| `MEDIA_PAUSE` | 19 | `MediaPause` |
+| `MEDIA_PLAY_PAUSE` | 10252 | `MediaPlayPause` |
+| `MEDIA_STOP` | 413 | `MediaStop` |
+| `MEDIA_FAST_FORWARD` | 417 | `MediaFastForward` |
+| `MEDIA_REWIND` | 412 | `MediaRewind` |
+| `MEDIA_NEXT` | 10233 | `MediaTrackNext` |
+| `MEDIA_PREVIOUS` | 10232 | `MediaTrackPrevious` |
+
+- يُرفض `HOME` على Tizen.
+- يقبل `press_key` على Tizen `enter` و`back` و`backspace` و`tab` فقط؛ ويُرفض `home` و`search`.
+- يعمل `erase_text` على حقول DOM؛ و`chars: 0` يمسح الحقل.
+- يُرفض `fill` مع `inputMode: ime`.
+- التركيز: لا يُعدّ `<html>` ولا `<body>` بلا `tabindex` مُركَّزاً عليه أبداً.
+- يستخدم `no_overflow` مقاييس DOM للصفحة.
+
+**حدود الهدف المتصفح:**
+
+- تُؤهِّل تشغيلات Chrome بلا واجهة وChromium 63 مسار المتصفح وحده، ولا تُؤهِّل أي تلفاز Samsung أبداً. تبقى التلفازات الفعلية `غير مُختبَر على العتاد الفعلي` حتى تُشغَّل مجموعة اختبارات على أحدها وتوضع أدلتها في `qualification/`.
+- المتصفح ليس تلفازاً: واجهات Samsung البرمجية بلغة JavaScript (`tizen.*` و`webapis.*` وAVPlay و`tvinputdevice`) غير موجودة، فعلى التطبيق الذي يحتاجها أن يحمل بديلاً (stub) خاصاً به لتشغيلات المتصفح؛ ولا يُمثَّل فيديو DRM وAVPlay، ولا حدود الذاكرة، ولا أداء التلفاز.
+- أحداث المفاتيح أحداث DevTools اصطناعية تُرسَل إلى الصفحة؛ ولا تثبت أن التطبيق سجّل المفتاح بـ`tizen.tvinputdevice.registerKey`.
+- يقرّب Chromium 63 على سطح المكتب محرك تلفاز بهذا الإصدار؛ وليس هو بناء متصفح التلفاز.
+- غير مدعوم: تطبيقات Tizen الأصلية، وSmart Hub والنوافذ المتراكبة للنظام، و`HOME`، واللمس والسحب، والتقاط الفيديو، وإعادة ضبط التطبيق (`clear_data`)، وتثبيت `.wgt` وتشغيله على هدف متصفح، و`tizen.bat` على Windows. `unicode_input` محدود: يعدّل فاحِص قيمة DOM، لا لوحة مفاتيح التلفاز على الشاشة.
+- ما زالت صيغتا `sdb shell 0 debug` و`sdb forward` من وثائق Samsung ومن بيانات اختبار مصطنعة.
 
 ## حدود التغطية
 

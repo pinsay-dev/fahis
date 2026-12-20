@@ -159,7 +159,15 @@
                 "RIGHT",
                 "SELECT",
                 "BACK",
-                "HOME"
+                "HOME",
+                "MEDIA_PLAY",
+                "MEDIA_PAUSE",
+                "MEDIA_PLAY_PAUSE",
+                "MEDIA_STOP",
+                "MEDIA_FAST_FORWARD",
+                "MEDIA_REWIND",
+                "MEDIA_NEXT",
+                "MEDIA_PREVIOUS"
               ]
             },
             "op": {

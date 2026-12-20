@@ -48,6 +48,8 @@ type Target struct {
 	Start        bool        `json:"start,omitempty"`
 	Apple        *Apple      `json:"apple,omitempty"`
 	VendorDevice string      `json:"vendorDevice,omitempty"`
+	DevTools     string      `json:"devtools,omitempty"` // tizen: loopback DevTools endpoint, e.g. http://127.0.0.1:9222
+	Page         string      `json:"page,omitempty"`     // tizen: page matcher (path segment or http(s) URL prefix)
 	TestingBot   *TestingBot `json:"testingbot,omitempty"`
 }
 

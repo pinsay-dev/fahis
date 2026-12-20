@@ -84,17 +84,30 @@ func (a *app) newDoctorCmd() *cobra.Command {
 					}
 				}
 			}
+			tizenDevTools := map[string]string{}
+			tizenTV := false
+			for name, t := range a.loaded.Config.Targets {
+				if t.Platform != string(driver.Tizen) {
+					continue
+				}
+				if t.DevTools != "" {
+					tizenDevTools[name] = t.DevTools
+				} else {
+					tizenTV = true
+				}
+			}
 			results := doctor.Run(cmd.Context(), doctor.Env{
-				TestingBot: tbEnv,
-				Lang:       a.lang,
-				Home:       a.loaded.Home,
-				SDKRoot:    sdkRoot,
-				Device:     device,
-				Platforms:  platforms,
-				Lock:       lock,
-				Run:        a.deps.runner,
-				Getenv:     a.deps.getenv,
-				GOOS:       a.deps.goos,
+				TestingBot:    tbEnv,
+				Lang:          a.lang,
+				Home:          a.loaded.Home,
+				SDKRoot:       sdkRoot,
+				Device:        device,
+				Platforms:     platforms,
+				Lock:          lock,
+				Run:           a.deps.runner,
+				Getenv:        a.deps.getenv,
+				GOOS:          a.deps.goos,
+				TizenDevTools: tizenDevTools, TizenTV: tizenTV,
 			})
 
 			var summary doctorSummary

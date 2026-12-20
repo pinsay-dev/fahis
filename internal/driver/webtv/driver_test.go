@@ -77,6 +77,9 @@ func TestProbeFull(t *testing.T) {
 			t.Errorf("%s: %+v", n, caps.Get(n))
 		}
 	}
+	if caps.Get(driver.CapKeyPress).Status != driver.StatusLimited {
+		t.Errorf("key_press: %+v", caps.Get(driver.CapKeyPress))
+	}
 	if caps.Get(driver.CapUnicodeInput).Status != driver.StatusLimited {
 		t.Errorf("unicode: %+v", caps.Get(driver.CapUnicodeInput))
 	}
@@ -92,6 +95,9 @@ func TestInputMissing(t *testing.T) {
 	caps, _ := d.Capabilities(context.Background())
 	if caps.Get(driver.CapDPad).Status != driver.StatusUnsupported {
 		t.Fatalf("dpad %+v", caps.Get(driver.CapDPad))
+	}
+	if caps.Get(driver.CapKeyPress).Status != driver.StatusUnsupported {
+		t.Fatalf("key_press %+v", caps.Get(driver.CapKeyPress))
 	}
 	if err := caps.Validate(); err != nil {
 		t.Fatal(err)
@@ -142,12 +148,30 @@ func TestBackNotConfigured(t *testing.T) {
 
 func TestHomeUnsupported(t *testing.T) {
 	d, f := newTestDriver(t, nil, TizenBack, "")
-	n := len(f.methods())
-	if err := press(d, "HOME", 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+	for _, k := range []string{"HOME", "SEARCH"} {
+		n := len(f.methods())
+		if err := press(d, k, 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+			t.Fatalf("%s: got %v", k, err)
+		}
+		if len(f.methods()) != n {
+			t.Fatalf("%s dispatched events", k)
+		}
+	}
+}
+
+func TestMediaKeysRefusedOnWebOS(t *testing.T) {
+	f := newFakeCDP(t, probeTable(nil, ""))
+	c := dialFake(t, f)
+	d, err := New(context.Background(), c, Options{Platform: driver.WebOS, AppID: "demo-web", Back: WebOSBack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(keyEvents(f))
+	if err := press(d, "MEDIA_PLAY", 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
 		t.Fatalf("got %v", err)
 	}
-	if len(f.methods()) != n {
-		t.Fatal("HOME dispatched events")
+	if len(keyEvents(f)) != n {
+		t.Fatal("MEDIA_PLAY dispatched events")
 	}
 }
 
@@ -181,6 +205,10 @@ func TestKeySequences(t *testing.T) {
 	}{
 		{"UP", "ArrowUp", 38, ""}, {"DOWN", "ArrowDown", 40, ""}, {"LEFT", "ArrowLeft", 37, ""}, {"RIGHT", "ArrowRight", 39, ""},
 		{"SELECT", "Enter", 13, "\r"}, {"BACK", "XF86Back", 10009, ""},
+		{"MEDIA_PLAY", "MediaPlay", 415, ""}, {"MEDIA_PAUSE", "MediaPause", 19, ""}, {"MEDIA_PLAY_PAUSE", "MediaPlayPause", 10252, ""},
+		{"MEDIA_STOP", "MediaStop", 413, ""}, {"MEDIA_FAST_FORWARD", "MediaFastForward", 417, ""}, {"MEDIA_REWIND", "MediaRewind", 412, ""},
+		{"MEDIA_NEXT", "MediaTrackNext", 10233, ""}, {"MEDIA_PREVIOUS", "MediaTrackPrevious", 10232, ""},
+		{"ENTER", "Enter", 13, "\r"}, {"DEL", "Backspace", 8, ""}, {"TAB", "Tab", 9, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.key, func(t *testing.T) {
@@ -257,6 +285,81 @@ func TestFillOutcomes(t *testing.T) {
 	}
 }
 
+func erase(d *Driver, handle string, chars int) (driver.ActionResult, error) {
+	return d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: handle, Chars: chars})
+}
+
+func scriptExpressions(f *fakeCDP) []string {
+	var out []string
+	for _, c := range f.methods() {
+		var in struct{ Expression string }
+		if c.Method == "Runtime.evaluate" && json.Unmarshal(c.Params, &in) == nil && in.Expression != "1+1" {
+			out = append(out, in.Expression)
+		}
+	}
+	return out
+}
+
+func TestEraseText(t *testing.T) {
+	cases := []struct {
+		chars int
+		want  string
+	}{{2, `"chars":2`}, {0, `"chars":0`}}
+	for _, c := range cases {
+		t.Run(c.want, func(t *testing.T) {
+			d, f := newTestDriver(t, nil, TizenBack, `{"found":true,"editable":true,"match":true}`)
+			res, err := erase(d, "1/0", c.chars)
+			if err != nil || res.Outcome != driver.OutcomeConfirmed || res.Verification != driver.VerificationVerified {
+				t.Fatalf("%v %+v", err, res)
+			}
+			expr := scriptExpressions(f)
+			if len(expr) != 1 {
+				t.Fatalf("script calls %d", len(expr))
+			}
+			if !strings.Contains(expr[0], c.want) || !strings.Contains(expr[0], `"handle":"1/0"`) {
+				t.Fatalf("expression lacks %s and the handle: %s", c.want, expr[0])
+			}
+		})
+	}
+}
+
+func TestEraseTextOutcomes(t *testing.T) {
+	cases := []struct {
+		name, result string
+		code         errcode.Code
+		ver          string
+	}{
+		{"not found", `{"found":false}`, errcode.StaleReference, ""},
+		{"not editable", `{"found":true,"editable":false}`, errcode.PreconditionFailed, ""},
+		{"mismatch", `{"found":true,"editable":true,"match":false}`, "", driver.VerificationMismatch},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d, _ := newTestDriver(t, nil, TizenBack, c.result)
+			res, err := erase(d, "1", 1)
+			if c.code != "" {
+				if errcode.CodeOf(err) != c.code {
+					t.Fatalf("got %v", err)
+				}
+				return
+			}
+			if err != nil || res.Verification != c.ver {
+				t.Fatalf("%v %+v", err, res)
+			}
+		})
+	}
+	d, f := newTestDriver(t, nil, TizenBack, `{"found":true,"editable":true,"match":true}`)
+	if _, err := erase(d, "", 1); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("empty handle: %v", err)
+	}
+	if expr := scriptExpressions(f); len(expr) != 0 {
+		t.Fatalf("empty handle evaluated %d scripts", len(expr))
+	}
+	if _, err := erase(d, "1", -1); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("negative chars: %v", err)
+	}
+}
+
 func TestFillScriptNeverReceivesValueInErrors(t *testing.T) {
 	d, _ := newTestDriver(t, nil, TizenBack, `{"found":false}`)
 	_, err := fill(d, "set_text", "1")
@@ -303,6 +406,16 @@ func TestExceptionDetailObserveOnly(t *testing.T) {
 	}
 }
 
+func TestTouchRefusalNamesDPad(t *testing.T) {
+	d, _ := newTestDriver(t, nil, TizenBack, "")
+	caps, _ := d.Capabilities(context.Background())
+	for _, n := range []driver.CapabilityName{driver.CapTap, driver.CapLongPress} {
+		if !strings.Contains(caps.Get(n).Reason, "press_dpad") {
+			t.Errorf("%s reason does not name press_dpad: %q", n, caps.Get(n).Reason)
+		}
+	}
+}
+
 func TestUnsupportedKinds(t *testing.T) {
 	d, _ := newTestDriver(t, nil, TizenBack, "")
 	for _, k := range []driver.ActionKind{driver.KindTap, driver.KindLongPress, driver.KindSwipe, driver.KindLaunch, driver.KindTerminate} {
@@ -332,6 +445,14 @@ func TestScriptsVersionHeader(t *testing.T) {
 	for name, s := range map[string]string{"observe": observeScript, "fill": fillScript} {
 		if !strings.HasPrefix(s, "// fahis-dom-script v1\n") {
 			t.Errorf("%s header", name)
+		}
+	}
+}
+
+func TestObserveFocusRule(t *testing.T) {
+	for _, want := range []string{"el !== document.documentElement", "!(el === document.body && !el.hasAttribute('tabindex'))"} {
+		if !strings.Contains(observeScript, want) {
+			t.Errorf("observe script lacks %s", want)
 		}
 	}
 }

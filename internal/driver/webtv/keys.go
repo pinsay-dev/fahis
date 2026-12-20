@@ -25,7 +25,22 @@ type keySpec struct {
 	text string
 }
 
-func mapKey(name string, back BackKey) (keySpec, error) {
+// tizenMediaKeys are the Samsung Tizen TV media keys (SPEC §5): standard key names, Tizen key codes.
+var tizenMediaKeys = map[string]keySpec{
+	"MEDIA_PLAY":         {"MediaPlay", 415, ""},
+	"MEDIA_PAUSE":        {"MediaPause", 19, ""},
+	"MEDIA_PLAY_PAUSE":   {"MediaPlayPause", 10252, ""},
+	"MEDIA_STOP":         {"MediaStop", 413, ""},
+	"MEDIA_FAST_FORWARD": {"MediaFastForward", 417, ""},
+	"MEDIA_REWIND":       {"MediaRewind", 412, ""},
+	"MEDIA_NEXT":         {"MediaTrackNext", 10233, ""},
+	"MEDIA_PREVIOUS":     {"MediaTrackPrevious", 10232, ""},
+}
+
+// keyboardKey reports whether name is a press_key key (ENTER, DEL, TAB) rather than a remote key.
+func keyboardKey(name string) bool { return name == "ENTER" || name == "DEL" || name == "TAB" }
+
+func mapKey(name string, platform driver.Platform, back BackKey) (keySpec, error) {
 	switch name {
 	case "UP":
 		return keySpec{"ArrowUp", 38, ""}, nil
@@ -35,19 +50,29 @@ func mapKey(name string, back BackKey) (keySpec, error) {
 		return keySpec{"ArrowLeft", 37, ""}, nil
 	case "RIGHT":
 		return keySpec{"ArrowRight", 39, ""}, nil
-	case "SELECT":
+	case "SELECT", "ENTER":
 		return keySpec{"Enter", 13, "\r"}, nil
+	case "DEL":
+		return keySpec{"Backspace", 8, ""}, nil
+	case "TAB":
+		return keySpec{"Tab", 9, ""}, nil
 	case "BACK":
 		if back.Code == 0 {
 			return keySpec{}, errcode.New(errcode.UnsupportedCapability, "BACK key not configured for this vendor")
 		}
 		return keySpec{back.Key, back.Code, ""}, nil
 	}
-	return keySpec{}, errcode.New(errcode.UnsupportedCapability, "HOME and system keys are unsupported on TV web")
+	if ks, ok := tizenMediaKeys[name]; ok {
+		if platform == driver.Tizen {
+			return ks, nil
+		}
+		return keySpec{}, errcode.New(errcode.UnsupportedCapability, "key "+name+" is not supported on "+string(platform))
+	}
+	return keySpec{}, errcode.New(errcode.UnsupportedCapability, "HOME, SEARCH and system keys are unsupported on TV web")
 }
 
 func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
-	ks, err := mapKey(a.Key, d.opts.Back)
+	ks, err := mapKey(a.Key, d.opts.Platform, d.opts.Back)
 	if err != nil {
 		return err
 	}

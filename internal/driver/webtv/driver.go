@@ -20,6 +20,7 @@ type Options struct {
 	Platform driver.Platform // driver.Tizen or driver.WebOS
 	AppID    string
 	Back     BackKey
+	Page     PageMatcher      // the document of the app; zero = every document is the app (webOS)
 	Now      func() time.Time // nil = time.Now
 }
 
@@ -93,12 +94,24 @@ func (d *Driver) Overflow(handle string) (Overflow, bool) {
 	return o, ok
 }
 
-// Execute performs press_key and fill; every other kind is unsupported.
+// LastOverflow returns the DOM metrics of the last Observe, by element handle. The map is never changed after
+// Observe stored it (each Observe stores a new map), so callers may keep it.
+func (d *Driver) LastOverflow() map[string]Overflow {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.last
+}
+
+// Execute performs press_key, fill and erase_text; every other kind is unsupported.
 func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
 	start := d.opts.Now()
 	switch a.Kind {
 	case driver.KindPressKey:
-		if err := d.need(driver.CapDPad, true); err != nil {
+		capName := driver.CapDPad
+		if keyboardKey(a.Key) {
+			capName = driver.CapKeyPress
+		}
+		if err := d.need(capName, true); err != nil {
 			return driver.ActionResult{}, err
 		}
 		if err := d.pressKey(ctx, a); err != nil {
@@ -137,6 +150,36 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 			ver = driver.VerificationVerified
 		}
 		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, Verification: ver, InputMode: "set_text",
+			DispatchedAt: start, Duration: d.opts.Now().Sub(start)}, nil
+	case driver.KindEraseText:
+		if err := d.need(driver.CapFill, false); err != nil {
+			return driver.ActionResult{}, err
+		}
+		if a.Handle == "" {
+			return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "erase_text needs an element handle")
+		}
+		if a.Chars < 0 {
+			return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "erase_text chars must be 0 or more")
+		}
+		s, out, err := evalScript(ctx, d.client, eraseScript, map[string]any{"handle": a.Handle, "chars": a.Chars}, false)
+		if err != nil {
+			return driver.ActionResult{}, mutationErr(out, false, err, "erase_text")
+		}
+		r, err := decodeFillResult(s)
+		if err != nil {
+			return driver.ActionResult{}, err
+		}
+		if !r.found {
+			return driver.ActionResult{}, errcode.New(errcode.StaleReference, "element handle no longer resolves")
+		}
+		if !r.editable {
+			return driver.ActionResult{}, errcode.New(errcode.PreconditionFailed, "element is not editable")
+		}
+		ver := driver.VerificationMismatch
+		if r.match {
+			ver = driver.VerificationVerified
+		}
+		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, Verification: ver,
 			DispatchedAt: start, Duration: d.opts.Now().Sub(start)}, nil
 	}
 	return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability, "action "+string(a.Kind)+" is unsupported on TV web")

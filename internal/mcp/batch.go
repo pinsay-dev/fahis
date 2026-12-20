@@ -141,7 +141,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 			if err := s.absenceFront(e, p, snap); err != nil {
 				return batchFail(err, snap.SnapshotID, i, 0, false)
 			}
-			check, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+			check, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
 			if err != nil {
 				return batchFail(err, snap.SnapshotID, i, 0, false)
 			}
@@ -235,7 +235,7 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 	var check assertion.Check
 	err = s.absenceFront(e, *a.Predicate, snap)
 	if err == nil {
-		check, err = assertion.Evaluate(*a.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+		check, err = assertion.Evaluate(*a.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
 	}
 	s.journalCheck(e, compiler.KindAssert, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {

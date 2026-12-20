@@ -221,6 +221,39 @@ func TestAppInstallMismatchedPackageExits5(t *testing.T) {
 	}
 }
 
+func TestAppRefusesTizenBrowserTarget(t *testing.T) {
+	isolateEnv(t)
+
+	cfgPath := writeConfig(t, `{
+  "schemaVersion": 1,
+  "allowedApps": ["FahisDemo0.demoweb"],
+  "targets": {
+    "tv": {"platform": "tizen", "app": "FahisDemo0.demoweb", "devtools": "http://127.0.0.1:9222"}
+  }
+}`)
+	wgt := filepath.Join(t.TempDir(), "x.wgt")
+	if err := os.WriteFile(wgt, nil, 0o600); err != nil {
+		t.Fatalf("write x.wgt: %v", err)
+	}
+
+	for _, args := range [][]string{
+		{"app", "launch", "FahisDemo0.demoweb", "--target", "tv"},
+		{"app", "stop", "FahisDemo0.demoweb", "--target", "tv"},
+		{"app", "install", wgt, "--target", "tv"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := Execute(context.Background(), append(args, "--config", cfgPath, "--lang", "en", "--json"), &stdout, &stderr)
+		if code != errcode.ExitCode(errcode.UnsupportedCapability) {
+			t.Fatalf("%v: exit %d, want %d; stdout=%s stderr=%s", args, code, errcode.ExitCode(errcode.UnsupportedCapability), stdout.String(), stderr.String())
+		}
+		for _, want := range []string{string(errcode.UnsupportedCapability), "is a browser DevTools target"} {
+			if !strings.Contains(stdout.String()+stderr.String(), want) {
+				t.Fatalf("%v: output does not contain %q: stdout=%s stderr=%s", args, want, stdout.String(), stderr.String())
+			}
+		}
+	}
+}
+
 func TestTargetAmbiguityAndMissingExit2(t *testing.T) {
 	isolateEnv(t)
 

@@ -4,8 +4,12 @@
 
 ## غير مُصدَر بعد
 
+### أُضيف
+- تطبيقات ويب Samsung Tizen في متصفح: يعمل الهدف `tizen` الذي يحدد `devtools` (منفذ DevTools محلي لمتصفح مبني على Chromium) عبر `fahis run` وMCP، مع اختيار الصفحة (`page`)، ومفاتيح الوسائط في `press_dpad` (`MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS`)، و`erase_text` على حقول DOM، و`no_overflow`. يكتب `fahis target add --platform tizen --devtools URL [--page MATCH]` هدفاً كهذا، ويفحص `fahis doctor --platform tizen` نقطة نهايته، وتسمّي تقارير JSON محرك المتصفح. مُختبَر في Chrome بلا واجهة وعلى Chromium 63.0.3239.0 داخل حاوية؛ ولم يُشغَّل أي تلفاز، ولا يزال التلفاز عبر `sdb` مرفوضاً ([إعداد التلفاز](docs/ar/tv-setup.md#samsung-tizen-في-متصفح)).
+
 ### أُصلح
-- التوثيق: لم تعد مصفوفة الدعم وصفحة توافق التلفاز وصفحة المقارنة توحي بأن اختبارات Samsung Tizen تعمل عبر `fahis run` أو MCP. كلاهما يرفض أهداف `tizen` في هذا الإصدار (`platform tizen is not supported yet`)، وأدلة Chrome بلا واجهة تخص اختبارات مشغّل الويب نفسه فقط ([مصفوفة الدعم](docs/ar/support-matrix.md)). ويفشل الآن اختبار للتوثيق إذا لم يذكر صفٌّ مُختبَر ذلك لمنصةٍ يرفض `fahis run` وMCP أهدافها.
+- لم يعد `no_overflow` في `fahis run` وMCP يرفض كل عنصر بالرسالة "DOM metrics unavailable for this element" على هدف ويب للتلفاز: صار يقرأ مقاييس DOM للصفحة.
+- التوثيق: تقول مصفوفة الدعم وصفحة المقارنة بدقة ما يغطيه كل صف من صفوف Samsung Tizen، ويفشل اختبار توثيق إذا لم يذكر صفٌّ مُختبَر لمنصة يرفضها `fahis run` وMCP ذلك.
 - لم تعد فحوص الغياب الباقية تنجح على شاشة تطبيق آخر (ليس في `allowedApps`)، كما توقّف `assert` و`wait` عن ذلك في 0.1.12. مع حارس الواجهة الأمامية مفعّلاً (الافتراضي) صار شرط `when: {absent: …}` في `run_flow`، وشرط `while` في `repeat` إذا كان فحص غياب (`absent`، أو `count` مع `expected: 0`)، يُفشلان الكتلة بالرمز `PRECONDITION_FAILED` حين يكون تطبيق آخر في الواجهة، وصارت خطوة `skipIfAbsent` التي تنتهي مهلتها وتطبيق آخر في الواجهة تفشل بالرمز `PRECONDITION_FAILED` بدل أن تُتخطّى (أما `wait` الذي تنتهي مهلته لسبب آخر، كنص لا يطابق، فيبقى فشله `WAIT_TIMEOUT`). من قبل، بعد انهيار التطبيق، كان التدفق يعمل أو تستمر الحلقة أو تُتخطّى الخطوة على الشاشة الرئيسية، فينجح الاختبار. وفي MCP تتبع `assert_state` و`wait_for` و`assert` و`wait` و`preconditions` في `execute_batch` القاعدة نفسها لتطبيق الجلسة: يفشل التحقق فوراً، ويستطلع الانتظار حتى مهلته ما دام تطبيق آخر في الواجهة، ويفشل فوراً إذا انهار التطبيق ([الاختبارات السلبية](docs/ar/negative-tests.md#حارس-الواجهة-الأمامية)).
 
 ## 0.1.12 (2026-12-20)

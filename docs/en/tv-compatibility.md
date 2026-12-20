@@ -18,15 +18,12 @@ and for the meaning of each status see [Release Policy](release-policy.md).
 | What is tested | Fake-CLI tests for `sdb` and `tizen` commands, `.wgt` parsing, and session tests | Fake-CLI tests for tool commands, recorded `--help` and `--version` output from 3.2.6, recorded `ares-setup-device --list` table, refusal of the inspector tunnel (`PolicyDenied`), and `.ipk` parsing |
 | BACK key | `XF86Back` (10009) | `GoBack` (461) |
 | Browser test | `demo-web` in headless Chrome over CDP when `FAHIS_CHROME` is set | `demo-web` in headless Chrome over CDP when `FAHIS_CHROME` is set |
+| Browser target | `fahis run` and MCP on headless Chrome 159 and Chromium 63.0.3239.0 (qualified, no TV) | Not available |
 
 Neither path has been run on a real TV or vendor tool. The fake-CLI tests check how Fahis behaves when the tools run;
 they do not check how the tools themselves behave.
 
-In this version `fahis run` and MCP sessions refuse Tizen targets (`UNSUPPORTED_CAPABILITY`: `platform tizen is not
-supported yet`); `fahis app install|launch|stop` on a Tizen target and `fahis device start --platform tizen` fail with
-`UNAVAILABLE_FEATURE`, and `fahis devices --platform tizen` lists no devices, with a note that it is not available in
-this version. Only `fahis doctor --platform tizen` uses the Tizen code. The driver and browser tests above are Fahis's
-own Go tests, not runs of `fahis run` or MCP.
+`fahis run` and MCP drive a `tizen` target with `devtools` (a browser target): see [Tizen browser, headless Chrome](../../qualification/tizen-browser-headless.md) and [Tizen browser, Chromium 63](../../qualification/tizen-browser-chromium63.md). They refuse a `tizen` target with `device` (a TV through `sdb`) with `UNSUPPORTED_CAPABILITY` ("tizen TV targets (a device through sdb) are not supported yet; …"). `fahis app install|launch|stop` refuse a browser target with `UNSUPPORTED_CAPABILITY`; on a `device` target they and `fahis device start --platform tizen` fail with `UNAVAILABLE_FEATURE`, and `fahis devices --platform tizen` lists no devices. The fake-CLI and driver tests above are Fahis's own Go tests, not runs on a TV.
 
 ## Capabilities as Fahis detects them
 
@@ -42,11 +39,45 @@ describes the result the probe returns in the code. It is shared by both vendors
 | `fill` | Supported | Editing field values through the DOM |
 | `unicode_input` | Limited | DOM value editing only; no full keyboard simulation |
 | `dpad` | Supported | Needs `Input.dispatchKeyEvent` and a configured BACK key; limited when BACK is not configured |
+| `key_press` | Limited | Enter, back, backspace and tab only; needs `Input.dispatchKeyEvent`, unsupported when it is missing |
 | `screenshot` | Supported | Needs `Page.captureScreenshot` |
 | `tap` and `long_press` | Unsupported | Touch is not supported on TV web |
 | `physical_swipe` and `logical_navigation` | Unsupported | Swipes and navigation by swiping are not supported |
 | `video` | Unsupported | Not available on TV web |
 | `app_install` and `app_reset` | Unsupported | App lifecycle is handled by the vendor tool |
+
+## Tizen browser targets: keys, text and focus
+
+These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)).
+
+`press_dpad` (YAML and MCP) adds the media keys below, for Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`.
+
+| `press_dpad` key | Key code | `key` |
+|---|---|---|
+| `MEDIA_PLAY` | 415 | `MediaPlay` |
+| `MEDIA_PAUSE` | 19 | `MediaPause` |
+| `MEDIA_PLAY_PAUSE` | 10252 | `MediaPlayPause` |
+| `MEDIA_STOP` | 413 | `MediaStop` |
+| `MEDIA_FAST_FORWARD` | 417 | `MediaFastForward` |
+| `MEDIA_REWIND` | 412 | `MediaRewind` |
+| `MEDIA_NEXT` | 10233 | `MediaTrackNext` |
+| `MEDIA_PREVIOUS` | 10232 | `MediaTrackPrevious` |
+
+- `HOME` is refused on Tizen.
+- `press_key` on Tizen accepts only `enter`, `back`, `backspace` and `tab`; `home` and `search` are refused.
+- `erase_text` works on DOM fields; `chars: 0` clears the field.
+- `fill` with `inputMode: ime` is refused.
+- Focus: `<html>` and a `<body>` without `tabindex` never count as focused.
+- `no_overflow` uses the page's DOM metrics.
+
+**Limits of a browser target:**
+
+- Headless Chrome and Chromium 63 runs qualify the browser path only, never a Samsung TV. Physical TVs stay `unqualified on hardware` until a suite runs on one and its evidence is in `qualification/`.
+- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them must ship its own stub for browser runs; DRM and AVPlay video, memory limits and TV performance are not represented.
+- Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
+- Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
+- Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
+- The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
 
 ## Coverage limits
 

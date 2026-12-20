@@ -29,7 +29,7 @@ title: مرجع سطر الأوامر CLI
 |---|---|---|
 | `fahis init [DIR]` | متاح؛ يكتب التكوين وتعليمات الوكيل والمهارات وإدخال MCP ([خادم MCP](mcp.md)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | متاح؛ يطبع التوثيق ومهارات الوكيل (أدناه) | `--lang` (عام) |
-| `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--platform`, `--force` |
+| `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--platform`, `--force` |
 | `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
 | `fahis doctor --testingbot` | متاح؛ يفحص أيضاً بيانات اعتماد TestingBot ودقائق الحساب ومطابقة كل هدف TestingBot لجهاز في الكتالوج؛ للقراءة فقط ودون جلسة ([أجهزة TestingBot الحقيقية](testingbot.md#3-البدء-السريع)) | `--testingbot` (ويعمل أيضاً إذا كان في التكوين هدف TestingBot) |
 | `fahis devices` | متاح | `--platform`, `--all`، و`--worker NAME` ([العمّال عن بُعد](workers.md)) |
@@ -68,6 +68,7 @@ title: مرجع سطر الأوامر CLI
 ```sh
 fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
 fahis target add android-dev --app com.example.shop --device emulator-5554 --force
+fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://127.0.0.1:9222 --page demo-web
 ```
 
 | الخيار | المعنى |
@@ -76,10 +77,12 @@ fahis target add android-dev --app com.example.shop --device emulator-5554 --for
 | `--app ID` | معرّف التطبيق بدل `--apk`. |
 | `--avd NAME` | اسم جهاز AVD. يجد فاحِص المحاكي العامل لهذا الجهاز عند بدء كل جلسة، فيبقى الهدف صالحاً إذا أُعيد تشغيل المحاكي برقم تسلسلي جديد (`emulator-5556`). وإن لم يكن المحاكي يعمل: `PREREQUISITE_MISSING` مع «start it with `fahis device start NAME`». لمنصات Android فقط. |
 | `--device SERIAL` | رقم تسلسلي ثابت للجهاز (أو اسم المحاكي) بدل `--avd`. |
-| `--platform` | `android` (الافتراضي) أو `android-tv` أو `ios` أو `tvos`. |
+| `--devtools URL` | مع `--platform tizen`: نقطة نهاية DevTools على الحلقة المحلية لمتصفح (`http://127.0.0.1:PORT`). تجعل الهدف هدف متصفح، بدل `--device`. |
+| `--page MATCH` | مع `--platform tizen`: يختار صفحة المتصفح، جزء مسار أو بادئة عنوان http(s). |
+| `--platform` | `android` (الافتراضي) أو `android-tv` أو `ios` أو `tvos` أو `tizen` (ومع `--devtools`: هدف متصفح، راجع [إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)). |
 | `--force` | استبدال هدف موجود بالاسم نفسه. |
 
-حدّد `--device` أو `--avd`، لا الاثنين معاً ولا لا شيء (`INVALID_INPUT`). وعند النجاح يطبع `added target NAME (platform app)` والأمر التالي `fahis app install NAME`.
+حدّد `--device` أو `--avd`، لا الاثنين معاً ولا لا شيء (`INVALID_INPUT`)؛ ويحدد الهدف `tizen` الخيار `--devtools` بدلاً منهما. ويرفض `fahis app install|launch|stop` هدف المتصفح (`UNSUPPORTED_CAPABILITY`). وعند النجاح يطبع `added target NAME (platform app)` والأمر التالي `fahis app install NAME` (ولا أمر تاليًا لهدف المتصفح).
 
 ### `fahis validate --promote`
 
