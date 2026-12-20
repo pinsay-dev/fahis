@@ -249,16 +249,23 @@ func TestQACoverageUnknowns(t *testing.T) {
 						continue
 					}
 				}
-				// fahis.smart_tv and fahis.web may change their wording only (value, level, source and matrix rows
-				// unchanged) to say that Samsung Tizen is at driver level only: fahis run and MCP refuse tizen targets
-				// (docs/en/support-matrix.md, tests/docs/wiring_test.go).
-				if k == "fahis.smart_tv" || k == "fahis.web" {
+				// fahis.smart_tv and fahis.web may change their wording only (value, value_ar, level, source and matrix rows
+				// unchanged), to exactly these texts, which say that Samsung Tizen is at driver level only: fahis run and
+				// MCP refuse tizen targets (docs/en/support-matrix.md, tests/docs/wiring_test.go).
+				tizenWording := map[string][2]string{
+					"fahis.smart_tv": {"Android TV emulator; tvOS driver level only; Tizen driver level only; LG webOS unsupported",
+						"محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ Tizen على مستوى المشغّل فقط؛ LG webOS غير مدعوم"},
+					"fahis.web": {"WebView in apps; TV web apps at driver level only; not a browser test tool",
+						"WebView في التطبيقات؛ تطبيقات ويب التلفاز على مستوى المشغّل فقط؛ ليس أداة اختبار متصفحات"},
+				}
+				if w, ok := tizenWording[k]; ok {
 					c := decodeCell(t, raw)
-					same := c.Value == old.Value && c.Level == old.Level && c.Source == old.Source && len(c.Matrix) == len(old.Matrix)
+					same := c.Value == old.Value && c.ValueAR == old.ValueAR && c.Level == old.Level && c.Source == old.Source &&
+						len(c.Matrix) == len(old.Matrix)
 					for i := 0; same && i < len(c.Matrix); i++ {
 						same = strings.Join(c.Matrix[i], "\x00") == strings.Join(old.Matrix[i], "\x00")
 					}
-					if same && strings.Contains(c.TextEN, "driver level only") && strings.Contains(c.TextAR, "على مستوى المشغّل فقط") {
+					if same && c.TextEN == w[0] && c.TextAR == w[1] {
 						continue
 					}
 				}
