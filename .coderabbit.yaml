@@ -54,6 +54,12 @@ reviews:
     - "!**/*.ttf"
     - "!dist/**"
     - "!go.sum"
+    # Generated from SPEC.md by internal/mcp/schema (schemagen, tsgen); TestCommittedSchemasUpToDate,
+    # TestSpecCopiesMatchSPEC and TestGeneratedTypeScriptUpToDate keep them equal to their source, which is reviewed.
+    - "!schemas/mcp/**"
+    - "!schemas/snapshot.v1.schema.json"
+    - "!sdk/typescript/src/generated.ts"
+    - "!internal/mcp/schema/spec/*.json"
   path_instructions:
     - path: "**"
       instructions: |
