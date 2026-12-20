@@ -99,8 +99,8 @@
         },
         "smart_tv": {
           "value": "partial",
-          "text_en": "Android TV emulator; tvOS driver level only; Tizen web driver; LG webOS unsupported",
-          "text_ar": "محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ مشغّل ويب Tizen؛ LG webOS غير مدعوم",
+          "text_en": "Android TV emulator; tvOS driver level only; Tizen driver level only; LG webOS unsupported",
+          "text_ar": "محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ Tizen على مستوى المشغّل فقط؛ LG webOS غير مدعوم",
           "source": "",
           "matrix": [
             [
@@ -124,8 +124,8 @@
         },
         "web": {
           "value": "partial",
-          "text_en": "WebView in apps and TV web apps; not a browser test tool",
-          "text_ar": "WebView في التطبيقات وتطبيقات ويب التلفاز؛ ليس أداة اختبار متصفحات",
+          "text_en": "WebView in apps; TV web apps at driver level only; not a browser test tool",
+          "text_ar": "WebView في التطبيقات؛ تطبيقات ويب التلفاز على مستوى المشغّل فقط؛ ليس أداة اختبار متصفحات",
           "source": "",
           "matrix": [
             [

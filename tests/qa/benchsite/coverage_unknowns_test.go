@@ -249,6 +249,19 @@ func TestQACoverageUnknowns(t *testing.T) {
 						continue
 					}
 				}
+				// fahis.smart_tv and fahis.web may change their wording only (value, level, source and matrix rows
+				// unchanged) to say that Samsung Tizen is at driver level only: fahis run and MCP refuse tizen targets
+				// (docs/en/support-matrix.md, tests/docs/wiring_test.go).
+				if k == "fahis.smart_tv" || k == "fahis.web" {
+					c := decodeCell(t, raw)
+					same := c.Value == old.Value && c.Level == old.Level && c.Source == old.Source && len(c.Matrix) == len(old.Matrix)
+					for i := 0; same && i < len(c.Matrix); i++ {
+						same = strings.Join(c.Matrix[i], "\x00") == strings.Join(old.Matrix[i], "\x00")
+					}
+					if same && strings.Contains(c.TextEN, "driver level only") && strings.Contains(c.TextAR, "على مستوى المشغّل فقط") {
+						continue
+					}
+				}
 				if compactJSON(raw) != compactJSON(was[k]) {
 					t.Errorf("%s was %q with a source; it changed (no upgrade or downgrade without a new source):\n now    %s\n before %s",
 						k, old.Value, compactJSON(raw), compactJSON(was[k]))

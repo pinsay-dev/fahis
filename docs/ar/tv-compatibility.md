@@ -22,6 +22,11 @@ title: توافق التلفاز
 لم يُختبر أي من المسارين على تلفاز أو أداة شركة حقيقية. الاختبارات بمحاكٍ تتحقق من سلوك فاحِص عند تشغيل الأدوات،
 ولا تتحقق من سلوك الأدوات نفسها.
 
+في هذا الإصدار يرفض `fahis run` وجلسات MCP و`fahis app install|launch|stop` و`fahis devices --platform tizen`
+و`fahis device start --platform tizen` أهداف Tizen (`UNSUPPORTED_CAPABILITY`: `platform tizen is not supported
+yet`)، ولا يستخدم شيفرة Tizen إلا `fahis doctor --platform tizen`. اختبارات المشغّل والمتصفح أعلاه هي اختبارات Go
+الخاصة بفاحِص، وليست تشغيلاً لـ`fahis run` أو MCP.
+
 ## القدرات كما يكتشفها فاحِص
 
 يشغّل فاحِص اختبارات فعلية على تطبيق الويب (SPEC §5.6) ولا يكتفي بإصدار النظام. الجدول التالي يصف النتيجة التي يعيدها

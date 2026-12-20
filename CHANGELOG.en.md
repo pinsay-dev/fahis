@@ -5,6 +5,7 @@
 ## Unreleased
 
 ### Fixed
+- Docs: the support matrix, TV Compatibility and the comparison page no longer suggest that Samsung Tizen tests run through `fahis run` or MCP. Both refuse `tizen` targets in this version (`platform tizen is not supported yet`); the headless Chrome evidence covers the web driver's own tests only ([Support Matrix](docs/en/support-matrix.md)). A docs test now fails when a qualified row of a platform that `fahis run` and MCP refuse does not say so.
 - The remaining absence checks no longer pass on another app's screen (one not in `allowedApps`), as `assert` and `wait` stopped doing in 0.1.12. With the foreground guard on (the default), a `when: {absent: …}` of a `run_flow` and a `repeat` `while` that is an absence check (`absent`, or `count` with `expected: 0`) now fail the block with `PRECONDITION_FAILED` when another app is in front, and a `skipIfAbsent` step whose window ends with another app in front fails with `PRECONDITION_FAILED` instead of being skipped (a `wait` that times out for another reason, such as a text mismatch, keeps its `WAIT_TIMEOUT`). Before, after a crash the flow ran, the loop went on or the step was skipped on the home screen, and the test passed. In MCP, `assert_state`, `wait_for` and the `assert`, `wait` and `preconditions` of `execute_batch` follow the same rule for the session's app: an assert fails at once, a wait polls until its own timeout while another app is in front, and a crash fails it at once ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)).
 
 ## 0.1.12 (2026-12-20)
