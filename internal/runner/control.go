@@ -10,6 +10,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
@@ -262,7 +263,7 @@ func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (asserti
 	if other := e.guard.foreign(snap); other != "" && isAbsence(p) {
 		return assertion.Check{}, notInFront(conditionWhat, other)
 	}
-	return assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
+	return assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)})
 }
 
 // blockFailure marks the block failed because of its child's failure f.

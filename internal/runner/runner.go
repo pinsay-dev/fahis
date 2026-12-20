@@ -1342,13 +1342,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			if gerr != nil {
 				// A satisfied (presence) predicate wins over the guard.
-				if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
+				if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}); cerr != nil || !c.Satisfied {
 					return nil, gerr
 				}
 			}
 			return snap, nil
 		}
-		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
+		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}, assertion.SystemClock)
 		var ff foreignFrame
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
@@ -1391,7 +1391,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			err = notInFront(absenceWhat, other) // ASR-02
 		}
 		if err == nil {
-			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
+			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)})
 		}
 		if err != nil {
 			if skipUnsupported(err) {

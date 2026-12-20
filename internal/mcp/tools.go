@@ -495,7 +495,7 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 		err = s.absenceFront(e, in.Predicate, snap)
 	}
 	if err == nil {
-		check, err = assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+		check, err = assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
 	}
 	pred, _ := in.Predicate.Normalize()
 	s.journalCheck(e, compiler.KindAssert, action.Action{Op: action.OpAssert, Predicate: &pred}, check, snap, s.cfg.Now().Sub(start), err)
