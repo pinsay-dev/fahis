@@ -119,10 +119,10 @@
         },
         "devtools": {
           "type": "string",
-          "pattern": "^http://"
+          "pattern": "^$|^[Hh][Tt][Tt][Pp]://"
         },
         "page": {
-          "$ref": "#/$defs/nonBlank"
+          "type": "string"
         },
         "testingbot": {
           "$ref": "#/$defs/testingbot"
