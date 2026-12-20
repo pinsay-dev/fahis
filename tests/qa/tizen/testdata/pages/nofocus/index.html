@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html id="page-root" lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>qa: nothing has focus</title>
+</head>
+<body id="page-body">
+<!-- qa fixture (tizen AC 11): nothing is focused on load, so document.activeElement is <body>, which has no tabindex. -->
+<h1 id="heading">Nothing has focus</h1>
+<button id="btn" type="button">A button nobody focused</button>
+<output id="status">ready</output>
+</body>
+</html>
