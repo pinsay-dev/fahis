@@ -98,7 +98,11 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 	start := d.opts.Now()
 	switch a.Kind {
 	case driver.KindPressKey:
-		if err := d.need(driver.CapDPad, true); err != nil {
+		capName := driver.CapDPad
+		if keyboardKey(a.Key) {
+			capName = driver.CapKeyPress
+		}
+		if err := d.need(capName, true); err != nil {
 			return driver.ActionResult{}, err
 		}
 		if err := d.pressKey(ctx, a); err != nil {

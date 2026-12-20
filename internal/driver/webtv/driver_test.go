@@ -77,6 +77,9 @@ func TestProbeFull(t *testing.T) {
 			t.Errorf("%s: %+v", n, caps.Get(n))
 		}
 	}
+	if caps.Get(driver.CapKeyPress).Status != driver.StatusLimited {
+		t.Errorf("key_press: %+v", caps.Get(driver.CapKeyPress))
+	}
 	if caps.Get(driver.CapUnicodeInput).Status != driver.StatusLimited {
 		t.Errorf("unicode: %+v", caps.Get(driver.CapUnicodeInput))
 	}
@@ -92,6 +95,9 @@ func TestInputMissing(t *testing.T) {
 	caps, _ := d.Capabilities(context.Background())
 	if caps.Get(driver.CapDPad).Status != driver.StatusUnsupported {
 		t.Fatalf("dpad %+v", caps.Get(driver.CapDPad))
+	}
+	if caps.Get(driver.CapKeyPress).Status != driver.StatusUnsupported {
+		t.Fatalf("key_press %+v", caps.Get(driver.CapKeyPress))
 	}
 	if err := caps.Validate(); err != nil {
 		t.Fatal(err)
@@ -142,12 +148,30 @@ func TestBackNotConfigured(t *testing.T) {
 
 func TestHomeUnsupported(t *testing.T) {
 	d, f := newTestDriver(t, nil, TizenBack, "")
-	n := len(f.methods())
-	if err := press(d, "HOME", 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+	for _, k := range []string{"HOME", "SEARCH"} {
+		n := len(f.methods())
+		if err := press(d, k, 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+			t.Fatalf("%s: got %v", k, err)
+		}
+		if len(f.methods()) != n {
+			t.Fatalf("%s dispatched events", k)
+		}
+	}
+}
+
+func TestMediaKeysRefusedOnWebOS(t *testing.T) {
+	f := newFakeCDP(t, probeTable(nil, ""))
+	c := dialFake(t, f)
+	d, err := New(context.Background(), c, Options{Platform: driver.WebOS, AppID: "demo-web", Back: WebOSBack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(keyEvents(f))
+	if err := press(d, "MEDIA_PLAY", 0); errcode.CodeOf(err) != errcode.UnsupportedCapability {
 		t.Fatalf("got %v", err)
 	}
-	if len(f.methods()) != n {
-		t.Fatal("HOME dispatched events")
+	if len(keyEvents(f)) != n {
+		t.Fatal("MEDIA_PLAY dispatched events")
 	}
 }
 
@@ -181,6 +205,10 @@ func TestKeySequences(t *testing.T) {
 	}{
 		{"UP", "ArrowUp", 38, ""}, {"DOWN", "ArrowDown", 40, ""}, {"LEFT", "ArrowLeft", 37, ""}, {"RIGHT", "ArrowRight", 39, ""},
 		{"SELECT", "Enter", 13, "\r"}, {"BACK", "XF86Back", 10009, ""},
+		{"MEDIA_PLAY", "MediaPlay", 415, ""}, {"MEDIA_PAUSE", "MediaPause", 19, ""}, {"MEDIA_PLAY_PAUSE", "MediaPlayPause", 10252, ""},
+		{"MEDIA_STOP", "MediaStop", 413, ""}, {"MEDIA_FAST_FORWARD", "MediaFastForward", 417, ""}, {"MEDIA_REWIND", "MediaRewind", 412, ""},
+		{"MEDIA_NEXT", "MediaTrackNext", 10233, ""}, {"MEDIA_PREVIOUS", "MediaTrackPrevious", 10232, ""},
+		{"ENTER", "Enter", 13, "\r"}, {"DEL", "Backspace", 8, ""}, {"TAB", "Tab", 9, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.key, func(t *testing.T) {

@@ -67,7 +67,6 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 		driver.CapAppInstall:        driver.Unsupported("app lifecycle belongs to the vendor CLI"),
 		driver.CapAppReset:          driver.Unsupported("app lifecycle belongs to the vendor CLI"),
 		driver.CapDeepLink:          driver.Unsupported("not available on TV web"),
-		driver.CapKeyPress:          driver.Unsupported("not available on TV web"),
 		driver.CapMediaPush:         driver.Unsupported("not available on TV web"),
 		driver.CapPermissions:       driver.Unsupported("not available on TV web"),
 	}
@@ -83,6 +82,11 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 		caps[driver.CapDPad] = driver.Limited("BACK key not configured for this vendor")
 	default:
 		caps[driver.CapDPad] = driver.Supported()
+	}
+	if input {
+		caps[driver.CapKeyPress] = driver.Limited("enter, back, backspace and tab only")
+	} else {
+		caps[driver.CapKeyPress] = driver.Unsupported("Input.dispatchKeyEvent unavailable")
 	}
 	if shot {
 		caps[driver.CapScreenshot] = driver.Supported()

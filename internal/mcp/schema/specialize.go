@@ -91,7 +91,7 @@ func actionBranches(p map[string]any) []any {
 	navProps["direction"] = enumOf("next", "back")
 
 	dpadProps := pick(p, "key", "repeat")
-	dpadProps["key"] = enumOf("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "BACK", "HOME")
+	dpadProps["key"] = enumOf("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "BACK", "HOME", "MEDIA_PLAY", "MEDIA_PAUSE", "MEDIA_PLAY_PAUSE", "MEDIA_STOP", "MEDIA_FAST_FORWARD", "MEDIA_REWIND", "MEDIA_NEXT", "MEDIA_PREVIOUS")
 	pressKeyProps := pick(p, "key", "repeat")
 	pressKeyProps["key"] = enumOf("enter", "back", "home", "backspace", "tab", "search")
 

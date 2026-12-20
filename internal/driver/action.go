@@ -52,7 +52,7 @@ type ResolvedAction struct {
 	From, To   [2]int // swipe start and end in screenshot pixels
 
 	// press_key
-	Key    string // UP, DOWN, LEFT, RIGHT, SELECT, BACK, HOME; press_key also ENTER, DEL, TAB, SEARCH
+	Key    string // UP, DOWN, LEFT, RIGHT, SELECT, BACK, HOME, MEDIA_*; press_key also ENTER, DEL, TAB, SEARCH
 	Repeat int
 
 	// launch, terminate, open_link, clear_state

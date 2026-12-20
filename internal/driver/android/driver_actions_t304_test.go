@@ -116,6 +116,31 @@ func TestExecPressKeyCodes(t *testing.T) {
 	}
 }
 
+func TestExecPressKeyMediaRefused(t *testing.T) {
+	var mu sync.Mutex
+	var codes []int
+	uia2, _ := newDriverTestUIA2Server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/wd/hub/session/sess-1/appium/device/press_keycode" {
+			mu.Lock()
+			codes = append(codes, 1)
+			mu.Unlock()
+			writeUIA2JSON(w, nil)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	d := New(Config{ADB: NewADB("adb", &driverFakeRunner{}), Serial: "emulator-5580", UIA2: uia2})
+	_, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: "MEDIA_PLAY", Repeat: 1})
+	if errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("got %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(codes) != 0 {
+		t.Fatalf("key codes sent: %v", codes)
+	}
+}
+
 // eraseField is a fake UIA2 text field for erase_text: DEL removes the last rune only when the cursor was moved to
 // the end by Ctrl+MOVE_END (a plain MOVE_END leaves it at the logical start, as in right-to-left text).
 type eraseField struct {
