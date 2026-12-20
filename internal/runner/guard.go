@@ -82,17 +82,15 @@ func notInFront(what, other string) error {
 // absenceWhat ends notInFront's message for an absence check.
 const absenceWhat = "an absence check is only judged on its screen"
 
-// isAbsence reports whether p is satisfied by an empty screen: absent, or count 0. Such a check cannot tell the app's
-// screen from another app's (ASR-02), so the guard judges it before the predicate does.
-func isAbsence(p assertion.Predicate) bool {
-	switch p.Kind {
-	case assertion.KindAbsent:
-		return true
-	case assertion.KindCount:
-		return p.Expected != nil && p.Expected.Int != nil && *p.Expected.Int == 0
-	}
-	return false
-}
+// isAbsence reports whether p is satisfied by an empty screen (assertion.Predicate.IsAbsence): the guard judges such
+// a check before the predicate does.
+func isAbsence(p assertion.Predicate) bool { return p.IsAbsence() }
+
+// conditionWhat ends notInFront's message for a when: or repeat while condition, skipWhat for a skipIfAbsent step.
+const (
+	conditionWhat = "an absence condition is only judged on its screen"
+	skipWhat      = "a skipIfAbsent step is only skipped on its screen"
+)
 
 // foreignFrame is an absence wait's observation of another app's screen: a DRIVER_ERROR to assertion.Wait (one
 // unsatisfied poll), and step (notInFront) when the wait ends on it.

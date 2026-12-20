@@ -38,6 +38,7 @@ type entry struct {
 	id        string
 	owner     string
 	sess      *session.Session
+	appID     string // the session's app (the target's app); "" when unknown
 	artifacts map[string]artifactRecord
 	rec       *recorder
 }

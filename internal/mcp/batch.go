@@ -138,6 +138,9 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 			return batchFail(err, "", -1, 0, false)
 		}
 		for i, p := range in.Preconditions {
+			if err := s.absenceFront(e, p, snap); err != nil {
+				return batchFail(err, snap.SnapshotID, i, 0, false)
+			}
 			check, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 			if err != nil {
 				return batchFail(err, snap.SnapshotID, i, 0, false)
@@ -203,7 +206,6 @@ func snapID(s *snapshot.Snapshot) string {
 }
 
 func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*checkData, string, error) {
-	sess := e.sess
 	wo := assertion.WaitOptions{Timeout: assertion.DefaultWaitTimeout, Poll: assertion.DefaultPoll}
 	if a.TimeoutMs != nil {
 		wo.Timeout = time.Duration(*a.TimeoutMs) * time.Millisecond
@@ -215,7 +217,7 @@ func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*che
 		wo.StableFor = time.Duration(*a.StableForMs) * time.Millisecond
 	}
 	start := s.cfg.Now()
-	check, snap, err := assertion.Wait(ctx, sess.Observe, *a.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
+	check, snap, err := s.absenceWait(ctx, e, *a.Predicate, wo)
 	s.journalCheck(e, compiler.KindWait, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		return nil, snapID(snap), hintWaitErr(err, check, snap, e.secretValues())
@@ -230,7 +232,11 @@ func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*c
 		return nil, "", err
 	}
 	start := s.cfg.Now()
-	check, err := assertion.Evaluate(*a.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+	var check assertion.Check
+	err = s.absenceFront(e, *a.Predicate, snap)
+	if err == nil {
+		check, err = assertion.Evaluate(*a.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+	}
 	s.journalCheck(e, compiler.KindAssert, a, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		return nil, snap.SnapshotID, err

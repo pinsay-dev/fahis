@@ -253,7 +253,7 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 		cancel()
 		return fail(err)
 	}
-	s.reg.commit(&entry{id: id, owner: owner, sess: opened.Session, artifacts: map[string]artifactRecord{}, rec: rec})
+	s.reg.commit(&entry{id: id, owner: owner, sess: opened.Session, appID: string(opened.AppID), artifacts: map[string]artifactRecord{}, rec: rec})
 	committed = true
 	return startData{SessionID: id, Capabilities: opened.Capabilities, Snapshot: page}, nil
 }
@@ -458,7 +458,7 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 	}
 	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
-	check, snap, err := assertion.Wait(ctx, e.sess.Observe, in.Predicate, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
+	check, snap, err := s.absenceWait(ctx, e, in.Predicate, wo)
 	s.journalCheck(e, compiler.KindWait, waitAction(in.Predicate, in.TimeoutMs, in.PollMs, in.StableForMs), check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {
 		id := ""
@@ -490,7 +490,11 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 	}
 	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
-	check, err := assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+	var check assertion.Check
+	err = s.absenceFront(e, in.Predicate, snap)
+	if err == nil {
+		check, err = assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
+	}
 	pred, _ := in.Predicate.Normalize()
 	s.journalCheck(e, compiler.KindAssert, action.Action{Op: action.OpAssert, Predicate: &pred}, check, snap, s.cfg.Now().Sub(start), err)
 	if err != nil {

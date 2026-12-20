@@ -212,7 +212,9 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 // default) has passed without a match (true).
 //
 // Every observation feeds the step's foreground guard: when it trips and sel has no match in that observation the
-// step fails PRECONDITION_FAILED (a foreign app in front is not an absent control). A match always wins.
+// step fails PRECONDITION_FAILED (a foreign app in front is not an absent control). A match always wins. Another
+// app's screen never counts as the target's absence (ASR-02): when the window ends on it, the step fails
+// PRECONDITION_FAILED instead of being skipped.
 func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs int) (bool, error) {
 	if timeoutMs <= 0 {
 		timeoutMs = testspec.DefaultAbsentTimeoutMs
@@ -234,6 +236,9 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 			return false, gerr
 		}
 		if !time.Now().Before(deadline) {
+			if other := e.guard.foreign(snap); other != "" {
+				return false, notInFront(skipWhat, other)
+			}
 			return true, nil
 		}
 		select {
@@ -244,7 +249,8 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 	}
 }
 
-// evaluate observes once and evaluates p on that observation.
+// evaluate observes once and evaluates p on that observation (a when: or repeat while condition). An absence
+// condition on another app's screen fails PRECONDITION_FAILED at once, like an absence assert (ASR-02).
 func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (assertion.Check, error) {
 	snap, err := e.sess.Observe(ctx)
 	if err != nil {
@@ -252,6 +258,9 @@ func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (asserti
 	}
 	if cerr := e.guard.crashed(snap); cerr != nil {
 		return assertion.Check{}, cerr
+	}
+	if other := e.guard.foreign(snap); other != "" && isAbsence(p) {
+		return assertion.Check{}, notInFront(conditionWhat, other)
 	}
 	return assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
 }

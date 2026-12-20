@@ -39,6 +39,18 @@ const (
 	KindDigits          Kind = "digits"
 )
 
+// IsAbsence reports whether p is satisfied by an empty screen: absent, or count 0. Such a check cannot tell the app's
+// screen from another app's (ASR-02), so callers judge the app in front before the predicate.
+func (p Predicate) IsAbsence() bool {
+	switch p.Kind {
+	case KindAbsent:
+		return true
+	case KindCount:
+		return p.Expected != nil && p.Expected.Int != nil && *p.Expected.Int == 0
+	}
+	return false
+}
+
 // Relation is a physical relation between two elements (SPEC §9.3).
 type Relation string
 

@@ -1,0 +1,69 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+)
+
+// absenceFront is fix 2's rule (ASR-02) for MCP: an absence predicate (absent, count 0) is satisfied by any screen
+// that lacks the element, so it is only judged on the screen of the session's app or an allowed app. It returns the
+// error of judging p on snap (a crash, or another app in front), or nil when p may be evaluated. A session without
+// an app id, and a snapshot without one, are never judged here.
+func (s *Server) absenceFront(e *entry, p assertion.Predicate, snap *snapshot.Snapshot) error {
+	if e.appID == "" || snap == nil || !p.IsAbsence() {
+		return nil
+	}
+	if snap.AppCrash != "" {
+		return errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash+"); an absence check is only judged on its screen")
+	}
+	if snap.AppID == "" || snap.AppID == e.appID || slices.Contains(s.config().AllowedApps, snap.AppID) {
+		return nil
+	}
+	return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test is not in front (in front: %s); an absence "+
+		"check is only judged on its screen. It may have crashed or opened another app; add that app to allowedApps if it is expected", snap.AppID))
+}
+
+// foreignPoll is an absence wait's observation the check cannot be judged on: a DRIVER_ERROR to assertion.Wait (one
+// unsatisfied poll), and err with its snapshot when the wait ends on it.
+type foreignPoll struct {
+	error
+	err  error
+	snap *snapshot.Snapshot
+}
+
+func (f foreignPoll) Unwrap() error { return f.error }
+
+// absenceObserver wraps observe for a wait on p: a crash ends the wait at once; another app's screen is an
+// unsatisfied poll (the app may come back), and the wait's error when it is the last one.
+func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assertion.Observer) assertion.Observer {
+	return func(ctx context.Context) (*snapshot.Snapshot, error) {
+		snap, err := observe(ctx)
+		if err != nil {
+			return snap, err
+		}
+		if ferr := s.absenceFront(e, p, snap); ferr != nil {
+			if snap.AppCrash != "" {
+				return nil, ferr
+			}
+			return nil, foreignPoll{errcode.New(errcode.DriverError, "another app is in front: "+snap.AppID), ferr, snap}
+		}
+		return snap, nil
+	}
+}
+
+// absenceWait runs assertion.Wait with absenceObserver; a wait that ends on another app's screen returns that
+// error, no check, and that screen's snapshot.
+func (s *Server) absenceWait(ctx context.Context, e *entry, p assertion.Predicate, wo assertion.WaitOptions) (assertion.Check, *snapshot.Snapshot, error) {
+	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, e.sess.Observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
+	var fp foreignPoll
+	if errors.As(err, &fp) && ctx.Err() == nil {
+		return assertion.Check{}, fp.snap, fp.err
+	}
+	return check, snap, err
+}
