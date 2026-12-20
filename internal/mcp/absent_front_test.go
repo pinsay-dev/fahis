@@ -123,22 +123,37 @@ func crashScene() driver.RawObservation {
 	return o
 }
 
-// Review 3: a crash fails an absence check at once and keeps the crash screen's snapshot id, in every tool.
+// Review 3: a crash fails an absence check at once and keeps the crash screen's snapshot id, in every tool. On
+// virtual time, each call reads the screen once and no time passes: a wait that kept polling the crash screen until
+// its timeout would fail the same way, only later.
 func TestMCPAbsenceOnCrash(t *testing.T) {
-	h := newHarness(t, crashScene, nil)
-	id, _ := h.start(nil)
-	for _, env := range []envelope{
-		h.call("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()}),
-		h.call("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50}),
-		h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-crash", "actions": []any{map[string]any{"op": "wait", "predicate": absentPred(), "timeoutMs": 2000}}}),
-	} {
-		e := h.mustFail(env, "PRECONDITION_FAILED")
-		if !strings.Contains(e.Message, "crashed") || e.SnapshotID == "" {
-			t.Fatalf("error %+v", e)
+	synctest.Test(t, func(t *testing.T) {
+		var n atomic.Int32
+		h := newHarness(t, func() driver.RawObservation { n.Add(1); return crashScene() }, nil)
+		id, _ := h.start(nil)
+		for _, call := range []func() envelope{
+			func() envelope {
+				return h.call("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()})
+			},
+			func() envelope {
+				return h.call("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50})
+			},
+			func() envelope {
+				return h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-crash", "actions": []any{map[string]any{"op": "wait", "predicate": absentPred(), "timeoutMs": 2000}}})
+			},
+		} {
+			before, start := n.Load(), time.Now()
+			e := h.mustFail(call(), "PRECONDITION_FAILED")
+			if !strings.Contains(e.Message, "crashed") || e.SnapshotID == "" {
+				t.Fatalf("error %+v", e)
+			}
+			if reads, took := n.Load()-before, time.Since(start); reads != 1 || took != 0 {
+				t.Fatalf("reads = %d, took %v; want 1 read and no time (fail at once)", reads, took)
+			}
 		}
-	}
-	// A presence check on the crash screen is judged as before.
-	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": presencePred()})
+		// A presence check on the crash screen is judged as before.
+		h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": presencePred()})
+	})
 }
 
 // Review 2: a wait whose context ends right after a read of another app's screen ends with the context's error,
