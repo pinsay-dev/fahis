@@ -21,6 +21,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
@@ -441,9 +442,9 @@ func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, 
 	if len(out) == 0 {
 		have := "none"
 		if len(known) > maxListedTags {
-			have = fmt.Sprintf("%s and %d more", strings.Join(known[:maxListedTags], ", "), len(known)-maxListedTags)
+			have = fmt.Sprintf("%s and %d more", listTags(known[:maxListedTags]), len(known)-maxListedTags)
 		} else if len(known) > 0 {
-			have = strings.Join(known, ", ")
+			have = listTags(known)
 		}
 		files := "test files"
 		if len(in) == 1 {
@@ -459,6 +460,7 @@ func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, 
 		}
 	}
 	if len(unmatched) > 0 {
+		// Best effort: a warning that cannot be written must not change the run, whose result and exit code stay.
 		_, _ = fmt.Fprintf(log, "warning: no test has --tag %s%s\n", quoteTags(unmatched), commaHint(unmatched))
 	}
 	return out, nil
@@ -478,19 +480,35 @@ func quoteTags(tags []string) string {
 	return strings.Join(q, ", ")
 }
 
-// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does. A piece that a shell
-// would split or that holds a quote, backslash or control character is quoted, so the hint pastes and stays one line.
+// listTags lists the files' tags, each bare unless quoting changes it or it holds a comma or space, so a tag never
+// breaks the message's line or its list.
+func listTags(tags []string) string {
+	q := make([]string, len(tags))
+	for i, tag := range tags {
+		q[i] = tag
+		if strconv.Quote(tag) != `"`+tag+`"` || strings.ContainsAny(tag, ", ") {
+			q[i] = strconv.Quote(tag)
+		}
+	}
+	return strings.Join(q, ", ")
+}
+
+// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does. The flags it suggests
+// paste into a POSIX shell as the literal tags (shellQuote); when a piece holds a control or non-printable character
+// no flags are suggested, so the message stays on one line.
 func commaHint(tags []string) string {
 	for _, tag := range tags {
 		if strings.Contains(tag, ",") {
 			var parts []string
 			for _, p := range strings.Split(tag, ",") {
-				if p = strings.TrimSpace(p); p != "" {
-					if q := strconv.Quote(p); q != `"`+p+`"` || strings.ContainsAny(p, " '$`") {
-						p = q
-					}
-					parts = append(parts, "--tag "+p)
+				if p = strings.TrimSpace(p); p == "" {
+					continue
 				}
+				if strings.ContainsFunc(p, func(r rune) bool { return !unicode.IsPrint(r) }) {
+					parts = nil
+					break
+				}
+				parts = append(parts, "--tag "+shellQuote(p))
 			}
 			if len(parts) == 0 {
 				return fmt.Sprintf(" (%q is one tag: give one tag per flag)", tag)
@@ -499,6 +517,17 @@ func commaHint(tags []string) string {
 		}
 	}
 	return ""
+}
+
+// shellQuote writes s as one literal POSIX shell word: bare when it holds only letters, digits and _@%+=:./-,
+// otherwise in single quotes, each single quote in it ending the quoted part, escaped, and starting a new one.
+func shellQuote(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("_@%+=:./-", r)
+	}) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func filterTags(in []loadedTest, tags []string) []loadedTest {

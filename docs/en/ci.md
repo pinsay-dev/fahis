@@ -98,7 +98,7 @@ The inputs of the emulator action (`api-level`, `script`) are the ones that acti
 |---|---|
 | `0` | All tests passed. |
 | `1` | A test failed or was flaky (passed only on a retry). |
-| `2` | Invalid test file, configuration or input (`fahis validate` fails the same way), or a `--tag` that selects no test. |
+| `2` | Invalid test file, configuration or input (`fahis validate` fails the same way), or `--tag` flags that together select no test (a `--tag` that matches nothing beside one that does only warns). |
 | `3` | A missing prerequisite or an unsupported capability. |
 | `4` | Device, driver or infrastructure failure, including a mutation whose outcome is unknown. |
 | `5` | A security policy or licence refusal. |

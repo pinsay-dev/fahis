@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -61,11 +63,37 @@ func TestTagsSelectingNothingIsInvalidInput(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 
-	// A piece with a space or a newline is quoted, so the suggestion pastes into a shell and stays on one line.
+	// A piece a shell would split or expand is single-quoted, so the suggestion pastes as the literal tags.
+	o.Tags = []string{"my tag,$REVIEW_TAG,it's,a;b,`x`,وسم,smoke"}
+	_, err = Run(context.Background(), []string{pa, pb}, o)
+	wantFlags := `--tag 'my tag' --tag '$REVIEW_TAG' --tag 'it'\''s' --tag 'a;b' --tag '` + "`x`" + `' --tag وسم --tag smoke)`
+	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "give one tag per flag, "+wantFlags) {
+		t.Fatalf("err = %v", err)
+	}
+	if sh, lerr := exec.LookPath("sh"); lerr == nil && runtime.GOOS != "windows" {
+		out, xerr := exec.Command(sh, "-c", `printf '%s\n' `+strings.TrimSuffix(wantFlags, ")")).Output()
+		want := "--tag\nmy tag\n--tag\n$REVIEW_TAG\n--tag\nit's\n--tag\na;b\n--tag\n`x`\n--tag\nوسم\n--tag\nsmoke\n"
+		if xerr != nil || string(out) != want {
+			t.Fatalf("the shell reads the suggestion as %q (%v), want %q", out, xerr, want)
+		}
+	}
+
+	// A piece with a control character cannot be pasted on one line: no flags are suggested, and the message stays
+	// on one line.
 	o.Tags = []string{"my tag,lo\ngin,smoke"}
 	_, err = Run(context.Background(), []string{pa, pb}, o)
 	if codeOf(err) != errcode.InvalidInput || strings.Contains(err.Error(), "\n") ||
-		!strings.Contains(err.Error(), `give one tag per flag, --tag "my tag" --tag "lo\ngin" --tag smoke)`) {
+		!strings.HasSuffix(err.Error(), `("my tag,lo\ngin,smoke" is one tag: give one tag per flag)`) {
+		t.Fatalf("err = %v", err)
+	}
+
+	// The files' tags are listed bare unless quoting changes them or they hold a comma or space: a tag with a newline
+	// does not break the message's line, nor a comma its list.
+	pl := writeTest(t, t.TempDir(), "c.fahis.yaml", "tags: [\"lo\\ngin\", \"a,b\", smoke]\n", assertTitle)
+	o.Tags = []string{"x"}
+	_, err = Run(context.Background(), []string{pl}, o)
+	if codeOf(err) != errcode.InvalidInput || strings.Contains(err.Error(), "\n") ||
+		!strings.Contains(err.Error(), `tags in them: "a,b", "lo\ngin", smoke)`) {
 		t.Fatalf("err = %v", err)
 	}
 }
