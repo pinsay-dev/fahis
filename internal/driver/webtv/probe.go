@@ -59,8 +59,8 @@ func Probe(ctx context.Context, c *Client, back BackKey) (driver.Capabilities, e
 	caps := driver.Capabilities{
 		driver.CapTree: rt(), driver.CapDOM: rt(), driver.CapFocus: rt(),
 		driver.CapLayoutDirection: rt(), driver.CapFill: rt(),
-		driver.CapTap:               driver.Unsupported("touch is unsupported on TV web"),
-		driver.CapLongPress:         driver.Unsupported("touch is unsupported on TV web"),
+		driver.CapTap:               driver.Unsupported("touch is unsupported on TV web; move focus with press_dpad and press SELECT"),
+		driver.CapLongPress:         driver.Unsupported("touch is unsupported on TV web; move focus with press_dpad and press SELECT"),
 		driver.CapPhysicalSwipe:     driver.Unsupported("touch swipe and navigation are unsupported on TV web"),
 		driver.CapLogicalNavigation: driver.Unsupported("touch swipe and navigation are unsupported on TV web"),
 		driver.CapVideo:             driver.Unsupported("not available on TV web"),

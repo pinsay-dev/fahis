@@ -112,6 +112,18 @@ func TestWriteCandidateAndLoadRoundTrip(t *testing.T) {
 	}
 }
 
+// TestWriteCandidateCreatesRunsDir: the first run of a project has no runs folder yet (QA-BUG-01).
+func TestWriteCandidateCreatesRunsDir(t *testing.T) {
+	runs := filepath.Join(t.TempDir(), ".fahis", "runs")
+	rel, _, _, err := WriteCandidate(runs, "run_1", "candidates/a0001", "tizen/card.png", []byte("not really a png"), sampleSidecar())
+	if err != nil {
+		t.Fatalf("WriteCandidate on a missing runs folder: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(runs, "run_1", filepath.FromSlash(rel))); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWriteCandidateModes(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX modes")
