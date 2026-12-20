@@ -93,6 +93,14 @@ func (d *Driver) Overflow(handle string) (Overflow, bool) {
 	return o, ok
 }
 
+// LastOverflow returns the DOM metrics of the last Observe, by element handle. The map is never changed after
+// Observe stored it (each Observe stores a new map), so callers may keep it.
+func (d *Driver) LastOverflow() map[string]Overflow {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.last
+}
+
 // Execute performs press_key, fill and erase_text; every other kind is unsupported.
 func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
 	start := d.opts.Now()

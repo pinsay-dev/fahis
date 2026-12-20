@@ -11,6 +11,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/selector"
@@ -39,6 +40,9 @@ type Session struct {
 	idle      time.Duration
 	idleTimer *time.Timer
 	idleGen   uint64
+
+	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
+	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
 }
 
 // New creates a lease-less Session with an empty snapshot store and starts its idle timer (default 15 minutes).
@@ -431,7 +435,12 @@ func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions)
 	if len(distilled.Warnings) > 0 {
 		obs.Warnings = append(append([]string(nil), raw.Warnings...), distilled.Warnings...)
 	}
-	return s.Store.Capture(&obs, distilled.Elements)
+	snap, err := s.Store.Capture(&obs, distilled.Elements)
+	if err != nil {
+		return nil, err
+	}
+	s.recordOverflow(snap.SnapshotID)
+	return snap, nil
 }
 
 func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, resolved driver.ResolvedAction) error {
