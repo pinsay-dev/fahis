@@ -88,7 +88,7 @@ The set of fields is closed for every kind. A field that does not belong to the 
   assert: {predicate: {kind: absent, selector: {text: {value: "Payment failed"}}}}
 ```
 
-Another app's screen (the home screen after a crash) never satisfies an absence check while the [foreground guard](negative-tests.md#the-foreground-guard) is on.
+Another app's screen (the home screen after a crash) never satisfies an absence check while the [foreground guard](negative-tests.md#the-foreground-guard) is on. Two exceptions: an app listed in `allowedApps` (part of the flow, so it is judged like the app), and a screen whose app Fahis cannot read (the front app is unknown, so the check is judged as before).
 
 A wait keeps polling through these reasons until the timeout. It also polls through a failed observation (`DRIVER_ERROR`, for example while the app's UI thread is too busy to report its screen); if the last poll at the timeout still fails, the wait ends with that error. An assertion fails at once.
 

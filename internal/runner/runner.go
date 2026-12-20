@@ -1349,6 +1349,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	// A launch of the app under test is confirmed after dispatch against the app that was in front before it
 	// (confirmLaunched); a valid capture is reused, otherwise one is taken here and the launch resolves against it.
 	// A session that cannot reuse it (a worker's) is not read twice: its pre-launch app stays unknown.
+	// The read before the launch runs under the action call's bound, as the read inside Session.Do does: a read that
+	// hangs ends the step at the bound, with the launch not sent.
+	dctx, dcancel := context.WithTimeout(ctx, bound)
 	confirmLaunch := s.Action.Op == action.OpLaunch && s.Action.AppID == e.appID && e.guard.on()
 	var preLaunch *snapshot.Snapshot
 	if _, reusable := e.sess.(target.OptionDoer); confirmLaunch && reusable {
@@ -1358,10 +1361,18 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 		}
 		if preLaunch == nil {
-			preLaunch, _ = e.sess.Observe(ctx) // an error leaves the front app unknown; the launch is not refused for it
+			preLaunch, _ = e.sess.Observe(dctx) // an error leaves the front app unknown; the launch is not refused for it
+			if dctx.Err() != nil {
+				dcancel()
+				if ctx.Err() != nil {
+					failStep(ctx.Err(), string(errcode.NotStarted))
+				} else {
+					failStep(errcode.New(errcode.ActionTimeout, fmt.Sprintf("the screen before the launch was not read within %.1f s; the launch was not sent", bound.Seconds())), string(errcode.NotStarted))
+				}
+				return sr, false
+			}
 		}
 	}
-	dctx, dcancel := context.WithTimeout(ctx, bound)
 	var res driver.ActionResult
 	var err error
 	var after *snapshot.Snapshot
