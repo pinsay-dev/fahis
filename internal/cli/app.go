@@ -200,7 +200,8 @@ func (a *app) newAppStopCmd() *cobra.Command {
 }
 
 // selectAppTarget resolves --target: an explicit name must be a configured target; without it the one selectable
-// (android, android-tv or ios) target is used. tvos, tizen and webos targets are refused as before.
+// (android, android-tv, ios or tizen) target is used. tvos, tizen and webos targets are refused (a tizen browser
+// target with UNSUPPORTED_CAPABILITY).
 func (a *app) selectAppTarget(name string) (string, config.Target, error) {
 	targets := a.loaded.Config.Targets
 	if name == "" {
@@ -226,6 +227,9 @@ func (a *app) selectAppTarget(name string) (string, config.Target, error) {
 	case driver.TVOS:
 		return "", config.Target{}, a.unavailable("platform "+t.Platform, 4)
 	case driver.Tizen, driver.WebOS:
+		if t.DevTools != "" {
+			return "", config.Target{}, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("target %s is a browser DevTools target: fahis app install, launch and stop apply only to TV targets through sdb; open the app's page in the browser yourself", name))
+		}
 		return "", config.Target{}, a.unavailable("platform "+t.Platform, 5)
 	default:
 		return "", config.Target{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("unsupported target platform %q", t.Platform))

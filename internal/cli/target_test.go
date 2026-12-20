@@ -116,6 +116,22 @@ func TestTargetAddExistingNameAndForce(t *testing.T) {
 	}
 }
 
+func TestTargetAddTizenDevTools(t *testing.T) {
+	p := targetProject(t, baseTargetCfg)
+	code, _, errOut := runTarget(t, "tv", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--devtools", "http://127.0.0.1:9222", "--page", "demo-web")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	m := readCfgMap(t, p)
+	tg := m["targets"].(map[string]any)["tv"].(map[string]any)
+	if len(tg) != 4 || tg["platform"] != "tizen" || tg["app"] != "FahisDemo0.demoweb" || tg["devtools"] != "http://127.0.0.1:9222" || tg["page"] != "demo-web" {
+		t.Fatalf("target: %v", tg)
+	}
+	if apps := m["allowedApps"].([]any); len(apps) != 2 || apps[1] != "FahisDemo0.demoweb" {
+		t.Fatalf("allowedApps: %v", apps)
+	}
+}
+
 func TestTargetAddRefusals(t *testing.T) {
 	cases := []struct {
 		name string
@@ -128,6 +144,12 @@ func TestTargetAddRefusals(t *testing.T) {
 		{"both apk and app", []string{"a", "--app", "com.x", "--apk", "x.apk", "--device", "d"}, "exactly one of --apk"},
 		{"apk on ios", []string{"a", "--platform", "ios", "--apk", "x.apk", "--device", "d"}, "--apk is only for android"},
 		{"avd on ios", []string{"a", "--platform", "ios", "--app", "com.x", "--avd", "P"}, "avd is for android targets"},
+		{"tizen both device and devtools", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--device", "d", "--devtools", "http://127.0.0.1:9222"}, "not both"},
+		{"tizen neither", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb"}, "set --device <serial> (a TV through sdb) or --devtools <url> (a browser)"},
+		{"devtools on android", []string{"a", "--app", "com.x", "--device", "d", "--devtools", "http://127.0.0.1:9222"}, "only for --platform tizen"},
+		{"page on android", []string{"a", "--app", "com.x", "--device", "d", "--page", "x"}, "only for --platform tizen"},
+		{"tizen non-loopback", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--devtools", "http://192.168.1.10:9222"}, "must be loopback"},
+		{"tizen avd", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--avd", "P"}, "avd is for android targets"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -148,6 +170,18 @@ func TestTargetAddRefusals(t *testing.T) {
 				t.Fatalf("leftover files: %v", entries)
 			}
 		})
+	}
+}
+
+func TestTargetAddTizenNonLoopbackExitCode(t *testing.T) {
+	p := targetProject(t, baseTargetCfg)
+	before := readFile(t, p)
+	code, _, errOut := runTarget(t, "a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--devtools", "http://192.168.1.10:9222")
+	if code != errcode.ExitSecurity {
+		t.Fatalf("exit %d, want %d: %s", code, errcode.ExitSecurity, errOut)
+	}
+	if readFile(t, p) != before {
+		t.Fatalf("file changed")
 	}
 }
 
