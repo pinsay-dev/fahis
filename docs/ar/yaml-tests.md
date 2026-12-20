@@ -166,7 +166,7 @@ finally:
 | `fill` | `target`، وواحد بالضبط من `text` أو `secret`، و`replace` (الافتراضي `true`)، و`inputMode` (`auto` الافتراضي، `set_text`، `ime`) |
 | `swipe` | `direction` (`left` أو `right` أو `up` أو `down`)، و`target` اختيارياً، و`distance` (من 0.1 إلى 0.9، الافتراضي 0.6)، و`durationMs` (من 50 إلى 5000، الافتراضي 300) |
 | `navigate` | `target` و`direction` (`next` أو `back`)، و`forwardSwipe` اختيارياً (`left` أو `right`) |
-| `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
+| `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`؛ وعلى Tizen فقط `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS`؛ ويُرفض `HOME` على Tizen)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
 | `launch` | `appId` (إحدى قيم `allowedApps`، أو `$app`)، و`clearState` (منطقي)، و`permissions` (خريطة)، و`arguments` (خريطة، انظر [وسائط التشغيل](#وسائط-التشغيل)) |
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
@@ -201,6 +201,29 @@ selector:
 قيم `role` الصالحة هي `button` و`input` و`text` و`heading` و`link` و`checkbox` و`radio` و`switch` و`image` و`list` و`list_item` و`scroll_container` و`container`.
 
 تُطبَّق `defaults.match` على كل قيمة `text` و`name` وكل شرط `text` لا يضبط `match`؛ وبدونها يُطبَّق `textMatch` في المشروع، وبدونه `ar`. و`resourceIdRegex` و`accessibilityIdRegex` نمطا RE2 مثبَّتان للمعرّفات، ولا يُجمعان مع `resourceId` أو `accessibilityId` في المحدّد نفسه. راجع [ملفات المطابقة العربية](arabic-profiles.md).
+
+### مفاتيح وسائط Tizen
+
+على هدف Tizen يرسل `press_dpad` أيضاً مفاتيح الوسائط (`MEDIA_PLAY` رمزه 415 و`key` فيه `MediaPlay`؛ والجدول الكامل في [توافق التلفاز](tv-compatibility.md#أهداف-متصفح-tizen-المفاتيح-والنص-والتركيز)). وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`. ويقبل `press_key` على Tizen `enter` و`back` و`backspace` و`tab` فقط.
+
+```yaml fahis
+schemaVersion: 1
+status: validated
+name: Tizen media keys
+platforms: [tizen]
+app:
+  tizen: FahisDemo0.demoweb
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: focus
+    wait: {predicate: {kind: focused, selector: {resourceId: card-1}}}
+  - id: play
+    press_dpad: {key: MEDIA_PLAY}
+  - id: check
+    assert: {predicate: {kind: text, selector: {resourceId: last-key-name}, expected: MediaPlay, match: exact}}
+```
 
 ### التنظيف (`finally`)
 

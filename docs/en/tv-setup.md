@@ -5,8 +5,7 @@ title: TV Setup
 
 # TV Setup
 
-> **Status:** Neither path has been tested on a physical TV (D49). Current tests cover vendor tool commands with a fake CLI,
-> and headless Chrome tests on the `demo-web` app. See [TV Compatibility](tv-compatibility.md).
+> **Status:** No path has been tested on a physical TV (D49). Samsung Tizen web apps run through `fahis run` and MCP in a browser (headless Chrome and Chromium 63, see [Support Matrix](support-matrix.md)); a TV through `sdb` is not wired yet. See [TV Compatibility](tv-compatibility.md).
 
 This guide describes preparing the host for two paths: Samsung Tizen and LG webOS. Fahis connects to the TV web app over CDP,
 and installation and launch are done with the vendor tool you install on your machine.
@@ -17,7 +16,64 @@ and installation and launch are done with the vendor tool you install on your ma
 - The CDP connection is restricted to loopback. Fahis rejects any non-loopback address.
 - The reference test app is `examples/demo-web`; see its [README](../../examples/demo-web/README.md).
 
+## Samsung Tizen in a browser
+
+A `tizen` target with `devtools` is a **browser target**: Fahis drives the web app in a Chromium-based browser through its DevTools port, and `fahis run` and MCP run on it. No television is involved. Use it in CI and when you have no TV. TVs ship old browser engines, so you can also run the same suite on an old Chromium.
+
+Start the browser with a DevTools port on loopback and the app's URL:
+
+```text
+chrome --headless=new --remote-debugging-port=9222 <app URL>
+```
+
+Then write the target in `fahis.config.json`:
+
+```json fahis-config
+{
+  "schemaVersion": 1,
+  "language": "en",
+  "targets": {
+    "tv": {
+      "platform": "tizen",
+      "app": "FahisDemo0.demoweb",
+      "devtools": "http://127.0.0.1:9222",
+      "page": "demo-web"
+    }
+  },
+  "allowedApps": ["FahisDemo0.demoweb"]
+}
+```
+
+or let Fahis write it:
+
+```sh
+fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://127.0.0.1:9222 --page demo-web
+```
+
+Set exactly one of `device` and `devtools` on a `tizen` target; `devtools` is refused with `worker`.
+
+**Page selection.** `page` (optional) picks the page: a path segment or an http(s) URL prefix. Without it Fahis matches the path segment from the app id (`<10 chars>.<name>` becomes `/<name>/`). When no page matches, the run fails with `PREREQUISITE_MISSING` and names the open pages (without query, fragment or user info); when more than one matches, with `AMBIGUOUS_SELECTOR`. One session drives one page: a second session on it gets `SESSION_BUSY`.
+
+**Errors.** When the endpoint is down: `PREREQUISITE_MISSING`, "the DevTools endpoint http://127.0.0.1:9222 does not answer; start the browser with --remote-debugging-port=9222". A non-loopback endpoint or page WebSocket is `POLICY_DENIED`.
+
+**Launch and reset.** `setup.launch: true` attaches to the open page with the warning "browser DevTools targets do not launch a .wgt: Fahis attached to the open page". `reset: clear_data`, the locale option and `launch` actions fail with `UNSUPPORTED_CAPABILITY`. `fahis app install|launch|stop` also refuse a browser target (`UNSUPPORTED_CAPABILITY`).
+
+**Doctor.** `fahis doctor --platform tizen` checks each browser target's endpoint (`tizen.devtools.NAME`, see [Doctor checks](#doctor-checks)). A report from `fahis run --report json` names the browser: a test's `device` has `mode` (`devtools`) and `engine` (the browser's `/json/version` Browser string, for example `HeadlessChrome/63.0.3239.0`).
+
+**An old engine.** [Tizen browser, Chromium 63](../../qualification/tizen-browser-chromium63.md) has the Dockerfile and the Chrome stand-in wrapper that ran the suite on Chromium 63.0.3239.0. A 2017 browser has known security holes: run it only in a container with no network, and only on the app under test.
+
+**Limits of a browser target:**
+
+- Headless Chrome and Chromium 63 runs qualify the browser path only, never a Samsung TV. Physical TVs stay `unqualified on hardware` until a suite runs on one and its evidence is in `qualification/`.
+- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them must ship its own stub for browser runs; DRM and AVPlay video, memory limits and TV performance are not represented.
+- Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
+- Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
+- Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
+- The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
+
 ## Samsung Tizen
+
+A TV through `sdb` (a target with `device`) is not wired yet: `fahis run` and MCP refuse it with `UNSUPPORTED_CAPABILITY`. The steps below describe what that path will use.
 
 1. Install Tizen Studio CLI on the host so that `sdb` and `tizen` are available on `PATH`.
 2. Turn on developer mode on the TV as Samsung documents, and connect the TV to the same network as the host.
@@ -75,11 +131,13 @@ not yet been run on Windows.
 
 ## Doctor checks
 
-`fahis doctor` runs three TV checks, only when you ask for the platform (`--platform tizen` or `--platform webos`);
+`fahis doctor` runs the TV checks only when you ask for the platform (`--platform tizen` or `--platform webos`);
 otherwise they report `not_applicable`.
 
+- `tizen.devtools.NAME` (with `--platform tizen`): one check per browser target. It passes when the DevTools endpoint answers (the evidence names the Browser string) and fails when it does not.
+
 - `tizen.tools` (with `--platform tizen`): runs `sdb version` and `tizen version`. It fails if a tool is missing from
-  PATH or prints no version. When both work it still warns, because Tizen TV 7.0 is unqualified on hardware (D49).
+  PATH or prints no version. When both work it still warns, because Tizen TV 7.0 is unqualified on hardware (D49). It reports `not_applicable` when every `tizen` target is a browser target.
 - `webos.tools` (with `--platform webos`): runs `--version` on the five `ares-*` tools. It fails if one is missing,
   warns if any is not 3.2.6 (the qualified version), and passes when all five are 3.2.6.
 - `webos.inspector_transport` (with `--platform webos`): always fails in this release. The stock `ares-inspect` forwards

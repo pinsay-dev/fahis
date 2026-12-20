@@ -4,8 +4,12 @@
 
 ## Unreleased
 
+### Added
+- Samsung Tizen web apps in a browser: a `tizen` target with `devtools` (a loopback DevTools port of a Chromium-based browser) runs through `fahis run` and MCP, with page selection (`page`), the media keys on `press_dpad` (`MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT`, `MEDIA_PREVIOUS`), `erase_text` on DOM fields and `no_overflow`. `fahis target add --platform tizen --devtools URL [--page MATCH]` writes such a target, `fahis doctor --platform tizen` checks its endpoint, and JSON reports name the browser engine. Qualified in headless Chrome and on Chromium 63.0.3239.0 in a container; no television was driven, and a TV through `sdb` is still refused ([TV Setup](docs/en/tv-setup.md#samsung-tizen-in-a-browser)).
+
 ### Fixed
-- Docs: the support matrix, TV Compatibility and the comparison page no longer suggest that Samsung Tizen tests run through `fahis run` or MCP. Both refuse `tizen` targets in this version (`platform tizen is not supported yet`); the headless Chrome evidence covers the web driver's own tests only ([Support Matrix](docs/en/support-matrix.md)). A docs test now fails when a qualified row of a platform that `fahis run` and MCP refuse does not say so.
+- `no_overflow` in `fahis run` and MCP no longer refuses every element with "DOM metrics unavailable for this element" on a TV web target: it reads the page's DOM metrics.
+- Docs: the support matrix and the comparison page say exactly what each Samsung Tizen row covers, and a docs test fails when a qualified row of a platform that `fahis run` and MCP refuse does not say so.
 - The remaining absence checks no longer pass on another app's screen (one not in `allowedApps`), as `assert` and `wait` stopped doing in 0.1.12. With the foreground guard on (the default), a `when: {absent: …}` of a `run_flow` and a `repeat` `while` that is an absence check (`absent`, or `count` with `expected: 0`) now fail the block with `PRECONDITION_FAILED` when another app is in front, and a `skipIfAbsent` step whose window ends with another app in front fails with `PRECONDITION_FAILED` instead of being skipped (a `wait` that times out for another reason, such as a text mismatch, keeps its `WAIT_TIMEOUT`). Before, after a crash the flow ran, the loop went on or the step was skipped on the home screen, and the test passed. In MCP, `assert_state`, `wait_for` and the `assert`, `wait` and `preconditions` of `execute_batch` follow the same rule for the session's app: an assert fails at once, a wait polls until its own timeout while another app is in front, and a crash fails it at once ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)).
 
 ## 0.1.12 (2026-12-20)

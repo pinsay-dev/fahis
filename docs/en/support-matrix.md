@@ -14,7 +14,7 @@ result lines. See [Release Policy](release-policy.md) for what "unqualified on h
 Levels:
 
 - `qualified (emulator/simulator)`: a live suite passed on an Android emulator or an Apple simulator.
-- `qualified (headless Chrome)`: the TV web driver passed live tests against the demo web app in headless Chrome.
+- `qualified (headless Chrome)`: the TV web path passed live tests against the demo web app in headless Chrome (and, where the notes say so, in an old Chromium engine in a container). No television is involved.
 - `qualified on TestingBot real devices`: a live suite passed on physical devices in TestingBot's cloud; does not qualify local USB hardware.
 - `unqualified on hardware`: no run on a physical device of this class. Emulators and simulators do not substitute.
 - `not benchmarked`: not measured, so Fahis makes no claim.
@@ -35,7 +35,7 @@ Levels:
 | iOS (physical iPhone, local USB) | All surfaces | unqualified on hardware | none | Requires signing, `iproxy` and a physical device suite; TestingBot evidence does not cover local USB iPhones |
 | tvOS (simulator) | Native, focus and keys | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | Driver level: `fahis run` and MCP are not yet wired for tvOS targets; focus, SELECT and BACK passed on the tvOS 27.2 simulator |
 | tvOS (physical Apple TV) | All surfaces | unqualified on hardware | none | Requires a qualified development-network route and a hardware suite |
-| Samsung Tizen | Web app driver in Chrome | qualified (headless Chrome) | [TV web, headless](../../qualification/tv-web-headless.md) | `fahis run` and MCP open browser targets (`targets.NAME.devtools`, a loopback DevTools port); their end-to-end run through the `fahis` binary is not qualified yet; the web driver passed its tests against `examples/demo-web` in headless Chrome only; no television was driven ([TV Compatibility](tv-compatibility.md)) |
+| Samsung Tizen (browser / DevTools port) | Web app via `fahis run` and MCP | qualified (headless Chrome) | [Tizen browser, headless Chrome](../../qualification/tizen-browser-headless.md), [Tizen browser, Chromium 63](../../qualification/tizen-browser-chromium63.md) | A `tizen` target with `devtools` (a loopback DevTools port) driven through the `fahis` binary against `examples/demo-web`: headless Chrome 159 on macOS arm64, and Chromium 63.0.3239.0 (Linux x86_64, in a container) as the old-engine check. No television was driven; Samsung's TV APIs (`tizen.*`, `webapis.*`) are absent in a browser ([TV Compatibility](tv-compatibility.md)) |
 | Samsung Tizen (physical TV) | All surfaces | unqualified on hardware | none | The `sdb` path is not wired yet: `fahis run` and MCP refuse TV targets with a `device` (`UNSUPPORTED_CAPABILITY`); host-installed Tizen Studio CLI; not run on a television |
 | LG webOS | Web app driver | unsupported | [TV web, headless](../../qualification/tv-web-headless.md) | Automation is refused until the inspector tunnel binds to loopback only |
 | LG webOS (physical TV) | All surfaces | unqualified on hardware | none | Host-installed `@webos-tools/cli`; not run on a television |

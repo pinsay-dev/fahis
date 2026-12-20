@@ -29,7 +29,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 |---|---|---|
 | `fahis init [DIR]` | Available; writes the config, agent instructions, skills and the MCP entry ([MCP Server](mcp.md#what-fahis-init-writes)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | Available; prints the documentation and the agent skills ([below](#fahis-docs)) | `--lang` (global) |
-| `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--platform`, `--force` |
+| `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--platform`, `--force` |
 | `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
 | `fahis doctor --testingbot` | Available; also checks the TestingBot credentials, the account's minutes and that each TestingBot target matches a catalog device; read-only, no session ([TestingBot Real Devices](testingbot.md#3-quickstart)) | `--testingbot` (also runs when the config has a TestingBot target) |
 | `fahis devices` | Available | `--platform`, `--all`, `--worker NAME` ([Remote Workers](workers.md)) |
@@ -68,6 +68,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 ```sh
 fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
 fahis target add android-dev --app com.example.shop --device emulator-5554 --force
+fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://127.0.0.1:9222 --page demo-web
 ```
 
 | Flag | Meaning |
@@ -76,10 +77,12 @@ fahis target add android-dev --app com.example.shop --device emulator-5554 --for
 | `--app ID` | The app ID, instead of `--apk`. |
 | `--avd NAME` | An AVD name. Fahis finds the running emulator of that AVD each time a session starts, so a restarted emulator with a new serial (`emulator-5556`) still works. If the emulator is not running: `PREREQUISITE_MISSING`, "start it with `fahis device start NAME`". Android platforms only. |
 | `--device SERIAL` | A fixed device serial (or simulator name), instead of `--avd`. |
-| `--platform` | `android` (default), `android-tv`, `ios` or `tvos`. |
+| `--devtools URL` | With `--platform tizen`: the loopback DevTools endpoint of a browser (`http://127.0.0.1:PORT`). It makes the target a browser target, instead of `--device`. |
+| `--page MATCH` | With `--devtools`: picks the browser page, a path segment or an http(s) URL prefix. |
+| `--platform` | `android` (default), `android-tv`, `ios`, `tvos` or `tizen` (with `--devtools`: a browser target, see [TV Setup](tv-setup.md#samsung-tizen-in-a-browser)). |
 | `--force` | Replace an existing target of the same name. |
 
-Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`). On success it prints `added target NAME (platform app)` and the next command, `fahis app install NAME`.
+Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`); a `tizen` target sets `--devtools` instead. `fahis app install|launch|stop` refuse a browser target (`UNSUPPORTED_CAPABILITY`). On success it prints `added target NAME (platform app)` and the next command, `fahis app install NAME` (for a browser target, no next command).
 
 ### `fahis validate --promote`
 

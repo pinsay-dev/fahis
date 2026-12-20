@@ -99,8 +99,8 @@
         },
         "smart_tv": {
           "value": "partial",
-          "text_en": "Android TV emulator; tvOS driver level only; Tizen driver level only; LG webOS unsupported",
-          "text_ar": "محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ Tizen على مستوى المشغّل فقط؛ LG webOS غير مدعوم",
+          "text_en": "Android TV emulator; tvOS driver level only; Tizen web apps in a browser (headless Chrome and an old Chromium), no TV; LG webOS unsupported",
+          "text_ar": "محاكي Android TV؛ tvOS على مستوى المشغّل فقط؛ تطبيقات ويب Tizen في متصفح (Chrome بلا واجهة وChromium قديم) دون تلفاز؛ LG webOS غير مدعوم",
           "source": "",
           "matrix": [
             [
@@ -112,8 +112,8 @@
               "Native, focus and keys"
             ],
             [
-              "Samsung Tizen",
-              "Web app driver in Chrome"
+              "Samsung Tizen (browser / DevTools port)",
+              "Web app via `fahis run` and MCP"
             ],
             [
               "LG webOS",
@@ -124,8 +124,8 @@
         },
         "web": {
           "value": "partial",
-          "text_en": "WebView in apps; TV web apps at driver level only; not a browser test tool",
-          "text_ar": "WebView في التطبيقات؛ تطبيقات ويب التلفاز على مستوى المشغّل فقط؛ ليس أداة اختبار متصفحات",
+          "text_en": "WebView in apps; Tizen web apps in a browser through fahis run and MCP; not a browser test tool",
+          "text_ar": "WebView في التطبيقات؛ تطبيقات ويب Tizen في متصفح عبر fahis run وMCP؛ ليس أداة اختبار متصفحات",
           "source": "",
           "matrix": [
             [
@@ -133,8 +133,8 @@
               "WebView"
             ],
             [
-              "Samsung Tizen",
-              "Web app driver in Chrome"
+              "Samsung Tizen (browser / DevTools port)",
+              "Web app via `fahis run` and MCP"
             ]
           ],
           "level": "qualified (emulator/simulator) / qualified (headless Chrome)"

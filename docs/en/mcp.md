@@ -110,7 +110,7 @@ The tool `get_docs` returns the documentation built into the installed Fahis, th
 | `get_screen` | Observes the screen, or reads another page of the last observation with a `cursor`. | No |
 | `get_screen_diff` | Observes again and returns the exact diff from `baseSnapshotId`. | No |
 | `execute_batch` | Runs actions in order; stops at the first failure; no rollback. | Yes |
-| `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20). | Yes |
+| `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20); on Tizen also `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT` and `MEDIA_PREVIOUS` (Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`). `HOME` is refused on Tizen. | Yes |
 | `wait_for` | Waits until a predicate holds. See [Waits and Assertions](waits-assertions.md). | No |
 | `assert_state` | Checks a predicate on a fresh observation; unsatisfied is a failure. | No |
 | `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none). | No |
@@ -129,7 +129,7 @@ Text matching uses the same default as YAML: an omitted `match` takes the projec
 | `op` | Fields | Notes |
 |---|---|---|
 | `open_link` | `url`, `appId` | Both required; `appId` must be in `allowedApps` (`POLICY_DENIED` otherwise). Same URL rules as YAML. |
-| `press_key` | `key`, `repeat` | `key` is one of `enter`, `back`, `home`, `backspace`, `tab`, `search` (lower case; the `press_dpad` tool keeps its upper-case TV keys). |
+| `press_key` | `key`, `repeat` | `key` is one of `enter`, `back`, `home`, `backspace`, `tab`, `search` (lower case; the `press_dpad` tool keeps its upper-case TV keys); on Tizen only `enter`, `back`, `backspace`, `tab`. |
 | `hide_keyboard` | none | Hides the keyboard if one is shown; does nothing when none is. Needs `key_press`. |
 | `erase_text` | `target`, `chars` | Without `chars` the field is cleared. |
 | `clear_state` | `appId` | Needs `appId` in `allowedApps`. Android, and iOS simulators (reinstalls the app; keychain items stay). |
