@@ -25,6 +25,9 @@ var observeScript string
 //go:embed scripts/fill.js
 var fillScript string
 
+//go:embed scripts/erase.js
+var eraseScript string
+
 // Overflow holds client and scroll size of one element in screenshot pixels.
 type Overflow struct{ ClientWidth, ClientHeight, ScrollWidth, ScrollHeight float64 }
 

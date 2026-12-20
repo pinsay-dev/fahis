@@ -285,6 +285,81 @@ func TestFillOutcomes(t *testing.T) {
 	}
 }
 
+func erase(d *Driver, handle string, chars int) (driver.ActionResult, error) {
+	return d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: handle, Chars: chars})
+}
+
+func scriptExpressions(f *fakeCDP) []string {
+	var out []string
+	for _, c := range f.methods() {
+		var in struct{ Expression string }
+		if c.Method == "Runtime.evaluate" && json.Unmarshal(c.Params, &in) == nil && in.Expression != "1+1" {
+			out = append(out, in.Expression)
+		}
+	}
+	return out
+}
+
+func TestEraseText(t *testing.T) {
+	cases := []struct {
+		chars int
+		want  string
+	}{{2, `"chars":2`}, {0, `"chars":0`}}
+	for _, c := range cases {
+		t.Run(c.want, func(t *testing.T) {
+			d, f := newTestDriver(t, nil, TizenBack, `{"found":true,"editable":true,"match":true}`)
+			res, err := erase(d, "1/0", c.chars)
+			if err != nil || res.Outcome != driver.OutcomeConfirmed || res.Verification != driver.VerificationVerified {
+				t.Fatalf("%v %+v", err, res)
+			}
+			expr := scriptExpressions(f)
+			if len(expr) != 1 {
+				t.Fatalf("script calls %d", len(expr))
+			}
+			if !strings.Contains(expr[0], c.want) || !strings.Contains(expr[0], `"handle":"1/0"`) {
+				t.Fatalf("expression lacks %s and the handle: %s", c.want, expr[0])
+			}
+		})
+	}
+}
+
+func TestEraseTextOutcomes(t *testing.T) {
+	cases := []struct {
+		name, result string
+		code         errcode.Code
+		ver          string
+	}{
+		{"not found", `{"found":false}`, errcode.StaleReference, ""},
+		{"not editable", `{"found":true,"editable":false}`, errcode.PreconditionFailed, ""},
+		{"mismatch", `{"found":true,"editable":true,"match":false}`, "", driver.VerificationMismatch},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			d, _ := newTestDriver(t, nil, TizenBack, c.result)
+			res, err := erase(d, "1", 1)
+			if c.code != "" {
+				if errcode.CodeOf(err) != c.code {
+					t.Fatalf("got %v", err)
+				}
+				return
+			}
+			if err != nil || res.Verification != c.ver {
+				t.Fatalf("%v %+v", err, res)
+			}
+		})
+	}
+	d, f := newTestDriver(t, nil, TizenBack, `{"found":true,"editable":true,"match":true}`)
+	if _, err := erase(d, "", 1); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("empty handle: %v", err)
+	}
+	if expr := scriptExpressions(f); len(expr) != 0 {
+		t.Fatalf("empty handle evaluated %d scripts", len(expr))
+	}
+	if _, err := erase(d, "1", -1); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("negative chars: %v", err)
+	}
+}
+
 func TestFillScriptNeverReceivesValueInErrors(t *testing.T) {
 	d, _ := newTestDriver(t, nil, TizenBack, `{"found":false}`)
 	_, err := fill(d, "set_text", "1")
@@ -360,6 +435,14 @@ func TestScriptsVersionHeader(t *testing.T) {
 	for name, s := range map[string]string{"observe": observeScript, "fill": fillScript} {
 		if !strings.HasPrefix(s, "// fahis-dom-script v1\n") {
 			t.Errorf("%s header", name)
+		}
+	}
+}
+
+func TestObserveFocusRule(t *testing.T) {
+	for _, want := range []string{"el !== document.documentElement", "!(el === document.body && !el.hasAttribute('tabindex'))"} {
+		if !strings.Contains(observeScript, want) {
+			t.Errorf("observe script lacks %s", want)
 		}
 	}
 }

@@ -93,7 +93,7 @@ func (d *Driver) Overflow(handle string) (Overflow, bool) {
 	return o, ok
 }
 
-// Execute performs press_key and fill; every other kind is unsupported.
+// Execute performs press_key, fill and erase_text; every other kind is unsupported.
 func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.ActionResult, error) {
 	start := d.opts.Now()
 	switch a.Kind {
@@ -141,6 +141,36 @@ func (d *Driver) Execute(ctx context.Context, a driver.ResolvedAction) (driver.A
 			ver = driver.VerificationVerified
 		}
 		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, Verification: ver, InputMode: "set_text",
+			DispatchedAt: start, Duration: d.opts.Now().Sub(start)}, nil
+	case driver.KindEraseText:
+		if err := d.need(driver.CapFill, false); err != nil {
+			return driver.ActionResult{}, err
+		}
+		if a.Handle == "" {
+			return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "erase_text needs an element handle")
+		}
+		if a.Chars < 0 {
+			return driver.ActionResult{}, errcode.New(errcode.InvalidInput, "erase_text chars must be 0 or more")
+		}
+		s, out, err := evalScript(ctx, d.client, eraseScript, map[string]any{"handle": a.Handle, "chars": a.Chars}, false)
+		if err != nil {
+			return driver.ActionResult{}, mutationErr(out, false, err, "erase_text")
+		}
+		r, err := decodeFillResult(s)
+		if err != nil {
+			return driver.ActionResult{}, err
+		}
+		if !r.found {
+			return driver.ActionResult{}, errcode.New(errcode.StaleReference, "element handle no longer resolves")
+		}
+		if !r.editable {
+			return driver.ActionResult{}, errcode.New(errcode.PreconditionFailed, "element is not editable")
+		}
+		ver := driver.VerificationMismatch
+		if r.match {
+			ver = driver.VerificationVerified
+		}
+		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, Verification: ver,
 			DispatchedAt: start, Duration: d.opts.Now().Sub(start)}, nil
 	}
 	return driver.ActionResult{}, errcode.New(errcode.UnsupportedCapability, "action "+string(a.Kind)+" is unsupported on TV web")
