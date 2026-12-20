@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.12 (2026-12-20)
 
 ### Added
 - iOS: a `tap` on an element in `fahis run` after which the app's tree does not change within about 1 second now passes with the warning `the screen did not change within about 1 s of the tap`. On iOS a touchable layer that is not in the accessibility tree (for example a see-through SwiftUI view with only a tap gesture) can take a tap meant for the element under it, and Fahis cannot see that layer before the tap, so such a tap passed with no sign. The step still passes, and a tap that rightly changes nothing on screen gets the same warning. The limit is described in [Accessibility Limits](docs/en/accessibility-limits.md).
