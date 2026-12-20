@@ -29,7 +29,7 @@ func CheckDevTools(field, raw string) error {
 	if err != nil || u.Scheme != "http" || u.Host == "" || u.Opaque != "" {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must be an http:// URL such as http://127.0.0.1:9222", field))
 	}
-	if u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+	if u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(raw, "#") {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must hold only scheme, host and port, such as http://127.0.0.1:9222", field))
 	}
 	if !LoopbackHost(u.Hostname()) {
@@ -56,7 +56,7 @@ func CheckPage(field, raw string) error {
 			return nil
 		}
 	} else if u, err := url.Parse(raw); err == nil && len(raw) <= 2048 && (u.Scheme == "http" || u.Scheme == "https") &&
-		u.Host != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" {
+		u.Host != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && !strings.Contains(raw, "#") {
 		return nil
 	}
 	return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must be a path segment such as demo-web, or an http(s) URL prefix such as http://127.0.0.1:8080/app/", field))

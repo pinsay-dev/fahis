@@ -144,6 +144,31 @@ func TestCheckTizenDevTools(t *testing.T) {
 	}
 }
 
+func TestCheckTizenBrowserOnlyRunsNoTVTools(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Browser":"Chrome/63.0.3239.0","Protocol-Version":"1.2"}`))
+	}))
+	defer srv.Close()
+
+	r := newFakeRunner()
+	env := tvEnv(r, driver.Tizen)
+	env.TizenDevTools = map[string]string{"tv": srv.URL}
+	env.lookPath = fakeLookPath
+	res := checkTizen(context.Background(), normalizeEnv(env))
+	if len(res) != 2 || res[0].ID != "tizen.devtools.tv" || res[1].ID != "tizen.tools" {
+		t.Fatalf("got %+v", res)
+	}
+	if res[0].Status != Pass || !strings.Contains(res[0].Evidence, "Chrome/63.0.3239.0") {
+		t.Errorf("devtools: %+v", res[0])
+	}
+	if res[1].Status != NotApplicable || !strings.Contains(res[1].Evidence, "only needed for TV targets") {
+		t.Errorf("tools: %+v, want not applicable", res[1])
+	}
+	if len(r.calls) != 0 {
+		t.Fatalf("browser-only config ran TV tools: %v", r.calls)
+	}
+}
+
 func TestWebOSAllQualified(t *testing.T) {
 	res := checkWebOS(context.Background(), normalizeEnv(tvEnv(fakeWebOSRunner(t, nil), driver.WebOS)))
 	if len(res) != 2 {

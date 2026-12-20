@@ -58,15 +58,14 @@ func checkTizen(ctx context.Context, env Env) []Result {
 		}
 		out = append(out, tvResult(env, "tizen.devtools."+name, Pass, clipEvidence(endpoint+" answers: "+v.Browser), ""))
 	}
-	browserOnly := len(env.TizenDevTools) > 0 && !env.TizenTV
+	if len(env.TizenDevTools) > 0 && !env.TizenTV {
+		return append(out, tvResult(env, id, NotApplicable, "sdb and tizen are only needed for TV targets; every tizen target here is a browser target", ""))
+	}
 	if _, ok := env.Lock.Component(tizenComponentName); !ok {
 		return append(out, tvResult(env, id, Fail, "drivers lock has no tizen-studio-cli entry", ""))
 	}
 	v, err := tizen.CLI{Run: tizenRunner(env), LookPath: env.lookPath}.Versions(ctx)
 	if err != nil {
-		if browserOnly {
-			return append(out, tvResult(env, id, NotApplicable, "sdb and tizen are only needed for TV targets; every tizen target here is a browser target", ""))
-		}
 		return append(out, tvResult(env, id, Fail, clipEvidence(err.Error()), "doctor.tizen.tools.install"))
 	}
 	return append(out, tvResult(env, id, Warn, "sdb "+v.SDB+", tizen "+v.TizenCLI+"; Tizen TV 7.0 unqualified on hardware (D49)", "doctor.tizen.tools.unqualified"))
