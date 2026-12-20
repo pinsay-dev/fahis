@@ -79,6 +79,17 @@ The set of fields is closed for every kind. A field that does not belong to the 
 | `other_not_found`, `other_ambiguous` | The same for the `other` selector. |
 | `mismatch` | One element was found and the condition does not hold. |
 
+**An absence check passes on a blank or loading screen.** `absent` (and `count` with `expected: 0`) only means that no element matches right now. On a screen of the app that has not drawn anything yet, or still shows a spinner, nothing matches, so the check passes. Fahis cannot tell when an app has finished loading. First `wait` for something the loaded screen always shows, then check the absence:
+
+```yaml
+- id: loaded
+  wait: {predicate: {kind: visible, selector: {text: {value: "Checkout"}}}}
+- id: no-error
+  assert: {predicate: {kind: absent, selector: {text: {value: "Payment failed"}}}}
+```
+
+Another app's screen (the home screen after a crash) never satisfies an absence check while the [foreground guard](negative-tests.md#the-foreground-guard) is on. Two exceptions: an app listed in `allowedApps` (part of the flow, so it is judged like the app), and a screen whose app Fahis cannot read (the front app is unknown, so the check is judged as before).
+
 A wait keeps polling through these reasons until the timeout. It also polls through a failed observation (`DRIVER_ERROR`, for example while the app's UI thread is too busy to report its screen); if the last poll at the timeout still fails, the wait ends with that error. An assertion fails at once.
 
 A check reports `kind`, `satisfied`, `snapshotId`, `count`, `otherCount`, `subject` and `other` (element refs), `reason`, `observed`, `match` (the matching profile that was used) and `detail` (the explanation of a failed text or `digits` check, or the nearest candidates of a missing element). In MCP a successful result's `check` has `passed`, `kind`, `message`, `match` and `detail` when there are any, and `observed`. A failure in MCP carries the error code and a message without app text, and no `check`. `observed` is the text or direction that was seen; for a sensitive element it is always `[REDACTED]`, and a `text` check on a sensitive element compares the redacted text.

@@ -96,6 +96,16 @@ func TestRemoteRoutes(t *testing.T) {
 		t.Fatalf("ActiveBundleID: %q %v", id, err)
 	}
 	check("ActiveBundleID", h.last(t), "POST", exec, "", `{"args":[{}],"script":"mobile: activeAppInfo"}`)
+	if id, pid, err := c.ActiveApp(ctx); err != nil || id != "com.x.app" || pid != 3 {
+		t.Fatalf("ActiveApp: %q %d %v", id, pid, err)
+	}
+	check("ActiveApp", h.last(t), "POST", exec, "", `{"args":[{}],"script":"mobile: activeAppInfo"}`)
+
+	h.set(200, `{"value":1}`)
+	if state, err := c.AppState(ctx, "com.x.app"); err != nil || state != AppStateNotRunning {
+		t.Fatalf("AppState: %d %v", state, err)
+	}
+	check("AppState", h.last(t), "POST", exec, "", `{"args":[{"bundleId":"com.x.app"}],"script":"mobile: queryAppState"}`)
 
 	h.set(200, `{"value":null}`)
 	if err := c.PressButton(ctx, driver.IOS, "volumeUp"); err != nil {

@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -1204,22 +1205,38 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
+		absence := isAbsence(*s.Action.Predicate)
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
 			snap, err := e.sess.Observe(ctx)
-			if err == nil {
-				if gerr := e.guard.see(snap); gerr != nil {
-					if isCrash(gerr) {
-						return nil, gerr
-					}
-					// A satisfied predicate wins over the guard.
-					if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
-						return nil, gerr
-					}
+			if err != nil {
+				return snap, err
+			}
+			gerr := e.guard.see(snap)
+			if gerr != nil && isCrash(gerr) {
+				return nil, gerr
+			}
+			if other := e.guard.foreign(snap); absence && other != "" {
+				// ASR-02: another app's screen never satisfies an absence. Until the guard's grace ends it is one
+				// unsatisfied poll (Wait polls on and restarts a stableFor window); at the wait's timeout it is the
+				// step's error (foreignFrame, below).
+				if gerr != nil {
+					return nil, gerr
+				}
+				return nil, foreignFrame{errcode.New(errcode.DriverError, "another app is in front: "+other), notInFront(absenceWhat, other)}
+			}
+			if gerr != nil {
+				// A satisfied (presence) predicate wins over the guard.
+				if c, cerr := assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp}); cerr != nil || !c.Satisfied {
+					return nil, gerr
 				}
 			}
-			return snap, err
+			return snap, nil
 		}
 		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp}, assertion.SystemClock)
+		var ff foreignFrame
+		if errors.As(err, &ff) && ctx.Err() == nil {
+			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
+		}
 		if check.Kind != "" {
 			c := check
 			sr.Check = &c
@@ -1248,6 +1265,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		var check assertion.Check
 		if err == nil {
 			err = e.guard.crashed(snap)
+		}
+		if other := e.guard.foreign(snap); err == nil && other != "" && isAbsence(*s.Action.Predicate) {
+			err = notInFront(absenceWhat, other) // ASR-02
 		}
 		if err == nil {
 			check, err = assertion.Evaluate(*s.Action.Predicate, snap, assertion.Options{AllowsApp: e.policy().AllowsApp})
@@ -1326,15 +1346,44 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	if needsAppReset(s) {
 		bound += appResetBudget
 	}
+	// A launch of the app under test is confirmed after dispatch against the app that was in front before it
+	// (confirmLaunched); a valid capture is reused, otherwise one is taken here and the launch resolves against it.
+	// A session that cannot reuse it (a worker's) is not read twice: its pre-launch app stays unknown.
+	// The read before the launch runs under the action call's bound, as the read inside Session.Do does: a read that
+	// hangs ends the step at the bound, with the launch not sent.
 	dctx, dcancel := context.WithTimeout(ctx, bound)
+	confirmLaunch := s.Action.Op == action.OpLaunch && s.Action.AppID == e.appID && e.guard.on()
+	var preLaunch *snapshot.Snapshot
+	if _, reusable := e.sess.(target.OptionDoer); confirmLaunch && reusable {
+		if lo, ok := e.sess.(target.LatestObserver); ok {
+			if snap, valid := lo.Latest(); valid {
+				preLaunch = snap
+			}
+		}
+		if preLaunch == nil {
+			preLaunch, _ = e.sess.Observe(dctx) // an error leaves the front app unknown; the launch is not refused for it
+			if dctx.Err() != nil {
+				dcancel()
+				if ctx.Err() != nil {
+					failStep(ctx.Err(), string(errcode.NotStarted))
+				} else {
+					failStep(errcode.New(errcode.ActionTimeout, fmt.Sprintf("the screen before the launch was not read within %.1f s; the launch was not sent", bound.Seconds())), string(errcode.NotStarted))
+				}
+				return sr, false
+			}
+		}
+	}
 	var res driver.ActionResult
 	var err error
 	var after *snapshot.Snapshot
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
 	terminates := s.Action.Op == action.OpTerminate && isOD
-	if isOD && (awaited != nil || swipeSettles || terminates) {
+	if isOD && (awaited != nil || swipeSettles || terminates || preLaunch != nil) {
 		o := session.DoOptions{Fresh: awaited}
+		if preLaunch != nil {
+			o.Fresh = preLaunch
+		}
 		if swipeSettles {
 			o.After = driver.ObserveOptions{NoIdleWait: true}
 		}
@@ -1350,7 +1399,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
 	} else {
-		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
+		res, after, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
@@ -1397,6 +1446,16 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		sr.Status, sr.ErrorCode, sr.Message = StepFailed, string(errcode.InputVerificationUnavailable), "the entered text did not verify"
 		return sr, false
 	}
+	if confirmLaunch {
+		pre := ""
+		if preLaunch != nil {
+			pre = preLaunch.AppID
+		}
+		if err := e.confirmLaunched(ctx, after, pre); err != nil {
+			failStep(err, sr.Outcome) // the launch was sent: its outcome stays the driver's
+			return sr, false
+		}
+	}
 	if swipeSettles {
 		// The swipe happened (sr.Outcome stays the driver's): the next step starts on a screen that stopped moving.
 		var sel selector.Selector
@@ -1412,6 +1471,80 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	sr.Status = StepPassed
 	return sr, false
+}
+
+// confirmLaunched checks a launch step of the app under test, starting from the post-launch observation snap (nil:
+// observe), with pre the app that was in front before the launch ("" = unknown). ASR-02: a launch was `confirmed`
+// once the start command was sent, also for an app that died while starting. It returns nil once the app (or an
+// allowed app) is in front, or another app than pre (a system dialog the app asked for at start: Android's permission
+// controller, iOS's SpringBoard alert over the app); it fails on a crash, or when pre is still in front at the end of
+// the guard's grace (the launch did not bring the app to the front). A front app never known ends as passed: the
+// absence rule and the crash detector still judge the next steps. Limit: a relaunch of the app while it is in front
+// (pre = the app) is confirmed by any other screen, the home screen of a crash at start included; the next step judges
+// that screen.
+func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot, pre string) error {
+	deadline := time.Now().Add(e.guard.grace)
+	var lastErr error
+	still := "" // pre, while it is seen in front
+	for {
+		if snap != nil {
+			if err := e.guard.crashed(snap); err != nil {
+				return err
+			}
+			switch app := snap.AppID; {
+			case app == "":
+				still = "" // unknown, as if never known
+			case e.guard.foreign(snap) == "", pre == "", app != pre:
+				return nil
+			case e.appBehind(ctx):
+				return nil // iOS: a system alert (named SpringBoard, like the home screen) over the running app
+			default:
+				still = app
+			}
+		}
+		if !time.Now().Before(deadline) {
+			switch {
+			case snap == nil && lastErr != nil:
+				return lastErr // the last read failed: what is in front now is not known
+			case still != "":
+				return notInFront(fmt.Sprintf("the launch did not bring it to the front within %.1f s", e.guard.grace.Seconds()), still)
+			}
+			return nil
+		}
+		select {
+		case <-time.After(min(e.pollInterval(), time.Until(deadline))):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		var err error
+		snap, err = e.sess.Observe(ctx)
+		if err != nil {
+			if errcode.CodeOf(err) != errcode.DriverError || ctx.Err() != nil {
+				return err
+			}
+			snap, lastErr = nil, err // a read failing while the app starts is one more poll
+		}
+	}
+}
+
+// appBehindProber is a driver that can tell whether the app under test runs in front behind another app's window
+// (the Apple driver: a system alert is named SpringBoard, as the home screen is).
+type appBehindProber interface {
+	AppUnderTestInFront(ctx context.Context) (bool, error)
+}
+
+// appBehind reports whether the session's driver says the app under test is in front behind the observed app.
+func (e *executor) appBehind(ctx context.Context) bool {
+	ss, ok := e.sess.(*session.Session)
+	if !ok {
+		return false
+	}
+	p, ok := ss.Driver.(appBehindProber)
+	if !ok {
+		return false
+	}
+	in, err := p.AppUnderTestInFront(ctx)
+	return err == nil && in
 }
 
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive

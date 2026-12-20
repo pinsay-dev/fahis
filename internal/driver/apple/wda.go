@@ -591,26 +591,59 @@ func (c *Client) FrontSource(ctx context.Context) ([]byte, error) {
 
 // ActiveBundleID calls the session-less GET /wda/activeAppInfo and returns the bundle id of the app in front.
 func (c *Client) ActiveBundleID(ctx context.Context) (string, error) {
+	id, _, err := c.ActiveApp(ctx)
+	return id, err
+}
+
+// ActiveApp calls the session-less GET /wda/activeAppInfo (mobile: activeAppInfo on a hub) and returns the bundle id
+// and the process id of the app in front (pid 0 when WDA does not name one).
+func (c *Client) ActiveApp(ctx context.Context) (string, int, error) {
+	var v struct {
+		BundleID string `json:"bundleId"`
+		PID      int    `json:"pid"`
+	}
 	if c.remote != nil {
-		var v struct {
-			BundleID string `json:"bundleId"`
-		}
 		if err := c.Execute(ctx, "mobile: activeAppInfo", map[string]any{}, &v); err != nil {
-			return "", err
+			return "", 0, err
 		}
-		return v.BundleID, nil
+		return v.BundleID, v.PID, nil
 	}
 	r, err := c.call(ctx, request{method: http.MethodGet, route: "/wda/activeAppInfo", session: false, limit: smallResponseLimit})
 	if err != nil {
-		return "", err
-	}
-	var v struct {
-		BundleID string `json:"bundleId"`
+		return "", 0, err
 	}
 	if err := r.decode(&v, "activeAppInfo value is not an object"); err != nil {
-		return "", err
+		return "", 0, err
 	}
-	return v.BundleID, nil
+	return v.BundleID, v.PID, nil
+}
+
+// App states of POST /wda/apps/state (XCUIApplicationState).
+const (
+	AppStateUnknown           = 0
+	AppStateNotRunning        = 1
+	AppStateRunningForeground = 4
+)
+
+// AppState calls POST /session/{id}/wda/apps/state (mobile: queryAppState on a hub) for bundleID: 1 = not running,
+// 2 = suspended in the background, 3 = running in the background, 4 = in front.
+func (c *Client) AppState(ctx context.Context, bundleID string) (int, error) {
+	var state int
+	if c.remote != nil {
+		if err := c.Execute(ctx, "mobile: queryAppState", map[string]any{"bundleId": bundleID}, &state); err != nil {
+			return AppStateUnknown, err
+		}
+		return state, nil
+	}
+	r, err := c.call(ctx, request{method: http.MethodPost, route: "/wda/apps/state", body: map[string]string{"bundleId": bundleID},
+		session: true, limit: smallResponseLimit})
+	if err != nil {
+		return AppStateUnknown, err
+	}
+	if err := r.decode(&state, "apps/state value is not a number"); err != nil {
+		return AppStateUnknown, err
+	}
+	return state, nil
 }
 
 var validUsing = map[string]bool{"accessibility id": true, "class name": true, "predicate string": true, "class chain": true}
