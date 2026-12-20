@@ -134,6 +134,54 @@ func TestLocalDeviceHasNoCloudFields(t *testing.T) {
 	}
 }
 
+type deviceOpener struct {
+	serial, mode, engine string
+}
+
+func (o *deviceOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
+	d := &fakeDriver{scene: staticScene(titleNode), caps: defaultCaps()}
+	return &target.Opened{
+		Session:      session.New(opt.SessionID, d, target.RedactPolicy(opt.Config.Privacy), 0),
+		Capabilities: d.caps, Platform: driver.Android, AppID: testApp,
+		Serial: o.serial, TargetMode: o.mode, Engine: o.engine,
+	}, nil
+}
+
+func TestReportDeviceModeAndEngine(t *testing.T) {
+	path := writeTest(t, t.TempDir(), "a.fahis.yaml", "", assertTitle)
+	op := &deviceOpener{serial: "http://127.0.0.1:9222", mode: "devtools", engine: "Chrome/63.0.3239.0"}
+	tr := runOne(t, testOptions(op), path)
+	want := Device{Serial: "http://127.0.0.1:9222", Mode: "devtools", Engine: "Chrome/63.0.3239.0"}
+	if tr.Device == nil || *tr.Device != want {
+		t.Fatalf("device = %+v, want %+v", tr.Device, want)
+	}
+	b, err := json.Marshal(tr.Device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"mode":"devtools","engine":"Chrome/63.0.3239.0"`) {
+		t.Errorf("device json = %s", b)
+	}
+
+	tr = runOne(t, testOptions(&deviceOpener{serial: "emulator-5580"}), path)
+	if want := (Device{Serial: "emulator-5580"}); tr.Device == nil || *tr.Device != want {
+		t.Fatalf("device = %+v, want %+v", tr.Device, want)
+	}
+	b, err = json.Marshal(tr.Device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]string
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"mode", "engine"} {
+		if _, has := m[k]; has {
+			t.Errorf("device json = %s, want no %q", b, k)
+		}
+	}
+}
+
 func TestRequestForTestingBotSharesOneKey(t *testing.T) {
 	o := cloudOptions(&cloudOpener{})
 	got := o.requestFor(loadedTest{path: "x.fahis.yaml"}, "tb")

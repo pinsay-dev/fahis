@@ -3,6 +3,8 @@ package doctor
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -109,6 +111,36 @@ func TestTizenLockEntryMissing(t *testing.T) {
 	res := checkTizen(context.Background(), normalizeEnv(env))
 	if res[0].Status != Fail || res[0].Evidence != "drivers lock has no tizen-studio-cli entry" {
 		t.Errorf("got %+v", res[0])
+	}
+}
+
+func TestCheckTizenDevTools(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Browser":"Chrome/63.0.3239.0","Protocol-Version":"1.2"}`))
+	}))
+	defer srv.Close()
+
+	env := tvEnv(newFakeRunner(), driver.Tizen)
+	env.TizenDevTools = map[string]string{"tv": srv.URL, "down": "http://127.0.0.1:1"}
+	env.lookPath = func(string) (string, error) { return "", errors.New("not found") }
+	res := checkTizen(context.Background(), normalizeEnv(env))
+	if len(res) != 3 || res[0].ID != "tizen.devtools.down" || res[1].ID != "tizen.devtools.tv" || res[2].ID != "tizen.tools" {
+		t.Fatalf("got %+v", res)
+	}
+	if res[0].Status != Fail || !strings.Contains(res[0].Evidence, "--remote-debugging-port=1") {
+		t.Errorf("down: %+v", res[0])
+	}
+	if res[1].Status != Pass || !strings.Contains(res[1].Evidence, "Chrome/63.0.3239.0") {
+		t.Errorf("tv: %+v", res[1])
+	}
+	if res[2].Status != NotApplicable {
+		t.Errorf("tools: %+v, want not applicable", res[2])
+	}
+
+	env.TizenTV = true
+	res = checkTizen(context.Background(), normalizeEnv(env))
+	if len(res) != 3 || res[2].ID != "tizen.tools" || res[2].Status != Fail {
+		t.Fatalf("with a TV target: %+v", res)
 	}
 }
 

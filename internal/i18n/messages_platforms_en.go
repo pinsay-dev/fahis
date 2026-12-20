@@ -15,6 +15,7 @@ var enPlatforms = map[string]string{
 	"doctor.tv.status.fail":                "%s: failed.",
 	"doctor.tv.status.not_applicable":      "%s: not applicable.",
 	"doctor.tizen.tools.install":           "Install Tizen Studio with the TV extension yourself and put sdb and tizen on PATH; Fahis never installs or bundles it.",
+	"doctor.tizen.devtools.start":          "Start the browser with --remote-debugging-port=<port> (the port in targets.NAME.devtools) and open the app's page in it.",
 	"doctor.tizen.tools.unqualified":       "Tizen TV automation is unqualified on real hardware; results may differ on your TV.",
 	"doctor.webos.tools.install":           "Install @webos-tools/cli 3.2.6 yourself (npm install -g @webos-tools/cli@3.2.6); Fahis never installs Node.js or global npm packages.",
 	"doctor.webos.tools.version":           "Install @webos-tools/cli 3.2.6, the qualified version.",

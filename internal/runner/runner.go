@@ -748,8 +748,8 @@ func (r *runCtx) runTest(ctx context.Context, tr TestResult, t *testspec.Test) T
 	tr.Capabilities = final.caps
 	if c := final.cloud; c != nil {
 		tr.Device = &Device{Serial: c.Serial, OS: c.OSVersion, Model: c.Model, Name: c.DeviceName, Provider: c.Provider, SessionID: c.SessionID, DashboardURL: c.DashboardURL}
-	} else if final.serial != "" {
-		tr.Device = &Device{Serial: final.serial}
+	} else if final.serial != "" || final.engine != "" {
+		tr.Device = &Device{Serial: final.serial, Mode: final.mode, Engine: final.engine}
 	}
 	if final.appID != "" {
 		tr.AppID = final.appID
@@ -815,16 +815,17 @@ func exitCodeOf(res Result, code string, cancelled bool) int {
 // attemptOut is an Attempt plus what the test result needs.
 type attemptOut struct {
 	Attempt
-	required   int
-	cleanupErr string
-	caps       []string
-	appID      string
-	serial     string
-	cloud      *target.CloudInfo
-	unknown    bool // a mutation had an uncertain outcome: never retry
-	cancelled  bool
-	artifacts  []Artifact
-	heal       *healer.State // failure state of a locator failure (Healing != off)
+	required     int
+	cleanupErr   string
+	caps         []string
+	appID        string
+	serial       string
+	mode, engine string
+	cloud        *target.CloudInfo
+	unknown      bool // a mutation had an uncertain outcome: never retry
+	cancelled    bool
+	artifacts    []Artifact
+	heal         *healer.State // failure state of a locator failure (Healing != off)
 }
 
 // stepFail describes the first failing step of an attempt.
@@ -944,6 +945,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	out.caps = capabilityNames(op.Capabilities)
 	out.appID = string(op.AppID)
 	out.serial = op.Serial
+	out.mode, out.engine = op.TargetMode, op.Engine
 	out.cloud = op.Cloud
 	out.Warnings = append([]string(nil), op.Warnings...)
 

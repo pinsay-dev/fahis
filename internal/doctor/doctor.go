@@ -66,10 +66,14 @@ type Env struct {
 	SDKRoot   string
 	Device    string
 	Platforms []driver.Platform
-	Lock      buildinfo.Lock
-	Run       android.Runner
-	Getenv    func(string) string
-	GOOS      string
+	// TizenDevTools maps each tizen browser target's name to its DevTools endpoint (targets.NAME.devtools).
+	TizenDevTools map[string]string
+	// TizenTV is true when a tizen target has a device (a TV through sdb).
+	TizenTV bool
+	Lock    buildinfo.Lock
+	Run     android.Runner
+	Getenv  func(string) string
+	GOOS    string
 
 	// TestingBot enables the TestingBot checks (nil: not listed).
 	TestingBot *TestingBotEnv
