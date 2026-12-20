@@ -1,0 +1,48 @@
+package runner
+
+import (
+	"context"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+)
+
+// WarnTapNoChange starts the warning of an iOS tap after which the app's tree did not change (L4).
+const WarnTapNoChange = "the screen did not change within about 1 s of the tap"
+
+// tapNoChangeWarning is the whole warning: on iOS a layer that only has a tap gesture is not in the accessibility
+// tree, so XCTest reports the target under it hittable and the tap goes to the layer (CEO d-01ma8j4ph3e2tw01d3ztq9g7vg,
+// option 2: a warning, the step still passes).
+const tapNoChangeWarning = WarnTapNoChange + "; on iOS a touchable layer that is not in the accessibility tree may " +
+	"have taken it: check something only this tap causes (Accessibility Limits)"
+
+// tapChangeWindow is how long after an iOS tap a change of the tree is waited for before the warning.
+var tapChangeWindow = time.Second
+
+// tapCheckReadBudget bounds the one late observation (a slow cloud iPhone reads its tree in seconds).
+const tapCheckReadBudget = 5 * time.Second
+
+// tapUnchanged reports whether the app's tree was the same before an iOS tap (before), right after it (after), and
+// once more when tapChangeWindow has passed since done. A tree that differed right after costs no further read; a
+// late read that fails or is cancelled counts as changed (no warning on a guess).
+func (e *executor) tapUnchanged(ctx context.Context, before, after *snapshot.Snapshot, done time.Time) bool {
+	if !snapshot.SameContent(before, after) {
+		return false
+	}
+	if wait := time.Until(done.Add(tapChangeWindow)); wait > 0 {
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return false
+		case <-t.C:
+		}
+	}
+	rctx, cancel := context.WithTimeout(ctx, tapCheckReadBudget)
+	defer cancel()
+	late, err := e.sess.Observe(rctx)
+	if err != nil {
+		return false
+	}
+	return snapshot.SameContent(before, late)
+}

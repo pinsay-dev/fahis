@@ -26,3 +26,7 @@ Fahis is not an accessibility audit tool. A passing test shows that a flow ran a
 ## 5. TV Focus Limits
 
 On TV, focus moves with DPAD keys, and what Fahis can see of focus depends on the platform. The capabilities that Fahis detects on each TV path are listed in [TV Compatibility](tv-compatibility.md), and the Android TV details are in [Android TV](android-tv.md).
+
+## 6. iOS: Touchable Layers Outside the Tree
+
+On iOS, Fahis sees only what the accessibility tree contains, and so does XCTest's check that an element can be tapped. A layer that only takes touches (for example a SwiftUI view with only `.onTapGesture`, or a UIKit view with only a gesture recognizer) is not in that tree. When such a layer lies over the target, even a see-through one, Fahis sees the target as uncovered, the tap goes to the layer, and the `tap` step passes. Fahis cannot detect this before the tap. In `fahis run`, a `tap` on an element after which the app's tree does not change within about 1 second still passes, with the warning `the screen did not change within about 1 s of the tap` in `run.json` and the report. A tap that rightly changes nothing on screen gets the same warning. After an important tap, assert something that only that tap causes. A cover that is in the accessibility tree (a button, or a layer marked as one) hides the target from the tree, and the tap fails with `ELEMENT_NOT_FOUND`.

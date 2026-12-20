@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### Added
+- iOS: a `tap` on an element in `fahis run` after which the app's tree does not change within about 1 second now passes with the warning `the screen did not change within about 1 s of the tap`. On iOS a touchable layer that is not in the accessibility tree (for example a see-through SwiftUI view with only a tap gesture) can take a tap meant for the element under it, and Fahis cannot see that layer before the tap, so such a tap passed with no sign. The step still passes, and a tap that rightly changes nothing on screen gets the same warning. The limit is described in [Accessibility Limits](docs/en/accessibility-limits.md).
+
 ### Fixed
 - Android: a `fill` with `inputMode` `auto` (the default) or `set_text` on a Flutter text field that was not focused no longer passes with nothing typed. Flutter ignores the text until the field is focused, but still reports the text as entered, so the step passed, and a later `text` check of the field passed too, while the app held nothing (also for passwords). Fahis now focuses every field that can take focus before it types, and the step fails with `PRECONDITION_FAILED` when the field does not take focus. Before, only a Flutter field with a `Semantics` identifier was focused first; a `tap` on the field before the `fill` is no longer needed. Because the field is now tapped, a device keyboard other than the Fahis keyboard may open: put `hide_keyboard` before a `tap` on an element it covers. When a field takes focus only from a tap and the keyboard covers its centre (as far as Fahis can read the keyboard's area: like `tap`, an unreadable area does not count as covered), Fahis does not tap the keyboard: the step fails with `PRECONDITION_FAILED` and nothing is typed.
 

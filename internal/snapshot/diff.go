@@ -390,3 +390,19 @@ func Reconstruct(base *Snapshot, d *Diff) (*Snapshot, error) {
 	}
 	return out, nil
 }
+
+// SameContent reports whether a and b show the same screen: the same session, platform, app, context and window, and
+// the same elements in the same order, compared without their refs and keys.
+func SameContent(a, b *Snapshot) bool {
+	if !a.SameScreenContext(b) || len(a.Elements) != len(b.Elements) {
+		return false
+	}
+	for i := range a.Elements {
+		x, y := a.Elements[i], b.Elements[i]
+		x.Key, y.Key, x.ParentKey, y.ParentKey = "", "", "", ""
+		if !sameContent(&x, &y) {
+			return false
+		}
+	}
+	return true
+}
