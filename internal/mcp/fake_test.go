@@ -129,6 +129,7 @@ type fakeOpener struct {
 	err     error
 	opts    []target.Options
 	events  []string // "locale:<l>" and "launch", in call order
+	noAppID bool     // the opened target has no app id
 }
 
 func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
@@ -141,11 +142,15 @@ func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened
 	d := o.newDrv()
 	o.drivers = append(o.drivers, d)
 	caps, _ := d.Capabilities(context.Background())
+	appID := driver.AppID("dev.pinsay.fahis.demo")
+	if o.noAppID {
+		appID = ""
+	}
 	return &target.Opened{
 		Session:      session.New(opt.SessionID, d, target.RedactPolicy(opt.Config.Privacy), 0),
 		Capabilities: caps,
 		Platform:     driver.Android,
-		AppID:        "dev.pinsay.fahis.demo",
+		AppID:        appID,
 		Warnings:     []string{"unicode IME not available: fake"},
 		SetLocale: func(_ context.Context, l string) error {
 			o.mu.Lock()

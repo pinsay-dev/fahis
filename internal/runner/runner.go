@@ -1318,11 +1318,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
 		absence := isAbsence(*s.Action.Predicate)
+		lastForeign := "" // the app in front at the last observation when it is another app (a skipIfAbsent wait)
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
 			snap, err := e.sess.Observe(ctx)
 			if err != nil {
 				return snap, err
 			}
+			lastForeign = e.guard.foreign(snap)
 			gerr := e.guard.see(snap)
 			if gerr != nil && isCrash(gerr) {
 				return nil, gerr
@@ -1348,6 +1350,11 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		var ff foreignFrame
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
+		}
+		if s.SkipIfAbsent && lastForeign != "" && errcode.CodeOf(err) == errcode.WaitTimeout && check.Reason == "not_found" && ctx.Err() == nil {
+			// ASR-02: a wait that timed out on another app's screen did not see its target absent; it is not skipped
+			// (runOne skips exactly this case). Any other timeout keeps its WAIT_TIMEOUT and check.
+			err, check = notInFront(skipWhat, lastForeign), assertion.Check{}
 		}
 		if check.Kind != "" {
 			c := check
