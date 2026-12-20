@@ -3,6 +3,7 @@ package runner
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestTagsSelectingNothingIsInvalidInput(t *testing.T) {
 	if codeOf(err) != errcode.InvalidInput {
 		t.Fatalf("err = %v, res = %+v; want INVALID_INPUT", err, res)
 	}
-	want := "no tests match --tag smok, logn (3 test files, tags in them: login, smoke)"
+	want := `no test has --tag "smok", "logn" (3 test files, tags in them: login, smoke)`
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("message = %q, want it to contain %q", err.Error(), want)
 	}
@@ -34,7 +35,39 @@ func TestTagsSelectingNothingIsInvalidInput(t *testing.T) {
 	// No file has any tag: the message says so.
 	o.Tags = []string{"smoke"}
 	_, err = Run(context.Background(), []string{pc}, o)
-	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "(1 test files, tags in them: none)") {
+	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "(1 test file, tags in them: none)") {
+		t.Fatalf("err = %v", err)
+	}
+
+	// A repeated tag is named once; a tag that differs only by a space shows it (quoted).
+	o.Tags = []string{"smok", "smok", " smoke"}
+	_, err = Run(context.Background(), []string{pa, pb}, o)
+	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), `no test has --tag "smok", " smoke" (2 test files`) {
+		t.Fatalf("err = %v", err)
+	}
+
+	// --tag smoke,login is one tag: the message says to give one tag per flag.
+	o.Tags = []string{"smoke,login"}
+	_, err = Run(context.Background(), []string{pa, pb}, o)
+	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(),
+		`("smoke,login" is one tag: give one tag per flag, --tag smoke --tag login)`) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// The tags the files have are listed up to 20, then counted.
+func TestTagsSelectingNothingCapsTheList(t *testing.T) {
+	dir := t.TempDir()
+	var tags []string
+	for i := range 25 {
+		tags = append(tags, fmt.Sprintf("t%02d", i))
+	}
+	p := writeTest(t, dir, "a.fahis.yaml", "tags: ["+strings.Join(tags, ", ")+"]\n", assertTitle)
+	o := testOptions(newOpener(staticScene(titleNode)))
+	o.Tags = []string{"x"}
+	_, err := Run(context.Background(), []string{p}, o)
+	if codeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), "t18, t19 and 5 more)") ||
+		strings.Contains(err.Error(), "t20") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -54,12 +87,23 @@ func TestUnmatchedTagWarns(t *testing.T) {
 	if len(res.Tests) != 1 || res.ExitCode != errcode.ExitOK {
 		t.Fatalf("tests = %d, exit = %d", len(res.Tests), res.ExitCode)
 	}
-	if !strings.Contains(log.String(), "warning: --tag smok matches no test") {
+	if !strings.Contains(log.String(), `warning: no test has --tag "smok"`) {
 		t.Fatalf("log = %q", log.String())
 	}
 
+	// Two dead tags, one of them repeated: one line, each named once. A repeated live tag warns nothing.
 	log.Reset()
-	o.Tags = []string{"smoke"}
+	o.Tags = []string{"smoke", "smok", "logn", "smok"}
+	if _, err := Run(context.Background(), []string{pa}, o); err != nil {
+		t.Fatal(err)
+	}
+	if got := log.String(); !strings.HasPrefix(got, "warning: no test has --tag \"smok\", \"logn\"\n") ||
+		strings.Count(got, "warning:") != 1 {
+		t.Fatalf("log = %q", got)
+	}
+
+	log.Reset()
+	o.Tags = []string{"smoke", "smoke"}
 	if _, err := Run(context.Background(), []string{pa}, o); err != nil {
 		t.Fatal(err)
 	}

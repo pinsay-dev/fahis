@@ -133,7 +133,7 @@ finally:
 | `schemaVersion` | نعم | يجب أن يكون `1`. |
 | `name` | نعم | اسم الاختبار، غير فارغ. |
 | `status` | نعم | `draft` (مسودة) أو `validated` (مُتحقَّق منه) (انظر أدناه). |
-| `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها. |
+| `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها ([مرجع سطر الأوامر](cli.md#fahis-run---tag)). |
 | `platforms` | نعم | قائمة غير فارغة من منصات فريدة: `android` و`android-tv` و`ios` و`tvos` و`tizen` و`webos`. |
 | `app` | نعم | معرّف تطبيق واحد بالضبط لكل منصة مُعلنة، ولا غيرها. |
 | `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key` و`hide_keyboard`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |

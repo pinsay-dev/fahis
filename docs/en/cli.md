@@ -42,7 +42,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 | `fahis mcp` | Available ([MCP Server](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | Available ([YAML Tests](yaml-tests.md)); `--format typescript` writes a `.fahis.ts` file ([TypeScript SDK](typescript.md)) | `--out` (required), `--name`, `--format yaml` or `typescript`, `--overwrite` |
 | `fahis validate PATH...` | Available ([below](#fahis-validate---promote)) | `--strict=true`, `--promote` |
-| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`, `md`; default `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`, `--var` (below), `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
+| `fahis run PATH...` | Available | `--target`, `--timeout`, `--retries`, `--report` (`json`, `junit`, `html`, `md`; default `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag` and `--var` (below), `--workers` ([Scheduling](scheduling.md)), `--healing` ([Repair](repair.md)), `--record-baselines` ([Visual Baselines](baselines.md)) (`--headed`: later phases) |
 | `fahis report RUN_ID` | Available for `json`, `junit`, `html` and `md` ([Reports](reports.md)); `--open` later | `--format` (`html` default, `md`, `json` or `junit`), `--out` (required), `--output` |
 | `fahis heal propose RUN_ID` | Available ([Repair](repair.md)) | `--out` (required), `--test`, `--output` |
 | `fahis heal apply PATCH` | Available ([Repair](repair.md)) | `--check`, `--choose STEP=N` |
@@ -91,7 +91,7 @@ Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`). On succes
 
 ### `fahis run --tag`
 
-`--tag TAG` (repeatable) runs only the tests that have any of the tags. A run where no test has any of them fails with `INVALID_INPUT` (exit code `2`) before any device is touched, and writes no run record, like a run with no test files; the message names the tags the files have: `no tests match --tag smok (12 test files, tags in them: login, smoke)`. When one tag selects tests and another selects none, the run goes on and prints `warning: --tag <tag> matches no test` on stderr.
+`--tag TAG` (repeatable, one tag per flag: `--tag smoke --tag login`; `--tag smoke,login` is the one tag `smoke,login`) runs only the tests that have any of the tags. A run where no test has any of them fails with `INVALID_INPUT` (exit code `2`) before any device is touched, and writes no run record, like a run with no test files; the message names the tags the files have (the first 20): `no test has --tag "smok" (12 test files, tags in them: login, smoke)`. When one tag selects tests and another selects none, the run goes on and prints `warning: no test has --tag "<tag>"` on stderr.
 
 ### `fahis run --var`
 

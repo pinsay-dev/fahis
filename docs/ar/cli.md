@@ -42,7 +42,7 @@ title: مرجع سطر الأوامر CLI
 | `fahis mcp` | متاح ([خادم MCP](mcp.md)) | `--transport`, `--listen`, `--token-file`, `--tls-cert`, `--tls-key`, `--allowed-origin`, `--target`, `--read-only` |
 | `fahis save SESSION_ID` | متاح ([اختبارات YAML](yaml-tests.md))؛ و`--format typescript` يكتب ملف `.fahis.ts` ([TypeScript SDK](typescript.md)) | `--out` (مطلوب), `--name`, `--format` (`yaml` أو `typescript`), `--overwrite` |
 | `fahis validate PATH...` | متاح (أدناه) | `--strict=true`, `--promote` |
-| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html` و`md`؛ الافتراضي `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`, `--tag`، و`--var` (أدناه)، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
+| `fahis run PATH...` | متاح | `--target`, `--timeout`, `--retries`, `--report` (`json` و`junit` و`html` و`md`؛ الافتراضي `json,junit,html`), `--output`, `--allow-optional`, `--fail-fast`، و`--tag` و`--var` (أدناه)، و`--workers` ([الجدولة](scheduling.md))، و`--healing` ([إصلاح المحدّدات](repair.md))، و`--record-baselines` ([الخطوط الأساسية البصرية](baselines.md)) (`--headed`: مراحل لاحقة) |
 | `fahis report RUN_ID` | متاح لـ `json` و`junit` و`html` و`md` ([التقارير](reports.md))؛ و`--open` لاحقاً | `--format` (الافتراضي `html`، أو `md` أو `json` أو `junit`)، و`--out` (مطلوب)، و`--output` |
 | `fahis heal propose RUN_ID` | متاح ([إصلاح المحدّدات](repair.md)) | `--out` (مطلوب)، و`--test`، و`--output` |
 | `fahis heal apply PATCH` | متاح ([إصلاح المحدّدات](repair.md)) | `--check`، و`--choose STEP=N` |
@@ -91,7 +91,7 @@ fahis target add android-dev --app com.example.shop --device emulator-5554 --for
 
 ### `fahis run --tag`
 
-يشغّل `--tag TAG` (قابل للتكرار) الاختبارات التي لها أي وسم منها فقط. التشغيل الذي ليس فيه اختبار له أي منها يفشل بالخطأ `INVALID_INPUT` (رمز الخروج `2`) قبل لمس أي جهاز، ولا يكتب سجل تشغيل، كالتشغيل الذي لا ملفات اختبار فيه؛ وتذكر الرسالة الوسوم الموجودة في الملفات: `no tests match --tag smok (12 test files, tags in them: login, smoke)`. وإذا اختار أحد الوسوم اختبارات ولم يختر غيره شيئاً، يمضي التشغيل ويطبع `warning: --tag <tag> matches no test` على stderr.
+يشغّل `--tag TAG` (قابل للتكرار، وسم واحد لكل خيار: `--tag smoke --tag login`؛ أما `--tag smoke,login` فهو الوسم الواحد `smoke,login`) الاختبارات التي لها أي وسم منها فقط. التشغيل الذي ليس فيه اختبار له أي منها يفشل بالخطأ `INVALID_INPUT` (رمز الخروج `2`) قبل لمس أي جهاز، ولا يكتب سجل تشغيل، كالتشغيل الذي لا ملفات اختبار فيه؛ وتذكر الرسالة الوسوم الموجودة في الملفات (أول 20 منها): `no test has --tag "smok" (12 test files, tags in them: login, smoke)`. وإذا اختار أحد الوسوم اختبارات ولم يختر غيره شيئاً، يمضي التشغيل ويطبع `warning: no test has --tag "<tag>"` على stderr.
 
 ### `fahis run --var`
 

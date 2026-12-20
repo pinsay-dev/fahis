@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -48,7 +49,7 @@ type Options struct {
 	Retries       int           // default 0, max 5
 	AllowOptional bool
 	FailFast      bool
-	Tags          []string          // OR; empty = all
+	Tags          []string          // OR; empty = all; none selected = INVALID_INPUT
 	Vars          map[string]string // --var: overrides a declared variable of every test that declares it
 	ProjectRoot   string            // folder run_flow files must stay inside; "" = each test's own folder
 	Workers       string            // --workers or resources.workers; "" = auto
@@ -223,7 +224,8 @@ func (o Options) withDefaults() (Options, error) {
 }
 
 // Run parses and validates every file before any device is touched, then replays the tests one after another.
-// A file that is not a validated test makes Run return INVALID_INPUT (exit 2) with nothing executed.
+// A file that is not a validated test, or a --tag that selects no test, makes Run return INVALID_INPUT (exit 2) with
+// nothing executed and no run record.
 func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 	o, err := o.withDefaults()
 	if err != nil {
@@ -254,11 +256,9 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		}
 	}
 
-	var targets []string
-	if len(tests) > 0 {
-		if targets, err = selectTargets(o); err != nil {
-			return nil, err
-		}
+	targets, err := selectTargets(o) // tests is never empty here: loadAll and selectByTags refuse that
+	if err != nil {
+		return nil, err
 	}
 
 	workers, err := orchestrator.ParseWorkers(o.Workers)
@@ -422,7 +422,8 @@ func errMsg(err error) string {
 
 // selectByTags keeps the tests that have any of tags (all of them when tags is empty). Zero tests left is
 // INVALID_INPUT, like zero test files: a mistyped --tag must not turn into an empty run that exits 0. A tag that
-// matches no test while others match is named in a warning on log; the run goes on.
+// matches no test while others match is named in a warning on log; the run goes on. Tags are quoted (a space in one
+// shows) and named once; a comma in one gets a hint, since --tag smoke,login is the one tag "smoke,login".
 func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, error) {
 	out := filterTags(in, tags)
 	if len(tags) == 0 {
@@ -439,22 +440,58 @@ func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, 
 	slices.Sort(known)
 	if len(out) == 0 {
 		have := "none"
-		if len(known) > 0 {
+		if len(known) > maxListedTags {
+			have = fmt.Sprintf("%s and %d more", strings.Join(known[:maxListedTags], ", "), len(known)-maxListedTags)
+		} else if len(known) > 0 {
 			have = strings.Join(known, ", ")
 		}
-		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("no tests match --tag %s (%d test files, tags in them: %s)",
-			strings.Join(tags, ", "), len(in), have))
+		files := "test files"
+		if len(in) == 1 {
+			files = "test file"
+		}
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("no test has --tag %s (%d %s, tags in them: %s)%s",
+			quoteTags(tags), len(in), files, have, commaHint(tags)))
 	}
 	var unmatched []string
 	for _, tag := range tags {
-		if !slices.Contains(known, tag) && !slices.Contains(unmatched, tag) {
+		if !slices.Contains(known, tag) {
 			unmatched = append(unmatched, tag)
 		}
 	}
 	if len(unmatched) > 0 {
-		_, _ = fmt.Fprintf(log, "warning: --tag %s matches no test\n", strings.Join(unmatched, ", "))
+		_, _ = fmt.Fprintf(log, "warning: no test has --tag %s%s\n", quoteTags(unmatched), commaHint(unmatched))
 	}
 	return out, nil
+}
+
+// maxListedTags caps the tags an error lists: the user looks for one, among possibly hundreds.
+const maxListedTags = 20
+
+// quoteTags names each tag once, quoted, in the order given.
+func quoteTags(tags []string) string {
+	var q []string
+	for i, tag := range tags {
+		if !slices.Contains(tags[:i], tag) {
+			q = append(q, strconv.Quote(tag))
+		}
+	}
+	return strings.Join(q, ", ")
+}
+
+// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does.
+func commaHint(tags []string) string {
+	for _, tag := range tags {
+		if strings.Contains(tag, ",") {
+			var parts []string
+			for _, p := range strings.Split(tag, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					parts = append(parts, "--tag "+p)
+				}
+			}
+			return fmt.Sprintf(" (%q is one tag: give one tag per flag, %s)", tag, strings.Join(parts, " "))
+		}
+	}
+	return ""
 }
 
 func filterTags(in []loadedTest, tags []string) []loadedTest {

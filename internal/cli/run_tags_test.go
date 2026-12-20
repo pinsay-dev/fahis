@@ -26,10 +26,36 @@ func TestRunTagSelectingNothingExits2(t *testing.T) {
 	if code != errcode.ExitInvalidInput {
 		t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, errcode.ExitInvalidInput, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "no tests match --tag smok (1 test files, tags in them: smoke)") {
+	if !strings.Contains(stderr.String(), `no test has --tag "smok" (1 test file, tags in them: smoke)`) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("a run record was written (stat err = %v)", err)
+	}
+}
+
+// A dead --tag beside a live one: the run goes on, the warning is on stderr (through the CLI's redacting writer),
+// and stdout (the --json run record) does not carry it.
+func TestRunDeadTagWarnsOnStderrRedacted(t *testing.T) {
+	isolateEnv(t)
+	const secret = "hunter2-SECRET-value"
+	t.Setenv("FAHIS_T100_SECRET", secret)
+	dir := t.TempDir()
+	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
+		"allowedSecretEnv": ["FAHIS_T100_SECRET"],
+		"targets": {"dev": {"platform": "android", "device": "emulator-5580", "app": "com.example.app"}}}`)
+	testFile := writeCLIFile(t, dir, "a.fahis.yaml", cliHeader+"status: validated\ntags: [smoke]\n"+cliAssert)
+	var stdout, stderr bytes.Buffer
+	code := execute(context.Background(), []string{"--config", cfg, "--json", "run", testFile, "--tag", "smoke",
+		"--tag", "x" + secret, "--output", filepath.Join(dir, "runs")},
+		&stdout, &stderr, deps{opener: failingOpener{msg: "no device here"}})
+	if code != errcode.ExitInfrastructure {
+		t.Fatalf("exit = %d, want %d; stdout=%s stderr=%s", code, errcode.ExitInfrastructure, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stderr.String(), `warning: no test has --tag "x[REDACTED]"`) || strings.Contains(stderr.String(), secret) {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+	if strings.Contains(stdout.String(), "--tag") {
+		t.Fatalf("the warning reached stdout: %s", stdout.String())
 	}
 }
