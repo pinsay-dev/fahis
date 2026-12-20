@@ -44,9 +44,8 @@ const longPressGo = `  - id: go
 // tap after which the app's tree did not change within about 1 s carries a warning saying so. A tap that changes the
 // tree at once or later in the window, and any tap on Android (its covered check refuses such taps), have none.
 func TestIOSTapNoChangeWarns(t *testing.T) {
-	old := tapChangeWindow
-	tapChangeWindow = 150 * time.Millisecond
-	t.Cleanup(func() { tapChangeWindow = old })
+	var waited []time.Duration
+	fakeTapWait(t, func(_ context.Context, d time.Duration) bool { waited = append(waited, d); return true })
 
 	tests := []struct {
 		name     string
@@ -76,7 +75,7 @@ func TestIOSTapNoChangeWarns(t *testing.T) {
 			if step == "" {
 				step = tapGo
 			}
-			start := time.Now()
+			waited = nil
 			tr := runOne(t, opts, writeTest(t, t.TempDir(), "a.fahis.yaml", "", step+assertTitleAny))
 			a := lastAttempt(tr)
 			s := stepByID(a, "go")
@@ -92,8 +91,8 @@ func TestIOSTapNoChangeWarns(t *testing.T) {
 			if warned != tc.wantWarn {
 				t.Fatalf("warnings %q: warned %v, want %v", s.Warnings, warned, tc.wantWarn)
 			}
-			if tc.wantWarn && time.Since(start) < tapChangeWindow {
-				t.Fatalf("warned after %v, before the %v window ended", time.Since(start), tapChangeWindow)
+			if tc.wantWarn && (len(waited) != 1 || waited[0] <= 0 || waited[0] > tapChangeWindow) {
+				t.Fatalf("waited %v before the late read, want once, up to the %v window", waited, tapChangeWindow)
 			}
 			if got := op.driverAt(0).executeCount(); got != 1 {
 				t.Fatalf("dispatched %d times, want 1", got)
@@ -110,16 +109,27 @@ func TestIOSTapNoChangeWarns(t *testing.T) {
 	}
 }
 
-// observeStub is a session whose Observe returns snap or err and counts its calls.
+// fakeTapWait replaces the wait for the tap's change window for one test: no test sleeps for it.
+func fakeTapWait(t *testing.T, f func(ctx context.Context, d time.Duration) bool) {
+	old := waitTapWindow
+	waitTapWindow = f
+	t.Cleanup(func() { waitTapWindow = old })
+}
+
+// observeStub is a session whose Observe runs during (if set), then returns snap or err, and counts its calls.
 type observeStub struct {
 	target.Stepper
-	snap  *snapshot.Snapshot
-	err   error
-	calls int
+	snap   *snapshot.Snapshot
+	err    error
+	calls  int
+	during func()
 }
 
 func (o *observeStub) Observe(context.Context) (*snapshot.Snapshot, error) {
 	o.calls++
+	if o.during != nil {
+		o.during()
+	}
 	return o.snap, o.err
 }
 
@@ -153,10 +163,28 @@ func TestTapUnchangedFailedOrCancelled(t *testing.T) {
 	ctx, cancel = context.WithCancel(context.Background())
 	stub = &observeStub{snap: &same}
 	e.sess = stub
-	time.AfterFunc(50*time.Millisecond, cancel)
-	start := time.Now()
-	if e.tapUnchanged(ctx, snap, &same, time.Now().Add(time.Hour)) || stub.calls != 0 || time.Since(start) > 5*time.Second {
-		t.Fatalf("a run stopped in the window: warned or read again (calls %d, %v)", stub.calls, time.Since(start))
+	fakeTapWait(t, func(ctx context.Context, _ time.Duration) bool { cancel(); <-ctx.Done(); return false })
+	if e.tapUnchanged(ctx, snap, &same, time.Now().Add(time.Hour)) || stub.calls != 0 {
+		t.Fatalf("a run stopped in the window: warned or read again (calls %d)", stub.calls)
+	}
+
+	// The run stopped during the late read, which still returned a screen: no warning.
+	ctx, cancel = context.WithCancel(context.Background())
+	stub = &observeStub{snap: &same, during: cancel}
+	e.sess = stub
+	if e.tapUnchanged(ctx, snap, &same, time.Now().Add(-time.Hour)) || stub.calls != 1 {
+		t.Fatalf("a run stopped during the late read: warned (calls %d)", stub.calls)
+	}
+
+	// Too little of the run's time is left for the window and the read: the check is skipped, so the hint never
+	// eats the time of the steps that check the tap's effect.
+	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	stub = &observeStub{snap: &same}
+	e.sess = stub
+	fakeTapWait(t, func(context.Context, time.Duration) bool { t.Fatal("waited with too little time left"); return false })
+	if e.tapUnchanged(ctx, snap, &same, time.Now()) || stub.calls != 0 {
+		t.Fatalf("too little time left: warned or read again (calls %d)", stub.calls)
 	}
 
 	// No read after the tap (none came back): the late read decides.

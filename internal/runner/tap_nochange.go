@@ -20,6 +20,18 @@ const tapNoChangeWarning = WarnTapNoChange + "; on iOS a touchable layer that is
 // tapChangeWindow is how long after an iOS tap a change of the tree is waited for before the warning.
 var tapChangeWindow = time.Second
 
+// waitTapWindow waits d, or until ctx ends (false). Tests replace it, so none sleeps for the window.
+var waitTapWindow = func(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
 // tapCheckReadBudget bounds the one late observation (a slow cloud iPhone reads its tree in seconds).
 const tapCheckReadBudget = 5 * time.Second
 
@@ -40,19 +52,16 @@ func dispatchEnded(res driver.ActionResult) time.Time {
 // once more when tapChangeWindow has passed since done (the end of the dispatch). A tree that differed right after
 // costs no further read; with no complete read right after (a remote worker returns its first page), the late read
 // decides. A late read that fails or is cancelled counts as changed (no warning on a guess), and a stopped run reads
-// nothing more.
+// nothing more. With less of the run's time left than the window and two reads, the check is skipped.
 func (e *executor) tapUnchanged(ctx context.Context, before, after *snapshot.Snapshot, done time.Time) bool {
 	if after != nil && after.Complete && !snapshot.SameContent(before, after) {
 		return false
 	}
-	if wait := time.Until(done.Add(tapChangeWindow)); wait > 0 {
-		t := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return false
-		case <-t.C:
-		}
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < tapChangeWindow+2*tapCheckReadBudget {
+		return false // the hint must not eat the time of the steps that check the tap's effect
+	}
+	if wait := time.Until(done.Add(tapChangeWindow)); wait > 0 && !waitTapWindow(ctx, wait) {
+		return false
 	}
 	if ctx.Err() != nil {
 		return false
@@ -60,7 +69,7 @@ func (e *executor) tapUnchanged(ctx context.Context, before, after *snapshot.Sna
 	rctx, cancel := context.WithTimeout(ctx, tapCheckReadBudget)
 	defer cancel()
 	late, err := e.sess.Observe(rctx)
-	if err != nil {
+	if err != nil || rctx.Err() != nil { // a read the run stopped (or the budget ended) during is no evidence
 		return false
 	}
 	return snapshot.SameContent(before, late)
