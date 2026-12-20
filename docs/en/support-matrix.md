@@ -35,8 +35,8 @@ Levels:
 | iOS (physical iPhone, local USB) | All surfaces | unqualified on hardware | none | Requires signing, `iproxy` and a physical device suite; TestingBot evidence does not cover local USB iPhones |
 | tvOS (simulator) | Native, focus and keys | qualified (emulator/simulator) | [Apple simulator](../../qualification/apple-simulator.md) | Driver level: `fahis run` and MCP are not yet wired for tvOS targets; focus, SELECT and BACK passed on the tvOS 27.2 simulator |
 | tvOS (physical Apple TV) | All surfaces | unqualified on hardware | none | Requires a qualified development-network route and a hardware suite |
-| Samsung Tizen | Web app driver in Chrome | qualified (headless Chrome) | [TV web, headless](../../qualification/tv-web-headless.md) | Driver against `examples/demo-web` only; no television was driven ([TV Compatibility](tv-compatibility.md)) |
-| Samsung Tizen (physical TV) | All surfaces | unqualified on hardware | none | Host-installed Tizen Studio CLI; not run on a television |
+| Samsung Tizen | Web app driver in Chrome | qualified (headless Chrome) | [TV web, headless](../../qualification/tv-web-headless.md) | Driver level only: `fahis run` and MCP are not yet wired for Tizen targets; the web driver passed its tests against `examples/demo-web` in headless Chrome only; no television was driven ([TV Compatibility](tv-compatibility.md)) |
+| Samsung Tizen (physical TV) | All surfaces | unqualified on hardware | none | `fahis run` and MCP are not yet wired; host-installed Tizen Studio CLI; not run on a television |
 | LG webOS | Web app driver | unsupported | [TV web, headless](../../qualification/tv-web-headless.md) | Automation is refused until the inspector tunnel binds to loopback only |
 | LG webOS (physical TV) | All surfaces | unqualified on hardware | none | Host-installed `@webos-tools/cli`; not run on a television |
 | Worker host: macOS | Android emulator through `fahis worker serve` | qualified (emulator/simulator) | [Workers](../../qualification/workers.md) | See [Remote Workers](workers.md); Apple simulators are not yet reachable through a worker |

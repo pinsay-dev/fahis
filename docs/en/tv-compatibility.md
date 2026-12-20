@@ -22,6 +22,12 @@ and for the meaning of each status see [Release Policy](release-policy.md).
 Neither path has been run on a real TV or vendor tool. The fake-CLI tests check how Fahis behaves when the tools run;
 they do not check how the tools themselves behave.
 
+In this version `fahis run` and MCP sessions refuse Tizen targets (`UNSUPPORTED_CAPABILITY`: `platform tizen is not
+supported yet`); `fahis app install|launch|stop` on a Tizen target and `fahis device start --platform tizen` fail with
+`UNAVAILABLE_FEATURE`, and `fahis devices --platform tizen` lists no devices, with a note that it is not available in
+this version. Only `fahis doctor --platform tizen` uses the Tizen code. The driver and browser tests above are Fahis's
+own Go tests, not runs of `fahis run` or MCP.
+
 ## Capabilities as Fahis detects them
 
 Fahis runs real tests against the web app (SPEC §5.6) and does not rely on the system version alone. The table below
