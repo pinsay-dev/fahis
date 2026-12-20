@@ -39,6 +39,15 @@ type foreignPoll struct {
 
 func (f foreignPoll) Unwrap() error { return f.error }
 
+// crashPoll is an absence wait's observation of a crash: its PRECONDITION_FAILED ends assertion.Wait at once, and the
+// crash screen's snapshot goes with it.
+type crashPoll struct {
+	error
+	snap *snapshot.Snapshot
+}
+
+func (c crashPoll) Unwrap() error { return c.error }
+
 // absenceObserver wraps observe for a wait on p: a crash ends the wait at once; another app's screen is an
 // unsatisfied poll (the app may come back), and the wait's error when it is the last one.
 func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assertion.Observer) assertion.Observer {
@@ -49,7 +58,7 @@ func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assert
 		}
 		if ferr := s.absenceFront(e, p, snap); ferr != nil {
 			if snap.AppCrash != "" {
-				return nil, ferr
+				return nil, crashPoll{ferr, snap}
 			}
 			return nil, foreignPoll{errcode.New(errcode.DriverError, "another app is in front: "+snap.AppID), ferr, snap}
 		}
@@ -57,13 +66,20 @@ func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assert
 	}
 }
 
-// absenceWait runs assertion.Wait with absenceObserver; a wait that ends on another app's screen returns that
-// error, no check, and that screen's snapshot.
+// absenceWait runs assertion.Wait with absenceObserver; a wait that ends on another app's screen or on a crash
+// returns that error, no check, and that screen's snapshot. The internal DRIVER_ERROR of a foreign read never
+// escapes: a context that ended right after one gives the context's error.
 func (s *Server) absenceWait(ctx context.Context, e *entry, p assertion.Predicate, wo assertion.WaitOptions) (assertion.Check, *snapshot.Snapshot, error) {
 	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, e.sess.Observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp}, assertion.SystemClock)
 	var fp foreignPoll
-	if errors.As(err, &fp) && ctx.Err() == nil {
+	var cp crashPoll
+	switch {
+	case errors.As(err, &fp) && ctx.Err() != nil:
+		return assertion.Check{}, fp.snap, ctx.Err()
+	case errors.As(err, &fp):
 		return assertion.Check{}, fp.snap, fp.err
+	case errors.As(err, &cp):
+		return assertion.Check{}, cp.snap, cp.error
 	}
 	return check, snap, err
 }

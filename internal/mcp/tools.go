@@ -491,7 +491,9 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
 	var check assertion.Check
-	err = s.absenceFront(e, in.Predicate, snap)
+	if _, err = in.Predicate.Normalize(); err == nil { // an invalid predicate is INVALID_INPUT on any screen
+		err = s.absenceFront(e, in.Predicate, snap)
+	}
 	if err == nil {
 		check, err = assertion.Evaluate(in.Predicate, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp})
 	}

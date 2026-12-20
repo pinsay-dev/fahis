@@ -1351,8 +1351,9 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
 		}
-		if s.SkipIfAbsent && lastForeign != "" && errcode.CodeOf(err) == errcode.WaitTimeout && ctx.Err() == nil {
-			// ASR-02: a wait that timed out on another app's screen did not see its target absent; it is not skipped.
+		if s.SkipIfAbsent && lastForeign != "" && errcode.CodeOf(err) == errcode.WaitTimeout && check.Reason == "not_found" && ctx.Err() == nil {
+			// ASR-02: a wait that timed out on another app's screen did not see its target absent; it is not skipped
+			// (runOne skips exactly this case). Any other timeout keeps its WAIT_TIMEOUT and check.
 			err, check = notInFront(skipWhat, lastForeign), assertion.Check{}
 		}
 		if check.Kind != "" {

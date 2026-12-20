@@ -1,11 +1,18 @@
 package mcp
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/selector"
+	"github.com/pinsay-dev/fahis/internal/session"
 )
 
 // Follow-up I of ASR-02: MCP's assert_state, wait_for and execute_batch (assert, wait, preconditions) judged an
@@ -97,4 +104,67 @@ func TestMCPAbsenceWaitAppComesBack(t *testing.T) {
 	}, nil)
 	id, _ := h.start(nil)
 	h.mustOK("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50})
+}
+
+// crashScene is the app's own screen with a crash the driver saw (Android brought back an earlier screen).
+func crashScene() driver.RawObservation {
+	o := formScene()()
+	o.AppCrash = "process 7 ended"
+	return o
+}
+
+// Review 3: a crash fails an absence check at once and keeps the crash screen's snapshot id, in every tool.
+func TestMCPAbsenceOnCrash(t *testing.T) {
+	h := newHarness(t, crashScene, nil)
+	id, _ := h.start(nil)
+	for _, env := range []envelope{
+		h.call("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()}),
+		h.call("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50}),
+		h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-crash", "actions": []any{map[string]any{"op": "wait", "predicate": absentPred(), "timeoutMs": 2000}}}),
+	} {
+		e := h.mustFail(env, "PRECONDITION_FAILED")
+		if !strings.Contains(e.Message, "crashed") || e.SnapshotID == "" {
+			t.Fatalf("error %+v", e)
+		}
+	}
+	// A presence check on the crash screen is judged as before.
+	h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": presencePred()})
+}
+
+// Review 2: a wait whose context ends right after a read of another app's screen ends with the context's error,
+// never the internal DRIVER_ERROR that marks that read.
+func TestMCPAbsenceWaitCancelledOnForeignFrame(t *testing.T) {
+	h := newHarness(t, foreignScene, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := &fakeDriver{scene: func() driver.RawObservation { cancel(); return foreignScene() }}
+	e := &entry{appID: "dev.pinsay.fahis.demo", sess: session.New("sess_x", d, redact.Policy{}, 0)}
+	_, _, err := h.srv.absenceWait(ctx, e, assertion.Predicate{Kind: assertion.KindAbsent, Selector: selector.Selector{AccessibilityID: "nothing"}},
+		assertion.WaitOptions{Timeout: 2 * time.Second})
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "another app") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Review 4: an invalid predicate is INVALID_INPUT on another app's screen too, as in wait_for and execute_batch.
+func TestMCPAbsenceAssertInvalidPredicate(t *testing.T) {
+	h := newHarness(t, foreignScene, nil)
+	id, _ := h.start(nil)
+	pred := map[string]any{"kind": "absent", "selector": map[string]any{"text": map[string]any{"regex": "["}}}
+	h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "INVALID_INPUT")
+}
+
+// Review 5: a session without an app id, and a screen whose app is unknown, are judged as before.
+func TestMCPAbsenceUnknownApps(t *testing.T) {
+	t.Run("screen app unknown", func(t *testing.T) {
+		h := newHarness(t, func() driver.RawObservation { o := foreignScene(); o.AppID = ""; return o }, nil)
+		id, _ := h.start(nil)
+		h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()})
+	})
+	t.Run("session app unknown", func(t *testing.T) {
+		h := newHarness(t, foreignScene, nil)
+		h.op.noAppID = true
+		id, _ := h.start(nil)
+		h.mustOK("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()})
+	})
 }

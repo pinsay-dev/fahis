@@ -137,3 +137,35 @@ func TestSkipIfAbsentAppComesBack(t *testing.T) {
 		}
 	})
 }
+
+// Review 1: a skipIfAbsent wait whose target is on another app's screen but times out for another reason (a text
+// mismatch) was never going to be skipped: it keeps its WAIT_TIMEOUT and its check.
+func TestSkipIfAbsentWaitMismatchOnForeignAppKeepsTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		body := "  - id: maybe\n    wait:\n      predicate: {kind: text, selector: {accessibilityId: title}, expected: Nope, match: exact}\n      timeoutMs: 200\n    skipIfAbsent: true\n"
+		tr := guardRun(t, guardOptions(appSwitch(0, launcher)), "3000", body+assertTitle, "")
+		s := stepByID(lastAttempt(tr), "maybe")
+		if tr.Result != Failed || s.ErrorCode != string(errcode.WaitTimeout) || s.Check == nil || s.Check.Reason != "mismatch" {
+			t.Fatalf("result=%s step=%+v", tr.Result, s)
+		}
+	})
+}
+
+// Review 5: a skipIfAbsent wait whose app comes back within the window is skipped on the app's screen.
+func TestSkipIfAbsentWaitAppComesBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		back := func(int) *fakeDriver {
+			return &fakeDriver{scene: staticScene(titleNode, goNode), appAt: func(n int) string {
+				if n <= 1 {
+					return launcher
+				}
+				return testApp
+			}}
+		}
+		body := "  - id: maybe\n    wait:\n      predicate: {kind: exists, selector: {accessibilityId: nothing}}\n      timeoutMs: 1000\n    skipIfAbsent: true\n"
+		tr := guardRun(t, guardOptions(back), "3000", body+assertTitle, "")
+		if s := stepByID(lastAttempt(tr), "maybe"); tr.Result != Passed || s.Status != StepSkipped || s.Reason != reasonAbsent {
+			t.Fatalf("result=%s step=%+v", tr.Result, s)
+		}
+	})
+}
