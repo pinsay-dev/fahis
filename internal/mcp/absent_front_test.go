@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
@@ -52,26 +53,28 @@ func wantForeign(t *testing.T, e *errBody) {
 
 func TestMCPAbsenceFailsOnForeignApp(t *testing.T) {
 	for name, pred := range map[string]map[string]any{"absent": absentPred(), "count 0": countZeroPred()} {
-		t.Run(name, func(t *testing.T) {
-			h := newHarness(t, foreignScene, nil)
-			id, _ := h.start(nil)
-			wantForeign(t, h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "PRECONDITION_FAILED"))
-			e := h.mustFail(h.call("wait_for", map[string]any{"sessionId": id, "predicate": pred, "timeoutMs": 150, "pollMs": 50}), "PRECONDITION_FAILED")
-			wantForeign(t, e)
-			if e.SnapshotID == "" {
-				t.Errorf("no snapshotId: %+v", e)
-			}
-			for _, a := range []map[string]any{
-				{"op": "assert", "predicate": pred},
-				{"op": "wait", "predicate": pred, "timeoutMs": 150},
-			} {
-				wantForeign(t, h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-" + a["op"].(string) + name,
-					"actions": []any{a}}), "PRECONDITION_FAILED"))
-			}
-			wantForeign(t, h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-pre-" + name,
-				"preconditions": []any{pred}, "actions": []any{map[string]any{"op": "assert", "predicate": presencePred()}}}), "PRECONDITION_FAILED"))
-		})
+		t.Run(name, func(t *testing.T) { synctest.Test(t, func(t *testing.T) { foreignChecks(t, name, pred) }) })
 	}
+}
+
+func foreignChecks(t *testing.T, name string, pred map[string]any) {
+	h := newHarness(t, foreignScene, nil)
+	id, _ := h.start(nil)
+	wantForeign(t, h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "PRECONDITION_FAILED"))
+	e := h.mustFail(h.call("wait_for", map[string]any{"sessionId": id, "predicate": pred, "timeoutMs": 150, "pollMs": 50}), "PRECONDITION_FAILED")
+	wantForeign(t, e)
+	if e.SnapshotID == "" {
+		t.Errorf("no snapshotId: %+v", e)
+	}
+	for _, a := range []map[string]any{
+		{"op": "assert", "predicate": pred},
+		{"op": "wait", "predicate": pred, "timeoutMs": 150},
+	} {
+		wantForeign(t, h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-" + a["op"].(string) + name,
+			"actions": []any{a}}), "PRECONDITION_FAILED"))
+	}
+	wantForeign(t, h.mustFail(h.call("execute_batch", map[string]any{"sessionId": id, "requestId": "r-pre-" + name,
+		"preconditions": []any{pred}, "actions": []any{map[string]any{"op": "assert", "predicate": presencePred()}}}), "PRECONDITION_FAILED"))
 }
 
 // Controls: the session's app in front, an allowed app in front, and a presence check on another app keep today's
@@ -85,25 +88,32 @@ func TestMCPAbsenceControls(t *testing.T) {
 		h.mustOK("execute_batch", map[string]any{"sessionId": id, "requestId": "r-ok", "preconditions": []any{pred},
 			"actions": []any{map[string]any{"op": "assert", "predicate": pred}, map[string]any{"op": "wait", "predicate": pred, "timeoutMs": 150}}})
 	}
-	t.Run("app in front", func(t *testing.T) { check(t, newHarness(t, formScene(), nil), absentPred()) })
-	t.Run("allowed app", func(t *testing.T) {
+	virtual := func(f func(t *testing.T)) func(t *testing.T) { return func(t *testing.T) { synctest.Test(t, f) } }
+	t.Run("app in front", virtual(func(t *testing.T) { check(t, newHarness(t, formScene(), nil), absentPred()) }))
+	t.Run("allowed app", virtual(func(t *testing.T) {
 		check(t, newHarness(t, foreignScene, func(c *Config) { c.Config.AllowedApps = append(c.Config.AllowedApps, launcherApp) }), absentPred())
-	})
-	t.Run("presence on another app", func(t *testing.T) { check(t, newHarness(t, foreignScene, nil), presencePred()) })
+	}))
+	t.Run("presence on another app", virtual(func(t *testing.T) { check(t, newHarness(t, foreignScene, nil), presencePred()) }))
 }
 
-// The app comes back to the front within the wait: the absence is judged on its screen and passes.
+// The app comes back to the front within the wait: the absence is judged on its screen and passes. On virtual time
+// (synctest), so slow scheduling cannot end the wait on the foreign polls.
 func TestMCPAbsenceWaitAppComesBack(t *testing.T) {
-	var n atomic.Int32
-	app := formScene()
-	h := newHarness(t, func() driver.RawObservation {
-		if n.Add(1) <= 3 { // start_session's read and the first two polls
-			return foreignScene()
+	synctest.Test(t, func(t *testing.T) {
+		var n atomic.Int32
+		app := formScene()
+		h := newHarness(t, func() driver.RawObservation {
+			if n.Add(1) <= 3 { // start_session's read and the first two polls
+				return foreignScene()
+			}
+			return app()
+		}, nil)
+		id, _ := h.start(nil)
+		h.mustOK("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50})
+		if n.Load() < 4 {
+			t.Fatalf("observations = %d, want the app's screen after the foreign ones", n.Load())
 		}
-		return app()
-	}, nil)
-	id, _ := h.start(nil)
-	h.mustOK("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 2000, "pollMs": 50})
+	})
 }
 
 // crashScene is the app's own screen with a crash the driver saw (Android brought back an earlier screen).
