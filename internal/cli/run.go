@@ -123,7 +123,7 @@ func (a *app) newRunCmd() *cobra.Command {
 	f.BoolVar(&allowOptional, "allow-optional", false, "Allow unsupported optional steps to skip")
 	f.BoolVar(&failFast, "fail-fast", false, "Stop admitting new tests after first failure")
 	f.Var(&vars, "var", "Override a declared variable: name=value (repeatable)")
-	f.StringArrayVar(&tags, "tag", nil, "Filter tests by tag (repeatable, logical OR)")
+	f.StringArrayVar(&tags, "tag", nil, "Run only tests with this tag, one tag per flag (repeatable, logical OR)")
 	return cmd
 }
 

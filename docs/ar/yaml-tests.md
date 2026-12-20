@@ -133,7 +133,7 @@ finally:
 | `schemaVersion` | نعم | يجب أن يكون `1`. |
 | `name` | نعم | اسم الاختبار، غير فارغ. |
 | `status` | نعم | `draft` (مسودة) أو `validated` (مُتحقَّق منه) (انظر أدناه). |
-| `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها. |
+| `tags` | لا | نصوص فريدة غير فارغة؛ ويختار `fahis run --tag` بها ([مرجع سطر الأوامر](cli.md#fahis-run---tag)). |
 | `platforms` | نعم | قائمة غير فارغة من منصات فريدة: `android` و`android-tv` و`ios` و`tvos` و`tizen` و`webos`. |
 | `app` | نعم | معرّف تطبيق واحد بالضبط لكل منصة مُعلنة، ولا غيرها. |
 | `requires` | لا | القدرات التي يحتاجها الاختبار: `tree` و`tap` و`long_press` و`fill` و`unicode_input` و`physical_swipe` و`logical_navigation` و`dpad` و`focus` و`screenshot` و`video` و`layout_direction` و`dom` و`app_install` و`app_reset` و`deep_link` (`open_link`) و`key_press` (`press_key` و`hide_keyboard`) و`media_push` (`add_media`) و`permissions` (`launch` مع `permissions`). يفشل التشغيل قبل أي خطوة إن أبلغ الهدف أن إحداها غير مدعومة. |
@@ -625,7 +625,7 @@ fahis run tests/ --target android-dev --retries 1 --report json,junit
 | `--target NAME` | الهدف الوحيد المتوافق | قابل للتكرار. |
 | `--timeout DURATION` | `2m` | مهلة محاولة واحدة. |
 | `--retries N` | `0` | إعادات بعد محاولة فاشلة، من 0 إلى 5. |
-| `--tag TAG` | الكل | قابل للتكرار؛ يعمل الاختبار الذي له أي وسم منها. |
+| `--tag TAG` | الكل | قابل للتكرار؛ يعمل الاختبار الذي له أي وسم منها. إذا لم يُختر أي اختبار: `INVALID_INPUT` (رمز الخروج `2`)؛ والوسم الذي لا يختار شيئاً بينما يختار غيره: تحذير. |
 | `--var NAME=VALUE` | لا شيء | قابل للتكرار؛ يستبدل متغيراً معلناً ([مرجع سطر الأوامر](cli.md#fahis-run---var)). |
 | `--fail-fast` | `false` | لا يُقبل أي اختبار جديد بعد أول اختبار غير ناجح. |
 | `--allow-optional` | `false` | تخطّي خطوات `optional` التي قدرتها غير مدعومة. |

@@ -17,10 +17,12 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
@@ -49,7 +51,7 @@ type Options struct {
 	Retries       int           // default 0, max 5
 	AllowOptional bool
 	FailFast      bool
-	Tags          []string          // OR; empty = all
+	Tags          []string          // OR; empty = all; none selected = INVALID_INPUT
 	Vars          map[string]string // --var: overrides a declared variable of every test that declares it
 	ProjectRoot   string            // folder run_flow files must stay inside; "" = each test's own folder
 	Workers       string            // --workers or resources.workers; "" = auto
@@ -224,7 +226,8 @@ func (o Options) withDefaults() (Options, error) {
 }
 
 // Run parses and validates every file before any device is touched, then replays the tests one after another.
-// A file that is not a validated test makes Run return INVALID_INPUT (exit 2) with nothing executed.
+// A file that is not a validated test, or a --tag that selects no test, makes Run return INVALID_INPUT (exit 2) with
+// nothing executed and no run record.
 func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 	o, err := o.withDefaults()
 	if err != nil {
@@ -238,7 +241,9 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	tests = filterTags(tests, o.Tags)
+	if tests, err = selectByTags(tests, o.Tags, o.Log); err != nil {
+		return nil, err
+	}
 
 	runID, err := newRunID(o.Now())
 	if err != nil {
@@ -253,11 +258,9 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		}
 	}
 
-	var targets []string
-	if len(tests) > 0 {
-		if targets, err = selectTargets(o); err != nil {
-			return nil, err
-		}
+	targets, err := selectTargets(o) // tests is never empty here: loadAll and selectByTags refuse that
+	if err != nil {
+		return nil, err
 	}
 
 	workers, err := orchestrator.ParseWorkers(o.Workers)
@@ -417,6 +420,115 @@ func errMsg(err error) string {
 		return e.Message
 	}
 	return err.Error()
+}
+
+// selectByTags keeps the tests that have any of tags (all of them when tags is empty). Zero tests left is
+// INVALID_INPUT, like zero test files: a mistyped --tag must not turn into an empty run that exits 0. A tag that
+// matches no test while others match is named in a warning on log; the run goes on. Tags are quoted (a space in one
+// shows) and named once; a comma in one gets a hint, since --tag smoke,login is the one tag "smoke,login".
+func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, error) {
+	out := filterTags(in, tags)
+	if len(tags) == 0 {
+		return out, nil
+	}
+	var known []string
+	for _, lt := range in {
+		for _, tag := range lt.test.Tags {
+			if !slices.Contains(known, tag) {
+				known = append(known, tag)
+			}
+		}
+	}
+	slices.Sort(known)
+	if len(out) == 0 {
+		have := "none"
+		if len(known) > maxListedTags {
+			have = fmt.Sprintf("%s and %d more", listTags(known[:maxListedTags]), len(known)-maxListedTags)
+		} else if len(known) > 0 {
+			have = listTags(known)
+		}
+		files := "test files"
+		if len(in) == 1 {
+			files = "test file"
+		}
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("no test has --tag %s (%d %s, tags in them: %s)%s",
+			quoteTags(tags), len(in), files, have, commaHint(tags)))
+	}
+	var unmatched []string
+	for _, tag := range tags {
+		if !slices.Contains(known, tag) {
+			unmatched = append(unmatched, tag)
+		}
+	}
+	if len(unmatched) > 0 {
+		// Best effort: a warning that cannot be written must not change the run, whose result and exit code stay.
+		_, _ = fmt.Fprintf(log, "warning: no test has --tag %s%s\n", quoteTags(unmatched), commaHint(unmatched))
+	}
+	return out, nil
+}
+
+// maxListedTags caps the tags an error lists: the user looks for one, among possibly hundreds.
+const maxListedTags = 20
+
+// quoteTags names each tag once, quoted, in the order given.
+func quoteTags(tags []string) string {
+	var q []string
+	for i, tag := range tags {
+		if !slices.Contains(tags[:i], tag) {
+			q = append(q, strconv.Quote(tag))
+		}
+	}
+	return strings.Join(q, ", ")
+}
+
+// listTags lists the files' tags, each bare unless quoting changes it or it holds a comma or space, so a tag never
+// breaks the message's line or its list.
+func listTags(tags []string) string {
+	q := make([]string, len(tags))
+	for i, tag := range tags {
+		q[i] = tag
+		if strconv.Quote(tag) != `"`+tag+`"` || strings.ContainsAny(tag, ", ") {
+			q[i] = strconv.Quote(tag)
+		}
+	}
+	return strings.Join(q, ", ")
+}
+
+// commaHint explains the first tag that holds a comma: --tag takes one tag; "" when none does. The flags it suggests
+// paste into a POSIX shell as the literal tags (shellQuote); when a piece holds a control or non-printable character
+// no flags are suggested, so the message stays on one line.
+func commaHint(tags []string) string {
+	for _, tag := range tags {
+		if strings.Contains(tag, ",") {
+			var parts []string
+			for _, p := range strings.Split(tag, ",") {
+				if p = strings.TrimSpace(p); p == "" {
+					continue
+				}
+				if strings.ContainsFunc(p, func(r rune) bool { return !unicode.IsPrint(r) }) {
+					parts = nil
+					break
+				}
+				parts = append(parts, "--tag "+shellQuote(p))
+			}
+			if len(parts) == 0 {
+				return fmt.Sprintf(" (%q is one tag: give one tag per flag)", tag)
+			}
+			return fmt.Sprintf(" (%q is one tag: give one tag per flag, %s)", tag, strings.Join(parts, " "))
+		}
+	}
+	return ""
+}
+
+// shellQuote writes s as one literal POSIX shell word: bare when it holds only letters, digits and _@%+=:./-,
+// otherwise in single quotes, each single quote in it ending the quoted part, escaped, and starting a new one.
+func shellQuote(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("_@%+=:./-", r)
+	}) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func filterTags(in []loadedTest, tags []string) []loadedTest {

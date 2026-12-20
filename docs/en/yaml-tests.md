@@ -133,7 +133,7 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `schemaVersion` | yes | Must be `1`. |
 | `name` | yes | Non-empty test name. |
 | `status` | yes | `draft` or `validated` (see below). |
-| `tags` | no | Unique non-empty strings; `fahis run --tag` selects by them. |
+| `tags` | no | Unique non-empty strings; `fahis run --tag` selects by them ([CLI Reference](cli.md#fahis-run---tag)). |
 | `platforms` | yes | Non-empty list of unique platforms: `android`, `android-tv`, `ios`, `tvos`, `tizen`, `webos`. |
 | `app` | yes | Exactly one app ID for each declared platform, and no other. |
 | `requires` | no | Capabilities the test needs: `tree`, `tap`, `long_press`, `fill`, `unicode_input`, `physical_swipe`, `logical_navigation`, `dpad`, `focus`, `screenshot`, `video`, `layout_direction`, `dom`, `app_install`, `app_reset`, `deep_link` (`open_link`), `key_press` (`press_key`, `hide_keyboard`), `media_push` (`add_media`), `permissions` (`launch` with `permissions`). The run fails before any step if the target reports one as unsupported. |
@@ -626,7 +626,7 @@ All files are parsed and validated before any device is touched. A test runs on 
 | `--target NAME` | the only compatible target | Repeatable. |
 | `--timeout DURATION` | `2m` | Deadline of one attempt. |
 | `--retries N` | `0` | Retries after a failed attempt, 0 to 5. |
-| `--tag TAG` | all | Repeatable; a test with any of the tags runs. |
+| `--tag TAG` | all | Repeatable; a test with any of the tags runs. No test selected: `INVALID_INPUT` (exit code `2`); a tag that selects nothing while another does: a warning. |
 | `--var NAME=VALUE` | none | Repeatable; overrides a declared variable ([CLI Reference](cli.md#fahis-run---var)). |
 | `--fail-fast` | `false` | Admit no new test after the first non-passing one. |
 | `--allow-optional` | `false` | Skip `optional` steps whose capability is unsupported. |

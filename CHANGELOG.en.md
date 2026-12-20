@@ -10,6 +10,8 @@
 - iOS: a crash of the app under test after Fahis saw it in front is now reported, as on Android: the next step fails at once with `PRECONDITION_FAILED` ("the app under test crashed (process … ended)"). Before, every check went on against the home screen.
 - A `launch` step of the app under test now fails with `PRECONDITION_FAILED` when the app crashed, or when the app in front before the launch (the home screen) is still in front after `defaults.foregroundGuardMs`; before, it passed once the start command was sent. The app, an allowed app or another app in front (such as a permission dialog the app asks for at start) passes it; a relaunch of the app already in front is confirmed by any other screen, and a launch on a worker target by any screen ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)).
 
+- `fahis run --tag` that selects no test now fails with `INVALID_INPUT` (exit code `2`), like a run with no test files, and names the tags the files have: `no test has --tag "smok" (12 test files, tags in them: login, smoke)`; for `--tag smoke,login` (one tag) it says to give one tag per flag. Before, a mistyped tag ran zero tests and exited `0`, so a CI job passed without testing anything. When one `--tag` selects tests and another selects none, the run goes on and prints `warning: no test has --tag "<tag>"`.
+
 ## 0.1.11 (2026-12-16)
 
 ### Fixed
