@@ -18,7 +18,7 @@ type Routed struct {
 var _ Opener = Routed{}
 
 // Open looks up o.TargetName in the configuration and hands the options to the opener that serves the target.
-// An empty name routes as the only android, android-tv or ios target does (the rule selectTarget applies), else to
+// An empty name routes as the only android, android-tv, ios or tizen target does (the rule selectTarget applies), else to
 // Local. An unknown name is INVALID_INPUT; a worker
 // target with no Remote opener is UNAVAILABLE_FEATURE.
 func (r Routed) Open(ctx context.Context, o Options) (*Opened, error) {

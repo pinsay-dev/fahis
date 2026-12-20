@@ -237,7 +237,7 @@ func (a *app) opener() fahistarget.Opener {
 		return a.deps.opener
 	}
 	return fahistarget.Routed{
-		Local:  fahistarget.ByPlatform{Android: fahistarget.Android{}, Apple: fahistarget.Apple{}},
+		Local:  fahistarget.Local(),
 		Remote: worker.Opener{},
 		Cloud:  &fahistarget.TestingBot{Pool: a.tbPool(), Getenv: a.deps.getenv},
 	}

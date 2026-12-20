@@ -29,7 +29,7 @@ func TestDefaultTarget(t *testing.T) {
 		code    errcode.Code
 		msg     string
 	}{
-		{"none", map[string]config.Target{"tv": plat("tvos")}, "", errcode.InvalidInput, "no android, android-tv or ios target is configured"},
+		{"none", map[string]config.Target{"tv": plat("tvos")}, "", errcode.InvalidInput, "no android, android-tv, ios or tizen target is configured"},
 		{"ios and tvos", map[string]config.Target{"tv": plat("tvos"), "phone": plat("ios")}, "phone", "", ""},
 		{"android and ios", map[string]config.Target{"b": plat("ios"), "a": plat("android")}, "", errcode.InvalidInput, "several targets are configured, name one: a, b"},
 	}
@@ -66,7 +66,8 @@ func TestByPlatform(t *testing.T) {
 		{"ios", map[string]config.Target{"t": plat("ios")}, "t", false, "apple", "t", "", ""},
 		{"ios without apple", map[string]config.Target{"t": plat("ios")}, "t", true, "", "", errcode.UnsupportedCapability, "platform ios is not supported yet"},
 		{"tvos", map[string]config.Target{"t": plat("tvos")}, "t", false, "", "", errcode.UnsupportedCapability, "platform tvos is not supported yet"},
-		{"tizen", map[string]config.Target{"t": plat("tizen")}, "t", false, "", "", errcode.UnsupportedCapability, "platform tizen is not supported yet"},
+		{"tizen", map[string]config.Target{"t": plat("tizen")}, "t", false, "tizen", "t", "", ""},
+		{"empty name, one tizen", map[string]config.Target{"tv": plat("tizen")}, "", false, "tizen", "tv", "", ""},
 		{"webos", map[string]config.Target{"t": plat("webos")}, "t", false, "", "", errcode.UnsupportedCapability, "platform webos is not supported yet"},
 		{"empty name, one ios", map[string]config.Target{"phone": plat("ios")}, "", false, "apple", "phone", "", ""},
 		{"unknown name", map[string]config.Target{"t": plat("ios")}, "x", false, "", "", errcode.InvalidInput, `unknown target "x"`},
@@ -74,8 +75,8 @@ func TestByPlatform(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			android, apple := &markOpener{name: "android"}, &markOpener{name: "apple"}
-			b := ByPlatform{Android: android, Apple: apple}
+			android, apple, tizen := &markOpener{name: "android"}, &markOpener{name: "apple"}, &markOpener{name: "tizen"}
+			b := ByPlatform{Android: android, Apple: apple, Tizen: tizen}
 			if c.noApple {
 				b.Apple = nil
 			}
@@ -85,7 +86,7 @@ func TestByPlatform(t *testing.T) {
 				if code != c.code || msg != c.msg {
 					t.Fatalf("got %s %q", code, msg)
 				}
-				if len(android.calls)+len(apple.calls) != 0 {
+				if len(android.calls)+len(apple.calls)+len(tizen.calls) != 0 {
 					t.Fatal("an opener was called")
 				}
 				return
@@ -94,8 +95,11 @@ func TestByPlatform(t *testing.T) {
 				t.Fatalf("got %+v %v", o, err)
 			}
 			fake := android
-			if c.want == "apple" {
+			switch c.want {
+			case "apple":
 				fake = apple
+			case "tizen":
+				fake = tizen
 			}
 			if len(fake.calls) != 1 || fake.calls[0].TargetName != c.got {
 				t.Fatalf("calls: %+v", fake.calls)
@@ -108,5 +112,24 @@ func TestByPlatformWithoutAndroidOpener(t *testing.T) {
 	_, err := ByPlatform{}.Open(context.Background(), Options{Config: cfg(map[string]config.Target{"t": plat("android")}, demoApp), TargetName: "t"})
 	if code, msg := codeOf(t, err); code != errcode.UnavailableFeature || msg != "no android opener is configured" {
 		t.Fatalf("got %s %q", code, msg)
+	}
+}
+
+func TestByPlatformWithoutTizenOpener(t *testing.T) {
+	_, err := ByPlatform{Android: &markOpener{name: "android"}}.Open(context.Background(), Options{Config: cfg(map[string]config.Target{"t": plat("tizen")}, demoApp), TargetName: "t"})
+	if code, msg := codeOf(t, err); code != errcode.UnsupportedCapability || msg != "platform tizen is not supported yet" {
+		t.Fatalf("got %s %q", code, msg)
+	}
+}
+
+// TestLocalServesTizen: the opener fahis run and MCP share has a Tizen opener (and webos stays refused).
+func TestLocalServesTizen(t *testing.T) {
+	l := Local()
+	if l.Android == nil || l.Apple == nil || l.Tizen == nil {
+		t.Fatalf("Local() = %+v", l)
+	}
+	_, err := l.Open(context.Background(), Options{Config: cfg(map[string]config.Target{"t": plat("webos")}, demoApp), TargetName: "t"})
+	if code, msg := codeOf(t, err); code != errcode.UnsupportedCapability || msg != "platform webos is not supported yet" {
+		t.Fatalf("webos: got %s %q", code, msg)
 	}
 }

@@ -179,7 +179,7 @@ func TestConnectStopsInspectorWhenCDPFails(t *testing.T) {
 	srv := fakeTV(t, true) // no debuggable page
 	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), 10*time.Second)
 	s, err := connect(context.Background(), c, testDevice, testApp)
-	if s != nil || errcode.CodeOf(err) != errcode.ElementNotFound {
+	if s != nil || errcode.CodeOf(err) != errcode.PrerequisiteMissing {
 		t.Fatalf("s=%v err=%v", s, err)
 	}
 	if !processGone(t, argsFile) {
@@ -269,7 +269,7 @@ func TestConnectAppPageErrors(t *testing.T) {
 		pages []tvPage
 		want  errcode.Code
 	}{
-		{"no match", []tvPage{{"7", other}}, errcode.ElementNotFound},
+		{"no match", []tvPage{{"7", other}}, errcode.PrerequisiteMissing},
 		{"two matches", []tvPage{{"7", demoPageURL}, {"8", demoPageURL}}, errcode.AmbiguousSelector},
 	}
 	for _, tc := range cases {

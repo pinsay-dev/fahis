@@ -243,7 +243,7 @@ func TestConnectFailsClosedWithoutAppPage(t *testing.T) {
 	if s != nil {
 		t.Fatal("connected to an unrelated page")
 	}
-	wantCode(t, err, errcode.ElementNotFound)
+	wantCode(t, err, errcode.PrerequisiteMissing)
 	if add, remove := forwardCalls(r.got()); add != 1 || remove != 1 {
 		t.Fatalf("add=%d remove=%d", add, remove)
 	}
