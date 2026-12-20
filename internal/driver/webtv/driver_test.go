@@ -406,6 +406,16 @@ func TestExceptionDetailObserveOnly(t *testing.T) {
 	}
 }
 
+func TestTouchRefusalNamesDPad(t *testing.T) {
+	d, _ := newTestDriver(t, nil, TizenBack, "")
+	caps, _ := d.Capabilities(context.Background())
+	for _, n := range []driver.CapabilityName{driver.CapTap, driver.CapLongPress} {
+		if !strings.Contains(caps.Get(n).Reason, "press_dpad") {
+			t.Errorf("%s reason does not name press_dpad: %q", n, caps.Get(n).Reason)
+		}
+	}
+}
+
 func TestUnsupportedKinds(t *testing.T) {
 	d, _ := newTestDriver(t, nil, TizenBack, "")
 	for _, k := range []driver.ActionKind{driver.KindTap, driver.KindLongPress, driver.KindSwipe, driver.KindLaunch, driver.KindTerminate} {
