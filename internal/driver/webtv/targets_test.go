@@ -3,8 +3,10 @@ package webtv
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -99,6 +101,10 @@ func TestReadVersionEndpointDown(t *testing.T) {
 	_, err := ReadVersion(context.Background(), "http://127.0.0.1:1")
 	if errcode.CodeOf(err) != errcode.PrerequisiteMissing || !strings.Contains(err.Error(), "--remote-debugging-port=1") {
 		t.Fatalf("got %v", err)
+	}
+	var ue *url.Error
+	if !errors.As(err, &ue) || errors.Unwrap(err) == nil {
+		t.Fatalf("the transport error is not kept as the cause: %v", err)
 	}
 	if _, err := ReadVersion(context.Background(), "http://10.0.0.1:9222"); errcode.CodeOf(err) != errcode.PolicyDenied {
 		t.Fatalf("non-loopback: %v", err)

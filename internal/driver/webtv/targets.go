@@ -89,7 +89,7 @@ func ReadVersion(ctx context.Context, httpBase string) (Version, error) {
 		if u, perr := url.Parse(httpBase); perr == nil && u.Port() != "" {
 			port = u.Port()
 		}
-		return errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("the DevTools endpoint %s does not answer; start the browser with --remote-debugging-port=%s", endpointOf(httpBase), port))
+		return errcode.Wrap(errcode.PrerequisiteMissing, fmt.Sprintf("the DevTools endpoint %s does not answer; start the browser with --remote-debugging-port=%s", endpointOf(httpBase), port), err)
 	})
 	if err != nil {
 		return Version{}, err
