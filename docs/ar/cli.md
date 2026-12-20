@@ -89,6 +89,10 @@ fahis target add android-dev --app com.example.shop --device emulator-5554 --for
 
 يكتب `fahis run` افتراضياً `json` و`junit` و`html` ويطبع `report: <path>` لصفحة HTML، أي `.fahis/runs/<runId>/report.html`. ويكتب `--report json,junit,html,md` أيضاً `report.md` وهو ملخص قصير، ويطبع `summary: <path>`. ويُنتجه `fahis report RUN_ID --format md --out summary.md` لاحقاً ([التقارير](reports.md)).
 
+### `fahis run --tag`
+
+يشغّل `--tag TAG` (قابل للتكرار) الاختبارات التي لها أي وسم منها فقط. التشغيل الذي ليس فيه اختبار له أي منها يفشل بالخطأ `INVALID_INPUT` (رمز الخروج `2`) قبل لمس أي جهاز، ولا يكتب سجل تشغيل، كالتشغيل الذي لا ملفات اختبار فيه؛ وتذكر الرسالة الوسوم الموجودة في الملفات: `no tests match --tag smok (12 test files, tags in them: login, smoke)`. وإذا اختار أحد الوسوم اختبارات ولم يختر غيره شيئاً، يمضي التشغيل ويطبع `warning: --tag <tag> matches no test` على stderr.
+
 ### `fahis run --var`
 
 يستبدل `--var name=value` (قابل للتكرار) قيمة متغير يعلنه الاختبار تحت `variables`، دون تعديل الملف:

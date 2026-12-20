@@ -237,7 +237,9 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	tests = filterTags(tests, o.Tags)
+	if tests, err = selectByTags(tests, o.Tags, o.Log); err != nil {
+		return nil, err
+	}
 
 	runID, err := newRunID(o.Now())
 	if err != nil {
@@ -416,6 +418,43 @@ func errMsg(err error) string {
 		return e.Message
 	}
 	return err.Error()
+}
+
+// selectByTags keeps the tests that have any of tags (all of them when tags is empty). Zero tests left is
+// INVALID_INPUT, like zero test files: a mistyped --tag must not turn into an empty run that exits 0. A tag that
+// matches no test while others match is named in a warning on log; the run goes on.
+func selectByTags(in []loadedTest, tags []string, log io.Writer) ([]loadedTest, error) {
+	out := filterTags(in, tags)
+	if len(tags) == 0 {
+		return out, nil
+	}
+	var known []string
+	for _, lt := range in {
+		for _, tag := range lt.test.Tags {
+			if !slices.Contains(known, tag) {
+				known = append(known, tag)
+			}
+		}
+	}
+	slices.Sort(known)
+	if len(out) == 0 {
+		have := "none"
+		if len(known) > 0 {
+			have = strings.Join(known, ", ")
+		}
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("no tests match --tag %s (%d test files, tags in them: %s)",
+			strings.Join(tags, ", "), len(in), have))
+	}
+	var unmatched []string
+	for _, tag := range tags {
+		if !slices.Contains(known, tag) && !slices.Contains(unmatched, tag) {
+			unmatched = append(unmatched, tag)
+		}
+	}
+	if len(unmatched) > 0 {
+		_, _ = fmt.Fprintf(log, "warning: --tag %s matches no test\n", strings.Join(unmatched, ", "))
+	}
+	return out, nil
 }
 
 func filterTags(in []loadedTest, tags []string) []loadedTest {

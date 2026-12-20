@@ -89,6 +89,10 @@ Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`). On succes
 
 `fahis run` writes `json` and `junit` and `html` by default and prints `report: <path>` for the HTML page, `.fahis/runs/<runId>/report.html`. `--report json,junit,html,md` also writes `report.md`, a short summary, and prints `summary: <path>`. `fahis report RUN_ID --format md --out summary.md` renders it later ([Reports](reports.md)).
 
+### `fahis run --tag`
+
+`--tag TAG` (repeatable) runs only the tests that have any of the tags. A run where no test has any of them fails with `INVALID_INPUT` (exit code `2`) before any device is touched, and writes no run record, like a run with no test files; the message names the tags the files have: `no tests match --tag smok (12 test files, tags in them: login, smoke)`. When one tag selects tests and another selects none, the run goes on and prints `warning: --tag <tag> matches no test` on stderr.
+
 ### `fahis run --var`
 
 `--var name=value` (repeatable) replaces the value of a variable that a test declares under `variables`, without editing the file:

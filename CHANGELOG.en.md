@@ -7,6 +7,8 @@
 ### Fixed
 - Android: a `fill` with `inputMode` `auto` (the default) or `set_text` on a Flutter text field that was not focused no longer passes with nothing typed. Flutter ignores the text until the field is focused, but still reports the text as entered, so the step passed, and a later `text` check of the field passed too, while the app held nothing (also for passwords). Fahis now focuses every field that can take focus before it types, and the step fails with `PRECONDITION_FAILED` when the field does not take focus. Before, only a Flutter field with a `Semantics` identifier was focused first; a `tap` on the field before the `fill` is no longer needed. Because the field is now tapped, a device keyboard other than the Fahis keyboard may open: put `hide_keyboard` before a `tap` on an element it covers. When a field takes focus only from a tap and the keyboard covers its centre (as far as Fahis can read the keyboard's area: like `tap`, an unreadable area does not count as covered), Fahis does not tap the keyboard: the step fails with `PRECONDITION_FAILED` and nothing is typed.
 
+- `fahis run --tag` that selects no test now fails with `INVALID_INPUT` (exit code `2`), like a run with no test files, and names the tags the files have: `no tests match --tag smok (12 test files, tags in them: login, smoke)`. Before, a mistyped tag ran zero tests and exited `0`, so a CI job passed without testing anything. When one `--tag` selects tests and another selects none, the run goes on and prints `warning: --tag <tag> matches no test`.
+
 ## 0.1.11 (2026-12-16)
 
 ### Fixed
