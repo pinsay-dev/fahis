@@ -20,6 +20,7 @@ type Options struct {
 	Platform driver.Platform // driver.Tizen or driver.WebOS
 	AppID    string
 	Back     BackKey
+	Page     PageMatcher      // the document of the app; zero = every document is the app (webOS)
 	Now      func() time.Time // nil = time.Now
 }
 

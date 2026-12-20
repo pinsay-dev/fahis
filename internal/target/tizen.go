@@ -146,7 +146,7 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	if err != nil {
 		return nil, err
 	}
-	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack})
+	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher})
 	if err != nil {
 		_ = client.Close()
 		return nil, err

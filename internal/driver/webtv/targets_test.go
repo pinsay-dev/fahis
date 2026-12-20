@@ -104,3 +104,16 @@ func TestReadVersionEndpointDown(t *testing.T) {
 		t.Fatalf("non-loopback: %v", err)
 	}
 }
+
+func TestPageMatcherMatches(t *testing.T) {
+	m := PageMatcher{Prefix: "HTTP://LOCALHOST:8080/app/"}
+	if !m.Matches("http://localhost:8080/app/index.html?x=1#f") {
+		t.Fatal("scheme and host must compare case-insensitively")
+	}
+	if (PageMatcher{Prefix: "http://localhost:8080/App/"}).Matches("http://localhost:8080/app/index.html") {
+		t.Fatal("the path must stay case sensitive")
+	}
+	if !(PageMatcher{}).Matches("https://anything.example/x") {
+		t.Fatal("the zero matcher matches every document")
+	}
+}

@@ -132,16 +132,32 @@ func (m PageMatcher) String() string {
 	return "path segment /" + m.Segment + "/"
 }
 
-func (m PageMatcher) matches(raw string) bool {
+// Matches reports whether the page URL raw is the app's document. The zero matcher matches every URL. A prefix is
+// compared case-insensitively on scheme and host, and case-sensitively on the path.
+func (m PageMatcher) Matches(raw string) bool {
+	if m.Segment == "" && m.Prefix == "" {
+		return true
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return false
 	}
 	if m.Prefix != "" {
+		p, err := url.Parse(m.Prefix)
+		if err != nil {
+			return false
+		}
 		u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = "", false, "", ""
-		return strings.HasPrefix(u.String(), m.Prefix)
+		return strings.HasPrefix(canonicalURL(u), canonicalURL(p))
 	}
 	return strings.Contains(u.Path, "/"+m.Segment+"/")
+}
+
+// canonicalURL lowercases the scheme and host of u and keeps its path as is.
+func canonicalURL(u *url.URL) string {
+	c := *u
+	c.Scheme, c.Host = strings.ToLower(c.Scheme), strings.ToLower(c.Host)
+	return c.String()
 }
 
 // maxListedPages bounds the open pages named in a "no page matches" message.
@@ -176,7 +192,7 @@ func SelectPage(ts []Target, m PageMatcher, hint string) (Target, error) {
 		if len(open) < maxListedPages {
 			open = append(open, redactedURL(t.URL))
 		}
-		if m.matches(t.URL) {
+		if m.Matches(t.URL) {
 			found = append(found, t)
 		}
 	}

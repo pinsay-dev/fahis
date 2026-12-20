@@ -182,6 +182,11 @@ func parseObservation(payload string, opts Options, now time.Time) (driver.RawOb
 			return driver.RawObservation{}, nil, errcode.New(errcode.DriverError, fmt.Sprintf("DOM node %d has a negative size", i))
 		}
 	}
+	app, warnings := opts.AppID, []string{}
+	if !opts.Page.Matches(d.URL) {
+		app = "web:" + redactedURL(d.URL)
+		warnings = append(warnings, "the page left the target's document ("+opts.Page.String()+"): "+redactedURL(d.URL))
+	}
 	raws := make([]*driver.RawNode, len(d.Nodes))
 	overflow := make(map[string]Overflow, len(d.Nodes))
 	childCount := make([]int, len(d.Nodes))
@@ -194,7 +199,7 @@ func parseObservation(payload string, opts Options, now time.Time) (driver.RawOb
 		displayed, focused, selected := n.Displayed, n.Focused, n.Selected
 		rn := &driver.RawNode{
 			Class:              class,
-			Package:            opts.AppID,
+			Package:            app,
 			ResourceID:         n.ID,
 			AccessibilityLabel: n.Label,
 			Text:               n.Text,
@@ -234,12 +239,12 @@ func parseObservation(payload string, opts Options, now time.Time) (driver.RawOb
 	}
 	obs := driver.RawObservation{
 		Platform: opts.Platform,
-		AppID:    opts.AppID,
+		AppID:    app,
 		Context:  driver.ContextWeb,
 		Window:   d.URL,
 		Viewport: driver.Viewport{Width: int(math.Round(d.VW * d.DPR)), Height: int(math.Round(d.VH * d.DPR)), Unit: "px"},
 		Locale:   d.Lang, LayoutDirection: dir,
-		Root: raws[0], NodeCount: len(raws), CapturedAt: now.UTC(), Warnings: []string{},
+		Root: raws[0], NodeCount: len(raws), CapturedAt: now.UTC(), Warnings: warnings,
 	}
 	return obs, overflow, nil
 }
