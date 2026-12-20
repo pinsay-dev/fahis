@@ -49,8 +49,15 @@ func startLive(t *testing.T, query string) *liveEnv {
 	}
 	// Chrome's helper processes keep writing to the profile for a moment: kill the group, then retry the removal.
 	t.Cleanup(func() {
+		exited := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(exited) }()
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		select {
+		case <-exited:
+		case <-time.After(5 * time.Second):
+		}
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		_ = cmd.Wait()
+		<-exited
 		for i := 0; i < 50; i++ {
 			if os.RemoveAll(dir) == nil {
 				return

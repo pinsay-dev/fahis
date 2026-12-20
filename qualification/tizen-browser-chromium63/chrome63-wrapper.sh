@@ -16,7 +16,7 @@ for a in "$@"; do
 done
 [ -n "$profile" ] && [ -n "$page" ] || { echo "chrome63-wrapper: need --user-data-dir and a page" >&2; exit 2; }
 mkdir -p "$profile"
-path="${page#file://}"; path="${path%%\?*}"; demo="$(dirname "$path")"
+path="$(python3 -c 'import sys,urllib.parse;print(urllib.parse.unquote(urllib.parse.urlsplit(sys.argv[1]).path))' "$page")"; demo="$(dirname "$path")"
 port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
 name="fahis-c63-$$-$port"
 cleanup() { docker rm -f "$name" "$name-relay" >/dev/null 2>&1; exit "${1:-0}"; }

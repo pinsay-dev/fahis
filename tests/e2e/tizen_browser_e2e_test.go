@@ -47,10 +47,18 @@ func startDemoChrome(t *testing.T, query string) string {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	// Chrome's helper processes keep writing to the profile for a moment: kill the group, then retry the removal.
+	// Chrome's helper processes keep writing to the profile for a moment: stop the group (SIGTERM, up to 5 s to
+	// exit, then SIGKILL), then retry the removal.
 	t.Cleanup(func() {
+		exited := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(exited) }()
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		select {
+		case <-exited:
+		case <-time.After(5 * time.Second):
+		}
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		_ = cmd.Wait()
+		<-exited
 		for i := 0; i < 50; i++ {
 			if os.RemoveAll(dir) == nil {
 				return
@@ -179,7 +187,14 @@ type tbRig struct {
 func newTBRig(t *testing.T) *tbRig {
 	t.Helper()
 	tools, record := fakeTizenTools(t)
-	env := append(os.Environ(), "PATH="+tools+string(os.PathListSeparator)+os.Getenv("PATH"), "FAHIS_HOME="+t.TempDir())
+	// An inherited FAHIS_CONFIG would point every fahis process at another config file: drop it.
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "FAHIS_CONFIG=") {
+			env = append(env, kv)
+		}
+	}
+	env = append(env, "PATH="+tools+string(os.PathListSeparator)+os.Getenv("PATH"), "FAHIS_HOME="+t.TempDir())
 	return &tbRig{t: t, bin: buildFahis(t), env: env, record: record}
 }
 
@@ -283,12 +298,21 @@ func writeTBTest(t *testing.T, dir, file, name string, s *tbSteps) {
 func readRun(t *testing.T, out string) (string, any) {
 	t.Helper()
 	var raw []byte
-	_ = filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && d.Name() == "run.json" && raw == nil {
-			raw, _ = os.ReadFile(p)
+	if err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "run.json" && raw == nil {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			raw = b
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatalf("walk %s: %v", out, err)
+	}
 	if raw == nil {
 		t.Fatalf("no run.json under %s", out)
 	}
@@ -300,16 +324,25 @@ func readRun(t *testing.T, out string) (string, any) {
 }
 
 // allRunText is every non-PNG file under out, joined.
-func allRunText(out string) string {
+func allRunText(t *testing.T, out string) string {
+	t.Helper()
 	var sb strings.Builder
-	_ = filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".png") {
-			b, _ := os.ReadFile(p)
+	if err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && !strings.HasSuffix(p, ".png") {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
 			sb.Write(b)
 			sb.WriteByte('\n')
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatalf("walk %s: %v", out, err)
+	}
 	return sb.String()
 }
 
@@ -341,14 +374,20 @@ func hasValue(vals []any, pred func(string) bool) bool {
 	return false
 }
 
-func findFiles(out, suffix string) []string {
+func findFiles(t *testing.T, out, suffix string) []string {
+	t.Helper()
 	var found []string
-	_ = filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, suffix) {
+	if err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.HasSuffix(p, suffix) {
 			found = append(found, p)
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatalf("walk %s: %v", out, err)
+	}
 	return found
 }
 
@@ -390,7 +429,7 @@ func TestTizenBrowserRunRTL(t *testing.T) {
 	out := t.TempDir()
 	res := rig.run(dir, "run", "tv-rtl.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
 	if res.code != 0 {
-		t.Fatalf("run exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(out))
+		t.Fatalf("run exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(t, out))
 	}
 	raw, v := readRun(t, out)
 	if !hasValue(valuesOf(v, "result"), func(s string) bool { return s == "passed" }) {
@@ -410,7 +449,7 @@ func TestTizenBrowserRunRTL(t *testing.T) {
 	if !strings.Contains(raw, "do not launch a .wgt") {
 		t.Errorf("the attempt warning `do not launch a .wgt` is missing:\n%s", raw)
 	}
-	all := allRunText(out)
+	all := allRunText(t, out)
 	for _, leak := range []string{"4321", "secret"} {
 		if strings.Contains(all, leak) || strings.Contains(res.stdout, leak) || strings.Contains(res.stderr, leak) {
 			t.Errorf("%q leaked into the report, an artifact or the output", leak)
@@ -450,7 +489,7 @@ func TestTizenBrowserMediaKeys(t *testing.T) {
 	out := t.TempDir()
 	res := rig.run(dir, "run", "tv-media.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
 	if res.code != 0 {
-		t.Fatalf("run exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(out))
+		t.Fatalf("run exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(t, out))
 	}
 	rig.noToolCalls()
 }
@@ -491,7 +530,7 @@ func TestTizenBrowserRefusals(t *testing.T) {
 		if res.code != 3 { // UNSUPPORTED_CAPABILITY is a prerequisite failure (exit 3), not a test failure
 			t.Errorf("exit %d, want 3\n%s\n%s", res.code, res.stdout, res.stderr)
 		}
-		if all := res.stdout + res.stderr + allRunText(out); !strings.Contains(all, code) {
+		if all := res.stdout + res.stderr + allRunText(t, out); !strings.Contains(all, code) {
 			t.Errorf("%s missing from the output and report:\n%s", code, all)
 		}
 	}
@@ -522,7 +561,7 @@ func TestTizenBrowserRefusals(t *testing.T) {
 		trivialTest(t, d, "t.fahis.yaml")
 		out := t.TempDir()
 		res := rig.run(d, "run", "t.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
-		all := res.stdout + res.stderr + allRunText(out)
+		all := res.stdout + res.stderr + allRunText(t, out)
 		if res.code != 3 || !strings.Contains(all, "PREREQUISITE_MISSING") || !strings.Contains(all, "--remote-debugging-port=") {
 			t.Errorf("exit %d, want 3 with PREREQUISITE_MISSING and --remote-debugging-port=\n%s", res.code, all)
 		}
@@ -553,7 +592,7 @@ func TestTizenBrowserNoSuchPage(t *testing.T) {
 	trivialTest(t, d, "t.fahis.yaml")
 	out := t.TempDir()
 	res := rig.run(d, "run", "t.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
-	all := res.stdout + res.stderr + allRunText(out)
+	all := res.stdout + res.stderr + allRunText(t, out)
 	if res.code != 3 {
 		t.Errorf("exit %d, want 3\n%s", res.code, all)
 	}
@@ -577,7 +616,7 @@ func TestTizenBrowserAmbiguousPage(t *testing.T) {
 	trivialTest(t, d, "t.fahis.yaml")
 	out := t.TempDir()
 	res := rig.run(d, "run", "t.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
-	all := res.stdout + res.stderr + allRunText(out)
+	all := res.stdout + res.stderr + allRunText(t, out)
 	if res.code == 0 || !strings.Contains(all, "AMBIGUOUS_SELECTOR") {
 		t.Errorf("exit %d, want a failure with AMBIGUOUS_SELECTOR\n%s", res.code, all)
 	}
@@ -600,9 +639,9 @@ func TestTizenBrowserLTROverflowAndScreenshot(t *testing.T) {
 	out := t.TempDir()
 	res := rig.run(dir, "run", "tv-ltr.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
 	if res.code != 1 {
-		t.Fatalf("exit %d, want 1\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(out))
+		t.Fatalf("exit %d, want 1\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(t, out))
 	}
-	pngs := findFiles(out, ".png")
+	pngs := findFiles(t, out, ".png")
 	if len(pngs) == 0 {
 		t.Fatalf("no failure screenshot under %s", out)
 	}
@@ -766,7 +805,7 @@ func TestTizenBrowserMCP(t *testing.T) {
 	out := t.TempDir()
 	res := rig.run(dir2, "run", "saved.fahis.yaml", "--target", "tv", "--report", "json", "--output", out)
 	if res.code != 0 {
-		t.Fatalf("run saved test: exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(out))
+		t.Fatalf("run saved test: exit %d\n%s\n%s\n%s", res.code, res.stdout, res.stderr, allRunText(t, out))
 	}
 
 	// A read-only server observes but never presses.
