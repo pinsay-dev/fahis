@@ -10,6 +10,8 @@ one of these files only when the file shows a passing run. A platform with no pa
 | [testingbot-real-devices.md](testingbot-real-devices.md) | Physical Android phone (Pixel 8, Android 17) and iPhone (iPhone 16, iOS 26.5) in TestingBot's cloud: demo contract and Arabic suites, AntennaPod scenarios |
 | [apple-simulator.md](apple-simulator.md) | iOS simulators (`fahis run`, replay and MCP, 2026-12-04) and tvOS simulators (driver level) |
 | [tv-web-headless.md](tv-web-headless.md) | Tizen and webOS web apps in headless Chrome (the TV web driver) |
+| [tizen-browser-headless.md](tizen-browser-headless.md) | Tizen browser targets (`devtools`) through `fahis run` and MCP in headless Chrome |
+| [tizen-browser-chromium63.md](tizen-browser-chromium63.md) | Tizen browser targets on a Chromium 63 engine in a Linux x86_64 container |
 | [workers.md](workers.md) | Remote workers: macOS, Linux and Windows controllers |
 | [distribution.md](distribution.md) | Install channels on clean hosts |
 | [benchmarks.md](benchmarks.md) | Five apps, 100 replays each |
