@@ -12,6 +12,7 @@ model of the DOM for Tizen and webOS TV apps. The page loads no resources from t
 - An "Overflow defect" button that toggles between a normal state and a state where text overflows its box, for
   testing how the overflow is detected.
 - The last key code pressed, the card selected with the Enter key, and the BACK key counter.
+- `#last-key-name` shows the last key's `key` name (e.g. `MediaPlay`).
 
 ## Running
 
