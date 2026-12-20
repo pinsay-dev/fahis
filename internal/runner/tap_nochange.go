@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
 
@@ -22,11 +23,26 @@ var tapChangeWindow = time.Second
 // tapCheckReadBudget bounds the one late observation (a slow cloud iPhone reads its tree in seconds).
 const tapCheckReadBudget = 5 * time.Second
 
+// dispatchEnded is when the driver finished sending the action: its dispatch time plus its duration when it reports
+// both, never later than now; otherwise now (after the post-action read).
+func dispatchEnded(res driver.ActionResult) time.Time {
+	now := time.Now()
+	if res.DispatchedAt.IsZero() || res.Duration <= 0 {
+		return now
+	}
+	if end := res.DispatchedAt.Add(res.Duration); end.Before(now) {
+		return end
+	}
+	return now
+}
+
 // tapUnchanged reports whether the app's tree was the same before an iOS tap (before), right after it (after), and
-// once more when tapChangeWindow has passed since done. A tree that differed right after costs no further read; a
-// late read that fails or is cancelled counts as changed (no warning on a guess).
+// once more when tapChangeWindow has passed since done (the end of the dispatch). A tree that differed right after
+// costs no further read; with no complete read right after (a remote worker returns its first page), the late read
+// decides. A late read that fails or is cancelled counts as changed (no warning on a guess), and a stopped run reads
+// nothing more.
 func (e *executor) tapUnchanged(ctx context.Context, before, after *snapshot.Snapshot, done time.Time) bool {
-	if !snapshot.SameContent(before, after) {
+	if after != nil && after.Complete && !snapshot.SameContent(before, after) {
 		return false
 	}
 	if wait := time.Until(done.Add(tapChangeWindow)); wait > 0 {
@@ -37,6 +53,9 @@ func (e *executor) tapUnchanged(ctx context.Context, before, after *snapshot.Sna
 			return false
 		case <-t.C:
 		}
+	}
+	if ctx.Err() != nil {
+		return false
 	}
 	rctx, cancel := context.WithTimeout(ctx, tapCheckReadBudget)
 	defer cancel()

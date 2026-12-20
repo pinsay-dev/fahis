@@ -391,14 +391,18 @@ func Reconstruct(base *Snapshot, d *Diff) (*Snapshot, error) {
 	return out, nil
 }
 
-// SameContent reports whether a and b show the same screen: the same session, platform, app, context and window, and
-// the same elements in the same order, compared without their refs and keys.
+// SameContent reports whether a and b show the same screen: both complete, the same session, platform, app, context and
+// window, and the same elements in the same order, compared without their refs and keys but with what their JSON
+// leaves out (the untruncated name and text of a long element, the parent index).
 func SameContent(a, b *Snapshot) bool {
-	if !a.SameScreenContext(b) || len(a.Elements) != len(b.Elements) {
+	if a == nil || b == nil || !a.Complete || !b.Complete || !a.SameScreenContext(b) || len(a.Elements) != len(b.Elements) {
 		return false
 	}
 	for i := range a.Elements {
 		x, y := a.Elements[i], b.Elements[i]
+		if x.FullName != y.FullName || x.FullText != y.FullText || x.ParentIndex != y.ParentIndex {
+			return false
+		}
 		x.Key, y.Key, x.ParentKey, y.ParentKey = "", "", "", ""
 		if !sameContent(&x, &y) {
 			return false

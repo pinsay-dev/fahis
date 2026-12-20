@@ -1330,7 +1330,6 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	var res driver.ActionResult
 	var err error
 	var after *snapshot.Snapshot
-	var done time.Time
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
 	terminates := s.Action.Op == action.OpTerminate && isOD
@@ -1350,10 +1349,10 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 		}
 		res, after, err = od.DoWith(dctx, s.Action, e.policy(), o)
-		done = time.Now()
 	} else {
-		res, _, err = e.sess.Do(dctx, s.Action, e.policy())
+		res, after, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
+	done := dispatchEnded(res)
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
 	}
@@ -1412,7 +1411,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		}
 		e.lastSnap = snap
 	}
-	if s.Action.Op == action.OpTap && awaited != nil && after != nil && awaited.Platform == driver.IOS &&
+	if s.Action.Op == action.OpTap && awaited != nil && awaited.Platform == driver.IOS &&
 		e.tapUnchanged(ctx, awaited, after, done) {
 		// L4: the step passes; the warning says the tap may have gone to a layer Fahis cannot see.
 		sr.Warnings = append(append([]string(nil), sr.Warnings...), tapNoChangeWarning)
