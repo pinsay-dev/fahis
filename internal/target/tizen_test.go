@@ -182,7 +182,7 @@ func TestTizenLeaseNameIgnoresLoopbackAlias(t *testing.T) {
 			t.Errorf("%s: lease %s, want %s", base, got, want)
 		}
 	}
-	if tizenLeaseName("http://127.0.0.1:9223", p) == want {
+	if tizenLeaseName("http://127.0.0.1:9223", webtv.Target{ID: "ABC123", WebSocketDebuggerURL: "ws://127.0.0.1:9223/devtools/page/ABC123"}) == want {
 		t.Error("another port shares the lease")
 	}
 	if tizenLeaseName("http://127.0.0.1:9222", webtv.Target{ID: "DEF456"}) == want {
@@ -210,4 +210,23 @@ func TestTizenOpenerBusyThroughLoopbackAlias(t *testing.T) {
 	c := tizenCfg(config.Target{Platform: "tizen", App: tizenApp, DevTools: alias})
 	_, err = Tizen{}.Open(context.Background(), Options{Config: c, TargetName: "tv", SessionID: "s1", Home: home})
 	wantErr(t, err, errcode.SessionBusy, "")
+}
+
+// TestTizenLeaseNameCanonicalPort: the lease follows the WebSocket the session drives, with the port as a number
+// (CodeRabbit: 9222 and 09222 are one port; two discovery endpoints advertising one page share its lease).
+func TestTizenLeaseNameCanonicalPort(t *testing.T) {
+	p := webtv.Target{ID: "ABC123", WebSocketDebuggerURL: "ws://127.0.0.1:9222/devtools/page/ABC123"}
+	want := tizenLeaseName("http://127.0.0.1:9222", p)
+	if got := tizenLeaseName("http://localhost:09222", webtv.Target{ID: "ABC123", WebSocketDebuggerURL: "ws://localhost:09222/devtools/page/ABC123"}); got != want {
+		t.Errorf("09222: lease %s, want %s", got, want)
+	}
+	if got := tizenLeaseName("http://127.0.0.1:9333", p); got != want {
+		t.Errorf("another discovery port for the same page WebSocket: lease %s, want %s", got, want)
+	}
+	if tizenLeaseName("http://127.0.0.1:9222", webtv.Target{ID: "ABC123", WebSocketDebuggerURL: "ws://127.0.0.1:9223/devtools/page/ABC123"}) == want {
+		t.Error("a page WebSocket on another port shares the lease")
+	}
+	if tizenLeaseName("http://127.0.0.1:09222", webtv.Target{ID: "ABC123"}) != tizenLeaseName("http://127.0.0.1:9222", webtv.Target{ID: "ABC123"}) {
+		t.Error("without a WebSocket URL the endpoint port is not canonical")
+	}
 }

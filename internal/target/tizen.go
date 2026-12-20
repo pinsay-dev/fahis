@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,14 +54,18 @@ func TizenPageMatcher(name string, t config.Target) (webtv.PageMatcher, error) {
 	return webtv.PageMatcher{Segment: t.App}, nil
 }
 
-// tizenLeaseName is the lease key of one browser page: the endpoint's port and the page's target id (its WebSocket
-// path when the id is empty), hashed so the name fits the lease file rules on every OS. The host is left out on
-// purpose: every allowed host is loopback, so 127.0.0.1, localhost and ::1 (in any case) on one port reach the same
-// browser and must share one lease.
+// tizenLeaseName is the lease key of one browser page: the canonical port of the WebSocket the session connects
+// to (the DevTools endpoint's port when the page names none) and the page's target id (its WebSocket path when the id
+// is empty), hashed so the name fits the lease file rules on every OS. The host is left out on purpose: every allowed
+// host is loopback, so 127.0.0.1, localhost and ::1 (in any case) reach the same browser; the port is compared as a
+// number, so 9222 and 09222 are one port.
 func tizenLeaseName(endpoint string, page webtv.Target) string {
-	port := endpoint
-	if u, err := url.Parse(endpoint); err == nil && u.Port() != "" {
-		port = u.Port()
+	port := canonicalPort(page.WebSocketDebuggerURL)
+	if port == "" {
+		port = canonicalPort(endpoint)
+	}
+	if port == "" {
+		port = endpoint
 	}
 	key := page.ID
 	if key == "" {
@@ -70,6 +76,27 @@ func tizenLeaseName(endpoint string, page webtv.Target) string {
 	}
 	sum := sha256.Sum256([]byte(port + "\n" + key))
 	return "tizen-devtools-" + hex.EncodeToString(sum[:8])
+}
+
+// canonicalPort returns the decimal port of raw (an http or ws URL), or "" when it has none.
+func canonicalPort(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Port() == "" {
+		return ""
+	}
+	n, err := strconv.Atoi(u.Port())
+	if err != nil || n < 1 || n > 65535 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+// joinCleanup adds a failed cleanup step to the error an open already returns.
+func joinCleanup(err error, what string, cerr error) error {
+	if cerr == nil {
+		return err
+	}
+	return errors.Join(err, fmt.Errorf("%s: %w", what, cerr))
 }
 
 // Open resolves the target like ByPlatform, checks allowedApps, then for a browser target: validates the loopback
@@ -138,7 +165,7 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	owned := false
 	defer func() {
 		if !owned {
-			_ = lease.Release()
+			err = joinCleanup(err, "release the page lease", lease.Release())
 		}
 	}()
 
@@ -148,23 +175,20 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	}
 	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher})
 	if err != nil {
-		_ = client.Close()
-		return nil, err
+		return nil, joinCleanup(err, "close the DevTools connection", client.Close())
 	}
 	sess, err := session.Open(o.SessionID, lease, drv, sessionPolicy(o.Config), session.DefaultIdleTimeout)
 	if err != nil {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		_ = drv.Close(closeCtx)
-		return nil, err
+		return nil, joinCleanup(err, "close the driver", drv.Close(closeCtx))
 	}
 	owned = true // the session releases the lease when it closes
 	caps, err := drv.Capabilities(ctx)
 	if err != nil {
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
-		_ = sess.Close(closeCtx)
-		return nil, err
+		return nil, joinCleanup(err, "close the session", sess.Close(closeCtx))
 	}
 	var warnings []string
 	if o.Launch {
