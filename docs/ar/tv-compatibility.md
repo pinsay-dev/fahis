@@ -39,6 +39,7 @@ title: توافق التلفاز
 | `fill` | مدعوم | تعديل قيم الحقول عبر DOM |
 | `unicode_input` | محدود | تعديل قيمة DOM فقط، بلا محاكاة كاملة للوحة المفاتيح |
 | `dpad` | مدعوم | يحتاج `Input.dispatchKeyEvent` وزر BACK معرّفاً؛ محدود إذا لم يكن BACK معرّفاً |
+| `key_press` | محدود | الإدخال والرجوع والحذف للخلف وTab فقط؛ يحتاج `Input.dispatchKeyEvent`، وغير مدعوم إن غاب |
 | `screenshot` | مدعوم | يحتاج `Page.captureScreenshot` |
 | `tap` و`long_press` | غير مدعوم | اللمس غير مدعوم على واجهة الويب للتلفاز |
 | `physical_swipe` و`logical_navigation` | غير مدعوم | الإيماءات والتنقل بالسحب غير مدعومين |

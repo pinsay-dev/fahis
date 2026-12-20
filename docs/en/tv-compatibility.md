@@ -39,6 +39,7 @@ describes the result the probe returns in the code. It is shared by both vendors
 | `fill` | Supported | Editing field values through the DOM |
 | `unicode_input` | Limited | DOM value editing only; no full keyboard simulation |
 | `dpad` | Supported | Needs `Input.dispatchKeyEvent` and a configured BACK key; limited when BACK is not configured |
+| `key_press` | Limited | Enter, back, backspace and tab only; needs `Input.dispatchKeyEvent`, unsupported when it is missing |
 | `screenshot` | Supported | Needs `Page.captureScreenshot` |
 | `tap` and `long_press` | Unsupported | Touch is not supported on TV web |
 | `physical_swipe` and `logical_navigation` | Unsupported | Swipes and navigation by swiping are not supported |

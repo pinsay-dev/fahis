@@ -78,7 +78,7 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 | `--avd NAME` | اسم جهاز AVD. يجد فاحِص المحاكي العامل لهذا الجهاز عند بدء كل جلسة، فيبقى الهدف صالحاً إذا أُعيد تشغيل المحاكي برقم تسلسلي جديد (`emulator-5556`). وإن لم يكن المحاكي يعمل: `PREREQUISITE_MISSING` مع «start it with `fahis device start NAME`». لمنصات Android فقط. |
 | `--device SERIAL` | رقم تسلسلي ثابت للجهاز (أو اسم المحاكي) بدل `--avd`. |
 | `--devtools URL` | مع `--platform tizen`: نقطة نهاية DevTools على الحلقة المحلية لمتصفح (`http://127.0.0.1:PORT`). تجعل الهدف هدف متصفح، بدل `--device`. |
-| `--page MATCH` | مع `--devtools`: يختار صفحة المتصفح، جزء مسار أو بادئة عنوان http(s). |
+| `--page MATCH` | مع `--platform tizen`: يختار صفحة المتصفح، جزء مسار أو بادئة عنوان http(s). |
 | `--platform` | `android` (الافتراضي) أو `android-tv` أو `ios` أو `tvos` أو `tizen` (ومع `--devtools`: هدف متصفح، راجع [إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)). |
 | `--force` | استبدال هدف موجود بالاسم نفسه. |
 

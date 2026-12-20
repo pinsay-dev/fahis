@@ -52,7 +52,7 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 
 Set exactly one of `device` and `devtools` on a `tizen` target; `devtools` is refused with `worker`.
 
-**Page selection.** `page` (optional) picks the page: a path segment or an http(s) URL prefix. Without it Fahis matches the path segment from the app id (`<10 chars>.<name>` becomes `/<name>/`). When no page matches, the run fails with `PREREQUISITE_MISSING` and names the open pages (without query, fragment or user info); when more than one matches, with `AMBIGUOUS_SELECTOR`. One session drives one page: a second session on it gets `SESSION_BUSY`.
+**Page selection.** `page` (optional) picks the page: a path segment or an http(s) URL prefix. Without it Fahis matches the path segment from the app id: a Tizen app id `<package>.<name>` (a 10-character package) matches `/<package>/` (`FahisDemo0.demoweb` matches `/FahisDemo0/`); any other `app` value is matched as `/<app>/`. When no page matches, the run fails with `PREREQUISITE_MISSING` and names the open pages (without query, fragment or user info); when more than one matches, with `AMBIGUOUS_SELECTOR`. One session drives one page: a second session on it gets `SESSION_BUSY`.
 
 **Errors.** When the endpoint is down: `PREREQUISITE_MISSING`, "the DevTools endpoint http://127.0.0.1:9222 does not answer; start the browser with --remote-debugging-port=9222". A non-loopback endpoint or page WebSocket is `POLICY_DENIED`.
 

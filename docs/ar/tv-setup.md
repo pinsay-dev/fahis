@@ -52,7 +52,7 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 
 حدّد واحداً فقط من `device` و`devtools` في الهدف `tizen`؛ ويُرفض `devtools` مع `worker`.
 
-**اختيار الصفحة.** يختار `page` (اختياري) الصفحة: جزء مسار أو بادئة عنوان http(s). وبدونه يطابق فاحِص جزء المسار المأخوذ من معرّف التطبيق (`<10 أحرف>.<name>` يصبح `/<name>/`). إن لم تطابق أي صفحة يفشل التشغيل بالرمز `PREREQUISITE_MISSING` ويذكر الصفحات المفتوحة (دون الاستعلام أو الجزء أو بيانات المستخدم)؛ وإن طابقت أكثر من صفحة فبالرمز `AMBIGUOUS_SELECTOR`. تشغّل جلسة واحدة صفحة واحدة: والجلسة الثانية عليها تحصل على `SESSION_BUSY`.
+**اختيار الصفحة.** يختار `page` (اختياري) الصفحة: جزء مسار أو بادئة عنوان http(s). وبدونه يطابق فاحِص جزء المسار المأخوذ من معرّف التطبيق: معرّف تطبيق Tizen ‏`<package>.<name>` (حزمة من 10 أحرف) يطابق `/<package>/` (‏`FahisDemo0.demoweb` يطابق `/FahisDemo0/`)؛ وأي قيمة أخرى لـ`app` تُطابَق كـ`/<app>/`. إن لم تطابق أي صفحة يفشل التشغيل بالرمز `PREREQUISITE_MISSING` ويذكر الصفحات المفتوحة (دون الاستعلام أو الجزء أو بيانات المستخدم)؛ وإن طابقت أكثر من صفحة فبالرمز `AMBIGUOUS_SELECTOR`. تشغّل جلسة واحدة صفحة واحدة: والجلسة الثانية عليها تحصل على `SESSION_BUSY`.
 
 **الأخطاء.** إذا كانت نقطة النهاية متوقفة: `PREREQUISITE_MISSING` مع "the DevTools endpoint http://127.0.0.1:9222 does not answer; start the browser with --remote-debugging-port=9222". ونقطة نهاية أو WebSocket لصفحة خارج الحلقة المحلية هي `POLICY_DENIED`.
 
