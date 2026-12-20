@@ -63,6 +63,12 @@ var configFixtureCases = []configFixtureCase{
 		reason: "env var name pattern"},
 	{name: "target app not allowed", content: `{"targets":{"d":{"platform":"android","device":"x","app":"a"}}}`,
 		schemaOK: true, reason: "cross-field rule: app must be in allowedApps (Validate, not the schema)"},
+	{name: "tizen devtools target", content: `{"allowedApps":["FahisDemo0.demoweb"],"targets":{"tv":{"platform":"tizen","app":"FahisDemo0.demoweb","devtools":"http://127.0.0.1:9222","page":"demo-web"}}}`,
+		loadOK: true, schemaOK: true, reason: "a browser DevTools tizen target needs no device"},
+	{name: "tizen devtools non-loopback", content: `{"allowedApps":["FahisDemo0.demoweb"],"targets":{"tv":{"platform":"tizen","app":"FahisDemo0.demoweb","devtools":"http://192.168.1.10:9222"}}}`,
+		schemaOK: true, reason: "cross-field rule: loopback only (Validate, POLICY_DENIED)"},
+	{name: "devtools not a string", content: `{"targets":{"tv":{"platform":"tizen","app":"a","devtools":9222}}}`, shape: true,
+		reason: "devtools is a string"},
 }
 
 func compileConfigSchema(t *testing.T) *jsonschema.Schema {

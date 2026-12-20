@@ -32,7 +32,8 @@ var validScreenshots = map[string]bool{
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // Validate checks Config against all SPEC §6 rules.
-// Every failure is an *errcode.Error with code INVALID_INPUT naming the JSON path.
+// Every failure is an *errcode.Error naming the JSON path, with code INVALID_INPUT, except a non-loopback
+// targets.*.devtools, which is POLICY_DENIED.
 func (c Config) Validate() error {
 	if c.SchemaVersion != 1 {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("schemaVersion: must be 1, got %d", c.SchemaVersion))
@@ -58,6 +59,9 @@ func (c Config) Validate() error {
 		t := c.Targets[name]
 		if !validPlatforms[t.Platform] {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.platform: unsupported platform %q", name, t.Platform))
+		}
+		if (t.DevTools != "" || t.Page != "") && t.Platform != "tizen" {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: devtools and page are only for tizen targets", name))
 		}
 		if t.TestingBot != nil {
 			if err := validateTestingBot(name, t); err != nil {
@@ -85,6 +89,27 @@ func (c Config) Validate() error {
 			}
 			if t.AVD != "" && t.Worker != "" {
 				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.avd: not supported with a worker", name))
+			}
+		} else if t.Platform == "tizen" {
+			hasDevice := strings.TrimSpace(t.Device) != ""
+			if hasDevice && t.DevTools != "" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: set device (a TV through sdb) or devtools (a browser), not both", name))
+			}
+			if !hasDevice && t.DevTools == "" {
+				return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: set device (a TV through sdb) or devtools (a browser)", name))
+			}
+			if t.DevTools != "" {
+				if err := CheckDevTools("targets."+name+".devtools", t.DevTools); err != nil {
+					return err
+				}
+				if t.Worker != "" {
+					return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.devtools: not supported with a worker", name))
+				}
+			}
+			if t.Page != "" {
+				if err := CheckPage("targets."+name+".page", t.Page); err != nil {
+					return err
+				}
 			}
 		} else if strings.TrimSpace(t.Device) == "" {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.device: must be non-empty", name))

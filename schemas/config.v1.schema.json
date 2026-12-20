@@ -117,6 +117,13 @@
         "vendorDevice": {
           "type": "string"
         },
+        "devtools": {
+          "type": "string",
+          "pattern": "^http://"
+        },
+        "page": {
+          "$ref": "#/$defs/nonBlank"
+        },
         "testingbot": {
           "$ref": "#/$defs/testingbot"
         }
