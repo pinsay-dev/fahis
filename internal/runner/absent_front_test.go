@@ -127,6 +127,8 @@ type launchDriver struct {
 	pre    int  // reads before the launch
 	// hangPre, when set, makes every read before the launch hang until its context ends.
 	hangPre bool
+	// failFrom, when > 0, makes the failFrom-th read after the launch and every later one fail with DRIVER_ERROR.
+	failFrom int
 }
 
 func (l *launchDriver) AppUnderTestInFront(context.Context) (bool, error) { return l.behind, nil }
@@ -149,14 +151,18 @@ func (l *launchDriver) Observe(ctx context.Context, o driver.ObserveOptions) (dr
 	l.k++
 	k := l.k
 	l.mu.Unlock()
+	if l.failFrom > 0 && k >= l.failFrom {
+		return driver.RawObservation{}, errcode.New(errcode.DriverError, "hierarchy read failed")
+	}
 	obs.AppID, obs.AppCrash = l.front(k)
 	return obs, err
 }
 
 type launchOpener struct {
-	front   func(k int) (string, string)
-	behind  bool
-	hangPre bool
+	front    func(k int) (string, string)
+	behind   bool
+	hangPre  bool
+	failFrom int
 }
 
 func (o launchOpener) Open(ctx context.Context, opt target.Options) (*target.Opened, error) {
@@ -165,7 +171,7 @@ func (o launchOpener) Open(ctx context.Context, opt target.Options) (*target.Ope
 		return nil, err
 	}
 	f := op.Session.Driver.(*fakeDriver)
-	op.Session = session.New(opt.SessionID, &launchDriver{fakeDriver: f, front: o.front, behind: o.behind, hangPre: o.hangPre}, target.RedactPolicy(opt.Config.Privacy), 0)
+	op.Session = session.New(opt.SessionID, &launchDriver{fakeDriver: f, front: o.front, behind: o.behind, hangPre: o.hangPre, failFrom: o.failFrom}, target.RedactPolicy(opt.Config.Privacy), 0)
 	return op, nil
 }
 
@@ -231,6 +237,13 @@ func TestLaunchConfirmsAppInFront(t *testing.T) {
 		tr = guardRun(t, guardOptions(nil).withOpener(launchOpener{front: thenUnknown}), "1000", launchStep+assertTitle, "")
 		if s := stepByID(lastAttempt(tr), "open"); s.Status != StepPassed {
 			t.Fatalf("then unknown: step=%+v", s)
+		}
+
+		// The launcher after the launch, then every read fails until the grace ends: the screen could not be read at
+		// the end, so the step fails with that DRIVER_ERROR, not a claim about what is in front.
+		tr = guardRun(t, guardOptions(nil).withOpener(launchOpener{front: never, failFrom: 2}), "1000", launchStep+assertTitle, "")
+		if s := stepByID(lastAttempt(tr), "open"); tr.Result != InfrastructureError || s.ErrorCode != string(errcode.DriverError) {
+			t.Fatalf("reads fail: result=%s step=%+v", tr.Result, s)
 		}
 
 		// Guard off: a launch is not checked (today's behaviour).

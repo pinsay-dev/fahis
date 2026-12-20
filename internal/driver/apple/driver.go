@@ -274,7 +274,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 // names no pid or cannot tell the app's state.
 func (d *Driver) checkCrash(ctx context.Context, front string, pid int) string {
 	own := d.opts.BundleID
-	if own == "" || front == "" {
+	if own == "" {
 		return ""
 	}
 	d.pidMu.Lock()
@@ -283,8 +283,8 @@ func (d *Driver) checkCrash(ctx context.Context, front string, pid int) string {
 		d.pidBase = pid
 	}
 	d.pidMu.Unlock()
-	if latched != "" || base == 0 {
-		return latched
+	if latched != "" || front == "" || base == 0 {
+		return latched // a latched crash is reported also when WDA names no front app
 	}
 	var detail string
 	switch {
@@ -300,8 +300,8 @@ func (d *Driver) checkCrash(ctx context.Context, front string, pid int) string {
 	}
 	d.pidMu.Lock()
 	defer d.pidMu.Unlock()
-	if d.pidBase != base { // resetPID ran meanwhile: the driver itself restarted the app
-		return ""
+	if d.pidBase != base { // resetPID ran meanwhile (d.crash is ""), or another observation latched this crash first
+		return d.crash
 	}
 	d.crash, d.pidBase = detail, 0
 	return detail

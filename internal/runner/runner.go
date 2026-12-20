@@ -1504,10 +1504,10 @@ func (e *executor) confirmLaunched(ctx context.Context, snap *snapshot.Snapshot,
 		}
 		if !time.Now().Before(deadline) {
 			switch {
+			case snap == nil && lastErr != nil:
+				return lastErr // the last read failed: what is in front now is not known
 			case still != "":
 				return notInFront(fmt.Sprintf("the launch did not bring it to the front within %.1f s", e.guard.grace.Seconds()), still)
-			case snap == nil && lastErr != nil:
-				return lastErr
 			}
 			return nil
 		}

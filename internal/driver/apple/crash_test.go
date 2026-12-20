@@ -147,6 +147,21 @@ func TestCrashLatchedWhenActiveAppInfoFails(t *testing.T) {
 	}
 }
 
+// activeAppInfo answering 200 with no bundleId (iOS between apps, a hub) keeps a latched crash, like a failing call.
+func TestCrashLatchedWhenActiveAppInfoNamesNoApp(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	observeCrash(t, d)
+	f.setFront(springboard, 77, 1)
+	_, crash := observeCrash(t, d)
+	f.mu.Lock()
+	f.activeEmpty = true
+	f.mu.Unlock()
+	if _, again := observeCrash(t, d); crash == "" || again != crash {
+		t.Fatalf("crash=%q, then %q", crash, again)
+	}
+}
+
 // The driver's own open_link and clear_state of the app reset the pid; a launch or terminate of another app does not.
 func TestCrashResetOnlyForTheAppUnderTest(t *testing.T) {
 	for _, a := range []driver.ResolvedAction{{Kind: driver.KindOpenLink, URL: "demo://x"}, {Kind: driver.KindClearState}} {
