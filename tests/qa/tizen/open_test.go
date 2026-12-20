@@ -45,7 +45,7 @@ func TestQATizenOpen(t *testing.T) {
 		if len(f.Requests()) == 0 {
 			t.Error("fahis run never asked the DevTools endpoint")
 		}
-		if c := tools.Calls(); c != "" {
+		if c := tools.Calls(t); c != "" {
 			t.Errorf("a browser target ran sdb/tizen:\n%s", c)
 		}
 		m := openMCP(t, targets)
@@ -61,7 +61,7 @@ func TestQATizenOpen(t *testing.T) {
 			strings.Contains(r.Out, "platform tizen is not supported yet") {
 			t.Errorf("sdb target: exit %d (want UNSUPPORTED_CAPABILITY naming targets.tv.devtools)\n%s", r.Code, r.Out)
 		}
-		if c := tools.Calls(); c != "" {
+		if c := tools.Calls(t); c != "" {
 			t.Errorf("Phase 1a ran sdb/tizen for a TV target:\n%s", c)
 		}
 		dir := project(t, map[string]any{"tv": map[string]any{"platform": "webos", "app": tizenApp, "device": "tv"}}, nil,
@@ -84,7 +84,7 @@ func TestQATizenOpen(t *testing.T) {
 		if r.Code != 3 {
 			t.Errorf("exit %d, want 3 (a setup problem, not a test failure)", r.Code)
 		}
-		if c := tools.Calls(); c != "" {
+		if c := tools.Calls(t); c != "" {
 			t.Errorf("ran sdb/tizen:\n%s", c)
 		}
 		m := openMCP(t, map[string]any{"tv": tvTarget(ep, nil)})
@@ -118,7 +118,7 @@ func TestQATizenOpen(t *testing.T) {
 			if strings.Contains(r.Out, secret) {
 				t.Errorf("output shows %q", secret)
 			}
-			if hits := filesContaining(runDir, secret); len(hits) > 0 {
+			if hits := filesContaining(t, runDir, secret); len(hits) > 0 {
 				t.Errorf("run files hold %q: %v", secret, hits)
 			}
 		}
@@ -219,7 +219,7 @@ func TestQATizenApp(t *testing.T) {
 			if r.Code == 0 || !strings.Contains(r.Out, "is a browser DevTools target") {
 				t.Errorf("%v: exit %d (want UNSUPPORTED_CAPABILITY, \"target tv is a browser DevTools target\")\n%s", args, r.Code, r.Out)
 			}
-			if c := tools.Calls(); c != "" {
+			if c := tools.Calls(t); c != "" {
 				t.Errorf("%v ran sdb/tizen:\n%s", args, c)
 			}
 		}
@@ -278,9 +278,9 @@ func TestQATizenDoctor(t *testing.T) {
 		}
 		// doctor may probe the TV tools' versions (read-only; their failure is what makes tizen.tools not_applicable,
 		// SPEC AC 16a "does not fail for a missing sdb"), but must run nothing else with sdb or tizen.
-		for _, line := range strings.Split(strings.TrimSpace(tools.Calls()), "\n") {
+		for _, line := range strings.Split(strings.TrimSpace(tools.Calls(t)), "\n") {
 			if line != "" && line != "sdb version" && line != "tizen version" {
-				t.Errorf("doctor ran more than a version probe for a browser target: %q\n%s", line, tools.Calls())
+				t.Errorf("doctor ran more than a version probe for a browser target: %q\n%s", line, tools.Calls(t))
 			}
 		}
 	})

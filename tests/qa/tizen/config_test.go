@@ -37,7 +37,7 @@ func TestQATizenConfig(t *testing.T) {
 			if r.Code != 0 {
 				t.Errorf("%s: exit %d\n%s", name, r.Code, r.Out)
 			}
-			if c := tools.Calls(); c != "" {
+			if c := tools.Calls(t); c != "" {
 				t.Errorf("%s: validate ran sdb/tizen:\n%s", name, c)
 			}
 		}
@@ -85,7 +85,7 @@ func TestQATizenConfig(t *testing.T) {
 			if r.Took > 10*time.Second {
 				t.Errorf("%s: config load took %s (a connection attempt?)", ep, r.Took)
 			}
-			if c := tools.Calls(); c != "" {
+			if c := tools.Calls(t); c != "" {
 				t.Errorf("%s: ran sdb/tizen:\n%s", ep, c)
 			}
 		}
@@ -123,7 +123,7 @@ func TestQATizenConfig(t *testing.T) {
 			if r.Code != 2 || !strings.Contains(r.Out, "not both") {
 				t.Errorf("device %s + devtools: exit %d (want 2, \"… not both\")\n%s", device, r.Code, r.Out)
 			}
-			if c := tools.Calls(); c != "" {
+			if c := tools.Calls(t); c != "" {
 				t.Errorf("ran sdb/tizen:\n%s", c)
 			}
 		}
@@ -166,7 +166,9 @@ func TestQATizenTargetAdd(t *testing.T) {
 			t.Fatal(err)
 		}
 		var cfg map[string]any
-		_ = json.Unmarshal(raw, &cfg)
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			t.Fatalf("fahis.config.json is not JSON after target add: %v\n%s", err, raw)
+		}
 		tgts, _ := cfg["targets"].(map[string]any)
 		tv, _ := tgts["tv"].(map[string]any)
 		if r.Code == 0 {

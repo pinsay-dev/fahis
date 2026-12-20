@@ -4,6 +4,7 @@ package qatizen
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,7 +69,7 @@ func TestQATizenRun(t *testing.T) {
 		dir, _, _ := browserProject(t, "", nil, map[string]string{"tests/a.fahis.yaml": test})
 		e, tools := env(t)
 		r := mustRun(t, dir, "tests/a.fahis.yaml", e)
-		if c := tools.Calls(); c != "" {
+		if c := tools.Calls(t); c != "" {
 			t.Errorf("fahis run called sdb/tizen:\n%s", c)
 		}
 		rec, _ := runRecord(t, dir)
@@ -81,12 +82,13 @@ func TestQATizenRun(t *testing.T) {
 		}
 
 		// file:// copy of examples/demo-web, matched by page "demo-web".
-		c := startChrome(t, "file://"+filepath.Join(repoRoot(), "examples", "demo-web", "index.html"))
+		abs := filepath.Join(repoRoot(), "examples", "demo-web", "index.html")
+		c := startChrome(t, (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String())
 		dir2 := project(t, map[string]any{"tv": tvTarget(c.Base, map[string]any{"page": "demo-web"})}, nil,
 			map[string]string{"tests/a.fahis.yaml": test})
 		e2, tools2 := env(t)
 		mustRun(t, dir2, "tests/a.fahis.yaml", e2)
-		if c := tools2.Calls(); c != "" {
+		if c := tools2.Calls(t); c != "" {
 			t.Errorf("fahis run (file://) called sdb/tizen:\n%s", c)
 		}
 	})
@@ -132,7 +134,7 @@ func TestQATizenRun(t *testing.T) {
 		e, _ := env(t)
 		r := mustRun(t, dir, "tests/a.fahis.yaml", e)
 		_, runDir := runRecord(t, dir)
-		if strings.Contains(r.Out, "qa-secret-z9") || len(filesContaining(runDir, "qa-secret-z9")) > 0 {
+		if strings.Contains(r.Out, "qa-secret-z9") || len(filesContaining(t, runDir, "qa-secret-z9")) > 0 {
 			t.Errorf("the page URL's query reached the output or the run folder")
 		}
 	})
@@ -278,7 +280,7 @@ func TestQATizenRun(t *testing.T) {
 		if strings.Contains(r.Out, pin) {
 			t.Error("the secret is in the output")
 		}
-		if hits := filesContaining(filepath.Join(dir, ".fahis"), pin); len(hits) > 0 {
+		if hits := filesContaining(t, filepath.Join(dir, ".fahis"), pin); len(hits) > 0 {
 			t.Errorf("the secret is in run files: %v", hits)
 		}
 	})
@@ -412,8 +414,13 @@ func TestQATizenRun(t *testing.T) {
 			t.Errorf("run.json lists no failure_screenshot artifact for step overflow: %s", asJSON(rec))
 		}
 		if ev := os.Getenv("QA_EVIDENCE"); ev != "" && len(pngs) > 0 {
-			if b, err := os.ReadFile(pngs[0]); err == nil {
-				_ = os.WriteFile(filepath.Join(ev, "tizen-ac12-masked-failure-screenshot.png"), b, 0o644)
+			b, err := os.ReadFile(pngs[0])
+			if err != nil {
+				t.Fatalf("read failure screenshot %s: %v", pngs[0], err)
+			}
+			dst := filepath.Join(ev, "tizen-ac12-masked-failure-screenshot.png")
+			if err := os.WriteFile(dst, b, 0o644); err != nil {
+				t.Fatalf("write evidence %s: %v", dst, err)
 			}
 		}
 	})
@@ -478,7 +485,7 @@ func TestQATizenRun(t *testing.T) {
 		for name, want := range cases {
 			e, tools := env(t)
 			mustRefuse(t, dir, "tests/"+name+".fahis.yaml", e, want...)
-			if c := tools.Calls(); c != "" {
+			if c := tools.Calls(t); c != "" {
 				t.Errorf("%s ran sdb/tizen:\n%s", name, c)
 			}
 		}

@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -161,9 +162,16 @@ func newFakeTools(t *testing.T) fakeTools {
 	return fakeTools{Dir: dir}
 }
 
-// Calls returns every recorded sdb / tizen call ("" when none).
-func (f fakeTools) Calls() string {
-	b, _ := os.ReadFile(filepath.Join(f.Dir, "calls.log"))
+// Calls returns every recorded sdb / tizen call ("" when none: only a missing calls.log means no tool ran).
+func (f fakeTools) Calls(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(f.Dir, "calls.log"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	if err != nil {
+		t.Fatalf("read calls.log: %v", err)
+	}
 	return string(b)
 }
 
@@ -375,18 +383,28 @@ func asJSON(v any) string {
 	return string(b)
 }
 
-// filesContaining returns the files under dir whose bytes contain s.
-func filesContaining(dir, s string) []string {
+// filesContaining returns the files under dir whose bytes contain s. A walk or read error fails the test.
+func filesContaining(t *testing.T, dir, s string) []string {
+	t.Helper()
 	var hits []string
-	_ = filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
+	if err := filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() {
 			return nil
 		}
-		if b, err := os.ReadFile(p); err == nil && bytes.Contains(b, []byte(s)) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(b, []byte(s)) {
 			hits = append(hits, p)
 		}
 		return nil
-	})
+	}); err != nil {
+		t.Fatalf("walk %s: %v", dir, err)
+	}
 	return hits
 }
 

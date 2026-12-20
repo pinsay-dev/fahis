@@ -27,3 +27,18 @@ func TestRecordDeviceModeAndEngine(t *testing.T) {
 		t.Fatalf("empty mode and engine must be omitted: %s", b)
 	}
 }
+
+// A secret value that shows up in the engine string is redacted in the record, like every other text field.
+func TestRecordRedactsSecretInEngine(t *testing.T) {
+	const secret = "engine-secret-7731"
+	r := run(passedT())
+	r.Tests[0].Device = &runner.Device{Serial: "http://127.0.0.1:9222", Mode: "devtools", Engine: "Chrome/63 " + secret}
+	r.SecretValues = []string{secret}
+	b, err := json.Marshal(BuildRecord(r).Tests[0].Device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), secret) {
+		t.Fatalf("engine leaks the secret: %s", b)
+	}
+}

@@ -39,7 +39,9 @@
   }
   var v = current.slice(0, end);
   if (isValue) {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v);
+    var p = Object.getPrototypeOf(el), d;
+    while (p && !(d = Object.getOwnPropertyDescriptor(p, 'value'))) { p = Object.getPrototypeOf(p); }
+    if (d && d.set) { d.set.call(el, v); } else { el.value = v; }
   } else {
     el.textContent = v;
   }
