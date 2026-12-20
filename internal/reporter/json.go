@@ -49,6 +49,8 @@ type Device struct {
 	Serial string `json:"serial,omitempty"`
 	OS     string `json:"os,omitempty"`
 	Model  string `json:"model,omitempty"`
+	Mode   string `json:"mode,omitempty"`   // tizen: "devtools" (a browser) or "sdb" (a TV)
+	Engine string `json:"engine,omitempty"` // the web engine driven, e.g. "Chrome/63.0.3239.0"
 
 	Name         string `json:"name,omitempty"`
 	Provider     string `json:"provider,omitempty"`
@@ -149,7 +151,7 @@ func BuildRecord(r *runner.RunResult) *Record {
 			rt.Repair = Repair{Status: t.Repair.Status, StepID: t.Repair.StepID, StateFile: t.Repair.StateFile}
 		}
 		if t.Device != nil {
-			rt.Device = &Device{Serial: t.Device.Serial, OS: t.Device.OS, Model: t.Device.Model, Name: t.Device.Name,
+			rt.Device = &Device{Serial: t.Device.Serial, OS: t.Device.OS, Model: t.Device.Model, Mode: t.Device.Mode, Engine: t.Device.Engine, Name: t.Device.Name,
 				Provider: t.Device.Provider, SessionID: t.Device.SessionID, DashboardURL: t.Device.DashboardURL}
 		}
 		rt.Artifacts = append(rt.Artifacts, t.Artifacts...)
