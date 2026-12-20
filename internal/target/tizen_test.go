@@ -13,6 +13,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 )
 
 const tizenApp = "FahisDemo0.demoweb"
@@ -168,4 +169,45 @@ func TestTizenPageMatcher(t *testing.T) {
 			t.Errorf("%q %q: got %+v %v", c.app, c.page, got, err)
 		}
 	}
+}
+
+// TestTizenLeaseNameIgnoresLoopbackAlias: every loopback spelling of one port reaches the same browser, so it gives
+// the same lease (review: two sessions drove one page through 127.0.0.1 and localhost). Other ports and other pages
+// do not share it.
+func TestTizenLeaseNameIgnoresLoopbackAlias(t *testing.T) {
+	p := webtv.Target{ID: "ABC123", WebSocketDebuggerURL: "ws://127.0.0.1:9222/devtools/page/ABC123"}
+	want := tizenLeaseName("http://127.0.0.1:9222", p)
+	for _, base := range []string{"http://localhost:9222", "http://LOCALHOST:9222", "HTTP://127.0.0.1:9222", "http://[::1]:9222"} {
+		if got := tizenLeaseName(base, p); got != want {
+			t.Errorf("%s: lease %s, want %s", base, got, want)
+		}
+	}
+	if tizenLeaseName("http://127.0.0.1:9223", p) == want {
+		t.Error("another port shares the lease")
+	}
+	if tizenLeaseName("http://127.0.0.1:9222", webtv.Target{ID: "DEF456"}) == want {
+		t.Error("another page shares the lease")
+	}
+	noID := webtv.Target{WebSocketDebuggerURL: "ws://127.0.0.1:9222/devtools/page/X"}
+	if tizenLeaseName("http://127.0.0.1:9222", noID) != tizenLeaseName("http://localhost:9222", webtv.Target{WebSocketDebuggerURL: "ws://localhost:9222/devtools/page/X"}) {
+		t.Error("a page without an id is keyed by its WebSocket host")
+	}
+}
+
+// TestTizenOpenerBusyThroughLoopbackAlias: a page leased through 127.0.0.1 is SESSION_BUSY when opened through
+// localhost on the same port.
+func TestTizenOpenerBusyThroughLoopbackAlias(t *testing.T) {
+	srv := fakeDevTools(t, func(b string) []map[string]string {
+		return []map[string]string{page("1", "http://127.0.0.1:8080/FahisDemo0/index.html", "ws"+strings.TrimPrefix(b, "http")+"/devtools/page/1")}
+	})
+	home := t.TempDir()
+	held, err := session.LeaseStore{Dir: session.LeaseDir(home)}.Acquire(tizenLeaseName(srv.URL, webtv.Target{ID: "1"}), "s0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Release() }()
+	alias := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+	c := tizenCfg(config.Target{Platform: "tizen", App: tizenApp, DevTools: alias})
+	_, err = Tizen{}.Open(context.Background(), Options{Config: c, TargetName: "tv", SessionID: "s1", Home: home})
+	wantErr(t, err, errcode.SessionBusy, "")
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -51,10 +52,23 @@ func TizenPageMatcher(name string, t config.Target) (webtv.PageMatcher, error) {
 	return webtv.PageMatcher{Segment: t.App}, nil
 }
 
-// tizenLeaseName is the lease key of one browser page: the endpoint and the page's target id, hashed so the name
-// fits the lease file rules on every OS.
-func tizenLeaseName(endpoint, pageID string) string {
-	sum := sha256.Sum256([]byte(endpoint + "\n" + pageID))
+// tizenLeaseName is the lease key of one browser page: the endpoint's port and the page's target id (its WebSocket
+// path when the id is empty), hashed so the name fits the lease file rules on every OS. The host is left out on
+// purpose: every allowed host is loopback, so 127.0.0.1, localhost and ::1 (in any case) on one port reach the same
+// browser and must share one lease.
+func tizenLeaseName(endpoint string, page webtv.Target) string {
+	port := endpoint
+	if u, err := url.Parse(endpoint); err == nil && u.Port() != "" {
+		port = u.Port()
+	}
+	key := page.ID
+	if key == "" {
+		key = page.WebSocketDebuggerURL
+		if u, err := url.Parse(page.WebSocketDebuggerURL); err == nil {
+			key = u.Path
+		}
+	}
+	sum := sha256.Sum256([]byte(port + "\n" + key))
 	return "tizen-devtools-" + hex.EncodeToString(sum[:8])
 }
 
@@ -117,7 +131,7 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 
 	// The page lease comes before the WebSocket: two sessions never drive one page. Until session.Open takes it
 	// over, every error path releases it.
-	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(tizenLeaseName(base, page.ID), o.SessionID)
+	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(tizenLeaseName(base, page), o.SessionID)
 	if err != nil {
 		return nil, err
 	}
