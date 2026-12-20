@@ -1,0 +1,170 @@
+package target
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/webtv"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
+)
+
+// Tizen is the production Opener for tizen targets. A browser target (targets.NAME.devtools) attaches to one open
+// page of a local browser's DevTools endpoint over loopback CDP and never runs sdb or tizen. A TV target (a device
+// served by sdb) is refused until that path is wired.
+type Tizen struct{}
+
+var _ Opener = Tizen{}
+
+// Tizen target modes, as Opened.TargetMode reports them.
+const (
+	TizenModeDevTools = "devtools"
+	TizenModeSDB      = "sdb"
+)
+
+// tizenAppID is a Tizen application id: a 10-character package, a dot and a name (internal/driver/tizen appIDRE).
+var tizenAppID = regexp.MustCompile(`^[A-Za-z0-9]{10}\.[A-Za-z0-9_]{1,52}$`)
+
+// TizenPageMatcher returns how the page of target name is chosen (SPEC §6): its page setting (an http(s) URL prefix
+// or a path segment); else the package of a Tizen app id (/<package>/); else the app value itself as a path
+// segment. An app value that cannot be a path segment, with no page setting, is INVALID_INPUT.
+func TizenPageMatcher(name string, t config.Target) (webtv.PageMatcher, error) {
+	switch {
+	case t.Page != "" && config.IsPagePrefix(t.Page):
+		return webtv.PageMatcher{Prefix: t.Page}, nil
+	case t.Page != "":
+		return webtv.PageMatcher{Segment: t.Page}, nil
+	case tizenAppID.MatchString(t.App):
+		pkg, _, _ := strings.Cut(t.App, ".")
+		return webtv.PageMatcher{Segment: pkg}, nil
+	case t.App == "" || t.App == "." || t.App == ".." || strings.ContainsAny(t.App, "/?#"):
+		return webtv.PageMatcher{}, errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s.app cannot be matched as a URL path segment; set targets.%s.page", name, name))
+	}
+	return webtv.PageMatcher{Segment: t.App}, nil
+}
+
+// tizenLeaseName is the lease key of one browser page: the endpoint and the page's target id, hashed so the name
+// fits the lease file rules on every OS.
+func tizenLeaseName(endpoint, pageID string) string {
+	sum := sha256.Sum256([]byte(endpoint + "\n" + pageID))
+	return "tizen-devtools-" + hex.EncodeToString(sum[:8])
+}
+
+// Open resolves the target like ByPlatform, checks allowedApps, then for a browser target: validates the loopback
+// endpoint again (MCP re-reads the config), reads /json/version and /json/list, selects the one app page, takes the
+// page's lease, dials its loopback WebSocket and probes the CDP features. launch:true attaches with a warning (a
+// browser target never launches a .wgt); the session has no ClearData, SetLocale or Launch.
+func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
+	name := o.TargetName
+	if name == "" {
+		n, err := DefaultTarget(o.Config, "name one")
+		if err != nil {
+			return nil, err
+		}
+		name = n
+	}
+	t, ok := o.Config.Targets[name]
+	if !ok {
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("unknown target %q", name))
+	}
+	if driver.Platform(t.Platform) != driver.Tizen {
+		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("target %s is not a tizen target", name))
+	}
+	if !slices.Contains(o.Config.AllowedApps, t.App) {
+		return nil, errcode.New(errcode.PolicyDenied, fmt.Sprintf("app %q is not in allowedApps", t.App))
+	}
+	if t.Worker != "" {
+		return nil, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("target %s runs on worker %s: use the routed opener", name, t.Worker))
+	}
+	if t.DevTools == "" {
+		return nil, errcode.New(errcode.UnsupportedCapability, fmt.Sprintf("tizen TV targets (a device through sdb) are not supported yet; to test the web app in a browser, set targets.%s.devtools to the browser's loopback DevTools endpoint", name))
+	}
+	if o.ReadOnly && o.Launch {
+		return nil, errcode.New(errcode.InvalidInput, "read-only sessions require launch:false")
+	}
+	if strings.TrimSpace(o.Home) == "" {
+		return nil, errcode.New(errcode.InvalidInput, "FAHIS_HOME is required")
+	}
+	if err := config.CheckDevTools("targets."+name+".devtools", t.DevTools); err != nil {
+		return nil, err
+	}
+	matcher, err := TizenPageMatcher(name, t)
+	if err != nil {
+		return nil, err
+	}
+	base := strings.TrimRight(t.DevTools, "/")
+
+	ver, err := webtv.ReadVersion(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := webtv.PageTargets(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	page, err := webtv.SelectPage(pages, matcher, "set targets."+name+".page")
+	if err != nil {
+		return nil, err
+	}
+
+	// The page lease comes before the WebSocket: two sessions never drive one page. Until session.Open takes it
+	// over, every error path releases it.
+	lease, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire(tizenLeaseName(base, page.ID), o.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	owned := false
+	defer func() {
+		if !owned {
+			_ = lease.Release()
+		}
+	}()
+
+	client, err := webtv.Dial(ctx, page.WebSocketDebuggerURL)
+	if err != nil {
+		return nil, err
+	}
+	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack})
+	if err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	sess, err := session.Open(o.SessionID, lease, drv, sessionPolicy(o.Config), session.DefaultIdleTimeout)
+	if err != nil {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		_ = drv.Close(closeCtx)
+		return nil, err
+	}
+	owned = true // the session releases the lease when it closes
+	caps, err := drv.Capabilities(ctx)
+	if err != nil {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		_ = sess.Close(closeCtx)
+		return nil, err
+	}
+	var warnings []string
+	if o.Launch {
+		warnings = append(warnings, "browser DevTools targets do not launch a .wgt: Fahis attached to the open page")
+	}
+	return &Opened{
+		Session:      sess,
+		Stepper:      sess,
+		Capabilities: caps,
+		Platform:     driver.Tizen,
+		AppID:        driver.AppID(t.App),
+		Serial:       base,
+		Warnings:     warnings,
+		TargetMode:   TizenModeDevTools,
+		Engine:       ver.Browser,
+	}, nil
+}

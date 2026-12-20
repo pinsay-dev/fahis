@@ -3,6 +3,7 @@ package docs_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -61,17 +62,37 @@ func (reachedOpener) Open(context.Context, target.Options) (*target.Opened, erro
 	return nil, errReachedOpener
 }
 
-// runAndMCPOpen reports whether fahis run and fahis mcp open a local target of platform p. Both build
-// target.ByPlatform with an Android and an Apple opener (internal/cli/run.go, internal/cli/mcp.go). The stubs stand
-// in for those openers: a platform that reaches one is wired, a platform refused as "not supported yet" is not.
-// When ByPlatform gets an opener for another platform, give it a reachedOpener here too.
+// runAndMCPOpener is target.Local(), the local opener fahis run and fahis mcp both use (internal/cli/run.go,
+// internal/cli/mcp.go), with every opener it sets replaced by a reachedOpener: the platforms it serves are exactly
+// the ones Local() serves, so a platform wired in one place is seen here without editing this test.
+func runAndMCPOpener(t *testing.T) target.Opener {
+	t.Helper()
+	l := target.Local()
+	v := reflect.ValueOf(&l).Elem()
+	openerType := reflect.TypeFor[target.Opener]()
+	stubs := 0
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if f.Type() == openerType && !f.IsNil() {
+			f.Set(reflect.ValueOf(target.Opener(reachedOpener{})))
+			stubs++
+		}
+	}
+	if stubs == 0 {
+		t.Fatal("target.Local() sets no opener")
+	}
+	return l
+}
+
+// runAndMCPOpen reports whether fahis run and fahis mcp open a local target of platform p: a platform that reaches
+// one of Local()'s openers is wired, a platform refused as "not supported yet" is not.
 func runAndMCPOpen(t *testing.T, p driver.Platform) bool {
 	t.Helper()
 	cfg := config.Config{
 		AllowedApps: []string{"com.example.app"},
 		Targets:     map[string]config.Target{"t": {Platform: string(p), Device: "device-1", App: "com.example.app"}},
 	}
-	opener := target.ByPlatform{Android: reachedOpener{}, Apple: reachedOpener{}}
+	opener := runAndMCPOpener(t)
 	_, err := opener.Open(context.Background(), target.Options{Config: cfg, TargetName: "t"})
 	switch {
 	case errors.Is(err, errReachedOpener):
@@ -79,7 +100,7 @@ func runAndMCPOpen(t *testing.T, p driver.Platform) bool {
 	case errcode.CodeOf(err) == errcode.UnsupportedCapability && strings.Contains(err.Error(), "not supported yet"):
 		return false
 	default:
-		t.Fatalf("platform %s: unexpected result from target.ByPlatform: %v", p, err)
+		t.Fatalf("platform %s: unexpected result from target.Local(): %v", p, err)
 		return false
 	}
 }

@@ -14,20 +14,24 @@ import (
 	"github.com/pinsay-dev/fahis/internal/strictjson"
 )
 
-// PageTargets returns every target of the loopback debug endpoint's /json/list, unfiltered.
-func PageTargets(ctx context.Context, httpBase string) ([]Target, error) {
+// debugHTTPLimit bounds every DevTools HTTP reply read (/json/list, /json/version).
+const debugHTTPLimit = 1 << 20
+
+// getDebugJSON GETs path of the loopback debug endpoint httpBase and decodes the bounded JSON reply into out. what
+// names the reply in messages. A transport failure is returned as transportErr(err) so callers choose its code.
+func getDebugJSON(ctx context.Context, httpBase, path, what string, out any, transportErr func(error) error) error {
 	u, err := url.Parse(httpBase)
 	if err != nil || u.Host == "" || u.Scheme != "http" {
-		return nil, errcode.New(errcode.InvalidInput, "invalid debug base URL")
+		return errcode.New(errcode.InvalidInput, "invalid debug base URL")
 	}
 	if !loopbackHost(u.Hostname()) {
-		return nil, errcode.New(errcode.PolicyDenied, "debug base host must be loopback")
+		return errcode.New(errcode.PolicyDenied, "debug base host must be loopback")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(httpBase, "/")+"/json/list", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(httpBase, "/")+path, nil)
 	if err != nil {
-		return nil, errcode.Wrap(errcode.InvalidInput, "invalid debug base URL", err)
+		return errcode.Wrap(errcode.InvalidInput, "invalid debug base URL", err)
 	}
 	client := &http.Client{
 		Transport:     &http.Transport{Proxy: nil, DialContext: (&net.Dialer{}).DialContext},
@@ -35,54 +39,183 @@ func PageTargets(ctx context.Context, httpBase string) ([]Target, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, errcode.Wrap(errcode.DriverError, "debug target list failed", err)
+		return transportErr(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, errcode.New(errcode.DriverError, fmt.Sprintf("debug target list status %d", resp.StatusCode))
+		return errcode.New(errcode.DriverError, fmt.Sprintf("%s status %d", what, resp.StatusCode))
 	}
-	const limit = 1 << 20
-	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, debugHTTPLimit+1))
 	if err != nil {
-		return nil, errcode.Wrap(errcode.DriverError, "debug target list read failed", err)
+		return errcode.Wrap(errcode.DriverError, what+" read failed", err)
 	}
-	if len(body) > limit {
-		return nil, errcode.New(errcode.ResourceLimit, "debug target list exceeds 1 MiB")
+	if len(body) > debugHTTPLimit {
+		return errcode.New(errcode.ResourceLimit, what+" exceeds 1 MiB")
 	}
+	if err := strictjson.Decode(body, out, protocolJSON); err != nil {
+		return errcode.Wrap(errcode.DriverError, what+" is invalid", err)
+	}
+	return nil
+}
+
+// PageTargets returns every target of the loopback debug endpoint's /json/list, unfiltered.
+func PageTargets(ctx context.Context, httpBase string) ([]Target, error) {
 	var targets []Target
-	if err := strictjson.Decode(body, &targets, protocolJSON); err != nil {
-		return nil, errcode.Wrap(errcode.DriverError, "debug target list is invalid", err)
+	err := getDebugJSON(ctx, httpBase, "/json/list", "debug target list", &targets, func(err error) error {
+		return errcode.Wrap(errcode.DriverError, "debug target list failed", err)
+	})
+	if err != nil {
+		return nil, err
 	}
 	return targets, nil
 }
 
-// SelectAppPage returns the one page target whose URL path holds /<segment>/ as a whole path segment.
-// None is ElementNotFound; more than one is AmbiguousSelector. The chosen target's WebSocket must be loopback.
-func SelectAppPage(ts []Target, segment string) (Target, error) {
-	if segment == "" || strings.Contains(segment, "/") {
-		return Target{}, errcode.New(errcode.InvalidInput, "invalid app path segment")
+// Version holds the fields Fahis reads from a DevTools endpoint's /json/version.
+type Version struct {
+	Browser         string `json:"Browser"`
+	ProtocolVersion string `json:"Protocol-Version"`
+}
+
+// maxBrowserLen bounds the Browser string Fahis keeps for reports.
+const maxBrowserLen = 128
+
+// ReadVersion reads /json/version of the loopback debug endpoint httpBase. Nothing answering is
+// PREREQUISITE_MISSING naming the endpoint (scheme, host and port only) and how to start a browser on it. The
+// Browser string is kept to printable ASCII and at most 128 bytes.
+func ReadVersion(ctx context.Context, httpBase string) (Version, error) {
+	var v Version
+	err := getDebugJSON(ctx, httpBase, "/json/version", "DevTools version", &v, func(err error) error {
+		port := "<port>"
+		if u, perr := url.Parse(httpBase); perr == nil && u.Port() != "" {
+			port = u.Port()
+		}
+		return errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("the DevTools endpoint %s does not answer; start the browser with --remote-debugging-port=%s", endpointOf(httpBase), port))
+	})
+	if err != nil {
+		return Version{}, err
+	}
+	v.Browser = printableASCII(v.Browser, maxBrowserLen)
+	v.ProtocolVersion = printableASCII(v.ProtocolVersion, 16)
+	return v, nil
+}
+
+// endpointOf returns scheme://host of a debug base URL (no user info, path or query).
+func endpointOf(httpBase string) string {
+	u, err := url.Parse(httpBase)
+	if err != nil || u.Host == "" {
+		return "(invalid URL)"
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+func printableASCII(s string, max int) string {
+	var b strings.Builder
+	for _, r := range s {
+		if b.Len() >= max {
+			break
+		}
+		if r >= 0x20 && r < 0x7f {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// PageMatcher chooses the app's page among a browser's targets: Segment matches a whole URL path segment
+// (/<Segment>/); Prefix matches the start of the page URL without its query and fragment. Exactly one is set.
+type PageMatcher struct{ Segment, Prefix string }
+
+func (m PageMatcher) String() string {
+	if m.Prefix != "" {
+		return "URL prefix " + m.Prefix
+	}
+	return "path segment /" + m.Segment + "/"
+}
+
+func (m PageMatcher) matches(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if m.Prefix != "" {
+		u.RawQuery, u.ForceQuery, u.Fragment, u.RawFragment = "", false, "", ""
+		return strings.HasPrefix(u.String(), m.Prefix)
+	}
+	return strings.Contains(u.Path, "/"+m.Segment+"/")
+}
+
+// maxListedPages bounds the open pages named in a "no page matches" message.
+const maxListedPages = 10
+
+// redactedURL returns scheme, host and path of a page URL: never its user info, query or fragment.
+func redactedURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "(unparsable URL)"
+	}
+	if u.Host == "" {
+		return u.Scheme + ":" + u.Path
+	}
+	return u.Scheme + "://" + u.Host + u.Path
+}
+
+// SelectPage returns the one "page" target m matches. None is PREREQUISITE_MISSING naming the matcher and the open
+// pages (count, and up to 10 URLs with query and fragment removed); more than one is AMBIGUOUS_SELECTOR. hint, when
+// set, is appended to both messages (e.g. "set targets.tv.page"). The chosen target's WebSocket must be a loopback
+// ws URL (POLICY_DENIED otherwise).
+func SelectPage(ts []Target, m PageMatcher, hint string) (Target, error) {
+	if (m.Segment == "") == (m.Prefix == "") || strings.Contains(m.Segment, "/") {
+		return Target{}, errcode.New(errcode.InvalidInput, "invalid page matcher")
 	}
 	var found []Target
+	var open []string
 	for _, t := range ts {
 		if t.Type != "page" {
 			continue
 		}
-		u, err := url.Parse(t.URL)
-		if err != nil || !strings.Contains(u.Path, "/"+segment+"/") {
-			continue
+		if len(open) < maxListedPages {
+			open = append(open, redactedURL(t.URL))
 		}
-		found = append(found, t)
+		if m.matches(t.URL) {
+			found = append(found, t)
+		}
+	}
+	suffix := ""
+	if hint != "" {
+		suffix = "; " + hint
 	}
 	switch len(found) {
 	case 0:
-		return Target{}, errcode.New(errcode.ElementNotFound, "app page not found")
+		pages := 0
+		for _, t := range ts {
+			if t.Type == "page" {
+				pages++
+			}
+		}
+		list := "none"
+		if len(open) > 0 {
+			list = strings.Join(open, ", ")
+			if pages > len(open) {
+				list += ", …"
+			}
+		}
+		return Target{}, errcode.New(errcode.PrerequisiteMissing, fmt.Sprintf("no open page matches the %s (%d open pages: %s)%s", m, pages, list, suffix))
 	case 1:
 	default:
-		return Target{}, errcode.New(errcode.AmbiguousSelector, "more than one page matches the app")
+		return Target{}, errcode.New(errcode.AmbiguousSelector, fmt.Sprintf("%d open pages match the %s; close the extra tabs or narrow the page matcher%s", len(found), m, suffix))
 	}
 	wu, err := url.Parse(found[0].WebSocketDebuggerURL)
 	if err != nil || wu.Scheme != "ws" || !loopbackHost(wu.Hostname()) {
-		return Target{}, errcode.New(errcode.PolicyDenied, "debug target WebSocket must be a loopback ws URL")
+		return Target{}, errcode.New(errcode.PolicyDenied, "debug target WebSocket must be a loopback ws URL (127.0.0.1, localhost or ::1)")
 	}
 	return found[0], nil
+}
+
+// SelectAppPage returns the one page target whose URL path holds /<segment>/ as a whole path segment
+// (SelectPage with a segment matcher and no hint).
+func SelectAppPage(ts []Target, segment string) (Target, error) {
+	if segment == "" || strings.Contains(segment, "/") {
+		return Target{}, errcode.New(errcode.InvalidInput, "invalid app path segment")
+	}
+	return SelectPage(ts, PageMatcher{Segment: segment}, "")
 }

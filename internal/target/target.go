@@ -56,6 +56,11 @@ type Opened struct {
 	AppID        driver.AppID
 	Serial       string
 	Warnings     []string // e.g. "unicode IME not available: <why>"
+	// TargetMode is how a tizen target is reached: TizenModeDevTools or TizenModeSDB; "" for other platforms.
+	TargetMode string
+	// Engine is the web engine the session drives (a DevTools endpoint's Browser string, e.g. "Chrome/63.0.3239.0");
+	// "" when the target has none.
+	Engine string
 
 	// ClearData wipes the app's data (Android: `pm clear <app>`); nil when the target cannot.
 	ClearData func(ctx context.Context) error

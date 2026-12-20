@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -24,11 +25,11 @@ func TestSelectAppPage(t *testing.T) {
 		code errcode.Code
 	}{
 		{"unrelated first, app second", []Target{pg("file:///other/res/wgt/index.html"), app}, app.ID, ""},
-		{"none", []Target{pg("file:///other/res/wgt/index.html")}, "", errcode.ElementNotFound},
+		{"none", []Target{pg("file:///other/res/wgt/index.html")}, "", errcode.PrerequisiteMissing},
 		{"two matches", []Target{app, pg("file:///x/FahisDemo0/y.html")}, "", errcode.AmbiguousSelector},
-		{"substring only", []Target{pg("file:///x/xFahisDemo0x/y.html")}, "", errcode.ElementNotFound},
-		{"non-page ignored", []Target{{Type: "service_worker", URL: app.URL, WebSocketDebuggerURL: app.WebSocketDebuggerURL}}, "", errcode.ElementNotFound},
-		{"segment must be followed by slash", []Target{pg("file:///x/FahisDemo0")}, "", errcode.ElementNotFound},
+		{"substring only", []Target{pg("file:///x/xFahisDemo0x/y.html")}, "", errcode.PrerequisiteMissing},
+		{"non-page ignored", []Target{{Type: "service_worker", URL: app.URL, WebSocketDebuggerURL: app.WebSocketDebuggerURL}}, "", errcode.PrerequisiteMissing},
+		{"segment must be followed by slash", []Target{pg("file:///x/FahisDemo0")}, "", errcode.PrerequisiteMissing},
 		{"non-loopback ws", []Target{{Type: "page", URL: app.URL, WebSocketDebuggerURL: "ws://evil.example/x"}}, "", errcode.PolicyDenied},
 	}
 	for _, tc := range cases {
@@ -66,5 +67,40 @@ func TestPageTargets(t *testing.T) {
 	}
 	if _, err := PageTargets(context.Background(), "https://127.0.0.1"); errcode.CodeOf(err) != errcode.InvalidInput {
 		t.Errorf("scheme: %v", err)
+	}
+}
+
+func TestSelectPagePrefixAndRedaction(t *testing.T) {
+	ws := "ws://127.0.0.1:9222/devtools/page/"
+	remote := Target{ID: "r", Type: "page", URL: "https://staging.example.com/tv/index.html?token=secret#frag", WebSocketDebuggerURL: ws + "r"}
+	other := Target{ID: "o", Type: "page", URL: "https://staging.example.com/other/?token=secret", WebSocketDebuggerURL: ws + "o"}
+	got, err := SelectPage([]Target{other, remote}, PageMatcher{Prefix: "https://staging.example.com/tv/"}, "")
+	if err != nil || got.ID != "r" {
+		t.Fatalf("prefix on a remote origin with a loopback WebSocket: %+v %v", got, err)
+	}
+	// The query is not part of what a prefix sees.
+	if _, err := SelectPage([]Target{remote}, PageMatcher{Prefix: "https://staging.example.com/tv/index.html?token"}, ""); errcode.CodeOf(err) != errcode.PrerequisiteMissing {
+		t.Fatalf("prefix matched the query: %v", err)
+	}
+	_, err = SelectPage([]Target{other}, PageMatcher{Prefix: "https://staging.example.com/tv/"}, "set targets.tv.page")
+	if errcode.CodeOf(err) != errcode.PrerequisiteMissing {
+		t.Fatalf("none: %v", err)
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "secret") || strings.Contains(msg, "frag") || !strings.Contains(msg, "https://staging.example.com/other/") || !strings.HasSuffix(msg, "; set targets.tv.page") {
+		t.Fatalf("message: %q", msg)
+	}
+	if _, err := SelectPage(nil, PageMatcher{Segment: "a", Prefix: "http://x/"}, ""); errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("two matchers: %v", err)
+	}
+}
+
+func TestReadVersionEndpointDown(t *testing.T) {
+	_, err := ReadVersion(context.Background(), "http://127.0.0.1:1")
+	if errcode.CodeOf(err) != errcode.PrerequisiteMissing || !strings.Contains(err.Error(), "--remote-debugging-port=1") {
+		t.Fatalf("got %v", err)
+	}
+	if _, err := ReadVersion(context.Background(), "http://10.0.0.1:9222"); errcode.CodeOf(err) != errcode.PolicyDenied {
+		t.Fatalf("non-loopback: %v", err)
 	}
 }

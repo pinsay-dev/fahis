@@ -203,7 +203,7 @@ func TestConnectRemovesForwardWhenCDPFails(t *testing.T) {
 	local := portOf(t, srv)
 	r := sessionRunner(t)
 	s, err := Connect(context.Background(), testCLI(r), testSerial, testApp, local)
-	if s != nil || errcode.CodeOf(err) != errcode.ElementNotFound {
+	if s != nil || errcode.CodeOf(err) != errcode.PrerequisiteMissing {
 		t.Fatalf("s=%v err=%v", s, err)
 	}
 	add, remove := forwardCalls(r.got())
