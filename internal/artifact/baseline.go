@@ -199,6 +199,9 @@ func WriteCandidate(runsDir, runID, candDir, rel string, pngData []byte, sc Side
 	if runID == "" || strings.ContainsAny(runID, "/\\") || runID == "." || runID == ".." {
 		return "", "", 0, errcode.New(errcode.InvalidInput, fmt.Sprintf("run id %q is not allowed", runID))
 	}
+	if err := os.MkdirAll(runsDir, 0o700); err != nil {
+		return "", "", 0, errcode.New(errcode.DriverError, "artifact directory could not be created")
+	}
 	relPath = strings.TrimSuffix(candDir, "/") + "/" + rel
 	inRuns := runID + "/" + relPath
 	// Confine validates the names (and fails early on an escape it can see); publication goes through the handle
