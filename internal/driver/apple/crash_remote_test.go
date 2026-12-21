@@ -76,8 +76,25 @@ func (h *crashHub) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// onStartingAppWait runs f in place of the wait for an app that may be starting, and counts the waits.
+func onStartingAppWait(t *testing.T, f func()) *int {
+	t.Helper()
+	old, n := waitStartingApp, 0
+	waitStartingApp = func(_ context.Context, d time.Duration) bool {
+		if d != startingAppWait {
+			t.Errorf("waited %v, want %v", d, startingAppWait)
+		}
+		n++
+		f()
+		return true
+	}
+	t.Cleanup(func() { waitStartingApp = old })
+	return &n
+}
+
 func crashHubDriver(t *testing.T) (*Driver, *crashHub) {
 	t.Helper()
+	onStartingAppWait(t, func() {}) // the app does not start meanwhile
 	h := &crashHub{app: "running", pid: 4242, state: 4}
 	srv := httptest.NewTLSServer(http.HandlerFunc(h.serve))
 	t.Cleanup(srv.Close)
@@ -169,9 +186,12 @@ func TestRemoteCrashErrorHasNoServerText(t *testing.T) {
 func TestRemoteStartingAppIsNoCrash(t *testing.T) {
 	d, h := crashHubDriver(t)
 	h.set("crashed", 0, 1)
-	time.AfterFunc(startingAppWait/2, func() { h.set("running", 5151, 4) })
+	waits := onStartingAppWait(t, func() { h.set("running", 5151, 4) })
 	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
 		t.Fatalf("starting app: app=%q crash=%q", app, crash)
+	}
+	if *waits != 1 {
+		t.Fatalf("waited %d times for the starting app, want 1", *waits)
 	}
 	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
 		t.Fatalf("started app: app=%q crash=%q", app, crash)
@@ -184,12 +204,15 @@ func TestRemoteStartingAppIsNoCrash(t *testing.T) {
 func TestRemoteLaunchWhileTheAppStarts(t *testing.T) {
 	d, h := crashHubDriver(t)
 	h.set("crashed", 0, 1)
-	time.AfterFunc(startingAppWait/2, func() { h.set("running", 5151, 4) })
+	waits := onStartingAppWait(t, func() { h.set("running", 5151, 4) })
 	s := session.New("sess_start", d, redact.Policy{}, time.Minute)
 	t.Cleanup(func() { _ = s.Close(context.Background()) })
 	_, after, err := s.Do(t.Context(), action.Action{Op: action.OpLaunch, AppID: crashApp}, action.Policy{AllowedApps: []string{crashApp}})
 	if err != nil || after == nil || after.AppID != crashApp || after.AppCrash != "" {
 		t.Fatalf("launch while the app starts: %+v, %v", after, err)
+	}
+	if *waits == 0 {
+		t.Fatal("the read did not wait for the starting app")
 	}
 }
 

@@ -283,6 +283,16 @@ func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error)
 // startingAppWait is how long an app Fahis has not seen in front may take to start before "not running" is a crash.
 const startingAppWait = time.Second
 
+// waitStartingApp waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
+var waitStartingApp = func(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-time.After(d):
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
 // crashedErr turns a hub's refusal to read because the app is not running (AppNotRunning) into the crash's
 // PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it. The end of a process Fahis saw is
 // latched like checkCrash does; an app not seen yet may still be starting, so its state must hold for startingAppWait and
@@ -299,9 +309,7 @@ func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bo
 	if detail == "" {
 		state, serr := d.c.AppState(ctx, d.opts.BundleID)
 		if serr == nil && state == AppStateNotRunning && base == 0 {
-			select {
-			case <-time.After(startingAppWait):
-			case <-ctx.Done():
+			if !waitStartingApp(ctx, startingAppWait) {
 				return err, false
 			}
 			state, serr = d.c.AppState(ctx, d.opts.BundleID)
