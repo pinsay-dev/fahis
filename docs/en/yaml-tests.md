@@ -147,14 +147,16 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `captures` | no | Names of runtime captures that `copy_text` fills (see [Captures](#copy_text-and-captures)). Unique, `[A-Za-z_][A-Za-z0-9_]*`, not `app`, and not also a variable or secret. |
 | `expect` | no | Declares a negative test that must fail (see [Negative Tests](negative-tests.md#the-expect-block)): `result: failed`, optional `step`, `errorCode`, `messageContains`. |
 
-Tests run on targets of these platforms: `android`, `android-tv`, `ios` and `tizen`, through `fahis run`, `fahis ecr replay` and MCP sessions. Each has its limits:
+Tests run on targets of these platforms: `android`, `android-tv`, `ios` and `tizen`, through `fahis run` and MCP sessions. Each has its limits:
 
 - `android`: emulators and devices through adb, and real phones on TestingBot ([TestingBot](testingbot.md)).
 - `android-tv`: emulators and devices through adb; TestingBot has no Android TV targets.
 - `ios`: simulators whose names start with `fahis-`, on a macOS host ([Apple Setup](apple-setup.md)), and real iPhones on TestingBot. An iPhone on USB is not a target. Some keyboards cannot be closed by `hide_keyboard` ([iOS keyboards that stay](#ios-keyboards-that-stay)).
 - `tizen`: only a browser target, a `tizen` target with `devtools`: the web app runs in Chrome or Chromium, never on a TV ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)). Samsung's TV APIs (`tizen.*`, `webapis.*`) are absent in a browser; stub them with `initScript`. A `tizen` target without `devtools` (a TV through `sdb`) is refused with `UNSUPPORTED_CAPABILITY`.
 
-Not run yet: `tvos` and `webos` are valid platform names in a file, but `fahis run`, `fahis ecr replay` and MCP refuse a target of either with `UNSUPPORTED_CAPABILITY` (exit code `3`): the tvOS driver is not wired to them yet, and webOS automation stays off until its inspector binds to loopback only ([Support Matrix](support-matrix.md)).
+`fahis ecr replay` compiles a trace for Android and iOS only, so it runs on Android and iOS targets ([Replay Explore-Compile-Replay Traces](ecr-replay.md)). A remote worker (`fahis worker serve`) drives Android and Android TV devices only, and only for `fahis run`: MCP refuses worker targets ([Remote Workers](workers.md)).
+
+Not run yet: `tvos` and `webos` are valid platform names in a file, but `fahis run` and MCP refuse a target of either with `UNSUPPORTED_CAPABILITY` (exit code `3`): the tvOS driver is not wired to them yet, and webOS automation stays off until its inspector binds to loopback only ([Support Matrix](support-matrix.md)).
 
 ## Variables and Secrets
 

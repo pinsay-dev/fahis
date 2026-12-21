@@ -1,16 +1,13 @@
 package docs_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
-	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/target"
 )
 
@@ -21,44 +18,22 @@ var replayPhrases = map[string]struct{ runs, refused, byDefault, byDefaultEnd st
 	"ar": {"تعمل الاختبارات على أهداف هذه المنصات:", "لا تعمل بعد:", "بدون `--target`", "؛"},
 }
 
+// allPlatforms is every schema platform (driver.Platform.Valid in internal/driver/driver.go); add a new one here too.
 var allPlatforms = []driver.Platform{driver.Android, driver.AndroidTV, driver.IOS, driver.TVOS, driver.Tizen, driver.WebOS}
 
-// openRecorder stands in for a real opener: it notes that the platform was handed to it and opens nothing.
-type openRecorder struct{ called *bool }
-
-func (r openRecorder) Open(context.Context, target.Options) (*target.Opened, error) {
-	*r.called = true
-	return nil, errcode.New(errcode.DriverError, "recorder: nothing is opened")
-}
-
-// localPlatforms asks target.Local (the opener of fahis run, fahis ecr replay and fahis mcp) about a target of each
-// platform. Every opener Local sets is swapped for a recorder, so a platform runs only when Local really serves it.
+// localPlatforms asks target.Local (the opener of fahis run and fahis mcp) about a target of each platform, through
+// runAndMCPOpen (wiring_test.go), which replaces every opener Local sets: a platform runs only when Local really serves it.
 func localPlatforms(t *testing.T) (runs, refused []string) {
 	t.Helper()
 	for _, p := range allPlatforms {
-		called := false
-		b := target.Local()
-		if b.Android != nil {
-			b.Android = openRecorder{&called}
-		}
-		if b.Apple != nil {
-			b.Apple = openRecorder{&called}
-		}
-		if b.Tizen != nil {
-			b.Tizen = openRecorder{&called}
-		}
-		cfg := config.Config{AllowedApps: []string{"app"}, Targets: map[string]config.Target{"t": {Platform: string(p), App: "app"}}}
-		_, err := b.Open(context.Background(), target.Options{Config: cfg, TargetName: "t"})
-		switch {
-		case called:
+		opens := runAndMCPOpen(t, p)
+		if opens {
 			runs = append(runs, string(p))
-		case errcode.CodeOf(err) == errcode.UnsupportedCapability:
+		} else {
 			refused = append(refused, string(p))
-		default:
-			t.Fatalf("platform %s: neither opened nor refused with UNSUPPORTED_CAPABILITY: %v", p, err)
 		}
-		if target.Selectable(p) != called {
-			t.Errorf("target.Selectable(%s) = %v, but the local opener runs it: %v", p, target.Selectable(p), called)
+		if target.Selectable(p) != opens {
+			t.Errorf("target.Selectable(%s) = %v, but the local opener runs it: %v", p, target.Selectable(p), opens)
 		}
 	}
 	return runs, refused
