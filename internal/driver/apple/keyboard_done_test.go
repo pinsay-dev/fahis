@@ -204,13 +204,57 @@ func TestHideKeyboardDoneKeyNotFoundAgain(t *testing.T) {
 }
 
 func TestHideKeyboardTimeoutWhileTheKeyboardStays(t *testing.T) {
-	d, _ := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
+	d, f := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
 	keyboardHideWait = time.Hour
-	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	old := waitKeyboardHide
+	waitKeyboardHide = func(context.Context, time.Duration) bool { cancel(); return false } // the step's time ends while waiting
+	t.Cleanup(func() { waitKeyboardHide = old })
 	_, err := d.Execute(ctx, driver.ResolvedAction{Kind: driver.KindHideKeyboard})
 	e, ok := errcode.As(err)
 	if !ok || e.Code != errcode.ActionTimeout || e.Outcome != errcode.Unknown {
 		t.Fatalf("err = %v, want ACTION_TIMEOUT with outcome unknown", err)
+	}
+	if n := countPaths(f, "/element/key/click"); n != 1 {
+		t.Fatalf("clicks on the key = %d, want 1", n)
+	}
+}
+
+// A request WDA itself reports as timed out may still take effect: with the keyboard still shown the step is not
+// confirmed; a keyboard that is gone is what the step asked for.
+func TestHideKeyboardKeepsTheTimeoutOfTheKeysTap(t *testing.T) {
+	for _, c := range []struct {
+		name, route string
+		gone        bool
+		wantCode    errcode.Code
+	}{
+		{"tap timed out, keyboard still shown", "/element/key/click", false, errcode.ActionTimeout},
+		{"tap timed out, keyboard gone", "/element/key/click", true, ""},
+		{"lookup timed out", "/elements", false, errcode.ActionTimeout},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, f := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
+			inner := f.override
+			f.override = func(w http.ResponseWriter, r *http.Request) bool {
+				if !strings.HasSuffix(r.URL.Path, c.route) {
+					return inner(w, r)
+				}
+				if c.gone {
+					f.mu.Lock()
+					f.sourceXML = hkNoKeyboard
+					f.mu.Unlock()
+				}
+				writeJSON(w, 408, map[string]any{"value": map[string]any{"error": "timeout", "message": "timed out"}})
+				return true
+			}
+			res, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindHideKeyboard})
+			if errcode.CodeOf(err) != c.wantCode {
+				t.Fatalf("res=%+v err=%v, want code %q", res, err, c.wantCode)
+			}
+			if n := len(dismissRequests(f)); n != 0 {
+				t.Fatalf("WDA dismiss calls = %d, want 0", n)
+			}
+		})
 	}
 }

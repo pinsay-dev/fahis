@@ -958,6 +958,9 @@ var keyboardHideWait = 3 * time.Second
 
 const keyboardHidePoll = 200 * time.Millisecond
 
+// waitKeyboardHide waits between two looks at the keyboard, or until ctx ends (false). Tests replace it.
+var waitKeyboardHide = waitFor
+
 // hideKeyNames and doneKeyNames are the labels (any letter case) of a key in the bar above the keyboard that
 // hide_keyboard taps, in this order of preference. Other labels are left alone: such a button may submit.
 var (
@@ -1128,24 +1131,30 @@ func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) err
 }
 
 // tapKeyboardKey taps a key keyboardBarKey found, once, and reports whether it was tapped and whether a keyboard is
-// still shown after it had keyboardHideWait to go away. A key that is not found again is not tapped; a tap that fails
-// is not an error of its own: what is on screen decides.
+// still shown after it had keyboardHideWait to go away. A key that is not found again is not tapped; after a tap that
+// fails, what is on screen decides, but a timed-out tap with the keyboard still shown stays ACTION_TIMEOUT.
 func (d *Driver) tapKeyboardKey(ctx context.Context, p *progress, key *driver.RawNode) (tapped, shown bool, err error) {
 	id, _, err := d.lookup(ctx, handleData{C: key.Class, I: key.ResourceID, L: key.AccessibilityLabel, B: key.Bounds})
 	if err != nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errcode.CodeOf(err) == errcode.ActionTimeout {
 			return false, true, err
 		}
 		return false, true, nil
 	}
-	_ = p.mutate(func() error { return d.c.Click(ctx, id) })
+	clickErr := p.mutate(func() error { return d.c.Click(ctx, id) })
 	deadline := time.Now().Add(keyboardHideWait)
 	for {
 		shown, err := d.keyboardShown(ctx)
-		if err != nil || !shown || !time.Now().Before(deadline) {
+		if err != nil || !shown {
 			return true, shown, p.after(err)
 		}
-		if !waitFor(ctx, keyboardHidePoll) {
+		if !time.Now().Before(deadline) {
+			if errcode.CodeOf(clickErr) == errcode.ActionTimeout {
+				return true, true, clickErr // the tap may still take effect
+			}
+			return true, true, nil
+		}
+		if !waitKeyboardHide(ctx, keyboardHidePoll) {
 			return true, true, p.after(errcode.Wrap(errcode.ActionTimeout, "hide_keyboard ended while the keyboard was still shown", ctx.Err()))
 		}
 	}
