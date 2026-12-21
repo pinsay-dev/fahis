@@ -22,6 +22,9 @@ type Options struct {
 	Back     BackKey
 	Page     PageMatcher      // the document of the app; zero = every document is the app (webOS)
 	Now      func() time.Time // nil = time.Now
+	// FocusClass is the CSS class the app marks its focused element with; "" = the browser's real focus. With it set,
+	// the class is the only source of focus.
+	FocusClass string
 }
 
 // Driver automates one TV web page through CDP.
@@ -72,7 +75,7 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 	if err := d.need(driver.CapTree, false); err != nil {
 		return driver.RawObservation{}, err
 	}
-	s, _, err := evalScript(ctx, d.client, observeScript, map[string]any{"maxNodes": maxObserveNodes}, true)
+	s, _, err := evalScript(ctx, d.client, observeScript, map[string]any{"maxNodes": maxObserveNodes, "focusClass": d.opts.FocusClass}, true)
 	if err != nil {
 		return driver.RawObservation{}, err
 	}
