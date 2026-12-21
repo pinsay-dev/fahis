@@ -3,6 +3,7 @@ package apple
 import (
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -209,4 +210,41 @@ func TestRemoteRefusesSessionManagement(t *testing.T) {
 	wantCode(t, c.DeleteSession(ctx), errcode.UnsupportedCapability)
 	_, err = c.Status(ctx)
 	wantCode(t, err, errcode.UnsupportedCapability)
+}
+
+// A hub's Appium server knows WebDriverAgent's own locator names only under their Appium names; it refuses
+// "predicate string" as an invalid selector, so every action on an element without an identifier failed.
+func TestRemoteLocatorNames(t *testing.T) {
+	names := map[string]string{
+		"predicate string": "-ios predicate string",
+		"class chain":      "-ios class chain",
+		"accessibility id": "accessibility id",
+		"class name":       "class name",
+	}
+	using := func(body string) string {
+		t.Helper()
+		var b struct{ Using, Value string }
+		if err := json.Unmarshal([]byte(body), &b); err != nil || b.Value != "v" {
+			t.Fatalf("body %s: %v", body, err)
+		}
+		return b.Using
+	}
+	h, remote := newFakeHub(t)
+	h.set(200, `{"value":[]}`)
+	f := newFakeWDA(t)
+	local := f.session()
+	for name, onHub := range names {
+		if _, err := remote.FindElements(t.Context(), name, "v"); err != nil {
+			t.Fatal(err)
+		}
+		if got := using(h.last(t).Body); got != onHub {
+			t.Errorf("hub: %q was sent as %q, want %q", name, got, onHub)
+		}
+		if _, err := local.FindElements(t.Context(), name, "v"); err != nil {
+			t.Fatal(err)
+		}
+		if got := using(f.last().Body); got != name {
+			t.Errorf("local WebDriverAgent: %q was sent as %q", name, got)
+		}
+	}
 }

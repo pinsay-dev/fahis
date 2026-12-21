@@ -12,6 +12,10 @@ import (
 // ErrDeviceGone is carried by an error when the device a session drives is no longer connected.
 var ErrDeviceGone = errors.New("device is no longer connected")
 
+// ErrAppCrashed is carried by Observe's PRECONDITION_FAILED error when the app under test crashed and no screen can be
+// read after it (an iPhone behind an Appium hub). A driver that still reads a screen reports RawObservation.AppCrash.
+var ErrAppCrashed = errors.New("no screen to read after a crash")
+
 // Driver automates one context on one device. A session serializes calls.
 type Driver interface {
 	Capabilities(context.Context) (Capabilities, error)

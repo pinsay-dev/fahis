@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## غير مُصدَر بعد
+
+### أُصلح
+- iOS على أجهزة iPhone الحقيقية في TestingBot: صار انهيار التطبيق قيد الاختبار يُبلَّغ عنه انهياراً. تفشل الخطوة التالية التي تقرأ الشاشة بالرمز `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") ورمز الخروج `1`. وتفشل بالطريقة نفسها خطوة `launch` لتطبيق ينهار عند بدئه ("it ended before Fahis saw it in front"). بعد الانهيار لا يعطي خادم TestingBot أي شاشة، بل يقول فقط "not running, possibly crashed"، وكان فاحِص يُبلغ عن ذلك بالخطأ `DRIVER_ERROR … server error` ورمز الخروج `4` كأن الجهاز هو الذي تعطّل، وكثيراً ما كان يبدأ جلسة جهاز جديدة للاختبار التالي؛ وصار يُبقي الجلسة. ومع `foregroundGuardMs: 0` لا تُؤكَّد خطوة `launch`، كما كان من قبل، لكن الخطوة التالية التي تقرأ الشاشة تفشل: لا توجد شاشة تُفحص.
+- iOS على أجهزة iPhone الحقيقية في TestingBot: لم تعد خطوات `tap` و`fill` و`long_press` و`erase_text` على عنصر ليس له معرّف إمكانية وصول (يُعثر عليه بتسميته أو نصّه النائب أو نوعه) تفشل دائماً بالخطأ `DRIVER_ERROR POST /session/{id}/elements: server error`: صار فاحِص يرسل أسماء المحدِّدات التي يقبلها خادم TestingBot.
+
 ## 0.1.13 (2026-12-21)
 
 ### أُضيف
