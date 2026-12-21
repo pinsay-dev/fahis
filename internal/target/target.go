@@ -34,7 +34,7 @@ type Opener interface {
 // Options describes one session to open.
 type Options struct {
 	Config     config.Config
-	TargetName string // key of Config.Targets; "" -> the only android/android-tv target, else INVALID_INPUT listing them
+	TargetName string // key of Config.Targets; "" -> the only target that Selectable accepts, else INVALID_INPUT listing them
 	SessionID  string // caller-chosen, already unique
 	Headed     bool   // reserved: device start is not done here (see Open)
 	Launch     bool   // start the target app after connecting

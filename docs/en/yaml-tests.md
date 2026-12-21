@@ -147,7 +147,14 @@ The parser is strict. It rejects, with `INVALID_INPUT` (exit code `2`) and the l
 | `captures` | no | Names of runtime captures that `copy_text` fills (see [Captures](#copy_text-and-captures)). Unique, `[A-Za-z_][A-Za-z0-9_]*`, not `app`, and not also a variable or secret. |
 | `expect` | no | Declares a negative test that must fail (see [Negative Tests](negative-tests.md#the-expect-block)): `result: failed`, optional `step`, `errorCode`, `messageContains`. |
 
-This version of Fahis only replays `android` and `android-tv` targets; the other platform names are valid in a file but belong to later phases (see the [Support Matrix](support-matrix.md)).
+Tests run on targets of these platforms: `android`, `android-tv`, `ios` and `tizen`, through `fahis run`, `fahis ecr replay` and MCP sessions. Each has its limits:
+
+- `android`: emulators and devices through adb, and real phones on TestingBot ([TestingBot](testingbot.md)).
+- `android-tv`: emulators and devices through adb; TestingBot has no Android TV targets.
+- `ios`: simulators whose names start with `fahis-`, on a macOS host ([Apple Setup](apple-setup.md)), and real iPhones on TestingBot. An iPhone on USB is not a target. Some keyboards cannot be closed by `hide_keyboard` ([iOS keyboards that stay](#ios-keyboards-that-stay)).
+- `tizen`: only a browser target, a `tizen` target with `devtools`: the web app runs in Chrome or Chromium, never on a TV ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)). Samsung's TV APIs (`tizen.*`, `webapis.*`) are absent in a browser; stub them with `initScript`. A `tizen` target without `devtools` (a TV through `sdb`) is refused with `UNSUPPORTED_CAPABILITY`.
+
+Not run yet: `tvos` and `webos` are valid platform names in a file, but `fahis run`, `fahis ecr replay` and MCP refuse a target of either with `UNSUPPORTED_CAPABILITY` (exit code `3`): the tvOS driver is not wired to them yet, and webOS automation stays off until its inspector binds to loopback only ([Support Matrix](support-matrix.md)).
 
 ## Variables and Secrets
 
@@ -652,7 +659,7 @@ The output file must end in `.fahis.yaml` or `.fahis.yml` (or in `.fahis.ts` wit
 fahis run tests/ --target android-dev --retries 1 --report json,junit
 ```
 
-All files are parsed and validated before any device is touched. A test runs on each selected target whose platform it declares. Without `--target`, the single configured `android` or `android-tv` target is used; with several, `--target` is required (`INVALID_INPUT`). A test that no selected target can run is a failure (exit code `3`), never a skip.
+All files are parsed and validated before any device is touched. A test runs on each selected target whose platform it declares. Without `--target`, the single configured `android`, `android-tv`, `ios` or `tizen` target is used; with several, `--target` is required (`INVALID_INPUT`). A test that no selected target can run is a failure (exit code `3`), never a skip.
 
 | Flag | Default | Meaning |
 |---|---|---|
