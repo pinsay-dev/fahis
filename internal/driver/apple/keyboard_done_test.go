@@ -72,6 +72,9 @@ func TestHideKeyboardTapsTheDoneKeyOfTheBarAboveTheKeyboard(t *testing.T) {
 			if n := countPaths(f, "/element/key/click"); n != 1 {
 				t.Fatalf("clicks on the key = %d, want 1", n)
 			}
+			if n := len(dismissRequests(f)); n != 0 {
+				t.Fatalf("WDA dismiss calls = %d, want 0: it is slow and cannot see the bar", n)
+			}
 			if d.keyboardLeft.Load() {
 				t.Fatal("the tap-under-keyboard guard is armed although the keyboard is gone")
 			}
@@ -106,6 +109,9 @@ func TestHideKeyboardDoneKeyThatHidesNothingWarns(t *testing.T) {
 	}
 	if n := countPaths(f, "/element/key/click"); n != 1 {
 		t.Fatalf("clicks on the key = %d, want 1", n)
+	}
+	if n := len(dismissRequests(f)); n != 1 {
+		t.Fatalf("WDA dismiss calls = %d, want 1: the keyboard's own key is still tried", n)
 	}
 	if !d.keyboardLeft.Load() {
 		t.Fatal("the tap-under-keyboard guard is not armed")
@@ -149,5 +155,24 @@ func TestKeyboardBarKeyChoice(t *testing.T) {
 				t.Fatalf("key = %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestHideKeyboardFallsBackToTheKeyboardsOwnKey(t *testing.T) {
+	d, f := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
+	inner := f.override
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasSuffix(r.URL.Path, "/wda/keyboard/dismiss") {
+			f.mu.Lock()
+			f.sourceXML = hkNoKeyboard
+			f.mu.Unlock()
+			writeJSON(w, 200, map[string]any{"value": nil})
+			return true
+		}
+		return inner(w, r)
+	}
+	res, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindHideKeyboard})
+	if err != nil || len(res.Warnings) != 0 || d.keyboardLeft.Load() {
+		t.Fatalf("res=%+v err=%v", res, err)
 	}
 }

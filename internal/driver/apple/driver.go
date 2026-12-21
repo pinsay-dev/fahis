@@ -1073,8 +1073,8 @@ func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
 	return len(f) > 0, err
 }
 
-// hideKeyboard hides a shown keyboard through WDA's keyboard dismiss, else with the Done or Hide key of the bar above
-// it (keyboardBarKey), and does nothing when none is shown (D2). When neither exists the keyboard stays: the step
+// hideKeyboard hides a shown keyboard with the Done or Hide key of the bar above it (keyboardBarKey), else through
+// WDA's keyboard dismiss, and does nothing when none is shown (D2). When neither exists the keyboard stays: the step
 // passes with keyboardStaysWarning and arms the tap-under-keyboard guard (requireKeyboardClear). Return is never
 // pressed: it can submit a form or add a line.
 func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) error {
@@ -1084,30 +1084,33 @@ func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) err
 	if err := d.require(driver.CapKeyPress); err != nil {
 		return err
 	}
-	shown, err := d.keyboardShown(ctx)
-	if err != nil {
-		return err
-	}
-	if !shown {
-		d.keyboardLeft.Store(false)
-		return nil
-	}
-	var p progress
-	_ = p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) })
-	// Observe again after a dismiss error too: the keyboard may have gone away, or never been really there.
 	root, keyboards, err := d.keyboardFrames(ctx)
 	if err != nil {
 		return err
 	}
-	shown = len(keyboards) > 0
+	if len(keyboards) == 0 {
+		d.keyboardLeft.Store(false)
+		return nil
+	}
+	var p progress
 	warning := keyboardStaysWarning
-	if shown {
-		if key := keyboardBarKey(root, keyboards); key != nil {
-			warning = keyboardKeyFailedWarning
-			if shown, err = d.tapKeyboardKey(ctx, &p, key); err != nil {
-				return err
-			}
+	// The bar's key first: WDA's dismiss cannot see it, and fails only after several seconds on a real iPhone.
+	if key := keyboardBarKey(root, keyboards); key != nil {
+		shown, err := d.tapKeyboardKey(ctx, &p, key)
+		if err != nil {
+			return err
 		}
+		if !shown {
+			d.keyboardLeft.Store(false)
+			return nil
+		}
+		warning = keyboardKeyFailedWarning
+	}
+	_ = p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) })
+	// Observe again after a dismiss error too: the keyboard may have gone away, or never been really there.
+	shown, err := d.keyboardShown(ctx)
+	if err != nil {
+		return p.after(err)
 	}
 	d.keyboardLeft.Store(shown)
 	if shown {
