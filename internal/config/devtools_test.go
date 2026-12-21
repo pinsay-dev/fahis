@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -97,6 +98,78 @@ func TestTizenDevToolsRejected(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), "secret") {
 				t.Fatalf("error repeats the secret: %q", err.Error())
+			}
+		})
+	}
+}
+
+func TestCheckFocusClass(t *testing.T) {
+	for _, good := range []string{"f", "is-focused", "focus:ring", "مركز"} {
+		if err := CheckFocusClass("targets.tv.focusClass", good); err != nil {
+			t.Errorf("%q refused: %v", good, err)
+		}
+	}
+	for _, bad := range []string{".f", "a b", "a\tb", strings.Repeat("a", 129)} {
+		if err := CheckFocusClass("targets.tv.focusClass", bad); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%q: err = %v, want INVALID_INPUT", bad, err)
+		}
+	}
+}
+
+func TestCheckInitScript(t *testing.T) {
+	for _, good := range []string{"stub.js", "a/B.JS"} {
+		if err := CheckInitScript("targets.tv.initScript", good); err != nil {
+			t.Errorf("%q refused: %v", good, err)
+		}
+	}
+	for _, bad := range []string{"stub.ts", "stub"} {
+		if err := CheckInitScript("targets.tv.initScript", bad); errcode.CodeOf(err) != errcode.InvalidInput {
+			t.Errorf("%q: err = %v, want INVALID_INPUT", bad, err)
+		}
+	}
+}
+
+func TestTizenBrowserSettingsOnlyWithDevTools(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		target Target
+	}{
+		{"focusClass on android", Target{Platform: "android", App: "dev.pinsay.fahis.demo", Device: "emulator-5580", FocusClass: "focused"}},
+		{"initScript on android", Target{Platform: "android", App: "dev.pinsay.fahis.demo", Device: "emulator-5580", InitScript: "stub.js"}},
+		{"focusClass on tizen device", Target{Platform: "tizen", App: "FahisDemo0.demoweb", Device: "192.168.1.50:26101", FocusClass: "focused"}},
+		{"initScript on tizen device", Target{Platform: "tizen", App: "FahisDemo0.demoweb", Device: "192.168.1.50:26101", InitScript: "stub.js"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := tizenBase()
+			c.Targets["tv"] = tc.target
+			err := c.Validate()
+			want := "targets.tv: focusClass and initScript are only for tizen targets with devtools"
+			if errcode.CodeOf(err) != errcode.InvalidInput || !strings.Contains(err.Error(), want) {
+				t.Fatalf("err = %v, want INVALID_INPUT %q", err, want)
+			}
+		})
+	}
+}
+
+func TestTizenInitScriptResolvedAtLoad(t *testing.T) {
+	abs := filepath.ToSlash(filepath.Join(t.TempDir(), "abs.js"))
+	for _, tc := range []struct {
+		name, value string
+		want        func(dir string) string
+	}{
+		{"relative", "stubs/tizen.js", func(dir string) string { return filepath.Join(dir, "stubs", "tizen.js") }},
+		{"absolute", abs, func(string) string { return abs }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "fahis.config.json")
+			writeFile(t, path, `{"allowedApps":["FahisDemo0.demoweb"],"targets":{"tv":{"platform":"tizen","app":"FahisDemo0.demoweb","devtools":"http://127.0.0.1:9222","initScript":"`+tc.value+`"}}}`)
+			l, err := Load(Options{ExplicitPath: path, Env: envFrom(map[string]string{"FAHIS_HOME": t.TempDir()})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := l.Config.Targets["tv"].InitScript, tc.want(dir); got != want {
+				t.Fatalf("initScript = %q, want %q", got, want)
 			}
 		})
 	}

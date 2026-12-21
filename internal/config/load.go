@@ -150,6 +150,8 @@ func Load(opts Options) (Loaded, error) {
 		if t.TestingBot != nil {
 			t.TestingBot.AppFile = resolveRelative(targetBase[name], t.TestingBot.AppFile)
 		}
+		t.InitScript = resolveRelative(targetBase[name], t.InitScript)
+		cfg.Targets[name] = t
 	}
 
 	if lang := env("FAHIS_LANG"); lang != "" {

@@ -3,9 +3,11 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
@@ -60,4 +62,25 @@ func CheckPage(field, raw string) error {
 		return nil
 	}
 	return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must be a path segment such as demo-web, or an http(s) URL prefix such as http://127.0.0.1:8080/app/", field))
+}
+
+// CheckFocusClass validates a tizen browser target's focusClass: one CSS class name, without the leading dot, white
+// space or control characters, at most 128 bytes. Every problem is INVALID_INPUT.
+func CheckFocusClass(field, raw string) error {
+	bad := raw == "" || len(raw) > 128 || strings.HasPrefix(raw, ".") || strings.ContainsFunc(raw, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	})
+	if bad {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must be one CSS class name without the dot, such as focused", field))
+	}
+	return nil
+}
+
+// CheckInitScript validates the name of a tizen browser target's initScript: a .js file. The file itself is read when
+// a session opens. Every problem is INVALID_INPUT.
+func CheckInitScript(field, raw string) error {
+	if !strings.EqualFold(filepath.Ext(raw), ".js") {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: must be a .js file, such as tizen-stub.js", field))
+	}
+	return nil
 }

@@ -124,6 +124,12 @@
         "page": {
           "type": "string"
         },
+        "focusClass": {
+          "type": "string"
+        },
+        "initScript": {
+          "type": "string"
+        },
         "testingbot": {
           "$ref": "#/$defs/testingbot"
         }
