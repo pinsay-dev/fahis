@@ -23,6 +23,27 @@ func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d
 // SystemClock is the real clock.
 var SystemClock Clock = systemClock{}
 
+// PausableClock is the real clock without the time its observer paused: that time does not count against the wait's
+// timeout. A nil *PausableClock pauses without counting anything.
+type PausableClock struct{ paused time.Duration }
+
+func (c *PausableClock) Now() time.Time                         { return time.Now().Add(-c.paused) }
+func (c *PausableClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
+
+// Pause waits until t, or until ctx ends (its error).
+func (c *PausableClock) Pause(ctx context.Context, t time.Time) error {
+	start := time.Now()
+	select {
+	case <-time.After(t.Sub(start)):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if c != nil {
+		c.paused += time.Since(start)
+	}
+	return nil
+}
+
 // WaitOptions are a wait_for call's timing (SPEC §10.3 wait_for, §11.4). Zero Poll means DefaultPoll.
 type WaitOptions struct {
 	Timeout   time.Duration // 0 = exactly one evaluation

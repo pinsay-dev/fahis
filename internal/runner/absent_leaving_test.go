@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -9,6 +10,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/target"
 )
 
 // On a real iPhone iOS still names the app in front for a moment after the tap that leaves it has returned (measured
@@ -108,7 +110,7 @@ func TestAbsenceAfterAnActionInTheApp(t *testing.T) {
 	}
 }
 
-// An absence that does not hold fails at once, a later one is not delayed, and one that stops holding fails.
+// An absence that does not hold fails at once, and a later one is not delayed.
 func TestAbsenceWindowOnlyDelaysAPass(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		drv := leavingDriver(driver.IOS, time.Hour, testApp)
@@ -120,6 +122,112 @@ func TestAbsenceWindowOnlyDelaysAPass(t *testing.T) {
 		second := strings.Replace(absentAssert("absent"), "id: w", "id: w2", 1)
 		tr = guardRun(t, guardOptions(drv), "3000", tapGo+absentAssert("absent")+second, "")
 		if s := stepByID(lastAttempt(tr), "w2"); tr.Result != Passed || s.DurationMs != 0 {
+			t.Fatalf("result=%s step=%+v", tr.Result, s)
+		}
+	})
+}
+
+// The window's pause does not use up a wait's timeout: an absence that must stay stable still can, and a wait whose
+// element stays ends at its own timeout.
+func TestStableAbsenceWaitAfterAnAction(t *testing.T) {
+	stable := func(sel string) string {
+		return strings.Replace(waitStep(1000, "absent", sel), "timeoutMs: 1000\n", "timeoutMs: 1000\n      stableForMs: 500\n", 1) + assertTitleAny
+	}
+	for name, tc := range map[string]struct {
+		sel, app string
+		code     errcode.Code
+		took     time.Duration
+	}{
+		"stays":         {"nothing", testApp, "", session.AppLeaveWindow + 500*time.Millisecond},
+		"leaves":        {"nothing", settingsApp, errcode.PreconditionFailed, session.AppLeaveWindow + time.Second},
+		"still present": {"title", testApp, errcode.WaitTimeout, time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				tr := guardRun(t, guardOptions(leavingDriver(driver.IOS, 700*time.Millisecond, tc.app)), "3000", tapGo+stable(tc.sel), "")
+				s := stepByID(lastAttempt(tr), "w")
+				if took := time.Duration(s.DurationMs) * time.Millisecond; s.ErrorCode != string(tc.code) || took < tc.took || took > tc.took+300*time.Millisecond {
+					t.Fatalf("result=%s step=%+v", tr.Result, s)
+				}
+			})
+		})
+	}
+}
+
+// An absence that held at first but not at the window's end fails: the later screen is the one judged.
+func TestAbsenceThatEndsInTheWindowFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		drv := leavingDriver(driver.IOS, time.Hour, testApp)
+		late := func(i int) *fakeDriver {
+			d := drv(i)
+			scene, start := d.scene, time.Now()
+			d.scene = func(n int) []node {
+				if d.executeCount() == 0 {
+					start = time.Now()
+				} else if time.Since(start) >= 1200*time.Millisecond {
+					return []node{titleNode, {id: "nothing", text: "Payment failed", bounds: goNode.bounds}}
+				}
+				return scene(n)
+			}
+			return d
+		}
+		tr := guardRun(t, guardOptions(late), "3000", tapGo+absentAssert("absent"), "")
+		if s := stepByID(lastAttempt(tr), "w"); s.ErrorCode != string(errcode.AssertionFailed) {
+			t.Fatalf("result=%s step=%+v", tr.Result, s)
+		}
+	})
+}
+
+// slowOpener's reads after the tap take long; the screen is the one at the read's start.
+type slowOpener struct {
+	*fakeOpener
+	long time.Duration
+}
+
+func (o slowOpener) Open(ctx context.Context, opt target.Options) (*target.Opened, error) {
+	op, err := o.fakeOpener.Open(ctx, opt)
+	if err == nil {
+		op.Session.Driver = &slowDriver{op.Session.Driver, o.long}
+	}
+	return op, err
+}
+
+type slowDriver struct {
+	driver.Driver
+	long time.Duration
+}
+
+func (d *slowDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	obs, err := d.Driver.Observe(ctx, o)
+	if d.Driver.(*fakeDriver).executeCount() > 0 {
+		time.Sleep(d.long)
+	}
+	return obs, err
+}
+
+// A slow read that spans the window's end and did find the element decides a skipIfAbsent wait; it is not thrown away.
+func TestSlowSkipIfAbsentWaitKeepsAMatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var tapped time.Time
+		op := &fakeOpener{newDrv: func(int) *fakeDriver {
+			d := &fakeDriver{platform: driver.IOS, caps: defaultCaps()}
+			d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+				tapped = time.Now()
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC()}, nil
+			}
+			d.scene = func(int) []node {
+				if at := time.Since(tapped); !tapped.IsZero() && at < 1900*time.Millisecond {
+					return []node{{id: "title", text: "Paid", bounds: titleNode.bounds}, {id: "banner", text: "Saved", bounds: goNode.bounds}}
+				}
+				return []node{titleNode, goNode}
+			}
+			return d
+		}}
+		step := strings.Replace(waitStep(100, "exists", "banner"), "    wait:\n", "    skipIfAbsent: true\n    wait:\n", 1)
+		o := testOptions(slowOpener{op, 1500 * time.Millisecond})
+		o.RunsDir = ""
+		tr := guardRun(t, o, "3000", tapGo+step+assertTitleAny, "")
+		if s := stepByID(lastAttempt(tr), "w"); s.Status != StepPassed {
 			t.Fatalf("result=%s step=%+v", tr.Result, s)
 		}
 	})

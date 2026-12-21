@@ -1325,6 +1325,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
 		leaveEnd := e.leaveEnd()
+		clock := &assertion.PausableClock{}
 		if s.SkipIfAbsent && time.Until(leaveEnd) > 0 {
 			// A skip is not decided on a screen the app may be leaving: the last read starts after leaveEnd.
 			wo.Timeout = max(wo.Timeout, time.Until(leaveEnd)+assertion.DefaultPoll)
@@ -1333,9 +1334,10 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		lastForeign := "" // the app in front at the last observation when it is another app (a skipIfAbsent wait)
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
 			began := time.Now()
-			snap, err := e.observeFor(ctx, *s.Action.Predicate)
-			if err == nil && s.SkipIfAbsent && began.Before(leaveEnd) && !time.Now().Before(leaveEnd) {
-				snap, err = e.sess.Observe(ctx) // a slow read that spans leaveEnd could be the wait's last one
+			snap, err := e.observeFor(ctx, *s.Action.Predicate, clock)
+			if err == nil && s.SkipIfAbsent && !absence && began.Before(leaveEnd) && !time.Now().Before(leaveEnd) &&
+				len(selector.Find(s.Action.Predicate.Selector, snap.Elements)) == 0 {
+				snap, err = e.sess.Observe(ctx) // a slow read that spans leaveEnd could be the one a skip is decided on
 			}
 			if err != nil {
 				return snap, err
@@ -1362,7 +1364,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			return snap, nil
 		}
-		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}, assertion.SystemClock)
+		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}, clock)
 		var ff foreignFrame
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
@@ -1396,7 +1398,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.Predicate.Kind == assertion.KindVisualMatch {
 			return e.visualAssert(ctx, parent, s, cleanup)
 		}
-		snap, err := e.observeFor(ctx, *s.Action.Predicate)
+		snap, err := e.observeFor(ctx, *s.Action.Predicate, nil)
 		var check assertion.Check
 		if err == nil {
 			err = e.guard.crashed(snap)

@@ -80,3 +80,20 @@ func TestSourceGoneForGoodIsAnError(t *testing.T) {
 		})
 	}
 }
+
+// The read after a hub's app turned out to be starting is asked again too: its source can still be stale.
+func TestRemoteStartedAppWithAStaleSourceIsReadAgain(t *testing.T) {
+	d, h := crashHubDriver(t)
+	h.set("crashed", 0, 1)
+	onStartingAppWait(t, func() { h.set("starting", 5151, 4) })
+	waits := fakeGoneWait(t, func(int) bool { h.set("running", 5151, 4); return true })
+	if app, crash := observeCrash(t, d); app != crashApp || crash != "" || *waits != 1 {
+		t.Fatalf("app=%q crash=%q waits=%d", app, crash, *waits)
+	}
+	h.set("crashed", 0, 1)
+	d.resetPID()
+	onStartingAppWait(t, func() { h.set("starting", 5151, 4) })
+	fakeGoneWait(t, func(int) bool { return true })
+	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	wantCode(t, err, errcode.DriverError) // one unsatisfied poll of a wait, not its end
+}

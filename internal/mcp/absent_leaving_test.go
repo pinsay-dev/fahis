@@ -69,3 +69,35 @@ func TestMCPAbsenceRightAfterLeavingTheApp(t *testing.T) {
 		}
 	}
 }
+
+// The launch of start_session is an action too, and a stable absence wait keeps its own timeout.
+func TestMCPAbsenceRightAfterStartSession(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		leaves, launch bool
+	}{{"leaves", true, true}, {"stays", false, true}, {"no launch", false, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				h := newHarness(t, func() driver.RawObservation {
+					o := formScene()()
+					if tc.leaves && time.Since(start) >= 700*time.Millisecond {
+						o = foreignScene()
+					}
+					o.Platform = driver.IOS
+					return o
+				}, nil)
+				id, _ := h.start(map[string]any{"launch": tc.launch})
+				e := h.call("wait_for", map[string]any{"sessionId": id, "predicate": absentPred(), "timeoutMs": 1000, "stableForMs": 500})
+				if took := time.Since(start); tc.launch != (took >= session.AppLeaveWindow) {
+					t.Fatalf("took %v", took)
+				}
+				if tc.leaves {
+					h.mustFail(e, "PRECONDITION_FAILED")
+				} else if !e.OK {
+					t.Fatalf("%+v", e.Error)
+				}
+			})
+		})
+	}
+}

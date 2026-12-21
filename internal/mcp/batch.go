@@ -133,7 +133,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 		}
 	}
 	if len(in.Preconditions) > 0 {
-		snap, err := s.observeFor(ctx, e, in.Preconditions...)
+		snap, err := s.observeFor(ctx, e, nil, in.Preconditions...)
 		if err != nil {
 			return batchFail(err, "", -1, 0, false)
 		}
@@ -227,7 +227,7 @@ func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*che
 }
 
 func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*checkData, string, error) {
-	snap, err := s.observeFor(ctx, e, *a.Predicate)
+	snap, err := s.observeFor(ctx, e, nil, *a.Predicate)
 	if err != nil {
 		return nil, "", err
 	}

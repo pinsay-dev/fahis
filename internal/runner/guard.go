@@ -115,8 +115,8 @@ func (e *executor) leaveEnd() time.Time {
 
 // observeFor is Observe for judging p once. An absence that holds on a screen read before leaveEnd is read again at
 // leaveEnd, and that later screen is the one to judge: on a real iPhone a check right after the tap that opened another
-// app passed on the screen being left.
-func (e *executor) observeFor(ctx context.Context, p assertion.Predicate) (*snapshot.Snapshot, error) {
+// app passed on the screen being left. A wait gives its clock, so the pause does not use up its timeout (nil: no wait).
+func (e *executor) observeFor(ctx context.Context, p assertion.Predicate, clock *assertion.PausableClock) (*snapshot.Snapshot, error) {
 	began := time.Now()
 	snap, err := e.sess.Observe(ctx)
 	end := e.leaveEnd()
@@ -126,10 +126,8 @@ func (e *executor) observeFor(ctx context.Context, p assertion.Predicate) (*snap
 	if c, cerr := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}); cerr != nil || !c.Satisfied {
 		return snap, nil
 	}
-	select {
-	case <-time.After(time.Until(end)):
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	if err := clock.Pause(ctx, end); err != nil {
+		return nil, err
 	}
 	return e.sess.Observe(ctx)
 }

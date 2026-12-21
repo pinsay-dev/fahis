@@ -235,6 +235,9 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 			return fail(err)
 		}
 	}
+	if launch {
+		opened.Session.MarkActed()
+	}
 	snap, err := opened.Session.Observe(ctx)
 	var page *snapshot.Snapshot
 	if err == nil {
@@ -485,7 +488,7 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 		return fail(err)
 	}
 	s.inheritMatch(&in.Predicate)
-	snap, err := s.observeFor(ctx, e, in.Predicate)
+	snap, err := s.observeFor(ctx, e, nil, in.Predicate)
 	if err != nil {
 		return fail(err)
 	}

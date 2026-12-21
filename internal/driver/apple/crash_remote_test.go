@@ -27,7 +27,7 @@ import (
 // crashHub answers like the hub for an app that runs, crashed, or was terminated by the driver.
 type crashHub struct {
 	mu    sync.Mutex
-	app   string // "running", "crashed", "terminated"
+	app   string // "running", "crashed", "terminated", "starting" (in front, its source stale)
 	pid   int
 	state int // queryAppState (0 = an error)
 }
@@ -61,6 +61,8 @@ func (h *crashHub) serve(w http.ResponseWriter, r *http.Request) {
 		crashed()
 	case strings.HasSuffix(r.URL.Path, "/source") && app == "terminated":
 		value(springboardXML)
+	case strings.HasSuffix(r.URL.Path, "/source") && app == "starting":
+		fail("stale element reference", "x")
 	case strings.HasSuffix(r.URL.Path, "/source"):
 		value(sampleXML)
 	case body.Script == "mobile: activeAppInfo" && app == "terminated":

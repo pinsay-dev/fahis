@@ -34,8 +34,9 @@ func (s *Server) absenceFront(e *entry, p assertion.Predicate, snap *snapshot.Sn
 
 // observeFor is Observe for judging ps. On iOS, an absence among them that holds on a screen read within
 // session.AppLeaveWindow of the session's last action is read again at the window's end, and that later screen is the
-// one to judge: a phone still names the app in front for a moment after the action that left it.
-func (s *Server) observeFor(ctx context.Context, e *entry, ps ...assertion.Predicate) (*snapshot.Snapshot, error) {
+// one to judge: a phone still names the app in front for a moment after the action that left it. A wait gives its
+// clock, so the pause does not use up its timeout (nil: no wait).
+func (s *Server) observeFor(ctx context.Context, e *entry, clock *assertion.PausableClock, ps ...assertion.Predicate) (*snapshot.Snapshot, error) {
 	began, end := time.Now(), e.sess.ActedAt().Add(session.AppLeaveWindow)
 	snap, err := e.sess.Observe(ctx)
 	if err != nil || e.appID == "" || snap.Platform != driver.IOS || !began.Before(end) {
@@ -49,10 +50,8 @@ func (s *Server) observeFor(ctx context.Context, e *entry, ps ...assertion.Predi
 		if cerr != nil || !c.Satisfied {
 			continue
 		}
-		select {
-		case <-time.After(time.Until(end)):
-		case <-ctx.Done():
-			return snap, ctx.Err()
+		if err := clock.Pause(ctx, end); err != nil {
+			return snap, err
 		}
 		return e.sess.Observe(ctx)
 	}
@@ -100,8 +99,9 @@ func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assert
 // returns that error, no check, and that screen's snapshot. The internal DRIVER_ERROR of a foreign read never
 // escapes: a context that ended right after one gives the context's error.
 func (s *Server) absenceWait(ctx context.Context, e *entry, p assertion.Predicate, wo assertion.WaitOptions) (assertion.Check, *snapshot.Snapshot, error) {
-	observe := func(ctx context.Context) (*snapshot.Snapshot, error) { return s.observeFor(ctx, e, p) }
-	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()}, assertion.SystemClock)
+	clock := &assertion.PausableClock{}
+	observe := func(ctx context.Context) (*snapshot.Snapshot, error) { return s.observeFor(ctx, e, clock, p) }
+	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()}, clock)
 	var fp foreignPoll
 	var cp crashPoll
 	switch {

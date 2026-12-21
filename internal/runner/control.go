@@ -257,7 +257,7 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 // evaluate observes once and evaluates p on that observation (a when: or repeat while condition). An absence
 // condition on another app's screen fails PRECONDITION_FAILED at once, like an absence assert (ASR-02).
 func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (assertion.Check, error) {
-	snap, err := e.observeFor(ctx, p)
+	snap, err := e.observeFor(ctx, p, nil)
 	if err != nil {
 		return assertion.Check{}, err
 	}

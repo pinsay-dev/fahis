@@ -241,6 +241,19 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 // front app first (errSourceGone). A hub names no front app and reads no screen after a crash: that is crashedErr's
 // error, or one more read when the app has started.
 func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
+	src, app, crash, err := d.readFront(ctx)
+	if err == nil {
+		return src, app, crash, nil
+	}
+	err, started := d.crashedErr(ctx, err)
+	if started {
+		return d.readFront(ctx)
+	}
+	return nil, "", "", err
+}
+
+// readFront is readSource, asked again while it says errSourceGone; that error never leaves it.
+func (d *Driver) readFront(ctx context.Context) ([]byte, string, string, error) {
 	src, app, crash, err := d.readSource(ctx)
 	var gone errSourceGone
 	start := time.Now()
@@ -250,14 +263,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 		}
 		src, app, crash, err = d.readSource(ctx)
 	}
-	if err == nil {
-		return src, app, crash, nil
-	}
-	err, started := d.crashedErr(ctx, err)
-	if started {
-		return d.readSource(ctx)
-	}
-	return nil, "", "", err
+	return src, app, crash, err
 }
 
 func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error) {
@@ -290,7 +296,8 @@ func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error)
 
 // errSourceGone is readSource's error when the session source says the app is gone while WebDriverAgent still names it
 // in front. For a moment after a crash both are true and the session-less source is already the home screen, so that
-// tree is never taken for the app's: the front app is asked again until the two agree, for at most sourceGoneWait or sourceGoneReads more reads.
+// tree is never taken for the app's: the front app is asked again until the two agree, for at most sourceGoneWait
+// (a slow hub) or sourceGoneReads more reads.
 type errSourceGone struct{ error }
 
 func (e errSourceGone) Unwrap() error { return e.error }
@@ -298,7 +305,7 @@ func (e errSourceGone) Unwrap() error { return e.error }
 const (
 	sourceGoneWait  = 5 * time.Second
 	sourceGonePoll  = 100 * time.Millisecond
-	sourceGoneReads = 30
+	sourceGoneReads = 50
 )
 
 // waitSourceGone waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
