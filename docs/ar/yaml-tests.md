@@ -154,7 +154,7 @@ finally:
 - `ios`: المحاكيات التي تبدأ أسماؤها بـ`fahis-` على جهاز macOS ([إعداد Apple](apple-setup.md))، وأجهزة iPhone الحقيقية على TestingBot. ولا يكون iPhone الموصول عبر USB هدفاً. وبعض لوحات المفاتيح لا يغلقها `hide_keyboard` ([لوحات مفاتيح iOS التي تبقى](#لوحات-مفاتيح-ios-التي-تبقى)).
 - `tizen`: هدف المتصفح فقط، أي هدف `tizen` فيه `devtools`: يعمل تطبيق الويب في Chrome أو Chromium، ولا يعمل على تلفاز أبداً ([إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)). وواجهات Samsung البرمجية للتلفاز (`tizen.*` و`webapis.*`) غائبة في المتصفح؛ ضع بديلاً لها في `initScript`. ويُرفض هدف `tizen` بلا `devtools` (تلفاز عبر `sdb`) بالرمز `UNSUPPORTED_CAPABILITY`.
 
-يحوّل `fahis ecr replay` الأثر لـAndroid وiOS فقط، فلا يعمل إلا على أهداف Android وiOS ([إعادة تشغيل آثار Explore-Compile-Replay](ecr-replay.md)). ولا يشغّل العامل عن بُعد (`fahis worker serve`) إلا أجهزة Android وAndroid TV، ولـ`fahis run` وحده: إذ ترفض MCP أهداف العمّال ([العمّال عن بُعد](workers.md)).
+يحوّل `fahis ecr replay` الأثر لـAndroid وiOS فقط، فلا يعمل إلا على أهداف Android وiOS ([إعادة تشغيل آثار Explore-Compile-Replay](ecr-replay.md)). ولا يشغّل العامل عن بُعد (`fahis worker serve`) إلا أجهزة Android وAndroid TV؛ ويستطيع `fahis run` و`fahis ecr replay` استخدام أهدافه، وترفضها MCP ([العمّال عن بُعد](workers.md)).
 
 لا تعمل بعد: `tvos` و`webos` اسما منصتين صالحان في الملف، لكن `fahis run` وMCP ترفض هدفاً لأيٍّ منهما بالرمز `UNSUPPORTED_CAPABILITY` (رمز الخروج `3`): فمشغّل tvOS لم يُربط بها بعد، وأتمتة webOS معطّلة حتى يقتصر مفتّشها (inspector) على عنوان loopback ([مصفوفة الدعم](support-matrix.md)).
 
