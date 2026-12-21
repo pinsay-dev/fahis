@@ -221,8 +221,12 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 		timeoutMs = testspec.DefaultAbsentTimeoutMs
 	}
 	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
+	if end := e.leaveEnd(); end.After(deadline) {
+		deadline = end // the last read must not be of a screen the app is leaving
+	}
 	poll := e.pollInterval()
 	for {
+		began := time.Now()
 		snap, err := e.sess.Observe(ctx)
 		if err != nil {
 			return false, err
@@ -236,7 +240,7 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 		if gerr := e.guard.see(snap); gerr != nil {
 			return false, gerr
 		}
-		if !time.Now().Before(deadline) {
+		if !time.Now().Before(deadline) && !began.Before(e.leaveEnd()) {
 			if other := e.guard.foreign(snap); other != "" {
 				return false, notInFront(skipWhat, other)
 			}
@@ -253,7 +257,7 @@ func (e *executor) absent(ctx context.Context, sel selector.Selector, timeoutMs 
 // evaluate observes once and evaluates p on that observation (a when: or repeat while condition). An absence
 // condition on another app's screen fails PRECONDITION_FAILED at once, like an absence assert (ASR-02).
 func (e *executor) evaluate(ctx context.Context, p assertion.Predicate) (assertion.Check, error) {
-	snap, err := e.sess.Observe(ctx)
+	snap, err := e.observeFor(ctx, p)
 	if err != nil {
 		return assertion.Check{}, err
 	}

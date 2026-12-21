@@ -41,6 +41,8 @@ type Session struct {
 	idleTimer *time.Timer
 	idleGen   uint64
 
+	actedAt time.Time // when the last dispatched action returned (guarded by stateMu)
+
 	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
 	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
 }
@@ -151,6 +153,18 @@ func (s *Session) Closed() bool {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
 	return s.closed
+}
+
+// AppLeaveWindow is how long after an action an iOS app may still be named in front although the action left it (or the
+// app is crashing): real iPhones named it in reads that ended up to 1.0 s after the tap returned (TestingBot,
+// 2026-12-21). An absence that decides something is not taken from a screen read earlier than that.
+const AppLeaveWindow = 2 * time.Second
+
+// ActedAt is when the last dispatched action returned; the zero time before the first one.
+func (s *Session) ActedAt() time.Time {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	return s.actedAt
 }
 
 // Observe captures a fresh observation from the driver, distills and redacts it, and stores it as a snapshot.
@@ -323,6 +337,9 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 
 	// From here on the action may have reached the device: no error may say not_started (SPEC §10.4, §12.3).
 	res, execErr := s.Driver.Execute(ctx, resolved)
+	s.stateMu.Lock()
+	s.actedAt = time.Now()
+	s.stateMu.Unlock()
 	s.Store.Invalidate("action " + a.Op)
 	if execErr != nil {
 		return res, nil, subject, s.scrubErr(executeErr(res, execErr))

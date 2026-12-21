@@ -1,12 +1,15 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
 
@@ -100,6 +103,36 @@ type foreignFrame struct {
 }
 
 func (f foreignFrame) Unwrap() error { return f.error }
+
+// leaveEnd is when the app under test can no longer be named in front although the last action left it
+// (session.AppLeaveWindow; iOS only). The zero time when that does not apply or the guard is off.
+func (e *executor) leaveEnd() time.Time {
+	if e.platform != driver.IOS || e.actedAt.IsZero() || !e.guard.on() {
+		return time.Time{}
+	}
+	return e.actedAt.Add(session.AppLeaveWindow)
+}
+
+// observeFor is Observe for judging p once. An absence that holds on a screen read before leaveEnd is read again at
+// leaveEnd, and that later screen is the one to judge: on a real iPhone a check right after the tap that opened another
+// app passed on the screen being left.
+func (e *executor) observeFor(ctx context.Context, p assertion.Predicate) (*snapshot.Snapshot, error) {
+	began := time.Now()
+	snap, err := e.sess.Observe(ctx)
+	end := e.leaveEnd()
+	if err != nil || !began.Before(end) || !isAbsence(p) || e.guard.crashed(snap) != nil || e.guard.foreign(snap) != "" {
+		return snap, err
+	}
+	if c, cerr := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}); cerr != nil || !c.Satisfied {
+		return snap, nil
+	}
+	select {
+	case <-time.After(time.Until(end)):
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return e.sess.Observe(ctx)
+}
 
 // on reports whether the guard is on (a nil guard is off).
 func (g *fgGuard) on() bool { return g != nil && g.grace > 0 }
