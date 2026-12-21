@@ -56,7 +56,7 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 
 **الأخطاء.** إذا كانت نقطة النهاية متوقفة: `PREREQUISITE_MISSING` مع "the DevTools endpoint http://127.0.0.1:9222 does not answer; start the browser with --remote-debugging-port=9222". ونقطة نهاية أو WebSocket لصفحة خارج الحلقة المحلية هي `POLICY_DENIED`.
 
-**التشغيل وإعادة الضبط.** يربط `setup.launch: true` بالصفحة المفتوحة مع التحذير "browser DevTools targets do not launch a .wgt: Fahis attached to the open page". أما `reset: clear_data` وخيار اللغة وإجراءات `launch` فتفشل بالرمز `UNSUPPORTED_CAPABILITY`. ويرفض `fahis app install|launch|stop` هدف المتصفح أيضاً (`UNSUPPORTED_CAPABILITY`).
+**التشغيل وإعادة الضبط.** يربط `setup.launch: true` بالصفحة المفتوحة مع التحذير "browser DevTools targets do not launch a .wgt: Fahis attached to the open page". ومع ضبط `initScript` يعيد تحميل الصفحة بدلاً من ذلك ([أدناه](#سكربت-قبل-تحميل-التطبيق)). أما `reset: clear_data` وخيار اللغة وإجراءات `launch` فتفشل بالرمز `UNSUPPORTED_CAPABILITY`. ويرفض `fahis app install|launch|stop` هدف المتصفح أيضاً (`UNSUPPORTED_CAPABILITY`).
 
 **doctor.** يفحص `fahis doctor --platform tizen` نقطة نهاية كل هدف متصفح (`tizen.devtools.NAME`، راجع [فحوص doctor](#فحوص-doctor)). ويسمّي تقرير `fahis run --report json` المتصفح: في `device` الاختبار الحقلان `mode` (`devtools`) و`engine` (سلسلة Browser من `/json/version` للمتصفح، مثل `HeadlessChrome/63.0.3239.0`).
 
@@ -65,11 +65,49 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 **حدود الهدف المتصفح:**
 
 - تُؤهِّل تشغيلات Chrome بلا واجهة وChromium 63 مسار المتصفح وحده، ولا تُؤهِّل أي تلفاز Samsung أبداً. تبقى التلفازات الفعلية `غير مُختبَر على العتاد الفعلي` حتى تُشغَّل مجموعة اختبارات على أحدها وتوضع أدلتها في `qualification/`.
-- المتصفح ليس تلفازاً: واجهات Samsung البرمجية بلغة JavaScript (`tizen.*` و`webapis.*` وAVPlay و`tvinputdevice`) غير موجودة، فعلى التطبيق الذي يحتاجها أن يحمل بديلاً (stub) خاصاً به لتشغيلات المتصفح؛ ولا يُمثَّل فيديو DRM وAVPlay، ولا حدود الذاكرة، ولا أداء التلفاز.
+- المتصفح ليس تلفازاً: واجهات Samsung البرمجية بلغة JavaScript (`tizen.*` و`webapis.*` وAVPlay و`tvinputdevice`) غير موجودة، فالتطبيق الذي يحتاجها يلزمه بديل (stub) لتشغيلات المتصفح ([`initScript`](tv-setup.md#سكربت-قبل-تحميل-التطبيق))؛ ولا يُمثَّل فيديو DRM وAVPlay، ولا حدود الذاكرة، ولا أداء التلفاز.
 - أحداث المفاتيح أحداث DevTools اصطناعية تُرسَل إلى الصفحة؛ ولا تثبت أن التطبيق سجّل المفتاح بـ`tizen.tvinputdevice.registerKey`.
 - يقرّب Chromium 63 على سطح المكتب محرك تلفاز بهذا الإصدار؛ وليس هو بناء متصفح التلفاز.
 - غير مدعوم: تطبيقات Tizen الأصلية، وSmart Hub والنوافذ المتراكبة للنظام، و`HOME`، واللمس والسحب، والتقاط الفيديو، وإعادة ضبط التطبيق (`clear_data`)، وتثبيت `.wgt` وتشغيله على هدف متصفح، و`tizen.bat` على Windows. `unicode_input` محدود: يعدّل فاحِص قيمة DOM، لا لوحة مفاتيح التلفاز على الشاشة.
 - ما زالت صيغتا `sdb shell 0 debug` و`sdb forward` من وثائق Samsung ومن بيانات اختبار مصطنعة.
+
+### التركيز المعروض بصنف CSS
+
+كثير من تطبيقات ويب التلفاز لا تنقل تركيز المتصفح أبداً: تضع صنفاً على العنصر المضيء. سمِّ ذلك الصنف في `focusClass`، بلا النقطة:
+
+```json
+"tv": {
+  "platform": "tizen",
+  "app": "FahisDemo0.demoweb",
+  "devtools": "http://127.0.0.1:9222",
+  "page": "demo-web",
+  "focusClass": "f"
+}
+```
+
+عندها يتبع المسند `focused` و`state: {focused: true}` و`get_focused_element` الصنفَ، ويُتجاهل تركيز المتصفح نفسه. ولا تُحتسب العناصر المخفية التي تحتفظ بالصنف. وإذا كان الصنف على صف وعلى بطاقة داخله معاً فالبطاقة هي المُركَّز عليها. للتحقق من بطاقة مضيئة بلا `id`، تحقق من أن عنوانها يقع داخل العنصر المُركَّز عليه:
+
+```yaml
+assert: {predicate: {kind: within_bounds, selector: {text: {value: "Movies"}}, other: {resourceIdRegex: ".*", state: {focused: true}}}}
+```
+
+### سكربت قبل تحميل التطبيق
+
+التطبيق الذي يحتاج `window.tizen` أو `webapis` لا يجد أياً منهما في المتصفح. ضع بديلاً في ملف وسمِّه في `initScript` (`"initScript": "stubs/tizen-stub.js"`):
+
+```js
+// stubs/tizen-stub.js: only what your app calls
+window.tizen = {
+  application: {
+    getCurrentApplication: function () {
+      return { appInfo: { id: 'FahisDemo0.demoweb' }, exit: function () {} };
+    }
+  },
+  tvinputdevice: { registerKey: function () {}, unregisterKey: function () {} }
+};
+```
+
+مع `launch: true` (في YAML ‏`setup.launch`، وفي MCP ‏`start_session`) يعيد فاحِص تحميل الصفحة المفتوحة، ويعمل الملف قبل سكربتات التطبيق نفسه، في كل مستند وإطار تحمّله الصفحة خلال تلك الجلسة. وإعادة التحميل تعيد تشغيل التطبيق، فتضيع حالته في الذاكرة. ومع `launch: false` تُترك الصفحة كما هي ويقول تحذير إن السكربت لم يعمل. الملف المفقود أو الفارغ، أو الأكبر من 1 MiB، أو السكربت الذي لا يستطيع هذا المتصفح تحليله، يفشل بالرمز `INVALID_INPUT` ولا تُمسّ الصفحة؛ فاكتب البديل بلغة JavaScript الخاصة بأقدم محرك تختبر عليه. والخطأ الذي يُرمى أثناء تشغيل البديل لا يظهر إلا في وحدة تحكم المتصفح. وما دام `initScript` مستخدماً تُصرف مربعات حوار `alert` و`confirm` و`prompt`.
 
 ## Samsung Tizen
 

@@ -29,7 +29,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 |---|---|---|
 | `fahis init [DIR]` | Available; writes the config, agent instructions, skills and the MCP entry ([MCP Server](mcp.md#what-fahis-init-writes)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | Available; prints the documentation and the agent skills ([below](#fahis-docs)) | `--lang` (global) |
-| `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--platform`, `--force` |
+| `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--focus-class`, `--init-script`, `--platform`, `--force` |
 | `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
 | `fahis doctor --testingbot` | Available; also checks the TestingBot credentials, the account's minutes and that each TestingBot target matches a catalog device; read-only, no session ([TestingBot Real Devices](testingbot.md#3-quickstart)) | `--testingbot` (also runs when the config has a TestingBot target) |
 | `fahis devices` | Available | `--platform`, `--all`, `--worker NAME` ([Remote Workers](workers.md)) |
@@ -79,6 +79,8 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 | `--device SERIAL` | A fixed device serial (or simulator name), instead of `--avd`. |
 | `--devtools URL` | With `--platform tizen`: the loopback DevTools endpoint of a browser (`http://127.0.0.1:PORT`). It makes the target a browser target, instead of `--device`. |
 | `--page MATCH` | With `--platform tizen`: picks the browser page, a path segment or an http(s) URL prefix. |
+| `--focus-class NAME` | With `--devtools`: the CSS class of the app's focused element, without the dot. |
+| `--init-script FILE` | With `--devtools`: a `.js` file that runs before the app's own scripts. A relative path resolves against the config file's folder. |
 | `--platform` | `android` (default), `android-tv`, `ios`, `tvos` or `tizen` (with `--devtools`: a browser target, see [TV Setup](tv-setup.md#samsung-tizen-in-a-browser)). |
 | `--force` | Replace an existing target of the same name. |
 
@@ -91,6 +93,8 @@ Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`); a `tizen`
 ### `fahis run --report` and `fahis report`
 
 `fahis run` writes `json` and `junit` and `html` by default and prints `report: <path>` for the HTML page, `.fahis/runs/<runId>/report.html`. `--report json,junit,html,md` also writes `report.md`, a short summary, and prints `summary: <path>`. `fahis report RUN_ID --format md --out summary.md` renders it later ([Reports](reports.md)).
+
+`--report` chooses the files that are written, never what is printed: the terminal shows the text summary, and `--report json` writes `.fahis/runs/<runId>/run.json` (its path is on the summary line). To get the JSON on standard output, use `fahis run --json`: it prints the same record as `run.json` instead of the text summary.
 
 ### `fahis run --tag`
 

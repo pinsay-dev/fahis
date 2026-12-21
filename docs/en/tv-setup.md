@@ -56,7 +56,7 @@ Set exactly one of `device` and `devtools` on a `tizen` target; `devtools` is re
 
 **Errors.** When the endpoint is down: `PREREQUISITE_MISSING`, "the DevTools endpoint http://127.0.0.1:9222 does not answer; start the browser with --remote-debugging-port=9222". A non-loopback endpoint or page WebSocket is `POLICY_DENIED`.
 
-**Launch and reset.** `setup.launch: true` attaches to the open page with the warning "browser DevTools targets do not launch a .wgt: Fahis attached to the open page". `reset: clear_data`, the locale option and `launch` actions fail with `UNSUPPORTED_CAPABILITY`. `fahis app install|launch|stop` also refuse a browser target (`UNSUPPORTED_CAPABILITY`).
+**Launch and reset.** `setup.launch: true` attaches to the open page with the warning "browser DevTools targets do not launch a .wgt: Fahis attached to the open page". With `initScript` set it reloads the page instead ([below](#a-script-before-the-app-loads)). `reset: clear_data`, the locale option and `launch` actions fail with `UNSUPPORTED_CAPABILITY`. `fahis app install|launch|stop` also refuse a browser target (`UNSUPPORTED_CAPABILITY`).
 
 **Doctor.** `fahis doctor --platform tizen` checks each browser target's endpoint (`tizen.devtools.NAME`, see [Doctor checks](#doctor-checks)). A report from `fahis run --report json` names the browser: a test's `device` has `mode` (`devtools`) and `engine` (the browser's `/json/version` Browser string, for example `HeadlessChrome/63.0.3239.0`).
 
@@ -65,11 +65,49 @@ Set exactly one of `device` and `devtools` on a `tizen` target; `devtools` is re
 **Limits of a browser target:**
 
 - Headless Chrome and Chromium 63 runs qualify the browser path only, never a Samsung TV. Physical TVs stay `unqualified on hardware` until a suite runs on one and its evidence is in `qualification/`.
-- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them must ship its own stub for browser runs; DRM and AVPlay video, memory limits and TV performance are not represented.
+- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them needs a stub for browser runs ([`initScript`](tv-setup.md#a-script-before-the-app-loads)); DRM and AVPlay video, memory limits and TV performance are not represented.
 - Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
 - Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
 - Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
 - The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
+
+### Focus shown with a CSS class
+
+Many TV web apps never move the browser's focus: they put a class on the lit element. Name that class in `focusClass`, without the dot:
+
+```json
+"tv": {
+  "platform": "tizen",
+  "app": "FahisDemo0.demoweb",
+  "devtools": "http://127.0.0.1:9222",
+  "page": "demo-web",
+  "focusClass": "f"
+}
+```
+
+The `focused` predicate, `state: {focused: true}` and `get_focused_element` then follow the class, and the browser's own focus is ignored. Hidden elements that keep the class do not count. When a row and a card inside it both have the class, the card is the focused one. To check a lit card that has no `id`, check that its title lies inside the focused element:
+
+```yaml
+assert: {predicate: {kind: within_bounds, selector: {text: {value: "Movies"}}, other: {resourceIdRegex: ".*", state: {focused: true}}}}
+```
+
+### A script before the app loads
+
+An app that needs `window.tizen` or `webapis` finds neither in a browser. Put a stand-in in a file and name it in `initScript` (`"initScript": "stubs/tizen-stub.js"`):
+
+```js
+// stubs/tizen-stub.js: only what your app calls
+window.tizen = {
+  application: {
+    getCurrentApplication: function () {
+      return { appInfo: { id: 'FahisDemo0.demoweb' }, exit: function () {} };
+    }
+  },
+  tvinputdevice: { registerKey: function () {}, unregisterKey: function () {} }
+};
+```
+
+With `launch: true` (in YAML `setup.launch`, in MCP `start_session`) Fahis reloads the open page, and the file runs before the app's own scripts, in every document and frame the page loads during that session. The reload restarts the app, so its state in memory is lost. With `launch: false` the page is left as it is and a warning says the script did not run. A missing or empty file, a file over 1 MiB, or a script this browser cannot parse fails with `INVALID_INPUT` and the page is not touched; write the stub in the JavaScript of the oldest engine you test on. An error thrown while the stub runs shows only in the browser's console. While `initScript` is in use, `alert`, `confirm` and `prompt` dialogs are dismissed.
 
 ## Samsung Tizen
 

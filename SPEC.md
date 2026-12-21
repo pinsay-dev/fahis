@@ -685,7 +685,7 @@ Prune empty irrelevant wrappers and platform bookkeeping.
 
 Retained parent keys must point to retained ancestors. Pruning cannot leave dangling `parentKey` values.
 
-Offscreen pruning and inaccessible surfaces are reported as warnings. `complete:true` means the distilled captured observation has been completely delivered, not that every pixel or offscreen application element is inspectable.
+Offscreen pruning and inaccessible surfaces are reported as warnings. `complete:true` means the distilled captured observation has been completely delivered, not that every pixel or offscreen application element is inspectable. On TV web a node that does not show does not hide its descendants (CSS): each DOM node is judged by itself, after ancestors that clip it away. Such a node with retained descendants stays as a container with `visible:false` and no text.
 
 Absence assertions apply to the complete driver-observable current context. Missing accessibility coverage remains a stated limitation.
 

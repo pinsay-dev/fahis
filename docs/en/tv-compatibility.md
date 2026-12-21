@@ -67,13 +67,16 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - `press_key` on Tizen accepts only `enter`, `back`, `backspace` and `tab`; `home` and `search` are refused.
 - `erase_text` works on DOM fields; `chars: 0` clears the field.
 - `fill` with `inputMode: ime` is refused.
-- Focus: `<html>` and a `<body>` without `tabindex` never count as focused.
+- Focus: `<html>` and a `<body>` without `tabindex` never count as focused. With `focusClass` set, the elements with that class are the focused ones ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)).
+- Zero-size boxes: an element is judged by itself, so contents that overflow a wrapper with no height or width are found. Contents that a box with `overflow: hidden` and no size clips away are not. A wrapper with an `id` stays in the tree for `within`, with `visible: false` and no text: check its contents, not the wrapper.
+- `label:` matches an accessible name (`aria-label`, a `<label for>`, `alt` or `title`) or the element's own text; `name:` matches only the accessible name. For words shown on the page use `text: {value: "…"}`. An element's text is the text directly in it, not in its children.
+- Timing: when an app reacts within a second or two (for example it opens its own keyboard when nothing is typed), send the key and the typing in one `execute_batch`: `{"actions": [{"op": "press_dpad", "key": "SELECT"}, {"op": "fill", "target": {"selector": {"resourceId": "search"}}, "text": "Fahis"}]}`. Separate MCP calls add the agent's own thinking time between them. In a YAML test the steps already follow each other at once.
 - `no_overflow` uses the page's DOM metrics.
 
 **Limits of a browser target:**
 
 - Headless Chrome and Chromium 63 runs qualify the browser path only, never a Samsung TV. Physical TVs stay `unqualified on hardware` until a suite runs on one and its evidence is in `qualification/`.
-- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them must ship its own stub for browser runs; DRM and AVPlay video, memory limits and TV performance are not represented.
+- A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them needs a stub for browser runs ([`initScript`](tv-setup.md#a-script-before-the-app-loads)); DRM and AVPlay video, memory limits and TV performance are not represented.
 - Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
 - Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
 - Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
