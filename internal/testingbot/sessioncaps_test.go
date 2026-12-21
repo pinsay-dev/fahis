@@ -35,7 +35,7 @@ func TestCapsDefaults(t *testing.T) {
 		"appium:platformVersion": "13.0",
 		"tb:options": map[string]any{
 			"realDevice": true, "public": false, "screenrecorder": false, "screenshot": false, "recordLogs": false,
-			"appiumVersion": "latest", "idletimeout": 300, "maxduration": 1800, "name": "n", "build": "b",
+			"idletimeout": 300, "maxduration": 1800, "name": "n", "build": "b",
 		},
 	}
 	if !reflect.DeepEqual(caps, want) {
@@ -45,6 +45,23 @@ func TestCapsDefaults(t *testing.T) {
 	for _, bad := range []string{`"key"`, `"secret"`} {
 		if strings.Contains(string(b), bad) {
 			t.Fatalf("caps contain %s: %s", bad, b)
+		}
+	}
+}
+
+// TestingBot refuses "latest" on phones that do not have its newest Appium; without the capability it picks one the phone has.
+func TestCapsAppiumVersionOnlyWhenSet(t *testing.T) {
+	for _, platform := range []string{"android", "ios"} {
+		opts := func(v string) map[string]any {
+			return testingbot.Caps(testingbot.CapsInput{Platform: platform, TB: config.TestingBot{Device: "x", AppiumVersion: v}})["tb:options"].(map[string]any)
+		}
+		if v, ok := opts("")["appiumVersion"]; ok {
+			t.Errorf("%s: appiumVersion sent without being set: %v", platform, v)
+		}
+		for _, set := range []string{"latest", "3.2.2"} {
+			if v := opts(set)["appiumVersion"]; v != set {
+				t.Errorf("%s: appiumVersion = %v, want %q", platform, v, set)
+			}
 		}
 	}
 }

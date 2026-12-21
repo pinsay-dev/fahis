@@ -188,7 +188,7 @@ type TestingBot struct {
 	RealDevice           *bool  `json:"realDevice,omitempty"` // nil = true
 	PhoneOnly            bool   `json:"phoneOnly,omitempty"`
 	TabletOnly           bool   `json:"tabletOnly,omitempty"`
-	AppiumVersion        string `json:"appiumVersion,omitempty"` // "" = "latest"
+	AppiumVersion        string `json:"appiumVersion,omitempty"` // "" = not sent: TestingBot picks one the device supports
 	Locale               string `json:"locale,omitempty"`        // BCP-47 "ar-SA" -> appium:language "ar", appium:locale "SA"
 	TunnelIdentifier     string `json:"tunnelIdentifier,omitempty"`
 	ResigningEnabled     *bool  `json:"resigningEnabled,omitempty"` // iOS only; nil = TestingBot's default (re-sign); false for Enterprise-signed .ipa
@@ -245,14 +245,6 @@ func (t TestingBot) LogsMode() string {
 		return "off"
 	}
 	return t.CloudLogs
-}
-
-// Appium returns the Appium version ("" = "latest").
-func (t TestingBot) Appium() string {
-	if t.AppiumVersion == "" {
-		return "latest"
-	}
-	return t.AppiumVersion
 }
 
 var testingBotCredentialKeys = map[string]bool{
