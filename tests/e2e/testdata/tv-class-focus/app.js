@@ -15,6 +15,7 @@
     input.type = 'text';
     input.addEventListener('input', function () { document.getElementById('typed').textContent = input.value; });
     document.getElementById('field').appendChild(input);
+    window.addEventListener('beforeunload', function (e) { e.preventDefault(); e.returnValue = 'leave?'; });
   }
   document.getElementById('tizen-state').textContent = state;
   document.addEventListener('keydown', function (e) {
@@ -22,5 +23,6 @@
     if (e.keyCode === 39 && at < cards.length - 1) { at++; }
     if (e.keyCode === 37 && at > 0) { at--; }
     show();
+    if (e.keyCode === 40) { document.getElementById('typed').textContent = 'exit ' + window.confirm('Exit?'); }
   });
 })();

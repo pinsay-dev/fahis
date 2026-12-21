@@ -1,17 +1,21 @@
 package target
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -91,6 +95,43 @@ func canonicalPort(raw string) string {
 	return strconv.Itoa(n)
 }
 
+// maxInitScript bounds a target's initScript file.
+const maxInitScript = 1 << 20
+
+// readInitScript reads a target's initScript (field names it in messages): a regular, non-empty UTF-8 file of at most
+// 1 MiB. Every problem is INVALID_INPUT.
+func readInitScript(field, path string) (string, error) {
+	bad := func(why string) (string, error) {
+		return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: %s %s", field, path, why))
+	}
+	st, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return bad("does not exist")
+	case err != nil:
+		return bad("cannot be read")
+	case !st.Mode().IsRegular():
+		return bad("is not a file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return bad("cannot be read")
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxInitScript+1))
+	switch {
+	case err != nil:
+		return bad("cannot be read")
+	case len(b) > maxInitScript:
+		return bad("is larger than 1 MiB")
+	case len(bytes.TrimSpace(b)) == 0:
+		return bad("is empty")
+	case !utf8.Valid(b):
+		return bad("is not UTF-8 text")
+	}
+	return string(b), nil
+}
+
 // joinCleanup adds a failed cleanup step to the error an open already returns.
 func joinCleanup(err error, what string, cerr error) error {
 	if cerr == nil {
@@ -102,7 +143,7 @@ func joinCleanup(err error, what string, cerr error) error {
 // Open resolves the target like ByPlatform, checks allowedApps, then for a browser target: validates the loopback
 // endpoint again (MCP re-reads the config), reads /json/version and /json/list, selects the one app page, takes the
 // page's lease, dials its loopback WebSocket and probes the CDP features. launch:true attaches with a warning (a
-// browser target never launches a .wgt); the session has no ClearData, SetLocale or Launch.
+// browser target never launches a .wgt), after a reload with initScript when the target has one; the session has no ClearData, SetLocale or Launch.
 func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	name := o.TargetName
 	if name == "" {
@@ -142,6 +183,12 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		return nil, err
 	}
 	base := strings.TrimRight(t.DevTools, "/")
+	initField, initSource := "targets."+name+".initScript", ""
+	if t.InitScript != "" && o.Launch {
+		if initSource, err = readInitScript(initField, t.InitScript); err != nil {
+			return nil, err
+		}
+	}
 
 	ver, err := webtv.ReadVersion(ctx, base)
 	if err != nil {
@@ -173,7 +220,12 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 	if err != nil {
 		return nil, err
 	}
-	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher})
+	if initSource != "" {
+		if err := webtv.ReloadWithInitScript(ctx, client, initField, initSource); err != nil {
+			return nil, joinCleanup(err, "close the DevTools connection", client.Close())
+		}
+	}
+	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher, FocusClass: t.FocusClass})
 	if err != nil {
 		return nil, joinCleanup(err, "close the DevTools connection", client.Close())
 	}
@@ -191,8 +243,13 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		return nil, joinCleanup(err, "close the session", sess.Close(closeCtx))
 	}
 	var warnings []string
-	if o.Launch {
+	switch {
+	case initSource != "":
+		warnings = append(warnings, "browser DevTools targets do not launch a .wgt: Fahis reloaded the open page with "+initField)
+	case o.Launch:
 		warnings = append(warnings, "browser DevTools targets do not launch a .wgt: Fahis attached to the open page")
+	case t.InitScript != "":
+		warnings = append(warnings, initField+" did not run: it needs launch: true, which reloads the page")
 	}
 	return &Opened{
 		Session:      sess,

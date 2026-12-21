@@ -139,8 +139,10 @@ func TestTizenBrowserInitScript(t *testing.T) {
 	s.assert(predFocused("card-2"))
 	s.fill("search", "Fahis")
 	s.assert(predText("typed", "Fahis"))
+	s.dpad("DOWN") // the app asks window.confirm: the dialog is dismissed, never left open
+	s.assert(predText("typed", "exit false"))
 	writeTBTest(t, dir, "stub.fahis.yaml", "tizen stub", s)
-	for range 2 {
+	for range 2 { // the second run reloads a page that asks before it is left
 		rig.runPasses(dir, "stub.fahis.yaml")
 	}
 

@@ -80,7 +80,20 @@ type envelope struct {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
-	Method string `json:"method"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params"`
+}
+
+// answerDialog closes a JavaScript dialog. Only a client that enabled the Page domain gets the event, and the page is
+// then blocked until the client answers. A dialog is dismissed, as headless browsers do; leaving the page is allowed.
+func (c *Client) answerDialog(params json.RawMessage) {
+	var dialog struct {
+		Type string `json:"type"`
+	}
+	_ = strictjson.Decode(params, &dialog, protocolJSON) // an unreadable dialog is dismissed like any other
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = c.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == "beforeunload"}, nil)
 }
 
 func (c *Client) readLoop() {
@@ -97,8 +110,11 @@ func (c *Client) readLoop() {
 			cause = errcode.New(errcode.DriverError, "CDP message is not strict JSON")
 			break
 		}
-		if env.ID == nil {
-			continue // events carry no id
+		if env.ID == nil { // events carry no id
+			if env.Method == "Page.javascriptDialogOpening" {
+				go c.answerDialog(env.Params)
+			}
+			continue
 		}
 		c.mu.Lock()
 		ch, ok := c.pending[*env.ID]
@@ -255,6 +271,13 @@ func (c *Client) drop(id int64) {
 	c.mu.Lock()
 	delete(c.pending, id)
 	c.mu.Unlock()
+}
+
+// broken reports whether the connection failed or was closed: no later call can succeed.
+func (c *Client) broken() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.err != nil || c.closed
 }
 
 // Close closes the connection and fails pending calls. Idempotent.
