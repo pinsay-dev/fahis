@@ -126,3 +126,15 @@ func TestStalledReadOfAGoneSourceIsBounded(t *testing.T) {
 		t.Fatalf("took %v, err=%v", took, err)
 	}
 }
+
+// The caller's own deadline during such a read stays the caller's error.
+func TestCallerDeadlineDuringAGoneSourceIsKept(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	f.sessionSourceError("stale element reference")
+	ctx, cancel := context.WithCancel(t.Context())
+	fakeGoneWait(t, func(int) bool { cancel(); return true })
+	if _, err := d.Observe(ctx, driver.ObserveOptions{}); err == nil || strings.Contains(err.Error(), "cannot read its screen") {
+		t.Fatalf("err=%v", err)
+	}
+}

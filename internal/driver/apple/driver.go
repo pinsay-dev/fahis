@@ -267,8 +267,8 @@ func (d *Driver) readFront(ctx context.Context) ([]byte, string, string, error) 
 			break
 		}
 		src, app, crash, err = d.readSource(again)
-		if err != nil && again.Err() != nil {
-			break // the limit, or the caller, ended this read
+		if err != nil && again.Err() != nil && ctx.Err() == nil {
+			break // the limit ended this read
 		}
 		if !errors.As(err, &gone) {
 			return src, app, crash, err

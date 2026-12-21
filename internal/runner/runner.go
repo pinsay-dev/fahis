@@ -1360,11 +1360,15 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
 		if end := e.leaveEnd(); s.SkipIfAbsent && !absence && lastForeign == "" && began.Before(end) &&
 			errcode.CodeOf(err) == errcode.WaitTimeout && check.Reason == "not_found" && ctx.Err() == nil {
-			// The step would be skipped on a screen the app may be leaving: decide at leaveEnd instead, on one more
-			// sample (as many as stableForMs needs).
-			wo.Timeout = wo.StableFor
+			// The step would be skipped on a screen the app may be leaving: one sample at leaveEnd decides instead.
 			if err = clock.Pause(ctx, end); err == nil {
+				check, wsnap, err = assertion.Wait(ctx, observe, *s.Action.Predicate, assertion.WaitOptions{}, opts, clock)
+			}
+			switch {
+			case err == nil && wo.StableFor > 0: // the element is there now: it still has to stay for stableForMs
 				check, wsnap, err = assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
+			case errcode.CodeOf(err) == errcode.WaitTimeout:
+				err = errcode.New(errcode.WaitTimeout, fmt.Sprintf("%s not satisfied within %s; last: %s", check.Kind, wo.Timeout, check.Reason))
 			}
 		}
 		var ff foreignFrame

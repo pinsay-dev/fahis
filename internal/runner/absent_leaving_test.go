@@ -261,3 +261,50 @@ func TestSkipIfAbsentWaitKeepsItsTimeoutWhenTheElementIsThere(t *testing.T) {
 		}
 	})
 }
+
+// At the window's end one sample decides a skipIfAbsent wait: the element is absent (skip), there (the wait runs with
+// its own stableForMs and timeout, also when reads are slow), or there and wrong (its own timeout is reported).
+func TestSkipIfAbsentWaitDecidesAtTheWindowsEnd(t *testing.T) {
+	const exists = "{kind: exists, selector: {accessibilityId: banner}}"
+	for name, tc := range map[string]struct {
+		pred    string
+		appears time.Duration // the banner, since the tap
+		read    time.Duration
+		status  string
+		message string
+	}{
+		"stable, slow reads":      {exists, 1500 * time.Millisecond, 300 * time.Millisecond, StepPassed, ""},
+		"appears after the end":   {exists, 2200 * time.Millisecond, 0, StepSkipped, ""},
+		"there with another text": {"{kind: text, selector: {accessibilityId: banner}, expected: Paid, match: exact}", 1500 * time.Millisecond, 0, StepFailed, "not satisfied within 1s; last: mismatch"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var tapped time.Time
+				op := &fakeOpener{newDrv: func(int) *fakeDriver {
+					d := &fakeDriver{platform: driver.IOS, caps: defaultCaps()}
+					d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+						tapped = time.Now()
+						return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC(), Duration: time.Millisecond}, nil
+					}
+					d.scene = func(int) []node {
+						switch {
+						case tapped.IsZero():
+							return []node{titleNode, goNode}
+						case time.Since(tapped) < tc.appears:
+							return []node{{id: "title", text: "Paying", bounds: titleNode.bounds}}
+						}
+						return []node{{id: "title", text: "Paying", bounds: titleNode.bounds}, {id: "banner", text: "Saved", bounds: goNode.bounds}}
+					}
+					return d
+				}}
+				step := "  - id: w\n    skipIfAbsent: true\n    wait:\n      timeoutMs: 1000\n      stableForMs: 500\n      predicate: " + tc.pred + "\n" + assertTitleAny
+				o := testOptions(slowOpener{op, tc.read})
+				o.RunsDir = ""
+				tr := guardRun(t, o, "3000", tapGo+step, "")
+				if s := stepByID(lastAttempt(tr), "w"); s.Status != tc.status || !strings.Contains(s.Message, tc.message) {
+					t.Fatalf("result=%s step=%+v", tr.Result, s)
+				}
+			})
+		})
+	}
+}
