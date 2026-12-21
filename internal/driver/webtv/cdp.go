@@ -60,6 +60,7 @@ type Client struct {
 	done    chan struct{}
 	err     error
 	closed  bool
+	leaving bool // a leave-page prompt is accepted: Fahis is reloading the page itself
 }
 
 // Dial connects to a loopback CDP WebSocket URL and starts the reader goroutine.
@@ -85,15 +86,25 @@ type envelope struct {
 }
 
 // answerDialog closes a JavaScript dialog. Only a client that enabled the Page domain gets the event, and the page is
-// then blocked until the client answers. A dialog is dismissed, as headless browsers do; leaving the page is allowed.
-func (c *Client) answerDialog(params json.RawMessage) {
-	var dialog struct {
-		Type string `json:"type"`
-	}
-	_ = strictjson.Decode(params, &dialog, protocolJSON) // an unreadable dialog is dismissed like any other
+// then blocked until the client answers. A dialog is dismissed, as headless browsers do; a leave-page prompt is
+// accepted only while Fahis reloads the page itself (allowLeave). A dialog that closed before the answer is no
+// failure; any other failure ends the connection with its cause, since the page stays blocked.
+func (c *Client) answerDialog(accept bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = c.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == "beforeunload"}, nil)
+	err := c.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": accept}, nil)
+	var perr *Error
+	if err == nil || c.broken() || (errors.As(err, &perr) && strings.Contains(perr.Message, "No dialog is showing")) {
+		return
+	}
+	c.fail(errcode.Wrap(errcode.DriverError, "the page's JavaScript dialog could not be answered", err))
+}
+
+// allowLeave sets whether a leave-page prompt is accepted (only during Fahis's own reload).
+func (c *Client) allowLeave(on bool) {
+	c.mu.Lock()
+	c.leaving = on
+	c.mu.Unlock()
 }
 
 func (c *Client) readLoop() {
@@ -112,7 +123,15 @@ func (c *Client) readLoop() {
 		}
 		if env.ID == nil { // events carry no id
 			if env.Method == "Page.javascriptDialogOpening" {
-				go c.answerDialog(env.Params)
+				var dialog struct {
+					Type string `json:"type"`
+				}
+				_ = strictjson.Decode(env.Params, &dialog, protocolJSON) // an unreadable dialog is dismissed like any other
+				// Decided here, in event order: a prompt read after the reload ended is never accepted.
+				c.mu.Lock()
+				accept := dialog.Type == "beforeunload" && c.leaving
+				c.mu.Unlock()
+				go c.answerDialog(accept)
 			}
 			continue
 		}

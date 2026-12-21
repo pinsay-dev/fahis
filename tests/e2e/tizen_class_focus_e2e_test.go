@@ -59,7 +59,7 @@ func TestTizenBrowserZeroSizeWrappers(t *testing.T) {
 	s.assert("{kind: absent, selector: {text: {value: Zero font label}}}")
 	s.assert(predText("hidden-focus-child", "Unfocused badge"))
 	s.assert("{kind: absent, selector: {text: {value: Invisible parent}}}")
-	for _, id := range []string{"collapsed", "collapsed-text", "collapsed-relative", "collapsed-absolute", "drawer", "drawer-text", "gone", "gone-text", "collapsed-transform", "trapped-fixed"} {
+	for _, id := range []string{"collapsed", "collapsed-text", "collapsed-relative", "collapsed-absolute", "drawer", "drawer-text", "gone", "gone-text", "collapsed-transform", "trapped-fixed", "clipped-button", "trapped-3d"} {
 		s.absent(id)
 	}
 	ver := struct {

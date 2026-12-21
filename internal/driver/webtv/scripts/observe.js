@@ -109,9 +109,11 @@
     return h.overflowX !== 'visible' || h.overflowY !== 'visible';
   })();
 
-  // clipsAway: el clips what overflows it, and its box is empty or outside the viewport, so nothing in it shows.
+  // clipsAway: el clips what overflows it, and its box is empty or outside the viewport, so nothing in it shows. A
+  // clip-path shape on an empty box leaves an empty region (a url() clip path may lie outside the box: not judged).
   function clipsAway(el, cs, r) {
     if (el === root || (el === document.body && !bodyClips) || cs.display === 'inline' || cs.display === 'contents') { return false; }
+    if (has(cs.clipPath) && !/^url\(/.test(cs.clipPath) && (r.width <= 0 || r.height <= 0)) { return true; }
     var paint = /paint|strict|content/.test(cs.contain || '');
     return ((paint || cs.overflowY !== 'visible') && (r.height <= 0 || r.bottom <= 0 || r.top >= window.innerHeight)) ||
       ((paint || cs.overflowX !== 'visible') && (r.width <= 0 || r.right <= 0 || r.left >= window.innerWidth));
@@ -132,7 +134,7 @@
     var pos = cs.position;
     var cut = pos === 'fixed' ? item.fix : pos === 'absolute' ? item.abs : item.flow;
     var traps = has(cs.transform) || has(cs.translate) || has(cs.scale) || has(cs.rotate) ||
-      has(cs.perspective) || has(cs.filter) || has(cs.backdropFilter) ||
+      has(cs.perspective) || has(cs.filter) || has(cs.backdropFilter) || cs.transformStyle === 'preserve-3d' ||
       /transform|translate|scale|rotate|perspective|filter/.test(cs.willChange || '') ||
       /paint|layout|strict|content/.test(cs.contain || '');
     var cutKids = cut || clipsAway(el, cs, r);

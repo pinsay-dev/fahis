@@ -221,7 +221,7 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		return nil, err
 	}
 	if initSource != "" {
-		if err := webtv.ReloadWithInitScript(ctx, client, initField, initSource); err != nil {
+		if err := webtv.ReloadWithInitScript(ctx, client, initField, initSource, matcher); err != nil {
 			return nil, joinCleanup(err, "close the DevTools connection", client.Close())
 		}
 	}

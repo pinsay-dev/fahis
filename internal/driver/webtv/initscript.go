@@ -14,13 +14,16 @@ const initLoadTimeout = 30 * time.Second
 // The document being left is marked, so the first document without the mark is the reloaded one.
 const (
 	markDocument  = "function () { window.__fahisReloading = true; return ''; }"
+	documentURL   = "function () { return document.URL; }"
 	documentState = "function () { return window.__fahisReloading ? 'old' : document.URL.indexOf('chrome-error:') === 0 ? 'error' : document.readyState; }"
 )
 
 // ReloadWithInitScript makes the page run source before its own scripts, in every document it loads while c stays
 // connected, then reloads it and waits until the new document has loaded. field names the setting in messages. A
-// script this engine cannot parse is INVALID_INPUT, and the page is then left as it was.
-func ReloadWithInitScript(ctx context.Context, c *Client, field, source string) error {
+// script this engine cannot parse is INVALID_INPUT, and the page is then left as it was. A reloaded document that
+// page does not match (a redirect, another navigation) is PRECONDITION_FAILED: it never becomes the session's page.
+// Only during the reload is a leave-page prompt accepted.
+func ReloadWithInitScript(ctx context.Context, c *Client, field, source string, page PageMatcher) error {
 	if err := checkScript(ctx, c, field, source); err != nil {
 		return err
 	}
@@ -39,6 +42,8 @@ func ReloadWithInitScript(ctx context.Context, c *Client, field, source string) 
 	if _, _, err := evalScript(ctx, c, markDocument, map[string]any{}, true); err != nil {
 		return err
 	}
+	c.allowLeave(true)
+	defer c.allowLeave(false)
 	if err := c.Call(ctx, "Page.reload", nil, nil); err != nil {
 		return wrapCall(err)
 	}
@@ -51,7 +56,7 @@ func ReloadWithInitScript(ctx context.Context, c *Client, field, source string) 
 		state, _, err := evalScript(wait, c, documentState, map[string]any{}, true)
 		switch {
 		case err == nil && state == "complete":
-			return nil
+			return checkDocument(wait, c, field, page)
 		case err == nil && state == "error":
 			return errcode.New(errcode.PrerequisiteMissing, field+": the page did not load again after its reload; is the app's server running?")
 		case err != nil && wait.Err() == nil && c.broken():
@@ -66,6 +71,18 @@ func ReloadWithInitScript(ctx context.Context, c *Client, field, source string) 
 		case <-tick.C:
 		}
 	}
+}
+
+// checkDocument refuses a loaded document that page does not match.
+func checkDocument(ctx context.Context, c *Client, field string, page PageMatcher) error {
+	u, _, err := evalScript(ctx, c, documentURL, map[string]any{}, true)
+	if err != nil {
+		return err
+	}
+	if !page.Matches(u) {
+		return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("%s: after its reload the page is not the target's document (%s): %s", field, page, redactedURL(u)))
+	}
+	return nil
 }
 
 // checkScript compiles source in the page's engine without running it.
