@@ -359,6 +359,16 @@ func confusable(members map[string]json.RawMessage, names ...string) bool {
 	return false
 }
 
+// errAppNotRunning is carried by WebDriverAgent's refusal to serve a session whose app stopped on its own. It never
+// says so of an app the session terminated (measured on TestingBot, iOS 26.5).
+var errAppNotRunning = errors.New("the app under test is not running, possibly crashed")
+
+// appNotRunning recognises that refusal ("The application under test with bundle id '…' is not running, possibly crashed").
+func appNotRunning(name, message string) bool {
+	return name == "invalid element state" && strings.HasPrefix(message, "The application under test ") &&
+		strings.Contains(message, " is not running, possibly crashed")
+}
+
 // w3cError inspects a response value. When the value is an object with an "error" member it returns
 // (true, the mapped error); a malformed error object returns (false, error). Otherwise (false, nil).
 // Server text (error name outside the fixed list, message, stack trace) never enters the error (D1).
@@ -384,6 +394,9 @@ func w3cError(label string, mutating bool, value json.RawMessage) (bool, error) 
 	}
 	if strictjson.Decode(value, &v, strictjson.Options{MaxBytes: smallResponseLimit, MaxDepth: 64, AllowUnknownFields: true}) != nil || v.Error == "" {
 		return true, badResponse(label, mutating, "response has a malformed error value")
+	}
+	if appNotRunning(v.Error, v.Message) {
+		return true, uncertainIf(mutating, errcode.Wrap(errcode.DriverError, label+": "+errAppNotRunning.Error(), errAppNotRunning))
 	}
 	code, rejected := errcode.DriverError, false
 	switch v.Error {

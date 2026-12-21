@@ -239,7 +239,8 @@ func (s *Subject) Element() distiller.Element { return s.Snapshot.Elements[s.Ind
 
 // Do serializes device work, observes a fresh snapshot, resolves a against it, checks driver capabilities,
 // dispatches Execute, invalidates existing refs whenever dispatch was attempted (even on error), and
-// captures a fresh observation for the result.
+// captures a fresh observation for the result. The snapshot is nil, without an error, when the app crashed and no
+// screen can be read any more (driver.ErrAppCrashed): the next observation returns that error.
 func (s *Session) Do(ctx context.Context, a action.Action, policy action.Policy) (driver.ActionResult, *snapshot.Snapshot, error) {
 	res, after, _, err := s.DoSubject(ctx, a, policy)
 	return res, after, err
@@ -297,7 +298,11 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 	if fresh == nil {
 		var err error
-		if fresh, err = s.observeLocked(ctx, driver.ObserveOptions{}); err != nil {
+		fresh, err = s.observeLocked(ctx, driver.ObserveOptions{})
+		if errors.Is(err, driver.ErrAppCrashed) && needsNoScreen(a.Op) {
+			fresh, err = &snapshot.Snapshot{}, nil // resolves only its own appId; it is what ends or restarts the crashed app
+		}
+		if err != nil {
 			return driver.ActionResult{}, nil, nil, s.scrubErr(err)
 		}
 	}
@@ -327,10 +332,22 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 
 	after, err := s.observeLocked(ctx, o.After)
+	if errors.Is(err, driver.ErrAppCrashed) {
+		return res, nil, subject, nil // the action's result is known; the next observation reports the crash
+	}
 	if err != nil {
 		return res, nil, subject, s.scrubErr(uncertain(err, "post-action observation failed"))
 	}
 	return res, after, subject, nil
+}
+
+// needsNoScreen reports the ops that act on an app by its id, whatever is on the screen.
+func needsNoScreen(op string) bool {
+	switch op {
+	case action.OpLaunch, action.OpTerminate, action.OpOpenLink, action.OpClearState:
+		return true
+	}
+	return false
 }
 
 // executeErr gives an error from Driver.Execute its outcome (SPEC §10.4, §12.2):

@@ -2,6 +2,12 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- iOS on TestingBot real iPhones: a crash of the app under test is reported as a crash. The step that reads the screen after it fails with `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") and exit code `1`, and so does a `launch` of an app that crashes at start. After a crash TestingBot's server gives no screen at all, only "not running, possibly crashed"; Fahis reported that as `DRIVER_ERROR … server error` with exit code `4`, as if the device had failed. Because there is no screen to check, this also holds with `foregroundGuardMs: 0`.
+- iOS on TestingBot real iPhones: `tap`, `fill` and `long_press` on an element that has no accessibility identifier (found by its label, placeholder or type) no longer always fail with `DRIVER_ERROR POST /session/{id}/elements: server error`: Fahis sends the locator names TestingBot's server accepts.
+
 ## 0.1.13 (2026-12-21)
 
 ### Added

@@ -3,6 +3,7 @@ package apple
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
@@ -236,7 +237,8 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 // which is gone after a terminate and blocks after home, so the front app is asked first (session-less
 // activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
 // dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
-// source that says its app is gone, falls back (the first to the old path, the second to the front tree).
+// source that says its app is gone, falls back (the first to the old path, the second to the front tree). A hub names
+// no front app and reads no screen after a crash: that is crashedErr's error.
 func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	own := d.opts.BundleID
 	front, pid, ferr := d.c.ActiveApp(ctx)
@@ -251,7 +253,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	if ferr == nil && front != "" && own != "" && front != own {
 		src, err := d.c.FrontSource(ctx)
 		if err != nil {
-			return nil, "", "", err
+			return nil, "", "", d.crashedErr(ctx, err)
 		}
 		return src, front, crash, nil
 	}
@@ -264,7 +266,34 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 			return fsrc, front, crash, nil
 		}
 	}
-	return nil, "", "", err
+	return nil, "", "", d.crashedErr(ctx, err)
+}
+
+// crashedErr turns a read refused because the app is not running (errAppNotRunning) into the crash's
+// PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it, and latches the crash like
+// checkCrash. Any other error, and a refusal the state does not confirm, is returned as it is.
+func (d *Driver) crashedErr(ctx context.Context, err error) error {
+	if !errors.Is(err, errAppNotRunning) || d.opts.BundleID == "" {
+		return err
+	}
+	d.pidMu.Lock()
+	base, detail := d.pidBase, d.crash
+	d.pidMu.Unlock()
+	if detail == "" {
+		if state, serr := d.c.AppState(ctx, d.opts.BundleID); serr != nil || state != AppStateNotRunning {
+			return err
+		}
+		detail = "it ended before Fahis saw it in front"
+		if base > 0 {
+			detail = fmt.Sprintf("process %d ended", base)
+		}
+		d.pidMu.Lock()
+		if d.pidBase == base && d.crash == "" {
+			d.crash, d.pidBase = detail, 0
+		}
+		d.pidMu.Unlock()
+	}
+	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }
 
 // checkCrash compares the app under test's process with the one learned while it was in front (front and pid are
@@ -324,9 +353,12 @@ func (d *Driver) resetPID() {
 	d.pidMu.Unlock()
 }
 
-// sourceGone reports the errors WDA gives for the session's app having stopped: a stale element reference or its
-// unnamed server error.
+// sourceGone reports the errors WDA gives for the session's app having stopped: its refusal that names the app as not
+// running, a stale element reference or its unnamed server error.
 func sourceGone(err error) bool {
+	if errors.Is(err, errAppNotRunning) {
+		return true
+	}
 	ec, ok := errcode.As(err)
 	if !ok {
 		return false
