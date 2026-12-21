@@ -16,6 +16,7 @@
 - MCP: when the session is busy after an earlier action of an `execute_batch` has run, the `SESSION_BUSY` error now has `outcome: "unknown"` and is not retryable, and sending the same `requestId` again returns the stored result. Before, it said `not_started`, and sending it again repeated the finished actions.
 - TestingBot: a session no longer fails with "Invalid appiumVersion 3.8.0" on phones that do not have the newest Appium (seen on iPhone 14 Plus, 15 Pro and 15 Pro Max). Fahis always asked for `latest`; it now sends `appiumVersion` only when you set it, and TestingBot picks a version the device supports.
 - TV web targets: elements inside a wrapper with no height or width whose contents overflow it are no longer dropped as hidden, so checks on them no longer fail while they are on screen. The same holds for a visible child of an off-screen or `visibility: hidden` parent. Contents clipped away by an empty or off-screen `overflow: hidden` box stay hidden. An absence check on such overflowing contents that passed before now fails: they are on screen.
+- iOS: `hide_keyboard` finds the Done key in the bar above the keyboard (a SwiftUI keyboard toolbar or a UIKit `inputAccessoryView`). Before, it looked only at the keys of the keyboard itself, left the keyboard shown with the warning "no Done or Hide keyboard key", and the next step on a button under the keyboard failed. A Done button of the page itself is never tapped. Keyboards with no such key still stay ([YAML Tests](docs/en/yaml-tests.md#ios-keyboards-that-stay)).
 
 ## 0.1.13 (2026-12-21)
 

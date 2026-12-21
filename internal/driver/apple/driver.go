@@ -948,18 +948,106 @@ const keyboardStaysMsg = driver.WarnKeyboardStillShown + "; no Done or Hide keyb
 // hideKeyboard: close it if it can, never leave the screen) and a later tap under the keyboard is refused.
 const keyboardStaysWarning = keyboardStaysMsg + " (Return is never pressed); a later tap or long-press under the keyboard fails with PRECONDITION_FAILED"
 
-// keyboardFrames returns the frames (screenshot pixels) of the XCUIElementTypeKeyboard elements that are on screen:
+// keyboardKeyFailedWarning is hide_keyboard's warning when the bar above the keyboard has a Done or Hide key but the
+// keyboard is still shown after it was tapped.
+const keyboardKeyFailedWarning = driver.WarnKeyboardStillShown + "; the Done or Hide key above it did not hide it (Return is never pressed); a later tap or long-press under the keyboard fails with PRECONDITION_FAILED"
+
+// keyboardHideWait bounds the wait for the keyboard to go away after its Done key was tapped (it slides out); tests
+// shorten it.
+var keyboardHideWait = 3 * time.Second
+
+const keyboardHidePoll = 200 * time.Millisecond
+
+// waitKeyboardHide waits between two looks at the keyboard, or until ctx ends (false). Tests replace it.
+var waitKeyboardHide = waitFor
+
+// hideKeyNames and doneKeyNames are the labels (any letter case) of a key in the bar above the keyboard that
+// hide_keyboard taps, in this order of preference. Other labels are left alone: such a button may submit.
+var (
+	hideKeyNames = []string{"Hide keyboard", "إخفاء لوحة المفاتيح"}
+	doneKeyNames = []string{"Done", "تم"}
+)
+
+// keyboardBarKey returns the one Done or Hide button of the bar an app attaches to the keyboard (SwiftUI's keyboard
+// toolbar, UIKit's inputAccessoryView), or nil. WDA's keyboard dismiss does not see it: the bar is outside the Keyboard
+// element, in the keyboard's host window. That window comes after the app's own, and holds, two levels down, a host
+// with the bar and, right under it, a hidden empty placeholder in the keyboard's place (iOS 17 to 27). Only that
+// structure counts, never a label or a position alone: a page's own Done button, even one right on the keyboard, can
+// submit.
+func keyboardBarKey(root *driver.RawNode, keyboards []driver.Bounds) *driver.RawNode {
+	var keys []*driver.RawNode
+	windows := 0
+	for _, w := range root.Children {
+		if w.Class != typeNS+"Window" {
+			continue
+		}
+		if windows++; windows == 1 {
+			continue // the app's own window
+		}
+		for _, layer := range w.Children {
+			for _, host := range layer.Children {
+				for _, k := range keyboards {
+					i := slices.IndexFunc(host.Children, func(n *driver.RawNode) bool { return keyboardPlaceholder(n, k) })
+					if i < 0 {
+						continue
+					}
+					for _, bar := range host.Children {
+						if keyboardBar(bar, host.Children[i], k) {
+							keys = appendButtons(keys, bar)
+						}
+					}
+					break
+				}
+			}
+		}
+	}
+	for _, names := range [][]string{hideKeyNames, doneKeyNames} {
+		var found []*driver.RawNode
+		for _, k := range keys {
+			if slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, strings.TrimSpace(k.AccessibilityLabel)) }) {
+				found = append(found, k)
+			}
+		}
+		if len(found) == 1 {
+			return found[0]
+		}
+		if len(found) > 1 {
+			return nil
+		}
+	}
+	return nil
+}
+
+// keyboardPlaceholder reports whether n is the hidden empty layer that holds keyboard k's place: it covers k and starts
+// at most half a keyboard above it (iOS 26 rounds the keyboard's top off, so it starts 17 points higher).
+func keyboardPlaceholder(n *driver.RawNode, k driver.Bounds) bool {
+	return n.Class == typeNS+"Other" && len(n.Children) == 0 && n.Displayed != nil && !*n.Displayed &&
+		n.Bounds[0] <= k[0]+boundsTolerance && n.Bounds[2] >= k[2]-boundsTolerance &&
+		n.Bounds[1] <= k[1]+boundsTolerance && n.Bounds[1] >= k[1]-(k[3]-k[1])/2 && n.Bounds[3] >= k[3]-boundsTolerance
+}
+
+// keyboardBar reports whether n sits right on the placeholder and is lower than keyboard k, as a bar is and a page is not.
+func keyboardBar(n, placeholder *driver.RawNode, k driver.Bounds) bool {
+	gap, height := placeholder.Bounds[1]-n.Bounds[3], n.Bounds[3]-n.Bounds[1]
+	return n != placeholder && gap >= -boundsTolerance && gap <= boundsTolerance && height > 0 && height < k[3]-k[1]
+}
+
+// appendButtons adds the shown, enabled buttons under n.
+func appendButtons(out []*driver.RawNode, n *driver.RawNode) []*driver.RawNode {
+	if n.Class == typeNS+"Button" && n.Enabled && n.Displayed != nil && *n.Displayed &&
+		n.Bounds[2] > n.Bounds[0] && n.Bounds[3] > n.Bounds[1] {
+		out = append(out, n)
+	}
+	for _, c := range n.Children {
+		out = appendButtons(out, c)
+	}
+	return out
+}
+
+// shownKeyboards returns the frames (screenshot pixels) of the XCUIElementTypeKeyboard elements that are on screen:
 // displayed (WDA visible), with a frame of positive width and height whose top is above the root's bottom. A
 // hardware keyboard leaves a Keyboard node that is not visible or has an empty or off-screen frame; it does not count.
-func (d *Driver) keyboardFrames(ctx context.Context) ([]driver.Bounds, error) {
-	src, _, _, err := d.source(ctx)
-	if err != nil {
-		return nil, err
-	}
-	root, _, err := ParseSource(src, SourceOptions{Scale: d.scale, Platform: d.opts.Platform})
-	if err != nil {
-		return nil, err
-	}
+func shownKeyboards(root *driver.RawNode) []driver.Bounds {
 	var out []driver.Bounds
 	var walk func(n *driver.RawNode)
 	walk = func(n *driver.RawNode) {
@@ -972,18 +1060,32 @@ func (d *Driver) keyboardFrames(ctx context.Context) ([]driver.Bounds, error) {
 		}
 	}
 	walk(root)
-	return out, nil
+	return out
+}
+
+// keyboardFrames reads the screen and returns its tree and the shown keyboards' frames (shownKeyboards).
+func (d *Driver) keyboardFrames(ctx context.Context) (*driver.RawNode, []driver.Bounds, error) {
+	src, _, _, err := d.source(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	root, _, err := ParseSource(src, SourceOptions{Scale: d.scale, Platform: d.opts.Platform})
+	if err != nil {
+		return nil, nil, err
+	}
+	return root, shownKeyboards(root), nil
 }
 
 // keyboardShown reports whether an on-screen keyboard is shown (keyboardFrames).
 func (d *Driver) keyboardShown(ctx context.Context) (bool, error) {
-	f, err := d.keyboardFrames(ctx)
+	_, f, err := d.keyboardFrames(ctx)
 	return len(f) > 0, err
 }
 
-// hideKeyboard hides a shown keyboard through WDA's keyboard dismiss and does nothing when none is shown (D2). When
-// the keyboard has no Done or Hide key it stays: the step passes with keyboardStaysWarning and arms the
-// tap-under-keyboard guard (requireKeyboardClear). Return is never pressed: it can submit a form or add a line.
+// hideKeyboard hides a shown keyboard with the Done or Hide key of the bar above it (keyboardBarKey), else through
+// WDA's keyboard dismiss, and does nothing when none is shown (D2). When neither exists the keyboard stays: the step
+// passes with keyboardStaysWarning and arms the tap-under-keyboard guard (requireKeyboardClear). Return is never
+// pressed: it can submit a form or add a line.
 func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) error {
 	if d.opts.Platform == driver.TVOS {
 		return unsupported("hide_keyboard is not supported on tvOS")
@@ -991,25 +1093,71 @@ func (d *Driver) hideKeyboard(ctx context.Context, res *driver.ActionResult) err
 	if err := d.require(driver.CapKeyPress); err != nil {
 		return err
 	}
-	shown, err := d.keyboardShown(ctx)
+	root, keyboards, err := d.keyboardFrames(ctx)
 	if err != nil {
 		return err
 	}
-	if !shown {
+	if len(keyboards) == 0 {
 		d.keyboardLeft.Store(false)
 		return nil
 	}
 	var p progress
+	// The bar's key first: WDA's dismiss cannot see it, and fails only after several seconds on a real iPhone. Once it
+	// was tapped no second key is.
+	if key := keyboardBarKey(root, keyboards); key != nil {
+		tapped, shown, err := d.tapKeyboardKey(ctx, &p, key)
+		if err != nil {
+			return err
+		}
+		if tapped {
+			d.keyboardLeft.Store(shown)
+			if shown {
+				res.Warnings = append(res.Warnings, keyboardKeyFailedWarning)
+			}
+			return nil
+		}
+	}
 	_ = p.mutate(func() error { return d.c.DismissKeyboard(ctx, dismissKeyNames) })
 	// Observe again after a dismiss error too: the keyboard may have gone away, or never been really there.
-	if shown, err = d.keyboardShown(ctx); err != nil {
-		return err
+	shown, err := d.keyboardShown(ctx)
+	if err != nil {
+		return p.after(err)
 	}
 	d.keyboardLeft.Store(shown)
 	if shown {
 		res.Warnings = append(res.Warnings, keyboardStaysWarning)
 	}
 	return nil
+}
+
+// tapKeyboardKey taps a key keyboardBarKey found, once, and reports whether it was tapped and whether a keyboard is
+// still shown after it had keyboardHideWait to go away. A key that is not found again is not tapped; after a tap that
+// fails, what is on screen decides, but a timed-out tap with the keyboard still shown stays ACTION_TIMEOUT.
+func (d *Driver) tapKeyboardKey(ctx context.Context, p *progress, key *driver.RawNode) (tapped, shown bool, err error) {
+	id, _, err := d.lookup(ctx, handleData{C: key.Class, I: key.ResourceID, L: key.AccessibilityLabel, B: key.Bounds})
+	if err != nil {
+		if ctx.Err() != nil || errcode.CodeOf(err) == errcode.ActionTimeout {
+			return false, true, err
+		}
+		return false, true, nil
+	}
+	clickErr := p.mutate(func() error { return d.c.Click(ctx, id) })
+	deadline := time.Now().Add(keyboardHideWait)
+	for {
+		shown, err := d.keyboardShown(ctx)
+		if err != nil || !shown {
+			return true, shown, p.after(err)
+		}
+		if !time.Now().Before(deadline) {
+			if errcode.CodeOf(clickErr) == errcode.ActionTimeout {
+				return true, true, clickErr // the tap may still take effect
+			}
+			return true, true, nil
+		}
+		if !waitKeyboardHide(ctx, keyboardHidePoll) {
+			return true, true, p.after(errcode.Wrap(errcode.ActionTimeout, "hide_keyboard ended while the keyboard was still shown", ctx.Err()))
+		}
+	}
 }
 
 // requireKeyboardClear refuses a tap or long-press at pt (screenshot pixels) while hide_keyboard has left a keyboard
@@ -1020,7 +1168,7 @@ func (d *Driver) requireKeyboardClear(ctx context.Context, op string, pt [2]int)
 	if !d.keyboardLeft.Load() {
 		return nil
 	}
-	frames, err := d.keyboardFrames(ctx)
+	_, frames, err := d.keyboardFrames(ctx)
 	if err != nil {
 		return err
 	}
@@ -1031,7 +1179,7 @@ func (d *Driver) requireKeyboardClear(ctx context.Context, op string, pt [2]int)
 	for _, r := range frames {
 		if pt[0] >= r[0] && pt[0] < r[2] && pt[1] >= r[1] && pt[1] < r[3] {
 			return errcode.New(errcode.PreconditionFailed, fmt.Sprintf(
-				"%s target is covered by the on-screen keyboard at its tap point; nothing was dispatched (the keyboard has no Done or Hide key and hide_keyboard never presses Return)", op)).
+				"%s target is covered by the on-screen keyboard at its tap point; nothing was dispatched (hide_keyboard could not hide it and never presses Return)", op)).
 				WithOutcome(errcode.NotStarted)
 		}
 	}

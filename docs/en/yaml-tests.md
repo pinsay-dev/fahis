@@ -235,7 +235,7 @@ steps:
 |---|---|---|---|
 | `open_link` | Opens a URL in the app `appId` (an allowed app). The URL is at most 2048 bytes, has a scheme and no whitespace; the schemes `file`, `content`, `javascript`, `intent` and `data` are refused. | `am start -W -a android.intent.action.VIEW -d URL APP`; an `Error:` line is `DRIVER_ERROR` | `xcrun simctl openurl` |
 | `press_key` | Presses a system key, `repeat` times. | `enter`, `back`, `home`, `backspace`, `tab`, `search` | `home`, `enter`, `backspace`, `tab`; `back` and `search` are `UNSUPPORTED_CAPABILITY` |
-| `hide_keyboard` | Hides the on-screen keyboard if one is shown; does nothing when none is, so it never leaves the screen. On Android it fails when the keyboard stays after Back. On iOS a keyboard with no Done or Hide key stays (Return is never pressed): the step passes with the warning `keyboard still shown` in `run.json` and the report, and a later `tap` or `long_press` on a point under the keyboard fails with `PRECONDITION_FAILED`. An element under that keyboard is often missing from the accessibility tree: a later `tap`, `long_press`, `fill` or `erase_text` whose target is not found then fails with `ELEMENT_NOT_FOUND`, and its message adds that an on-screen keyboard is shown and the target may be under it. | One Back, only while a keyboard is shown | WDA keyboard dismiss with Done or Hide keyboard (never Return) |
+| `hide_keyboard` | Hides the on-screen keyboard if one is shown; does nothing when none is, so it never leaves the screen. On Android it fails when the keyboard stays after Back. On iOS it uses the one Done or Hide keyboard button of the bar an app attaches above the keyboard (a SwiftUI keyboard toolbar or a UIKit `inputAccessoryView`), else the keyboard's own Done or Hide key, so whatever the app does on that button happens. A Done button of the page itself is never tapped. [A keyboard with no such key stays](#ios-keyboards-that-stay) (Return is never pressed): the step passes with the warning `keyboard still shown` in `run.json` and the report, and a later `tap` or `long_press` on a point under the keyboard fails with `PRECONDITION_FAILED`. An element under that keyboard is often missing from the accessibility tree: a later `tap`, `long_press`, `fill` or `erase_text` whose target is not found then fails with `ELEMENT_NOT_FOUND`, and its message adds that an on-screen keyboard is shown and the target may be under it. | One Back, only while a keyboard is shown | A tap on Done or Hide keyboard in the bar above the keyboard, else WDA keyboard dismiss with those keys (never Return) |
 | `erase_text` | Without `chars`, clears the field; with `chars`, taps it, moves to the end and deletes that many characters. Needs the `fill` capability. | element clear / delete key | element clear / backspace |
 | `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | Supported: reinstalls the app (data, defaults and permissions reset; keychain items stay) |
 | `launch` with `clearState: true` | Clears the data first, then launches. | Supported | Supported (as `clear_state`) |
@@ -252,6 +252,16 @@ A step whose capability the target lacks fails the attempt before any step runs,
 ```
 
 The same operations exist in [MCP](mcp.md#new-actions) with the same fields (`add_media` paths there are relative to the project folder).
+
+#### iOS keyboards that stay
+
+Most iPhone keyboards, such as the number pad, have no key that only closes them. `hide_keyboard` leaves the keyboard on screen, with the warning `keyboard still shown`, when:
+
+- there is no Done or Hide keyboard key on the keyboard or in the bar above it;
+- the key in the bar has another label: only `Done`, `Hide keyboard`, `تم` and `إخفاء لوحة المفاتيح` are recognised (letter case does not matter), because a button such as `Next` or `Submit` may do more than close the keyboard;
+- the bar has two such keys with the same meaning, or the app draws the bar itself as part of the page.
+
+What you can do: `tap` the app's own button if its label is different, or, in the app, add a Done button to the keyboard bar or place the next button above the keyboard. When Return is safe in that form, press it yourself with `press_key: {key: enter}`; a number pad has no Return key.
 
 ### Launch Arguments
 

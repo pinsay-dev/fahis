@@ -130,7 +130,7 @@ Text matching uses the same default as YAML: an omitted `match` takes the projec
 |---|---|---|
 | `open_link` | `url`, `appId` | Both required; `appId` must be in `allowedApps` (`POLICY_DENIED` otherwise). Same URL rules as YAML. |
 | `press_key` | `key`, `repeat` | `key` is one of `enter`, `back`, `home`, `backspace`, `tab`, `search` (lower case; the `press_dpad` tool keeps its upper-case TV keys); on Tizen only `enter`, `back`, `backspace`, `tab`. |
-| `hide_keyboard` | none | Hides the keyboard if one is shown; does nothing when none is. Needs `key_press`. |
+| `hide_keyboard` | none | Hides the keyboard if one is shown; does nothing when none is. On iOS [some keyboards stay](yaml-tests.md#ios-keyboards-that-stay). Needs `key_press`. |
 | `erase_text` | `target`, `chars` | Without `chars` the field is cleared. |
 | `clear_state` | `appId` | Needs `appId` in `allowedApps`. Android, and iOS simulators (reinstalls the app; keychain items stay). |
 | `launch` | `appId`, `clearState`, `permissions`, `arguments` | `permissions` maps `location`, `camera`, `microphone`, `photos`, `notifications`, `contacts`, `calendar` to `allow`, `deny` or `unset`. On Android `unset` is `pm revoke` and `pm clear-permission-flags … user-set user-fixed`; on iOS simulators it is `simctl privacy reset`; `arguments` maps names to a string, an integer, a boolean or `{"secretEnv": "NAME"}` (see [YAML Tests](yaml-tests.md#launch-arguments)). |

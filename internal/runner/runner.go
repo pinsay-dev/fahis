@@ -1705,7 +1705,7 @@ func (e *executor) actionable(ctx context.Context, sel selector.Selector) error 
 
 // KeyboardHint ends the message of an ELEMENT_NOT_FOUND after a hide_keyboard that left the keyboard shown: on iOS
 // an element under the keyboard is not in the accessibility tree, so it reads as missing, not as covered.
-const KeyboardHint = "an on-screen keyboard is shown (hide_keyboard found no Done or Hide key); the target may be under it"
+const KeyboardHint = "an on-screen keyboard is shown (hide_keyboard could not hide it); the target may be under it"
 
 // noteKeyboard keeps keyboardLeft after a dispatched step: hide_keyboard sets it from its warning, launch and
 // terminate clear it (the app's screen is gone).
