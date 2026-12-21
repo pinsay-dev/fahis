@@ -1324,21 +1324,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
-		leaveEnd := e.leaveEnd()
 		clock := &assertion.PausableClock{}
-		if s.SkipIfAbsent && time.Until(leaveEnd) > 0 {
-			// A skip is not decided on a screen the app may be leaving: the last read starts after leaveEnd.
-			wo.Timeout = max(wo.Timeout, time.Until(leaveEnd)+assertion.DefaultPoll)
-		}
+		var began time.Time // the last observation's start
 		absence := isAbsence(*s.Action.Predicate)
 		lastForeign := "" // the app in front at the last observation when it is another app (a skipIfAbsent wait)
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
-			began := time.Now()
+			began = time.Now()
 			snap, err := e.observeFor(ctx, *s.Action.Predicate, clock)
-			if err == nil && s.SkipIfAbsent && !absence && began.Before(leaveEnd) && !time.Now().Before(leaveEnd) &&
-				len(selector.Find(s.Action.Predicate.Selector, snap.Elements)) == 0 {
-				snap, err = e.sess.Observe(ctx) // a slow read that spans leaveEnd could be the one a skip is decided on
-			}
 			if err != nil {
 				return snap, err
 			}
@@ -1364,7 +1356,17 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			return snap, nil
 		}
-		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}, clock)
+		opts := assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}
+		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
+		if end := e.leaveEnd(); s.SkipIfAbsent && !absence && lastForeign == "" && began.Before(end) &&
+			errcode.CodeOf(err) == errcode.WaitTimeout && check.Reason == "not_found" && ctx.Err() == nil {
+			// The step would be skipped on a screen the app may be leaving: decide at leaveEnd instead, on one more
+			// sample (as many as stableForMs needs).
+			wo.Timeout = wo.StableFor
+			if err = clock.Pause(ctx, end); err == nil {
+				check, wsnap, err = assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
+			}
+		}
 		var ff foreignFrame
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check

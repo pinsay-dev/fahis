@@ -34,28 +34,35 @@ func (s *Server) absenceFront(e *entry, p assertion.Predicate, snap *snapshot.Sn
 
 // observeFor is Observe for judging ps. On iOS, an absence among them that holds on a screen read within
 // session.AppLeaveWindow of the session's last action is read again at the window's end, and that later screen is the
-// one to judge: a phone still names the app in front for a moment after the action that left it. A wait gives its
-// clock, so the pause does not use up its timeout (nil: no wait).
+// one to judge: a phone still names the app in front for a moment after the action that left it. An action that ends
+// meanwhile (another request on the session) opens a new window. A wait gives its clock, so the pause does not use up
+// its timeout (nil: no wait).
 func (s *Server) observeFor(ctx context.Context, e *entry, clock *assertion.PausableClock, ps ...assertion.Predicate) (*snapshot.Snapshot, error) {
-	began, end := time.Now(), e.sess.ActedAt().Add(session.AppLeaveWindow)
-	snap, err := e.sess.Observe(ctx)
-	if err != nil || e.appID == "" || snap.Platform != driver.IOS || !began.Before(end) {
-		return snap, err
-	}
-	for _, p := range ps {
-		if !p.IsAbsence() || s.absenceFront(e, p, snap) != nil {
-			continue
-		}
-		c, cerr := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
-		if cerr != nil || !c.Satisfied {
-			continue
+	for {
+		began := time.Now()
+		snap, err := e.sess.Observe(ctx)
+		end := e.sess.ActedAt().Add(session.AppLeaveWindow)
+		if err != nil || e.appID == "" || snap.Platform != driver.IOS || !began.Before(end) || !s.absenceHolds(e, snap, ps) {
+			return snap, err
 		}
 		if err := clock.Pause(ctx, end); err != nil {
 			return snap, err
 		}
-		return e.sess.Observe(ctx)
 	}
-	return snap, nil
+}
+
+// absenceHolds reports whether an absence among ps is satisfied on snap, a screen it may be judged on.
+func (s *Server) absenceHolds(e *entry, snap *snapshot.Snapshot, ps []assertion.Predicate) bool {
+	for _, p := range ps {
+		if !p.IsAbsence() || s.absenceFront(e, p, snap) != nil {
+			continue
+		}
+		c, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
+		if err == nil && c.Satisfied {
+			return true
+		}
+	}
+	return false
 }
 
 // foreignPoll is an absence wait's observation the check cannot be judged on: a DRIVER_ERROR to assertion.Wait (one

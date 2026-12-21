@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -96,4 +97,32 @@ func TestRemoteStartedAppWithAStaleSourceIsReadAgain(t *testing.T) {
 	fakeGoneWait(t, func(int) bool { return true })
 	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
 	wantCode(t, err, errcode.DriverError) // one unsatisfied poll of a wait, not its end
+}
+
+// A read that stalls while the app is asked again ends with the recovery's own limit, not the client's long timeout.
+func TestStalledReadOfAGoneSourceIsBounded(t *testing.T) {
+	old := sourceGoneWait
+	sourceGoneWait = 200 * time.Millisecond
+	t.Cleanup(func() { sourceGoneWait = old })
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	f.sessionSourceError("stale element reference")
+	fakeGoneWait(t, func(int) bool {
+		f.mu.Lock()
+		f.override = func(_ http.ResponseWriter, r *http.Request) bool {
+			select { // answers nothing until the client gives up
+			case <-r.Context().Done():
+			case <-time.After(3 * time.Second):
+			}
+			return true
+		}
+		f.mu.Unlock()
+		return true
+	})
+	start := time.Now()
+	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	wantCode(t, err, errcode.DriverError)
+	if took := time.Since(start); took > 2*time.Second || !strings.Contains(err.Error(), "cannot read its screen") {
+		t.Fatalf("took %v, err=%v", took, err)
+	}
 }

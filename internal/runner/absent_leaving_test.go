@@ -232,3 +232,32 @@ func TestSlowSkipIfAbsentWaitKeepsAMatch(t *testing.T) {
 		}
 	})
 }
+
+// A skipIfAbsent wait whose element is there keeps its own timeout after an action: only a skip waits for the window.
+func TestSkipIfAbsentWaitKeepsItsTimeoutWhenTheElementIsThere(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		drv := func(int) *fakeDriver {
+			d := &fakeDriver{platform: driver.IOS, caps: defaultCaps()}
+			var tapped time.Time
+			d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+				tapped = time.Now()
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC()}, nil
+			}
+			d.scene = func(int) []node {
+				switch {
+				case tapped.IsZero():
+					return []node{titleNode, goNode}
+				case time.Since(tapped) < time.Second:
+					return []node{{id: "title", text: "Paying", bounds: titleNode.bounds}}
+				}
+				return []node{{id: "title", text: "Paid", bounds: titleNode.bounds}}
+			}
+			return d
+		}
+		step := "  - id: w\n    skipIfAbsent: true\n    wait:\n      timeoutMs: 0\n      predicate: {kind: text, selector: {accessibilityId: title}, expected: Paid, match: exact}\n" + assertTitleAny
+		tr := guardRun(t, guardOptions(drv), "3000", tapGo+step, "")
+		if s := stepByID(lastAttempt(tr), "w"); s.ErrorCode != string(errcode.WaitTimeout) || s.DurationMs >= 1000 {
+			t.Fatalf("result=%s step=%+v", tr.Result, s)
+		}
+	})
+}

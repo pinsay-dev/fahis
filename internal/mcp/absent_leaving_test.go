@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -100,4 +101,44 @@ func TestMCPAbsenceRightAfterStartSession(t *testing.T) {
 			})
 		})
 	}
+}
+
+// An action that ends while a check waits for the window opens a new window: the check waits for that one too.
+func TestMCPAbsenceWaitsForAnActionDuringItsPause(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var second time.Time
+		h := newHarness(t, func() driver.RawObservation {
+			mu.Lock()
+			defer mu.Unlock()
+			o := formScene()()
+			if !second.IsZero() && time.Since(second) >= 700*time.Millisecond {
+				o = foreignScene()
+			}
+			o.Platform = driver.IOS
+			return o
+		}, nil)
+		id, _ := h.start(nil)
+		tap := func(req string) envelope {
+			return h.call("execute_batch", map[string]any{"sessionId": id, "requestId": req, "actions": []any{
+				map[string]any{"op": "tap", "target": map[string]any{"selector": map[string]any{"text": map[string]any{"value": "Next"}}}}}})
+		}
+		if e := tap("r1"); !e.OK {
+			t.Fatalf("%+v", e.Error)
+		}
+		done := make(chan envelope)
+		go func() {
+			time.Sleep(session.AppLeaveWindow - 300*time.Millisecond)
+			e := tap("r2")
+			mu.Lock()
+			second = time.Now()
+			mu.Unlock()
+			done <- e
+		}()
+		e := h.call("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()})
+		if t2 := <-done; !t2.OK {
+			t.Fatalf("second tap: %+v", t2.Error)
+		}
+		h.mustFail(e, "PRECONDITION_FAILED")
+	})
 }

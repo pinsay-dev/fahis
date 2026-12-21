@@ -252,18 +252,29 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	return nil, "", "", err
 }
 
-// readFront is readSource, asked again while it says errSourceGone; that error never leaves it.
+// readFront is readSource, asked again while it says errSourceGone; that error never leaves it. All the reads after the
+// first share sourceGoneWait, so one that stalls ends with it.
 func (d *Driver) readFront(ctx context.Context) ([]byte, string, string, error) {
 	src, app, crash, err := d.readSource(ctx)
 	var gone errSourceGone
-	start := time.Now()
-	for n := 0; errors.As(err, &gone); n++ {
-		if n == sourceGoneReads || time.Since(start) >= sourceGoneWait || !waitSourceGone(ctx, sourceGonePoll) {
-			return nil, "", "", errcode.Wrap(errcode.DriverError, "WebDriverAgent names the app under test in front but cannot read its screen", gone.error)
-		}
-		src, app, crash, err = d.readSource(ctx)
+	if !errors.As(err, &gone) {
+		return src, app, crash, err
 	}
-	return src, app, crash, err
+	again, cancel := context.WithTimeout(ctx, sourceGoneWait)
+	defer cancel()
+	for range sourceGoneReads {
+		if !waitSourceGone(again, sourceGonePoll) {
+			break
+		}
+		src, app, crash, err = d.readSource(again)
+		if err != nil && again.Err() != nil {
+			break // the limit, or the caller, ended this read
+		}
+		if !errors.As(err, &gone) {
+			return src, app, crash, err
+		}
+	}
+	return nil, "", "", errcode.Wrap(errcode.DriverError, "WebDriverAgent names the app under test in front but cannot read its screen", gone.error)
 }
 
 func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error) {
@@ -303,10 +314,11 @@ type errSourceGone struct{ error }
 func (e errSourceGone) Unwrap() error { return e.error }
 
 const (
-	sourceGoneWait  = 5 * time.Second
 	sourceGonePoll  = 100 * time.Millisecond
 	sourceGoneReads = 50
 )
+
+var sourceGoneWait = 5 * time.Second // tests shorten it
 
 // waitSourceGone waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
 var waitSourceGone = waitFor
