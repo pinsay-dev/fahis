@@ -117,7 +117,6 @@ func TestAbsenceWindowOnlyDelaysAPass(t *testing.T) {
 		if s := stepByID(lastAttempt(tr), "w"); s.ErrorCode != string(errcode.AssertionFailed) || time.Since(start) >= session.AppLeaveWindow {
 			t.Fatalf("took %v, step=%+v", time.Since(start), s)
 		}
-		start = time.Now()
 		second := strings.Replace(absentAssert("absent"), "id: w", "id: w2", 1)
 		tr = guardRun(t, guardOptions(drv), "3000", tapGo+absentAssert("absent")+second, "")
 		if s := stepByID(lastAttempt(tr), "w2"); tr.Result != Passed || s.DurationMs != 0 {

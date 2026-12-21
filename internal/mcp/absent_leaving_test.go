@@ -40,8 +40,7 @@ func TestMCPAbsenceRightAfterLeavingTheApp(t *testing.T) {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
 					var tapped time.Time
-					var h *harness
-					h = newHarness(t, func() driver.RawObservation {
+					h := newHarness(t, func() driver.RawObservation {
 						o := formScene()()
 						if tc.leaves && !tapped.IsZero() && time.Since(tapped) >= 700*time.Millisecond {
 							o = foreignScene()
