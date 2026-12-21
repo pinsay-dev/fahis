@@ -54,7 +54,7 @@ func TestTestingBotValid(t *testing.T) {
 		t.Fatalf("appFile = %q, want %q", tb.AppFile, want)
 	}
 	if tb.Allocation().Seconds() != 300 || tb.Idle().Seconds() != 300 || tb.MaxDuration().Seconds() != 1800 ||
-		!tb.IsRealDevice() || tb.LogsMode() != "off" || tb.Appium() != "latest" {
+		!tb.IsRealDevice() || tb.LogsMode() != "off" {
 		t.Fatalf("defaults wrong: %+v", tb)
 	}
 }

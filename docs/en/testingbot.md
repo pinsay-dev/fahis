@@ -86,7 +86,7 @@ All fields are optional unless noted, and live under `targets.NAME.testingbot` (
 | `realDevice` | boolean | `true` | Request a physical device. |
 | `phoneOnly` | boolean | `false` | Only phones. Excludes `tabletOnly`. |
 | `tabletOnly` | boolean | `false` | Only tablets. Excludes `phoneOnly`. |
-| `appiumVersion` | string | `latest` | The Appium version TestingBot runs. |
+| `appiumVersion` | string | TestingBot's choice | The Appium version TestingBot runs. Leave it out unless you need one version: TestingBot then picks one the device supports. `latest` is refused on some phones. |
 | `locale` | string | device's | `ar` or `ar-SA`: sets the app language (and region) for the session. |
 | `tunnelIdentifier` | string | none | A TestingBot Tunnel to reach apps behind a firewall. |
 | `resigningEnabled` | boolean | TestingBot's default (re-sign) | iOS only. `false` for an Enterprise-signed `.ipa` that TestingBot must not re-sign. Refused on Android. |

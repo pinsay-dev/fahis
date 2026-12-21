@@ -86,7 +86,7 @@ fahis mcp --target tb                          # وكيل يستكشف التط�
 | `realDevice` | منطقي | `true` | طلب جهاز فعلي. |
 | `phoneOnly` | منطقي | `false` | الهواتف فقط. لا يجتمع مع `tabletOnly`. |
 | `tabletOnly` | منطقي | `false` | الأجهزة اللوحية فقط. لا يجتمع مع `phoneOnly`. |
-| `appiumVersion` | نص | `latest` | إصدار Appium الذي يشغّله TestingBot. |
+| `appiumVersion` | نص | يختاره TestingBot | إصدار Appium الذي يشغّله TestingBot. اتركه فارغاً إلا إذا احتجت إصداراً بعينه: يختار TestingBot حينها إصداراً يدعمه الجهاز. القيمة `latest` مرفوضة على بعض الهواتف. |
 | `locale` | نص | لغة الجهاز | `ar` أو `ar-SA`: يضبط لغة التطبيق (والمنطقة) للجلسة. |
 | `tunnelIdentifier` | نص | لا يوجد | نفق (Tunnel) TestingBot للوصول إلى تطبيقات خلف جدار ناري. |
 | `resigningEnabled` | منطقي | افتراض TestingBot (إعادة التوقيع) | iOS فقط. `false` لملف `.ipa` موقَّع بتوقيع Enterprise ولا يجب أن يعيد TestingBot توقيعه. يُرفض على Android. |

@@ -56,11 +56,13 @@ func Caps(in CapsInput) map[string]any {
 		"screenrecorder": in.TB.CloudVideo,
 		"screenshot":     in.TB.CloudScreenshots,
 		"recordLogs":     recordLogs(in.TB.LogsMode()),
-		"appiumVersion":  in.TB.Appium(),
 		"idletimeout":    int(in.TB.Idle() / time.Second),
 		"maxduration":    int(in.TB.MaxDuration() / time.Second),
 		"name":           in.Name,
 		"build":          in.Build,
+	}
+	if in.TB.AppiumVersion != "" {
+		tbo["appiumVersion"] = in.TB.AppiumVersion
 	}
 	if in.TB.PhoneOnly {
 		tbo["phoneOnly"] = true
