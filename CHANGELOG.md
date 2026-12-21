@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## غير مُصدَر بعد
+## 0.1.13 (2026-12-21)
 
 ### أُضيف
 - تطبيقات ويب Samsung Tizen في متصفح: يعمل الهدف `tizen` الذي يحدد `devtools` (منفذ DevTools محلي لمتصفح مبني على Chromium) عبر `fahis run` وMCP، مع اختيار الصفحة (`page`)، ومفاتيح الوسائط في `press_dpad` (`MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS`)، و`erase_text` على حقول DOM، و`no_overflow`. يكتب `fahis target add --platform tizen --devtools URL [--page MATCH]` هدفاً كهذا، ويفحص `fahis doctor --platform tizen` نقطة نهايته، وتسمّي تقارير JSON محرك المتصفح. مُختبَر في Chrome بلا واجهة وعلى Chromium 63.0.3239.0 داخل حاوية؛ ولم يُشغَّل أي تلفاز، ولا يزال التلفاز عبر `sdb` مرفوضاً ([إعداد التلفاز](docs/ar/tv-setup.md#samsung-tizen-في-متصفح)).

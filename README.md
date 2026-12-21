@@ -13,7 +13,7 @@
   <a href="https://pinsay-dev.github.io/fahis/ar/"><img src="docs/media/fahis-demo.gif" width="880" alt="وكيل ذكاء اصطناعي يكتب اختبارين لفاحِص عبر MCP، والتطبيق بالإنجليزية ثم بالعربية، ثم يعيد fahis run تشغيلهما وينجحان"></a>
 </p>
 
-الحالة: فاحِص 0.1.12 هو الإصدار الحالي (ديسمبر 2026؛ 0.1.0 كان الأول). المراحل من 1 إلى 6 منفّذة؛ راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لمعرفة ما اعتُمد منها.
+الحالة: فاحِص 0.1.13 هو الإصدار الحالي (ديسمبر 2026؛ 0.1.0 كان الأول). المراحل من 1 إلى 6 منفّذة؛ راجع [مصفوفة الدعم](docs/ar/support-matrix.md) لمعرفة ما اعتُمد منها.
 
 المقارنة مع أدوات اختبار الواجهات الأخرى وأرقام القياس: https://pinsay-dev.github.io/fahis/ar/
 
@@ -39,7 +39,7 @@
 
 ## التثبيت
 
-فاحِص 0.1.12 منشور على npm (`npm install -g @pinsay/fahis` أو `npx @pinsay/fahis`) وفي إصدارات GitHub Releases مع بيان موقَّع، يثبّته ويتحقق منه مثبّت POSIX (`scripts/install.sh`) أو مثبّت PowerShell (`scripts/install.ps1`). حزم Homebrew وScoop وWinget لم تُنشر بعد. راجع [دليل التثبيت](docs/ar/installation.md) لإجراءات التثبيت والتحقق الدقيقة.
+فاحِص 0.1.13 منشور على npm (`npm install -g @pinsay/fahis` أو `npx @pinsay/fahis`) وفي إصدارات GitHub Releases مع بيان موقَّع، يثبّته ويتحقق منه مثبّت POSIX (`scripts/install.sh`) أو مثبّت PowerShell (`scripts/install.ps1`). حزم Homebrew وScoop وWinget لم تُنشر بعد. راجع [دليل التثبيت](docs/ar/installation.md) لإجراءات التثبيت والتحقق الدقيقة.
 
 ## البداية السريعة
 

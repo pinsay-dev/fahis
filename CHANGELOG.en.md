@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.13 (2026-12-21)
 
 ### Added
 - Samsung Tizen web apps in a browser: a `tizen` target with `devtools` (a loopback DevTools port of a Chromium-based browser) runs through `fahis run` and MCP, with page selection (`page`), the media keys on `press_dpad` (`MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT`, `MEDIA_PREVIOUS`), `erase_text` on DOM fields and `no_overflow`. `fahis target add --platform tizen --devtools URL [--page MATCH]` writes such a target, `fahis doctor --platform tizen` checks its endpoint, and JSON reports name the browser engine. Qualified in headless Chrome and on Chromium 63.0.3239.0 in a container; no television was driven, and a TV through `sdb` is still refused ([TV Setup](docs/en/tv-setup.md#samsung-tizen-in-a-browser)).
