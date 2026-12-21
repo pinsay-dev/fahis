@@ -213,7 +213,7 @@ func TestSlowSkipIfAbsentWaitKeepsAMatch(t *testing.T) {
 			d := &fakeDriver{platform: driver.IOS, caps: defaultCaps()}
 			d.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
 				tapped = time.Now()
-				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC()}, nil
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().UTC(), Duration: time.Millisecond}, nil
 			}
 			d.scene = func(int) []node {
 				if at := time.Since(tapped); !tapped.IsZero() && at < 1900*time.Millisecond {
