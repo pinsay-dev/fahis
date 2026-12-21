@@ -146,6 +146,16 @@ func TestTizenBrowserInitScript(t *testing.T) {
 		rig.runPasses(dir, "stub.fahis.yaml")
 	}
 
+	// Over MCP, launch: true reloads too, and one execute_batch sends a key and the typing together.
+	m := startTBMCP(t, rig, dir)
+	sid := m.session(true)
+	m.ok("execute_batch", map[string]any{"sessionId": sid, "actions": []any{
+		map[string]any{"op": "press_dpad", "key": "RIGHT"},
+		map[string]any{"op": "fill", "target": map[string]any{"selector": map[string]any{"resourceId": "search"}}, "text": "Batch"},
+	}})
+	m.ok("assert_state", map[string]any{"sessionId": sid, "predicate": mcpTextPred("typed", "Batch")})
+	m.ok("end_session", map[string]any{"sessionId": sid})
+
 	// A script that cannot be used stops the run before it touches the page, and names the setting.
 	for name, body := range map[string]string{"syntax error": "window.tizen = {;", "missing": ""} {
 		if err := os.Remove(stubPath); err != nil && !os.IsNotExist(err) {
