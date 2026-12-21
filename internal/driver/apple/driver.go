@@ -3,6 +3,7 @@ package apple
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
@@ -235,19 +236,51 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 // source reads the tree of the app in front and names it, with the crash checkCrash finds. The session's own /source describes the session's app,
 // which is gone after a terminate and blocks after home, so the front app is asked first (session-less
 // activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
-// dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
-// source that says its app is gone, falls back (the first to the old path, the second to the front tree). A hub names
-// no front app and reads no screen after a crash: that is crashedErr's error, or one more read when the app has started.
+// dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo falls back to the
+// session source. A session source that says its app is gone while that app is still named in front is asked again,
+// front app first (errSourceGone). A hub names no front app and reads no screen after a crash: that is crashedErr's
+// error, or one more read when the app has started.
 func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
-	src, app, crash, err := d.readSource(ctx)
+	src, app, crash, err := d.readFront(ctx)
 	if err == nil {
 		return src, app, crash, nil
 	}
 	err, started := d.crashedErr(ctx, err)
 	if started {
-		return d.readSource(ctx)
+		return d.readFront(ctx)
 	}
 	return nil, "", "", err
+}
+
+// readFront is readSource, asked again while it says errSourceGone; that error never leaves it. All the reads after the
+// first share sourceGoneWait, so one that stalls ends with it.
+func (d *Driver) readFront(ctx context.Context) ([]byte, string, string, error) {
+	src, app, crash, err := d.readSource(ctx)
+	var gone errSourceGone
+	if !errors.As(err, &gone) {
+		return src, app, crash, err
+	}
+	again, cancel := context.WithTimeout(ctx, sourceGoneWait)
+	defer cancel()
+	for range sourceGoneReads {
+		if !waitSourceGone(again, sourceGonePoll) {
+			break
+		}
+		src, app, crash, err = d.readSource(again)
+		if err != nil && again.Err() != nil && ctx.Err() == nil {
+			break // the limit ended this read
+		}
+		if !errors.As(err, &gone) {
+			return src, app, crash, err
+		}
+	}
+	switch {
+	case ctx.Err() != nil:
+		return nil, "", "", ctx.Err()
+	case gone.crash != "":
+		return nil, "", "", appCrashed(gone.crash)
+	}
+	return nil, "", "", errcode.Wrap(errcode.DriverError, "WebDriverAgent names the app under test in front but cannot read its screen", gone.error)
 }
 
 func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error) {
@@ -272,19 +305,34 @@ func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error)
 	if err == nil {
 		return src, own, crash, nil
 	}
-	if ferr == nil && front != "" && sourceGone(err) {
-		if fsrc, ferr2 := d.c.FrontSource(ctx); ferr2 == nil {
-			return fsrc, front, crash, nil
-		}
+	if ferr == nil && front != "" && sourceGone(err) && !(d.c.Remote() && AppNotRunning(err)) {
+		return nil, "", "", errSourceGone{err, crash}
 	}
 	return nil, "", "", err
 }
 
-// startingAppWait is how long an app Fahis has not seen in front may take to start before "not running" is a crash.
-const startingAppWait = time.Second
+// errSourceGone is readSource's error when the session source says the app is gone while WebDriverAgent still names it
+// in front. For a moment after a crash both are true and the session-less source is already the home screen, so that
+// tree is never taken for the app's: the front app is asked again until the two agree, for at most sourceGoneWait
+// (a slow hub) or sourceGoneReads more reads.
+type errSourceGone struct {
+	error
+	crash string // what checkCrash knows already: reported when the source stays gone
+}
 
-// waitStartingApp waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
-var waitStartingApp = func(ctx context.Context, d time.Duration) bool {
+func (e errSourceGone) Unwrap() error { return e.error }
+
+const (
+	sourceGonePoll  = 100 * time.Millisecond
+	sourceGoneReads = 50
+)
+
+var sourceGoneWait = 5 * time.Second // tests shorten it
+
+// waitSourceGone waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
+var waitSourceGone = waitFor
+
+func waitFor(ctx context.Context, d time.Duration) bool {
 	select {
 	case <-time.After(d):
 		return true
@@ -292,6 +340,12 @@ var waitStartingApp = func(ctx context.Context, d time.Duration) bool {
 		return false
 	}
 }
+
+// startingAppWait is how long an app Fahis has not seen in front may take to start before "not running" is a crash.
+const startingAppWait = time.Second
+
+// waitStartingApp waits d, or until ctx ends (false). Tests replace it, so none sleeps for it.
+var waitStartingApp = waitFor
 
 // crashedErr turns a hub's refusal to read because the app is not running (AppNotRunning) into the crash's
 // PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it. The end of a process Fahis saw is
@@ -327,7 +381,12 @@ func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bo
 			}
 		}
 	}
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed), false
+	return appCrashed(detail), false
+}
+
+// appCrashed is the error of a crash after which no screen can be read.
+func appCrashed(detail string) error {
+	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }
 
 // latchEnded latches the end of process base and returns the crash detail; "" when resetPID ran meanwhile.

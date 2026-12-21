@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/snapshot"
 )
 
@@ -27,6 +30,39 @@ func (s *Server) absenceFront(e *entry, p assertion.Predicate, snap *snapshot.Sn
 	}
 	return errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test is not in front (in front: %s); an absence "+
 		"check is only judged on its screen. It may have crashed or opened another app; add that app to allowedApps if it is expected", snap.AppID))
+}
+
+// observeFor is Observe for judging ps. On iOS, an absence among them that holds on a screen read within
+// session.AppLeaveWindow of the session's last action is read again at the window's end, and that later screen is the
+// one to judge: a phone still names the app in front for a moment after the action that left it. An action that ends
+// meanwhile (another request on the session) opens a new window. A wait gives its clock, so the pause does not use up
+// its timeout (nil: no wait).
+func (s *Server) observeFor(ctx context.Context, e *entry, clock *assertion.PausableClock, ps ...assertion.Predicate) (*snapshot.Snapshot, error) {
+	for {
+		began := time.Now()
+		snap, err := e.sess.Observe(ctx)
+		end := e.sess.ActedAt().Add(session.AppLeaveWindow)
+		if err != nil || e.appID == "" || snap.Platform != driver.IOS || !began.Before(end) || !s.absenceHolds(e, snap, ps) {
+			return snap, err
+		}
+		if err := clock.Pause(ctx, end); err != nil {
+			return snap, err
+		}
+	}
+}
+
+// absenceHolds reports whether an absence among ps is satisfied on snap, a screen it may be judged on.
+func (s *Server) absenceHolds(e *entry, snap *snapshot.Snapshot, ps []assertion.Predicate) bool {
+	for _, p := range ps {
+		if !p.IsAbsence() || s.absenceFront(e, p, snap) != nil {
+			continue
+		}
+		c, err := assertion.Evaluate(p, snap, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()})
+		if err == nil && c.Satisfied {
+			return true
+		}
+	}
+	return false
 }
 
 // foreignPoll is an absence wait's observation the check cannot be judged on: a DRIVER_ERROR to assertion.Wait (one
@@ -70,7 +106,9 @@ func (s *Server) absenceObserver(e *entry, p assertion.Predicate, observe assert
 // returns that error, no check, and that screen's snapshot. The internal DRIVER_ERROR of a foreign read never
 // escapes: a context that ended right after one gives the context's error.
 func (s *Server) absenceWait(ctx context.Context, e *entry, p assertion.Predicate, wo assertion.WaitOptions) (assertion.Check, *snapshot.Snapshot, error) {
-	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, e.sess.Observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()}, assertion.SystemClock)
+	clock := &assertion.PausableClock{}
+	observe := func(ctx context.Context) (*snapshot.Snapshot, error) { return s.observeFor(ctx, e, clock, p) }
+	check, snap, err := assertion.Wait(ctx, s.absenceObserver(e, p, observe), p, wo, assertion.Options{AllowsApp: s.actionPolicy().AllowsApp, Overflow: e.sess.OverflowFunc()}, clock)
 	var fp foreignPoll
 	var cp crashPoll
 	switch {

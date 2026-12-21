@@ -1204,17 +1204,6 @@ func TestObserveFrontApp(t *testing.T) {
 			t.Fatalf("requests = %s", got)
 		}
 	})
-	for _, name := range []string{"stale element reference", "unknown error"} {
-		t.Run("session source "+name+" falls back to the front tree", func(t *testing.T) {
-			d, f, _ := newTestDriver(t, driver.IOS, nil)
-			f.frontXML, f.activeBundle = springboardXML, "dev.pinsay.fahis.demo"
-			f.sessionSourceError(name)
-			obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
-			if err != nil || obs.AppID != "dev.pinsay.fahis.demo" || obs.NodeCount != 2 {
-				t.Fatalf("obs = %+v, %v", obs, err)
-			}
-		})
-	}
 	t.Run("other source errors keep today's behaviour", func(t *testing.T) {
 		d, f, _ := newTestDriver(t, driver.IOS, nil)
 		f.frontXML, f.activeBundle = springboardXML, "dev.pinsay.fahis.demo"

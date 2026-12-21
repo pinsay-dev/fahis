@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
@@ -168,7 +169,7 @@ func (o *fakeOpener) Open(_ context.Context, opt target.Options) (*target.Opened
 	o.drivers = append(o.drivers, d)
 	op := &target.Opened{
 		Session:      session.New(opt.SessionID, d, target.RedactPolicy(opt.Config.Privacy), 0),
-		Capabilities: d.caps, Platform: driver.Android, AppID: testApp,
+		Capabilities: d.caps, Platform: cmp.Or(d.platform, driver.Android), AppID: testApp,
 		Warnings: o.warnings,
 	}
 	if o.clearData {

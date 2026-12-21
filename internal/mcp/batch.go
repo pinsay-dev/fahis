@@ -133,7 +133,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 		}
 	}
 	if len(in.Preconditions) > 0 {
-		snap, err := sess.Observe(ctx)
+		snap, err := s.observeFor(ctx, e, nil, in.Preconditions...)
 		if err != nil {
 			return batchFail(err, "", -1, 0, false)
 		}
@@ -159,7 +159,7 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 		row := batchRow{Index: i, Op: a.Op}
 		var ferr error
 		var snapshotID string
-		started := false
+		started, acted := false, mutated
 		switch a.Op {
 		case action.OpWait:
 			row.Check, snapshotID, ferr = s.batchWait(ctx, e, a)
@@ -173,6 +173,9 @@ func (s *Server) executeBatch(ctx context.Context, owner string, in *batchInput)
 			started = true
 		}
 		if ferr != nil {
+			if ec, ok := errcode.As(ferr); ok && acted && ec.Outcome != errcode.Failed && resendableCode(ec.Code) {
+				ferr = ec.WithOutcome(errcode.Unknown) // an earlier action ran: sent again, the batch would repeat it
+			}
 			if snapshotID == "" {
 				if cur, _ := sess.Store.Current(); cur != nil {
 					snapshotID = cur.SnapshotID
@@ -227,7 +230,7 @@ func (s *Server) batchWait(ctx context.Context, e *entry, a action.Action) (*che
 }
 
 func (s *Server) batchAssert(ctx context.Context, e *entry, a action.Action) (*checkData, string, error) {
-	snap, err := e.sess.Observe(ctx)
+	snap, err := s.observeFor(ctx, e, nil, *a.Predicate)
 	if err != nil {
 		return nil, "", err
 	}

@@ -36,14 +36,15 @@ var waitTapWindow = func(ctx context.Context, d time.Duration) bool {
 const tapCheckReadBudget = 5 * time.Second
 
 // dispatchEnded is when the driver finished sending the action: its dispatch time plus its duration when it reports
-// both, never later than now; otherwise now (after the post-action read).
+// both, never later than now; otherwise now (after the post-action read). It has a monotonic reading, which
+// DispatchedAt (UTC) lacks, so a later change of the host's clock does not move it.
 func dispatchEnded(res driver.ActionResult) time.Time {
 	now := time.Now()
 	if res.DispatchedAt.IsZero() || res.Duration <= 0 {
 		return now
 	}
 	if end := res.DispatchedAt.Add(res.Duration); end.Before(now) {
-		return end
+		return now.Add(-now.Sub(end))
 	}
 	return now
 }

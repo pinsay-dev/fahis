@@ -235,6 +235,9 @@ func (s *Server) startSession(ctx context.Context, owner string, in *startInput)
 			return fail(err)
 		}
 	}
+	if launch {
+		opened.Session.MarkActed()
+	}
 	snap, err := opened.Session.Observe(ctx)
 	var page *snapshot.Snapshot
 	if err == nil {
@@ -484,11 +487,11 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 	if err != nil {
 		return fail(err)
 	}
-	snap, err := e.sess.Observe(ctx)
+	s.inheritMatch(&in.Predicate)
+	snap, err := s.observeFor(ctx, e, nil, in.Predicate)
 	if err != nil {
 		return fail(err)
 	}
-	s.inheritMatch(&in.Predicate)
 	start := s.cfg.Now()
 	var check assertion.Check
 	if _, err = in.Predicate.Normalize(); err == nil { // an invalid predicate is INVALID_INPUT on any screen

@@ -125,7 +125,11 @@ func resendable(res *gomcp.CallToolResult) bool {
 	if env.Error.Outcome != string(errcode.NotStarted) {
 		return false
 	}
-	switch errcode.Code(env.Error.Code) {
+	return resendableCode(errcode.Code(env.Error.Code))
+}
+
+func resendableCode(c errcode.Code) bool {
+	switch c {
 	case errcode.SessionBusy, errcode.ResourceLimit, errcode.SessionNotFound:
 		return true
 	}

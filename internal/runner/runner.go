@@ -953,7 +953,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if stepper == nil && op.Session != nil {
 		stepper = op.Session
 	}
-	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID)}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform}
 	var rec driver.VideoRecording
 	if r.o.Config.Privacy.Video {
 		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
@@ -1149,6 +1149,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		}
 	}
 
+	if t.Setup.Launch {
+		e.actedAt = time.Now()
+	}
 	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
 		if parent.Err() == nil {
@@ -1194,8 +1197,10 @@ type executor struct {
 	heal      *healer.State
 	settledID string // SnapshotID of the last capture settle proved still (two equal consecutive digests); "" when none
 
-	appID string   // the attempt's app (Opened.AppID)
-	guard *fgGuard // foreground guard of the step being run
+	appID    string          // the attempt's app (Opened.AppID)
+	platform driver.Platform // Opened.Platform
+	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
+	guard    *fgGuard        // foreground guard of the step being run
 
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
@@ -1319,10 +1324,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.StableForMs != nil {
 			wo.StableFor = time.Duration(*s.Action.StableForMs) * time.Millisecond
 		}
+		clock := &assertion.PausableClock{}
+		var began time.Time // the last observation's start
 		absence := isAbsence(*s.Action.Predicate)
 		lastForeign := "" // the app in front at the last observation when it is another app (a skipIfAbsent wait)
 		observe := func(ctx context.Context) (*snapshot.Snapshot, error) {
-			snap, err := e.sess.Observe(ctx)
+			began = time.Now()
+			snap, err := e.observeFor(ctx, *s.Action.Predicate, clock)
 			if err != nil {
 				return snap, err
 			}
@@ -1348,7 +1356,21 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			}
 			return snap, nil
 		}
-		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}, assertion.SystemClock)
+		opts := assertion.Options{AllowsApp: e.policy().AllowsApp, Overflow: session.OverflowOf(e.sess)}
+		check, wsnap, err := assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
+		if end := e.leaveEnd(); s.SkipIfAbsent && !absence && lastForeign == "" && began.Before(end) &&
+			errcode.CodeOf(err) == errcode.WaitTimeout && check.Reason == "not_found" && ctx.Err() == nil {
+			// The step would be skipped on a screen the app may be leaving: one sample at leaveEnd decides instead.
+			if err = clock.Pause(ctx, end); err == nil {
+				check, wsnap, err = assertion.Wait(ctx, observe, *s.Action.Predicate, assertion.WaitOptions{}, opts, clock)
+			}
+			switch {
+			case err == nil && wo.StableFor > 0: // the element is there now: it still has to stay for stableForMs
+				check, wsnap, err = assertion.Wait(ctx, observe, *s.Action.Predicate, wo, opts, clock)
+			case errcode.CodeOf(err) == errcode.WaitTimeout:
+				err = errcode.New(errcode.WaitTimeout, fmt.Sprintf("%s not satisfied within %s; last: %s", check.Kind, wo.Timeout, check.Reason))
+			}
+		}
 		var ff foreignFrame
 		if errors.As(err, &ff) && ctx.Err() == nil {
 			err, check = ff.step, assertion.Check{} // ended on another app's screen: never DRIVER_ERROR, nor an older frame's check
@@ -1382,7 +1404,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		if s.Action.Predicate.Kind == assertion.KindVisualMatch {
 			return e.visualAssert(ctx, parent, s, cleanup)
 		}
-		snap, err := e.sess.Observe(ctx)
+		snap, err := e.observeFor(ctx, *s.Action.Predicate, nil)
 		var check assertion.Check
 		if err == nil {
 			err = e.guard.crashed(snap)
@@ -1523,6 +1545,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		res, after, err = e.sess.Do(dctx, s.Action, e.policy())
 	}
 	done := dispatchEnded(res)
+	e.actedAt = done
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
 	}
