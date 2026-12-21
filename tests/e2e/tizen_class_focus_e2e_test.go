@@ -3,6 +3,8 @@
 package e2e
 
 import (
+	"encoding/json"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -51,9 +53,29 @@ func TestTizenBrowserZeroSizeWrappers(t *testing.T) {
 	s.assert(predText("contents-child", "Contents child"))
 	s.assert(predText("visible-child", "Visible child"))
 	s.assert(predText("escaped", "Escaped badge"))
+	s.assert(predText("fixed-badge", "Fixed badge"))
+	s.assert("{kind: absent, selector: {text: {value: Offscreen bare text}}}")
+	s.assert(predText("zero-font-child", "Visible card"))
+	s.assert("{kind: absent, selector: {text: {value: Zero font label}}}")
+	s.assert(predText("hidden-focus-child", "Unfocused badge"))
 	s.assert("{kind: absent, selector: {text: {value: Invisible parent}}}")
-	for _, id := range []string{"collapsed", "collapsed-text", "collapsed-relative", "collapsed-absolute", "drawer", "drawer-text", "gone", "gone-text"} {
+	for _, id := range []string{"collapsed", "collapsed-text", "collapsed-relative", "collapsed-absolute", "drawer", "drawer-text", "gone", "gone-text", "collapsed-transform", "trapped-fixed"} {
 		s.absent(id)
+	}
+	ver := struct {
+		Browser string `json:"Browser"`
+	}{}
+	resp, err := http.Get("http://127.0.0.1:" + port + "/json/version")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&ver); err != nil {
+		resp.Body.Close()
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !strings.Contains(ver.Browser, "/63.") {
+		s.absent("trapped-translate")
 	}
 	writeTBTest(t, dir, "wrappers.fahis.yaml", "zero-size wrappers", s)
 	rig.runPasses(dir, "wrappers.fahis.yaml")
@@ -71,6 +93,7 @@ func TestTizenBrowserFocusClass(t *testing.T) {
 	s := &tbSteps{}
 	s.wait(predFocused("card-1"))
 	s.assert(notFocused("card-2"))
+	s.assert(notFocused("hidden-focus-wrap"))
 	s.dpad("RIGHT")
 	s.assert(predFocused("card-2"))
 	s.assert(notFocused("card-1"))

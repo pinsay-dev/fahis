@@ -247,17 +247,27 @@ func annotateWeb(platform driver.Platform, n *driver.RawNode, role Role, vp driv
 		}
 	}
 	direct := keepDirect(n, role, sens)
-	if hidden && keptDesc == 0 {
-		if direct || (n.ResourceID != "" && *hiddenPruned+*offscreenPruned > prunedBefore) {
+	if hidden {
+		if keptDesc == 0 {
+			if direct || (n.ResourceID != "" && *hiddenPruned+*offscreenPruned > prunedBefore) {
+				*pruned++
+			}
+			return nil, 0
+		}
+		// Keep a hidden ancestor only when needed for scoping (`within`) or redaction (`SensitiveIDs`, `SensitiveLabels`, Password).
+		if n.ResourceID != "" || n.AccessibilityLabel != "" || n.Password {
+			return &annotatedNode{raw: n, role: RoleContainer, kept: true, hidden: true, children: children}, keptDesc + 1
+		}
+		if direct {
 			*pruned++
 		}
-		return nil, 0
+		return &annotatedNode{raw: n, role: RoleContainer, kept: false, hidden: true, children: children}, keptDesc
 	}
 	kept := direct || (n.ResourceID != "" && keptDesc >= 1)
 	if kept {
 		keptDesc++
 	}
-	return &annotatedNode{raw: n, role: role, kept: kept, hidden: hidden, children: children}, keptDesc
+	return &annotatedNode{raw: n, role: role, kept: kept, hidden: false, children: children}, keptDesc
 }
 
 func countKeptCandidates(platform driver.Platform, n *driver.RawNode, parentRole Role, sens map[string]struct{}) int {
@@ -321,6 +331,11 @@ func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes
 		if an.hidden {
 			c := *raw
 			c.Text = "" // the text does not show
+			f := false
+			c.Focused = &f // a hidden container cannot hold focus
+			c.Focusable = false
+			c.Clickable = false
+			c.LongClickable = false
 			raw = &c
 		}
 		elem := buildElement(raw, an.role, parentIdx, sibIdx, ancestorPath, maxFieldBytes)

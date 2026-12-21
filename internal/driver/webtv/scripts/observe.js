@@ -76,13 +76,29 @@
 
   var root = document.documentElement;
 
-  // textRect is the box of el's contents: what shows of text that sits directly in a zero-size box.
-  function textRect(el) {
+  // textRect is the box of el's own direct text nodes: what shows of text that sits directly in a zero-size box.
+  function textRect(el, fallback) {
     try {
       var range = document.createRange();
-      range.selectNodeContents(el);
-      return range.getBoundingClientRect();
-    } catch (e) { return safeRect(el); }
+      var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      var found = false;
+      for (var n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType !== 3 || !collapse(n.nodeValue)) { continue; }
+        range.selectNode(n);
+        var nr = range.getBoundingClientRect();
+        if (nr.width > 0 && nr.height > 0) {
+          if (nr.left < left) { left = nr.left; }
+          if (nr.top < top) { top = nr.top; }
+          if (nr.right > right) { right = nr.right; }
+          if (nr.bottom > bottom) { bottom = nr.bottom; }
+          found = true;
+        }
+      }
+      if (found) {
+        return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
+      }
+    } catch (e) {}
+    return fallback;
   }
 
   function has(v) { return !!v && v !== 'none'; }
@@ -115,14 +131,17 @@
     // nearest positioned ancestor's (abs), a fixed one by its nearest transformed ancestor's (fix).
     var pos = cs.position;
     var cut = pos === 'fixed' ? item.fix : pos === 'absolute' ? item.abs : item.flow;
-    var traps = has(cs.transform) || has(cs.perspective) || has(cs.filter) ||
-      /transform|perspective|filter/.test(cs.willChange || '') || /paint|layout|strict|content/.test(cs.contain || '');
+    var traps = has(cs.transform) || has(cs.translate) || has(cs.scale) || has(cs.rotate) ||
+      has(cs.perspective) || has(cs.filter) || has(cs.backdropFilter) ||
+      /transform|translate|scale|rotate|perspective|filter/.test(cs.willChange || '') ||
+      /paint|layout|strict|content/.test(cs.contain || '');
     var cutKids = cut || clipsAway(el, cs, r);
     var absKids = pos !== 'static' || traps ? cutKids : item.abs;
     var fixKids = traps ? cutKids : item.fix;
     var text = textOf(el, tag);
-    if (text && !cutKids && (r.width <= 0 || r.height <= 0) && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
-      r = textRect(el);
+    if (text && !cutKids && cs.display !== 'none' && cs.visibility === 'visible' &&
+        (r.width <= 0 || r.height <= 0) && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+      r = textRect(el, r);
     }
     var role = el.getAttribute('role') || implicitRole(el, tag);
     var type = inputType(el);
