@@ -1,0 +1,82 @@
+package apple
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+// fakeGoneWait replaces the wait between two reads of an app whose source says it is gone; no test sleeps for it.
+func fakeGoneWait(t *testing.T, f func(n int) bool) *int {
+	t.Helper()
+	n, old := 0, waitSourceGone
+	waitSourceGone = func(context.Context, time.Duration) bool { n++; return f(n) }
+	t.Cleanup(func() { waitSourceGone = old })
+	return &n
+}
+
+// For a moment after a crash on a simulator WebDriverAgent still names the app in front and running, its session
+// source is stale, and the session-less source is already the home screen (measured on iOS 27.2). That home screen was
+// reported as the app's own, so an absence check passed on it. The front app is asked again instead.
+func TestCrashWhileTheAppIsStillNamedInFront(t *testing.T) {
+	for _, seen := range []bool{true, false} {
+		d, f := crashDriver(t)
+		f.setFront(crashApp, 4242, 4)
+		if seen {
+			observeCrash(t, d)
+		}
+		f.sessionSourceError("stale element reference")
+		waits := fakeGoneWait(t, func(n int) bool {
+			if n == 3 {
+				f.setFront(springboard, 77, 1)
+			}
+			return true
+		})
+		app, crash := observeCrash(t, d)
+		if app != springboard || !strings.Contains(crash, "process 4242 ended") || *waits != 3 {
+			t.Errorf("seen before=%v: app=%q crash=%q after %d waits", seen, app, crash, *waits)
+		}
+	}
+}
+
+// The source of an app that stays in front can fail once (a busy app): the next read gives its own tree.
+func TestSourceGoneOnceIsReadAgain(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	f.sessionSourceError("unknown error")
+	waits := fakeGoneWait(t, func(int) bool {
+		f.mu.Lock()
+		f.override = nil
+		f.mu.Unlock()
+		return true
+	})
+	obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	if err != nil || obs.AppID != crashApp || obs.AppCrash != "" || obs.NodeCount != 3 || *waits != 1 {
+		t.Fatalf("obs=%+v err=%v waits=%d", obs, err, *waits)
+	}
+}
+
+// A source that stays gone while the app stays named in front is an error, never another screen under the app's name,
+// and the reads are bounded; a run that ends during the wait stops them.
+func TestSourceGoneForGoodIsAnError(t *testing.T) {
+	for _, wire := range []string{"stale element reference", "unknown error"} {
+		t.Run(wire, func(t *testing.T) {
+			d, f := crashDriver(t)
+			f.setFront(crashApp, 4242, 4)
+			f.sessionSourceError(wire)
+			waits := fakeGoneWait(t, func(int) bool { return true })
+			obs, err := d.Observe(t.Context(), driver.ObserveOptions{})
+			if errcode.CodeOf(err) != errcode.DriverError || *waits != sourceGoneReads {
+				t.Fatalf("obs=%+v err=%v waits=%d", obs, err, *waits)
+			}
+			waits = fakeGoneWait(t, func(int) bool { return false })
+			if _, err := d.Observe(t.Context(), driver.ObserveOptions{}); err == nil || *waits != 1 {
+				t.Fatalf("stopped: err=%v waits=%d", err, *waits)
+			}
+		})
+	}
+}
