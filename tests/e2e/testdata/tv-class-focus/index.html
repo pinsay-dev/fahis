@@ -25,6 +25,7 @@ body { margin: 0; overflow: hidden; font: 24px sans-serif; }
 <div style="display:contents"><span id="contents-child" style="position:absolute;top:300px">Contents child</span></div>
 <div id="invisible-parent" style="visibility:hidden;position:absolute;top:340px">Invisible parent<b id="visible-child" style="visibility:visible">Visible child</b></div>
 <div style="height:0;overflow:hidden"><div id="escaped" style="position:absolute;top:380px">Escaped badge</div></div>
+<div style="height:0;clip-path:inset(-200px)"><b id="grown-child" style="margin-left:1000px">Grown clip</b></div>
 <!-- Not on screen: clipped by an empty or an off-screen box, or not displayed. -->
 <div id="collapsed" style="height:0;overflow:hidden"><p id="collapsed-text">Collapsed panel</p></div>
 <div id="collapsed-relative" style="height:0;overflow:hidden;position:relative"><p id="collapsed-absolute" style="position:absolute;top:0">Collapsed absolute</p></div>

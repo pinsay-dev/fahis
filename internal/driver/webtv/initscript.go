@@ -22,7 +22,7 @@ const (
 // connected, then reloads it and waits until the new document has loaded. field names the setting in messages. A
 // script this engine cannot parse is INVALID_INPUT, and the page is then left as it was. A reloaded document that
 // page does not match (a redirect, another navigation) is PRECONDITION_FAILED: it never becomes the session's page.
-// Only during the reload is a leave-page prompt accepted.
+// A leave-page prompt is accepted only until the old document is gone.
 func ReloadWithInitScript(ctx context.Context, c *Client, field, source string, page PageMatcher) error {
 	if err := checkScript(ctx, c, field, source); err != nil {
 		return err
@@ -54,6 +54,9 @@ func ReloadWithInitScript(ctx context.Context, c *Client, field, source string, 
 	defer tick.Stop()
 	for {
 		state, _, err := evalScript(wait, c, documentState, map[string]any{}, true)
+		if err == nil && state != "old" {
+			c.allowLeave(false) // the reload has left the old document: its own prompt is past
+		}
 		switch {
 		case err == nil && state == "complete":
 			return checkDocument(wait, c, field, page)

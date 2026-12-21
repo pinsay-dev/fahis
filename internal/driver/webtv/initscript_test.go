@@ -175,29 +175,51 @@ func TestReloadAcceptsOnlyItsOwnLeavePrompt(t *testing.T) {
 
 // A dialog that closed on its own is no failure; any other failure to answer ends the connection with its cause.
 func TestDialogAnswerFailure(t *testing.T) {
-	gone := make(chan string, 1)
-	c := dialFake(t, dialogFake(t, "Test.open", `"alert"`, cdpReply{code: -32000, msg: "No dialog is showing"}, gone, nil))
-	if err := c.Call(context.Background(), "Test.open", nil, nil); err != nil {
-		t.Fatal(err)
+	answer := func(r cdpReply) *Client {
+		c := dialFake(t, newFakeCDP(t, func(m string, _ json.RawMessage) cdpReply {
+			if m == "Page.handleJavaScriptDialog" {
+				return r
+			}
+			return cdpReply{result: map[string]any{}}
+		}))
+		c.answerDialog(false) // returns after the answer's reply was handled
+		return c
 	}
-	waitAnswer(t, gone)
-	if err := c.Call(context.Background(), "Test.after", nil, nil); err != nil {
+	if err := answer(cdpReply{code: -32000, msg: "No dialog is showing"}).Call(context.Background(), "Test.after", nil, nil); err != nil {
 		t.Fatalf("a dialog that closed first broke the client: %v", err)
 	}
-
-	failed := make(chan string, 1)
-	c2 := dialFake(t, dialogFake(t, "Test.open", `"alert"`, cdpReply{code: -32602, msg: "Invalid parameters"}, failed, nil))
-	if err := c2.Call(context.Background(), "Test.open", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	waitAnswer(t, failed)
-	select {
-	case <-c2.done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the client stayed open after it could not answer a dialog")
-	}
-	err := c2.Call(context.Background(), "Test.after", nil, nil)
+	err := answer(cdpReply{code: -32602, msg: "Invalid parameters"}).Call(context.Background(), "Test.after", nil, nil)
 	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "dialog") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// Leaving is allowed only until the reloaded document appears: a prompt raised while it loads is refused.
+func TestReloadLeaveWindowEndsWithTheNewDocument(t *testing.T) {
+	answered := make(chan string, 1)
+	polls := 0
+	f := newFakeCDP(t, func(m string, p json.RawMessage) cdpReply {
+		switch {
+		case m == "Page.handleJavaScriptDialog":
+			answered <- string(p)
+		case m == "Runtime.evaluate" && strings.Contains(string(p), "readyState"):
+			polls++
+			r := cdpReply{result: map[string]any{"result": map[string]any{"type": "string", "value": []string{"old", "loading", "complete"}[min(polls, 3)-1]}}}
+			if polls == 3 {
+				r.event = `{"method":"Page.javascriptDialogOpening","params":{"type":"beforeunload","message":"?"}}`
+			}
+			return r
+		case m == "Runtime.evaluate" && strings.Contains(string(p), "return document.URL;"):
+			return cdpReply{result: map[string]any{"result": map[string]any{"type": "string", "value": "http://127.0.0.1:8000/app/"}}}
+		case m == "Runtime.evaluate":
+			return cdpReply{result: map[string]any{"result": map[string]any{"type": "string", "value": ""}}}
+		}
+		return cdpReply{result: map[string]any{}}
+	})
+	if err := ReloadWithInitScript(context.Background(), dialFake(t, f), "targets.tv.initScript", "x", appPage); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitAnswer(t, answered); !strings.Contains(got, `"accept":false`) {
+		t.Fatalf("a prompt while the new document loads answered with %q", got)
 	}
 }

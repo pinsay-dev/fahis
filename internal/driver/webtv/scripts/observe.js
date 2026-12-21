@@ -109,11 +109,13 @@
     return h.overflowX !== 'visible' || h.overflowY !== 'visible';
   })();
 
-  // clipsAway: el clips what overflows it, and its box is empty or outside the viewport, so nothing in it shows. A
-  // clip-path shape on an empty box leaves an empty region (a url() clip path may lie outside the box: not judged).
+  // clipsAway: el clips what overflows it, and its box is empty or outside the viewport, so nothing in it shows. An
+  // inset() clip path without negative offsets on an empty box leaves an empty region; other clip paths (negative
+  // insets, shapes with lengths, url()) may reach outside the box and are not judged.
   function clipsAway(el, cs, r) {
     if (el === root || (el === document.body && !bodyClips) || cs.display === 'inline' || cs.display === 'contents') { return false; }
-    if (has(cs.clipPath) && !/^url\(/.test(cs.clipPath) && (r.width <= 0 || r.height <= 0)) { return true; }
+    var clip = cs.clipPath || '';
+    if (/^inset\(/.test(clip) && clip.indexOf('-') < 0 && (r.width <= 0 || r.height <= 0)) { return true; }
     var paint = /paint|strict|content/.test(cs.contain || '');
     return ((paint || cs.overflowY !== 'visible') && (r.height <= 0 || r.bottom <= 0 || r.top >= window.innerHeight)) ||
       ((paint || cs.overflowX !== 'visible') && (r.width <= 0 || r.right <= 0 || r.left >= window.innerWidth));

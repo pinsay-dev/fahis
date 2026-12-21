@@ -55,6 +55,7 @@ func TestTizenBrowserZeroSizeWrappers(t *testing.T) {
 	s.assert(predText("contents-child", "Contents child"))
 	s.assert(predText("visible-child", "Visible child"))
 	s.assert(predText("escaped", "Escaped badge"))
+	s.assert("{kind: visible, selector: " + sel("grown-child") + "}")
 	s.assert(predText("fixed-badge", "Fixed badge"))
 	s.assert("{kind: absent, selector: {text: {value: Offscreen bare text}}}")
 	s.assert(predText("zero-font-child", "Visible card"))
