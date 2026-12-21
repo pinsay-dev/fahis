@@ -648,10 +648,16 @@ func (c *Client) AppState(ctx context.Context, bundleID string) (int, error) {
 
 var validUsing = map[string]bool{"accessibility id": true, "class name": true, "predicate string": true, "class chain": true}
 
+// hubUsing maps WebDriverAgent's own locator names to the ones an Appium hub accepts.
+var hubUsing = map[string]string{"predicate string": "-ios predicate string", "class chain": "-ios class chain"}
+
 // FindElements calls POST /session/{id}/elements and returns the element ids.
 func (c *Client) FindElements(ctx context.Context, using, value string) ([]string, error) {
 	if !validUsing[using] {
 		return nil, errcode.New(errcode.InvalidInput, "unsupported locator strategy")
+	}
+	if name, ok := hubUsing[using]; ok && c.remote != nil {
+		using = name
 	}
 	r, err := c.call(ctx, request{method: http.MethodPost, route: "/elements", body: map[string]string{"using": using, "value": value},
 		session: true, limit: smallResponseLimit})
