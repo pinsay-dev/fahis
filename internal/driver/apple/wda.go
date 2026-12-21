@@ -361,7 +361,10 @@ func confusable(members map[string]json.RawMessage, names ...string) bool {
 
 // errAppNotRunning is carried by WebDriverAgent's refusal to serve a session whose app stopped on its own. It never
 // says so of an app the session terminated (measured on TestingBot, iOS 26.5).
-var errAppNotRunning = errors.New("the app under test is not running, possibly crashed")
+var errAppNotRunning = errors.New("refused by WebDriverAgent")
+
+// AppNotRunning reports whether err is that refusal: the device answers, the app under test does not run.
+func AppNotRunning(err error) bool { return errors.Is(err, errAppNotRunning) }
 
 // appNotRunning recognises that refusal ("The application under test with bundle id '…' is not running, possibly crashed").
 func appNotRunning(name, message string) bool {
@@ -396,7 +399,7 @@ func w3cError(label string, mutating bool, value json.RawMessage) (bool, error) 
 		return true, badResponse(label, mutating, "response has a malformed error value")
 	}
 	if appNotRunning(v.Error, v.Message) {
-		return true, uncertainIf(mutating, errcode.Wrap(errcode.DriverError, label+": "+errAppNotRunning.Error(), errAppNotRunning))
+		return true, uncertainIf(mutating, errcode.Wrap(errcode.DriverError, label+": the app under test is not running, possibly crashed", errAppNotRunning))
 	}
 	code, rejected := errcode.DriverError, false
 	switch v.Error {

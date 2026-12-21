@@ -3,7 +3,6 @@ package apple
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	_ "image/png" // registers the PNG decoder for image.DecodeConfig
@@ -273,7 +272,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 // PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it, and latches the crash like
 // checkCrash. Any other error, and a refusal the state does not confirm, is returned as it is.
 func (d *Driver) crashedErr(ctx context.Context, err error) error {
-	if !errors.Is(err, errAppNotRunning) || d.opts.BundleID == "" {
+	if !AppNotRunning(err) || d.opts.BundleID == "" {
 		return err
 	}
 	d.pidMu.Lock()
@@ -356,7 +355,7 @@ func (d *Driver) resetPID() {
 // sourceGone reports the errors WDA gives for the session's app having stopped: its refusal that names the app as not
 // running, a stale element reference or its unnamed server error.
 func sourceGone(err error) bool {
-	if errors.Is(err, errAppNotRunning) {
+	if AppNotRunning(err) {
 		return true
 	}
 	ec, ok := errcode.As(err)

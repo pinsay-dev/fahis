@@ -41,6 +41,7 @@ type tbSession struct {
 	hub     *android.UIA2 // session create/delete on both platforms; the Android driver's client
 	shell   *testingbot.Shell
 	ios     *apple.Client // ios targets: the Apple driver's remote client; nil on android
+	app     string        // ios targets: the target's bundle id
 	appURL  string
 	info    CloudInfo
 	created time.Time
@@ -208,10 +209,15 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 	}
 }
 
-// probe asks the device something cheap, to learn whether the hub still knows the session.
+// probe asks the device something cheap, to learn whether the hub still knows the session. An iPhone whose app crashed
+// in the last test answers that the app is not running, to every read: terminating the app ends that, and the session
+// is kept.
 func (s *tbSession) probe(ctx context.Context) error {
 	if s.ios != nil {
 		_, err := s.ios.ActiveBundleID(ctx)
+		if apple.AppNotRunning(err) {
+			return (&apple.RemoteApps{C: s.ios}).Terminate(ctx, driver.AppID(s.app))
+		}
 		return err
 	}
 	_, err := s.hub.CurrentPackage(ctx)
@@ -619,7 +625,7 @@ func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target
 		cleanup(func(c context.Context) { _ = ts.finish(c) })
 		return nil, err
 	}
-	ts.ios = client
+	ts.ios, ts.app = client, t.App
 	front, err := client.ActiveBundleID(ctx)
 	if err != nil {
 		cleanup(func(c context.Context) { _ = ts.finish(c) })
