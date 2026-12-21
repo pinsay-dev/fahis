@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -42,15 +43,16 @@ func (d *noScreenDriver) Execute(ctx context.Context, ra driver.ResolvedAction) 
 type noScreenOpener struct{ crashStarts int }
 
 func (o noScreenOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
-	f := &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}
+	f := &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps(), platform: driver.IOS}
 	return &target.Opened{
 		Session:      session.New(opt.SessionID, &noScreenDriver{fakeDriver: f, crashStarts: o.crashStarts}, target.RedactPolicy(opt.Config.Privacy), 0),
-		Capabilities: f.caps, Platform: driver.Android, AppID: testApp,
+		Capabilities: f.caps, Platform: driver.IOS, AppID: testApp,
 	}, nil
 }
 
 func noScreenRun(t *testing.T, crashStarts int, guardMs, steps string) *TestResult {
 	t.Helper()
+	fakeTapWait(t, func(context.Context, time.Duration) bool { return true })
 	o := testOptions(noScreenOpener{crashStarts})
 	o.RunsDir = ""
 	return guardRun(t, o, guardMs, steps, "")
@@ -84,7 +86,7 @@ func TestCrashWithoutScreenAfterTap(t *testing.T) {
 		for _, guardMs := range []string{"1000", "0"} {
 			t.Run(name+" guard "+guardMs, func(t *testing.T) {
 				tr := noScreenRun(t, 0, guardMs, crashTap+check+assertTitle)
-				if s := stepByID(lastAttempt(tr), "crash"); s.Status != StepPassed {
+				if s := stepByID(lastAttempt(tr), "crash"); s.Status != StepPassed || len(s.Warnings) != 0 {
 					t.Fatalf("the tap was dispatched and confirmed: %+v", s)
 				}
 				wantCrashFailure(t, tr, "w")
@@ -95,6 +97,8 @@ func TestCrashWithoutScreenAfterTap(t *testing.T) {
 
 func TestCrashWithoutScreenAtLaunch(t *testing.T) {
 	wantCrashFailure(t, noScreenRun(t, 1, "1000", launchApp+assertTitle), "open")
+	// The guard off: launch is not confirmed (as on any device), and the first step that reads the screen fails.
+	wantCrashFailure(t, noScreenRun(t, 1, "0", launchApp+absentAssert("absent")), "w")
 }
 
 func TestCrashWithoutScreenThenRestart(t *testing.T) {

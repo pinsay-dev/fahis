@@ -268,29 +268,51 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	return nil, "", "", d.crashedErr(ctx, err)
 }
 
-// crashedErr turns a read refused because the app is not running (errAppNotRunning) into the crash's
-// PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it, and latches the crash like
-// checkCrash. Any other error, and a refusal the state does not confirm, is returned as it is.
+// startingAppWait is how long an app Fahis has not seen in front may take to start before "not running" is a crash.
+const startingAppWait = time.Second
+
+// crashedErr turns a hub's refusal to read because the app is not running (AppNotRunning) into the crash's
+// PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it. The end of a process Fahis saw is
+// latched like checkCrash does; an app not seen yet may still be starting, so its state must hold for startingAppWait and
+// nothing is latched. Any other error, and a refusal the state does not confirm, is returned as it is. A local
+// WebDriverAgent also refuses after simctl terminated the app, so there it is never a crash (checkCrash finds those).
 func (d *Driver) crashedErr(ctx context.Context, err error) error {
-	if !AppNotRunning(err) || d.opts.BundleID == "" {
+	if !AppNotRunning(err) || !d.c.Remote() || d.opts.BundleID == "" {
 		return err
+	}
+	stopped := func() bool {
+		state, serr := d.c.AppState(ctx, d.opts.BundleID)
+		return serr == nil && state == AppStateNotRunning
 	}
 	d.pidMu.Lock()
 	base, detail := d.pidBase, d.crash
 	d.pidMu.Unlock()
-	if detail == "" {
-		if state, serr := d.c.AppState(ctx, d.opts.BundleID); serr != nil || state != AppStateNotRunning {
+	switch {
+	case detail != "":
+	case !stopped():
+		return err
+	case base == 0:
+		select {
+		case <-time.After(startingAppWait):
+		case <-ctx.Done():
+			return err
+		}
+		if !stopped() {
 			return err
 		}
 		detail = "it ended before Fahis saw it in front"
-		if base > 0 {
-			detail = fmt.Sprintf("process %d ended", base)
-		}
+	default:
+		detail = fmt.Sprintf("process %d ended", base)
 		d.pidMu.Lock()
-		if d.pidBase == base && d.crash == "" {
+		if d.pidBase == base {
 			d.crash, d.pidBase = detail, 0
+		} else {
+			detail = d.crash // latched by another observation, or "" after resetPID
 		}
 		d.pidMu.Unlock()
+		if detail == "" {
+			return err
+		}
 	}
 	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }

@@ -5,8 +5,8 @@
 ## Unreleased
 
 ### Fixed
-- iOS on TestingBot real iPhones: a crash of the app under test is reported as a crash. The step that reads the screen after it fails with `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") and exit code `1`, and so does a `launch` of an app that crashes at start. After a crash TestingBot's server gives no screen at all, only "not running, possibly crashed"; Fahis reported that as `DRIVER_ERROR … server error` with exit code `4`, as if the device had failed. Because there is no screen to check, this also holds with `foregroundGuardMs: 0`.
-- iOS on TestingBot real iPhones: `tap`, `fill` and `long_press` on an element that has no accessibility identifier (found by its label, placeholder or type) no longer always fail with `DRIVER_ERROR POST /session/{id}/elements: server error`: Fahis sends the locator names TestingBot's server accepts.
+- iOS on TestingBot real iPhones: a crash of the app under test is reported as a crash. The next step that reads the screen fails with `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") and exit code `1`. A `launch` of an app that crashes at start fails the same way ("it ended before Fahis saw it in front"). After a crash TestingBot's server gives no screen at all, only "not running, possibly crashed"; Fahis reported that as `DRIVER_ERROR … server error` with exit code `4`, as if the device had failed, and often started a new device session for the next test; it now keeps the session. With `foregroundGuardMs: 0` a `launch` is not confirmed, as before, but the next step that reads the screen still fails: there is no screen to check.
+- iOS on TestingBot real iPhones: `tap`, `fill`, `long_press` and `erase_text` on an element that has no accessibility identifier (found by its label, placeholder or type) no longer always fail with `DRIVER_ERROR POST /session/{id}/elements: server error`: Fahis sends the locator names TestingBot's server accepts.
 
 ## 0.1.13 (2026-12-21)
 

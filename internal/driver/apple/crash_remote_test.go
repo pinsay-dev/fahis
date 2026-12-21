@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -156,5 +157,63 @@ func TestRemoteCrashErrorHasNoServerText(t *testing.T) {
 	wantCode(t, err, errcode.DriverError)
 	if strings.Contains(err.Error(), crashApp) || strings.Contains(err.Error(), "ProxyRequestError") {
 		t.Fatalf("server text in %v", err)
+	}
+}
+
+// An app that is starting (a deep link into the crashed app, a slow launch) is not running for a moment: that is no
+// crash, and nothing of it sticks to the screen that follows.
+func TestRemoteStartingAppIsNoCrash(t *testing.T) {
+	d, h := crashHubDriver(t)
+	h.set("crashed", 0, 1)
+	time.AfterFunc(startingAppWait/2, func() { h.set("running", 5151, 4) })
+	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	wantCode(t, err, errcode.DriverError) // one unsatisfied poll
+	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
+		t.Fatalf("started app: app=%q crash=%q", app, crash)
+	}
+	h.set("crashed", 0, 1)
+	wantCrash(t, d, "process 5151 ended")
+}
+
+// A crash before the app was seen is reported by every read, but does not outlive the app coming to the front.
+func TestRemoteCrashBeforeAppWasSeenIsNotLatched(t *testing.T) {
+	d, h := crashHubDriver(t)
+	h.set("crashed", 0, 1)
+	wantCrash(t, d, "before Fahis saw it")
+	wantCrash(t, d, "before Fahis saw it")
+	h.set("running", 5151, 4)
+	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
+		t.Fatalf("app in front again: app=%q crash=%q", app, crash)
+	}
+}
+
+// On a simulator simctl terminates the app behind WebDriverAgent's back, which then refuses /source in the same words:
+// that is never a crash (checkCrash finds the real ones there).
+func TestLocalRefusalIsNoCrash(t *testing.T) {
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	observeCrash(t, d)
+	if _, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindTerminate}); err != nil {
+		t.Fatal(err)
+	}
+	f.setFront("", 0, 1) // activeAppInfo fails for a moment
+	f.mu.Lock()
+	f.override = func(w http.ResponseWriter, r *http.Request) bool {
+		if !strings.HasSuffix(r.URL.Path, "/source") {
+			return false
+		}
+		writeJSON(w, 400, map[string]any{"value": map[string]any{"error": "invalid element state",
+			"message": "The application under test with bundle id '" + crashApp + "' is not running, possibly crashed"}})
+		return true
+	}
+	f.mu.Unlock()
+	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	wantCode(t, err, errcode.DriverError)
+	f.mu.Lock()
+	f.override = nil
+	f.mu.Unlock()
+	f.setFront(springboard, 77, 1)
+	if app, crash := observeCrash(t, d); app != springboard || crash != "" {
+		t.Fatalf("after terminate: app=%q crash=%q", app, crash)
 	}
 }
