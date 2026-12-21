@@ -44,6 +44,7 @@ type annotatedNode struct {
 	raw      *driver.RawNode
 	role     Role
 	kept     bool
+	hidden   bool // web: kept only as the container of kept contents; the node itself does not show
 	children []*annotatedNode
 	rawIdx   int // index in the raw parent's Children
 }
@@ -93,10 +94,10 @@ func Distill(obs *driver.RawObservation, opts Options) (Result, error) {
 		emit(root, -1, nil, maxFieldBytes, siblingCounts, &elements, []int{}, []int{})
 	}
 
-	if obs.Platform == driver.AndroidTV {
+	if obs.Platform == driver.AndroidTV || webPlatform(obs.Platform) {
 		resolveTVFocusPath(elements)
 	}
-	if obs.Platform == driver.Tizen || obs.Platform == driver.WebOS {
+	if webPlatform(obs.Platform) {
 		for i := range elements {
 			if elements[i].DirectionSource == "platform" {
 				elements[i].DirectionSource = "dom"
@@ -177,6 +178,9 @@ func annotate(platform driver.Platform, n *driver.RawNode, parentRole Role, vp d
 		return nil, 0
 	}
 	role := roleFor(platform, n, parentRole)
+	if webPlatform(platform) {
+		return annotateWeb(platform, n, role, vp, sens, hiddenPruned, offscreenPruned)
+	}
 
 	if n.Displayed != nil && !*n.Displayed {
 		*hiddenPruned += countKeptCandidates(platform, n, parentRole, sens)
@@ -214,6 +218,56 @@ func annotate(platform driver.Platform, n *driver.RawNode, parentRole Role, vp d
 		kept:     kept,
 		children: children,
 	}, totalKept
+}
+
+func webPlatform(p driver.Platform) bool { return p == driver.Tizen || p == driver.WebOS }
+
+// annotateWeb is annotate for a DOM tree. In CSS a box that does not show (zero size, off screen, visibility: hidden)
+// does not hide its contents, so every node is judged by itself; the observe script already marks what an ancestor
+// clips away. A node that does not show but holds kept contents stays as a container without its text, so selectors
+// can scope by it (`within`) and redaction still sees a sensitive ancestor.
+func annotateWeb(platform driver.Platform, n *driver.RawNode, role Role, vp driver.Bounds, sens map[string]struct{}, hiddenPruned, offscreenPruned *int) (*annotatedNode, int) {
+	pruned := offscreenPruned
+	hidden := n.Bounds.Area() == 0 || !n.Bounds.Intersects(vp)
+	if n.Displayed != nil && !*n.Displayed {
+		pruned, hidden = hiddenPruned, true
+	}
+	prunedBefore := *hiddenPruned + *offscreenPruned
+	children := make([]*annotatedNode, 0, len(n.Children))
+	keptDesc := 0
+	for ci, c := range n.Children {
+		if c == nil {
+			continue
+		}
+		ac, ck := annotate(platform, c, role, vp, sens, hiddenPruned, offscreenPruned)
+		if ac != nil {
+			ac.rawIdx = ci
+			children = append(children, ac)
+			keptDesc += ck
+		}
+	}
+	direct := keepDirect(n, role, sens)
+	if hidden {
+		if keptDesc == 0 {
+			if direct || (n.ResourceID != "" && *hiddenPruned+*offscreenPruned > prunedBefore) {
+				*pruned++
+			}
+			return nil, 0
+		}
+		// Keep a hidden ancestor only when needed for scoping (`within`) or redaction (`SensitiveIDs`, `SensitiveLabels`, Password).
+		if n.ResourceID != "" || n.AccessibilityLabel != "" || n.Password {
+			return &annotatedNode{raw: n, role: RoleContainer, kept: true, hidden: true, children: children}, keptDesc + 1
+		}
+		if direct {
+			*pruned++
+		}
+		return &annotatedNode{raw: n, role: RoleContainer, kept: false, hidden: true, children: children}, keptDesc
+	}
+	kept := direct || (n.ResourceID != "" && keptDesc >= 1)
+	if kept {
+		keptDesc++
+	}
+	return &annotatedNode{raw: n, role: role, kept: kept, hidden: false, children: children}, keptDesc
 }
 
 func countKeptCandidates(platform driver.Platform, n *driver.RawNode, parentRole Role, sens map[string]struct{}) int {
@@ -273,7 +327,20 @@ func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes
 		sibIdx := siblingCounts[parentIdx]
 		siblingCounts[parentIdx] = sibIdx + 1
 
-		elem := buildElement(an.raw, an.role, parentIdx, sibIdx, ancestorPath, maxFieldBytes)
+		raw := an.raw
+		if an.hidden {
+			c := *raw
+			c.Text = "" // the text does not show
+			f := false
+			c.Focused = &f // a hidden container cannot hold focus
+			c.Focusable = false
+			c.Clickable = false
+			c.LongClickable = false
+			c.Scrollable = false
+			raw = &c
+		}
+		elem := buildElement(raw, an.role, parentIdx, sibIdx, ancestorPath, maxFieldBytes)
+		elem.Visible = !an.hidden
 		elem.TreePath, elem.DrawingPath = tree, draw
 		myIdx := len(*out)
 		*out = append(*out, elem)

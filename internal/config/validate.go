@@ -63,6 +63,9 @@ func (c Config) Validate() error {
 		if (t.DevTools != "" || t.Page != "") && t.Platform != "tizen" {
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: devtools and page are only for tizen targets", name))
 		}
+		if (t.FocusClass != "" || t.InitScript != "") && (t.Platform != "tizen" || t.DevTools == "") {
+			return errcode.New(errcode.InvalidInput, fmt.Sprintf("targets.%s: focusClass and initScript are only for tizen targets with devtools", name))
+		}
 		if t.TestingBot != nil {
 			if err := validateTestingBot(name, t); err != nil {
 				return err
@@ -108,6 +111,16 @@ func (c Config) Validate() error {
 			}
 			if t.Page != "" {
 				if err := CheckPage("targets."+name+".page", t.Page); err != nil {
+					return err
+				}
+			}
+			if t.FocusClass != "" {
+				if err := CheckFocusClass("targets."+name+".focusClass", t.FocusClass); err != nil {
+					return err
+				}
+			}
+			if t.InitScript != "" {
+				if err := CheckInitScript("targets."+name+".initScript", t.InitScript); err != nil {
 					return err
 				}
 			}

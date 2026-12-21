@@ -1,11 +1,16 @@
 package target
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -228,5 +233,34 @@ func TestTizenLeaseNameCanonicalPort(t *testing.T) {
 	}
 	if tizenLeaseName("http://127.0.0.1:09222", webtv.Target{ID: "ABC123"}) != tizenLeaseName("http://127.0.0.1:9222", webtv.Target{ID: "ABC123"}) {
 		t.Error("without a WebSocket URL the endpoint port is not canonical")
+	}
+}
+
+func TestReadInitScript(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string, b []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if got, err := readInitScript("f", write("ok.js", []byte("window.tizen = {};"))); err != nil || got != "window.tizen = {};" {
+		t.Fatalf("%q %v", got, err)
+	}
+	for path, sub := range map[string]string{
+		filepath.Join(dir, "none.js"):    "does not exist",
+		dir:                              "is not a file",
+		write("empty.js", []byte(" \n")): "is empty",
+		write("binary.js", []byte{0xff, 0xfe, 'x'}):                 "is not UTF-8",
+		write("big.js", bytes.Repeat([]byte("x"), maxInitScript+1)): "larger than 1 MiB",
+	} {
+		_, err := readInitScript("targets.tv.initScript", path)
+		wantErr(t, err, errcode.InvalidInput, sub)
+		wantErr(t, err, errcode.InvalidInput, "targets.tv.initScript")
+	}
+	_, err := readInitScript("targets.tv.initScript", filepath.Join(dir, "none.js"))
+	if !errors.Is(err, fs.ErrNotExist) || errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("missing file: %v (code %s)", err, errcode.CodeOf(err))
 	}
 }

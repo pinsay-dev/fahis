@@ -31,11 +31,19 @@ import (
 // startDemoChrome starts headless Chrome showing examples/demo-web with query and returns its DevTools port.
 func startDemoChrome(t *testing.T, query string) string {
 	t.Helper()
+	page := url.URL{Scheme: "file", Path: filepath.Join(repoRoot(t), "examples", "demo-web", "index.html"), RawQuery: query}
+	// The demo has loaded when its card-1 is focused.
+	return startPageChrome(t, page, `document.readyState === "complete" && document.activeElement && document.activeElement.id`, "card-1")
+}
+
+// startPageChrome starts headless Chrome on page, waits until the expression ready gives want in it (so the page has
+// loaded before any fahis process looks at it) and returns the DevTools port.
+func startPageChrome(t *testing.T, page url.URL, ready, want string) string {
+	t.Helper()
 	chrome := os.Getenv("FAHIS_CHROME")
 	if chrome == "" {
 		t.Skip("FAHIS_CHROME not set")
 	}
-	page := url.URL{Scheme: "file", Path: filepath.Join(repoRoot(t), "examples", "demo-web", "index.html"), RawQuery: query}
 	dir, err := os.MkdirTemp("", "fahis-tizen-e2e-")
 	if err != nil {
 		t.Fatal(err)
@@ -79,17 +87,16 @@ func startDemoChrome(t *testing.T, query string) string {
 	if port == "" {
 		t.Fatal("DevToolsActivePort not found")
 	}
-	// The demo has loaded (its card-1 is focused) before any fahis process looks at it.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var last string
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		last = evalInPage(ctx, port, `document.readyState === "complete" && document.activeElement && document.activeElement.id`)
-		if last == "card-1" {
+		last = evalInPage(ctx, port, ready)
+		if last == want {
 			return port
 		}
 	}
-	t.Fatalf("the demo did not focus card-1 (last answer %q)", last)
+	t.Fatalf("the page did not load: %s gave %q, want %q", ready, last, want)
 	return port
 }
 

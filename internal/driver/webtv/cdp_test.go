@@ -25,6 +25,8 @@ type cdpReply struct {
 	drop   bool // close the connection without a reply
 	// raw, when set, sends this exact message text instead of a formatted reply.
 	raw func(id int64) string
+	// event, when set, is sent just before the reply, as the browser sends an event a command causes.
+	event string
 }
 
 type fakeCDP struct {
@@ -78,6 +80,9 @@ func newFakeCDP(t *testing.T, table func(method string, params json.RawMessage) 
 				defer wmu.Unlock()
 				_, _ = c.Write(frame(1, true, []byte(`{"method":"Some.event","params":{}}`)))
 				_, _ = c.Write(frame(1, true, []byte(`{"id":99999,"result":{}}`))) // unknown id
+				if r.event != "" {
+					_, _ = c.Write(frame(1, true, []byte(r.event)))
+				}
 				var out []byte
 				if r.raw != nil {
 					out = []byte(r.raw(req.ID))

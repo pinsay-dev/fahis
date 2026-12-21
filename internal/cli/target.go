@@ -29,6 +29,7 @@ func (a *app) newTargetCmd() *cobra.Command {
 func (a *app) newTargetAddCmd() *cobra.Command {
 	var (
 		platform, apk, appID, device, avd, devtools, page string
+		focusClass, initScript                            string
 		force                                             bool
 	)
 	cmd := &cobra.Command{
@@ -36,7 +37,7 @@ func (a *app) newTargetAddCmd() *cobra.Command {
 		Short: "Add the app under test as a target in fahis.config.json",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.runTargetAdd(args[0], platform, apk, appID, device, avd, devtools, page, force)
+			return a.runTargetAdd(args[0], platform, apk, appID, device, avd, devtools, page, focusClass, initScript, force)
 		},
 	}
 	f := cmd.Flags()
@@ -47,11 +48,13 @@ func (a *app) newTargetAddCmd() *cobra.Command {
 	f.StringVar(&avd, "avd", "", "AVD name, resolved to the running emulator at session start (android platforms)")
 	f.StringVar(&devtools, "devtools", "", "Browser DevTools endpoint, e.g. http://127.0.0.1:9222 (tizen browser targets)")
 	f.StringVar(&page, "page", "", "Page matcher: a URL path segment or an http(s) URL prefix (tizen)")
+	f.StringVar(&focusClass, "focus-class", "", "CSS class of the focused element (tizen browser targets)")
+	f.StringVar(&initScript, "init-script", "", "JavaScript file run before the app loads, relative to fahis.config.json (tizen browser targets)")
 	f.BoolVar(&force, "force", false, "Replace an existing target of this name")
 	return cmd
 }
 
-func (a *app) runTargetAdd(name, platform, apk, appID, device, avd, devtools, page string, force bool) error {
+func (a *app) runTargetAdd(name, platform, apk, appID, device, avd, devtools, page, focusClass, initScript string, force bool) error {
 	if (apk == "") == (appID == "") {
 		return errcode.New(errcode.InvalidInput, "set exactly one of --apk <file> or --app <id>")
 	}
@@ -61,6 +64,9 @@ func (a *app) runTargetAdd(name, platform, apk, appID, device, avd, devtools, pa
 	}
 	if platform != "tizen" && (devtools != "" || page != "") {
 		return errcode.New(errcode.InvalidInput, "--devtools and --page are only for --platform tizen")
+	}
+	if (focusClass != "" || initScript != "") && (platform != "tizen" || devtools == "") {
+		return errcode.New(errcode.InvalidInput, "--focus-class and --init-script are only for --platform tizen with --devtools")
 	}
 	if platform == "tizen" {
 		if avd != "" {
@@ -131,6 +137,12 @@ func (a *app) runTargetAdd(name, platform, apk, appID, device, avd, devtools, pa
 	}
 	if page != "" {
 		entry["page"] = page
+	}
+	if focusClass != "" {
+		entry["focusClass"] = focusClass
+	}
+	if initScript != "" {
+		entry["initScript"] = initScript
 	}
 	targets[name] = entry
 	doc["targets"] = targets

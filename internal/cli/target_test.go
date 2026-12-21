@@ -132,6 +132,18 @@ func TestTargetAddTizenDevTools(t *testing.T) {
 	}
 }
 
+func TestTargetAddTizenFocusClassInitScript(t *testing.T) {
+	p := targetProject(t, baseTargetCfg)
+	code, _, errOut := runTarget(t, "tv", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--devtools", "http://127.0.0.1:9222", "--focus-class", "focused", "--init-script", "tizen-stub.js")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	tg := readCfgMap(t, p)["targets"].(map[string]any)["tv"].(map[string]any)
+	if len(tg) != 5 || tg["focusClass"] != "focused" || tg["initScript"] != "tizen-stub.js" {
+		t.Fatalf("target: %v", tg)
+	}
+}
+
 func TestTargetAddRefusals(t *testing.T) {
 	cases := []struct {
 		name string
@@ -149,6 +161,8 @@ func TestTargetAddRefusals(t *testing.T) {
 		{"devtools on android", []string{"a", "--app", "com.x", "--device", "d", "--devtools", "http://127.0.0.1:9222"}, "only for --platform tizen"},
 		{"page on android", []string{"a", "--app", "com.x", "--device", "d", "--page", "x"}, "only for --platform tizen"},
 		{"tizen non-loopback", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--devtools", "http://192.168.1.10:9222"}, "must be loopback"},
+		{"focus class without devtools", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--device", "d", "--focus-class", "f"}, "--focus-class and --init-script are only for --platform tizen with --devtools"},
+		{"init script without devtools", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--device", "d", "--init-script", "s.js"}, "--focus-class and --init-script are only for --platform tizen with --devtools"},
 		{"tizen avd", []string{"a", "--platform", "tizen", "--app", "FahisDemo0.demoweb", "--avd", "P"}, "avd is for android targets"},
 	}
 	for _, tc := range cases {

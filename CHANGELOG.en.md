@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Added
+- Tizen browser targets: `focusClass` names the CSS class an app marks its focused element with, for TV web apps that never move the browser's real focus. `focused`, `state: {focused: true}` and `get_focused_element` follow it ([TV Setup](docs/en/tv-setup.md#focus-shown-with-a-css-class)).
+- Tizen browser targets: `initScript` runs a JavaScript file before the app's own scripts, for example a `tizen` stub ([TV Setup](docs/en/tv-setup.md#a-script-before-the-app-loads)). `fahis target add` has `--focus-class` and `--init-script`.
+
 ### Fixed
 - iOS on TestingBot real iPhones: a crash of the app under test is reported as a crash. The next step that reads the screen fails with `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") and exit code `1`. A `launch` of an app that crashes at start fails the same way ("it ended before Fahis saw it in front"). After a crash TestingBot's server gives no screen at all, only "not running, possibly crashed"; Fahis reported that as `DRIVER_ERROR … server error` with exit code `4`, as if the device had failed, and often started a new device session for the next test; it now keeps the session. With `foregroundGuardMs: 0` a `launch` is not confirmed, as before, but the next step that reads the screen still fails: there is no screen to check.
 - iOS on TestingBot real iPhones: `tap`, `fill`, `long_press` and `erase_text` on an element that has no accessibility identifier (found by its label, placeholder or type) no longer always fail with `DRIVER_ERROR POST /session/{id}/elements: server error`: Fahis sends the locator names TestingBot's server accepts.
@@ -11,6 +15,7 @@
 - iOS simulators: an absence check no longer passes on the home screen while the app is crashing. For a moment after a crash the simulator still names the app in front although its screen is gone, and Fahis took the home screen for the app's. It now asks again until the two agree, so the check fails with `PRECONDITION_FAILED`; if they never agree the read fails with `DRIVER_ERROR`.
 - MCP: when the session is busy after an earlier action of an `execute_batch` has run, the `SESSION_BUSY` error now has `outcome: "unknown"` and is not retryable, and sending the same `requestId` again returns the stored result. Before, it said `not_started`, and sending it again repeated the finished actions.
 - TestingBot: a session no longer fails with "Invalid appiumVersion 3.8.0" on phones that do not have the newest Appium (seen on iPhone 14 Plus, 15 Pro and 15 Pro Max). Fahis always asked for `latest`; it now sends `appiumVersion` only when you set it, and TestingBot picks a version the device supports.
+- TV web targets: elements inside a wrapper with no height or width whose contents overflow it are no longer dropped as hidden, so checks on them no longer fail while they are on screen. The same holds for a visible child of an off-screen or `visibility: hidden` parent. Contents clipped away by an empty or off-screen `overflow: hidden` box stay hidden. An absence check on such overflowing contents that passed before now fails: they are on screen.
 
 ## 0.1.13 (2026-12-21)
 

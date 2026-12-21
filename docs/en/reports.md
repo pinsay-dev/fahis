@@ -27,6 +27,8 @@ fahis run tests/ --report json,junit,html,md
 
 The default is `json,junit,html`: the HTML page is written with every run, and the command prints its path (`report: .fahis/runs/<runId>/report.html`). Add `md` to write `report.md` too; the command then prints `summary: <path>`. Send the tester `report.html`: it is one file with the failure screenshots inside. Reports are written once: an existing report file is refused and nothing is overwritten. Run records are immutable.
 
+`--report` chooses which reports are written next to `run.json`; `run.json` itself (`.fahis/runs/<runId>/run.json`, its path is on the summary line) is always written, even with `--report html`. `--report` does not switch the terminal between text and JSON: the terminal shows the text summary (with the `report:` or `summary:` line above when `html` or `md` is chosen). To get the JSON on standard output, use `fahis run tests/ --json`: it prints the same record as `run.json` instead of the text summary.
+
 ## Rendering a report later
 
 ```

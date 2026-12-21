@@ -80,7 +80,7 @@ func androidRoleFor(n *driver.RawNode, parentRole Role) Role {
 // resolveTVFocusPath keeps focus on the deepest focused element. UIA2 reports every view on the focus path as
 // focused (a Flutter host view stays focused while one of its cards owns the focus), so an element that has a
 // focused descendant is the path to the focus subject, not a second subject (SPEC §10.3 get_focused_element).
-// It runs on android-tv only: phones keep every reported focus.
+// It runs on android-tv and TV web (tizen, webos): phones keep every reported focus.
 func resolveTVFocusPath(elements []Element) {
 	onPath := make([]bool, len(elements))
 	for i := range elements {

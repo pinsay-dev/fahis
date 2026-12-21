@@ -48,8 +48,10 @@ type Target struct {
 	Start        bool        `json:"start,omitempty"`
 	Apple        *Apple      `json:"apple,omitempty"`
 	VendorDevice string      `json:"vendorDevice,omitempty"`
-	DevTools     string      `json:"devtools,omitempty"` // tizen: loopback DevTools endpoint, e.g. http://127.0.0.1:9222
-	Page         string      `json:"page,omitempty"`     // tizen: page matcher (path segment or http(s) URL prefix)
+	DevTools     string      `json:"devtools,omitempty"`   // tizen: loopback DevTools endpoint, e.g. http://127.0.0.1:9222
+	Page         string      `json:"page,omitempty"`       // tizen: page matcher (path segment or http(s) URL prefix)
+	FocusClass   string      `json:"focusClass,omitempty"` // tizen browser targets: the CSS class the app marks its focused element with
+	InitScript   string      `json:"initScript,omitempty"` // tizen browser targets: a .js file run before the app's own scripts; relative = against the config file's folder (resolved at load)
 	TestingBot   *TestingBot `json:"testingbot,omitempty"`
 }
 

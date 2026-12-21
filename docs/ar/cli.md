@@ -29,7 +29,7 @@ title: مرجع سطر الأوامر CLI
 |---|---|---|
 | `fahis init [DIR]` | متاح؛ يكتب التكوين وتعليمات الوكيل والمهارات وإدخال MCP ([خادم MCP](mcp.md)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | متاح؛ يطبع التوثيق ومهارات الوكيل (أدناه) | `--lang` (عام) |
-| `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--platform`, `--force` |
+| `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--focus-class`, `--init-script`, `--platform`, `--force` |
 | `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |
 | `fahis doctor --testingbot` | متاح؛ يفحص أيضاً بيانات اعتماد TestingBot ودقائق الحساب ومطابقة كل هدف TestingBot لجهاز في الكتالوج؛ للقراءة فقط ودون جلسة ([أجهزة TestingBot الحقيقية](testingbot.md#3-البدء-السريع)) | `--testingbot` (ويعمل أيضاً إذا كان في التكوين هدف TestingBot) |
 | `fahis devices` | متاح | `--platform`, `--all`، و`--worker NAME` ([العمّال عن بُعد](workers.md)) |
@@ -79,6 +79,8 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 | `--device SERIAL` | رقم تسلسلي ثابت للجهاز (أو اسم المحاكي) بدل `--avd`. |
 | `--devtools URL` | مع `--platform tizen`: نقطة نهاية DevTools على الحلقة المحلية لمتصفح (`http://127.0.0.1:PORT`). تجعل الهدف هدف متصفح، بدل `--device`. |
 | `--page MATCH` | مع `--platform tizen`: يختار صفحة المتصفح، جزء مسار أو بادئة عنوان http(s). |
+| `--focus-class NAME` | مع `--devtools`: صنف CSS للعنصر المُركَّز عليه في التطبيق، بلا النقطة. |
+| `--init-script FILE` | مع `--devtools`: ملف `.js` يعمل قبل سكربتات التطبيق نفسه. يُحسب المسار النسبي من مجلد ملف التكوين. |
 | `--platform` | `android` (الافتراضي) أو `android-tv` أو `ios` أو `tvos` أو `tizen` (ومع `--devtools`: هدف متصفح، راجع [إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)). |
 | `--force` | استبدال هدف موجود بالاسم نفسه. |
 
@@ -91,6 +93,8 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 ### `fahis run --report` و`fahis report`
 
 يكتب `fahis run` افتراضياً `json` و`junit` و`html` ويطبع `report: <path>` لصفحة HTML، أي `.fahis/runs/<runId>/report.html`. ويكتب `--report json,junit,html,md` أيضاً `report.md` وهو ملخص قصير، ويطبع `summary: <path>`. ويُنتجه `fahis report RUN_ID --format md --out summary.md` لاحقاً ([التقارير](reports.md)).
+
+يختار `--report` التقارير التي تُكتب بجانب `run.json`؛ و`run.json` نفسه (`.fahis/runs/<runId>/run.json`، ومساره في سطر الملخص) يُكتب دائماً، حتى مع `--report html`. ولا يبدّل `--report` الطرفية بين النص وJSON: تعرض الطرفية الملخص النصي (مع سطر `report:` أو `summary:` المذكور أعلاه عند اختيار `html` أو `md`). وللحصول على JSON في الخرج القياسي استخدم `fahis run tests/ --json`: يطبع السجل نفسه الذي في `run.json` بدل الملخص النصي.
 
 ### `fahis run --tag`
 
