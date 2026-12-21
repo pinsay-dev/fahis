@@ -6,6 +6,7 @@ package driver
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -54,13 +55,14 @@ const (
 	WebOS     Platform = "webos"
 )
 
+// AllPlatforms returns every schema platform, in schema order. Each call returns a new slice.
+func AllPlatforms() []Platform {
+	return []Platform{Android, AndroidTV, IOS, TVOS, Tizen, WebOS}
+}
+
 // Valid reports whether p is a schema platform.
 func (p Platform) Valid() bool {
-	switch p {
-	case Android, AndroidTV, IOS, TVOS, Tizen, WebOS:
-		return true
-	}
-	return false
+	return slices.Contains(AllPlatforms(), p)
 }
 
 // DeviceID identifies a device (adb serial, simulator UDID, vendor device name).
