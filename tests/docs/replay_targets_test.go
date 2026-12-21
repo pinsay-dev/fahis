@@ -18,14 +18,11 @@ var replayPhrases = map[string]struct{ runs, refused, byDefault, byDefaultEnd st
 	"ar": {"تعمل الاختبارات على أهداف هذه المنصات:", "لا تعمل بعد:", "بدون `--target`", "؛"},
 }
 
-// allPlatforms is every schema platform (driver.Platform.Valid in internal/driver/driver.go); add a new one here too.
-var allPlatforms = []driver.Platform{driver.Android, driver.AndroidTV, driver.IOS, driver.TVOS, driver.Tizen, driver.WebOS}
-
 // localPlatforms asks target.Local (the opener of fahis run and fahis mcp) about a target of each platform, through
 // runAndMCPOpen (wiring_test.go), which replaces every opener Local sets: a platform runs only when Local really serves it.
 func localPlatforms(t *testing.T) (runs, refused []string) {
 	t.Helper()
-	for _, p := range allPlatforms {
+	for _, p := range driver.AllPlatforms() {
 		opens := runAndMCPOpen(t, p)
 		if opens {
 			runs = append(runs, string(p))
