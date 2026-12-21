@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // startClassFocusApp opens testdata/tv-class-focus: an app that marks focus with the CSS class f, has zero-height
@@ -65,7 +67,13 @@ func TestTizenBrowserZeroSizeWrappers(t *testing.T) {
 	ver := struct {
 		Browser string `json:"Browser"`
 	}{}
-	resp, err := http.Get("http://127.0.0.1:" + port + "/json/version")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/json/version", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

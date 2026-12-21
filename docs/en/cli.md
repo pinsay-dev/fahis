@@ -94,7 +94,7 @@ Set `--device` or `--avd`, not both and not neither (`INVALID_INPUT`); a `tizen`
 
 `fahis run` writes `json` and `junit` and `html` by default and prints `report: <path>` for the HTML page, `.fahis/runs/<runId>/report.html`. `--report json,junit,html,md` also writes `report.md`, a short summary, and prints `summary: <path>`. `fahis report RUN_ID --format md --out summary.md` renders it later ([Reports](reports.md)).
 
-`--report` chooses the files that are written, never what is printed: the terminal shows the text summary, and `--report json` writes `.fahis/runs/<runId>/run.json` (its path is on the summary line). To get the JSON on standard output, use `fahis run --json`: it prints the same record as `run.json` instead of the text summary.
+`--report` chooses the files that are written; it does not switch the terminal between text and JSON. The terminal shows the text summary (with the `report:` or `summary:` line above when `html` or `md` is chosen), and `--report json` writes `.fahis/runs/<runId>/run.json` (its path is on the summary line). To get the JSON on standard output, use `fahis run tests/ --json`: it prints the same record as `run.json` instead of the text summary.
 
 ### `fahis run --tag`
 

@@ -336,6 +336,7 @@ func emit(an *annotatedNode, parentIdx int, ancestorPath []string, maxFieldBytes
 			c.Focusable = false
 			c.Clickable = false
 			c.LongClickable = false
+			c.Scrollable = false
 			raw = &c
 		}
 		elem := buildElement(raw, an.role, parentIdx, sibIdx, ancestorPath, maxFieldBytes)

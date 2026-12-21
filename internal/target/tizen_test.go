@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -256,5 +258,9 @@ func TestReadInitScript(t *testing.T) {
 		_, err := readInitScript("targets.tv.initScript", path)
 		wantErr(t, err, errcode.InvalidInput, sub)
 		wantErr(t, err, errcode.InvalidInput, "targets.tv.initScript")
+	}
+	_, err := readInitScript("targets.tv.initScript", filepath.Join(dir, "none.js"))
+	if !errors.Is(err, fs.ErrNotExist) || errcode.CodeOf(err) != errcode.InvalidInput {
+		t.Fatalf("missing file: %v (code %s)", err, errcode.CodeOf(err))
 	}
 }

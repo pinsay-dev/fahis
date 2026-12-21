@@ -99,35 +99,43 @@ func canonicalPort(raw string) string {
 const maxInitScript = 1 << 20
 
 // readInitScript reads a target's initScript (field names it in messages): a regular, non-empty UTF-8 file of at most
-// 1 MiB. Every problem is INVALID_INPUT.
-func readInitScript(field, path string) (string, error) {
-	bad := func(why string) (string, error) {
-		return "", errcode.New(errcode.InvalidInput, fmt.Sprintf("%s: %s %s", field, path, why))
+// 1 MiB. Every problem is INVALID_INPUT. A file-system error is kept as the cause.
+func readInitScript(field, path string) (s string, err error) {
+	bad := func(why string, cause error) (string, error) {
+		msg := fmt.Sprintf("%s: %s %s", field, path, why)
+		if cause != nil {
+			return "", errcode.Wrap(errcode.InvalidInput, msg, cause)
+		}
+		return "", errcode.New(errcode.InvalidInput, msg)
 	}
 	st, err := os.Stat(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return bad("does not exist")
+		return bad("does not exist", err)
 	case err != nil:
-		return bad("cannot be read")
+		return bad("cannot be read", err)
 	case !st.Mode().IsRegular():
-		return bad("is not a file")
+		return bad("is not a file", nil)
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return bad("cannot be read")
+		return bad("cannot be read", err)
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			s, err = bad("cannot be closed", cerr)
+		}
+	}()
 	b, err := io.ReadAll(io.LimitReader(f, maxInitScript+1))
 	switch {
 	case err != nil:
-		return bad("cannot be read")
+		return bad("cannot be read", err)
 	case len(b) > maxInitScript:
-		return bad("is larger than 1 MiB")
+		return bad("is larger than 1 MiB", nil)
 	case len(bytes.TrimSpace(b)) == 0:
-		return bad("is empty")
+		return bad("is empty", nil)
 	case !utf8.Valid(b):
-		return bad("is not UTF-8 text")
+		return bad("is not UTF-8 text", nil)
 	}
 	return string(b), nil
 }

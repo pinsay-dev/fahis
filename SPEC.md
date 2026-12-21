@@ -504,6 +504,8 @@ Target fields:
 | `start` | Optional boolean, default false; start named virtual device if absent |
 | `apple` | Optional team ID, signing identity, WDA bundle ID |
 | `vendorDevice` | Optional preconfigured TV CLI device name |
+| `focusClass` | Optional. Tizen targets with `devtools` only (`INVALID_INPUT` otherwise). One CSS class name without the dot (no white space or control characters, at most 128 bytes): the element with this class is the focused one, for web apps that never move the browser's focus |
+| `initScript` | Optional. Tizen targets with `devtools` only (`INVALID_INPUT` otherwise). A `.js` file, relative to the config file that names it; a regular, non-empty UTF-8 file of at most 1 MiB, read when a session opens. Runs before the app's scripts only with `launch: true`, which reloads the page; with `launch: false` it does not run and a warning says so |
 
 Secrets never appear as plaintext generated configuration. Version 1 secret values come from explicitly allowed environment names. OS credential-store integration is a later compatible extension, not an undocumented alternate path.
 

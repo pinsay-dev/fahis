@@ -102,6 +102,23 @@ func TestWebHiddenContainerDropsFocusAndRole(t *testing.T) {
 	}
 }
 
+func TestWebHiddenContainerIsNotScrollable(t *testing.T) {
+	hiddenPanel := webText("hidden-panel", "", driver.Bounds{0, 0, 100, 20}, false,
+		webText("badge", "Live", driver.Bounds{0, 0, 100, 20}, true))
+	hiddenPanel.Scrollable = true
+
+	res := distillWeb(t, driver.Tizen, nil, hiddenPanel)
+	panel := byID(res.Elements, "hidden-panel")
+	if panel == nil || panel.Visible {
+		t.Fatalf("hidden-panel = %+v", panel)
+	}
+	for _, a := range panel.Actions {
+		if a == "swipe" || a == "navigate" {
+			t.Fatalf("hidden container actions = %v", panel.Actions)
+		}
+	}
+}
+
 func TestWebAnonymousHiddenParentNotEmitted(t *testing.T) {
 	parent := webText("", "Invisible parent", driver.Bounds{0, 0, 100, 20}, false,
 		webText("visible-child", "Visible child", driver.Bounds{0, 0, 100, 20}, true))
