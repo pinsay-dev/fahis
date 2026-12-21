@@ -3,6 +3,7 @@ package mcp
 import (
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -140,5 +141,41 @@ func TestMCPAbsenceWaitsForAnActionDuringItsPause(t *testing.T) {
 			t.Fatalf("second tap: %+v", t2.Error)
 		}
 		h.mustFail(e, "PRECONDITION_FAILED")
+	})
+}
+
+// The session is busy when the check reads again, after the batch's tap ran: the same request sent again gets the
+// stored result, never a second tap.
+func TestMCPBatchBusyAfterAnActionIsNotReplayed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var slow atomic.Bool
+		h := newHarness(t, func() driver.RawObservation {
+			if slow.Load() {
+				time.Sleep(time.Second)
+			}
+			o := formScene()()
+			o.Platform = driver.IOS
+			return o
+		}, nil)
+		id, _ := h.start(nil)
+		batch := batchArgs(id, "b1", tapNext(), map[string]any{"op": "assert", "predicate": absentPred()})
+		done := make(chan envelope)
+		go func() {
+			time.Sleep(session.AppLeaveWindow - 100*time.Millisecond)
+			slow.Store(true)
+			done <- h.call("get_screen", map[string]any{"sessionId": id})
+		}()
+		e := h.mustFail(h.call("execute_batch", batch), "SESSION_BUSY")
+		if o := <-done; !o.OK {
+			t.Fatalf("get_screen: %+v", o.Error)
+		}
+		slow.Store(false)
+		if e.Outcome != "unknown" || e.Retryable || e.CompletedCount == nil || *e.CompletedCount != 1 {
+			t.Errorf("error %+v", e)
+		}
+		h.mustFail(h.call("execute_batch", batch), "SESSION_BUSY")
+		if n := h.op.last().executeCount(); n != 1 {
+			t.Fatalf("tapped %d times, want 1", n)
+		}
 	})
 }

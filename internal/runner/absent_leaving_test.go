@@ -308,3 +308,13 @@ func TestSkipIfAbsentWaitDecidesAtTheWindowsEnd(t *testing.T) {
 		})
 	}
 }
+
+// The driver reports the dispatch in UTC, which has no monotonic reading: a change of the host's clock would move the
+// window. The end of the dispatch is kept on the monotonic clock.
+func TestDispatchEndIsMonotonic(t *testing.T) {
+	at := time.Now().Add(-time.Second)
+	end := dispatchEnded(driver.ActionResult{DispatchedAt: at.UTC(), Duration: 200 * time.Millisecond})
+	if want := at.Add(200 * time.Millisecond); !strings.Contains(end.String(), " m=") || end.Sub(want).Abs() > 50*time.Millisecond {
+		t.Fatalf("end %v, want %v with a monotonic reading", end, want)
+	}
+}

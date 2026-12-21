@@ -274,6 +274,12 @@ func (d *Driver) readFront(ctx context.Context) ([]byte, string, string, error) 
 			return src, app, crash, err
 		}
 	}
+	switch {
+	case ctx.Err() != nil:
+		return nil, "", "", ctx.Err()
+	case gone.crash != "":
+		return nil, "", "", appCrashed(gone.crash)
+	}
 	return nil, "", "", errcode.Wrap(errcode.DriverError, "WebDriverAgent names the app under test in front but cannot read its screen", gone.error)
 }
 
@@ -300,7 +306,7 @@ func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error)
 		return src, own, crash, nil
 	}
 	if ferr == nil && front != "" && sourceGone(err) && !(d.c.Remote() && AppNotRunning(err)) {
-		return nil, "", "", errSourceGone{err}
+		return nil, "", "", errSourceGone{err, crash}
 	}
 	return nil, "", "", err
 }
@@ -309,7 +315,10 @@ func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error)
 // in front. For a moment after a crash both are true and the session-less source is already the home screen, so that
 // tree is never taken for the app's: the front app is asked again until the two agree, for at most sourceGoneWait
 // (a slow hub) or sourceGoneReads more reads.
-type errSourceGone struct{ error }
+type errSourceGone struct {
+	error
+	crash string // what checkCrash knows already: reported when the source stays gone
+}
 
 func (e errSourceGone) Unwrap() error { return e.error }
 
@@ -372,7 +381,12 @@ func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bo
 			}
 		}
 	}
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed), false
+	return appCrashed(detail), false
+}
+
+// appCrashed is the error of a crash after which no screen can be read.
+func appCrashed(detail string) error {
+	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }
 
 // latchEnded latches the end of process base and returns the crash detail; "" when resetPID ran meanwhile.

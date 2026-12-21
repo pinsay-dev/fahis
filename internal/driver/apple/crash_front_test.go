@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -18,6 +19,13 @@ func fakeGoneWait(t *testing.T, f func(n int) bool) *int {
 	waitSourceGone = func(context.Context, time.Duration) bool { n++; return f(n) }
 	t.Cleanup(func() { waitSourceGone = old })
 	return &n
+}
+
+func setGoneWait(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := sourceGoneWait
+	sourceGoneWait = d
+	t.Cleanup(func() { sourceGoneWait = old })
 }
 
 // For a moment after a crash on a simulator WebDriverAgent still names the app in front and running, its session
@@ -64,6 +72,7 @@ func TestSourceGoneOnceIsReadAgain(t *testing.T) {
 // A source that stays gone while the app stays named in front is an error, never another screen under the app's name,
 // and the reads are bounded; a run that ends during the wait stops them.
 func TestSourceGoneForGoodIsAnError(t *testing.T) {
+	setGoneWait(t, time.Hour) // only the number of reads ends them here
 	for _, wire := range []string{"stale element reference", "unknown error"} {
 		t.Run(wire, func(t *testing.T) {
 			d, f := crashDriver(t)
@@ -101,9 +110,7 @@ func TestRemoteStartedAppWithAStaleSourceIsReadAgain(t *testing.T) {
 
 // A read that stalls while the app is asked again ends with the recovery's own limit, not the client's long timeout.
 func TestStalledReadOfAGoneSourceIsBounded(t *testing.T) {
-	old := sourceGoneWait
-	sourceGoneWait = 200 * time.Millisecond
-	t.Cleanup(func() { sourceGoneWait = old })
+	setGoneWait(t, 200*time.Millisecond)
 	d, f := crashDriver(t)
 	f.setFront(crashApp, 4242, 4)
 	f.sessionSourceError("stale element reference")
@@ -135,6 +142,23 @@ func TestCallerDeadlineDuringAGoneSourceIsKept(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	fakeGoneWait(t, func(int) bool { cancel(); return true })
 	if _, err := d.Observe(ctx, driver.ObserveOptions{}); err == nil || strings.Contains(err.Error(), "cannot read its screen") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+// iOS started the crashed app again and its source stays stale: the crash is reported, not a driver error, so the
+// session may still dispatch the launch that recovers from it (driver.ErrAppCrashed).
+func TestSourceGoneForGoodAfterACrashReportsTheCrash(t *testing.T) {
+	setGoneWait(t, time.Hour)
+	d, f := crashDriver(t)
+	f.setFront(crashApp, 4242, 4)
+	observeCrash(t, d)
+	f.setFront(crashApp, 5151, 4)
+	f.sessionSourceError("stale element reference")
+	fakeGoneWait(t, func(int) bool { return true })
+	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
+	wantCode(t, err, errcode.PreconditionFailed)
+	if !errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "process 4242 ended") {
 		t.Fatalf("err=%v", err)
 	}
 }
