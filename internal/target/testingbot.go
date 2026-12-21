@@ -211,12 +211,15 @@ func (p *TestingBotPool) acquire(ctx context.Context, name string, tb config.Tes
 
 // probe asks the device something cheap, to learn whether the hub still knows the session. An iPhone whose app crashed
 // in the last test answers that the app is not running, to every read: terminating the app ends that, and the session
-// is kept.
+// is kept when it then answers.
 func (s *tbSession) probe(ctx context.Context) error {
 	if s.ios != nil {
 		_, err := s.ios.ActiveBundleID(ctx)
 		if apple.AppNotRunning(err) {
-			return (&apple.RemoteApps{C: s.ios}).Terminate(ctx, driver.AppID(s.app))
+			if err := (&apple.RemoteApps{C: s.ios}).Terminate(ctx, driver.AppID(s.app)); err != nil {
+				return err
+			}
+			_, err = s.ios.ActiveBundleID(ctx)
 		}
 		return err
 	}

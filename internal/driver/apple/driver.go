@@ -237,8 +237,20 @@ func (d *Driver) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.R
 // activeAppInfo): the session's app in front reads the session source as before; another app (SpringBoard, a system
 // dialog) reads the session-less source, and the observation names that app. A failing activeAppInfo, or a session
 // source that says its app is gone, falls back (the first to the old path, the second to the front tree). A hub names
-// no front app and reads no screen after a crash: that is crashedErr's error.
+// no front app and reads no screen after a crash: that is crashedErr's error, or one more read when the app has started.
 func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
+	src, app, crash, err := d.readSource(ctx)
+	if err == nil {
+		return src, app, crash, nil
+	}
+	err, started := d.crashedErr(ctx, err)
+	if started {
+		return d.readSource(ctx)
+	}
+	return nil, "", "", err
+}
+
+func (d *Driver) readSource(ctx context.Context) ([]byte, string, string, error) {
 	own := d.opts.BundleID
 	front, pid, ferr := d.c.ActiveApp(ctx)
 	var crash string
@@ -252,7 +264,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	if ferr == nil && front != "" && own != "" && front != own {
 		src, err := d.c.FrontSource(ctx)
 		if err != nil {
-			return nil, "", "", d.crashedErr(ctx, err)
+			return nil, "", "", err
 		}
 		return src, front, crash, nil
 	}
@@ -265,7 +277,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 			return fsrc, front, crash, nil
 		}
 	}
-	return nil, "", "", d.crashedErr(ctx, err)
+	return nil, "", "", err
 }
 
 // startingAppWait is how long an app Fahis has not seen in front may take to start before "not running" is a crash.
@@ -274,47 +286,50 @@ const startingAppWait = time.Second
 // crashedErr turns a hub's refusal to read because the app is not running (AppNotRunning) into the crash's
 // PRECONDITION_FAILED error (driver.ErrAppCrashed), once the app's state confirms it. The end of a process Fahis saw is
 // latched like checkCrash does; an app not seen yet may still be starting, so its state must hold for startingAppWait and
-// nothing is latched. Any other error, and a refusal the state does not confirm, is returned as it is. A local
-// WebDriverAgent also refuses after simctl terminated the app, so there it is never a crash (checkCrash finds those).
-func (d *Driver) crashedErr(ctx context.Context, err error) error {
+// nothing is latched. started reports that the app runs by now: the screen can be read again. Any other error, and a
+// refusal whose state is unknown, is returned as it is. A local WebDriverAgent also refuses after simctl terminated the
+// app, so there it is never a crash (checkCrash finds those).
+func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bool) {
 	if !AppNotRunning(err) || !d.c.Remote() || d.opts.BundleID == "" {
-		return err
-	}
-	stopped := func() bool {
-		state, serr := d.c.AppState(ctx, d.opts.BundleID)
-		return serr == nil && state == AppStateNotRunning
+		return err, false
 	}
 	d.pidMu.Lock()
 	base, detail := d.pidBase, d.crash
 	d.pidMu.Unlock()
-	switch {
-	case detail != "":
-	case !stopped():
-		return err
-	case base == 0:
-		select {
-		case <-time.After(startingAppWait):
-		case <-ctx.Done():
-			return err
+	if detail == "" {
+		state, serr := d.c.AppState(ctx, d.opts.BundleID)
+		if serr == nil && state == AppStateNotRunning && base == 0 {
+			select {
+			case <-time.After(startingAppWait):
+			case <-ctx.Done():
+				return err, false
+			}
+			state, serr = d.c.AppState(ctx, d.opts.BundleID)
 		}
-		if !stopped() {
-			return err
-		}
-		detail = "it ended before Fahis saw it in front"
-	default:
-		detail = fmt.Sprintf("process %d ended", base)
-		d.pidMu.Lock()
-		if d.pidBase == base {
-			d.crash, d.pidBase = detail, 0
-		} else {
-			detail = d.crash // latched by another observation, or "" after resetPID
-		}
-		d.pidMu.Unlock()
-		if detail == "" {
-			return err
+		switch {
+		case serr != nil:
+			return err, false
+		case state != AppStateNotRunning:
+			return err, true
+		case base == 0:
+			detail = "it ended before Fahis saw it in front"
+		default:
+			if detail = d.latchEnded(base); detail == "" {
+				return err, false
+			}
 		}
 	}
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
+	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed), false
+}
+
+// latchEnded latches the end of process base and returns the crash detail; "" when resetPID ran meanwhile.
+func (d *Driver) latchEnded(base int) string {
+	d.pidMu.Lock()
+	defer d.pidMu.Unlock()
+	if d.pidBase == base { // otherwise resetPID ran (d.crash is ""), or another observation latched this crash first
+		d.crash, d.pidBase = fmt.Sprintf("process %d ended", base), 0
+	}
+	return d.crash
 }
 
 // checkCrash compares the app under test's process with the one learned while it was in front (front and pid are

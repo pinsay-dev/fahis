@@ -1,6 +1,7 @@
 package apple
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
@@ -12,8 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/session"
 )
 
 // A crash on a real iPhone behind an Appium hub. Unlike on a simulator, the hub then names no app in front: both
@@ -166,13 +170,27 @@ func TestRemoteStartingAppIsNoCrash(t *testing.T) {
 	d, h := crashHubDriver(t)
 	h.set("crashed", 0, 1)
 	time.AfterFunc(startingAppWait/2, func() { h.set("running", 5151, 4) })
-	_, err := d.Observe(t.Context(), driver.ObserveOptions{})
-	wantCode(t, err, errcode.DriverError) // one unsatisfied poll
+	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
+		t.Fatalf("starting app: app=%q crash=%q", app, crash)
+	}
 	if app, crash := observeCrash(t, d); app != crashApp || crash != "" {
 		t.Fatalf("started app: app=%q crash=%q", app, crash)
 	}
 	h.set("crashed", 0, 1)
 	wantCrash(t, d, "process 5151 ended")
+}
+
+// The step that starts the app reads the screen once, right after: it must get the started app's screen.
+func TestRemoteLaunchWhileTheAppStarts(t *testing.T) {
+	d, h := crashHubDriver(t)
+	h.set("crashed", 0, 1)
+	time.AfterFunc(startingAppWait/2, func() { h.set("running", 5151, 4) })
+	s := session.New("sess_start", d, redact.Policy{}, time.Minute)
+	t.Cleanup(func() { _ = s.Close(context.Background()) })
+	_, after, err := s.Do(t.Context(), action.Action{Op: action.OpLaunch, AppID: crashApp}, action.Policy{AllowedApps: []string{crashApp}})
+	if err != nil || after == nil || after.AppID != crashApp || after.AppCrash != "" {
+		t.Fatalf("launch while the app starts: %+v, %v", after, err)
+	}
 }
 
 // A crash before the app was seen is reported by every read, but does not outlive the app coming to the front.
