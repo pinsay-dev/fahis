@@ -94,7 +94,7 @@ fahis target add tv --platform tizen --app FahisDemo0.demoweb --devtools http://
 
 يكتب `fahis run` افتراضياً `json` و`junit` و`html` ويطبع `report: <path>` لصفحة HTML، أي `.fahis/runs/<runId>/report.html`. ويكتب `--report json,junit,html,md` أيضاً `report.md` وهو ملخص قصير، ويطبع `summary: <path>`. ويُنتجه `fahis report RUN_ID --format md --out summary.md` لاحقاً ([التقارير](reports.md)).
 
-يختار `--report` الملفات التي تُكتب، ولا يبدّل الطرفية بين النص وJSON. تعرض الطرفية الملخص النصي (مع سطر `report:` أو `summary:` المذكور أعلاه عند اختيار `html` أو `md`)، ويكتب `--report json` الملف `.fahis/runs/<runId>/run.json` (ومساره في سطر الملخص). وللحصول على JSON في الخرج القياسي استخدم `fahis run tests/ --json`: يطبع السجل نفسه الذي في `run.json` بدل الملخص النصي.
+يختار `--report` التقارير التي تُكتب بجانب `run.json`؛ و`run.json` نفسه (`.fahis/runs/<runId>/run.json`، ومساره في سطر الملخص) يُكتب دائماً، حتى مع `--report html`. ولا يبدّل `--report` الطرفية بين النص وJSON: تعرض الطرفية الملخص النصي (مع سطر `report:` أو `summary:` المذكور أعلاه عند اختيار `html` أو `md`). وللحصول على JSON في الخرج القياسي استخدم `fahis run tests/ --json`: يطبع السجل نفسه الذي في `run.json` بدل الملخص النصي.
 
 ### `fahis run --tag`
 
