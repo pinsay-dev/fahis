@@ -1,6 +1,7 @@
 package apple
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
 // keyboardTree reads a tree captured from a probe app on a real iPhone (iOS 17.5, 18.7, 26.5, 27.2) or a simulator.
@@ -110,8 +112,8 @@ func TestHideKeyboardDoneKeyThatHidesNothingWarns(t *testing.T) {
 	if n := countPaths(f, "/element/key/click"); n != 1 {
 		t.Fatalf("clicks on the key = %d, want 1", n)
 	}
-	if n := len(dismissRequests(f)); n != 1 {
-		t.Fatalf("WDA dismiss calls = %d, want 1: the keyboard's own key is still tried", n)
+	if n := len(dismissRequests(f)); n != 0 {
+		t.Fatalf("WDA dismiss calls = %d, want 0: one key is tapped, never a second", n)
 	}
 	if !d.keyboardLeft.Load() {
 		t.Fatal("the tap-under-keyboard guard is not armed")
@@ -141,6 +143,8 @@ func TestKeyboardBarKeyChoice(t *testing.T) {
 		{"a label that only contains Done", button("Done and pay", ok+` x="300"`), ""},
 		{"a disabled key", button("Done", `enabled="false" visible="true" x="300"`), ""},
 		{"a hidden key", button("Done", `enabled="true" visible="false" x="300"`), ""},
+		{"two Hide keys beside a Done", button("Hide keyboard", ok+` x="0"`) + button("Hide Keyboard", ok+` x="100"`) + button("Done", ok+` x="300"`), ""},
+		{"the Arabic Hide key", button("إخفاء لوحة المفاتيح", ok+` x="300"`), "إخفاء لوحة المفاتيح"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, _, err := ParseSource([]byte(bar(c.buttons)), SourceOptions{Scale: 2, Platform: driver.IOS})
@@ -158,21 +162,55 @@ func TestKeyboardBarKeyChoice(t *testing.T) {
 	}
 }
 
-func TestHideKeyboardFallsBackToTheKeyboardsOwnKey(t *testing.T) {
-	d, f := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
-	inner := f.override
-	f.override = func(w http.ResponseWriter, r *http.Request) bool {
-		if strings.HasSuffix(r.URL.Path, "/wda/keyboard/dismiss") {
-			f.mu.Lock()
-			f.sourceXML = hkNoKeyboard
-			f.mu.Unlock()
-			writeJSON(w, 200, map[string]any{"value": nil})
-			return true
-		}
-		return inner(w, r)
+// A second window of the app (an overlay, a dialog) can hold a page with its own Done button over an empty layer.
+func TestKeyboardBarKeyIgnoresPagesInASecondWindow(t *testing.T) {
+	tree := func(host string) string {
+		return `<XCUIElementTypeApplication visible="true" x="0" y="0" width="393" height="852">
+<XCUIElementTypeWindow visible="true" x="0" y="0" width="393" height="852"/>
+<XCUIElementTypeWindow visible="true" x="0" y="0" width="393" height="852"><XCUIElementTypeOther visible="true" x="0" y="0" width="393" height="852"><XCUIElementTypeOther visible="true" x="0" y="0" width="393" height="852">` + host + `</XCUIElementTypeOther></XCUIElementTypeOther></XCUIElementTypeWindow>
+<XCUIElementTypeWindow visible="true" x="0" y="0" width="393" height="852"><XCUIElementTypeKeyboard visible="true" x="0" y="567" width="393" height="227"/></XCUIElementTypeWindow>
+</XCUIElementTypeApplication>`
 	}
+	const done = `<XCUIElementTypeButton name="Done" label="Done" enabled="true" visible="true" x="320" y="62" width="60" height="38"/>`
+	for _, c := range []struct{ name, host string }{
+		{"a navigation bar over an empty page", `<XCUIElementTypeNavigationBar visible="true" x="0" y="59" width="393" height="44">` + done + `</XCUIElementTypeNavigationBar><XCUIElementTypeOther visible="false" x="0" y="103" width="393" height="749"/>`},
+		{"a page over a keyboard spacer", `<XCUIElementTypeOther visible="true" x="0" y="0" width="393" height="550">` + done + `</XCUIElementTypeOther><XCUIElementTypeOther visible="false" x="0" y="550" width="393" height="302"/>`},
+		{"a navigation bar far above a keyboard spacer", `<XCUIElementTypeNavigationBar visible="true" x="0" y="59" width="393" height="44">` + done + `</XCUIElementTypeNavigationBar><XCUIElementTypeOther visible="false" x="0" y="550" width="393" height="302"/>`},
+		{"a bar over a shown layer", `<XCUIElementTypeOther visible="true" x="0" y="506" width="393" height="44"><XCUIElementTypeButton name="Done" label="Done" enabled="true" visible="true" x="320" y="510" width="60" height="36"/></XCUIElementTypeOther><XCUIElementTypeOther visible="true" x="0" y="550" width="393" height="302"/>`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, _, err := ParseSource([]byte(tree(c.host)), SourceOptions{Scale: 2, Platform: driver.IOS})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := keyboardBarKey(root, shownKeyboards(root)); n != nil {
+				t.Fatalf("a page button would be tapped: %+v", n.Bounds)
+			}
+		})
+	}
+}
+
+// The key moved or went away between the read and the tap: nothing is tapped and WDA's dismiss is tried as before.
+func TestHideKeyboardDoneKeyNotFoundAgain(t *testing.T) {
+	d, f := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 10, Y: 10, Width: 64, Height: 36}, true)
+	keyboardHideWait = time.Hour // a wait for the keyboard to go would never end
 	res, err := d.Execute(t.Context(), driver.ResolvedAction{Kind: driver.KindHideKeyboard})
-	if err != nil || len(res.Warnings) != 0 || d.keyboardLeft.Load() {
+	if err != nil || !reflect.DeepEqual(res.Warnings, []string{keyboardStaysWarning}) {
 		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	if clicks, dismisses := countPaths(f, "/click"), len(dismissRequests(f)); clicks != 0 || dismisses != 1 {
+		t.Fatalf("clicks = %d, WDA dismiss calls = %d, want 0 and 1", clicks, dismisses)
+	}
+}
+
+func TestHideKeyboardTimeoutWhileTheKeyboardStays(t *testing.T) {
+	d, _ := doneKeyFixture(t, keyboardTree(t, "ios27_bar"), Rect{X: 308, Y: 508, Width: 64, Height: 36}, false)
+	keyboardHideWait = time.Hour
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	_, err := d.Execute(ctx, driver.ResolvedAction{Kind: driver.KindHideKeyboard})
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.ActionTimeout || e.Outcome != errcode.Unknown {
+		t.Fatalf("err = %v, want ACTION_TIMEOUT with outcome unknown", err)
 	}
 }
