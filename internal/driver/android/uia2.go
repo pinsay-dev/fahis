@@ -544,6 +544,16 @@ func (c *UIA2) FindElements(ctx context.Context, using, value string) ([]string,
 	return ids, nil
 }
 
+// refreshSelector matches no element. A find with it makes the UIA2 server refresh its accessibility cache (B2: a UiSelector handle
+// otherwise answers text and attribute reads from that cache, and an app that changes only a field's text never invalidates it).
+const refreshSelector = `new UiSelector().resourceId("dev.pinsay.fahis:id/refresh-accessibility-cache")`
+
+// RefreshCache asks the UIA2 server to refresh its accessibility cache with a find that matches nothing. It changes nothing on the device.
+func (c *UIA2) RefreshCache(ctx context.Context) error {
+	_, err := c.FindElements(ctx, "-android uiautomator", refreshSelector)
+	return err
+}
+
 // Click taps an element (POST /session/{sid}/element/{id}/click).
 func (c *UIA2) Click(ctx context.Context, id string) error {
 	sid, err := c.requireSession()

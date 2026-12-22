@@ -1,0 +1,224 @@
+package android
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+// longReadBack is shortFillWaits with a read-back window far longer than the test needs, for tests that must pass: their read-back ends
+// as soon as the text matches, so the counts they check depend on the fake's reads, not on how fast the machine runs (PR #35).
+func longReadBack(t *testing.T) {
+	t.Helper()
+	shortFillWaits(t)
+	fillReadBackWait = 10 * time.Second
+}
+
+func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "auto", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || res.InputMode != "set_text" {
+		t.Errorf("res = %+v, want verified set_text", res)
+	}
+	if f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("clears=%d IME commits=%d, want 0 and 0", f.clears, len(imeCmds(srv)))
+	}
+	if f.finds != 1 {
+		t.Errorf("finds = %d, want exactly one refresh find", f.finds)
+	}
+}
+
+func TestFill_StaleCacheUntilFind_SetTextModeVerified(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || res.InputMode != "set_text" {
+		t.Errorf("res = %+v, want verified set_text", res)
+	}
+}
+
+func TestFill_StaleCacheUntilFind_IMEModeVerified(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "ime", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || res.InputMode != "ime" {
+		t.Errorf("res = %+v, want verified ime", res)
+	}
+	cmds := imeCmds(srv)
+	if len(cmds) != 1 || cmds[0].Text != "zzzz" {
+		t.Errorf("IME commits = %+v, want one commit of zzzz", cmds)
+	}
+}
+
+func TestFill_StaleCacheUntilFind_WrongTextStillFails(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true, mangle: true}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
+		t.Fatalf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
+	}
+}
+
+func TestFill_StaleCacheUntilFind_AppendBaseAfterFocus(t *testing.T) {
+	longReadBack(t)
+	onFocus := "abcd"
+	f := &webFieldFake{staleUntilFind: true, focusText: &onFocus}
+	f.text, f.shown, f.cached = "abc", "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcdX" {
+		t.Errorf("field = %q, want abcdX: the base read after the focus step must see what the app wrote on focus", f.text)
+	}
+}
+
+func TestEraseText_StaleCacheUntilFind_Verified(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true}
+	f.text, f.shown, f.cached = "abcd", "abcd", "abcd"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-web", Chars: 2}); err != nil {
+		t.Fatalf("erase_text: %v", err)
+	}
+	if f.text != "ab" || f.finds != 1 {
+		t.Errorf("text=%q finds=%d, want ab and one refresh", f.text, f.finds)
+	}
+}
+
+func TestFill_FirstReadMatches_NoRefresh(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{focused: true}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || f.finds != 0 {
+		t.Errorf("verification=%q finds=%d, want verified and no refresh find", res.Verification, f.finds)
+	}
+}
+
+func TestFill_ReadsLag_OneRefreshPerReread(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{focused: true, lagReads: 3}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || f.finds != 3 || f.textReads != 4 {
+		t.Errorf("verification=%q finds=%d textReads=%d, want verified, 3 refreshes and 4 reads", res.Verification, f.finds, f.textReads)
+	}
+}
+
+func TestFill_RefreshFails_OutcomeUnchanged(t *testing.T) {
+	for _, status := range []int{404, 500} {
+		t.Run("right field verifies", func(t *testing.T) {
+			shortFillWaits(t)
+			f := &webFieldFake{focused: true, lagReads: 2, refreshStatus: status}
+			d, _ := newWebFillDriver(t, f, false)
+			res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+			if err != nil {
+				t.Fatalf("fill: %v", err)
+			}
+			if res.Verification != driver.VerificationVerified || f.finds < 1 {
+				t.Errorf("verification=%q finds=%d, want verified after a tried refresh", res.Verification, f.finds)
+			}
+		})
+		t.Run("mangled field still fails", func(t *testing.T) {
+			shortFillWaits(t)
+			f := &webFieldFake{focused: true, mangle: true, refreshStatus: status}
+			d, _ := newWebFillDriver(t, f, false)
+			res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+			if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
+				t.Errorf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
+			}
+			if f.finds < 1 {
+				t.Errorf("finds = %d, want at least one tried refresh", f.finds)
+			}
+		})
+	}
+}
+
+// set_text changes nothing until the field takes focus, so the read-back ends on a mismatch and focusEditor's
+// click makes the text appear; only a refreshed one-shot read sees it, else the field is cleared for the IME.
+func TestFill_StaleCacheUntilFind_TextArrivesBeforeFallback_NoClear(t *testing.T) {
+	shortFillWaits(t)
+	want := "zzzz"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "auto", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.InputMode != "set_text" || res.Verification != driver.VerificationVerified || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("res = %+v clears=%d IME commits=%d, want a verified set_text, nothing cleared, no IME commit", res, f.clears, len(imeCmds(srv)))
+	}
+}
+
+// The append fallback: without the refresh the stale read still shows the base while the selection sits at the
+// end of the text, and the fill is refused.
+func TestFill_StaleCacheUntilFind_AppendTextArrivesBeforeFallback_NoRefusal(t *testing.T) {
+	shortFillWaits(t)
+	want := "X"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("X", "auto", false))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.InputMode != "set_text" || res.Verification != driver.VerificationVerified || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("res = %+v clears=%d IME commits=%d, want a verified set_text, nothing cleared, no IME commit", res, f.clears, len(imeCmds(srv)))
+	}
+}
+
+// PR #35: a refresh can wait for the screen to go idle on the device; it must not stretch the read-back past fillReadBackWait.
+func TestFill_SlowRefresh_ReadBackKeepsItsBudget(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{focused: true, mangle: true, refreshDelay: 3 * time.Second}
+	d, _ := newWebFillDriver(t, f, false)
+	start := time.Now()
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if el := time.Since(start); el > fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most fillReadBackWait (%v) + 1 s", el, fillReadBackWait)
+	}
+	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
+		t.Errorf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
+	}
+}
+
+// PR #35: the one-shot refresh after the keyboard wait is bounded too: a slow one does not hold the fallback.
+func TestFill_SlowRefresh_FallbackReadBounded(t *testing.T) {
+	shortFillWaits(t)
+	want := "zzzz"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want, refreshDelay: 3 * time.Second}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	start := time.Now()
+	_, _ = d.Execute(context.Background(), webFill("zzzz", "auto", true))
+	if el := time.Since(start); el > 3*fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most three read-back windows (%v) + 1 s", el, 3*fillReadBackWait)
+	}
+}

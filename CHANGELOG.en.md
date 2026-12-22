@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: `fill` no longer fails with `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") when the text is in the field but the screen does not change otherwise, for example a TV search field whose query has no results. The UiAutomator2 server answered Fahis's read-back from an old copy of the screen; Fahis now refreshes it before reading the field again. `erase_text` reads the field the same way.
+
 ## 0.1.14 (2026-12-22)
 
 ### Added

@@ -506,8 +506,8 @@ func TestDriver_Execute_FillFlutterWrapperWritesInnerEditText(t *testing.T) {
 		t.Errorf("verification = %q, setText calls = %d; want verified, 1", res.Verification, sets)
 	}
 	wantChild := `new UiSelector().resourceId("unicode-input").className("android.widget.EditText").childSelector(new UiSelector().className("android.widget.EditText").clickable(true))`
-	if len(selectors) != 2 || selectors[1] != wantChild {
-		t.Errorf("selectors = %q, want second %q", selectors, wantChild)
+	if len(selectors) != 3 || selectors[1] != wantChild || selectors[2] != refreshSelector {
+		t.Errorf("selectors = %q, want second %q and third %q", selectors, wantChild, refreshSelector)
 	}
 }
 

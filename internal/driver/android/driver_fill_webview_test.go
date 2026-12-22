@@ -67,6 +67,16 @@ type webFieldFake struct {
 	focusText       *string // PR #20 review: when set, the app writes this into the field when it gains focus
 	staleAfterClick bool    // PR #20 review: after the first click every text read answers stale element reference
 	textReads       int     // text attribute reads so far
+
+	// B2: UIA2 answers text reads of a UiSelector handle from its accessibility cache, which only a find refreshes (the app sends no
+	// event when only the text changes). When set, text reads answer the text as of the last POST .../elements.
+	staleUntilFind bool
+	cached         string // the text the cache holds (staleUntilFind)
+	finds          int    // POST .../elements calls
+
+	// B2: when non-zero, POST .../elements answers this HTTP status with a W3C error body and does not refresh.
+	refreshStatus int
+	refreshDelay  time.Duration // PR #35: POST .../elements answers only after this delay (set before the test starts; read without the lock)
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -103,6 +113,14 @@ func (f *webFieldFake) edit(v string) {
 }
 
 func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/wd/hub/session/sess-1/elements" && f.refreshDelay > 0 {
+		_, _ = io.Copy(io.Discard, r.Body) // lets the server notice a client that gives up
+		select {
+		case <-time.After(f.refreshDelay):
+		case <-r.Context().Done():
+			return
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	const el = "/wd/hub/session/sess-1/element/el-web/"
@@ -206,12 +224,36 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 			writeUIA2JSON(w, *f.echo)
 			return
 		}
+		if f.staleUntilFind {
+			writeUIA2JSON(w, f.cached)
+			return
+		}
 		if f.pending > 0 {
 			f.pending--
 		} else {
 			f.shown = f.text
 		}
 		writeUIA2JSON(w, f.shown)
+	case "/wd/hub/session/sess-1/elements":
+		if f.refreshStatus != 0 {
+			f.finds++
+			w.WriteHeader(f.refreshStatus)
+			_, _ = w.Write([]byte(`{"value":{"error":"unknown error","message":"refresh refused"}}`))
+			return
+		}
+		f.finds++
+		f.cached = f.text
+		writeUIA2JSON(w, []any{})
+	case "/wd/hub/session/sess-1/appium/device/press_keycode":
+		var body struct {
+			Keycode int `json:"keycode"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Keycode == 67 && f.text != "" { // DEL
+			u := []rune(f.text)
+			f.edit(string(u[:len(u)-1]))
+		}
+		writeUIA2JSON(w, nil)
 	default:
 		http.NotFound(w, r)
 	}
