@@ -26,6 +26,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/pinsay-dev/fahis"
+	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -900,4 +901,47 @@ func TestGetDocs(t *testing.T) {
 	}
 	h.mustFail(h.call("get_docs", map[string]any{"topic": "nope"}), "INVALID_INPUT")
 	h.mustFail(h.call("get_docs", map[string]any{"lang": "fr"}), "INVALID_INPUT")
+}
+
+func TestAssertFocusedOnLabelInsideFocusedElementHints(t *testing.T) {
+	h := newHarness(t, listScene(2, -1), nil)
+	id, _ := h.start(nil)
+	h.op.last().setScene(func() driver.RawObservation {
+		card := rawButton(0, "", driver.Bounds{0, 0, 500, 300}, true)
+		card.ResourceID = "card"
+		label := rawButton(1, "Secret Value", driver.Bounds{0, 0, 400, 50}, false)
+		label.ResourceID = "title"
+		card.Children = []*driver.RawNode{label}
+		return rawBase(rawRoot(card))
+	})
+	pred := map[string]any{"kind": "focused", "selector": map[string]any{"accessibilityId": "title"}}
+	e := h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": pred}), "ASSERTION_FAILED")
+	if !strings.Contains(e.Message, assertion.FocusHint) || strings.Contains(e.Message, "Secret Value") {
+		t.Errorf("assert_state message %q", e.Message)
+	}
+}
+
+func TestInvalidInputNamesMissingFields(t *testing.T) {
+	h := newHarness(t, listScene(2, -1), nil)
+	id, _ := h.start(nil)
+	msg := func(tool string, args map[string]any) string {
+		return h.mustFail(h.call(tool, args), "INVALID_INPUT").Message
+	}
+	if got := msg("start_session", map[string]any{"target": "tv"}); got != `invalid input at /: missing required field "requestId"` {
+		t.Errorf("start_session: %q", got)
+	}
+	if got := msg("press_dpad", map[string]any{"sessionId": id}); got != `invalid input at /: missing required fields "requestId", "key"` {
+		t.Errorf("press_dpad: %q", got)
+	}
+	// An unknown field and a wrong type keep the old message: the caller's names and values stay out of it.
+	for _, tc := range []struct{ tool, raw, want string }{
+		{"get_screen", `{"sessionId":"s","bogusField":1}`, "INVALID_INPUT: invalid input at /"},
+		{"press_dpad", `{"sessionId":"s","requestId":"r","key":"UP","repeat":"x"}`, "INVALID_INPUT: invalid input at /repeat"},
+		// A missing field inside a oneOf: the first branch may not be the one meant, so nothing is named.
+		{"assert_state", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"text":{}}}}`, "INVALID_INPUT: invalid input at /predicate/selector/text"},
+	} {
+		if got := validateInput(tc.tool, []byte(tc.raw)); got == nil || got.Error() != tc.want {
+			t.Errorf("%s %s: %v, want %q", tc.tool, tc.raw, got, tc.want)
+		}
+	}
 }

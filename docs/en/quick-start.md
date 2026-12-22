@@ -15,7 +15,7 @@ The shortest path, when an AI agent (Claude Code, Cursor, Copilot) does the work
 
 1. Install: `npm i -g @pinsay/fahis`, or in a project `npm i -D @pinsay/fahis` and run `npx fahis` instead of `fahis`.
 2. Check the computer with `fahis doctor`. If the Android SDK is missing, `fahis doctor --fix` installs a managed one; it prints a plan and writes each licence text to a file you can read before you accept (see [doctor --fix and SDK Licences](doctor-licenses.md)).
-3. In your project folder, run `fahis init`. It writes `fahis.config.json`, the agent instructions, the three Fahis skills (for Claude Code, under `.claude/skills/`) and the MCP server entry for your agent (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`). Approve the `fahis` MCP server when your agent asks.
+3. In your project folder, run `fahis init`. It writes `fahis.config.json`; for Claude Code `CLAUDE.md`, `.mcp.json` and `.claude/skills/`; for Cursor `.cursor/mcp.json` and `.cursor/rules/fahis.mdc`; for Copilot `.vscode/mcp.json` and `.github/copilot-instructions.md`. `--agents claude` writes for one agent; `--agents=` writes only `fahis.config.json`. Approve the `fahis` MCP server when your agent asks.
 4. Add your app: `fahis target add <name> --apk <file> --avd <avd-name>` (see [CLI Reference](cli.md)). Start the emulator with `fahis device start <avd-name> --platform android`.
 5. Ask the agent to explore the app and write tests. It reads the references with `fahis docs yaml-tests` (MCP tool `get_docs`).
 6. Turn the drafts into validated tests: `fahis validate --promote tests/`.
@@ -78,14 +78,14 @@ fahis device stop emulator-5554
 
 ## 6. Explore with an AI Agent (MCP)
 
-Create the configuration and the agent files. `fahis init` also connects the MCP server for each agent it writes for:
+Create the configuration and the agent files. `fahis init` writes `fahis.config.json`; for Claude Code `CLAUDE.md`, `.mcp.json` and `.claude/skills/`; for Cursor `.cursor/mcp.json` and `.cursor/rules/fahis.mdc`; for Copilot `.vscode/mcp.json` and `.github/copilot-instructions.md`; it also connects the MCP server for each agent it writes for. `--agents claude` writes for one agent; `--agents=` writes only `fahis.config.json`.
 
 ```sh
 fahis init --platform android
 fahis target add android-dev --apk ./app-debug.apk --avd fahis-api-35
 ```
 
-`fahis init` writes `fahis.config.json`, the instructions for Claude Code, Cursor and Copilot, the Fahis skills and the MCP entry (`fahis mcp`); approve the server when your agent asks. `fahis target add` adds the app as a target and to `allowedApps`. Run `fahis mcp --target android-dev` yourself only for a client that `fahis init` does not configure. See [MCP Server](mcp.md) for client setup, the tools and the safety rules.
+Approve the `fahis` MCP server (`fahis mcp`) when your agent asks. `fahis target add` adds the app as a target and to `allowedApps`. Run `fahis mcp --target android-dev` yourself only for a client that `fahis init` does not configure. See [MCP Server](mcp.md) for client setup, the tools and the safety rules.
 
 ## 7. Save, Validate and Run a Test
 

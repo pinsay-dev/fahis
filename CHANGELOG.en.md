@@ -4,8 +4,17 @@
 
 ## Unreleased
 
+### Added
+- `press_dpad` accepts the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). On TV web they send key codes 403 to 406 (`ColorF0Red` … `ColorF3Blue`). Most apps ignore them unless they handle these keys; a browser run does not check `tizen.tvinputdevice.registerKey` ([TV Compatibility](docs/en/tv-compatibility.md#tizen-browser-targets-keys-text-and-focus)) (the TV web part was checked on headless Chrome and Chromium 63, not on a TV).
+- `get_focused_element` returns `texts`: the visible texts of the focused element and of what is inside it (an element with no text gives its accessible name; at most 20). A client that checks answers against the previous schema must take the new one ([MCP Server](docs/en/mcp.md)).
+
 ### Fixed
 - Android: `fill` no longer fails with `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") when the text is in the field but the screen does not change otherwise, for example a TV search field whose query has no results. The UiAutomator2 server answered Fahis's read-back from an old copy of the screen; Fahis now refreshes it before reading the field again. `erase_text` reads the field the same way.
+- `focused`: when the matched element is a label inside the focused element, the failure now says that it is inside the focused element and does not have focus itself, and names the `within_bounds` check to use ([Waits and Assertions](docs/en/waits-assertions.md)).
+- TV web: a screen's `locale` and `layoutDirection` are read at `<body>` (inherited from `<html>`), not at `<html>` alone; when neither states a direction, at the closest element that holds all the visible text. A page whose `<html>` says `en` but whose `<body>` or root container says `ar` and `rtl` now reports `ar` and `rtl`, as its elements do. A page with two languages side by side still reports `en` and `ltr` (checked on headless Chrome and Chromium 63, not on a TV).
+- MCP: a call that leaves out a required field of the tool (for example `requestId`) now names it. Inside a predicate, selector or action the message still gives only the place.
+- `fahis doctor`: when `sdb` or `tizen` is missing, the fix text starts with the browser way (add a target with `--devtools`), then the TV way.
+- `fahis init --help` lists the files `init` writes, for each agent, and both forms of `--agents`.
 
 ## 0.1.14 (2026-12-22)
 

@@ -43,6 +43,8 @@ Fahis 0.1.14 is published on npm (`npm install -g @pinsay/fahis`, or `npx @pinsa
 
 ## Quick Start
 
+`fahis init` writes `fahis.config.json`; for Claude Code `CLAUDE.md`, `.mcp.json` and `.claude/skills/`; for Cursor `.cursor/mcp.json` and `.cursor/rules/fahis.mdc`; for Copilot `.vscode/mcp.json` and `.github/copilot-instructions.md`. `--agents claude` writes for one agent; `--agents=` writes only `fahis.config.json`.
+
 ```sh
 fahis doctor --platform android
 fahis device start fahis-api-35 --platform android

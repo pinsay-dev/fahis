@@ -160,6 +160,10 @@
                 "SELECT",
                 "BACK",
                 "HOME",
+                "RED",
+                "GREEN",
+                "YELLOW",
+                "BLUE",
                 "MEDIA_PLAY",
                 "MEDIA_PAUSE",
                 "MEDIA_PLAY_PAUSE",
@@ -1661,6 +1665,13 @@
             },
             "snapshotId": {
               "$ref": "#/$defs/Id"
+            },
+            "texts": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
             }
           },
           "required": [

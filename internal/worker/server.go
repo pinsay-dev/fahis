@@ -131,7 +131,7 @@ func New(cfg Config) (*Server, error) {
 // warnings, element text and names, expected/observed values). Only strings under them are scrubbed, so protocol
 // values (codes, outcomes, session/snapshot IDs, refs, keys, enums) are never rewritten.
 var scrubKeys = map[string]bool{
-	"message": true, "reason": true, "warnings": true, "text": true, "name": true,
+	"message": true, "reason": true, "warnings": true, "text": true, "texts": true, "name": true,
 	"expected": true, "observed": true, "value": true,
 }
 

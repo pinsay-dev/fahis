@@ -175,7 +175,7 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `fill` | `target`, exactly one of `text` or `secret`, `replace` (default `true`), `inputMode` (`auto` default, `set_text`, `ime`) |
 | `swipe` | `direction` (`left`, `right`, `up`, `down`), optional `target`, `distance` (0.1 to 0.9, default 0.6), `durationMs` (50 to 5000, default 300) |
 | `navigate` | `target`, `direction` (`next` or `back`), optional `forwardSwipe` (`left` or `right`) |
-| `press_dpad` | `key` (`UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK`, `HOME`; and, Tizen only, `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT`, `MEDIA_PREVIOUS`; `HOME` is refused on Tizen), `repeat` (1 to 20, default 1) |
+| `press_dpad` | `key` (`UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK`, `HOME`; the color keys `RED`, `GREEN`, `YELLOW`, `BLUE` on TV web, Android and Android TV; and, Tizen only, `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT`, `MEDIA_PREVIOUS`; `HOME` is refused on Tizen), `repeat` (1 to 20, default 1) |
 | `launch` | `appId` (an `allowedApps` entry, or `$app`), `clearState` (boolean), `permissions` (map), `arguments` (map, see [Launch Arguments](#launch-arguments)) |
 | `terminate` | `appId` (an `allowedApps` entry, or `$app`); the Maestro `stopApp` |
 | `open_link` | `url`, `appId` (default `$app`) |

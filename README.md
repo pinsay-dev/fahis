@@ -43,6 +43,8 @@
 
 ## البداية السريعة
 
+يكتب `fahis init` `fahis.config.json`؛ ولـ Claude Code الملفات `CLAUDE.md` و`.mcp.json` و`.claude/skills/`؛ ولـ Cursor الملفان `.cursor/mcp.json` و`.cursor/rules/fahis.mdc`؛ ولـ Copilot الملفان `.vscode/mcp.json` و`.github/copilot-instructions.md`. يكتب `--agents claude` لوكيل واحد؛ ويكتب `--agents=` الملف `fahis.config.json` وحده.
+
 ```sh
 fahis doctor --platform android
 fahis device start fahis-api-35 --platform android

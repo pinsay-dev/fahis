@@ -65,7 +65,17 @@ func (a *app) newInitCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "init [DIR]",
 		Short: "Initialize Fahis configuration and agent templates",
-		Args:  cobra.MaximumNArgs(1),
+		Long: `Initialize Fahis configuration and agent templates.
+
+It writes these files:
+  fahis.config.json                   always
+  Claude Code: CLAUDE.md, .mcp.json, .claude/skills/
+  Cursor:      .cursor/mcp.json, .cursor/rules/fahis.mdc
+  Copilot:     .vscode/mcp.json, .github/copilot-instructions.md
+
+--agents claude writes the files for one agent.
+--agents= writes only fahis.config.json.`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
 			if len(args) == 1 {
@@ -76,7 +86,7 @@ func (a *app) newInitCmd() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringArrayVar(&platforms, "platform", []string{"android"}, "Target platform (repeatable)")
-	f.StringSliceVar(&agents, "agents", initAgents, "Agent templates to generate")
+	f.StringSliceVar(&agents, "agents", initAgents, "Agents to write files for (empty: only fahis.config.json)")
 	f.BoolVar(&force, "force", false, "Overwrite generated Fahis files and marked sections")
 	return cmd
 }
