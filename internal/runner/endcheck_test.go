@@ -14,30 +14,55 @@ import (
 )
 
 // endDriver is the runner's fake driver, applying obs to every observation after the first action ran.
+//
+// Which reads belong to the last step and which one is the end check is decided by counting, never by the clock: the
+// reads after the first action are numbered, and once stepReads (what the same test reads with the end check off,
+// learned by learnStepReads) is known, read number stepReads+1 is the end check's. stepReads 0 means "not learned".
 type endDriver struct {
 	*fakeDriver
 	obs func(o *driver.RawObservation) error
-	// hang makes every read later than 40 ms after the last action block until its context ends.
+	// hang makes the end check's read block until its context ends.
 	hang bool
+	// lateClean makes a hanging read return a clean snapshot and no error once its context ended.
+	lateClean bool
+	stepReads int
 
-	mu       sync.Mutex
-	observes int
-	execDone time.Time
+	mu         sync.Mutex
+	observes   int
+	afterExec  int // reads started after the first action
+	endReading bool
+}
+
+// endRead reports whether the read in progress is the end check's.
+func (d *endDriver) endRead() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.endReading
 }
 
 func (d *endDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
-	if d.executeCount() >= 1 {
+	acted := d.executeCount() >= 1
+	end := false
+	if acted {
 		time.Sleep(3 * time.Millisecond) // a read after an action is stamped later than the action's end, even with a 1 ms window
+		d.mu.Lock()
+		d.afterExec++
+		end = d.stepReads > 0 && d.afterExec > d.stepReads
+		d.endReading = end
+		d.mu.Unlock()
 	}
-	if d.hang && d.executeCount() >= 1 && d.sinceExec() >= 40*time.Millisecond {
+	if d.hang && end {
 		<-ctx.Done()
+		if d.lateClean {
+			return d.fakeDriver.Observe(context.Background(), o)
+		}
 		return driver.RawObservation{}, ctx.Err()
 	}
 	raw, err := d.fakeDriver.Observe(ctx, o)
 	d.mu.Lock()
 	d.observes++
 	d.mu.Unlock()
-	if err != nil || d.obs == nil || d.executeCount() < 1 {
+	if err != nil || d.obs == nil || !acted {
 		return raw, err
 	}
 	if oerr := d.obs(&raw); oerr != nil {
@@ -46,24 +71,16 @@ func (d *endDriver) Observe(ctx context.Context, o driver.ObserveOptions) (drive
 	return raw, nil
 }
 
-func (d *endDriver) Execute(ctx context.Context, ra driver.ResolvedAction) (driver.ActionResult, error) {
-	res, err := d.fakeDriver.Execute(ctx, ra)
-	d.mu.Lock()
-	d.execDone = time.Now()
-	d.mu.Unlock()
-	return res, err
-}
-
-func (d *endDriver) sinceExec() time.Duration {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return time.Since(d.execDone)
-}
-
 func (d *endDriver) observeCount() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.observes
+}
+
+func (d *endDriver) readsAfterExec() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.afterExec
 }
 
 type endOpener struct{ drv *endDriver }
@@ -83,11 +100,29 @@ func withEndCheck(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { endCrashWindow = old })
 }
 
+// learnStepReads is (with no expect and no obs) how many reads after the first action the steps make with the end check off: every later read is
+// the end check's.
+func learnStepReads(t *testing.T, guardMs, steps string) int {
+	t.Helper()
+	withEndCheck(t, -1)
+	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}}
+	o := testOptions(endOpener{d})
+	o.RunsDir = ""
+	if tr := guardRun(t, o, guardMs, steps, ""); tr.Result != Passed {
+		t.Fatalf("the learning run did not pass: %s", tr.Result)
+	}
+	return d.readsAfterExec()
+}
+
 // endRun runs steps with the end check window and returns the result and the driver's observation count.
 func endRun(t *testing.T, window time.Duration, guardMs, extraTop, steps string, obs func(*endDriver) func(*driver.RawObservation) error) (*TestResult, int) {
 	t.Helper()
+	var stepReads int
+	if window >= 0 {
+		stepReads = learnStepReads(t, guardMs, steps)
+	}
 	withEndCheck(t, window)
-	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}}
+	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}, stepReads: stepReads}
 	if obs != nil {
 		d.obs = obs(d)
 	}
@@ -167,14 +202,16 @@ func TestEndCheck_ReadErrorPasses(t *testing.T) {
 	tr, _ := endRun(t, 50*time.Millisecond, "1000", "", assertThenTap, func(d *endDriver) func(*driver.RawObservation) error {
 		return func(*driver.RawObservation) error {
 			// Only the end check's read fails: the tap's own post-action capture must still work.
-			if d.sinceExec() < 40*time.Millisecond {
+			if !d.endRead() {
 				return nil
 			}
 			return errcode.New(errcode.DriverError, "boom")
 		}
 	})
-	if tr.Result != Passed || endStepOf(t, tr) != nil {
-		t.Fatalf("result=%s end-check=%+v", tr.Result, endStepOf(t, tr))
+	w := lastAttempt(tr).Warnings
+	if tr.Result != Passed || endStepOf(t, tr) != nil || len(w) != 1 ||
+		w[0] != "the app could not be checked after the last step (DRIVER_ERROR): a crash after it would not be seen" {
+		t.Fatalf("result=%s end-check=%+v warnings=%q", tr.Result, endStepOf(t, tr), w)
 	}
 }
 
@@ -206,14 +243,15 @@ func TestEndCheck_NoAction(t *testing.T) {
 func TestEndCheck_WaitsForTheWindow(t *testing.T) {
 	tr, _ := endRun(t, 300*time.Millisecond, "1000", "", assertThenTap, func(d *endDriver) func(*driver.RawObservation) error {
 		return func(o *driver.RawObservation) error {
-			if d.sinceExec() >= 200*time.Millisecond {
+			if d.endRead() {
 				o.AppCrash = "process 1 ended"
 			}
 			return nil
 		}
 	})
-	if tr.Result != Failed || endStepOf(t, tr) == nil {
-		t.Fatalf("result=%s end-check=%+v", tr.Result, endStepOf(t, tr))
+	// The crash shows on the end check's own read (counted, not timed); that the read waited for the window is its duration.
+	if s := endStepOf(t, tr); tr.Result != Failed || s == nil || s.DurationMs < 100 {
+		t.Fatalf("result=%s end-check=%+v", tr.Result, s)
 	}
 }
 
@@ -244,19 +282,53 @@ const endTimeoutMsg = "the test's time ended before the app could be checked aft
 
 func endTimeoutRun(t *testing.T, window, timeout time.Duration, hang bool) *TestResult {
 	t.Helper()
+	return endTimeoutRunWith(t, window, timeout, hang, false, "")
+}
+
+func endTimeoutRunWith(t *testing.T, window, timeout time.Duration, hang, lateClean bool, extraTop string) *TestResult {
+	t.Helper()
+	stepReads := learnStepReads(t, "1000", assertThenTap)
 	withEndCheck(t, window)
-	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}, hang: hang}
+	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}, hang: hang, lateClean: lateClean, stepReads: stepReads}
 	o := testOptions(endOpener{d})
 	o.RunsDir = ""
 	o.Timeout = timeout
-	return guardRun(t, o, "1000", assertThenTap, "")
+	return guardRun(t, o, "1000", assertThenTap, extraTop)
 }
 
 func wantEndTimeout(t *testing.T, tr *TestResult) {
 	t.Helper()
 	s := endStepOf(t, tr)
-	if tr.Result == Passed || s == nil || s.ErrorCode != string(errcode.ActionTimeout) || s.Message != endTimeoutMsg {
-		t.Fatalf("result=%s end-check=%+v", tr.Result, s)
+	if tr.Result != InfrastructureError || tr.ExitCode != errcode.ExitInfrastructure || s == nil ||
+		s.ErrorCode != string(errcode.ActionTimeout) || s.Outcome != string(errcode.Unknown) || s.Message != endTimeoutMsg {
+		t.Fatalf("result=%s exit=%d end-check=%+v", tr.Result, tr.ExitCode, s)
+	}
+}
+
+func TestEndCheck_CleanReadAfterTheDeadline(t *testing.T) {
+	wantEndTimeout(t, endTimeoutRunWith(t, 50*time.Millisecond, 400*time.Millisecond, true, true, ""))
+}
+
+func TestEndCheck_DeadlineIsNotMatchedByExpect(t *testing.T) {
+	tr := endTimeoutRunWith(t, 2*time.Second, 300*time.Millisecond, false, false, "expect: {result: failed}\n")
+	wantEndTimeout(t, tr)
+	if tr.Expectation != nil && tr.Expectation.Matched {
+		t.Fatalf("expectation = %+v", tr.Expectation)
+	}
+}
+
+func TestEndCheck_ExpectStepNeverMatchesTheEndCheck(t *testing.T) {
+	steps := assertTitle + strings.Replace(tapGo, "id: go", "id: end-check", 1)
+	tr, _ := endRun(t, 50*time.Millisecond, "1000", "expect: {result: failed, step: end-check, errorCode: PRECONDITION_FAILED}\n", steps, crashObs)
+	if tr.Result != Failed || tr.Expectation == nil || tr.Expectation.Matched || stepByID(lastAttempt(tr), "expect") == nil {
+		t.Fatalf("result=%s expectation=%+v", tr.Result, tr.Expectation)
+	}
+}
+
+func TestEndCheck_ExpectWithoutStepMatchesACrash(t *testing.T) {
+	tr, _ := endRun(t, 50*time.Millisecond, "1000", "expect: {result: failed, errorCode: PRECONDITION_FAILED}\n", assertThenTap, crashObs)
+	if tr.Result != Passed || tr.Expectation == nil || !tr.Expectation.Matched {
+		t.Fatalf("result=%s expectation=%+v", tr.Result, tr.Expectation)
 	}
 }
 

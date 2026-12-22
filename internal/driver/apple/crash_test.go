@@ -2,11 +2,15 @@ package apple
 
 import (
 	"context"
+	"encoding/base64"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
 // ASR-02: the Apple driver never reported a crash, so an "absent" check passed on the home screen an iOS app had
@@ -230,5 +234,69 @@ func TestAppUnderTestNotRunningNoBundleID(t *testing.T) {
 	d.opts.BundleID = ""
 	if gone, err := d.AppUnderTestNotRunning(t.Context()); err == nil || gone {
 		t.Fatalf("no bundle id: %v, %v", gone, err)
+	}
+}
+
+// hangDriver is a remote driver on an in-memory hub that never answers an execute script holding hang (until the
+// request's context ends) and says apps/state 1 (not running).
+func hangDriver(t *testing.T, hang string) (*Driver, *RemoteApps) {
+	t.Helper()
+	reply := func(body string) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}},
+			Body: io.NopCloser(strings.NewReader(body))}, nil
+	}
+	hc := &http.Client{Transport: memoryTransport(func(r *http.Request) (*http.Response, error) {
+		var b []byte
+		if r.Body != nil {
+			b, _ = io.ReadAll(r.Body)
+		}
+		switch {
+		case strings.Contains(string(b), hang):
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		case strings.HasSuffix(r.URL.Path, "/screenshot"):
+			return reply(`{"value":"` + base64.StdEncoding.EncodeToString(pngOf(786, 1704)) + `"}`)
+		case strings.HasSuffix(r.URL.Path, "/window/rect"):
+			return reply(`{"value":{"x":0,"y":0,"width":393,"height":852}}`)
+		case strings.Contains(string(b), "queryAppState"):
+			return reply(`{"value":1}`)
+		}
+		return reply(`{"value":null}`)
+	})}
+	c, err := NewRemoteClient("https://hub.test/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps := &RemoteApps{C: c}
+	d, err := New(t.Context(), c, Options{Platform: driver.IOS, BundleID: crashApp, Remote: true, Apps: apps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, apps
+}
+
+// K needs the launch command itself to have been sent: a terminate before it that did not answer is no start crash.
+func TestAppUnderTestNotRunningTerminateDidNotAnswer(t *testing.T) {
+	d, apps := hangDriver(t, "terminateApp")
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := apps.LaunchWithArguments(ctx, crashApp, nil); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "the launch command was not sent") {
+		t.Fatalf("terminate unanswered: %v, %v", gone, err)
+	}
+}
+
+func TestAppUnderTestNotRunningLaunchDidNotAnswer(t *testing.T) {
+	d, apps := hangDriver(t, "launchApp")
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := apps.LaunchWithArguments(ctx, crashApp, nil); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || !gone {
+		t.Fatalf("launch unanswered: %v, %v", gone, err)
 	}
 }

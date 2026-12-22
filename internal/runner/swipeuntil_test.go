@@ -16,9 +16,12 @@ import (
 type scrollDriver struct {
 	*fakeDriver
 	scene func(k int) []*driver.RawNode
-	// crashFrom, when positive, reports a crash of the app under test once that many actions ran.
-	crashFrom int
-	crashSeen time.Time
+	// crashFrom, when positive, reports a crash of the app under test once that many actions ran, on every read after
+	// the stepReads-th one made since (counted, not timed: the reads of the steps, then the end check's). stepReads is
+	// what the same test reads with the end check off; 0 means not learned, and no crash is reported.
+	crashFrom       int
+	stepReads       int
+	afterCrashPoint int // reads made since crashFrom actions ran
 }
 
 func (d *scrollDriver) Observe(context.Context, driver.ObserveOptions) (driver.RawObservation, error) {
@@ -29,11 +32,9 @@ func (d *scrollDriver) Observe(context.Context, driver.ObserveOptions) (driver.R
 		Viewport: driver.Viewport{Width: 1080, Height: 2400, Unit: "px"}, Root: root, CapturedAt: time.Now().UTC(),
 	}
 	if d.crashFrom > 0 && d.executeCount() >= d.crashFrom {
-		// The crash shows 250 ms after the action that led to it: only the end check's read sees it.
-		if d.crashSeen.IsZero() {
-			d.crashSeen = time.Now()
-		}
-		if time.Since(d.crashSeen) >= 250*time.Millisecond {
+		// The crash shows only to the reads after the steps' own: the end check's.
+		d.afterCrashPoint++
+		if d.stepReads > 0 && d.afterCrashPoint > d.stepReads {
 			raw.AppCrash = "process 1 ended"
 		}
 	}
@@ -276,15 +277,25 @@ func TestSwipeUntilSurfaceLeavesTheScreen(t *testing.T) {
 
 // A swipe with until after a terminate is a mutating action of its own: the end check runs after it.
 func TestSwipeUntilAfterTerminateStillGetsTheEndCheck(t *testing.T) {
-	withEndCheck(t, 400*time.Millisecond)
-	op := newScrollOpener(movingFeed(9, 2))
-	op.drv.crashFrom = 2
 	steps := "  - id: done\n    assert:\n      predicate: {kind: exists, selector: {resourceId: row}}\n" +
 		"  - id: bye\n    terminate:\n      appId: \"$app\"\n" +
 		swipeStep("{selector: {resourceId: goal}}", "")
-	o := testOptions(op)
-	o.RunsDir = ""
-	tr := runOne(t, o, writeTest(t, t.TempDir(), "su.fahis.yaml", "", steps))
+	run := func(op *scrollOpener) *TestResult {
+		o := testOptions(op)
+		o.RunsDir = ""
+		return runOne(t, o, writeTest(t, t.TempDir(), "su.fahis.yaml", "", steps))
+	}
+	withEndCheck(t, -1)
+	learn := newScrollOpener(movingFeed(9, 2))
+	learn.drv.crashFrom = 2
+	if tr := run(learn); tr.Result != Passed {
+		t.Fatalf("the learning run did not pass: %s", tr.Result)
+	}
+	withEndCheck(t, 400*time.Millisecond)
+	op := newScrollOpener(movingFeed(9, 2))
+	op.drv.crashFrom = 2
+	op.drv.stepReads = learn.drv.afterCrashPoint
+	tr := run(op)
 	if s := endStepOf(t, tr); tr.Result != Failed || s == nil || s.ErrorCode != string(errcode.PreconditionFailed) {
 		t.Fatalf("result=%s end-check=%+v steps=%+v", tr.Result, s, lastAttempt(tr).Steps)
 	}

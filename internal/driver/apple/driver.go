@@ -450,10 +450,15 @@ func (d *Driver) AppUnderTestInFront(ctx context.Context) (bool, error) {
 }
 
 // AppUnderTestNotRunning reports whether WDA says the app under test's process does not run (apps/state 1). The runner
-// asks it after a launch that did not answer: an app that died while starting.
+// asks it after a launch that did not answer: an app that died while starting. A launch is "terminate, then launch": when
+// the app manager says the launch command itself was never sent (the terminate before it did not answer), "not running"
+// is no crash and the answer is an UNSUPPORTED_CAPABILITY error (the runner's probe stops on it).
 func (d *Driver) AppUnderTestNotRunning(ctx context.Context) (bool, error) {
 	if d.opts.BundleID == "" {
 		return false, errcode.New(errcode.UnsupportedCapability, "no app under test")
+	}
+	if ls, ok := d.opts.Apps.(interface{ LaunchSent() bool }); ok && !ls.LaunchSent() {
+		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
 	}
 	state, err := d.c.AppState(ctx, d.opts.BundleID)
 	return err == nil && state == AppStateNotRunning, err

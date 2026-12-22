@@ -76,7 +76,8 @@ func applyExpect(x *testspec.Expectation, a Attempt) (Result, string, Expectatio
 			return a.Result, a.ErrorCode, rec, nil
 		}
 		norm := func(s string) string { return arabic.Normalize(arabic.Default, s) }
-		if !neverExpected[actual.ID] && slices.Contains(testspec.ExpectableCodes, actual.ErrorCode) &&
+		// The synthetic end check is never the step an expect.step names, even when a step of the test has its id.
+		if !neverExpected[actual.ID] && !(actual.Op == "end_check" && x.Step != "") && slices.Contains(testspec.ExpectableCodes, actual.ErrorCode) &&
 			(x.Step == "" || slices.Contains(chain, x.Step)) &&
 			(x.ErrorCode == "" || actual.ErrorCode == x.ErrorCode) &&
 			(x.MessageContains == "" || strings.Contains(norm(actual.Message), norm(x.MessageContains))) {

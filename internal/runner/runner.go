@@ -1168,9 +1168,18 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
 		return finish(Failed, string(errcode.AssertionFailed)).Attempt
 	}
-	if sr := e.endCheck(ctx); sr != nil {
+	sr, warn := e.endCheck(ctx)
+	if warn != "" {
+		out.Warnings = append(out.Warnings, warn)
+	}
+	if sr != nil {
+		f := stepFail{code: sr.ErrorCode, msg: sr.Message, id: sr.ID}
+		if sr.ErrorCode == string(errcode.ActionTimeout) {
+			// The app was not checked: an unknown verdict (infrastructure error, never retried, never matched by expect).
+			sr.Outcome, f.outcome = string(errcode.Unknown), string(errcode.Unknown)
+		}
 		out.Steps = append(out.Steps, *sr)
-		return failWith(stepFail{code: sr.ErrorCode, msg: sr.Message, id: sr.ID}).Attempt
+		return failWith(f).Attempt
 	}
 	return finish(Passed, "").Attempt
 }
