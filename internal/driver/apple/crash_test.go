@@ -209,3 +209,26 @@ func TestAppUnderTestInFront(t *testing.T) {
 		t.Fatalf("unknown state: %v, %v", in, err)
 	}
 }
+
+// After a launch that did not answer, apps/state tells an app that died while starting (1) from one that runs.
+func TestAppUnderTestNotRunning(t *testing.T) {
+	d, f := crashDriver(t)
+	for state, want := range map[int]bool{1: true, 4: false, 3: false} {
+		f.setFront(springboard, 77, state)
+		if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || gone != want {
+			t.Fatalf("state %d: %v, %v", state, gone, err)
+		}
+	}
+	f.setFront(springboard, 77, 0) // apps/state not answered
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err == nil || gone {
+		t.Fatalf("unknown state: %v, %v", gone, err)
+	}
+}
+
+func TestAppUnderTestNotRunningNoBundleID(t *testing.T) {
+	d, _ := crashDriver(t)
+	d.opts.BundleID = ""
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err == nil || gone {
+		t.Fatalf("no bundle id: %v, %v", gone, err)
+	}
+}

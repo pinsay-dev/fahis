@@ -449,6 +449,16 @@ func (d *Driver) AppUnderTestInFront(ctx context.Context) (bool, error) {
 	return state == AppStateRunningForeground, err
 }
 
+// AppUnderTestNotRunning reports whether WDA says the app under test's process does not run (apps/state 1). The runner
+// asks it after a launch that did not answer: an app that died while starting.
+func (d *Driver) AppUnderTestNotRunning(ctx context.Context) (bool, error) {
+	if d.opts.BundleID == "" {
+		return false, errcode.New(errcode.UnsupportedCapability, "no app under test")
+	}
+	state, err := d.c.AppState(ctx, d.opts.BundleID)
+	return err == nil && state == AppStateNotRunning, err
+}
+
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or reset the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()

@@ -1557,6 +1557,15 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 		dispatchTimeout = bound
 	}
 	dcancel()
+	if err != nil && dispatchTimeout > 0 && confirmLaunch {
+		if cerr := e.startCrash(ctx, bound); cerr != nil {
+			// The launch was sent and the app is known not to run: a known failure of the app, not an unknown outcome.
+			dispatchTimeout = 0
+			sr.Warnings = res.Warnings
+			failStep(cerr, string(errcode.Failed))
+			return sr, false
+		}
+	}
 	sr.Outcome = res.Outcome
 	sr.Warnings = res.Warnings
 	if err == nil {
@@ -1702,6 +1711,47 @@ func (e *executor) appBehind(ctx context.Context) bool {
 	}
 	in, err := p.AppUnderTestInFront(ctx)
 	return err == nil && in
+}
+
+// appRunProber is a driver that can tell whether the app under test's process runs (the Apple driver).
+type appRunProber interface {
+	AppUnderTestNotRunning(ctx context.Context) (bool, error)
+}
+
+// launchProbeWait is how long startCrash waits for the driver to say whether the app runs. A hub iPhone whose app
+// died in init does not answer for about 60 s (measured on TestingBot, iOS 26.5).
+var launchProbeWait = 90 * time.Second
+
+// startCrash is asked when a launch of the app under test did not answer within bound: it returns the crash error when
+// the driver then says the app does not run (K: an app that dies while starting made the launch, or the read after it,
+// hang, and the step ended ACTION_TIMEOUT). nil when the app runs, the driver cannot tell, or it does not answer
+// within launchProbeWait.
+func (e *executor) startCrash(ctx context.Context, bound time.Duration) error {
+	ss, ok := e.sess.(*session.Session)
+	if !ok {
+		return nil
+	}
+	p, ok := ss.Driver.(appRunProber)
+	if !ok {
+		return nil
+	}
+	pctx, cancel := context.WithTimeout(ctx, launchProbeWait)
+	defer cancel()
+	for {
+		gone, err := p.AppUnderTestNotRunning(pctx)
+		if err == nil {
+			if !gone {
+				return nil
+			}
+			return crashError{errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test crashed (it ended while starting: "+
+				"the launch did not answer within %.0f s and the app is not running). Set defaults.foregroundGuardMs: 0 if that is expected", bound.Seconds()))}
+		}
+		select {
+		case <-pctx.Done():
+			return nil
+		case <-time.After(e.pollInterval()):
+		}
+	}
 }
 
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive
