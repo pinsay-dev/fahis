@@ -645,7 +645,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	return detail, changed
 }
 
-// crashRecord reads the crash log once. class is the exception class of pkg's Java crash in the first of pids ("" when
+// crashRecord reads the crash log once. class is the exception class of pkg's Java crash in the first of pids that has one ("" when
 // none is found; never the exception message: it can hold user data); logged reports whether the log records a crash
 // of pkg in any of pids (crashLogged); read=false when the log cannot be read (then nothing is known).
 func (d *Driver) crashRecord(ctx context.Context, pkg string, pids []string) (class string, logged, read bool) {
@@ -656,15 +656,13 @@ func (d *Driver) crashRecord(ctx context.Context, pkg string, pids []string) (cl
 	if !ok {
 		return "", false, false
 	}
-	if len(pids) > 0 {
-		class = parseFatalClass(out, pkg, pids[0])
-	}
 	for _, p := range pids {
-		if crashLogged(out, pkg, p) {
-			return class, true, true
+		if class == "" {
+			class = parseFatalClass(out, pkg, p)
 		}
+		logged = logged || crashLogged(out, pkg, p)
 	}
-	return class, false, true
+	return class, logged, true
 }
 
 // crashLogDone is echoed after a successful logcat read, so a refused or failed read is never taken for an empty log.
@@ -690,23 +688,42 @@ func parseCrashLogOutput(s string) (string, bool) {
 	return strings.TrimSuffix(t, crashLogDone), true
 }
 
-// crashLogged reports whether the crash log out records a crash of pkg in process pid: a Java crash's
-// "Process: <pkg>, PID: <pid>" at a line's end, a native "Fatal signal … pid <pid> (" line, or a native tombstone's
-// "pid: <pid>, … >>> <pkg> <<<" line.
+// crashLogged reports whether the crash log out records a crash of pkg in process pid:
+//   - a Java crash's "Process: <pkg>, PID: <pid>" at a line's end;
+//   - an AndroidRuntime E or F line that process <pid> logged (logcat's threadtime header: date, time, pid, tid, level,
+//     tag), so a stack long enough to push its "Process:" line out of the read still counts, unless the log names <pid>
+//     as another package's process ("Process: <other>, PID: <pid>");
+//   - a native "Fatal signal … pid <pid> (<name>)" line whose name is pkg or its first or last 15 bytes (Android
+//     truncates process names to 15 bytes);
+//   - a native tombstone's "pid: <pid>, … >>> <pkg> <<<" line.
 func crashLogged(out, pkg, pid string) bool {
 	java := "Process: " + pkg + ", PID: " + pid
+	names := []string{pkg}
+	if len(pkg) > 15 {
+		names = append(names, pkg[:15], pkg[len(pkg)-15:])
+	}
+	runtime, other := false, false
 	for _, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
 		line = strings.TrimSpace(line)
 		switch {
 		case strings.HasSuffix(line, java):
 			return true
-		case strings.Contains(line, "Fatal signal ") && strings.Contains(line, " pid "+pid+" ("):
-			return true
 		case strings.Contains(line, "pid: "+pid+",") && strings.Contains(line, ">>> "+pkg+" <<<"):
 			return true
+		case strings.Contains(line, "Fatal signal "):
+			for _, n := range names {
+				if strings.Contains(line, " pid "+pid+" ("+n+")") {
+					return true
+				}
+			}
+		case strings.Contains(line, "Process: ") && strings.HasSuffix(line, ", PID: "+pid):
+			other = true
+		}
+		if f := strings.Fields(line); len(f) >= 6 && f[2] == pid && (f[4] == "E" || f[4] == "F") && f[5] == "AndroidRuntime:" {
+			runtime = true
 		}
 	}
-	return false
+	return runtime && !other
 }
 
 // parseFatalClass finds "Process: <pkg>, PID: <pid>" in logcat crash output and returns the exception class on

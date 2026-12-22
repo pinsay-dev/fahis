@@ -197,6 +197,9 @@ func TestCheckCrashProcessChanged(t *testing.T) {
 		{"java crash", javaCrash("300"), true, "300", "400", false, "process 300 ended; Android restarted the app as process 400; java.lang.IllegalStateException", "no crash"},
 		{"native crash", native, true, "500", "", false, "process 500 ended", "no crash"},
 		{"log unreadable", "", false, "100", "200", false, "process 100 ended; Android restarted the app as process 200", "no crash"},
+		{"deep java stack", "12-05 02:00:00.000  600  600 E AndroidRuntime: \tat com.x.Main.recurse(Main.java:10)\n", true, "600", "", false, "process 600 ended", "no crash"},
+		{"tombstone only", "12-05 02:00:00.000  900  900 F DEBUG   : pid: 700, tid: 700, name: main  >>> com.x <<<\n", true, "700", "", false, "process 700 ended", "no crash"},
+		{"second pid's java crash", javaCrash("200"), true, "100 200", "300", false, "java.lang.IllegalStateException", "no crash"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			pid, log, logOK := c.base, c.log, c.logOK
@@ -227,6 +230,13 @@ func TestCrashLogged(t *testing.T) {
 	java := "12-05 02:00:00.000  100  100 E AndroidRuntime: Process: com.x, PID: 100\r\n"
 	sig := "12-05 02:00:00.000  100  100 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 100 (main), pid 100 (com.x)\n"
 	tomb := "12-05 02:00:00.000  900  900 F DEBUG   : pid: 100, tid: 100, name: main  >>> com.x <<<\n"
+	// deep: a Java crash's tail only, its FATAL EXCEPTION and Process: lines pushed out of the read
+	deep := "12-05 02:00:00.000  300  300 E AndroidRuntime: \tat com.x.Main.recurse(Main.java:10)\n" +
+		"12-05 02:00:00.000  300  300 E AndroidRuntime: \tat com.x.Main.recurse(Main.java:10)\n" +
+		"12-05 02:00:00.000  301  301 I Other   : \tat nothing\n"
+	sigOther := "12-05 02:00:00.000  100  100 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR) in tid 100 (main), pid 100 (com.other)\n"
+	sigLong := "12-05 02:00:00.000  100  100 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 100 (main), pid 100 (his.example.app)\n" // last 15 bytes of dev.pinsay.fahis.example.app
+	sigLongHead := strings.Replace(sigLong, "(his.example.app)", "(dev.pinsay.fahi)", 1)                                                              // first 15 bytes
 	for _, c := range []struct {
 		out, pkg, pid string
 		want          bool
@@ -240,6 +250,13 @@ func TestCrashLogged(t *testing.T) {
 		{tomb, "com.x", "100", true},
 		{tomb, "com.y", "100", false},
 		{tomb, "com.x", "10", false},
+		{deep, "com.x", "300", true},
+		{deep, "com.x", "301", false},
+		{deep + "12-05 02:00:00.000  300  300 E AndroidRuntime: Process: com.y, PID: 300\n", "com.x", "300", false},
+		{sigOther, "com.x", "100", false},
+		{sigLong, "dev.pinsay.fahis.example.app", "100", true},
+		{sigLongHead, "dev.pinsay.fahis.example.app", "100", true},
+		{sigLong, "dev.pinsay.fahis.other.app", "100", false},
 		{"--------- beginning of crash\n", "com.x", "100", false},
 		{"", "com.x", "100", false},
 	} {
@@ -258,10 +275,31 @@ func TestParseCrashLogOutput(t *testing.T) {
 		{crashLogDone + "\n", "", true},
 		{"logcat: permission denied\n", "", false},
 		{"", "", false},
+		{"line\r\n" + crashLogDone + "\r\n", "line\n", true},
+		{"logcat: error" + crashLogDone + "\n", "", false},
+		{crashLogDone + "\nerror\n", "", false},
 	} {
 		out, ok := parseCrashLogOutput(c.in)
 		if out != c.out || ok != c.ok {
 			t.Errorf("parseCrashLogOutput(%q) = (%q, %v), want (%q, %v)", c.in, out, ok, c.out, c.ok)
 		}
+	}
+}
+
+// A process change stays latched, with its wording, while the pid cannot be read.
+func TestCheckCrashChangedLatchedWithoutPid(t *testing.T) {
+	ctx := context.Background()
+	pid, ok := "100", true
+	d := crashDriverWith(&pid, &ok)
+	d.crashLog = func(context.Context) (string, bool) { return "--------- beginning of crash\n", true }
+	d.checkCrash(ctx, "com.x")
+	pid = "200"
+	got, changed := d.checkCrash(ctx, "com.x")
+	if !changed || !strings.Contains(got, "no crash in the device's crash log") {
+		t.Fatalf("got (%q, %v)", got, changed)
+	}
+	ok = false
+	if again, ch := d.checkCrash(ctx, "com.x"); again != got || !ch {
+		t.Fatalf("latched without pid: (%q, %v)", again, ch)
 	}
 }

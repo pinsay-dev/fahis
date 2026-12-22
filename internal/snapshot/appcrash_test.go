@@ -78,4 +78,16 @@ func TestAppProcessChanged(t *testing.T) {
 	if got := (Metadata{}).AppCrashMessage(); got != "" {
 		t.Fatalf("no crash: %q", got)
 	}
+	if got := (Metadata{AppProcessChanged: true}).AppCrashMessage(); got != "" {
+		t.Fatalf("flag without a crash: %q", got)
+	}
+	plain := mustCapture(t, NewStore("s"), obs("app", "Main"), screen(loginScreen()))
+	if a.SnapshotID != plain.SnapshotID || len(a.Elements) != len(plain.Elements) {
+		t.Fatalf("ids %q vs %q", a.SnapshotID, plain.SnapshotID)
+	}
+	for i := range a.Elements {
+		if a.Elements[i].Key != plain.Elements[i].Key || a.Elements[i].Ref != plain.Elements[i].Ref {
+			t.Fatalf("element %d differs with appProcessChanged set", i)
+		}
+	}
 }
