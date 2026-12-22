@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.14 (2026-12-22)
 
 ### Added
 - Tizen browser targets: `focusClass` names the CSS class an app marks its focused element with, for TV web apps that never move the browser's real focus. `focused`, `state: {focused: true}` and `get_focused_element` follow it ([TV Setup](docs/en/tv-setup.md#focus-shown-with-a-css-class)).
