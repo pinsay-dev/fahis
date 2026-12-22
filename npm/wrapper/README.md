@@ -11,7 +11,7 @@
 
 فاحص (Fahis): أداة سطر أوامر لاختبار واجهات الجوال والتلفاز، عربية أولا ومهيأة للوكلاء.
 
-التثبيت:
+التثبيت (يكتب `init` `fahis.config.json`؛ ولـ Claude Code الملفات `CLAUDE.md` و`.mcp.json` و`.claude/skills/`؛ ولـ Cursor الملفان `.cursor/mcp.json` و`.cursor/rules/fahis.mdc`؛ ولـ Copilot الملفان `.vscode/mcp.json` و`.github/copilot-instructions.md`. يكتب `--agents claude` لوكيل واحد؛ ويكتب `--agents=` الملف `fahis.config.json` وحده.):
 
 ```
 npm install --save-dev @pinsay/fahis
@@ -35,7 +35,7 @@ npx @pinsay/fahis init
 
 Fahis: an Arabic-first, agent-native CLI for mobile and TV UI testing.
 
-Install:
+Install (`init` writes `fahis.config.json`; for Claude Code `CLAUDE.md`, `.mcp.json` and `.claude/skills/`; for Cursor `.cursor/mcp.json` and `.cursor/rules/fahis.mdc`; for Copilot `.vscode/mcp.json` and `.github/copilot-instructions.md`. `--agents claude` writes for one agent; `--agents=` writes only `fahis.config.json`.):
 
 ```
 npm install --save-dev @pinsay/fahis

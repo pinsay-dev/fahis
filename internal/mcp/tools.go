@@ -8,16 +8,19 @@ import (
 	"fmt"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"image/png"
+	"strconv"
 	"strings"
 	"time"
 
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/compiler"
+	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/docs"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -105,8 +108,9 @@ func codeOf(err error) string {
 	return string(errcode.DriverError)
 }
 
-// validateInput checks raw against the tool's generated input schema. The message names only the instance
-// location, never a value.
+// validateInput checks raw against the tool's generated input schema. The message names the instance location and,
+// for a missing required field outside a oneOf or anyOf (there the first branch may not be the one the caller
+// meant), the missing field names from our schema; it never prints a name or value from the caller.
 func validateInput(name string, raw []byte) error {
 	sch, err := schema.CompileInput(name)
 	if err != nil {
@@ -119,11 +123,30 @@ func validateInput(name string, raw []byte) error {
 	if err := sch.Validate(doc); err != nil {
 		var ve *jsonschema.ValidationError
 		if errors.As(err, &ve) {
-			leaf := ve
-			for len(leaf.Causes) > 0 {
+			leaf, branching := ve, false
+			for {
+				switch leaf.ErrorKind.(type) {
+				case *kind.OneOf, *kind.AnyOf:
+					branching = true
+				}
+				if len(leaf.Causes) == 0 {
+					break
+				}
 				leaf = leaf.Causes[0]
 			}
-			return failure(errcode.InvalidInput, "invalid input at /"+strings.Join(leaf.InstanceLocation, "/"))
+			msg := "invalid input at /" + strings.Join(leaf.InstanceLocation, "/")
+			if req, ok := leaf.ErrorKind.(*kind.Required); ok && !branching && len(req.Missing) > 0 {
+				quoted := make([]string, len(req.Missing))
+				for i, name := range req.Missing {
+					quoted[i] = strconv.Quote(name)
+				}
+				noun := "field"
+				if len(quoted) > 1 {
+					noun = "fields"
+				}
+				msg += ": missing required " + noun + " " + strings.Join(quoted, ", ")
+			}
+			return failure(errcode.InvalidInput, msg)
 		}
 		return failure(errcode.InvalidInput, "invalid input")
 	}
@@ -513,6 +536,36 @@ func (s *Server) assertState(ctx context.Context, owner string, in *assertInput)
 
 // ---- get_focused_element ----
 
+// maxFocusedTexts bounds get_focused_element's texts: the focused element may be a whole list.
+const maxFocusedTexts = 20
+
+// focusedTexts returns the visible texts (an element's name when it has no text) of els[at] and of the elements inside
+// it, in element order (parents come before their children), without sensitive elements and without a value that
+// repeats the one before it.
+func focusedTexts(els []distiller.Element, at int) []string {
+	texts := []string{}
+	inside := map[string]bool{els[at].Key: true}
+	for i := at; i < len(els) && len(texts) < maxFocusedTexts; i++ {
+		el := els[i]
+		if i > at && !inside[el.ParentKey] {
+			continue
+		}
+		inside[el.Key] = true
+		if el.Sensitive || !el.Visible {
+			continue
+		}
+		v := el.Text
+		if v == "" {
+			v = el.Name
+		}
+		if v == "" || (len(texts) > 0 && texts[len(texts)-1] == v) {
+			continue
+		}
+		texts = append(texts, v)
+	}
+	return texts
+}
+
 type sessionInput struct {
 	SessionID string `json:"sessionId"`
 }
@@ -537,9 +590,10 @@ func (s *Server) getFocusedElement(ctx context.Context, owner string, in *sessio
 		return failAt(failure(errcode.ElementNotFound, "no element has focus"), snap.SnapshotID)
 	case 1:
 		return struct {
-			SnapshotID string `json:"snapshotId"`
-			Element    any    `json:"element"`
-		}{snap.SnapshotID, snap.Elements[focused[0]]}, nil
+			SnapshotID string   `json:"snapshotId"`
+			Element    any      `json:"element"`
+			Texts      []string `json:"texts"`
+		}{snap.SnapshotID, snap.Elements[focused[0]], focusedTexts(snap.Elements, focused[0])}, nil
 	}
 	return failAt(failure(errcode.DriverError, "multiple focused elements"), snap.SnapshotID)
 }

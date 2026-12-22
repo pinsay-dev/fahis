@@ -167,6 +167,8 @@ func TestSchemaControlFlowMatrix(t *testing.T) {
 		{"copy_text/bad-from", "id: a\n    copy_text: {target: {selector: " + sel + "}, from: value, into: c}", false},
 		{"copy_text/no-into", "id: a\n    copy_text: {target: {selector: " + sel + "}, from: text}", false},
 		{"copy_text/no-target", "id: a\n    copy_text: {from: text, into: c}", false},
+		{"press_dpad/color-key", "id: a\n    press_dpad: {key: YELLOW}", true},
+		{"press_dpad/unknown-color", "id: a\n    press_dpad: {key: PURPLE}", false},
 		{"two-keys", "id: a\n    tap: {target: {selector: " + sel + "}}\n    repeat: {times: 2, steps: [" + tap + "]}", false},
 	}
 	for _, c := range cases {

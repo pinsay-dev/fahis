@@ -1028,7 +1028,7 @@ The generated JSON files are committed and checked against this contract. Runtim
         "distance":{"type":"number","minimum":0.1,"maximum":0.9},
         "direction":{"enum":["left","right","up","down","next","back"]},
         "forwardSwipe":{"enum":["left","right"]},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS","enter","back","home","backspace","tab","search"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS","enter","back","home","backspace","tab","search"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20},
         "appId":{"type":"string","minLength":1},
         "predicate":{"$ref":"#/$defs/Predicate"},
@@ -1388,7 +1388,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
         "requestId":{"$ref":"#/$defs/Id"},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20,"default":1}
       }
     },
@@ -1440,7 +1440,8 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["snapshotId","element"],
       "properties":{
         "snapshotId":{"$ref":"#/$defs/Id"},
-        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]}
+        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]},
+        "texts":{"type":"array","maxItems":20,"items":{"type":"string"}}
       }
     }
   },
@@ -1519,7 +1520,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
 ]
 ```
 
-`get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
+`get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. `texts` lists the visible texts (an element's accessible name when it has no text) of the focused element and of everything inside it, in tree order, at most 20; sensitive elements are left out. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
 
 `get_docs` returns Fahis's own docs and agent skills (no session needed): without `topic` the list of topics, with `topic` its markdown without front matter.
 

@@ -31,7 +31,7 @@ A predicate has a `kind` and a `selector` (the same selector as in [YAML Tests](
 | `count` | `expected` (integer, 0 or more) | The number of matches equals `expected`. |
 | `visible` | none | The one matching element is visible. |
 | `enabled` | none | The one matching element is enabled. |
-| `focused` | none | The one matching element has focus. If the platform does not report focus for it: `UNSUPPORTED_CAPABILITY`. |
+| `focused` | none | The one matching element has focus. It is about the matched element itself: a label inside a focused card is not focused, and the failure says so. To check a label inside the focused element, use `within_bounds` with the focused element as `other` ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)). If the platform does not report focus for it: `UNSUPPORTED_CAPABILITY`. |
 | `text` | exactly one of `expected`, `contains`, `regex`; `match`; `negate` | The element's text equals `expected`, contains `contains`, or fully matches `regex`, under the matching profile (`ar` unless set). With `negate: true` it is satisfied when the text does **not** match. See [`text`](#text). |
 | `layout_direction` | `expected` (`ltr` or `rtl`) | The element's layout direction equals `expected`. If unknown: `UNSUPPORTED_CAPABILITY`. |
 | `within_bounds` | `other`, `tolerancePx` | The element's bounds lie inside the `other` element's bounds, expanded by the tolerance. |

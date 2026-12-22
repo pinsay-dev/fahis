@@ -421,3 +421,51 @@ func TestEvaluateExistsNoMatchIsNotFound(t *testing.T) {
 		t.Fatalf("text selector: check = %+v, err %v; want not_found with a nearest: line", c, err)
 	}
 }
+
+// A label inside a focused container does not pass focused (the container holds many cards), and within_bounds
+// with the focused element as other, the form FocusHint gives, tells the label inside from the one in another card.
+func TestEvaluateFocusedAncestor(t *testing.T) {
+	card := rtlEl("card", "", driver.Bounds{0, 0, 100, 100})
+	card.Key, card.Focused = "k1", bp(true)
+	one := rtlEl("one", "One", driver.Bounds{0, 0, 50, 10})
+	one.Key, one.ParentKey, one.Focused = "k2", "k1", bp(false)
+	two := rtlEl("two", "Two", driver.Bounds{0, 20, 50, 30})
+	two.Key, two.ParentKey, two.Focused = "k3", "k1", bp(false)
+	card2 := rtlEl("card2", "", driver.Bounds{0, 200, 100, 300})
+	card2.Key, card2.Focused = "k4", bp(false)
+	far := rtlEl("far", "Far", driver.Bounds{0, 200, 50, 210})
+	far.Key, far.ParentKey, far.Focused = "k5", "k4", bp(false)
+	s := snap(driver.Android, card, one, two, card2, far)
+	for _, id := range []string{"one", "two"} {
+		c, err := Evaluate(Predicate{Kind: KindFocused, Selector: sel(id)}, s, Options{})
+		if err != nil || c.Satisfied {
+			t.Fatalf("focused %s: %+v, %v", id, c, err)
+		}
+	}
+	yes := true
+	focusedAny := &selector.Selector{Atom: selector.Atom{ResourceIDRegex: ".*"}, State: &selector.State{Focused: &yes}}
+	for id, want := range map[string]bool{"one": true, "two": true, "far": false} {
+		c, err := Evaluate(Predicate{Kind: KindWithinBounds, Selector: sel(id), Other: focusedAny}, s, Options{})
+		if err != nil || c.Satisfied != want {
+			t.Fatalf("within_bounds %s: %+v, %v (want %v)", id, c, err, want)
+		}
+	}
+}
+
+// With several focused elements on the path, the FocusHint selector matches more than one: other_ambiguous. That is
+// why FocusPathHint names the element instead.
+func TestEvaluateFocusHintSelectorOnFocusPath(t *testing.T) {
+	outer := rtlEl("outer", "", driver.Bounds{0, 0, 200, 200})
+	outer.Key, outer.Focused = "k1", bp(true)
+	card := rtlEl("card", "", driver.Bounds{0, 0, 100, 100})
+	card.Key, card.ParentKey, card.Focused = "k2", "k1", bp(true)
+	label := rtlEl("label", "Title", driver.Bounds{0, 0, 50, 10})
+	label.Key, label.ParentKey, label.Focused = "k3", "k2", bp(false)
+	s := snap(driver.Android, outer, card, label)
+	yes := true
+	focusedAny := &selector.Selector{Atom: selector.Atom{ResourceIDRegex: ".*"}, State: &selector.State{Focused: &yes}}
+	c, err := Evaluate(Predicate{Kind: KindWithinBounds, Selector: sel("label"), Other: focusedAny}, s, Options{})
+	if err != nil || c.Satisfied || c.Reason != "other_ambiguous" {
+		t.Fatalf("check = %+v, err %v; want other_ambiguous", c, err)
+	}
+}

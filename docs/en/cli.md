@@ -27,7 +27,7 @@ Durations on the CLI use Go syntax (for example `120s`, `2m`, `168h`). API and Y
 
 | Command | Status | Key Flags |
 |---|---|---|
-| `fahis init [DIR]` | Available; writes the config, agent instructions, skills and the MCP entry ([MCP Server](mcp.md#what-fahis-init-writes)) | `--platform`, `--agents`, `--force` |
+| `fahis init [DIR]` | Available; writes `fahis.config.json`, and per agent (`--agents`, empty: only the config) its instructions, MCP entry and, for Claude Code, skills ([MCP Server](mcp.md#what-fahis-init-writes)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | Available; prints the documentation and the agent skills ([below](#fahis-docs)) | `--lang` (global) |
 | `fahis target add NAME` | Available ([below](#fahis-target-add)) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--focus-class`, `--init-script`, `--platform`, `--force` |
 | `fahis doctor` | Available; `--fix` installs the managed Android SDK ([doctor --fix](doctor-licenses.md)); with `--platform ios` it builds WebDriverAgent ([Apple Setup](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (the last two need `--fix`) |
