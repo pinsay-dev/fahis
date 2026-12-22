@@ -60,7 +60,7 @@ export type AssertStateInput = { predicate: Predicate; sessionId: Id };
 export type AssertStateData = Check;
 
 export type GetFocusedElementInput = { sessionId: Id };
-export type GetFocusedElementData = { element: Element | null; snapshotId: Id };
+export type GetFocusedElementData = { element: Element | null; snapshotId: Id; texts?: string[] };
 
 export type CaptureScreenshotInput = { sessionId: Id };
 export type CaptureScreenshotData = Artifact;

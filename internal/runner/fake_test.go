@@ -27,6 +27,25 @@ type node struct {
 	label    string // accessibility label (the element's name)
 	class    string // UIA2 class; empty is android.widget.Button
 	bounds   driver.Bounds
+	focused  *bool // reported focus; nil is not reported
+	kids     []node
+}
+
+// raw builds the node and its children as UIA2 nodes; i is its index among its siblings.
+func (nd node) raw(i int) *driver.RawNode {
+	cls := nd.class
+	if cls == "" {
+		cls = "android.widget.Button"
+	}
+	var kids []*driver.RawNode
+	for j, k := range nd.kids {
+		kids = append(kids, k.raw(j))
+	}
+	return &driver.RawNode{
+		Class: cls, Package: testApp, ResourceID: nd.id, Text: nd.text, AccessibilityLabel: nd.label, Bounds: nd.bounds,
+		Index: i, DrawingOrder: i + 1, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
+		Focused: nd.focused, Children: kids,
+	}
 }
 
 // fakeDriver serves observations from scene(n), n being the 1-based count of Observe calls on this driver, and
@@ -79,14 +98,7 @@ func (f *fakeDriver) Observe(_ context.Context, opts driver.ObserveOptions) (dri
 	}
 	var kids []*driver.RawNode
 	for i, nd := range f.scene(n) {
-		cls := nd.class
-		if cls == "" {
-			cls = "android.widget.Button"
-		}
-		kids = append(kids, &driver.RawNode{
-			Class: cls, Package: testApp, ResourceID: nd.id, Text: nd.text, AccessibilityLabel: nd.label, Bounds: nd.bounds,
-			Index: i, DrawingOrder: i + 1, Enabled: true, Displayed: bptr(true), Clickable: true, Focusable: true,
-		})
+		kids = append(kids, nd.raw(i))
 	}
 	root := &driver.RawNode{Class: "android.widget.FrameLayout", Package: testApp, Enabled: true, Displayed: bptr(true),
 		Bounds: driver.Bounds{0, 0, 1080, 2400}, Children: kids}

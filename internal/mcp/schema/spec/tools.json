@@ -148,7 +148,8 @@
       "required":["snapshotId","element"],
       "properties":{
         "snapshotId":{"$ref":"#/$defs/Id"},
-        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]}
+        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]},
+        "texts":{"type":"array","maxItems":20,"items":{"type":"string"}}
       }
     }
   },

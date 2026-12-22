@@ -1138,3 +1138,21 @@ func TestRequestForAVDTargetUsesAVDKey(t *testing.T) {
 		t.Fatalf("Device = %q, want avd:Pixel_8", req.Device)
 	}
 }
+
+func TestFailedFocusedCheckOnLabelInsideFocusedElementHints(t *testing.T) {
+	no, yes := false, true
+	op := newOpener(staticScene(
+		node{id: "card", focused: &yes, bounds: driver.Bounds{0, 0, 1000, 400}, kids: []node{
+			{id: "title", text: "Welcome", focused: &no, class: "android.widget.TextView", bounds: driver.Bounds{80, 200, 1000, 300}}}}))
+	step := `  - id: check
+    assert:
+      predicate:
+        kind: focused
+        selector: {accessibilityId: title}
+`
+	tr := runOne(t, testOptions(op), writeTest(t, t.TempDir(), "a.fahis.yaml", "", step))
+	sr := stepByID(lastAttempt(tr), "check")
+	if tr.Result != Failed || sr == nil || !strings.Contains(sr.Message, assertion.FocusHint) || strings.Contains(sr.Message, "Welcome") {
+		t.Fatalf("result=%s step=%+v", tr.Result, sr)
+	}
+}

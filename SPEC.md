@@ -1440,7 +1440,8 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["snapshotId","element"],
       "properties":{
         "snapshotId":{"$ref":"#/$defs/Id"},
-        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]}
+        "element":{"oneOf":[{"$ref":"#/$defs/Element"},{"type":"null"}]},
+        "texts":{"type":"array","maxItems":20,"items":{"type":"string"}}
       }
     }
   },
@@ -1519,7 +1520,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
 ]
 ```
 
-`get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
+`get_focused_element` creates a fresh observation; its returned element reference follows normal freshness rules. `texts` lists the visible texts (an element's accessible name when it has no text) of the focused element and of everything inside it, in tree order, at most 20; sensitive elements are left out. Multiple conflicting focus subjects produce a capability/driver error rather than arbitrary selection.
 
 `get_docs` returns Fahis's own docs and agent skills (no session needed): without `topic` the list of topics, with `topic` its markdown without front matter.
 
