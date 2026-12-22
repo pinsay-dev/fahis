@@ -17,6 +17,8 @@ import (
 type endDriver struct {
 	*fakeDriver
 	obs func(o *driver.RawObservation) error
+	// hang makes every read later than 40 ms after the last action block until its context ends.
+	hang bool
 
 	mu       sync.Mutex
 	observes int
@@ -26,6 +28,10 @@ type endDriver struct {
 func (d *endDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
 	if d.executeCount() >= 1 {
 		time.Sleep(3 * time.Millisecond) // a read after an action is stamped later than the action's end, even with a 1 ms window
+	}
+	if d.hang && d.executeCount() >= 1 && d.sinceExec() >= 40*time.Millisecond {
+		<-ctx.Done()
+		return driver.RawObservation{}, ctx.Err()
 	}
 	raw, err := d.fakeDriver.Observe(ctx, o)
 	d.mu.Lock()
@@ -231,5 +237,52 @@ func TestEndCheck_FreshScreenIsReused(t *testing.T) {
 	on, onReads := endRun(t, time.Millisecond, "1000", "", steps, nil)
 	if off.Result != Passed || on.Result != Passed || endStepOf(t, on) != nil || onReads != offReads {
 		t.Fatalf("off=%s/%d on=%s/%d", off.Result, offReads, on.Result, onReads)
+	}
+}
+
+const endTimeoutMsg = "the test's time ended before the app could be checked after the last step"
+
+func endTimeoutRun(t *testing.T, window, timeout time.Duration, hang bool) *TestResult {
+	t.Helper()
+	withEndCheck(t, window)
+	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}, hang: hang}
+	o := testOptions(endOpener{d})
+	o.RunsDir = ""
+	o.Timeout = timeout
+	return guardRun(t, o, "1000", assertThenTap, "")
+}
+
+func wantEndTimeout(t *testing.T, tr *TestResult) {
+	t.Helper()
+	s := endStepOf(t, tr)
+	if tr.Result == Passed || s == nil || s.ErrorCode != string(errcode.ActionTimeout) || s.Message != endTimeoutMsg {
+		t.Fatalf("result=%s end-check=%+v", tr.Result, s)
+	}
+}
+
+func TestEndCheck_TimeoutInsideTheWindow(t *testing.T) {
+	wantEndTimeout(t, endTimeoutRun(t, 2*time.Second, 300*time.Millisecond, false))
+}
+
+func TestEndCheck_ReadBlocksUntilTheTestTimeout(t *testing.T) {
+	wantEndTimeout(t, endTimeoutRun(t, 50*time.Millisecond, 400*time.Millisecond, true))
+}
+
+func TestEndCheck_CancelDuringTheWindow(t *testing.T) {
+	withEndCheck(t, 2*time.Second)
+	d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}}
+	o := testOptions(endOpener{d})
+	o.RunsDir = ""
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	defer cancel()
+	p := writeTest(t, t.TempDir(), "a.fahis.yaml", "", assertThenTap)
+	res, err := Run(ctx, []string{p}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := res.Tests[0]
+	if tr.Result != InfrastructureError || tr.ExitCode != errcode.ExitCancelled || endStepOf(t, &tr) == nil {
+		t.Fatalf("result=%s exit=%d end-check=%+v", tr.Result, tr.ExitCode, endStepOf(t, &tr))
 	}
 }

@@ -61,6 +61,10 @@ func Outcome(m *Map, t *runner.TestResult) (outcome string, r ReplayResult) {
 		}
 		ref, ok := byID[s.ID]
 		if !ok {
+			if s.ID == "end-check" && len(m.Steps) > 0 {
+				d = endCheckDivergence(m.Steps[len(m.Steps)-1], s)
+				break
+			}
 			continue
 		}
 		d = divergenceOf(ref, s)
@@ -110,6 +114,15 @@ func divergenceOf(ref StepRef, s runner.StepResult) *Divergence {
 		d.Type = "unexpected_state"
 	default:
 		d.Type = "action_failed"
+	}
+	return d
+}
+
+// endCheckDivergence is the failed end check (a crash after the last step) as the divergence of the last ECR step.
+func endCheckDivergence(last StepRef, s runner.StepResult) *Divergence {
+	d := &Divergence{Type: "unexpected_state", StepID: last.ECRStepID, Message: s.ErrorCode + " (after the last step)"}
+	if errcode.Code(s.ErrorCode) == errcode.ActionTimeout {
+		d.Type = "timeout"
 	}
 	return d
 }

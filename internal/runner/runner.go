@@ -1746,6 +1746,9 @@ func (e *executor) startCrash(ctx context.Context, bound time.Duration) error {
 			return crashError{errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test crashed (it ended while starting: "+
 				"the launch did not answer within %.0f s and the app is not running). Set defaults.foregroundGuardMs: 0 if that is expected", bound.Seconds()))}
 		}
+		if c := errcode.CodeOf(err); c == errcode.UnsupportedCapability || c == errcode.SessionNotFound {
+			return nil // it can never turn into an answer
+		}
 		select {
 		case <-pctx.Done():
 			return nil

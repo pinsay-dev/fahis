@@ -44,7 +44,7 @@ func (e *executor) endCheck(ctx context.Context) *StepResult {
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return nil
+			return endTimeoutStep(start)
 		case <-timer.C:
 		}
 	}
@@ -57,6 +57,9 @@ func (e *executor) endCheck(ctx context.Context) *StepResult {
 	snap, err := e.sess.Observe(octx)
 	switch {
 	case err != nil:
+		if ctx.Err() != nil {
+			return endTimeoutStep(start)
+		}
 		if errors.Is(err, driver.ErrAppCrashed) {
 			msg = errMsg(err) + " (seen after the last step). Set defaults.foregroundGuardMs: 0 if that is expected"
 		}
@@ -73,4 +76,11 @@ func endCheckStep(msg string, start time.Time) *StepResult {
 	}
 	return &StepResult{ID: "end-check", Op: "end_check", Status: StepFailed,
 		ErrorCode: string(errcode.PreconditionFailed), Message: msg, DurationMs: time.Since(start).Milliseconds()}
+}
+
+// endTimeoutStep is the failing end-check step when the attempt's time ended (a deadline or a cancel) before the app could
+// be checked: a test that was not checked never passes.
+func endTimeoutStep(start time.Time) *StepResult {
+	return &StepResult{ID: "end-check", Op: "end_check", Status: StepFailed, ErrorCode: string(errcode.ActionTimeout),
+		Message: "the test's time ended before the app could be checked after the last step", DurationMs: time.Since(start).Milliseconds()}
 }

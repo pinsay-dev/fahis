@@ -201,3 +201,24 @@ func TestLaunchCrash_ReadAfterLaunchHangs(t *testing.T) {
 		wantStartCrash(t, tr)
 	})
 }
+
+// An error that can never turn into an answer stops the probe at once: no wait for launchProbeWait.
+func TestLaunchCrash_FinalErrorStopsTheProbe(t *testing.T) {
+	for _, code := range []errcode.Code{errcode.UnsupportedCapability, errcode.SessionNotFound} {
+		t.Run(string(code), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				shortLaunchProbeWait(t, 2*time.Second)
+				op := &crashLaunchOpener{script: []probeAnswer{{err: errcode.New(code, "no app under test")}}}
+				start := time.Now()
+				tr := guardRun(t, guardOptions(nil).withOpener(op), "1000", launchStep+assertTitle, "")
+				wantLaunchTimeout(t, tr)
+				if n := op.got.probeCount(); n != 1 {
+					t.Fatalf("probes = %d, want 1", n)
+				}
+				if d := time.Since(start); d > 5*time.Second+500*time.Millisecond {
+					t.Fatalf("took %v: the step waited for the probe", d)
+				}
+			})
+		})
+	}
+}
