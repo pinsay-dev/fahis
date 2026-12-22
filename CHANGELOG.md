@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.en.md)
 
+## غير مُصدَر بعد
+
+### أُصلح
+- Android: لم يعد `fill` يفشل بـ `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") والنص موجود في الحقل حين لا يتغير شيء آخر على الشاشة، مثل حقل بحث على التلفاز لا نتائج لعبارته. كان خادم UiAutomator2 يجيب قراءة فاحِص للحقل من نسخة قديمة من الشاشة؛ والآن يحدّثها فاحِص قبل أن يقرأ الحقل مرة أخرى. ويقرأ `erase_text` الحقل بالطريقة نفسها.
+
 ## 0.1.14 (2026-12-22)
 
 ### أُضيف
@@ -9,7 +14,6 @@
 - أهداف متصفح Tizen: يشغّل `initScript` ملف JavaScript قبل سكربتات التطبيق نفسه، مثل بديل (stub) لـ`tizen` ([إعداد التلفاز](docs/ar/tv-setup.md#سكربت-قبل-تحميل-التطبيق)). وصار في `fahis target add` الخياران `--focus-class` و`--init-script`.
 
 ### أُصلح
-- Android: لم يعد `fill` يفشل بـ `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") والنص موجود في الحقل حين لا يتغير شيء آخر على الشاشة، مثل حقل بحث على التلفاز لا نتائج لعبارته. كان خادم UiAutomator2 يجيب قراءة فاحِص للحقل من نسخة قديمة من الشاشة؛ والآن يحدّثها فاحِص قبل أن يقرأ الحقل مرة أخرى. ويقرأ `erase_text` الحقل بالطريقة نفسها.
 - Android: لم يعد التطبيق الذي تنتهي عمليته أو يُعاد تشغيلها دون انهيار (تطبيق يعيد تشغيل نفسه، أو أنهاه Android) يُبلَّغ عنه بأنه "the app under test crashed". إذا لم يسجّل سجل الانهيارات في الجهاز أي انهيار للعملية المنتهية، تقول الرسالة `the app under test's process changed (…; no crash in the device's crash log)`؛ وتبقى الخطوة تفشل بالرمز `PRECONDITION_FAILED`. أما انهيار Java أو انهيار أصلي مسجَّل، أو سجل انهيارات لا يستطيع فاحِص قراءته، فيبقى يُبلَّغ عنه انهياراً. وتحمل لقطات MCP ذلك في الحقل الاختياري الجديد `appProcessChanged` (يُحذف حين يكون false) بجانب `appCrash`؛ وعلى العميل الذي يتحقق من اللقطات بالمخطط السابق أن يأخذ المخطط الجديد. ([الاختبارات السلبية](docs/ar/negative-tests.md#حارس-الواجهة-الأمامية)).
 - iOS على أجهزة iPhone الحقيقية في TestingBot: صار انهيار التطبيق قيد الاختبار يُبلَّغ عنه انهياراً. تفشل الخطوة التالية التي تقرأ الشاشة بالرمز `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") ورمز الخروج `1`. وتفشل بالطريقة نفسها خطوة `launch` لتطبيق ينهار عند بدئه ("it ended before Fahis saw it in front"). بعد الانهيار لا يعطي خادم TestingBot أي شاشة، بل يقول فقط "not running, possibly crashed"، وكان فاحِص يُبلغ عن ذلك بالخطأ `DRIVER_ERROR … server error` ورمز الخروج `4` كأن الجهاز هو الذي تعطّل، وكثيراً ما كان يبدأ جلسة جهاز جديدة للاختبار التالي؛ وصار يُبقي الجلسة. ومع `foregroundGuardMs: 0` لا تُؤكَّد خطوة `launch`، كما كان من قبل، لكن الخطوة التالية التي تقرأ الشاشة تفشل: لا توجد شاشة تُفحص.
 - iOS على أجهزة iPhone الحقيقية في TestingBot: لم تعد خطوات `tap` و`fill` و`long_press` و`erase_text` على عنصر ليس له معرّف إمكانية وصول (يُعثر عليه بتسميته أو نصّه النائب أو نوعه) تفشل دائماً بالخطأ `DRIVER_ERROR POST /session/{id}/elements: server error`: صار فاحِص يرسل أسماء المحدِّدات التي يقبلها خادم TestingBot.

@@ -1595,7 +1595,7 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 		// append base is read again: set_text writes pre + text as a replacement. The field was already clicked,
 		// so a failed read is a failed fill, not one that never started.
 		// The read is refreshed first (B2): a click does not refresh UIA2's cache.
-		d.refreshCache(ctx)
+		d.refreshCache(ctx, fillReadBackWait)
 		if pre, err = d.readValue(ctx, handle); err != nil {
 			err = errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read again after the focus step (the field was clicked); nothing was typed", err).WithOutcome(errcode.Failed)
 			return fillResult(driver.OutcomeFailed, "", "set_text", focusCoords, dispatchedAt), err
@@ -1642,7 +1642,7 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 	}
 	readyErr := d.cfg.IME.Ready(ctx)
 	// Ready can take seconds: when the text arrived meanwhile, nothing is cleared.
-	d.refreshCache(ctx)
+	d.refreshCache(ctx, fillReadBackWait)
 	now, err := d.cfg.UIA2.Text(ctx, handle)
 	if err == nil && now == want {
 		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", usedCoords, dispatchedAt), nil
@@ -1705,7 +1705,7 @@ func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.
 	// Ready after the focus and before the cursor is read, as in execFillIME.
 	readyErr := d.cfg.IME.Ready(ctx)
 	// Ready can take seconds: the text may have arrived, and otherwise the field must still hold only pre.
-	d.refreshCache(ctx)
+	d.refreshCache(ctx, fillReadBackWait)
 	now, err := d.readValue(ctx, handle)
 	switch {
 	case err == nil && now == pre+a.Text:
@@ -1940,9 +1940,15 @@ var (
 )
 
 // refreshCache makes the next read of a field see its current text (B2: UIA2 answers a UiSelector handle's reads from a cache the app may
-// never invalidate). Best effort: an error is ignored, and the read that follows decides as before.
-func (d *Driver) refreshCache(ctx context.Context) {
-	_ = d.cfg.UIA2.RefreshCache(ctx)
+// never invalidate). Best effort: an error is ignored, and the read that follows decides as before. The find can wait on the device for
+// the screen to go idle, so it gets at most limit (PR #35: the read-back keeps its own time); the read that follows keeps ctx.
+func (d *Driver) refreshCache(ctx context.Context, limit time.Duration) {
+	if limit <= 0 {
+		return
+	}
+	rctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	_ = d.cfg.UIA2.RefreshCache(rctx)
 }
 
 // readBack reads the field's text until match accepts it or fillReadBackWait has passed, and returns the last
@@ -1961,7 +1967,7 @@ func (d *Driver) readBackWith(ctx context.Context, read func() (string, error), 
 	first := true
 	for {
 		if !first {
-			d.refreshCache(ctx)
+			d.refreshCache(ctx, time.Until(deadline))
 		}
 		first = false
 		got, err := read()

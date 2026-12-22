@@ -76,6 +76,7 @@ type webFieldFake struct {
 
 	// B2: when non-zero, POST .../elements answers this HTTP status with a W3C error body and does not refresh.
 	refreshStatus int
+	refreshDelay  time.Duration // PR #35: POST .../elements answers only after this delay (set before the test starts; read without the lock)
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -112,6 +113,9 @@ func (f *webFieldFake) edit(v string) {
 }
 
 func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/wd/hub/session/sess-1/elements" && f.refreshDelay > 0 {
+		time.Sleep(f.refreshDelay)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	const el = "/wd/hub/session/sess-1/element/el-web/"

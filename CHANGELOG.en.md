@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: `fill` no longer fails with `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") when the text is in the field but the screen does not change otherwise, for example a TV search field whose query has no results. The UiAutomator2 server answered Fahis's read-back from an old copy of the screen; Fahis now refreshes it before reading the field again. `erase_text` reads the field the same way.
+
 ## 0.1.14 (2026-12-22)
 
 ### Added
@@ -9,7 +14,6 @@
 - Tizen browser targets: `initScript` runs a JavaScript file before the app's own scripts, for example a `tizen` stub ([TV Setup](docs/en/tv-setup.md#a-script-before-the-app-loads)). `fahis target add` has `--focus-class` and `--init-script`.
 
 ### Fixed
-- Android: `fill` no longer fails with `INPUT_VERIFICATION_UNAVAILABLE` ("entered text did not match …") when the text is in the field but the screen does not change otherwise, for example a TV search field whose query has no results. The UiAutomator2 server answered Fahis's read-back from an old copy of the screen; Fahis now refreshes it before reading the field again. `erase_text` reads the field the same way.
 - Android: an app whose process ends or restarts without a crash (an app that restarts itself, or Android ending it) is no longer reported as "the app under test crashed". When the device's crash log records no crash of the ended process, the message says `the app under test's process changed (…; no crash in the device's crash log)`; the step still fails with `PRECONDITION_FAILED`. A logged Java or native crash, or a crash log Fahis cannot read, is still reported as a crash. MCP snapshots carry it as the new optional field `appProcessChanged` (omitted when false), next to `appCrash`; a client that checks snapshots against the previous schema must take the new one. ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)).
 - iOS on TestingBot real iPhones: a crash of the app under test is reported as a crash. The next step that reads the screen fails with `PRECONDITION_FAILED` ("the app under test crashed (process … ended); its screen cannot be read") and exit code `1`. A `launch` of an app that crashes at start fails the same way ("it ended before Fahis saw it in front"). After a crash TestingBot's server gives no screen at all, only "not running, possibly crashed"; Fahis reported that as `DRIVER_ERROR … server error` with exit code `4`, as if the device had failed, and often started a new device session for the next test; it now keeps the session. With `foregroundGuardMs: 0` a `launch` is not confirmed, as before, but the next step that reads the screen still fails: there is no screen to check.
 - iOS on TestingBot real iPhones: `tap`, `fill`, `long_press` and `erase_text` on an element that has no accessibility identifier (found by its label, placeholder or type) no longer always fail with `DRIVER_ERROR POST /session/{id}/elements: server error`: Fahis sends the locator names TestingBot's server accepts.

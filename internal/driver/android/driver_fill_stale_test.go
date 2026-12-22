@@ -3,13 +3,22 @@ package android
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
-func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
+// longReadBack is shortFillWaits with a read-back window far longer than the test needs, for tests that must pass: their read-back ends
+// as soon as the text matches, so the counts they check depend on the fake's reads, not on how fast the machine runs (PR #35).
+func longReadBack(t *testing.T) {
+	t.Helper()
 	shortFillWaits(t)
+	fillReadBackWait = 10 * time.Second
+}
+
+func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
+	longReadBack(t)
 	f := &webFieldFake{staleUntilFind: true, focused: true}
 	d, srv := newWebFillDriver(t, f, true)
 	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
@@ -29,7 +38,7 @@ func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
 }
 
 func TestFill_StaleCacheUntilFind_SetTextModeVerified(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	f := &webFieldFake{staleUntilFind: true, focused: true}
 	d, _ := newWebFillDriver(t, f, false)
 	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
@@ -42,7 +51,7 @@ func TestFill_StaleCacheUntilFind_SetTextModeVerified(t *testing.T) {
 }
 
 func TestFill_StaleCacheUntilFind_IMEModeVerified(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	f := &webFieldFake{staleUntilFind: true, focused: true}
 	d, srv := newWebFillDriver(t, f, true)
 	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
@@ -70,7 +79,7 @@ func TestFill_StaleCacheUntilFind_WrongTextStillFails(t *testing.T) {
 }
 
 func TestFill_StaleCacheUntilFind_AppendBaseAfterFocus(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	onFocus := "abcd"
 	f := &webFieldFake{staleUntilFind: true, focusText: &onFocus}
 	f.text, f.shown, f.cached = "abc", "abc", "abc"
@@ -84,7 +93,7 @@ func TestFill_StaleCacheUntilFind_AppendBaseAfterFocus(t *testing.T) {
 }
 
 func TestEraseText_StaleCacheUntilFind_Verified(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	f := &webFieldFake{staleUntilFind: true, focused: true}
 	f.text, f.shown, f.cached = "abcd", "abcd", "abcd"
 	d, _ := newWebFillDriver(t, f, false)
@@ -97,7 +106,7 @@ func TestEraseText_StaleCacheUntilFind_Verified(t *testing.T) {
 }
 
 func TestFill_FirstReadMatches_NoRefresh(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	f := &webFieldFake{focused: true}
 	d, _ := newWebFillDriver(t, f, false)
 	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
@@ -110,7 +119,7 @@ func TestFill_FirstReadMatches_NoRefresh(t *testing.T) {
 }
 
 func TestFill_ReadsLag_OneRefreshPerReread(t *testing.T) {
-	shortFillWaits(t)
+	longReadBack(t)
 	f := &webFieldFake{focused: true, lagReads: 3}
 	d, _ := newWebFillDriver(t, f, false)
 	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
@@ -182,5 +191,20 @@ func TestFill_StaleCacheUntilFind_AppendTextArrivesBeforeFallback_NoRefusal(t *t
 	}
 	if res.InputMode != "set_text" || res.Verification != driver.VerificationVerified || f.clears != 0 || len(imeCmds(srv)) != 0 {
 		t.Errorf("res = %+v clears=%d IME commits=%d, want a verified set_text, nothing cleared, no IME commit", res, f.clears, len(imeCmds(srv)))
+	}
+}
+
+// PR #35: a refresh can wait for the screen to go idle on the device; it must not stretch the read-back past fillReadBackWait.
+func TestFill_SlowRefresh_ReadBackKeepsItsBudget(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{focused: true, mangle: true, refreshDelay: 3 * time.Second}
+	d, _ := newWebFillDriver(t, f, false)
+	start := time.Now()
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if el := time.Since(start); el > fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most fillReadBackWait (%v) + 1 s", el, fillReadBackWait)
+	}
+	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
+		t.Errorf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
 	}
 }
