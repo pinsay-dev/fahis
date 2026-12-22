@@ -50,7 +50,7 @@ title: توافق التلفاز
 
 تسري هذه القواعد على هدف `tizen` الذي يحدد `devtools` ([إعداد التلفاز](tv-setup.md#samsung-tizen-في-متصفح)).
 
-يرسل `press_dpad` (في YAML وMCP) أيضاً مفاتيح الألوان أدناه. وهي تعمل على أهداف متصفح Tizen، وعلى أهداف ويب التلفاز الأخرى، وعلى Android وAndroid TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`)، حيث تتجاهلها معظم التطبيقات ما لم تعالج هذه المفاتيح. وعلى تلفاز Samsung فعلي لا يصل مفتاح اللون إلى التطبيق إلا بعد `tizen.tvinputdevice.registerKey`؛ ولا يتحقق تشغيل المتصفح من ذلك.
+يرسل `press_dpad` (في YAML وMCP) أيضاً مفاتيح الألوان أدناه. وهي تعمل على أهداف متصفح Tizen، وAndroid وAndroid TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). وعلى Android تتجاهلها معظم التطبيقات ما لم تعالج هذه المفاتيح. وعلى تلفاز Samsung فعلي لا يصل مفتاح اللون إلى التطبيق إلا بعد `tizen.tvinputdevice.registerKey`؛ ولا يتحقق تشغيل المتصفح من ذلك.
 
 | مفتاح `press_dpad` | رمز المفتاح | `key` |
 |---|---|---|

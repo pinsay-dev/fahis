@@ -102,3 +102,18 @@ func TestHintForFocusedTerminatesOnParentCycle(t *testing.T) {
 		t.Fatalf("HintFor = %q", got)
 	}
 }
+
+// A phone reports every element on the focus path as focused: with two nested focused containers the hint names
+// the path form, not the single-focus one.
+func TestHintForFocusedPath(t *testing.T) {
+	outer := rtlEl("outer", "", driver.Bounds{0, 0, 200, 200})
+	outer.Key, outer.Focused = "k1", bp(true)
+	card := rtlEl("card", "", driver.Bounds{0, 0, 100, 100})
+	card.Key, card.ParentKey, card.Focused = "k2", "k1", bp(true)
+	label := rtlEl("label", "Title", driver.Bounds{0, 0, 50, 10})
+	label.Key, label.ParentKey, label.Focused = "k3", "k2", bp(false)
+	got := HintFor(Check{Kind: KindFocused, Subject: "snap_0001:3"}, snap(driver.Android, outer, card, label))
+	if got != FocusPathHint {
+		t.Fatalf("HintFor = %q, want %q", got, FocusPathHint)
+	}
+}

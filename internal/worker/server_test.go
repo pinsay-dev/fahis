@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -980,5 +981,29 @@ func TestScrubKeepsProtocolValues(t *testing.T) {
 				t.Fatalf("delete: %d %s", status, mustJSON(env))
 			}
 		})
+	}
+}
+
+// A secret value inside a texts array (the texts of the focused element) is redacted like any other element text.
+func TestScrubCoversTexts(t *testing.T) {
+	s := &Server{secrets: []string{"hunter2-secret"}}
+	out := s.scrub([]byte(`{"ok":true,"data":{"texts":["Welcome","code hunter2-secret"],"key":"hunter2-secret"}}`))
+	if bytes.Contains(out, []byte("hunter2-secret")) && !bytes.Contains(out, []byte(`"key":"hunter2-secret"`)) {
+		t.Fatalf("secret left in texts: %s", out)
+	}
+	var v struct {
+		Data struct {
+			Texts []string `json:"texts"`
+			Key   string   `json:"key"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Data.Texts) != 2 || strings.Contains(v.Data.Texts[1], "hunter2-secret") || v.Data.Texts[0] != "Welcome" {
+		t.Fatalf("texts not scrubbed: %s", out)
+	}
+	if v.Data.Key != "hunter2-secret" {
+		t.Fatalf("protocol value rewritten: %s", out)
 	}
 }

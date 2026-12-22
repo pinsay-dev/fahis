@@ -451,3 +451,21 @@ func TestEvaluateFocusedAncestor(t *testing.T) {
 		}
 	}
 }
+
+// With several focused elements on the path, the FocusHint selector matches more than one: other_ambiguous. That is
+// why FocusPathHint names the element instead.
+func TestEvaluateFocusHintSelectorOnFocusPath(t *testing.T) {
+	outer := rtlEl("outer", "", driver.Bounds{0, 0, 200, 200})
+	outer.Key, outer.Focused = "k1", bp(true)
+	card := rtlEl("card", "", driver.Bounds{0, 0, 100, 100})
+	card.Key, card.ParentKey, card.Focused = "k2", "k1", bp(true)
+	label := rtlEl("label", "Title", driver.Bounds{0, 0, 50, 10})
+	label.Key, label.ParentKey, label.Focused = "k3", "k2", bp(false)
+	s := snap(driver.Android, outer, card, label)
+	yes := true
+	focusedAny := &selector.Selector{Atom: selector.Atom{ResourceIDRegex: ".*"}, State: &selector.State{Focused: &yes}}
+	c, err := Evaluate(Predicate{Kind: KindWithinBounds, Selector: sel("label"), Other: focusedAny}, s, Options{})
+	if err != nil || c.Satisfied || c.Reason != "other_ambiguous" {
+		t.Fatalf("check = %+v, err %v; want other_ambiguous", c, err)
+	}
+}

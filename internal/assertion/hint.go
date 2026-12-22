@@ -31,12 +31,16 @@ func HintFor(c Check, snap *snapshot.Snapshot) string {
 	return ""
 }
 
-// focusHint returns FocusHint when an ancestor of the element with ref is focused.
+// focusHint returns FocusHint when an ancestor of the element with ref is focused and it is the only focused element,
+// FocusPathHint when the screen reports several.
 func focusHint(ref string, snap *snapshot.Snapshot) string {
 	byKey := make(map[string]int, len(snap.Elements))
-	at := -1
+	at, focused := -1, 0
 	for i := range snap.Elements {
 		byKey[snap.Elements[i].Key] = i
+		if f := snap.Elements[i].Focused; f != nil && *f {
+			focused++
+		}
 		if snap.Elements[i].Ref == ref {
 			at = i
 		}
@@ -50,9 +54,16 @@ func focusHint(ref string, snap *snapshot.Snapshot) string {
 			return ""
 		}
 		if f := snap.Elements[parent].Focused; f != nil && *f {
+			if focused > 1 {
+				return FocusPathHint
+			}
 			return FocusHint
 		}
 		cur = parent
 	}
 	return ""
 }
+
+// FocusPathHint is appended instead of FocusHint when the screen reports several focused elements (a phone reports
+// every element on the focus path), so the FocusHint selector would match more than one.
+const FocusPathHint = " (this element does not have focus itself: it is inside a focused element. To check what that element shows, use within_bounds with the element as other)"

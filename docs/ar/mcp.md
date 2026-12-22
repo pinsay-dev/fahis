@@ -110,7 +110,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `get_screen` | تراقب الشاشة، أو تقرأ صفحة أخرى من آخر مراقبة بواسطة `cursor`. | لا |
 | `get_screen_diff` | تراقب من جديد وتعيد الفرق الدقيق عن `baseSnapshotId`. | لا |
 | `execute_batch` | تنفّذ إجراءات بالترتيب؛ وتتوقف عند أول فشل؛ بلا تراجع. | نعم |
-| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
+| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
 | `wait_for` | تنتظر حتى يتحقق شرط. راجع [الانتظار والتحقق](waits-assertions.md). | لا |
 | `assert_state` | تفحص شرطاً على مراقبة جديدة؛ وعدم تحققه فشل. | لا |
 | `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (20 نصاً على الأكثر). | لا |

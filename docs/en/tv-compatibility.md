@@ -50,7 +50,7 @@ describes the result the probe returns in the code. It is shared by both vendors
 
 These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)).
 
-`press_dpad` (YAML and MCP) also sends the color keys below. They work on Tizen browser targets, on other TV web targets, and on Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`), where most apps ignore them unless they handle these keys. On a real Samsung TV an app gets a color key only after `tizen.tvinputdevice.registerKey`; a browser run does not check that.
+`press_dpad` (YAML and MCP) also sends the color keys below. They work on Tizen browser targets, Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). On Android, most apps ignore them unless they handle these keys. On a real Samsung TV an app gets a color key only after `tizen.tvinputdevice.registerKey`; a browser run does not check that.
 
 | `press_dpad` key | Key code | `key` |
 |---|---|---|
