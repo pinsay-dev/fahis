@@ -223,6 +223,9 @@ func noExtraRead(t *testing.T, guardMs, steps string) {
 	if off.Result != Passed || on.Result != Passed || endStepOf(t, on) != nil || onReads != offReads {
 		t.Fatalf("off=%s/%d on=%s/%d end-check=%+v", off.Result, offReads, on.Result, onReads, endStepOf(t, on))
 	}
+	if w := lastAttempt(on).Warnings; len(w) != 0 {
+		t.Fatalf("warnings = %q, want none", w)
+	}
 }
 
 func TestEndCheck_GuardOff(t *testing.T) { noExtraRead(t, "0", assertThenTap) }
@@ -275,6 +278,9 @@ func TestEndCheck_FreshScreenIsReused(t *testing.T) {
 	on, onReads := endRun(t, time.Millisecond, "1000", "", steps, nil)
 	if off.Result != Passed || on.Result != Passed || endStepOf(t, on) != nil || onReads != offReads {
 		t.Fatalf("off=%s/%d on=%s/%d", off.Result, offReads, on.Result, onReads)
+	}
+	if w := lastAttempt(on).Warnings; len(w) != 0 {
+		t.Fatalf("warnings = %q, want none", w)
 	}
 }
 

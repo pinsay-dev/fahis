@@ -125,3 +125,50 @@ func TestSimctlLaunchCarriesLocaleBeforeArguments(t *testing.T) {
 		t.Fatalf("with args: %q, want %q", got, want)
 	}
 }
+
+func TestAppsLaunchSent(t *testing.T) {
+	const bundle = "dev.pinsay.fahis.demo"
+	a, r := newApps("x.y")
+	if a.LaunchSent() {
+		t.Fatal("LaunchSent before any launch")
+	}
+	if err := a.Launch(t.Context(), "bad id"); errcode.CodeOf(err) != errcode.InvalidInput || a.LaunchSent() {
+		t.Fatalf("invalid bundle id: err=%v sent=%v", err, a.LaunchSent())
+	}
+	if err := a.Launch(t.Context(), bundle); err != nil || !a.LaunchSent() {
+		t.Fatalf("launch: err=%v sent=%v", err, a.LaunchSent())
+	}
+	// The ownership lookup (`simctl list`) runs before `simctl launch`: at the entry of the next launch it must read false.
+	var atEntry []bool
+	inner := r.reply
+	r.reply = func(name string, args []string) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "list" {
+			atEntry = append(atEntry, a.LaunchSent())
+		}
+		return inner(name, args)
+	}
+	if err := a.Launch(t.Context(), bundle); err != nil {
+		t.Fatal(err)
+	}
+	if len(atEntry) == 0 || atEntry[0] {
+		t.Fatalf("LaunchSent at the entry of the next launch = %v, want false", atEntry)
+	}
+	if !a.LaunchSent() {
+		t.Fatal("LaunchSent after the second launch")
+	}
+}
+
+func TestRemoteAppsLaunchSent(t *testing.T) {
+	h, c := newFakeHub(t)
+	r := &RemoteApps{C: c}
+	if r.LaunchSent() {
+		t.Fatal("LaunchSent before any launch")
+	}
+	if err := r.Launch(t.Context(), "com.x.app"); err != nil || !r.LaunchSent() {
+		t.Fatalf("launch: err=%v sent=%v", err, r.LaunchSent())
+	}
+	h.set(500, `{"value":{"error":"unknown error","message":"boom"}}`)
+	if err := r.Launch(t.Context(), "com.x.app"); err == nil || r.LaunchSent() {
+		t.Fatalf("a terminate that fails: err=%v sent=%v, want an error and false", err, r.LaunchSent())
+	}
+}
