@@ -303,3 +303,46 @@ func TestCheckCrashChangedLatchedWithoutPid(t *testing.T) {
 		t.Fatalf("latched without pid: (%q, %v)", again, ch)
 	}
 }
+
+// CodeRabbit #34: a pid set that only grows ended nothing; when it later loses a pid, only that one is named and checked.
+func TestCheckCrashOnlyVanishedPIDs(t *testing.T) {
+	ctx := context.Background()
+	pid, log, logOK := "100", "--------- beginning of crash\n", true
+	d := crashLogDriver(&pid, &log, &logOK)
+	d.checkCrash(ctx, "com.x")
+	pid = "100 200" // Android added a process; 100 is still alive
+	if got, ch := d.checkCrash(ctx, "com.x"); got != "" || ch {
+		t.Fatalf("added only: (%q, %v)", got, ch)
+	}
+	pid = "200" // now 100 is gone
+	got, ch := d.checkCrash(ctx, "com.x")
+	if got != "process 100 ended; no crash in the device's crash log" || !ch {
+		t.Fatalf("vanished: (%q, %v)", got, ch)
+	}
+
+	// A crash record of a surviving pid does not count; the new pid is named as the restart.
+	d.resetPID()
+	pid = "100 200"
+	d.checkCrash(ctx, "com.x")
+	log = "--------- beginning of crash\n" +
+		"12-05 02:00:00.000  200  200 E AndroidRuntime: Process: com.x, PID: 200\n" +
+		"12-05 02:00:00.000  200  200 E AndroidRuntime: java.lang.IllegalStateException: x\n"
+	pid = "200 300"
+	got, ch = d.checkCrash(ctx, "com.x")
+	if got != "process 100 ended; Android restarted the app as process 300; no crash in the device's crash log" || !ch {
+		t.Fatalf("survivor's record: (%q, %v)", got, ch)
+	}
+}
+
+// CodeRabbit #34: the class comes from the crashed pid's own lines, never from an interleaved line of another process.
+func TestParseFatalClassSamePID(t *testing.T) {
+	head := "12-05 02:00:00.000  100  100 E AndroidRuntime: Process: com.x, PID: 100\n"
+	other := "12-05 02:00:00.000  555  555 E AndroidRuntime: com.other.SecretException: x\n"
+	own := "12-05 02:00:00.000  100  100 E AndroidRuntime: java.lang.IllegalStateException: y\n"
+	if got := parseFatalClass(head+other+own, "com.x", "100"); got != "java.lang.IllegalStateException" {
+		t.Fatalf("interleaved: %q", got)
+	}
+	if got := parseFatalClass(head+other, "com.x", "100"); got != "" {
+		t.Fatalf("other pid only: %q", got)
+	}
+}
