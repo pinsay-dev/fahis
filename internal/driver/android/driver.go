@@ -1594,6 +1594,8 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 		// The app can change the field's content while it takes focus (PR #20 review), so after a focus step the
 		// append base is read again: set_text writes pre + text as a replacement. The field was already clicked,
 		// so a failed read is a failed fill, not one that never started.
+		// The read is refreshed first (B2): a click does not refresh UIA2's cache.
+		d.refreshCache(ctx)
 		if pre, err = d.readValue(ctx, handle); err != nil {
 			err = errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read again after the focus step (the field was clicked); nothing was typed", err).WithOutcome(errcode.Failed)
 			return fillResult(driver.OutcomeFailed, "", "set_text", focusCoords, dispatchedAt), err

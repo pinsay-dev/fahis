@@ -23,8 +23,8 @@ func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
 	if f.clears != 0 || len(imeCmds(srv)) != 0 {
 		t.Errorf("clears=%d IME commits=%d, want 0 and 0", f.clears, len(imeCmds(srv)))
 	}
-	if f.finds < 1 {
-		t.Errorf("finds = %d, want at least one refresh find", f.finds)
+	if f.finds != 1 {
+		t.Errorf("finds = %d, want exactly one refresh find", f.finds)
 	}
 }
 
@@ -66,5 +66,87 @@ func TestFill_StaleCacheUntilFind_WrongTextStillFails(t *testing.T) {
 	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
 	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
 		t.Fatalf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
+	}
+}
+
+func TestFill_StaleCacheUntilFind_AppendBaseAfterFocus(t *testing.T) {
+	shortFillWaits(t)
+	onFocus := "abcd"
+	f := &webFieldFake{staleUntilFind: true, focusText: &onFocus}
+	f.text, f.shown, f.cached = "abc", "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcdX" {
+		t.Errorf("field = %q, want abcdX: the base read after the focus step must see what the app wrote on focus", f.text)
+	}
+}
+
+func TestEraseText_StaleCacheUntilFind_Verified(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{staleUntilFind: true, focused: true}
+	f.text, f.shown, f.cached = "abcd", "abcd", "abcd"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-web", Chars: 2}); err != nil {
+		t.Fatalf("erase_text: %v", err)
+	}
+	if f.text != "ab" || f.finds != 1 {
+		t.Errorf("text=%q finds=%d, want ab and one refresh", f.text, f.finds)
+	}
+}
+
+func TestFill_FirstReadMatches_NoRefresh(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{focused: true}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || f.finds != 0 {
+		t.Errorf("verification=%q finds=%d, want verified and no refresh find", res.Verification, f.finds)
+	}
+}
+
+func TestFill_ReadsLag_OneRefreshPerReread(t *testing.T) {
+	shortFillWaits(t)
+	f := &webFieldFake{focused: true, lagReads: 3}
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.Verification != driver.VerificationVerified || f.finds != 3 || f.textReads != 4 {
+		t.Errorf("verification=%q finds=%d textReads=%d, want verified, 3 refreshes and 4 reads", res.Verification, f.finds, f.textReads)
+	}
+}
+
+func TestFill_RefreshFails_OutcomeUnchanged(t *testing.T) {
+	for _, status := range []int{404, 500} {
+		t.Run("right field verifies", func(t *testing.T) {
+			shortFillWaits(t)
+			f := &webFieldFake{focused: true, lagReads: 2, refreshStatus: status}
+			d, _ := newWebFillDriver(t, f, false)
+			res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+			if err != nil {
+				t.Fatalf("fill: %v", err)
+			}
+			if res.Verification != driver.VerificationVerified || f.finds < 1 {
+				t.Errorf("verification=%q finds=%d, want verified after a tried refresh", res.Verification, f.finds)
+			}
+		})
+		t.Run("mangled field still fails", func(t *testing.T) {
+			shortFillWaits(t)
+			f := &webFieldFake{focused: true, mangle: true, refreshStatus: status}
+			d, _ := newWebFillDriver(t, f, false)
+			res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
+			if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || res.Verification != driver.VerificationMismatch {
+				t.Errorf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
+			}
+			if f.finds < 1 {
+				t.Errorf("finds = %d, want at least one tried refresh", f.finds)
+			}
+		})
 	}
 }

@@ -73,6 +73,9 @@ type webFieldFake struct {
 	staleUntilFind bool
 	cached         string // the text the cache holds (staleUntilFind)
 	finds          int    // POST .../elements calls
+
+	// B2: when non-zero, POST .../elements answers this HTTP status with a W3C error body and does not refresh.
+	refreshStatus int
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -223,9 +226,25 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		writeUIA2JSON(w, f.shown)
 	case "/wd/hub/session/sess-1/elements":
+		if f.refreshStatus != 0 {
+			f.finds++
+			w.WriteHeader(f.refreshStatus)
+			_, _ = w.Write([]byte(`{"value":{"error":"unknown error","message":"refresh refused"}}`))
+			return
+		}
 		f.finds++
 		f.cached = f.text
 		writeUIA2JSON(w, []any{})
+	case "/wd/hub/session/sess-1/appium/device/press_keycode":
+		var body struct {
+			Keycode int `json:"keycode"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body.Keycode == 67 && f.text != "" { // DEL
+			u := []rune(f.text)
+			f.edit(string(u[:len(u)-1]))
+		}
+		writeUIA2JSON(w, nil)
 	default:
 		http.NotFound(w, r)
 	}
