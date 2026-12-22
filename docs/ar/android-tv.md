@@ -69,7 +69,7 @@ fahis device start fahis-tv-34 --platform android-tv
 ## تحريك التركيز وقراءته
 
 - تضغط `press_dpad` على `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME`، مع `repeat` من 1 إلى 20 (حدث مفتاح واحد لكل ضغطة). والخطوة نفسها موجودة في [اختبارات YAML](yaml-tests.md) وفي `execute_batch` ([خادم MCP](mcp.md)).
-- تعيد `get_focused_element` العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يكن عليه تركيز) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (20 نصاً على الأكثر).
+- تعيد `get_focused_element` العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يكن عليه تركيز) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (العنصر الذي لا نص فيه يعطي اسمه المتاح؛ 20 نصاً على الأكثر).
 - يرسل `press_dpad` أيضاً مفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). ومعظم التطبيقات تتجاهلها ما لم تعالج هذه المفاتيح.
 - ويفحص الشرط `focused` في `wait` و`assert` الحالة نفسها ([الانتظار والتحقق](waits-assertions.md)).
 

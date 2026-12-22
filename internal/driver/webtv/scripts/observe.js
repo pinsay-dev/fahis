@@ -85,7 +85,7 @@
 
   // pageElement is where the page states its language and direction: <body>, which inherits them from <html>. An app may
   // set them only on its own root container; so when neither <html> nor <body> states a direction, it is the closest
-  // element that holds all the text on screen.
+  // element that holds all the text on screen; an accessible label or text outside the viewport does not count.
   function pageElement() {
     var body = document.body;
     if (!body) { return root; }
@@ -222,7 +222,7 @@
       sh: Math.round(el.scrollHeight * dpr)
     });
     els.push(el);
-    own.push(displayed && (text || label) ? 1 : 0);
+    own.push(displayed && text && r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight ? 1 : 0);
     var self = nodes.length - 1;
     var kids = [];
     var idx = 0;

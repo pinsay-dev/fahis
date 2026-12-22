@@ -16,7 +16,9 @@ x-label { display: block; margin: 0 8px; }
 </style>
 </head>
 <body>
+<a href="#nav" style="position:absolute;left:-10000px;top:0">Skip to content</a>
 <div id="backdrop"></div>
+<div id="shell" aria-label="Application">
 <div id="app" lang="ar" dir="rtl">
 <div id="nav">
 <div class="pill f"><svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24"></rect></svg><x-label>المكتبة</x-label></div>
@@ -24,6 +26,7 @@ x-label { display: block; margin: 0 8px; }
 <div class="pill"><svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24"></rect></svg><x-label>الإعدادات</x-label></div>
 </div>
 <output id="last-key"></output>
+</div>
 </div>
 <script src="app.js"></script>
 </body>

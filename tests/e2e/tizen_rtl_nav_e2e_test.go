@@ -76,9 +76,9 @@ func TestTizenBrowserColorKeys(t *testing.T) {
 	m.ok("press_dpad", map[string]any{"sessionId": sid, "key": "YELLOW"})
 	m.ok("assert_state", map[string]any{"sessionId": sid, "predicate": mcpTextPred("last-key", "405 ColorF2Yellow")})
 	m.ok("execute_batch", map[string]any{"sessionId": sid, "actions": []any{
-		map[string]any{"op": "press_dpad", "key": "YELLOW"},
+		map[string]any{"op": "press_dpad", "key": "BLUE"},
 	}})
-	m.ok("assert_state", map[string]any{"sessionId": sid, "predicate": mcpTextPred("last-key", "405 ColorF2Yellow")})
+	m.ok("assert_state", map[string]any{"sessionId": sid, "predicate": mcpTextPred("last-key", "406 ColorF3Blue")})
 	m.ok("end_session", map[string]any{"sessionId": sid})
 	rig.noToolCalls()
 }

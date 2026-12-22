@@ -113,7 +113,7 @@ The tool `get_docs` returns the documentation built into the installed Fahis, th
 | `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20); the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV; on Tizen also `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT` and `MEDIA_PREVIOUS` (Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`). `HOME` is refused on Tizen. | Yes |
 | `wait_for` | Waits until a predicate holds. See [Waits and Assertions](waits-assertions.md). | No |
 | `assert_state` | Checks a predicate on a fresh observation; unsatisfied is a failure. | No |
-| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none) and `texts`, the visible texts of that element and of what is inside it (at most 20). | No |
+| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none) and `texts`, the visible texts of that element and of what is inside it (an element with no text gives its accessible name; at most 20). | No |
 | `capture_screenshot` | Stores a screenshot as an artifact under the privacy policy. | No |
 | `save_test` | Exports the session as a test file. | Writes a file |
 | `end_session` | Closes the session. | No |
