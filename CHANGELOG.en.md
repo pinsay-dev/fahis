@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.15 (2026-12-22)
 
 ### Added
 - `press_dpad` accepts the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). On TV web they send key codes 403 to 406 (`ColorF0Red` … `ColorF3Blue`). Most apps ignore them unless they handle these keys; a browser run does not check `tizen.tvinputdevice.registerKey` ([TV Compatibility](docs/en/tv-compatibility.md#tizen-browser-targets-keys-text-and-focus)) (the TV web part was checked on headless Chrome and Chromium 63, not on a TV).
