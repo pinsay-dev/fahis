@@ -23,7 +23,7 @@ func (s *Server) absenceFront(e *entry, p assertion.Predicate, snap *snapshot.Sn
 		return nil
 	}
 	if snap.AppCrash != "" {
-		return errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash+"); an absence check is only judged on its screen")
+		return errcode.New(errcode.PreconditionFailed, snap.AppCrashMessage()+"; an absence check is only judged on its screen")
 	}
 	if snap.AppID == "" || snap.AppID == e.appID || slices.Contains(s.config().AllowedApps, snap.AppID) {
 		return nil

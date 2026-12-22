@@ -166,7 +166,7 @@ If the app crashes, or a step jumps to another app, the next wait would otherwis
 the app under test is not in front for 3.0 s (in front: com.android.launcher3); it may have crashed or opened another app. Set defaults.foregroundGuardMs: 0 if that is expected
 ```
 
-The guard also fails the step at once when the app's process ended or was replaced after Fahis saw the app in front: on Android also when Android recovered the crash into an earlier screen, so the app is still in front, and the message names the exception class (never its message); on iOS when the app's process is gone and the home screen or another app is in front, and the message names the process. A crash before Fahis first saw the app is caught by the rules below. `0` turns this off too.
+The guard also fails the step at once when the app's process ended or was replaced after Fahis saw the app in front: on Android also when Android recovered the crash into an earlier screen, so the app is still in front, and the message names the exception class (never its message); on iOS when the app's process is gone and the home screen or another app is in front, and the message names the process. A crash before Fahis first saw the app is caught by the rules below. `0` turns this off too. On Android, when the device's crash log records no crash of the ended process (an app that restarts itself, or Android ending it), the message says the process changed instead: `the app under test's process changed (process 4120 ended; Android restarted the app as process 4388; no crash in the device's crash log)`; the step fails the same way.
 
 | Value | Meaning |
 |---|---|

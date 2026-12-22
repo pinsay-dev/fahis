@@ -58,6 +58,10 @@ type RawObservation struct {
 	// (Android: a new pid, or none). It names what was seen, e.g. "process 1234 ended; Android restarted the app
 	// as process 5678; java.lang.IllegalStateException". "" = no crash seen (or the driver cannot tell).
 	AppCrash string
+	// AppProcessChanged is true when AppCrash is set and the device's crash log was read and records no crash of the
+	// ended process (Android: the app or Android ended it, e.g. an app that restarts itself). The messages then say the
+	// app's process changed, not that it crashed. false with AppCrash set: a crash, or the driver cannot tell.
+	AppProcessChanged bool
 }
 
 // RawNode is platform-neutral evidence about one UI node. Tri-state values are pointers (nil = not reported).

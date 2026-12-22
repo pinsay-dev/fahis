@@ -123,6 +123,23 @@ func crashScene() driver.RawObservation {
 	return o
 }
 
+// changedScene is the app's own screen after a process change with no crash logged (an app that restarted itself).
+func changedScene() driver.RawObservation {
+	o := formScene()()
+	o.AppCrash, o.AppProcessChanged = "process 7 ended; Android restarted the app as process 8; no crash in the device's crash log", true
+	return o
+}
+
+// B4: an absence check after such a change fails at once, worded as a process change.
+func TestMCPAbsenceOnProcessChanged(t *testing.T) {
+	h := newHarness(t, changedScene, nil)
+	id, _ := h.start(nil)
+	e := h.mustFail(h.call("assert_state", map[string]any{"sessionId": id, "predicate": absentPred()}), "PRECONDITION_FAILED")
+	if !strings.Contains(e.Message, "the app under test's process changed (process 7 ended;") || strings.Contains(e.Message, "crashed") {
+		t.Fatalf("error %+v", e)
+	}
+}
+
 // Review 3: a crash fails an absence check at once and keeps the crash screen's snapshot id, in every tool. On
 // virtual time, each call reads the screen once and no time passes: a wait that kept polling the crash screen until
 // its timeout would fail the same way, only later.

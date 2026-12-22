@@ -130,3 +130,36 @@ func TestCrashSwipeUntilSettle(t *testing.T) {
 		t.Fatalf("result=%s step=%+v", tr.Result, s)
 	}
 }
+
+// changedDriver reports a process change with no crash in the crash log (an app that restarted itself).
+type changedDriver struct{ *fakeDriver }
+
+func (c changedDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	obs, err := c.fakeDriver.Observe(ctx, o)
+	obs.AppCrash = "process 1 ended; Android restarted the app as process 2; no crash in the device's crash log"
+	obs.AppProcessChanged = true
+	return obs, err
+}
+
+type changedOpener struct{}
+
+func (changedOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
+	f := &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}
+	return &target.Opened{
+		Session:      session.New(opt.SessionID, changedDriver{f}, target.RedactPolicy(opt.Config.Privacy), 0),
+		Capabilities: f.caps, Platform: driver.Android, AppID: testApp,
+	}, nil
+}
+
+// B4: a process change with no crash logged still ends the step at once, worded as a process change, never "crashed".
+func TestProcessChangedEndsStepNotCrashed(t *testing.T) {
+	o := testOptions(changedOpener{})
+	o.RunsDir = ""
+	tr := guardRun(t, o, "1000", waitStep(30000, "exists", "title")+assertTitle, "")
+	s := stepByID(lastAttempt(tr), "w")
+	want := "the app under test's process changed (process 1 ended; Android restarted the app as process 2; no crash in the device's crash log)"
+	if tr.Result != Failed || s.ErrorCode != string(errcode.PreconditionFailed) || !strings.Contains(s.Message, want) ||
+		strings.Contains(s.Message, "crashed") {
+		t.Fatalf("result=%s step=%+v", tr.Result, s)
+	}
+}

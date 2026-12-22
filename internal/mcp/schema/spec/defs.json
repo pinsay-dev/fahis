@@ -189,7 +189,8 @@
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
         "warnings":{"type":"array","items":{"type":"string"}},
-        "appCrash":{"type":"string","maxLength":512}
+        "appCrash":{"type":"string","maxLength":512},
+        "appProcessChanged":{"type":"boolean"}
       }
     },
     "Snapshot": {
@@ -223,7 +224,8 @@
         "locale":{"type":"string"},
         "layoutDirection":{"enum":["ltr","rtl","unknown"]},
         "warnings":{"type":"array","items":{"type":"string"}},
-        "appCrash":{"type":"string","maxLength":512}
+        "appCrash":{"type":"string","maxLength":512},
+        "appProcessChanged":{"type":"boolean"}
       }
     },
     "Diff": {
