@@ -404,12 +404,17 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
 	} else {
 		drv = android.New(android.Config{
-			ADB:          android.NewADB("testingbot", shell),
-			Serial:       info.Serial,
-			Platform:     driver.Android,
-			UIA2:         hub,
-			StopUIA2:     release,
-			Focus:        testingbot.Focus(hub),
+			ADB:      android.NewADB("testingbot", shell),
+			Serial:   info.Serial,
+			Platform: driver.Android,
+			UIA2:     hub,
+			StopUIA2: release,
+			Focus:    testingbot.Focus(hub),
+			AppState: func(ctx context.Context, pkg string) (int, error) {
+				var state int
+				err := hub.Execute(ctx, "mobile: queryAppState", map[string]any{"appId": pkg}, &state, false)
+				return state, err
+			},
 			CapOverrides: testingbot.CapOverrides(),
 			AppID:        driver.AppID(t.App),
 		})
