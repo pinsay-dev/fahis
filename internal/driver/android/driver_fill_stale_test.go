@@ -134,7 +134,7 @@ func TestFill_ReadsLag_OneRefreshPerReread(t *testing.T) {
 func TestFill_RefreshFails_OutcomeUnchanged(t *testing.T) {
 	for _, status := range []int{404, 500} {
 		t.Run("right field verifies", func(t *testing.T) {
-			shortFillWaits(t)
+			longReadBack(t)
 			f := &webFieldFake{focused: true, lagReads: 2, refreshStatus: status}
 			d, _ := newWebFillDriver(t, f, false)
 			res, err := d.Execute(context.Background(), webFill("zzzz", "set_text", true))
@@ -220,5 +220,39 @@ func TestFill_SlowRefresh_FallbackReadBounded(t *testing.T) {
 	_, _ = d.Execute(context.Background(), webFill("zzzz", "auto", true))
 	if el := time.Since(start); el > 3*fillReadBackWait+time.Second {
 		t.Errorf("took %v, want at most three read-back windows (%v) + 1 s", el, 3*fillReadBackWait)
+	}
+}
+
+// The refresh before the append base read (after the focus step) is bounded: a slow one does not hold the fill.
+func TestFill_SlowRefresh_AppendBaseReadBounded(t *testing.T) {
+	shortFillWaits(t)
+	onFocus := "abcd"
+	f := &webFieldFake{staleUntilFind: true, focusText: &onFocus, refreshDelay: 3 * time.Second}
+	f.text, f.shown, f.cached = "abc", "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	start := time.Now()
+	_, err := d.Execute(context.Background(), webFill("X", "set_text", false))
+	if el := time.Since(start); el > 2*fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most two read-back windows (%v) + 1 s", el, 2*fillReadBackWait)
+	}
+	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable {
+		t.Errorf("err = %v, want INPUT_VERIFICATION_UNAVAILABLE: no refresh answered, so the text is never seen", err)
+	}
+}
+
+// The refresh in the append fallback, after the keyboard wait, is bounded too.
+func TestFill_SlowRefresh_AppendFallbackReadBounded(t *testing.T) {
+	shortFillWaits(t)
+	want := "X"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want, refreshDelay: 3 * time.Second}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	start := time.Now()
+	_, err := d.Execute(context.Background(), webFill("X", "auto", false))
+	if el := time.Since(start); el > 2*fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most two read-back windows (%v) + 1 s", el, 2*fillReadBackWait)
+	}
+	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("err = %v clears=%d IME commits=%d, want INPUT_VERIFICATION_UNAVAILABLE, nothing cleared, no IME commit", err, f.clears, len(imeCmds(srv)))
 	}
 }
