@@ -123,19 +123,27 @@ func TestStartWDAArgsLayout(t *testing.T) {
 	}
 }
 
+// The range is below every OS's dynamic range (Windows and macOS 49152-65535, Linux 32768-60999): the OS hands a port
+// of that range to the next program that asks for any free port, so a port FreePort found there could be taken again
+// before this test listens on it (Windows CI, port 64906). 30000-30999 is testPort's.
 func TestFreePort(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	var l net.Listener
+	busy := 0
+	for p := 31000; p <= 31900 && l == nil; p++ {
+		if c, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(p)); err == nil {
+			l, busy = c, p
+		}
+	}
+	if l == nil {
+		t.Fatal("no port to listen on in 31000-31900")
+	}
+	defer l.Close()
+	got, err := FreePort(busy, busy+99)
 	if err != nil {
 		t.Fatal(err)
 	}
-	busy := l.Addr().(*net.TCPAddr).Port
-	got, err := FreePort(busy, busy+20)
-	l.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got == busy || got < busy || got > busy+20 {
-		t.Fatalf("FreePort = %d (busy %d)", got, busy)
+	if got <= busy || got > busy+99 {
+		t.Fatalf("FreePort = %d, want a port after the busy %d and at most %d", got, busy, busy+99)
 	}
 	l2, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(got))
 	if err != nil {
