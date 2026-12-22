@@ -123,7 +123,7 @@ func TestStartWDAArgsLayout(t *testing.T) {
 	}
 }
 
-// The range is below every OS's dynamic range (Windows and macOS 49152-65535, Linux 32768-60999): the OS hands a port
+// The range is below every OS's default dynamic range (Windows and macOS 49152-65535, Linux 32768-60999): the OS hands a port
 // of that range to the next program that asks for any free port, so a port FreePort found there could be taken again
 // before this test listens on it (Windows CI, port 64906). 30000-30999 is testPort's.
 func TestFreePort(t *testing.T) {

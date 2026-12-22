@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: `fill` with `replace: false` no longer passes with a wrong value when the app changes the field as it takes focus and reports the change late (seen on web pages in a WebView whose script stays busy after it writes): the text the app added was lost and the step passed. `erase_text` with `chars` failed there with "erase_text did not shorten the field" although it had deleted the characters. When Fahis has to focus the field first, it now waits until the field reads the same for 1 second (2 seconds at most) before it types or deletes, so such a step takes about 1 second longer. A change the app makes or reports later than that is still not seen: tap the field and `wait` for its text before the `fill`.
+
 ## 0.1.15 (2026-12-22)
 
 ### Added

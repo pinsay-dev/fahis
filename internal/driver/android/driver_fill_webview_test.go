@@ -21,9 +21,9 @@ import (
 
 func shortFillWaits(t *testing.T) {
 	t.Helper()
-	rb, fw, pi := fillReadBackWait, imeFocusWait, fillPollInterval
-	fillReadBackWait, imeFocusWait, fillPollInterval = 300*time.Millisecond, 300*time.Millisecond, 10*time.Millisecond
-	t.Cleanup(func() { fillReadBackWait, imeFocusWait, fillPollInterval = rb, fw, pi })
+	rb, fw, pi, sw := fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait
+	fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait = 300*time.Millisecond, 300*time.Millisecond, 10*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait = rb, fw, pi, sw })
 }
 
 // webFieldFake is a UIA2 fake for one field "el-web" at rect (42,300) 996x102 whose text reads lag behind edits

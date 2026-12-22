@@ -11,10 +11,12 @@ import (
 
 // longReadBack is shortFillWaits with a read-back window far longer than the test needs, for tests that must pass: their read-back ends
 // as soon as the text matches, so the counts they check depend on the fake's reads, not on how fast the machine runs (PR #35).
+// The settle wait is back at its real length, so a node that lags a few reads is seen on a slow machine too.
 func longReadBack(t *testing.T) {
 	t.Helper()
 	shortFillWaits(t)
 	fillReadBackWait = 10 * time.Second
+	fillSettleWait = time.Second
 }
 
 func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
@@ -254,5 +256,49 @@ func TestFill_SlowRefresh_AppendFallbackReadBounded(t *testing.T) {
 	}
 	if errcode.CodeOf(err) != errcode.InputVerificationUnavailable || f.clears != 0 || len(imeCmds(srv)) != 0 {
 		t.Errorf("err = %v clears=%d IME commits=%d, want INPUT_VERIFICATION_UNAVAILABLE, nothing cleared, no IME commit", err, f.clears, len(imeCmds(srv)))
+	}
+}
+
+// 4b: a page can report what it wrote on focus only some reads later (its main thread is busy): the base must settle first.
+func TestFill_NodeLagsAfterFocus_AppendBaseSettles(t *testing.T) {
+	longReadBack(t)
+	onFocus := "abcd"
+	f := &webFieldFake{lagReads: 3, focusText: &onFocus}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("X", "set_text", false))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcdX" || res.Verification != driver.VerificationVerified {
+		t.Errorf("field = %q (%s), want a verified abcdX: the base must hold what the app wrote on focus", f.text, res.Verification)
+	}
+}
+
+func TestEraseText_NodeLagsAfterFocus_BaseSettles(t *testing.T) {
+	longReadBack(t)
+	onFocus := "abcd"
+	f := &webFieldFake{lagReads: 3, focusText: &onFocus}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-web", Chars: 1}); err != nil {
+		t.Fatalf("erase_text: %v", err)
+	}
+	if f.text != "abc" {
+		t.Errorf("field = %q, want abc", f.text)
+	}
+}
+
+// A field that already has focus gets no focus step, so nothing waits for it to settle.
+func TestFill_FocusedField_NoSettleWait(t *testing.T) {
+	longReadBack(t)
+	f := &webFieldFake{focused: true}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcX" || f.finds != 0 || f.textReads != 2 {
+		t.Errorf("field=%q finds=%d textReads=%d, want abcX, no refresh and 2 reads (base, read-back)", f.text, f.finds, f.textReads)
 	}
 }
