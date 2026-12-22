@@ -9,7 +9,8 @@ const NameHint = " (the element has no text; its accessible name is set: use a n
 const FocusHint = ` (this element does not have focus itself: it is inside the focused element. To check what the focused element shows, use within_bounds with other: {resourceIdRegex: ".*", state: {focused: true}})`
 
 // HintFor returns NameHint when c is an unsatisfied text check whose unique subject in snap has empty text and a
-// non-empty name, FocusHint when c is an unsatisfied focused check whose unique subject has a focused ancestor, else "".
+// non-empty name, FocusHint when c is an unsatisfied focused check whose unique subject has a focused ancestor (FocusPathHint instead of
+// FocusHint when the screen reports several focused elements), else "".
 // It never includes an element value.
 func HintFor(c Check, snap *snapshot.Snapshot) string {
 	if c.Satisfied || c.Subject == "" || snap == nil {

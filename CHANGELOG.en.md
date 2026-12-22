@@ -5,7 +5,7 @@
 ## Unreleased
 
 ### Added
-- `press_dpad` accepts the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). On TV web they send key codes 403 to 406 (`ColorF0Red` … `ColorF3Blue`). Most apps ignore them unless they handle these keys; a browser run does not check `tizen.tvinputdevice.registerKey` ([TV Compatibility](docs/en/tv-compatibility.md#tizen-browser-targets-keys-text-and-focus)) (checked on headless Chrome and Chromium 63, not on a TV).
+- `press_dpad` accepts the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). On TV web they send key codes 403 to 406 (`ColorF0Red` … `ColorF3Blue`). Most apps ignore them unless they handle these keys; a browser run does not check `tizen.tvinputdevice.registerKey` ([TV Compatibility](docs/en/tv-compatibility.md#tizen-browser-targets-keys-text-and-focus)) (the TV web part was checked on headless Chrome and Chromium 63, not on a TV).
 - `get_focused_element` returns `texts`: the visible texts of the focused element and of what is inside it (at most 20). A client that checks answers against the previous schema must take the new one ([MCP Server](docs/en/mcp.md)).
 
 ### Fixed

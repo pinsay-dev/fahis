@@ -5,7 +5,7 @@
 ## غير مُصدَر بعد
 
 ### أُضيف
-- يقبل `press_dpad` مفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). وعلى ويب التلفاز ترسل رموز المفاتيح 403 إلى 406 (`ColorF0Red` … `ColorF3Blue`). ومعظم التطبيقات تتجاهلها ما لم تعالج هذه المفاتيح؛ ولا يتحقق تشغيل المتصفح من `tizen.tvinputdevice.registerKey` ([توافق التلفاز](docs/ar/tv-compatibility.md#أهداف-متصفح-tizen-المفاتيح-والنص-والتركيز)) (فُحص على Chrome بلا واجهة وChromium 63، لا على تلفاز).
+- يقبل `press_dpad` مفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). وعلى ويب التلفاز ترسل رموز المفاتيح 403 إلى 406 (`ColorF0Red` … `ColorF3Blue`). ومعظم التطبيقات تتجاهلها ما لم تعالج هذه المفاتيح؛ ولا يتحقق تشغيل المتصفح من `tizen.tvinputdevice.registerKey` ([توافق التلفاز](docs/ar/tv-compatibility.md#أهداف-متصفح-tizen-المفاتيح-والنص-والتركيز)) (فُحص جزء ويب التلفاز على Chrome بلا واجهة وChromium 63، لا على تلفاز).
 - تعيد `get_focused_element` الحقل `texts`: النصوص الظاهرة في العنصر المُركَّز عليه وفي ما بداخله (20 نصاً على الأكثر). والعميل الذي يفحص الإجابات على المخطط السابق عليه أن يأخذ المخطط الجديد ([خادم MCP](docs/ar/mcp.md)).
 
 ### أُصلح

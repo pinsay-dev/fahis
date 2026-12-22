@@ -988,7 +988,7 @@ func TestScrubKeepsProtocolValues(t *testing.T) {
 func TestScrubCoversTexts(t *testing.T) {
 	s := &Server{secrets: []string{"hunter2-secret"}}
 	out := s.scrub([]byte(`{"ok":true,"data":{"texts":["Welcome","code hunter2-secret"],"key":"hunter2-secret"}}`))
-	if bytes.Contains(out, []byte("hunter2-secret")) && !bytes.Contains(out, []byte(`"key":"hunter2-secret"`)) {
+	if bytes.Contains(out, []byte("code hunter2-secret")) {
 		t.Fatalf("secret left in texts: %s", out)
 	}
 	var v struct {
