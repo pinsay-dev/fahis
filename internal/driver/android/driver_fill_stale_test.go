@@ -150,3 +150,37 @@ func TestFill_RefreshFails_OutcomeUnchanged(t *testing.T) {
 		})
 	}
 }
+
+// set_text changes nothing until the field takes focus, so the read-back ends on a mismatch and focusEditor's
+// click makes the text appear; only a refreshed one-shot read sees it, else the field is cleared for the IME.
+func TestFill_StaleCacheUntilFind_TextArrivesBeforeFallback_NoClear(t *testing.T) {
+	shortFillWaits(t)
+	want := "zzzz"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("zzzz", "auto", true))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.InputMode != "set_text" || res.Verification != driver.VerificationVerified || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("res = %+v clears=%d IME commits=%d, want a verified set_text, nothing cleared, no IME commit", res, f.clears, len(imeCmds(srv)))
+	}
+}
+
+// The append fallback: without the refresh the stale read still shows the base while the selection sits at the
+// end of the text, and the fill is refused.
+func TestFill_StaleCacheUntilFind_AppendTextArrivesBeforeFallback_NoRefusal(t *testing.T) {
+	shortFillWaits(t)
+	want := "X"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	res, err := d.Execute(context.Background(), webFill("X", "auto", false))
+	if err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if res.InputMode != "set_text" || res.Verification != driver.VerificationVerified || f.clears != 0 || len(imeCmds(srv)) != 0 {
+		t.Errorf("res = %+v clears=%d IME commits=%d, want a verified set_text, nothing cleared, no IME commit", res, f.clears, len(imeCmds(srv)))
+	}
+}
