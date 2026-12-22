@@ -67,6 +67,12 @@ type webFieldFake struct {
 	focusText       *string // PR #20 review: when set, the app writes this into the field when it gains focus
 	staleAfterClick bool    // PR #20 review: after the first click every text read answers stale element reference
 	textReads       int     // text attribute reads so far
+
+	// B2: UIA2 answers text reads of a UiSelector handle from its accessibility cache, which only a find refreshes (the app sends no
+	// event when only the text changes). When set, text reads answer the text as of the last POST .../elements.
+	staleUntilFind bool
+	cached         string // the text the cache holds (staleUntilFind)
+	finds          int    // POST .../elements calls
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -206,12 +212,20 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 			writeUIA2JSON(w, *f.echo)
 			return
 		}
+		if f.staleUntilFind {
+			writeUIA2JSON(w, f.cached)
+			return
+		}
 		if f.pending > 0 {
 			f.pending--
 		} else {
 			f.shown = f.text
 		}
 		writeUIA2JSON(w, f.shown)
+	case "/wd/hub/session/sess-1/elements":
+		f.finds++
+		f.cached = f.text
+		writeUIA2JSON(w, []any{})
 	default:
 		http.NotFound(w, r)
 	}

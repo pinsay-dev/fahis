@@ -1640,6 +1640,7 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 	}
 	readyErr := d.cfg.IME.Ready(ctx)
 	// Ready can take seconds: when the text arrived meanwhile, nothing is cleared.
+	d.refreshCache(ctx)
 	now, err := d.cfg.UIA2.Text(ctx, handle)
 	if err == nil && now == want {
 		return fillResult(driver.OutcomeConfirmed, driver.VerificationVerified, "set_text", usedCoords, dispatchedAt), nil
@@ -1702,6 +1703,7 @@ func (d *Driver) appendFallbackIME(ctx context.Context, handle string, a driver.
 	// Ready after the focus and before the cursor is read, as in execFillIME.
 	readyErr := d.cfg.IME.Ready(ctx)
 	// Ready can take seconds: the text may have arrived, and otherwise the field must still hold only pre.
+	d.refreshCache(ctx)
 	now, err := d.readValue(ctx, handle)
 	switch {
 	case err == nil && now == pre+a.Text:
@@ -1935,8 +1937,15 @@ var (
 	fillPollInterval = 100 * time.Millisecond
 )
 
+// refreshCache makes the next read of a field see its current text (B2: UIA2 answers a UiSelector handle's reads from a cache the app may
+// never invalidate). Best effort: an error is ignored, and the read that follows decides as before.
+func (d *Driver) refreshCache(ctx context.Context) {
+	_ = d.cfg.UIA2.RefreshCache(ctx)
+}
+
 // readBack reads the field's text until match accepts it or fillReadBackWait has passed, and returns the last
-// read. It only reads: it never edits the field, so it is safe to repeat.
+// read. It only reads: it never edits the field, so it is safe to repeat. Reads after the first are preceded by a
+// cache refresh (B2).
 func (d *Driver) readBack(ctx context.Context, handle string, match func(string) bool) (string, error) {
 	return d.readBackWith(ctx, func() (string, error) { return d.cfg.UIA2.Text(ctx, handle) }, match)
 }
@@ -1947,7 +1956,12 @@ func (d *Driver) readBackWith(ctx context.Context, read func() (string, error), 
 	var last string
 	var lastErr error
 	haveRead := false
+	first := true
 	for {
+		if !first {
+			d.refreshCache(ctx)
+		}
+		first = false
 		got, err := read()
 		if err == nil {
 			if match(got) {
