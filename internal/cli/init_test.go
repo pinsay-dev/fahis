@@ -617,3 +617,55 @@ func TestInitMCPKeepsOtherEntriesText(t *testing.T) {
 		t.Errorf("escaped other entry: %s", got)
 	}
 }
+
+func TestInitEmptyAgentsWritesOnlyConfig(t *testing.T) {
+	dir := t.TempDir()
+	if code, _, stderr := runInitCmd(t, dir, "--agents=", "--lang", "en"); code != 0 {
+		t.Fatalf("exit %d %s", code, stderr)
+	}
+	got := snapshot(t, dir)
+	if len(got) != 1 {
+		t.Fatalf("files = %v, want fahis.config.json only", got)
+	}
+	if _, ok := got["fahis.config.json"]; !ok {
+		t.Errorf("fahis.config.json missing")
+	}
+}
+
+func TestInitHelpNamesEveryDefaultFile(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runInitCmd(t, dir, "--lang", "en", "--json")
+	if code != 0 {
+		t.Fatalf("exit %d %s", code, stderr)
+	}
+	var res struct {
+		Files []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatal(err)
+	}
+	code, help, stderr := runInitCmd(t, "--help", "--lang", "en")
+	if code != 0 {
+		t.Fatalf("help exit %d %s", code, stderr)
+	}
+	help += stderr
+	for _, f := range res.Files {
+		if strings.Contains(help, f.Path) {
+			continue
+		}
+		// A folder named in the help covers the files inside it (the skills).
+		if !strings.Contains(help, filepath.ToSlash(filepath.Dir(filepath.Dir(f.Path)))+"/") {
+			t.Errorf("init --help does not name %s", f.Path)
+		}
+	}
+	for _, want := range []string{"--agents claude", "--agents="} {
+		if !strings.Contains(help, want) {
+			t.Errorf("init --help lacks %q", want)
+		}
+	}
+	if !strings.Contains(help, "Agents to write files for (empty: only fahis.config.json)") {
+		t.Errorf("init --help lacks the agents flag text")
+	}
+}

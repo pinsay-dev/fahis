@@ -87,7 +87,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. The `agy` MCP conf
 
 ## What `fahis init` Writes
 
-`fahis init` connects the server for you. For each agent it writes for (`--agents`, default `claude,cursor,copilot`) it adds a `fahis` entry that runs `fahis mcp` when `fahis` is installed on your PATH, and `npx -y @pinsay/fahis mcp` otherwise (for example when Fahis is a project dependency), to that agent's MCP file, keeping any other server in the file:
+`fahis init` writes `fahis.config.json`; for Claude Code `CLAUDE.md`, `.mcp.json` and `.claude/skills/`; for Cursor `.cursor/mcp.json` and `.cursor/rules/fahis.mdc`; for Copilot `.vscode/mcp.json` and `.github/copilot-instructions.md`. `--agents claude` writes for one agent; `--agents=` writes only `fahis.config.json`. It connects the server for you: for each agent it writes for (`--agents`, default `claude,cursor,copilot`) it adds a `fahis` entry that runs `fahis mcp` when `fahis` is installed on your PATH, and `npx -y @pinsay/fahis mcp` otherwise (for example when Fahis is a project dependency), to that agent's MCP file, keeping any other server in the file:
 
 | Agent | MCP file | Key |
 |---|---|---|
@@ -110,10 +110,10 @@ The tool `get_docs` returns the documentation built into the installed Fahis, th
 | `get_screen` | Observes the screen, or reads another page of the last observation with a `cursor`. | No |
 | `get_screen_diff` | Observes again and returns the exact diff from `baseSnapshotId`. | No |
 | `execute_batch` | Runs actions in order; stops at the first failure; no rollback. | Yes |
-| `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20); on Tizen also `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT` and `MEDIA_PREVIOUS` (Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`). `HOME` is refused on Tizen. | Yes |
+| `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20); the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web and Android; on Tizen also `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT` and `MEDIA_PREVIOUS` (Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`). `HOME` is refused on Tizen. | Yes |
 | `wait_for` | Waits until a predicate holds. See [Waits and Assertions](waits-assertions.md). | No |
 | `assert_state` | Checks a predicate on a fresh observation; unsatisfied is a failure. | No |
-| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none). | No |
+| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none) and `texts`, the visible texts of that element and of what is inside it (at most 20). | No |
 | `capture_screenshot` | Stores a screenshot as an artifact under the privacy policy. | No |
 | `save_test` | Exports the session as a test file. | Writes a file |
 | `end_session` | Closes the session. | No |

@@ -27,7 +27,7 @@ title: مرجع سطر الأوامر CLI
 
 | الأمر | الحالة | أبرز الخيارات |
 |---|---|---|
-| `fahis init [DIR]` | متاح؛ يكتب التكوين وتعليمات الوكيل والمهارات وإدخال MCP ([خادم MCP](mcp.md)) | `--platform`, `--agents`, `--force` |
+| `fahis init [DIR]` | متاح؛ يكتب `fahis.config.json`، ولكل وكيل (`--agents`، وإن كان فارغاً فالتكوين وحده) تعليماته وإدخال MCP، ولـ Claude Code المهارات ([خادم MCP](mcp.md)) | `--platform`, `--agents`, `--force` |
 | `fahis docs [TOPIC]` | متاح؛ يطبع التوثيق ومهارات الوكيل (أدناه) | `--lang` (عام) |
 | `fahis target add NAME` | متاح (أدناه) | `--apk`, `--app`, `--device`, `--avd`, `--devtools`, `--page`, `--focus-class`, `--init-script`, `--platform`, `--force` |
 | `fahis doctor` | متاح؛ و`--fix` يثبّت Android SDK المُدار ([doctor --fix](doctor-licenses.md))؛ ومع `--platform ios` يبني WebDriverAgent ([إعداد Apple](apple-setup.md)) | `--platform`, `--device`, `--fix`, `--yes`, `--accept-license`, `--sdk-root`, `--offline`, `--image`, `--avd` (الأخيران يتطلبان `--fix`) |

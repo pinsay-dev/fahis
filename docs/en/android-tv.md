@@ -69,7 +69,8 @@ The other capabilities are the same as on Android. A test that lists an unsuppor
 ## Moving and Reading Focus
 
 - `press_dpad` presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME`, with `repeat` from 1 to 20 (one key event per press). The same step exists in [YAML tests](yaml-tests.md) and in `execute_batch` ([MCP Server](mcp.md)).
-- `get_focused_element` returns the one focused element, or `ELEMENT_NOT_FOUND` when none is focused.
+- `get_focused_element` returns the one focused element (`ELEMENT_NOT_FOUND` when none is focused) and `texts`, the visible texts of that element and of what is inside it (at most 20).
+- `press_dpad` also sends the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). Most apps ignore them unless they handle these keys.
 - The `focused` predicate in `wait` and `assert` checks the same state ([Waits and Assertions](waits-assertions.md)).
 
 ### The Focus Rule on TV

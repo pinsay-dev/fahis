@@ -50,6 +50,15 @@ describes the result the probe returns in the code. It is shared by both vendors
 
 These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#samsung-tizen-in-a-browser)).
 
+`press_dpad` (YAML and MCP) also sends the color keys below. They work on Tizen browser targets, on other TV web targets, and on Android and Android TV (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`), where most apps ignore them unless they handle these keys. On a real Samsung TV an app gets a color key only after `tizen.tvinputdevice.registerKey`; a browser run does not check that.
+
+| `press_dpad` key | Key code | `key` |
+|---|---|---|
+| `RED` | 403 | `ColorF0Red` |
+| `GREEN` | 404 | `ColorF1Green` |
+| `YELLOW` | 405 | `ColorF2Yellow` |
+| `BLUE` | 406 | `ColorF3Blue` |
+
 `press_dpad` (YAML and MCP) adds the media keys below, for Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`.
 
 | `press_dpad` key | Key code | `key` |
@@ -68,9 +77,18 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - `erase_text` works on DOM fields; `chars: 0` clears the field.
 - `fill` with `inputMode: ime` is refused.
 - Focus: `<html>` and a `<body>` without `tabindex` never count as focused. With `focusClass` set, the elements with that class are the focused ones ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)).
+- Page language: a screen's `locale` and `layoutDirection` are read at `<body>` (inherited from `<html>`). When neither states a direction, they are read at the closest element that holds all the visible text. If an app sets them from its own script after loading, the first screen of `start_session` with `launch: true` may still show the page's initial values. Read the screen again after a `wait_for`.
 - Zero-size boxes: an element is judged by itself, so contents that overflow a wrapper with no height or width are found. Contents that a box with `overflow: hidden` and no size clips away are not. A wrapper with an `id` stays in the tree for `within`, with `visible: false` and no text: check its contents, not the wrapper.
 - `label:` matches an accessible name (`aria-label`, a `<label for>`, `alt` or `title`) or the element's own text; `name:` matches only the accessible name. For words shown on the page use `text: {value: "…"}`. An element's text is the text directly in it, not in its children.
 - Timing: when an app reacts within a second or two (for example it opens its own keyboard when nothing is typed), send the key and the typing in one `execute_batch`: `{"actions": [{"op": "press_dpad", "key": "SELECT"}, {"op": "fill", "target": {"selector": {"resourceId": "search"}}, "text": "Fahis"}]}`. Separate MCP calls add the agent's own thinking time between them. In a YAML test the steps already follow each other at once.
+- Keys right after a screen change: some apps ignore OK or Back for a short time after a screen opens, and Fahis presses within milliseconds. Wait until focus has been still for longer than that time, then press. `stableForMs` is a field of `wait`, beside `predicate`; MCP `wait_for` takes it too ([Waits and Assertions](waits-assertions.md#wait-timing)).
+
+  ```yaml
+  - id: ready
+    wait: {predicate: {kind: focused, selector: {resourceId: card-1}}, stableForMs: 500}
+  - id: open
+    press_dpad: {key: SELECT}
+  ```
 - `no_overflow` uses the page's DOM metrics.
 
 **Limits of a browser target:**

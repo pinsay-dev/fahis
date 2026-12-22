@@ -87,7 +87,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 
 ## ما يكتبه `fahis init`
 
-يربط `fahis init` الخادم لك. فلكل وكيل يكتب له (`--agents`، الافتراضي `claude,cursor,copilot`) يضيف إدخالاً باسم `fahis` يشغّل `fahis mcp` إذا كان `fahis` مثبّتاً في `PATH`، و`npx -y @pinsay/fahis mcp` خلاف ذلك (مثلاً عندما يكون فاحِص اعتمادية في المشروع)، إلى ملف MCP الخاص بذلك الوكيل، ويُبقي أي خادم آخر في الملف:
+يكتب `fahis init` `fahis.config.json`؛ ولـ Claude Code الملفات `CLAUDE.md` و`.mcp.json` و`.claude/skills/`؛ ولـ Cursor الملفان `.cursor/mcp.json` و`.cursor/rules/fahis.mdc`؛ ولـ Copilot الملفان `.vscode/mcp.json` و`.github/copilot-instructions.md`. يكتب `--agents claude` لوكيل واحد؛ ويكتب `--agents=` الملف `fahis.config.json` وحده. ويربط الخادم لك: فلكل وكيل يكتب له (`--agents`، الافتراضي `claude,cursor,copilot`) يضيف إدخالاً باسم `fahis` يشغّل `fahis mcp` إذا كان `fahis` مثبّتاً في `PATH`، و`npx -y @pinsay/fahis mcp` خلاف ذلك (مثلاً عندما يكون فاحِص اعتمادية في المشروع)، إلى ملف MCP الخاص بذلك الوكيل، ويُبقي أي خادم آخر في الملف:
 
 | الوكيل | ملف MCP | المفتاح |
 |---|---|---|
@@ -110,10 +110,10 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `get_screen` | تراقب الشاشة، أو تقرأ صفحة أخرى من آخر مراقبة بواسطة `cursor`. | لا |
 | `get_screen_diff` | تراقب من جديد وتعيد الفرق الدقيق عن `baseSnapshotId`. | لا |
 | `execute_batch` | تنفّذ إجراءات بالترتيب؛ وتتوقف عند أول فشل؛ بلا تراجع. | نعم |
-| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
+| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
 | `wait_for` | تنتظر حتى يتحقق شرط. راجع [الانتظار والتحقق](waits-assertions.md). | لا |
 | `assert_state` | تفحص شرطاً على مراقبة جديدة؛ وعدم تحققه فشل. | لا |
-| `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد). | لا |
+| `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (20 نصاً على الأكثر). | لا |
 | `capture_screenshot` | تحفظ لقطة شاشة كملف ناتج وفق سياسة الخصوصية. | لا |
 | `save_test` | تصدّر الجلسة كملف اختبار. | تكتب ملفاً |
 | `end_session` | تغلق الجلسة. | لا |

@@ -85,7 +85,7 @@ Many TV web apps never move the browser's focus: they put a class on the lit ele
 }
 ```
 
-The `focused` predicate, `state: {focused: true}` and `get_focused_element` then follow the class, and the browser's own focus is ignored. Hidden elements that keep the class do not count. When a row and a card inside it both have the class, the card is the focused one. To check a lit card that has no `id`, check that its title lies inside the focused element:
+The `focused` predicate, `state: {focused: true}` and `get_focused_element` then follow the class, and the browser's own focus is ignored. Hidden elements that keep the class do not count. When a row and a card inside it both have the class, the card is the focused one. The card's label is often in a child element, not on the card. `focused` with `text` then fails on the label, and the failure says that the label is inside the focused element and does not have focus itself. Fahis does not count it as focused: a focused row or list holds many labels, so a check for the wrong card would pass. To check a lit card that has no `id`, check that its title lies inside the focused element:
 
 ```yaml
 assert: {predicate: {kind: within_bounds, selector: {text: {value: "Movies"}}, other: {resourceIdRegex: ".*", state: {focused: true}}}}
@@ -175,7 +175,7 @@ otherwise they report `not_applicable`.
 - `tizen.devtools.NAME` (with `--platform tizen`): one check per browser target. It passes when the DevTools endpoint answers (the evidence names the Browser string) and fails when it does not.
 
 - `tizen.tools` (with `--platform tizen`): runs `sdb version` and `tizen version`. It fails if a tool is missing from
-  PATH or prints no version. When both work it still warns, because Tizen TV 7.0 is unqualified on hardware (D49). It reports `not_applicable` when every `tizen` target is a browser target.
+  PATH or prints no version. When both work it still warns, because Tizen TV 7.0 is unqualified on hardware (D49). It reports `not_applicable` when every `tizen` target is a browser target. Before you add a browser target it fails when `sdb` or `tizen` is missing; a browser-only setup does not need them: add the target first.
 - `webos.tools` (with `--platform webos`): runs `--version` on the five `ares-*` tools. It fails if one is missing,
   warns if any is not 3.2.6 (the qualified version), and passes when all five are 3.2.6.
 - `webos.inspector_transport` (with `--platform webos`): always fails in this release. The stock `ares-inspect` forwards

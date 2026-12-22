@@ -242,3 +242,18 @@ func indexOf(s []string, v string) int {
 	}
 	return -1
 }
+
+func TestTizenToolsMissingFixNamesBrowserTarget(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		env := tvEnv(newFakeRunner(), driver.Tizen)
+		env.Lang = lang
+		env.lookPath = func(string) (string, error) { return "", errors.New("not found") }
+		res := checkTizen(context.Background(), normalizeEnv(env))
+		if res[0].Status != Fail || !strings.Contains(res[0].Evidence, "sdb") {
+			t.Fatalf("%s: got %+v", lang, res[0])
+		}
+		if !strings.Contains(res[0].Fix, "--devtools") {
+			t.Errorf("%s: fix = %q, want it to name --devtools", lang, res[0].Fix)
+		}
+	}
+}
