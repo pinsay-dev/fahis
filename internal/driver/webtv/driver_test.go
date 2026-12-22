@@ -208,6 +208,7 @@ func TestKeySequences(t *testing.T) {
 		{"MEDIA_PLAY", "MediaPlay", 415, ""}, {"MEDIA_PAUSE", "MediaPause", 19, ""}, {"MEDIA_PLAY_PAUSE", "MediaPlayPause", 10252, ""},
 		{"MEDIA_STOP", "MediaStop", 413, ""}, {"MEDIA_FAST_FORWARD", "MediaFastForward", 417, ""}, {"MEDIA_REWIND", "MediaRewind", 412, ""},
 		{"MEDIA_NEXT", "MediaTrackNext", 10233, ""}, {"MEDIA_PREVIOUS", "MediaTrackPrevious", 10232, ""},
+		{"RED", "ColorF0Red", 403, ""}, {"GREEN", "ColorF1Green", 404, ""}, {"YELLOW", "ColorF2Yellow", 405, ""}, {"BLUE", "ColorF3Blue", 406, ""},
 		{"ENTER", "Enter", 13, "\r"}, {"DEL", "Backspace", 8, ""}, {"TAB", "Tab", 9, ""},
 	}
 	for _, c := range cases {
@@ -461,4 +462,19 @@ func tinyPNG() []byte {
 	var b bytes.Buffer
 	_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 3)))
 	return b.Bytes()
+}
+
+func TestMapKeyColorKeysOnWebOS(t *testing.T) {
+	want := map[string]keySpec{
+		"RED": {"ColorF0Red", 403, ""}, "GREEN": {"ColorF1Green", 404, ""},
+		"YELLOW": {"ColorF2Yellow", 405, ""}, "BLUE": {"ColorF3Blue", 406, ""},
+	}
+	for name, w := range want {
+		for _, p := range []driver.Platform{driver.Tizen, driver.WebOS} {
+			got, err := mapKey(name, p, WebOSBack)
+			if err != nil || got != w {
+				t.Errorf("%s on %s: %+v, %v; want %+v", name, p, got, err, w)
+			}
+		}
+	}
 }

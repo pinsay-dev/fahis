@@ -37,6 +37,14 @@ var tizenMediaKeys = map[string]keySpec{
 	"MEDIA_PREVIOUS":     {"MediaTrackPrevious", 10232, ""},
 }
 
+// colorKeys are the four color keys of a TV remote: the standard key names, and the key codes Tizen and webOS both use.
+var colorKeys = map[string]keySpec{
+	"RED":    {"ColorF0Red", 403, ""},
+	"GREEN":  {"ColorF1Green", 404, ""},
+	"YELLOW": {"ColorF2Yellow", 405, ""},
+	"BLUE":   {"ColorF3Blue", 406, ""},
+}
+
 // keyboardKey reports whether name is a press_key key (ENTER, DEL, TAB) rather than a remote key.
 func keyboardKey(name string) bool { return name == "ENTER" || name == "DEL" || name == "TAB" }
 
@@ -61,6 +69,9 @@ func mapKey(name string, platform driver.Platform, back BackKey) (keySpec, error
 			return keySpec{}, errcode.New(errcode.UnsupportedCapability, "BACK key not configured for this vendor")
 		}
 		return keySpec{back.Key, back.Code, ""}, nil
+	}
+	if ks, ok := colorKeys[name]; ok {
+		return ks, nil
 	}
 	if ks, ok := tizenMediaKeys[name]; ok {
 		if platform == driver.Tizen {

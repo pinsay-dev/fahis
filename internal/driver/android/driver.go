@@ -1010,17 +1010,21 @@ func (d *Driver) execSwipe(ctx context.Context, a driver.ResolvedAction) (driver
 }
 
 var dpadKeyCodes = map[string]int{
-	"UP":     19, // KEYCODE_DPAD_UP
-	"DOWN":   20, // KEYCODE_DPAD_DOWN
-	"LEFT":   21, // KEYCODE_DPAD_LEFT
-	"RIGHT":  22, // KEYCODE_DPAD_RIGHT
-	"SELECT": 23, // KEYCODE_DPAD_CENTER
-	"BACK":   4,  // KEYCODE_BACK
-	"HOME":   3,  // KEYCODE_HOME
-	"ENTER":  66, // KEYCODE_ENTER
-	"DEL":    67, // KEYCODE_DEL (backspace)
-	"TAB":    61, // KEYCODE_TAB
-	"SEARCH": 84, // KEYCODE_SEARCH
+	"UP":     19,  // KEYCODE_DPAD_UP
+	"DOWN":   20,  // KEYCODE_DPAD_DOWN
+	"LEFT":   21,  // KEYCODE_DPAD_LEFT
+	"RIGHT":  22,  // KEYCODE_DPAD_RIGHT
+	"SELECT": 23,  // KEYCODE_DPAD_CENTER
+	"BACK":   4,   // KEYCODE_BACK
+	"HOME":   3,   // KEYCODE_HOME
+	"ENTER":  66,  // KEYCODE_ENTER
+	"DEL":    67,  // KEYCODE_DEL (backspace)
+	"TAB":    61,  // KEYCODE_TAB
+	"SEARCH": 84,  // KEYCODE_SEARCH
+	"RED":    183, // KEYCODE_PROG_RED
+	"GREEN":  184, // KEYCODE_PROG_GREEN
+	"YELLOW": 185, // KEYCODE_PROG_YELLOW
+	"BLUE":   186, // KEYCODE_PROG_BLUE
 }
 
 const (

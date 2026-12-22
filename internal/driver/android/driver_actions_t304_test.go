@@ -106,12 +106,12 @@ func TestExecPressKeyCodes(t *testing.T) {
 		http.NotFound(w, r)
 	})
 	d := New(Config{ADB: NewADB("adb", &driverFakeRunner{}), Serial: "emulator-5580", UIA2: uia2})
-	for _, key := range []string{"ENTER", "DEL", "TAB", "SEARCH", "BACK", "HOME"} {
+	for _, key := range []string{"ENTER", "DEL", "TAB", "SEARCH", "BACK", "HOME", "RED", "GREEN", "YELLOW", "BLUE"} {
 		if _, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindPressKey, Key: key, Repeat: 1}); err != nil {
 			t.Fatalf("%s: %v", key, err)
 		}
 	}
-	if want := []int{66, 67, 61, 84, 4, 3}; !reflect.DeepEqual(codes, want) {
+	if want := []int{66, 67, 61, 84, 4, 3, 183, 184, 185, 186}; !reflect.DeepEqual(codes, want) {
 		t.Fatalf("codes = %v, want %v", codes, want)
 	}
 }

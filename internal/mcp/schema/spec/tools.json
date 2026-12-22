@@ -96,7 +96,7 @@
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
         "requestId":{"$ref":"#/$defs/Id"},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20,"default":1}
       }
     },

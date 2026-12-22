@@ -20,3 +20,22 @@ func TestPressDPadMediaKeys(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestPressDPadColorKeys(t *testing.T) {
+	for _, k := range []string{"RED", "GREEN", "YELLOW", "BLUE"} {
+		a := Action{Op: OpPressDPad, Key: k}
+		if err := a.Normalize(); err != nil {
+			t.Errorf("%s: %v", k, err)
+		}
+		pk := Action{Op: OpPressKey, Key: k}
+		if err := pk.Normalize(); err == nil {
+			t.Errorf("press_key %s accepted", k)
+		}
+	}
+	for _, k := range []string{"PURPLE", "red"} {
+		a := Action{Op: OpPressDPad, Key: k}
+		if errcode.CodeOf(a.Normalize()) != errcode.InvalidInput {
+			t.Errorf("press_dpad %s accepted", k)
+		}
+	}
+}

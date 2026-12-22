@@ -411,6 +411,7 @@ func (a *Action) Normalize() error {
 		}
 		switch a.Key {
 		case "UP", "DOWN", "LEFT", "RIGHT", "SELECT", "BACK", "HOME",
+			"RED", "GREEN", "YELLOW", "BLUE",
 			"MEDIA_PLAY", "MEDIA_PAUSE", "MEDIA_PLAY_PAUSE", "MEDIA_STOP", "MEDIA_FAST_FORWARD", "MEDIA_REWIND", "MEDIA_NEXT", "MEDIA_PREVIOUS":
 		default:
 			return errcode.New(errcode.InvalidInput, fmt.Sprintf("invalid press_dpad key %q", a.Key))
