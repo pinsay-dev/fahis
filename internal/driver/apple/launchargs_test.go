@@ -3,6 +3,8 @@ package apple
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -124,4 +126,138 @@ func TestSimctlLaunchCarriesLocaleBeforeArguments(t *testing.T) {
 	if got, want := strings.Join(c[1].Args, " "), "simctl launch --terminate-running-process "+testUDID+" "+bundle+" "+loc+" -a 1"; got != want {
 		t.Fatalf("with args: %q, want %q", got, want)
 	}
+}
+
+func TestAppsLaunchSent(t *testing.T) {
+	const bundle = "dev.pinsay.fahis.demo"
+	a, r := newApps("x.y")
+	if a.LaunchSent() {
+		t.Fatal("LaunchSent before any launch")
+	}
+	if err := a.Launch(t.Context(), "bad id"); errcode.CodeOf(err) != errcode.InvalidInput || a.LaunchSent() {
+		t.Fatalf("invalid bundle id: err=%v sent=%v", err, a.LaunchSent())
+	}
+	if err := a.Launch(t.Context(), bundle); err != nil || !a.LaunchSent() {
+		t.Fatalf("launch: err=%v sent=%v", err, a.LaunchSent())
+	}
+	// The ownership lookup (`simctl list`) runs before `simctl launch`: at the entry of the next launch it must read false.
+	var atEntry []bool
+	inner := r.reply
+	r.reply = func(name string, args []string) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "list" {
+			atEntry = append(atEntry, a.LaunchSent())
+		}
+		return inner(name, args)
+	}
+	if err := a.Launch(t.Context(), bundle); err != nil {
+		t.Fatal(err)
+	}
+	if len(atEntry) == 0 || atEntry[0] {
+		t.Fatalf("LaunchSent at the entry of the next launch = %v, want false", atEntry)
+	}
+	if !a.LaunchSent() {
+		t.Fatal("LaunchSent after the second launch")
+	}
+}
+
+type runnerFunc func(ctx context.Context, name string, args []string, stdin io.Reader) ([]byte, []byte, error)
+
+func (f runnerFunc) Run(ctx context.Context, name string, args []string, stdin io.Reader) ([]byte, []byte, error) {
+	return f(ctx, name, args, stdin)
+}
+
+// A launch whose runner ends with the context's error without starting the process was not sent.
+func TestAppsLaunchSentNeedsAStartedProcess(t *testing.T) {
+	a, r := newApps("x.y")
+	a.Sim.Run = runnerFunc(func(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+			return nil, nil, ctx.Err() // never started: no processStarted
+		}
+		return r.Run(ctx, name, args, in)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	// The ownership lookup runs first and does not see the cancellation in the script runner; the launch does.
+	if err := a.Launch(ctx, "dev.pinsay.fahis.demo"); a.LaunchSent() {
+		t.Fatalf("a launch that never started counts as sent (err=%v)", err)
+	}
+	a.Sim.Run = runnerFunc(func(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+			processStarted(ctx)
+			return nil, nil, context.DeadlineExceeded // started, then the deadline
+		}
+		return r.Run(ctx, name, args, in)
+	})
+	_ = a.Launch(t.Context(), "dev.pinsay.fahis.demo")
+	if !a.LaunchSent() {
+		t.Fatal("a launch whose process started is not sent")
+	}
+}
+
+func TestRemoteAppsLaunchSent(t *testing.T) {
+	h, c := newFakeHub(t)
+	r := &RemoteApps{C: c}
+	if r.LaunchSent() {
+		t.Fatal("LaunchSent before any launch")
+	}
+	if err := r.Launch(t.Context(), "com.x.app"); err != nil || !r.LaunchSent() {
+		t.Fatalf("launch: err=%v sent=%v", err, r.LaunchSent())
+	}
+	h.set(500, `{"value":{"error":"unknown error","message":"boom"}}`)
+	if err := r.Launch(t.Context(), "com.x.app"); err == nil || r.LaunchSent() {
+		t.Fatalf("a terminate that fails: err=%v sent=%v, want an error and false", err, r.LaunchSent())
+	}
+}
+
+// The mark is set when the launch request was written to the connection: a launch that never answers was still sent.
+func TestRemoteAppsLaunchSentWhenWrittenButNotAnswered(t *testing.T) {
+	_, apps, _ := hangDriver(t, "launchApp")
+	if err := apps.Launch(shortCtx(t), "com.x.app"); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	if !apps.LaunchSent() {
+		t.Fatal("LaunchSent = false for a launch request that was written")
+	}
+}
+
+// A request that never left (the transport fails or waits before writing) is not a sent launch.
+func TestRemoteAppsLaunchNotSentWhenNeverWritten(t *testing.T) {
+	for name, rt := range map[string]memoryTransport{
+		"fails": func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(requestBody(r), "launchApp") {
+				return nil, errors.New("dial tcp: connection refused")
+			}
+			return okReply(`{"value":null}`), nil
+		},
+		"waits": func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(requestBody(r), "launchApp") {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			return okReply(`{"value":null}`), nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, err := NewRemoteClient("https://hub.test/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", &http.Client{Transport: rt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &RemoteApps{C: c}
+			if err := r.Launch(shortCtx(t), "com.x.app"); err == nil || r.LaunchSent() {
+				t.Fatalf("err=%v sent=%v, want an error and false", err, r.LaunchSent())
+			}
+		})
+	}
+}
+
+func requestBody(r *http.Request) string {
+	if r.Body == nil {
+		return ""
+	}
+	b, _ := io.ReadAll(r.Body)
+	return string(b)
+}
+
+func okReply(body string) *http.Response {
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}
 }

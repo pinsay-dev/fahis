@@ -2,7 +2,9 @@ package apple
 
 import (
 	"context"
+	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -13,7 +15,13 @@ type RemoteApps struct {
 	C      *Client // a remote client (NewRemoteClient)
 	AppURL string  // the session's app (tb://… or https://…), for Reset
 	Locale string  // BCP-47; added to every launch like Apps.localeArgs
+
+	launchSent atomic.Bool // the last launch issued mobile: launchApp (LaunchSent)
 }
+
+// LaunchSent reports whether the last launch got as far as sending the launch command itself: a terminate before it
+// that did not answer means it was not.
+func (r *RemoteApps) LaunchSent() bool { return r.launchSent.Load() }
 
 var _ AppOps = (*RemoteApps)(nil)
 
@@ -24,6 +32,7 @@ func (r *RemoteApps) Launch(ctx context.Context, id driver.AppID) error {
 
 // LaunchWithArguments terminates a running copy, then launches the app with the locale arguments and args.
 func (r *RemoteApps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
+	r.launchSent.Store(false)
 	if err := checkBundleID(string(id)); err != nil {
 		return err
 	}
@@ -34,7 +43,14 @@ func (r *RemoteApps) LaunchWithArguments(ctx context.Context, id driver.AppID, a
 	if argv == nil {
 		argv = []string{}
 	}
-	return r.C.Execute(ctx, "mobile: launchApp", map[string]any{"bundleId": string(id), "arguments": argv}, nil)
+	// The mark is set once the request is written to the connection, not before: a dial or TLS handshake that did not
+	// finish before the deadline sent nothing.
+	traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(i httptrace.WroteRequestInfo) {
+		if i.Err == nil {
+			r.launchSent.Store(true)
+		}
+	}})
+	return r.C.Execute(traced, "mobile: launchApp", map[string]any{"bundleId": string(id), "arguments": argv}, nil)
 }
 
 // notRunning reports whether a terminate failed only because the app was not running.

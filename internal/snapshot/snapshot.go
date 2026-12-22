@@ -51,6 +51,8 @@ type Metadata struct {
 	AppCrash string `json:"appCrash,omitempty"`
 	// AppProcessChanged mirrors RawObservation.AppProcessChanged; omitted when false. Not part of the digest or the snapshot id.
 	AppProcessChanged bool `json:"appProcessChanged,omitempty"`
+	// AppCrashUnread mirrors RawObservation.AppCrashUnread. Not in the output, the digest or the snapshot id.
+	AppCrashUnread bool `json:"-"`
 }
 
 // AppCrashMessage starts an error about AppCrash: "the app under test crashed (<AppCrash>)", or, when AppProcessChanged,
@@ -169,6 +171,7 @@ func (s *Store) Capture(obs *driver.RawObservation, els []distiller.Element) (*S
 			Warnings:          append([]string{}, obs.Warnings...),
 			AppCrash:          obs.AppCrash,
 			AppProcessChanged: obs.AppProcessChanged,
+			AppCrashUnread:    obs.AppCrashUnread,
 		},
 		SnapshotID: SnapshotID(seq),
 		Complete:   true,

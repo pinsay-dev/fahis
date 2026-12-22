@@ -687,7 +687,7 @@ All files are parsed and validated before any device is touched. A test runs on 
 
 ### The Pass Rule
 
-An attempt passes only when every step passed and at least one required assertion was executed (an `assert` step that is not `optional` and not in `finally`). A test with no executed assertion fails with `ASSERTION_FAILED` and the step `pass-rule`. Waits are synchronization, not proof.
+An attempt passes only when every step passed and at least one required assertion was executed (an `assert` step that is not `optional` and not in `finally`). A test with no executed assertion fails with `ASSERTION_FAILED` and the step `pass-rule`. Waits are synchronization, not proof. After the last step Fahis also checks once more that the app under test did not crash; a crash fails the test at the step `end-check` ([The Foreground Guard](negative-tests.md#the-foreground-guard)).
 
 ### Results
 

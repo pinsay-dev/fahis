@@ -1168,6 +1168,19 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
 		return finish(Failed, string(errcode.AssertionFailed)).Attempt
 	}
+	sr, warn := e.endCheck(ctx)
+	if warn != "" {
+		out.Warnings = append(out.Warnings, warn)
+	}
+	if sr != nil {
+		f := stepFail{code: sr.ErrorCode, msg: sr.Message, id: sr.ID}
+		if sr.ErrorCode == string(errcode.ActionTimeout) {
+			// The app was not checked: an unknown verdict (infrastructure error, never retried, never matched by expect).
+			sr.Outcome, f.outcome = string(errcode.Unknown), string(errcode.Unknown)
+		}
+		out.Steps = append(out.Steps, *sr)
+		return failWith(f).Attempt
+	}
 	return finish(Passed, "").Attempt
 }
 
@@ -1201,6 +1214,8 @@ type executor struct {
 	platform driver.Platform // Opened.Platform
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
+	// lastTerminate: the last dispatched action was a terminate of the app under test.
+	lastTerminate bool
 
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
@@ -1522,6 +1537,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
 	terminates := s.Action.Op == action.OpTerminate && isOD
+	if confirmLaunch {
+		// What the driver remembers of earlier launches is no evidence about this one: a launch that never reaches it
+		// (the read before it uses up the bound) must not be judged by them.
+		if p := e.runProber(); p != nil {
+			p.ForgetLaunch()
+		}
+	}
 	if isOD && (awaited != nil || swipeSettles || terminates || preLaunch != nil) {
 		o := session.DoOptions{Fresh: awaited}
 		if preLaunch != nil {
@@ -1546,10 +1568,20 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	done := dispatchEnded(res)
 	e.actedAt = done
+	e.lastTerminate = s.Action.Op == action.OpTerminate && (s.Action.AppID == "" || s.Action.AppID == e.appID)
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
 	}
 	dcancel()
+	if err != nil && dispatchTimeout > 0 && confirmLaunch {
+		if cerr := e.startCrash(ctx, bound); cerr != nil {
+			// The launch was sent and the app is known not to run: a known failure of the app, not an unknown outcome.
+			dispatchTimeout = 0
+			sr.Warnings = res.Warnings
+			failStep(cerr, string(errcode.Failed))
+			return sr, false
+		}
+	}
 	sr.Outcome = res.Outcome
 	sr.Warnings = res.Warnings
 	if err == nil {
@@ -1695,6 +1727,59 @@ func (e *executor) appBehind(ctx context.Context) bool {
 	}
 	in, err := p.AppUnderTestInFront(ctx)
 	return err == nil && in
+}
+
+// appRunProber is a driver that can tell whether the app under test's process runs (the Apple driver).
+type appRunProber interface {
+	AppUnderTestNotRunning(ctx context.Context) (bool, error)
+	// ForgetLaunch drops the evidence of earlier launches; see the Apple driver.
+	ForgetLaunch()
+}
+
+// runProber is the session's driver as an appRunProber: nil when the session is no *session.Session or its driver
+// has no such methods.
+func (e *executor) runProber() appRunProber {
+	ss, ok := e.sess.(*session.Session)
+	if !ok {
+		return nil
+	}
+	p, _ := ss.Driver.(appRunProber)
+	return p
+}
+
+// launchProbeWait is how long startCrash waits for the driver to say whether the app runs. A hub iPhone whose app
+// died in init does not answer for about 60 s (measured on TestingBot, iOS 26.5).
+var launchProbeWait = 90 * time.Second
+
+// startCrash is asked when a launch of the app under test did not answer within bound: it returns the crash error when
+// the driver then says the app does not run (K: an app that dies while starting made the launch, or the read after it,
+// hang, and the step ended ACTION_TIMEOUT). nil when the app runs, the driver cannot tell, or it does not answer
+// within launchProbeWait.
+func (e *executor) startCrash(ctx context.Context, bound time.Duration) error {
+	p := e.runProber()
+	if p == nil {
+		return nil
+	}
+	pctx, cancel := context.WithTimeout(ctx, launchProbeWait)
+	defer cancel()
+	for {
+		gone, err := p.AppUnderTestNotRunning(pctx)
+		if err == nil {
+			if !gone {
+				return nil
+			}
+			return crashError{errcode.New(errcode.PreconditionFailed, fmt.Sprintf("the app under test crashed (it ended while starting: "+
+				"the launch did not answer within %.0f s and the app is not running). Set defaults.foregroundGuardMs: 0 if that is expected", bound.Seconds()))}
+		}
+		if c := errcode.CodeOf(err); c == errcode.UnsupportedCapability || c == errcode.SessionNotFound {
+			return nil // it can never turn into an answer
+		}
+		select {
+		case <-pctx.Done():
+			return nil
+		case <-time.After(e.pollInterval()):
+		}
+	}
 }
 
 // actionable observes until sel resolves to exactly one element whose bounds are equal in two consecutive

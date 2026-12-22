@@ -19,6 +19,9 @@ import (
 
 const testApp = "dev.test.app"
 
+// The end check is off in this package's tests unless a test turns it on with withEndCheck.
+func init() { endCrashWindow = -1 }
+
 func bptr(b bool) *bool { return &b }
 
 // node is a scripted element: an accessibility id, a text and its bounds.

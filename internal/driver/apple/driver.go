@@ -67,6 +67,8 @@ type Driver struct {
 	// then check the keyboard's frame first (requireKeyboardClear), until a check finds no keyboard.
 	keyboardLeft atomic.Bool
 
+	launchAsked atomic.Bool // app(): the launch the action asked for was handed to the app manager
+
 	// pidMu guards pidBase and crash: the app under test's process id learned while it was in front (0 = not yet),
 	// and the latched crash detail ("" = none). Both are cleared when the driver itself starts or stops the app.
 	pidMu   sync.Mutex
@@ -448,6 +450,28 @@ func (d *Driver) AppUnderTestInFront(ctx context.Context) (bool, error) {
 	state, err := d.c.AppState(ctx, d.opts.BundleID)
 	return state == AppStateRunningForeground, err
 }
+
+// AppUnderTestNotRunning reports whether WDA says the app under test's process does not run (apps/state 1). The runner
+// asks it after a launch that did not answer: an app that died while starting. A launch is "terminate, then launch": when
+// the app manager says the launch command itself was never sent (the terminate before it did not answer), "not running"
+// is no crash and the answer is an UNSUPPORTED_CAPABILITY error (the runner's probe stops on it).
+func (d *Driver) AppUnderTestNotRunning(ctx context.Context) (bool, error) {
+	if d.opts.BundleID == "" {
+		return false, errcode.New(errcode.UnsupportedCapability, "no app under test")
+	}
+	if !d.launchAsked.Load() {
+		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
+	}
+	if ls, ok := d.opts.Apps.(interface{ LaunchSent() bool }); ok && !ls.LaunchSent() {
+		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
+	}
+	state, err := d.c.AppState(ctx, d.opts.BundleID)
+	return err == nil && state == AppStateNotRunning, err
+}
+
+// ForgetLaunch drops the evidence of earlier launches: the runner calls it before each launch it will probe
+// (AppUnderTestNotRunning), so a launch that never reaches the driver is not judged by the one before it.
+func (d *Driver) ForgetLaunch() { d.launchAsked.Store(false) }
 
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or reset the app.
 func (d *Driver) resetPID() {
@@ -1428,6 +1452,9 @@ func resetFailure(err error) error {
 }
 
 func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
+	if a.Kind == driver.KindLaunch {
+		d.launchAsked.Store(false) // a mark of an earlier or internal (reset) launch must not count
+	}
 	if a.Kind == driver.KindLaunch && a.ClearState && d.caps.Get(driver.CapAppReset).Status == driver.StatusUnsupported {
 		return unsupported(clearStateMsg)
 	}
@@ -1450,6 +1477,7 @@ func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	var err error
 	if a.Kind == driver.KindLaunch {
+		d.launchAsked.Store(true)
 		if len(a.Arguments) > 0 {
 			err = d.opts.Apps.LaunchWithArguments(ctx, id, launchArgv(a.Arguments))
 		} else {

@@ -57,7 +57,7 @@ fahis ecr replay traces/anna-first-item-mobile.trace.json --target android-dev -
 | `fixed <id> (fahis, <ms> ms)` | 0 | يسجّل الأثر خطأً، ونجح الاختبار الآن. احذف `"observed": "failed"` من الأثر لتبقيه حارساً. |
 | `FAIL  <id> (fahis, <ms> ms)` | 1 (فشل اختبار)، 3 (شرط مسبق مفقود أو قدرة غير مدعومة)، 4 (الجهاز أو البنية التحتية) | أي حالة أخرى: فشل فحص مسجَّل على أنه سليم، أو تعذّر تنفيذ خطوة. انظر [رموز الخروج](cli.md#رموز-الخروج). |
 
-يذكر سطر بعد النتيجة موضع الاختلاف: `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. ولا يطبع نصاً من التطبيق أبداً. والنوع واحد من `oracle_failed` و`target_not_found` و`timeout` و`unexpected_state` و`action_failed`. ويعطي السطر الأخير `run: <path>` مسار `run.json`. والمدخل المرفوض يخرج بالرمز 2 ([مرجع سطر الأوامر](cli.md#رموز-الخروج)).
+يذكر سطر بعد النتيجة موضع الاختلاف: `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. ولا يطبع نصاً من التطبيق أبداً. والنوع واحد من `oracle_failed` و`target_not_found` و`timeout` و`unexpected_state` و`action_failed`. وانهيار التطبيق بعد الخطوة الأخيرة هو `unexpected_state` على آخر خطوة في ECR، ويظهر `(after the last step)` بدل معرّف خطوة Fahis (و`timeout` إذا انتهى وقت الاختبار قبل أن يمكن فحص التطبيق). ويعطي السطر الأخير `run: <path>` مسار `run.json`. والمدخل المرفوض يخرج بالرمز 2 ([مرجع سطر الأوامر](cli.md#رموز-الخروج)).
 
 ## كيف يُطابَق الأثر بفاحِص
 

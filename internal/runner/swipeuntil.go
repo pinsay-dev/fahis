@@ -87,6 +87,7 @@ func (e *executor) swipeUntil(ctx context.Context, s testspec.Step) (StepResult,
 			res, after, err = e.sess.Do(ctx, swipe, e.policy())
 		}
 		e.actedAt = dispatchEnded(res)
+		e.lastTerminate = false
 		sr.Outcome = swipeOutcome(ctx, res, err)
 		if err != nil {
 			return sr, err

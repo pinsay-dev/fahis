@@ -161,7 +161,7 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 | `media_push` | Unsupported: `adb push` is not available. |
 | `permissions` | Unsupported: `pm grant` and `pm revoke` are refused. TestingBot grants the permissions the app requests at install. |
 | `setup.locale` | Not available. Set `testingbot.locale` instead. |
-| Crash detection | Not available: `pidof` and `logcat` are refused. A crash shows up as the app leaving the foreground. |
+| Crash detection | `pidof` and `logcat` are refused, so Fahis asks Appium for the app's state while another app is in front. An app that was in front and no longer runs is reported as crashed (`its process ended; this device does not let Fahis read its crash log …`), also when the app ended itself, because the crash log cannot be read there. An app that restarts at once, or a crash Android recovers into an earlier screen of the app, is not seen. |
 | Deep links | Supported, through Appium. |
 | Clear data | Supported, through `pm clear`. |
 

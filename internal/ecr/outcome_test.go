@@ -169,3 +169,24 @@ func TestOutcomeKeyboardHint(t *testing.T) {
 		t.Fatalf("hint on a non-ELEMENT_NOT_FOUND divergence: %q", r.Divergences[0].Message)
 	}
 }
+
+// A crash after the last step fails the synthetic end-check step, which no compiled step has: the divergence is the
+// last ECR step's.
+func TestOutcomeEndCheckIsTheLastStep(t *testing.T) {
+	m := oneTasksMap(t)
+	lastID := m.Steps[len(m.Steps)-1].ECRStepID
+	for code, typ := range map[string]string{"PRECONDITION_FAILED": "unexpected_state", "ACTION_TIMEOUT": "timeout"} {
+		t.Run(code, func(t *testing.T) {
+			steps := []runner.StepResult{}
+			for _, ref := range m.Steps {
+				steps = append(steps, runner.StepResult{ID: ref.FahisStepID, Status: runner.StepPassed})
+			}
+			steps = append(steps, failed("end-check", code))
+			outcome, r := Outcome(m, attempt(runner.Failed, code, steps...))
+			want := []Divergence{{Type: typ, StepID: lastID, Message: code + " (after the last step)"}}
+			if outcome != OutcomeFail || r.Verdict != "fail" || !reflect.DeepEqual(r.Divergences, want) {
+				t.Fatalf("outcome %s verdict %s divergences %+v, want %+v", outcome, r.Verdict, r.Divergences, want)
+			}
+		})
+	}
+}

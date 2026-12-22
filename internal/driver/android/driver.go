@@ -40,6 +40,9 @@ type Config struct {
 	AppID    driver.AppID
 	// Focus, when set, reads the foreground app and window instead of dumpsys (remote devices). nil = dumpsys.
 	Focus func(ctx context.Context) (appID, window string, err error)
+	// AppState, when set, reads the state of an app's process on a device where pidof is refused (a phone behind an
+	// Appium hub): Appium's mobile: queryAppState (1 = not running, 3 = in the background, 4 = in front). nil = not asked.
+	AppState func(ctx context.Context, pkg string) (state int, err error)
 	// CapOverrides replaces entries of the computed capability table (remote devices that cannot do everything).
 	CapOverrides driver.Capabilities
 }
@@ -60,9 +63,10 @@ type Driver struct {
 	idleMs  int  // the waitForIdleTimeout the UIA2 server runs at, -1 = unknown (a set failed, it may or may not have been applied); meaningful only when idleSet
 	idleSet bool // false in a fresh Driver: the server is assumed to run at UIA2DefaultIdleTimeoutMs
 
-	pidMu   sync.Mutex
-	pidBase string // pid(s) of the app under test as last seen in front; "" = not learned yet
-	crash   string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
+	pidMu     sync.Mutex
+	pidBase   string // pid(s) of the app under test as last seen in front; "" = not learned yet
+	crash     string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
+	seenFront bool   // hub path (Config.AppState): the app under test was seen in front since resetPID
 	// crashChanged is latched with crash: the crash log was read and records no crash of the ended process.
 	crashChanged bool
 	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
@@ -153,7 +157,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, err
 	}
 
-	crash, changed := d.checkCrash(ctx, appID)
+	crash, changed, unread := d.checkCrash(ctx, appID)
 
 	locale, err := d.deviceLocale(ctx)
 	if err != nil {
@@ -173,6 +177,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		Window:            window,
 		AppCrash:          crash,
 		AppProcessChanged: changed,
+		AppCrashUnread:    unread,
 		Viewport: driver.Viewport{
 			Width:    vw,
 			Height:   vh,
@@ -582,46 +587,49 @@ func parsePIDs(out string) (pids string, ok bool) {
 	return strings.Join(toks, " "), true
 }
 
+// hubEndedDetail is the crash detail of a process end seen only through Config.AppState: the crash log cannot be read
+// there, so a crash and an app that ended itself are not told apart (reported as crashed, like any unreadable log).
+const hubEndedDetail = "its process ended; this device does not let Fahis read its crash log, so a crash and an app that ended itself look the same"
+
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()
-	d.pidBase, d.crash, d.crashChanged = "", "", false
+	d.pidBase, d.crash, d.crashChanged, d.seenFront = "", "", false, false
 	d.pidMu.Unlock()
 }
 
 // checkCrash compares the app's pids now with the ones learned while it was in front (focusApp is this
 // observation's foreground package). A change stays reported until resetPID. changed is true when the crash log
 // was read and records no crash of the ended process (the app or Android ended it, e.g. an app that restarts
-// itself); false with a detail: a crash, or the log could not be read.
+// itself); false with a detail: a crash, or the log could not be read. unread is true only when the app's state had to be
+// asked (checkCrashByState) and Config.AppState returned an error: an empty detail then says nothing.
 // Only pids that are gone count as ended; a set that only grew becomes the one watched.
-func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed bool) {
+func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed, unread bool) {
 	pkg := string(d.cfg.AppID)
 	if pkg == "" || d.pidOf == nil {
-		return "", false
+		return "", false, false
 	}
 	pid, ok := d.pidOf(ctx, pkg)
 	if !ok {
-		d.pidMu.Lock()
-		defer d.pidMu.Unlock()
-		return d.crash, d.crashChanged
+		return d.checkCrashByState(ctx, pkg, focusApp)
 	}
 	d.pidMu.Lock()
 	if d.crash != "" {
 		c, ch := d.crash, d.crashChanged
 		d.pidMu.Unlock()
-		return c, ch
+		return c, ch, false
 	}
 	if d.pidBase == "" {
 		if pid != "" && focusApp == pkg {
 			d.pidBase = pid
 		}
 		d.pidMu.Unlock()
-		return "", false
+		return "", false, false
 	}
 	base := d.pidBase
 	d.pidMu.Unlock()
 	if pid == base {
-		return "", false
+		return "", false, false
 	}
 	gone, started := pidDiff(base, pid)
 	if len(gone) == 0 { // Android only added a process: none of the app's processes ended
@@ -630,7 +638,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 			d.pidBase = pid
 		}
 		d.pidMu.Unlock()
-		return "", false
+		return "", false, false
 	}
 	detail = "process " + strings.Join(gone, " ") + " ended"
 	if len(started) > 0 {
@@ -653,7 +661,42 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	d.pidMu.Lock()
 	d.crash, d.crashChanged, d.pidBase = detail, changed, ""
 	d.pidMu.Unlock()
-	return detail, changed
+	return detail, changed, false
+}
+
+// checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
+// in front while Config.AppState says the app does not run is latched as hubEndedDetail (changed stays false). The
+// state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
+// unread (the app's state is not known).
+func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
+	d.pidMu.Lock()
+	if d.crash != "" || d.cfg.AppState == nil {
+		c, ch := d.crash, d.crashChanged
+		d.pidMu.Unlock()
+		return c, ch, false
+	}
+	if focusApp == pkg {
+		d.seenFront = true
+	}
+	ask := d.seenFront && focusApp != "" && focusApp != pkg
+	d.pidMu.Unlock()
+	if !ask {
+		return "", false, false
+	}
+	state, err := d.cfg.AppState(ctx, pkg)
+	if err != nil {
+		return "", false, true
+	}
+	if state != 1 {
+		return "", false, false
+	}
+	d.pidMu.Lock()
+	defer d.pidMu.Unlock()
+	if !d.seenFront { // resetPID ran meanwhile
+		return d.crash, d.crashChanged, false
+	}
+	d.crash, d.crashChanged, d.seenFront = hubEndedDetail, false, false
+	return d.crash, false, false
 }
 
 // pidDiff returns the pids of the canonical set base that are not in now (gone) and those of now that are not in base

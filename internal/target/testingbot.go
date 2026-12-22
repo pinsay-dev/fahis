@@ -410,6 +410,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			UIA2:         hub,
 			StopUIA2:     release,
 			Focus:        testingbot.Focus(hub),
+			AppState:     testingbot.AppState(hub),
 			CapOverrides: testingbot.CapOverrides(),
 			AppID:        driver.AppID(t.App),
 		})

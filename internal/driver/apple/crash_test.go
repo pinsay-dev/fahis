@@ -2,11 +2,19 @@ package apple
 
 import (
 	"context"
+	"crypto/tls"
+	"encoding/base64"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
 // ASR-02: the Apple driver never reported a crash, so an "absent" check passed on the home screen an iOS app had
@@ -207,5 +215,186 @@ func TestAppUnderTestInFront(t *testing.T) {
 	f.setFront(springboard, 77, 0) // apps/state not answered
 	if in, err := d.AppUnderTestInFront(t.Context()); err == nil || in {
 		t.Fatalf("unknown state: %v, %v", in, err)
+	}
+}
+
+// After a launch that did not answer, apps/state tells an app that died while starting (1) from one that runs.
+func TestAppUnderTestNotRunning(t *testing.T) {
+	d, f := crashDriver(t)
+	d.launchAsked.Store(true)
+	for state, want := range map[int]bool{1: true, 4: false, 3: false} {
+		f.setFront(springboard, 77, state)
+		if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || gone != want {
+			t.Fatalf("state %d: %v, %v", state, gone, err)
+		}
+	}
+	f.setFront(springboard, 77, 0) // apps/state not answered
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err == nil || gone {
+		t.Fatalf("unknown state: %v, %v", gone, err)
+	}
+}
+
+func TestAppUnderTestNotRunningNoBundleID(t *testing.T) {
+	d, _ := crashDriver(t)
+	d.opts.BundleID = ""
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err == nil || gone {
+		t.Fatalf("no bundle id: %v, %v", gone, err)
+	}
+}
+
+// hangDriver is a remote driver on an httptest hub (a real transport, so the request trace fires) that never answers
+// an execute script holding the text set with setHang (until the request's context ends) and says apps/state 1
+// (not running). The app's URL is set, so a reset runs.
+func hangDriver(t *testing.T, hang string) (d *Driver, apps *RemoteApps, setHang func(string)) {
+	t.Helper()
+	var mu sync.Mutex
+	cur := hang
+	seen := map[string]int{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		h := cur
+		if name, n, ok := strings.Cut(h, "#"); ok { // "name#2": hang from the second call holding name on
+			h = ""
+			if strings.Contains(string(b), name) {
+				seen[name]++
+				if k, _ := strconv.Atoi(n); seen[name] >= k {
+					h = name
+				}
+			}
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case h != "" && strings.Contains(string(b), h):
+			<-r.Context().Done()
+		case strings.HasSuffix(r.URL.Path, "/screenshot"):
+			_, _ = io.WriteString(w, `{"value":"`+base64.StdEncoding.EncodeToString(pngOf(786, 1704))+`"}`)
+		case strings.HasSuffix(r.URL.Path, "/window/rect"):
+			_, _ = io.WriteString(w, `{"value":{"x":0,"y":0,"width":393,"height":852}}`)
+		case strings.Contains(string(b), "queryAppState"):
+			_, _ = io.WriteString(w, `{"value":1}`)
+		default:
+			_, _ = io.WriteString(w, `{"value":null}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	c, err := NewRemoteClient(srv.URL+"/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps = &RemoteApps{C: c, AppURL: "tb://app"}
+	d, err = New(t.Context(), c, Options{Platform: driver.IOS, BundleID: crashApp, Remote: true, Apps: apps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, apps, func(h string) { mu.Lock(); cur = h; mu.Unlock() }
+}
+
+func launchAction() driver.ResolvedAction { return driver.ResolvedAction{Kind: driver.KindLaunch} }
+
+// shortCtx is a context that ends after 100 ms.
+func shortCtx(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// K needs the launch command itself to have been sent: a terminate before it that did not answer is no start crash.
+func TestAppUnderTestNotRunningTerminateDidNotAnswer(t *testing.T) {
+	d, _, _ := hangDriver(t, "terminateApp")
+	if err := d.app(shortCtx(t), launchAction()); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "the launch command was not sent") {
+		t.Fatalf("terminate unanswered: %v, %v", gone, err)
+	}
+}
+
+// (c) A plain launch whose launch command hangs: the command was written, so the app's state decides.
+func TestAppUnderTestNotRunningLaunchDidNotAnswer(t *testing.T) {
+	d, _, _ := hangDriver(t, "launchApp")
+	if err := d.app(shortCtx(t), launchAction()); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || !gone {
+		t.Fatalf("launch unanswered: %v, %v", gone, err)
+	}
+}
+
+// (a) The mark of an earlier launch must not count when a later launch fails or hangs in its reset: the launch the
+// test asked for never went out, so "not running" is no crash.
+func TestAppUnderTestNotRunningResetDidNotAnswer(t *testing.T) {
+	d, apps, setHang := hangDriver(t, "")
+	if err := d.app(t.Context(), launchAction()); err != nil || !apps.LaunchSent() {
+		t.Fatalf("first launch: err=%v sent=%v", err, apps.LaunchSent())
+	}
+	setHang("removeApp")
+	clear := launchAction()
+	clear.ClearState = true
+	if err := d.app(shortCtx(t), clear); err == nil {
+		t.Fatal("the reset should not have answered")
+	}
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "the launch command was not sent") {
+		t.Fatalf("reset unanswered: %v, %v", gone, err)
+	}
+}
+
+// ForgetLaunch drops the evidence of the launch before: until a new launch is asked, "not running" is no crash.
+func TestAppUnderTestNotRunningForgetLaunch(t *testing.T) {
+	d, apps, _ := hangDriver(t, "")
+	if err := d.app(t.Context(), launchAction()); err != nil || !apps.LaunchSent() {
+		t.Fatalf("first launch: err=%v sent=%v", err, apps.LaunchSent())
+	}
+	d.ForgetLaunch()
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "the launch command was not sent") {
+		t.Fatalf("after ForgetLaunch: %v, %v", gone, err)
+	}
+	if err := d.app(t.Context(), launchAction()); err != nil {
+		t.Fatalf("second launch: %v", err)
+	}
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || !gone {
+		t.Fatalf("after a new launch the state decides: %v, %v", gone, err)
+	}
+}
+
+// A reset that launches and terminates the app by itself (TestingBot) leaves the app manager's mark true: it must
+// not count when the reset then fails.
+func TestAppUnderTestNotRunningResetFailsAfterItsOwnLaunch(t *testing.T) {
+	d, apps, setHang := hangDriver(t, "")
+	setHang("terminateApp#2") // the reset's own launch-then-terminate: the launch goes out, the terminate after it hangs
+	clear := launchAction()
+	clear.ClearState = true
+	if err := d.app(shortCtx(t), clear); err == nil {
+		t.Fatal("the reset should not have finished")
+	}
+	if !apps.LaunchSent() {
+		t.Fatal("the reset's own launch should have set the mark")
+	}
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("reset failed: %v, %v", gone, err)
+	}
+}
+
+// (b) A permission step that fails (TestingBot grants nothing at runtime) also means the launch was never handed over.
+func TestAppUnderTestNotRunningPermissionStepFails(t *testing.T) {
+	d, apps, _ := hangDriver(t, "")
+	if err := d.app(t.Context(), launchAction()); err != nil || !apps.LaunchSent() {
+		t.Fatalf("first launch: err=%v sent=%v", err, apps.LaunchSent())
+	}
+	perm := launchAction()
+	perm.Permissions = map[string]string{"camera": "allow"}
+	if err := d.app(t.Context(), perm); err == nil {
+		t.Fatal("the permission step should have failed")
+	}
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("permission step failed: %v, %v", gone, err)
 	}
 }

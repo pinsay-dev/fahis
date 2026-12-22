@@ -57,7 +57,7 @@ fahis ecr replay traces/anna-first-item-mobile.trace.json --target android-dev -
 | `fixed <id> (fahis, <ms> ms)` | 0 | The trace records a bug, and the test passes now. Remove `"observed": "failed"` from the trace to keep it as a guard. |
 | `FAIL  <id> (fahis, <ms> ms)` | 1 (a test failure), 3 (a missing prerequisite or an unsupported capability), 4 (device or infrastructure) | Anything else: an oracle failed that was recorded as held, or a step could not run. See [Exit Codes](cli.md#exit-codes). |
 
-A line after the result says where it diverged, as `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. It never prints text from the app. The type is `oracle_failed`, `target_not_found`, `timeout`, `unexpected_state` or `action_failed`. A final `run: <path>` line gives the `run.json`. Refused input exits with 2 ([Command-Line Reference](cli.md#exit-codes)).
+A line after the result says where it diverged, as `<type>  step <ECR step id>[  oracle <id>]: <error code> (fahis step <compiled id>)`. It never prints text from the app. The type is `oracle_failed`, `target_not_found`, `timeout`, `unexpected_state` or `action_failed`. A crash of the app after the last step is `unexpected_state` on the last ECR step, with `(after the last step)` in place of the Fahis step id (`timeout` when the test's time ended before the app could be checked). A final `run: <path>` line gives the `run.json`. Refused input exits with 2 ([Command-Line Reference](cli.md#exit-codes)).
 
 ## How a Trace Maps to Fahis
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -20,7 +21,12 @@ type Apps struct {
 	// Locale, when set (BCP-47), is added to every launch as -AppleLanguages and -AppleLocale, before any other
 	// launch arguments.
 	Locale string
+
+	launchSent atomic.Bool // the last launch issued its launch command (LaunchSent)
 }
+
+// LaunchSent reports whether the last launch got as far as starting the `simctl launch` process itself.
+func (a *Apps) LaunchSent() bool { return a.launchSent.Load() }
 
 var (
 	_ driver.AppManager = (*Apps)(nil)
@@ -68,7 +74,7 @@ func (a *Apps) Install(ctx context.Context, art driver.AppArtifact) error {
 
 // Launch launches the app.
 func (a *Apps) Launch(ctx context.Context, id driver.AppID) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id), localeArgs(a.Locale)...)
+	return a.LaunchWithArguments(ctx, id, nil)
 }
 
 // localeArgs is the launch arguments that set the app's language: "-AppleLanguages (ar-SA) -AppleLocale ar_SA".
@@ -81,7 +87,10 @@ func localeArgs(locale string) []string {
 
 // LaunchWithArguments launches the app with process arguments; a running copy is terminated first.
 func (a *Apps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
-	return a.Sim.Launch(ctx, a.UDID, string(id), append(localeArgs(a.Locale), args...)...)
+	a.launchSent.Store(false)
+	sim := a.Sim
+	sim.onLaunchStarted = func() { a.launchSent.Store(true) }
+	return sim.Launch(ctx, a.UDID, string(id), append(localeArgs(a.Locale), args...)...)
 }
 
 // OpenURL opens url on the simulator.
