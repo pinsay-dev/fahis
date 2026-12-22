@@ -49,6 +49,21 @@ type Metadata struct {
 	// AppCrash is set when the driver saw the app under test's process end or be replaced (RawObservation.AppCrash);
 	// omitted when empty. Not part of the digest or the snapshot id.
 	AppCrash string `json:"appCrash,omitempty"`
+	// AppProcessChanged mirrors RawObservation.AppProcessChanged; omitted when false. Not part of the digest or the snapshot id.
+	AppProcessChanged bool `json:"appProcessChanged,omitempty"`
+}
+
+// AppCrashMessage starts an error about AppCrash: "the app under test crashed (<AppCrash>)", or, when AppProcessChanged,
+// "the app under test's process changed (<AppCrash>)". "" when AppCrash is empty.
+func (m Metadata) AppCrashMessage() string {
+	switch {
+	case m.AppCrash == "":
+		return ""
+	case m.AppProcessChanged:
+		return "the app under test's process changed (" + m.AppCrash + ")"
+	default:
+		return "the app under test crashed (" + m.AppCrash + ")"
+	}
 }
 
 // Snapshot is one immutable capture (SPEC §8.1). Values returned by a Store are private copies.
@@ -141,18 +156,19 @@ func (s *Store) Capture(obs *driver.RawObservation, els []distiller.Element) (*S
 	}
 	snap := &Snapshot{
 		Metadata: Metadata{
-			SchemaVersion:   SchemaVersion,
-			SessionID:       s.sessionID,
-			Sequence:        seq,
-			CapturedAt:      at,
-			Platform:        obs.Platform,
-			AppID:           obs.AppID,
-			Context:         obs.Context,
-			Viewport:        obs.Viewport,
-			Locale:          obs.Locale,
-			LayoutDirection: layout,
-			Warnings:        append([]string{}, obs.Warnings...),
-			AppCrash:        obs.AppCrash,
+			SchemaVersion:     SchemaVersion,
+			SessionID:         s.sessionID,
+			Sequence:          seq,
+			CapturedAt:        at,
+			Platform:          obs.Platform,
+			AppID:             obs.AppID,
+			Context:           obs.Context,
+			Viewport:          obs.Viewport,
+			Locale:            obs.Locale,
+			LayoutDirection:   layout,
+			Warnings:          append([]string{}, obs.Warnings...),
+			AppCrash:          obs.AppCrash,
+			AppProcessChanged: obs.AppProcessChanged,
 		},
 		SnapshotID: SnapshotID(seq),
 		Complete:   true,

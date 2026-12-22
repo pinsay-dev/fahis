@@ -13,6 +13,7 @@ import (
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,10 +62,14 @@ type Driver struct {
 
 	pidMu   sync.Mutex
 	pidBase string // pid(s) of the app under test as last seen in front; "" = not learned yet
-	crash   string // latched crash detail; "" = none. Both cleared by resetPID.
+	crash   string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
+	// crashChanged is latched with crash: the crash log was read and records no crash of the ended process.
+	crashChanged bool
 	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
 	// read failed); no crash is reported then. Tests replace it.
 	pidOf func(ctx context.Context, pkg string) (pid string, ok bool)
+	// crashLog reads the device's crash log (ok=false: it cannot be read). Tests replace it.
+	crashLog func(ctx context.Context) (out string, ok bool)
 }
 
 // New constructs a Driver with cached capabilities derived from cfg.
@@ -108,6 +113,7 @@ func New(cfg Config) *Driver {
 		caps: caps,
 	}
 	d.pidOf = d.devicePID
+	d.crashLog = d.deviceCrashLog
 	return d
 }
 
@@ -147,7 +153,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, err
 	}
 
-	crash := d.checkCrash(ctx, appID)
+	crash, changed := d.checkCrash(ctx, appID)
 
 	locale, err := d.deviceLocale(ctx)
 	if err != nil {
@@ -161,11 +167,12 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 	}
 
 	return driver.RawObservation{
-		Platform: d.cfg.Platform,
-		AppID:    appID,
-		Context:  driver.ContextNative,
-		Window:   window,
-		AppCrash: crash,
+		Platform:          d.cfg.Platform,
+		AppID:             appID,
+		Context:           driver.ContextNative,
+		Window:            window,
+		AppCrash:          crash,
+		AppProcessChanged: changed,
 		Viewport: driver.Viewport{
 			Width:    vw,
 			Height:   vh,
@@ -578,47 +585,64 @@ func parsePIDs(out string) (pids string, ok bool) {
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()
-	d.pidBase, d.crash = "", ""
+	d.pidBase, d.crash, d.crashChanged = "", "", false
 	d.pidMu.Unlock()
 }
 
-// checkCrash compares the app's pid now with the one learned while it was in front (focusApp is this
-// observation's foreground package). A crash stays reported until resetPID.
-func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
+// checkCrash compares the app's pids now with the ones learned while it was in front (focusApp is this
+// observation's foreground package). A change stays reported until resetPID. changed is true when the crash log
+// was read and records no crash of the ended process (the app or Android ended it, e.g. an app that restarts
+// itself); false with a detail: a crash, or the log could not be read.
+// Only pids that are gone count as ended; a set that only grew becomes the one watched.
+func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed bool) {
 	pkg := string(d.cfg.AppID)
 	if pkg == "" || d.pidOf == nil {
-		return ""
+		return "", false
 	}
 	pid, ok := d.pidOf(ctx, pkg)
 	if !ok {
 		d.pidMu.Lock()
 		defer d.pidMu.Unlock()
-		return d.crash
+		return d.crash, d.crashChanged
 	}
 	d.pidMu.Lock()
 	if d.crash != "" {
-		c := d.crash
+		c, ch := d.crash, d.crashChanged
 		d.pidMu.Unlock()
-		return c
+		return c, ch
 	}
 	if d.pidBase == "" {
 		if pid != "" && focusApp == pkg {
 			d.pidBase = pid
 		}
 		d.pidMu.Unlock()
-		return ""
+		return "", false
 	}
 	base := d.pidBase
 	d.pidMu.Unlock()
 	if pid == base {
-		return ""
+		return "", false
 	}
-	detail := "process " + base + " ended"
-	if pid != "" {
-		detail += "; Android restarted the app as process " + pid
+	gone, started := pidDiff(base, pid)
+	if len(gone) == 0 { // Android only added a process: none of the app's processes ended
+		d.pidMu.Lock()
+		if d.pidBase == base {
+			d.pidBase = pid
+		}
+		d.pidMu.Unlock()
+		return "", false
 	}
-	if cls := d.fatalClass(ctx, pkg, strings.Fields(base)[0]); cls != "" {
+	detail = "process " + strings.Join(gone, " ") + " ended"
+	if len(started) > 0 {
+		detail += "; Android restarted the app as process " + strings.Join(started, " ")
+	}
+	cls, logged, read := d.crashRecord(ctx, pkg, gone)
+	switch {
+	case cls != "":
 		detail += "; " + cls
+	case read && !logged:
+		detail += "; no crash in the device's crash log"
+		changed = true
 	}
 	if len(detail) > 512 {
 		detail = detail[:512]
@@ -627,24 +651,113 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) string {
 		}
 	}
 	d.pidMu.Lock()
-	d.crash, d.pidBase = detail, ""
+	d.crash, d.crashChanged, d.pidBase = detail, changed, ""
 	d.pidMu.Unlock()
-	return detail
+	return detail, changed
 }
 
-// fatalClass reads the crash log once and returns the exception class of pkg's crash in process pid
-// ("" when not found). Never the exception message: it can hold user data.
-func (d *Driver) fatalClass(ctx context.Context, pkg, pid string) string {
-	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 200; true")
-	if !ok || err != nil {
-		return ""
+// pidDiff returns the pids of the canonical set base that are not in now (gone) and those of now that are not in base
+// (started), each in its set's order.
+func pidDiff(base, now string) (gone, started []string) {
+	b, n := strings.Fields(base), strings.Fields(now)
+	for _, p := range b {
+		if !slices.Contains(n, p) {
+			gone = append(gone, p)
+		}
 	}
-	return parseFatalClass(string(out), pkg, pid)
+	for _, p := range n {
+		if !slices.Contains(b, p) {
+			started = append(started, p)
+		}
+	}
+	return gone, started
+}
+
+// crashRecord reads the crash log once. class is the exception class of pkg's Java crash in the first of pids that has one ("" when
+// none is found; never the exception message: it can hold user data); logged reports whether the log records a crash
+// of pkg in any of pids (crashLogged); read=false when the log cannot be read (then nothing is known).
+func (d *Driver) crashRecord(ctx context.Context, pkg string, pids []string) (class string, logged, read bool) {
+	if d.crashLog == nil {
+		return "", false, false
+	}
+	out, ok := d.crashLog(ctx)
+	if !ok {
+		return "", false, false
+	}
+	for _, p := range pids {
+		if class == "" {
+			class = parseFatalClass(out, pkg, p)
+		}
+		logged = logged || crashLogged(out, pkg, p)
+	}
+	return class, logged, true
+}
+
+// crashLogDone is echoed after a successful logcat read, so a refused or failed read is never taken for an empty log.
+const crashLogDone = "fahis-crash-log-read"
+
+// deviceCrashLog reads the last 1000 lines of the crash log over the adb wire (no host process). Without the wire,
+// or when logcat fails, it cannot be read.
+func (d *Driver) deviceCrashLog(ctx context.Context) (string, bool) {
+	out, ok, err := d.cfg.ADB.WireShell(ctx, d.cfg.Serial, "logcat -b crash -d -t 1000 && echo "+crashLogDone+"; true")
+	if !ok || err != nil {
+		return "", false
+	}
+	return parseCrashLogOutput(string(out))
+}
+
+// parseCrashLogOutput strips the crashLogDone line that ends a successful read; without it the read failed.
+func parseCrashLogOutput(s string) (string, bool) {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	t := strings.TrimRight(s, "\n")
+	if t != crashLogDone && !strings.HasSuffix(t, "\n"+crashLogDone) {
+		return "", false
+	}
+	return strings.TrimSuffix(t, crashLogDone), true
+}
+
+// crashLogged reports whether the crash log out records a crash of pkg in process pid:
+//   - a Java crash's "Process: <pkg>, PID: <pid>" at a line's end;
+//   - an AndroidRuntime E or F line that process <pid> logged (logcat's threadtime header: date, time, pid, tid, level,
+//     tag), so a stack long enough to push its "Process:" line out of the read still counts, unless the log names <pid>
+//     as another package's process ("Process: <other>, PID: <pid>");
+//   - a native "Fatal signal … pid <pid> (<name>)" line whose name is pkg or its first or last 15 bytes (Android
+//     truncates process names to 15 bytes);
+//   - a native tombstone's "pid: <pid>, … >>> <pkg> <<<" line.
+func crashLogged(out, pkg, pid string) bool {
+	java := "Process: " + pkg + ", PID: " + pid
+	names := []string{pkg}
+	if len(pkg) > 15 {
+		names = append(names, pkg[:15], pkg[len(pkg)-15:])
+	}
+	runtime, other := false, false
+	for _, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasSuffix(line, java):
+			return true
+		case strings.Contains(line, "pid: "+pid+",") && strings.Contains(line, ">>> "+pkg+" <<<"):
+			return true
+		case strings.Contains(line, "Fatal signal "):
+			for _, n := range names {
+				if strings.Contains(line, " pid "+pid+" ("+n+")") {
+					return true
+				}
+			}
+		case strings.Contains(line, "Process: ") && strings.HasSuffix(line, ", PID: "+pid):
+			other = true
+		}
+		if f := strings.Fields(line); len(f) >= 6 && (f[4] == "E" || f[4] == "F") && f[5] == "AndroidRuntime:" && isHeaderPID(line, pid) {
+			runtime = true
+		}
+	}
+	return runtime && !other
 }
 
 // parseFatalClass finds "Process: <pkg>, PID: <pid>" in logcat crash output and returns the exception class on
 // the first of the next 5 lines that has one: the text after "AndroidRuntime: " (or the whole trimmed line),
 // up to the first ':' or space, accepted only when it contains a '.' and ends in "Exception" or "Error".
+// A line logged by another process (threadtime header) is skipped.
 func parseFatalClass(out, pkg, pid string) string {
 	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
 	want := "Process: " + pkg + ", PID: " + pid
@@ -655,6 +768,9 @@ func parseFatalClass(out, pkg, pid string) string {
 		}
 		for j := i + 1; j < len(lines) && j <= i+5; j++ {
 			t := strings.TrimSpace(lines[j])
+			if p, ok := headerPID(t); ok && p != pid {
+				continue // another process's line, interleaved
+			}
 			if k := strings.Index(t, "AndroidRuntime: "); k >= 0 {
 				t = strings.TrimSpace(t[k+len("AndroidRuntime: "):])
 			}
@@ -668,6 +784,27 @@ func parseFatalClass(out, pkg, pid string) string {
 		return ""
 	}
 	return ""
+}
+
+// headerPID returns the pid of a logcat threadtime line ("MM-DD HH:MM:SS.mmm <pid> <tid> <level> <tag>: …"); ok=false
+// when line has no such header.
+func headerPID(line string) (string, bool) {
+	f := strings.Fields(line)
+	if len(f) < 5 || len(f[0]) != 5 || f[0][2] != '-' || !strings.Contains(f[1], ":") {
+		return "", false
+	}
+	for i := 0; i < len(f[2]); i++ {
+		if f[2][i] < '0' || f[2][i] > '9' {
+			return "", false
+		}
+	}
+	return f[2], true
+}
+
+// isHeaderPID reports whether line is a logcat threadtime line logged by process pid.
+func isHeaderPID(line, pid string) bool {
+	p, ok := headerPID(line)
+	return ok && p == pid
 }
 
 // parseCurrentFocus extracts package and window ("<pkg>/<activity>") from

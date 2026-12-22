@@ -62,8 +62,8 @@ func (g *fgGuard) crashed(snap *snapshot.Snapshot) error {
 	if g == nil || g.grace <= 0 || snap == nil || snap.AppCrash == "" {
 		return nil
 	}
-	return crashError{errcode.New(errcode.PreconditionFailed, "the app under test crashed ("+snap.AppCrash+
-		"). Set defaults.foregroundGuardMs: 0 if that is expected")}
+	return crashError{errcode.New(errcode.PreconditionFailed, snap.AppCrashMessage()+
+		". Set defaults.foregroundGuardMs: 0 if that is expected")}
 }
 
 // foreign returns the app in front when the guard is on and snap names an app that is neither the app under test
