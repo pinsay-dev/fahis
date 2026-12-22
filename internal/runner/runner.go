@@ -1168,6 +1168,10 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
 		return finish(Failed, string(errcode.AssertionFailed)).Attempt
 	}
+	if sr := e.endCheck(ctx); sr != nil {
+		out.Steps = append(out.Steps, *sr)
+		return failWith(stepFail{code: sr.ErrorCode, msg: sr.Message, id: sr.ID}).Attempt
+	}
 	return finish(Passed, "").Attempt
 }
 
@@ -1201,6 +1205,8 @@ type executor struct {
 	platform driver.Platform // Opened.Platform
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
+	// lastTerminate: the last dispatched action was a terminate of the app under test.
+	lastTerminate bool
 
 	captures map[string]string // copy_text values by capture name
 	executed int               // steps started in this attempt (all lists, blocks included)
@@ -1546,6 +1552,7 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	}
 	done := dispatchEnded(res)
 	e.actedAt = done
+	e.lastTerminate = s.Action.Op == action.OpTerminate && (s.Action.AppID == "" || s.Action.AppID == e.appID)
 	if err != nil && dctx.Err() != nil && ctx.Err() == nil {
 		dispatchTimeout = bound
 	}
