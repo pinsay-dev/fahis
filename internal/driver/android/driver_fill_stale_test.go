@@ -208,3 +208,17 @@ func TestFill_SlowRefresh_ReadBackKeepsItsBudget(t *testing.T) {
 		t.Errorf("err = %v res = %+v, want INPUT_VERIFICATION_UNAVAILABLE mismatch", err, res)
 	}
 }
+
+// PR #35: the one-shot refresh after the keyboard wait is bounded too: a slow one does not hold the fallback.
+func TestFill_SlowRefresh_FallbackReadBounded(t *testing.T) {
+	shortFillWaits(t)
+	want := "zzzz"
+	f := &webFieldFake{staleUntilFind: true, notFocusable: true, setTextNoop: true, focusText: &want, refreshDelay: 3 * time.Second}
+	d, srv := newWebFillDriver(t, f, true)
+	imeWithEditorAfter(srv, f, func() bool { return true }, nil)
+	start := time.Now()
+	_, _ = d.Execute(context.Background(), webFill("zzzz", "auto", true))
+	if el := time.Since(start); el > 3*fillReadBackWait+time.Second {
+		t.Errorf("took %v, want at most three read-back windows (%v) + 1 s", el, 3*fillReadBackWait)
+	}
+}

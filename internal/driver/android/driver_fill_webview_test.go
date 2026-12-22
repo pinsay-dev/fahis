@@ -114,7 +114,12 @@ func (f *webFieldFake) edit(v string) {
 
 func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/wd/hub/session/sess-1/elements" && f.refreshDelay > 0 {
-		time.Sleep(f.refreshDelay)
+		_, _ = io.Copy(io.Discard, r.Body) // lets the server notice a client that gives up
+		select {
+		case <-time.After(f.refreshDelay):
+		case <-r.Context().Done():
+			return
+		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
