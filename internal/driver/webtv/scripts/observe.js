@@ -76,6 +76,31 @@
 
   var root = document.documentElement;
 
+  function langOf(el) {
+    for (; el; el = el.parentElement) {
+      if (el.hasAttribute('lang')) { return el.getAttribute('lang'); }
+    }
+    return '';
+  }
+
+  // pageElement is where the page states its language and direction: <body>, which inherits them from <html>. An app may
+  // set them only on its own root container; so when neither <html> nor <body> states a direction, it is the closest
+  // element that holds all the text on screen.
+  function pageElement() {
+    var body = document.body;
+    if (!body) { return root; }
+    if (root.hasAttribute('dir') || body.hasAttribute('dir') || safeStyle(body).direction === 'rtl') { return body; }
+    var total = own.slice();
+    for (var i = nodes.length - 1; i > 0; i--) { total[nodes[i].parent] += total[i]; }
+    var found = body;
+    for (var j = 0; j < nodes.length; j++) {
+      // Such elements lie on one line down the tree, so the last one is the deepest. An element with only its own text is
+      // not a container.
+      if (total[0] > 0 && total[j] === total[0] && total[j] > own[j] && els[j] !== root) { found = els[j]; }
+    }
+    return found;
+  }
+
   // textRect is the box of el's own direct text nodes: what shows of text that sits directly in a zero-size box.
   function textRect(el, fallback) {
     try {
@@ -122,6 +147,8 @@
   }
 
   var nodes = [];
+  var els = [];
+  var own = [];
   var truncated = false;
   var stack = root ? [{ el: root, parent: -1, handle: '', flow: false, abs: false, fix: false }] : [];
   while (stack.length) {
@@ -143,6 +170,7 @@
     var absKids = pos !== 'static' || traps ? cutKids : item.abs;
     var fixKids = traps ? cutKids : item.fix;
     var text = textOf(el, tag);
+    var label = labelOf(el);
     if (text && !cutKids && cs.display !== 'none' && cs.visibility === 'visible' &&
         (r.width <= 0 || r.height <= 0) && tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
       r = textRect(el, r);
@@ -159,20 +187,21 @@
     var oy = cs.overflowY;
     var scrollable = ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) ||
       ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1);
+    var displayed = !cut && r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility === 'visible';
     nodes.push({
       parent: item.parent,
       handle: item.handle,
       role: role,
       tag: tag,
       id: el.id || '',
-      label: labelOf(el),
+      label: label,
       text: text,
       placeholder: tag === 'input' || tag === 'textarea' ? String(el.placeholder || '') : '',
       x: Math.floor(r.left * dpr),
       y: Math.floor(r.top * dpr),
       w: Math.ceil(r.width * dpr),
       h: Math.ceil(r.height * dpr),
-      displayed: !cut && r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility === 'visible',
+      displayed: displayed,
       enabled: !el.disabled,
       focusable: focusable,
       focused: focusClass ? el.classList.contains(focusClass) :
@@ -192,6 +221,8 @@
       sw: Math.round(el.scrollWidth * dpr),
       sh: Math.round(el.scrollHeight * dpr)
     });
+    els.push(el);
+    own.push(displayed && (text || label) ? 1 : 0);
     var self = nodes.length - 1;
     var kids = [];
     var idx = 0;
@@ -207,11 +238,12 @@
     }
     for (var k = kids.length - 1; k >= 0; k--) { stack.push(kids[k]); }
   }
+  var page = root ? pageElement() : null;
   return JSON.stringify({
     v: 1,
     url: document.URL,
-    lang: (root && root.lang) || '',
-    dir: (root && safeStyle(root).direction) || 'ltr',
+    lang: page ? langOf(page) : '',
+    dir: page ? (safeStyle(page).direction || 'ltr') : 'ltr',
     dpr: dpr,
     vw: window.innerWidth,
     vh: window.innerHeight,
