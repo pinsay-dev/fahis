@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"net/http/httptrace"
 	"strings"
 	"sync/atomic"
 
@@ -42,8 +43,14 @@ func (r *RemoteApps) LaunchWithArguments(ctx context.Context, id driver.AppID, a
 	if argv == nil {
 		argv = []string{}
 	}
-	r.launchSent.Store(true)
-	return r.C.Execute(ctx, "mobile: launchApp", map[string]any{"bundleId": string(id), "arguments": argv}, nil)
+	// The mark is set once the request is written to the connection, not before: a dial or TLS handshake that did not
+	// finish before the deadline sent nothing.
+	traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(i httptrace.WroteRequestInfo) {
+		if i.Err == nil {
+			r.launchSent.Store(true)
+		}
+	}})
+	return r.C.Execute(traced, "mobile: launchApp", map[string]any{"bundleId": string(id), "arguments": argv}, nil)
 }
 
 // notRunning reports whether a terminate failed only because the app was not running.

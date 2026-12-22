@@ -3,6 +3,8 @@ package apple
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -171,4 +173,57 @@ func TestRemoteAppsLaunchSent(t *testing.T) {
 	if err := r.Launch(t.Context(), "com.x.app"); err == nil || r.LaunchSent() {
 		t.Fatalf("a terminate that fails: err=%v sent=%v, want an error and false", err, r.LaunchSent())
 	}
+}
+
+// The mark is set when the launch request was written to the connection: a launch that never answers was still sent.
+func TestRemoteAppsLaunchSentWhenWrittenButNotAnswered(t *testing.T) {
+	_, apps, _ := hangDriver(t, "launchApp")
+	if err := apps.Launch(shortCtx(t), "com.x.app"); err == nil {
+		t.Fatal("the launch should not have answered")
+	}
+	if !apps.LaunchSent() {
+		t.Fatal("LaunchSent = false for a launch request that was written")
+	}
+}
+
+// A request that never left (the transport fails or waits before writing) is not a sent launch.
+func TestRemoteAppsLaunchNotSentWhenNeverWritten(t *testing.T) {
+	for name, rt := range map[string]memoryTransport{
+		"fails": func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(requestBody(r), "launchApp") {
+				return nil, errors.New("dial tcp: connection refused")
+			}
+			return okReply(`{"value":null}`), nil
+		},
+		"waits": func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(requestBody(r), "launchApp") {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			return okReply(`{"value":null}`), nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, err := NewRemoteClient("https://hub.test/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", &http.Client{Transport: rt})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &RemoteApps{C: c}
+			if err := r.Launch(shortCtx(t), "com.x.app"); err == nil || r.LaunchSent() {
+				t.Fatalf("err=%v sent=%v, want an error and false", err, r.LaunchSent())
+			}
+		})
+	}
+}
+
+func requestBody(r *http.Request) string {
+	if r.Body == nil {
+		return ""
+	}
+	b, _ := io.ReadAll(r.Body)
+	return string(b)
+}
+
+func okReply(body string) *http.Response {
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}
 }

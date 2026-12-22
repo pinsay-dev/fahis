@@ -2,6 +2,7 @@ package testingbot_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -19,7 +20,10 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func memHub(status int, body string, bodies *[]string) *android.UIA2 {
 	return &android.UIA2{BaseURL: "https://hub.test/wd/hub", SessionID: "abc", Remote: &android.RemoteHub{Authorization: "Basic x"},
 		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-			b, _ := io.ReadAll(r.Body)
+			b, err := io.ReadAll(r.Body)
+			if err != nil {
+				return nil, fmt.Errorf("read request body: %w", err)
+			}
 			*bodies = append(*bodies, string(b))
 			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},
 				Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil

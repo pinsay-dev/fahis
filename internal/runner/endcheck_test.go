@@ -364,3 +364,17 @@ func TestEndCheck_CancelDuringTheWindow(t *testing.T) {
 		t.Fatalf("result=%s exit=%d end-check=%+v", tr.Result, tr.ExitCode, endStepOf(t, &tr))
 	}
 }
+
+// The read returned a clean screen but its own bound ended while the test's time did not: the driver may have dropped a
+// late sub-read, so the crash state was not checked. The test passes with a warning.
+func TestEndCheck_CleanReadAfterItsOwnBound(t *testing.T) {
+	old := endReadSlack
+	endReadSlack = 0 // the read's bound is actionTimeoutMs (300 ms) alone
+	t.Cleanup(func() { endReadSlack = old })
+	tr := endTimeoutRunWith(t, 50*time.Millisecond, 10*time.Second, true, true, "")
+	w := lastAttempt(tr).Warnings
+	if tr.Result != Passed || endStepOf(t, tr) != nil || len(w) != 1 ||
+		w[0] != "the app could not be checked after the last step (ACTION_TIMEOUT): a crash after it would not be seen" {
+		t.Fatalf("result=%s end-check=%+v warnings=%q", tr.Result, endStepOf(t, tr), w)
+	}
+}

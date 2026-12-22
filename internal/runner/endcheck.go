@@ -15,6 +15,9 @@ import (
 // passed (J: a last tap that crashed the app passed). Negative: the end check is off (tests).
 var endCrashWindow = 2 * time.Second
 
+// endReadSlack is added to actionTimeoutMs for the end check's read (a variable so a test can shorten it).
+var endReadSlack = 5 * time.Second
+
 // endCheck looks at the app once more after the last step passed. It returns the failing "end-check" step when the
 // driver reports a crash of the app under test, nil otherwise; the warning says an end read that failed for another reason
 // (the test still passes). The attempt's time ending during the read is the timeout step, whatever the read returned. Never a failure: another app in front (a test may end
@@ -53,7 +56,7 @@ func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 	if actionTimeout <= 0 {
 		actionTimeout = time.Duration(testspec.DefaultActionTimeoutMs) * time.Millisecond
 	}
-	octx, cancel := context.WithTimeout(ctx, actionTimeout+5*time.Second)
+	octx, cancel := context.WithTimeout(ctx, actionTimeout+endReadSlack)
 	defer cancel()
 	snap, err := e.sess.Observe(octx)
 	var warning string
@@ -65,6 +68,10 @@ func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 	case ctx.Err() != nil:
 		// The attempt's time ended during the read (also when the read still returned a clean screen): not checked.
 		return endTimeoutStep(start), ""
+	case err == nil && octx.Err() != nil:
+		// The read returned but its own bound ended (the test's time did not): the driver may have dropped a late
+		// sub-read, so the crash state was not really checked.
+		warning = "the app could not be checked after the last step (" + string(errcode.ActionTimeout) + "): a crash after it would not be seen"
 	case err != nil:
 		warning = "the app could not be checked after the last step (" + string(errcode.CodeOf(err)) + "): a crash after it would not be seen"
 	}

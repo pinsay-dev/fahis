@@ -67,6 +67,8 @@ type Driver struct {
 	// then check the keyboard's frame first (requireKeyboardClear), until a check finds no keyboard.
 	keyboardLeft atomic.Bool
 
+	launchAsked atomic.Bool // app(): the launch the action asked for was handed to the app manager
+
 	// pidMu guards pidBase and crash: the app under test's process id learned while it was in front (0 = not yet),
 	// and the latched crash detail ("" = none). Both are cleared when the driver itself starts or stops the app.
 	pidMu   sync.Mutex
@@ -456,6 +458,9 @@ func (d *Driver) AppUnderTestInFront(ctx context.Context) (bool, error) {
 func (d *Driver) AppUnderTestNotRunning(ctx context.Context) (bool, error) {
 	if d.opts.BundleID == "" {
 		return false, errcode.New(errcode.UnsupportedCapability, "no app under test")
+	}
+	if !d.launchAsked.Load() {
+		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
 	}
 	if ls, ok := d.opts.Apps.(interface{ LaunchSent() bool }); ok && !ls.LaunchSent() {
 		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
@@ -1443,6 +1448,9 @@ func resetFailure(err error) error {
 }
 
 func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
+	if a.Kind == driver.KindLaunch {
+		d.launchAsked.Store(false) // a mark of an earlier or internal (reset) launch must not count
+	}
 	if a.Kind == driver.KindLaunch && a.ClearState && d.caps.Get(driver.CapAppReset).Status == driver.StatusUnsupported {
 		return unsupported(clearStateMsg)
 	}
@@ -1465,6 +1473,7 @@ func (d *Driver) app(ctx context.Context, a driver.ResolvedAction) error {
 	}
 	var err error
 	if a.Kind == driver.KindLaunch {
+		d.launchAsked.Store(true)
 		if len(a.Arguments) > 0 {
 			err = d.opts.Apps.LaunchWithArguments(ctx, id, launchArgv(a.Arguments))
 		} else {
