@@ -161,7 +161,7 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 | `media_push` | غير مدعوم: `adb push` غير متاح. |
 | `permissions` | غير مدعوم: `pm grant` و`pm revoke` مرفوضان. ويمنح TestingBot الأذونات التي يطلبها التطبيق عند التثبيت. |
 | `setup.locale` | غير متاح. استعمل `testingbot.locale` بدلاً منه. |
-| كشف الانهيار | غير متاح: `pidof` و`logcat` مرفوضان. ويظهر الانهيار بخروج التطبيق من المقدمة. |
+| كشف الانهيار | `pidof` و`logcat` مرفوضان، فيسأل فاحِص Appium عن حالة التطبيق ما دام تطبيق آخر في الواجهة. التطبيق الذي كان في الواجهة ولم يعد يعمل يُبلَّغ عنه منهاراً (`its process ended; this device does not let Fahis read its crash log …`)، وكذلك إذا أنهى التطبيق نفسه، لأن سجل الانهيارات لا يُقرأ هناك. أما التطبيق الذي يُعاد تشغيله فوراً، أو انهيار يعيده Android إلى شاشة سابقة من التطبيق، فلا يُرى. |
 | الروابط العميقة (Deep links) | مدعومة عبر Appium. |
 | مسح البيانات | مدعوم عبر `pm clear`. |
 
