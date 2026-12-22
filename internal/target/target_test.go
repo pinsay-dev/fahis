@@ -569,6 +569,7 @@ func TestSessionPolicyCarriesAllowedSecretValues(t *testing.T) {
 func TestRecoveryTouchesOnlyLeasedDevice(t *testing.T) {
 	o := opts(t, cfg(map[string]config.Target{"a": androidTarget()}, demoApp))
 	o.IMEAPK = filepath.Join(t.TempDir(), "absent.apk") // the IME setup stops at the APK: only recovery runs
+	o.Lock = cacheFakeHelperAPKs(t, o)                  // no download
 	held, err := session.LeaseStore{Dir: session.LeaseDir(o.Home)}.Acquire("emulator-5582", "other")
 	if err != nil {
 		t.Fatal(err)
@@ -597,6 +598,9 @@ func TestRecoveryTouchesOnlyLeasedDevice(t *testing.T) {
 	if !f.called("emulator-5580") {
 		t.Fatalf("the selected device was never used: %v", f.calls)
 	}
+	if !f.called("install -r") {
+		t.Fatalf("Open stopped before the helper install: %v (calls %v)", err, f.calls)
+	}
 	if f.called("5582") {
 		t.Fatalf("an adb command named the other session's device: %v", f.calls)
 	}
@@ -622,6 +626,7 @@ func TestRecoveryTouchesOnlyLeasedDevice(t *testing.T) {
 func TestOpenReclaimsDeadForwardsAndSweepsVideos(t *testing.T) {
 	o := opts(t, cfg(map[string]config.Target{"a": androidTarget()}, demoApp))
 	o.IMEAPK = filepath.Join(t.TempDir(), "absent.apk")
+	o.Lock = cacheFakeHelperAPKs(t, o) // no download
 	self, err := session.CurrentIdentity(int32(os.Getpid()))
 	if err != nil {
 		t.Fatal(err)
