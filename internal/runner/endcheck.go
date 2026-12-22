@@ -19,11 +19,12 @@ var endCrashWindow = 2 * time.Second
 var endReadSlack = 5 * time.Second
 
 // endCheck looks at the app once more after the last step passed. It returns the failing "end-check" step when the
-// driver reports a crash of the app under test, nil otherwise; the warning says an end read that failed for another reason
-// (the test still passes). The attempt's time ending during the read is the timeout step, whatever the read returned. Never a failure: another app in front (a test may end
-// by leaving the app), a process that ended with no crash in a readable crash log (AppProcessChanged: an app that
-// exits itself), a screen that cannot be read. It does nothing with the foreground guard off, before any action, or
-// when the last action was a terminate of the app under test. Limit: a crash later than endCrashWindow.
+// driver reports a crash of the app under test, nil otherwise; the warning says an end read that failed for another
+// reason, or whose crash state the driver could not read (AppCrashUnread); the test still passes. The attempt's time
+// ending during the read is the timeout step, whatever the read returned. Never a failure: another app in front (a
+// test may end by leaving the app), a process that ended with no crash in a readable crash log (AppProcessChanged:
+// an app that exits itself), a screen that cannot be read. It does nothing with the foreground guard off, before any
+// action, or when the last action was a terminate of the app under test. Limit: a crash later than endCrashWindow.
 func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 	if endCrashWindow < 0 || e.actedAt.IsZero() || e.lastTerminate {
 		return nil, ""
@@ -36,7 +37,7 @@ func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 	at := e.actedAt.Add(endCrashWindow)
 	var msg string
 	if lo, ok := e.sess.(target.LatestObserver); ok {
-		if snap, valid := lo.Latest(); valid && snap != nil && !snap.CapturedAt.Before(at) {
+		if snap, valid := lo.Latest(); valid && snap != nil && !snap.AppCrashUnread && !snap.CapturedAt.Before(at) {
 			if snap.AppCrash != "" && !snap.AppProcessChanged {
 				msg = snap.AppCrashMessage() + " after the last step. Set defaults.foregroundGuardMs: 0 if that is expected"
 			}
@@ -72,6 +73,8 @@ func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 		// The read returned but its own bound ended (the test's time did not): the driver may have dropped a late
 		// sub-read, so the crash state was not really checked.
 		warning = "the app could not be checked after the last step (" + string(errcode.ActionTimeout) + "): a crash after it would not be seen"
+	case err == nil && snap != nil && snap.AppCrashUnread:
+		warning = "the app could not be checked after the last step (" + string(errcode.DriverError) + "): a crash after it would not be seen"
 	case err != nil:
 		warning = "the app could not be checked after the last step (" + string(errcode.CodeOf(err)) + "): a crash after it would not be seen"
 	}

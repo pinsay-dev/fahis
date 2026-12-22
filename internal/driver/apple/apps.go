@@ -25,7 +25,7 @@ type Apps struct {
 	launchSent atomic.Bool // the last launch issued its launch command (LaunchSent)
 }
 
-// LaunchSent reports whether the last launch got as far as issuing `simctl launch` itself.
+// LaunchSent reports whether the last launch got as far as starting the `simctl launch` process itself.
 func (a *Apps) LaunchSent() bool { return a.launchSent.Load() }
 
 var (
@@ -89,7 +89,7 @@ func localeArgs(locale string) []string {
 func (a *Apps) LaunchWithArguments(ctx context.Context, id driver.AppID, args []string) error {
 	a.launchSent.Store(false)
 	sim := a.Sim
-	sim.beforeLaunch = func() { a.launchSent.Store(true) }
+	sim.onLaunchStarted = func() { a.launchSent.Store(true) }
 	return sim.Launch(ctx, a.UDID, string(id), append(localeArgs(a.Locale), args...)...)
 }
 

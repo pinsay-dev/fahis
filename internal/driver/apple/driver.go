@@ -469,6 +469,10 @@ func (d *Driver) AppUnderTestNotRunning(ctx context.Context) (bool, error) {
 	return err == nil && state == AppStateNotRunning, err
 }
 
+// ForgetLaunch drops the evidence of earlier launches: the runner calls it before each launch it will probe
+// (AppUnderTestNotRunning), so a launch that never reaches the driver is not judged by the one before it.
+func (d *Driver) ForgetLaunch() { d.launchAsked.Store(false) }
+
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or reset the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()

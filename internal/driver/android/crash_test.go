@@ -23,53 +23,53 @@ func TestCheckCrash(t *testing.T) {
 	d := crashDriverWith(&pid, &ok)
 
 	// (a) not learned while another app is in front
-	if got, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
 		t.Fatalf("a: %q", got)
 	}
 	pid = "200"
-	if got, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
 		t.Fatalf("a2: %q", got)
 	}
 	d.resetPID()
 
 	// (b) learned at 100, same pid next
 	pid = "100"
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("b: %q", got)
 	}
-	if got, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.launcher"); got != "" {
 		t.Fatalf("b2: %q", got)
 	}
 	// (e) cannot tell: no crash
 	ok = false
 	pid = "999"
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("e: %q", got)
 	}
 	ok = true
 
 	// (c) replaced by 200, latched
 	pid = "200"
-	got, _ := d.checkCrash(ctx, "com.x")
+	got, _, _ := d.checkCrash(ctx, "com.x")
 	if !strings.Contains(got, "process 100 ended") || !strings.Contains(got, "restarted the app as process 200") {
 		t.Fatalf("c: %q", got)
 	}
-	if again, _ := d.checkCrash(ctx, "com.x"); again != got {
+	if again, _, _ := d.checkCrash(ctx, "com.x"); again != got {
 		t.Fatalf("c latched: %q vs %q", again, got)
 	}
 	ok = false
-	if again, _ := d.checkCrash(ctx, "com.x"); again != got {
+	if again, _, _ := d.checkCrash(ctx, "com.x"); again != got {
 		t.Fatalf("c latched without wire: %q", again)
 	}
 	ok = true
 	d.resetPID()
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("c reset: %q", got)
 	}
 
 	// (d) process gone after learned (200)
 	pid = ""
-	got, _ = d.checkCrash(ctx, "com.x")
+	got, _, _ = d.checkCrash(ctx, "com.x")
 	if !strings.Contains(got, "process 200 ended") || strings.Contains(got, "restarted") {
 		t.Fatalf("d: %q", got)
 	}
@@ -123,11 +123,11 @@ func TestCheckCrashPIDOrderIsNotACrash(t *testing.T) {
 	out := "200 100"
 	d := New(Config{Platform: driver.Android, AppID: "com.x"})
 	d.pidOf = func(context.Context, string) (string, bool) { return parsePIDs(out) }
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("learn: %q", got)
 	}
 	out = "100 200"
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("reordered pids reported a crash: %q", got)
 	}
 }
@@ -139,7 +139,7 @@ func TestCheckCrashDetailCapped(t *testing.T) {
 	d.pidOf = func(context.Context, string) (string, bool) { return pid, true }
 	d.checkCrash(ctx, "com.x")
 	pid = strings.Repeat("é", 400) // not a real pid; only the detail length matters
-	got, _ := d.checkCrash(ctx, "com.x")
+	got, _, _ := d.checkCrash(ctx, "com.x")
 	if len(got) > 512 || !utf8.ValidString(got) {
 		t.Fatalf("len %d valid %v", len(got), utf8.ValidString(got))
 	}
@@ -204,22 +204,22 @@ func TestCheckCrashProcessChanged(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			pid, log, logOK := c.base, c.log, c.logOK
 			d := crashLogDriver(&pid, &log, &logOK)
-			if got, changed := d.checkCrash(ctx, "com.x"); got != "" || changed {
+			if got, changed, _ := d.checkCrash(ctx, "com.x"); got != "" || changed {
 				t.Fatalf("learn: %q %v", got, changed)
 			}
 			pid = c.next
-			got, changed := d.checkCrash(ctx, "com.x")
+			got, changed, _ := d.checkCrash(ctx, "com.x")
 			if got != c.want && !strings.Contains(got, c.want) || changed != c.changed || c.not != "" && strings.Contains(got, c.not) {
 				t.Fatalf("got (%q, %v), want %q containing, changed %v, without %q", got, changed, c.want, c.changed, c.not)
 			}
 			if strings.Contains(got, "secret") {
 				t.Fatalf("exception message leaked: %q", got)
 			}
-			if again, ch := d.checkCrash(ctx, "com.x"); again != got || ch != changed {
+			if again, ch, _ := d.checkCrash(ctx, "com.x"); again != got || ch != changed {
 				t.Fatalf("latched: (%q, %v)", again, ch)
 			}
 			d.resetPID()
-			if again, ch := d.checkCrash(ctx, "com.x"); again != "" || ch {
+			if again, ch, _ := d.checkCrash(ctx, "com.x"); again != "" || ch {
 				t.Fatalf("after reset: (%q, %v)", again, ch)
 			}
 		})
@@ -294,12 +294,12 @@ func TestCheckCrashChangedLatchedWithoutPid(t *testing.T) {
 	d.crashLog = func(context.Context) (string, bool) { return "--------- beginning of crash\n", true }
 	d.checkCrash(ctx, "com.x")
 	pid = "200"
-	got, changed := d.checkCrash(ctx, "com.x")
+	got, changed, _ := d.checkCrash(ctx, "com.x")
 	if !changed || !strings.Contains(got, "no crash in the device's crash log") {
 		t.Fatalf("got (%q, %v)", got, changed)
 	}
 	ok = false
-	if again, ch := d.checkCrash(ctx, "com.x"); again != got || !ch {
+	if again, ch, _ := d.checkCrash(ctx, "com.x"); again != got || !ch {
 		t.Fatalf("latched without pid: (%q, %v)", again, ch)
 	}
 }
@@ -311,11 +311,11 @@ func TestCheckCrashOnlyVanishedPIDs(t *testing.T) {
 	d := crashLogDriver(&pid, &log, &logOK)
 	d.checkCrash(ctx, "com.x")
 	pid = "100 200" // Android added a process; 100 is still alive
-	if got, ch := d.checkCrash(ctx, "com.x"); got != "" || ch {
+	if got, ch, _ := d.checkCrash(ctx, "com.x"); got != "" || ch {
 		t.Fatalf("added only: (%q, %v)", got, ch)
 	}
 	pid = "200" // now 100 is gone
-	got, ch := d.checkCrash(ctx, "com.x")
+	got, ch, _ := d.checkCrash(ctx, "com.x")
 	if got != "process 100 ended; no crash in the device's crash log" || !ch {
 		t.Fatalf("vanished: (%q, %v)", got, ch)
 	}
@@ -328,7 +328,7 @@ func TestCheckCrashOnlyVanishedPIDs(t *testing.T) {
 		"12-05 02:00:00.000  200  200 E AndroidRuntime: Process: com.x, PID: 200\n" +
 		"12-05 02:00:00.000  200  200 E AndroidRuntime: java.lang.IllegalStateException: x\n"
 	pid = "200 300"
-	got, ch = d.checkCrash(ctx, "com.x")
+	got, ch, _ = d.checkCrash(ctx, "com.x")
 	if got != "process 100 ended; Android restarted the app as process 300; no crash in the device's crash log" || !ch {
 		t.Fatalf("survivor's record: (%q, %v)", got, ch)
 	}

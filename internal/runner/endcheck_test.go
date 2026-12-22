@@ -215,6 +215,36 @@ func TestEndCheck_ReadErrorPasses(t *testing.T) {
 	}
 }
 
+const endUnreadWarning = "the app could not be checked after the last step (DRIVER_ERROR): a crash after it would not be seen"
+
+func unreadObs(*endDriver) func(*driver.RawObservation) error {
+	return func(o *driver.RawObservation) error {
+		o.AppCrashUnread = true
+		return nil
+	}
+}
+
+// A driver that had to ask whether the app runs and got no answer: an empty AppCrash says nothing. The test passes
+// with a warning.
+func TestEndCheck_UnreadCrashStateWarns(t *testing.T) {
+	tr, _ := endRun(t, 50*time.Millisecond, "1000", "", assertThenTap, unreadObs)
+	w := lastAttempt(tr).Warnings
+	if tr.Result != Passed || endStepOf(t, tr) != nil || len(w) != 1 || w[0] != endUnreadWarning {
+		t.Fatalf("result=%s end-check=%+v warnings=%q", tr.Result, endStepOf(t, tr), w)
+	}
+}
+
+// A fresh latest screen whose crash state was not read is no answer: the end check reads again.
+func TestEndCheck_FreshScreenWithUnreadStateIsReadAgain(t *testing.T) {
+	steps := tapGo + assertTitle
+	_, offReads := endRun(t, -1, "1000", "", steps, unreadObs)
+	on, onReads := endRun(t, time.Millisecond, "1000", "", steps, unreadObs)
+	w := lastAttempt(on).Warnings
+	if on.Result != Passed || endStepOf(t, on) != nil || onReads != offReads+1 || len(w) != 1 || w[0] != endUnreadWarning {
+		t.Fatalf("on=%s reads %d (off %d) warnings=%q", on.Result, onReads, offReads, w)
+	}
+}
+
 // noExtraRead runs steps with the end check on and off (the crash obs set) and expects a pass with the same reads.
 func noExtraRead(t *testing.T, guardMs, steps string) {
 	t.Helper()

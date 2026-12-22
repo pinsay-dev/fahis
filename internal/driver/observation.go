@@ -62,6 +62,9 @@ type RawObservation struct {
 	// ended process (Android: the app or Android ended it, e.g. an app that restarts itself). The messages then say the
 	// app's process changed, not that it crashed. false with AppCrash set: a crash, or the driver cannot tell.
 	AppProcessChanged bool
+	// AppCrashUnread is true when the driver had to ask whether the app under test still runs and got no answer:
+	// an empty AppCrash then says nothing.
+	AppCrashUnread bool
 }
 
 // RawNode is platform-neutral evidence about one UI node. Tri-state values are pointers (nil = not reported).

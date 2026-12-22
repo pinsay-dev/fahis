@@ -157,7 +157,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, err
 	}
 
-	crash, changed := d.checkCrash(ctx, appID)
+	crash, changed, unread := d.checkCrash(ctx, appID)
 
 	locale, err := d.deviceLocale(ctx)
 	if err != nil {
@@ -177,6 +177,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		Window:            window,
 		AppCrash:          crash,
 		AppProcessChanged: changed,
+		AppCrashUnread:    unread,
 		Viewport: driver.Viewport{
 			Width:    vw,
 			Height:   vh,
@@ -600,12 +601,13 @@ func (d *Driver) resetPID() {
 // checkCrash compares the app's pids now with the ones learned while it was in front (focusApp is this
 // observation's foreground package). A change stays reported until resetPID. changed is true when the crash log
 // was read and records no crash of the ended process (the app or Android ended it, e.g. an app that restarts
-// itself); false with a detail: a crash, or the log could not be read.
+// itself); false with a detail: a crash, or the log could not be read. unread is true only when the app's state had to be
+// asked (checkCrashByState) and Config.AppState returned an error: an empty detail then says nothing.
 // Only pids that are gone count as ended; a set that only grew becomes the one watched.
-func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed bool) {
+func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed, unread bool) {
 	pkg := string(d.cfg.AppID)
 	if pkg == "" || d.pidOf == nil {
-		return "", false
+		return "", false, false
 	}
 	pid, ok := d.pidOf(ctx, pkg)
 	if !ok {
@@ -615,19 +617,19 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	if d.crash != "" {
 		c, ch := d.crash, d.crashChanged
 		d.pidMu.Unlock()
-		return c, ch
+		return c, ch, false
 	}
 	if d.pidBase == "" {
 		if pid != "" && focusApp == pkg {
 			d.pidBase = pid
 		}
 		d.pidMu.Unlock()
-		return "", false
+		return "", false, false
 	}
 	base := d.pidBase
 	d.pidMu.Unlock()
 	if pid == base {
-		return "", false
+		return "", false, false
 	}
 	gone, started := pidDiff(base, pid)
 	if len(gone) == 0 { // Android only added a process: none of the app's processes ended
@@ -636,7 +638,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 			d.pidBase = pid
 		}
 		d.pidMu.Unlock()
-		return "", false
+		return "", false, false
 	}
 	detail = "process " + strings.Join(gone, " ") + " ended"
 	if len(started) > 0 {
@@ -659,18 +661,19 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	d.pidMu.Lock()
 	d.crash, d.crashChanged, d.pidBase = detail, changed, ""
 	d.pidMu.Unlock()
-	return detail, changed
+	return detail, changed, false
 }
 
 // checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
 // in front while Config.AppState says the app does not run is latched as hubEndedDetail (changed stays false). The
-// state is asked only while another app is in front; an error or any other state reports nothing.
-func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool) {
+// state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
+// unread (the app's state is not known).
+func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
 	d.pidMu.Lock()
 	if d.crash != "" || d.cfg.AppState == nil {
 		c, ch := d.crash, d.crashChanged
 		d.pidMu.Unlock()
-		return c, ch
+		return c, ch, false
 	}
 	if focusApp == pkg {
 		d.seenFront = true
@@ -678,19 +681,22 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 	ask := d.seenFront && focusApp != "" && focusApp != pkg
 	d.pidMu.Unlock()
 	if !ask {
-		return "", false
+		return "", false, false
 	}
 	state, err := d.cfg.AppState(ctx, pkg)
-	if err != nil || state != 1 {
-		return "", false
+	if err != nil {
+		return "", false, true
+	}
+	if state != 1 {
+		return "", false, false
 	}
 	d.pidMu.Lock()
 	defer d.pidMu.Unlock()
 	if !d.seenFront { // resetPID ran meanwhile
-		return d.crash, d.crashChanged
+		return d.crash, d.crashChanged, false
 	}
 	d.crash, d.crashChanged, d.seenFront = hubEndedDetail, false, false
-	return d.crash, false
+	return d.crash, false, false
 }
 
 // pidDiff returns the pids of the canonical set base that are not in now (gone) and those of now that are not in base

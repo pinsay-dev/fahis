@@ -24,15 +24,15 @@ func TestHubCrash_EndedAfterSeenInFront(t *testing.T) {
 	ctx := context.Background()
 	state, err, calls := 1, error(nil), 0
 	d := hubDriver(&state, &err, &calls)
-	if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 		t.Fatalf("in front: %q", got)
 	}
-	got, changed := d.checkCrash(ctx, "com.android.launcher")
+	got, changed, _ := d.checkCrash(ctx, "com.android.launcher")
 	if got != hubEndedDetail || changed {
 		t.Fatalf("after leaving: %q, changed %v", got, changed)
 	}
 	n := calls
-	if again, ch := d.checkCrash(ctx, "com.other"); again != hubEndedDetail || ch {
+	if again, ch, _ := d.checkCrash(ctx, "com.other"); again != hubEndedDetail || ch {
 		t.Fatalf("latched: %q, changed %v", again, ch)
 	}
 	if calls != n {
@@ -43,7 +43,7 @@ func TestHubCrash_EndedAfterSeenInFront(t *testing.T) {
 func TestHubCrash_NotSeenInFrontYet(t *testing.T) {
 	state, err, calls := 1, error(nil), 0
 	d := hubDriver(&state, &err, &calls)
-	if got, _ := d.checkCrash(context.Background(), "com.android.launcher"); got != "" || calls != 0 {
+	if got, _, _ := d.checkCrash(context.Background(), "com.android.launcher"); got != "" || calls != 0 {
 		t.Fatalf("got %q, calls %d", got, calls)
 	}
 }
@@ -53,11 +53,11 @@ func TestHubCrash_BackgroundIsNoCrash(t *testing.T) {
 	state, err, calls := 3, error(nil), 0
 	d := hubDriver(&state, &err, &calls)
 	d.checkCrash(ctx, "com.x")
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("state 3: %q", got)
 	}
 	state = 4
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("state 4: %q", got)
 	}
 }
@@ -67,7 +67,7 @@ func TestHubCrash_AppInFrontAsksNothing(t *testing.T) {
 	state, err, calls := 1, error(nil), 0
 	d := hubDriver(&state, &err, &calls)
 	for i := 0; i < 3; i++ {
-		if got, _ := d.checkCrash(ctx, "com.x"); got != "" {
+		if got, _, _ := d.checkCrash(ctx, "com.x"); got != "" {
 			t.Fatalf("call %d: %q", i, got)
 		}
 	}
@@ -81,7 +81,7 @@ func TestHubCrash_StateErrorIsNoCrash(t *testing.T) {
 	state, err, calls := 1, errors.New("hub down"), 0
 	d := hubDriver(&state, &err, &calls)
 	d.checkCrash(ctx, "com.x")
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -92,15 +92,15 @@ func TestHubCrash_ResetForgets(t *testing.T) {
 	d := hubDriver(&state, &err, &calls)
 	d.checkCrash(ctx, "com.x")
 	d.resetPID() // the driver itself stopped the app
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("after reset: %q", got)
 	}
 	d.checkCrash(ctx, "com.x")
-	if got, _ := d.checkCrash(ctx, "com.other"); got != hubEndedDetail {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != hubEndedDetail {
 		t.Fatalf("latch: %q", got)
 	}
 	d.resetPID()
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("latch after reset: %q", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestHubCrash_UnknownFocus(t *testing.T) {
 	state, err, calls := 1, error(nil), 0
 	d := hubDriver(&state, &err, &calls)
 	d.checkCrash(ctx, "com.x")
-	if got, _ := d.checkCrash(ctx, ""); got != "" || calls != 0 {
+	if got, _, _ := d.checkCrash(ctx, ""); got != "" || calls != 0 {
 		t.Fatalf("got %q, calls %d", got, calls)
 	}
 }
@@ -121,7 +121,7 @@ func TestHubCrash_NoStateReader(t *testing.T) {
 	d := hubDriver(&state, &err, &calls)
 	d.cfg.AppState = nil
 	d.checkCrash(ctx, "com.x")
-	if got, _ := d.checkCrash(ctx, "com.other"); got != "" {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != "" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -135,5 +135,33 @@ func TestHubCrash_PidofWins(t *testing.T) {
 	d.checkCrash(ctx, "com.other")
 	if calls != 0 {
 		t.Fatalf("AppState called %d times", calls)
+	}
+}
+
+// An AppState that cannot answer leaves the crash state unread: AppCrash empty says nothing, and the next read decides.
+func TestHubCrash_StateUnread(t *testing.T) {
+	ctx := context.Background()
+	state, err, calls := 1, error(nil), 0
+	d := hubDriver(&state, &err, &calls)
+	if got, _, unread := d.checkCrash(ctx, "com.x"); got != "" || unread {
+		t.Fatalf("in front: %q, unread %v", got, unread)
+	}
+	err = errors.New("hub busy")
+	if got, _, unread := d.checkCrash(ctx, "com.other"); got != "" || !unread {
+		t.Fatalf("state unread: %q, unread %v", got, unread)
+	}
+	err = nil
+	if got, _, unread := d.checkCrash(ctx, "com.other"); got != hubEndedDetail || unread {
+		t.Fatalf("state 1: %q, unread %v", got, unread)
+	}
+}
+
+func TestHubCrash_StateReadIsNotUnread(t *testing.T) {
+	ctx := context.Background()
+	state, err, calls := 3, error(nil), 0
+	d := hubDriver(&state, &err, &calls)
+	d.checkCrash(ctx, "com.x")
+	if got, _, unread := d.checkCrash(ctx, "com.other"); got != "" || unread {
+		t.Fatalf("state 3: %q, unread %v", got, unread)
 	}
 }

@@ -1537,6 +1537,13 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	od, isOD := e.sess.(target.OptionDoer)
 	swipeSettles := s.Action.Op == action.OpSwipe && isOD
 	terminates := s.Action.Op == action.OpTerminate && isOD
+	if confirmLaunch {
+		// What the driver remembers of earlier launches is no evidence about this one: a launch that never reaches it
+		// (the read before it uses up the bound) must not be judged by them.
+		if p := e.runProber(); p != nil {
+			p.ForgetLaunch()
+		}
+	}
 	if isOD && (awaited != nil || swipeSettles || terminates || preLaunch != nil) {
 		o := session.DoOptions{Fresh: awaited}
 		if preLaunch != nil {
@@ -1725,6 +1732,19 @@ func (e *executor) appBehind(ctx context.Context) bool {
 // appRunProber is a driver that can tell whether the app under test's process runs (the Apple driver).
 type appRunProber interface {
 	AppUnderTestNotRunning(ctx context.Context) (bool, error)
+	// ForgetLaunch drops the evidence of earlier launches; see the Apple driver.
+	ForgetLaunch()
+}
+
+// runProber is the session's driver as an appRunProber: nil when the session is no *session.Session or its driver
+// has no such methods.
+func (e *executor) runProber() appRunProber {
+	ss, ok := e.sess.(*session.Session)
+	if !ok {
+		return nil
+	}
+	p, _ := ss.Driver.(appRunProber)
+	return p
 }
 
 // launchProbeWait is how long startCrash waits for the driver to say whether the app runs. A hub iPhone whose app
@@ -1736,12 +1756,8 @@ var launchProbeWait = 90 * time.Second
 // hang, and the step ended ACTION_TIMEOUT). nil when the app runs, the driver cannot tell, or it does not answer
 // within launchProbeWait.
 func (e *executor) startCrash(ctx context.Context, bound time.Duration) error {
-	ss, ok := e.sess.(*session.Session)
-	if !ok {
-		return nil
-	}
-	p, ok := ss.Driver.(appRunProber)
-	if !ok {
+	p := e.runProber()
+	if p == nil {
 		return nil
 	}
 	pctx, cancel := context.WithTimeout(ctx, launchProbeWait)

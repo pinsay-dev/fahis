@@ -344,6 +344,25 @@ func TestAppUnderTestNotRunningResetDidNotAnswer(t *testing.T) {
 	}
 }
 
+// ForgetLaunch drops the evidence of the launch before: until a new launch is asked, "not running" is no crash.
+func TestAppUnderTestNotRunningForgetLaunch(t *testing.T) {
+	d, apps, _ := hangDriver(t, "")
+	if err := d.app(t.Context(), launchAction()); err != nil || !apps.LaunchSent() {
+		t.Fatalf("first launch: err=%v sent=%v", err, apps.LaunchSent())
+	}
+	d.ForgetLaunch()
+	gone, err := d.AppUnderTestNotRunning(t.Context())
+	if gone || errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "the launch command was not sent") {
+		t.Fatalf("after ForgetLaunch: %v, %v", gone, err)
+	}
+	if err := d.app(t.Context(), launchAction()); err != nil {
+		t.Fatalf("second launch: %v", err)
+	}
+	if gone, err := d.AppUnderTestNotRunning(t.Context()); err != nil || !gone {
+		t.Fatalf("after a new launch the state decides: %v, %v", gone, err)
+	}
+}
+
 // A reset that launches and terminates the app by itself (TestingBot) leaves the app manager's mark true: it must
 // not count when the reset then fails.
 func TestAppUnderTestNotRunningResetFailsAfterItsOwnLaunch(t *testing.T) {

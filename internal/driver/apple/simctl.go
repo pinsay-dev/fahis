@@ -37,8 +37,8 @@ var (
 // Simctl runs "xcrun simctl" through Run (ExecRunner when nil).
 type Simctl struct {
 	Run Runner
-	// beforeLaunch, when set, is called right before `simctl launch` itself is issued (Apps.LaunchSent).
-	beforeLaunch func()
+	// onLaunchStarted, when set, is called once the `simctl launch` process itself has started (Apps.LaunchSent).
+	onLaunchStarted func()
 }
 
 // SimDevice is one simulator from simctl list.
@@ -361,10 +361,11 @@ func (s Simctl) Launch(ctx context.Context, udid, bundleID string, args ...strin
 	}
 	cmd = append(cmd, udid, bundleID)
 	cmd = append(cmd, args...)
-	if s.beforeLaunch != nil {
-		s.beforeLaunch()
+	lctx := ctx
+	if s.onLaunchStarted != nil {
+		lctx = withStarted(ctx, s.onLaunchStarted)
 	}
-	_, stderr, err := s.simctl(ctx, cmd...)
+	_, stderr, err := s.simctl(lctx, cmd...)
 	if err != nil {
 		if len(args) == 0 {
 			return failure("simctl launch", stderr, err)

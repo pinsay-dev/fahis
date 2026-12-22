@@ -23,10 +23,13 @@ type scriptRunner struct {
 	reply func(name string, args []string) ([]byte, []byte, error)
 }
 
-func (r *scriptRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
+func (r *scriptRunner) Run(ctx context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
 	r.mu.Lock()
 	r.calls = append(r.calls, call{name, append([]string(nil), args...)})
 	r.mu.Unlock()
+	if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+		processStarted(ctx) // the fake stands for a `simctl launch` process that started
+	}
 	if r.reply != nil {
 		return r.reply(name, args)
 	}

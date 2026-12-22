@@ -30,9 +30,20 @@ type crashLaunchDriver struct {
 	mu       sync.Mutex
 	script   []probeAnswer
 	probes   int
+	// markOld models the Apple driver's launch mark: set from an earlier launch, cleared by ForgetLaunch, set again
+	// when a launch reaches Execute; without it the probe answers "the launch command was not sent".
+	markOld bool
+	mark    bool
+	// hangLaunchRead: the read before the launch fails at once the first time (the runner's own), and every later
+	// one (inside Session.Do) hangs until its context ends, so the launch never reaches Execute.
+	hangLaunchRead bool
+	reads          int
 }
 
 func (c *crashLaunchDriver) Execute(ctx context.Context, ra driver.ResolvedAction) (driver.ActionResult, error) {
+	c.mu.Lock()
+	c.mark = c.markOld
+	c.mu.Unlock()
 	if c.hangRead {
 		return c.fakeDriver.Execute(ctx, ra)
 	}
@@ -41,6 +52,17 @@ func (c *crashLaunchDriver) Execute(ctx context.Context, ra driver.ResolvedActio
 }
 
 func (c *crashLaunchDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	if c.hangLaunchRead {
+		c.mu.Lock()
+		c.reads++
+		n := c.reads
+		c.mu.Unlock()
+		if n == 1 {
+			return driver.RawObservation{}, errcode.New(errcode.DriverError, "the read failed")
+		}
+		<-ctx.Done()
+		return driver.RawObservation{}, ctx.Err()
+	}
 	if c.hangRead && c.fakeDriver.executeCount() > 0 {
 		<-ctx.Done()
 		return driver.RawObservation{}, ctx.Err()
@@ -51,12 +73,21 @@ func (c *crashLaunchDriver) Observe(ctx context.Context, o driver.ObserveOptions
 func (c *crashLaunchDriver) AppUnderTestNotRunning(context.Context) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.markOld && !c.mark {
+		return false, errcode.New(errcode.UnsupportedCapability, "the launch command was not sent")
+	}
 	i := c.probes
 	c.probes++
 	if i >= len(c.script) {
 		i = len(c.script) - 1
 	}
 	return c.script[i].gone, c.script[i].err
+}
+
+func (c *crashLaunchDriver) ForgetLaunch() {
+	c.mu.Lock()
+	c.mark = false
+	c.mu.Unlock()
 }
 
 func (c *crashLaunchDriver) probeCount() int {
@@ -72,10 +103,12 @@ type noProbeDriver struct{ *crashLaunchDriver }
 func (noProbeDriver) AppUnderTestNotRunning() {}
 
 type crashLaunchOpener struct {
-	script   []probeAnswer
-	hangRead bool
-	noProbe  bool
-	got      *crashLaunchDriver
+	script         []probeAnswer
+	hangRead       bool
+	noProbe        bool
+	oldMark        bool // an earlier launch left the mark set, and the app does not run
+	hangLaunchRead bool
+	got            *crashLaunchDriver
 }
 
 func (o *crashLaunchOpener) Open(ctx context.Context, opt target.Options) (*target.Opened, error) {
@@ -83,7 +116,8 @@ func (o *crashLaunchOpener) Open(ctx context.Context, opt target.Options) (*targ
 	if err != nil {
 		return nil, err
 	}
-	d := &crashLaunchDriver{fakeDriver: op.Session.Driver.(*fakeDriver), hangRead: o.hangRead, script: o.script}
+	d := &crashLaunchDriver{fakeDriver: op.Session.Driver.(*fakeDriver), hangRead: o.hangRead, script: o.script,
+		markOld: o.oldMark, mark: o.oldMark, hangLaunchRead: o.hangLaunchRead}
 	o.got = d
 	var drv driver.Driver = d
 	if o.noProbe {
@@ -221,4 +255,14 @@ func TestLaunchCrash_FinalErrorStopsTheProbe(t *testing.T) {
 			})
 		})
 	}
+}
+
+// An earlier launch left its mark and the app does not run; this launch never reaches the driver (the read inside
+// Session.Do uses up the bound). The old mark is no evidence about this step: ACTION_TIMEOUT, not a crash.
+func TestLaunchCrash_OldMarkIsNoEvidence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		op := &crashLaunchOpener{script: []probeAnswer{{gone: true}}, oldMark: true, hangLaunchRead: true}
+		tr := guardRun(t, guardOptions(nil).withOpener(op), "1000", launchStep+assertTitle, "")
+		wantLaunchTimeout(t, tr)
+	})
 }

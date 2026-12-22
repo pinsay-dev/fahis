@@ -25,6 +25,20 @@ type Runner interface {
 // ExecRunner runs host programs directly via exec.CommandContext without a shell.
 type ExecRunner struct{}
 
+type startedKey struct{}
+
+// withStarted returns a context whose ExecRunner.Run calls f once the program has started.
+func withStarted(ctx context.Context, f func()) context.Context {
+	return context.WithValue(ctx, startedKey{}, f)
+}
+
+// processStarted calls the hook withStarted put in ctx, if any.
+func processStarted(ctx context.Context) {
+	if f, ok := ctx.Value(startedKey{}).(func()); ok && f != nil {
+		f()
+	}
+}
+
 // capBuffer keeps at most outputLimit bytes and cancels the program once more arrive.
 type capBuffer struct {
 	buf    bytes.Buffer
@@ -60,7 +74,11 @@ func (ExecRunner) Run(ctx context.Context, name string, args []string, stdin io.
 	stderr := &capBuffer{cancel: cancel}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	err := cmd.Run()
+	err := cmd.Start()
+	if err == nil {
+		processStarted(ctx)
+		err = cmd.Wait()
+	}
 	label := name
 	if len(args) > 0 {
 		label += " " + args[0]

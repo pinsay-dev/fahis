@@ -160,6 +160,40 @@ func TestAppsLaunchSent(t *testing.T) {
 	}
 }
 
+type runnerFunc func(ctx context.Context, name string, args []string, stdin io.Reader) ([]byte, []byte, error)
+
+func (f runnerFunc) Run(ctx context.Context, name string, args []string, stdin io.Reader) ([]byte, []byte, error) {
+	return f(ctx, name, args, stdin)
+}
+
+// A launch whose runner ends with the context's error without starting the process was not sent.
+func TestAppsLaunchSentNeedsAStartedProcess(t *testing.T) {
+	a, r := newApps("x.y")
+	a.Sim.Run = runnerFunc(func(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+			return nil, nil, ctx.Err() // never started: no processStarted
+		}
+		return r.Run(ctx, name, args, in)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	// The ownership lookup runs first and does not see the cancellation in the script runner; the launch does.
+	if err := a.Launch(ctx, "dev.pinsay.fahis.demo"); a.LaunchSent() {
+		t.Fatalf("a launch that never started counts as sent (err=%v)", err)
+	}
+	a.Sim.Run = runnerFunc(func(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+		if name == "xcrun" && len(args) > 1 && args[1] == "launch" {
+			processStarted(ctx)
+			return nil, nil, context.DeadlineExceeded // started, then the deadline
+		}
+		return r.Run(ctx, name, args, in)
+	})
+	_ = a.Launch(t.Context(), "dev.pinsay.fahis.demo")
+	if !a.LaunchSent() {
+		t.Fatal("a launch whose process started is not sent")
+	}
+}
+
 func TestRemoteAppsLaunchSent(t *testing.T) {
 	h, c := newFakeHub(t)
 	r := &RemoteApps{C: c}
