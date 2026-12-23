@@ -2022,7 +2022,8 @@ var (
 	// fillSettleWait is how long a field must read the same after a focus step before its content is the base of an
 	// append or an erase_text. UIA2's own wait after a click ends about 500 ms after the last accessibility event,
 	// and a page whose main thread is busy sends none, so what it wrote on focus can show later (4b: a Galaxy S21
-	// and an emulator). fillReadBackWait bounds the whole wait.
+	// and an emulator). No read starts later than fillReadBackWait,
+	// except one more after a slow read.
 	fillSettleWait = time.Second
 	// imeFocusWait bounds each wait for the fill target to report input focus, and commitIME's retries while the
 	// IME still has no editor.
