@@ -266,3 +266,29 @@ func TestMemoryText(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// The block is a row of its own over the whole table, right after its step's row, never inside the message cell.
+func TestMeasureBlockHasARowOfItsOwn(t *testing.T) {
+	const open = `</tr><tr><td colspan="8"><div class="measure">`
+	for _, c := range measureCases() {
+		page, err := Render(BuildRecord(c.run), "html", RenderOptions{Lang: i18n.EN})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(page)
+		blocks, own := strings.Count(s, `class="measure"`), strings.Count(s, open)
+		if blocks == 0 || own != blocks {
+			t.Errorf("%s: %d rows of their own for %d blocks", c.name, own, blocks)
+		}
+		for _, row := range strings.Split(s, open)[:own] {
+			if i := strings.LastIndex(row, "<tr>"); i < 0 || !strings.HasPrefix(row[i:], "<tr><td><bdi>m") {
+				t.Errorf("%s: the block does not follow the row of its step", c.name)
+			}
+		}
+		for _, rest := range strings.Split(s, open)[1:] {
+			if !strings.Contains(rest, "</div></td></tr>") {
+				t.Errorf("%s: the block row is not one cell", c.name)
+			}
+		}
+	}
+}
