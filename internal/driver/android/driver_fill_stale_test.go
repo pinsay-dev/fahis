@@ -363,3 +363,18 @@ func TestEraseText_FocusLostWhileSettling_NoKeys(t *testing.T) {
 		t.Errorf("field = %q, want abcd: no key may be sent", f.text)
 	}
 }
+
+// PR #38: a Flutter field that lost the focus while its base settled ignores set_text and still echoes the text: nothing may be sent.
+func TestFill_FocusLostWhileSettling_NothingTyped(t *testing.T) {
+	settleClock(t)
+	f := &webFieldFake{flutter: true, loseFocusAt: 4}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), webFill("X", "set_text", false))
+	if errcode.CodeOf(err) != errcode.PreconditionFailed || res.Outcome != driver.OutcomeFailed {
+		t.Errorf("err = %v outcome = %q, want PRECONDITION_FAILED, failed", err, res.Outcome)
+	}
+	if f.setTexts != 0 || f.text != "abc" {
+		t.Errorf("set_text calls = %d field = %q, want 0 and abc", f.setTexts, f.text)
+	}
+}

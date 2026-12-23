@@ -1496,11 +1496,7 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 	}
 	if focusStep && !protected {
 		// The keys go to whatever has focus, and the page had time to move it while the base settled (PR #38).
-		focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
-		if err == nil && focused != "true" {
-			err = errcode.New(errcode.PreconditionFailed, "the field lost input focus before the delete; nothing was deleted").WithOutcome(errcode.Failed)
-		}
-		if err != nil {
+		if err := d.requireStillFocused(ctx, handle, "nothing was deleted"); err != nil {
 			return finish(err, false)
 		}
 	}
@@ -1667,6 +1663,10 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 		if pre, err = d.readSettled(ctx, handle); err != nil {
 			err = errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read again after the focus step (the field was clicked); nothing was typed", err).WithOutcome(errcode.Failed)
 			return fillResult(driver.OutcomeFailed, "", "set_text", focusCoords, dispatchedAt), err
+		}
+		// A Flutter field without focus ignores set_text and still reports the text.
+		if err := d.requireStillFocused(ctx, handle, "nothing was typed"); err != nil {
+			return fillResult(actionOutcomeFromErr(err), "", "set_text", focusCoords, dispatchedAt), err
 		}
 	}
 
@@ -1974,6 +1974,18 @@ func (d *Driver) readSettled(ctx context.Context, handle string) (string, error)
 			return "", err
 		}
 	}
+}
+
+// requireStillFocused reads the field's focus again after readSettled: the app had time to move it (PR #38). nothing says what was not done.
+func (d *Driver) requireStillFocused(ctx context.Context, handle, nothing string) error {
+	focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+	if err != nil {
+		return err
+	}
+	if focused != "true" {
+		return errcode.New(errcode.PreconditionFailed, "the field lost input focus while its content settled; "+nothing).WithOutcome(errcode.Failed)
+	}
+	return nil
 }
 
 // selection reads the field's selection-start and selection-end (UTF-16 indices). ok is false when either is
