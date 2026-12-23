@@ -72,6 +72,7 @@ fahis device start fahis-tv-34 --platform android-tv
 - تعيد `get_focused_element` العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يكن عليه تركيز) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (العنصر الذي لا نص فيه يعطي اسمه المتاح؛ 20 نصاً على الأكثر).
 - يرسل `press_dpad` أيضاً مفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). ومعظم التطبيقات تتجاهلها ما لم تعالج هذه المفاتيح.
 - ويفحص الشرط `focused` في `wait` و`assert` الحالة نفسها ([الانتظار والتحقق](waits-assertions.md)).
+- بعد ملء نموذج على محاكي تلفاز انقر زره بـ`tap` بدلاً من ضغط Enter: [قد ترسل ضغطة Enter النموذج مرتين](yaml-tests.md#ضغطة-enter-ترسل-مرتين-على-android).
 
 ### قاعدة التركيز على التلفاز
 
