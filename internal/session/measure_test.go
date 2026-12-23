@@ -92,3 +92,49 @@ func TestMeasureRoundErrorStillMarksActed(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+type layersDrv struct {
+	*fakeDriver
+	rep webtv.LayerReport
+	err error
+}
+
+func (l *layersDrv) MeasureLayers(context.Context) (webtv.LayerReport, error) { return l.rep, l.err }
+
+func TestMeasureLayersReadsWithoutActing(t *testing.T) {
+	plain := New("s_l1", newFakeDriver(sampleObs()), redact.Policy{}, time.Minute)
+	if plain.CanMeasureLayers() {
+		t.Error("a plain driver cannot read layers")
+	}
+	var nilSession *Session
+	if nilSession.CanMeasureLayers() {
+		t.Error("nil session cannot")
+	}
+	if _, err := plain.MeasureLayers(context.Background()); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("%v", err)
+	}
+
+	d := &layersDrv{fakeDriver: newFakeDriver(sampleObs()), rep: webtv.LayerReport{All: 3, Drawing: 2}}
+	s := New("s_l2", d, redact.Policy{}, time.Minute)
+	defer s.Close(context.Background())
+	if !s.CanMeasureLayers() {
+		t.Fatal("a layer driver can")
+	}
+	if _, err := s.Observe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := s.MeasureLayers(context.Background())
+	if err != nil || rep.Drawing != 2 {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	if _, ok := s.Latest(); !ok {
+		t.Error("reading the layers invalidated the snapshot")
+	}
+	if !s.ActedAt().IsZero() {
+		t.Error("reading the layers counted as an action")
+	}
+	d.err = errcode.New(errcode.UnsupportedCapability, "this browser sent no layer list")
+	if _, err := s.MeasureLayers(context.Background()); errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		t.Fatalf("%v", err)
+	}
+}

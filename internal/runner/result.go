@@ -58,6 +58,8 @@ type StepResult struct {
 	Detail   string `json:"detail,omitempty"`
 	// Response is what a measure_response step measured (set on failures too).
 	Response *ResponseResult `json:"response,omitempty"`
+	// Layers is what a measure_layers step read.
+	Layers *LayersResult `json:"layers,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.

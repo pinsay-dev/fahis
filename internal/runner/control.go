@@ -198,7 +198,15 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 		e.actedAt, e.lastTerminate = time.Now(), false
 		return e.record(out, done())
 	case s.Layers != nil:
-		failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, opOf(s)+" is not wired yet"), "")
+		if e.layers == nil {
+			if s.Optional && e.r.o.AllowOptional {
+				sr.Status, sr.Message = StepSkipped, "measure_layers works only on a tizen target with devtools (a browser)"
+			} else {
+				failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, "measure_layers works only on a tizen target with devtools (a browser)"), "")
+			}
+			return e.record(out, done())
+		}
+		e.measureLayers(ctx, parent, s, &sr, out)
 		return e.record(out, done())
 	}
 

@@ -104,8 +104,6 @@ func newMeasure(rounds ...[]webtv.KeyTimes) (*measureDriver, *measureOpener) {
 	return d, &measureOpener{drv: d, mode: target.TizenModeDevTools}
 }
 
-func times(key string, ms ...float64) webtv.KeyTimes { return webtv.KeyTimes{Key: key, Ms: ms} }
-
 func same(key string, n int, v float64) webtv.KeyTimes {
 	k := webtv.KeyTimes{Key: key}
 	for range n {

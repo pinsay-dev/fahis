@@ -19,7 +19,12 @@ type measurer interface {
 	MeasureRound(ctx context.Context, keys []string, presses int, in *selector.Selector) ([]webtv.KeyTimes, error)
 }
 
-// ResponseResult is what a measure_response step measured (PLAN § 6).
+// layerReader is what a measure_layers step needs from the session (session.Session on a tizen devtools target).
+type layerReader interface {
+	MeasureLayers(ctx context.Context) (webtv.LayerReport, error)
+}
+
+// ResponseResult is what a measure_response step measured.
 type ResponseResult struct {
 	Browser     string         `json:"browser"`
 	In          string         `json:"in,omitempty"`
@@ -203,4 +208,83 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		return
 	}
 	sr.Status = StepPassed
+}
+
+// LayersResult is what a measure_layers step read.
+type LayersResult struct {
+	Browser        string        `json:"browser"`
+	All            int           `json:"all"`
+	Drawing        int           `json:"drawing"`
+	EstimatedBytes int64         `json:"estimatedBytes"`
+	MaxLayers      int           `json:"maxLayers,omitempty"`
+	Largest        []LayerResult `json:"largest"`
+}
+
+// LayerResult is one of the largest drawing layers.
+type LayerResult struct {
+	Width          int      `json:"width"`
+	Height         int      `json:"height"`
+	EstimatedBytes int64    `json:"estimatedBytes"`
+	Reasons        []string `json:"reasons"`
+	Tag            string   `json:"tag,omitempty"`
+	ID             string   `json:"id,omitempty"`
+	Classes        []string `json:"classes,omitempty"`
+}
+
+const largestInMessage = 3
+
+// describe is a layer as the failure message names it: 1920x1080 div#grid.row (RootScroller).
+func (l LayerResult) describe() string {
+	el := "(no element)"
+	if l.Tag != "" || l.ID != "" || len(l.Classes) > 0 {
+		el = l.Tag
+		if l.ID != "" {
+			el += "#" + l.ID
+		}
+		for _, c := range l.Classes {
+			el += "." + c
+		}
+	}
+	out := fmt.Sprintf("%dx%d %s", l.Width, l.Height, el)
+	if len(l.Reasons) > 0 {
+		out += " (" + strings.Join(l.Reasons, " + ") + ")"
+	}
+	return out
+}
+
+// measureLayers runs a measure_layers step: it reads the layer list once and, with a maximum, compares the layers that draw.
+func (e *executor) measureLayers(ctx, parent context.Context, s testspec.Step, sr *StepResult, out *attemptOut) {
+	maxLayers := s.Layers.MaxLayers
+	rep, err := e.layers.MeasureLayers(ctx)
+	if err != nil {
+		failErr(ctx, parent, sr, err, "")
+		if maxLayers > 0 {
+			sr.Expected = fmt.Sprintf("at most %d drawing layers", maxLayers)
+			sr.Actual = sr.Message
+		}
+		return
+	}
+	res := &LayersResult{Browser: e.engine, All: rep.All, Drawing: rep.Drawing, EstimatedBytes: rep.EstimatedBytes, MaxLayers: maxLayers, Largest: []LayerResult{}}
+	for _, l := range rep.Largest {
+		lr := LayerResult{Width: l.Width, Height: l.Height, EstimatedBytes: l.EstimatedBytes, Reasons: l.Reasons, Tag: l.Tag, ID: l.ID, Classes: l.Classes}
+		if lr.Reasons == nil {
+			lr.Reasons = []string{}
+		}
+		res.Largest = append(res.Largest, lr)
+	}
+	sr.Layers = res
+	if maxLayers > 0 && !s.Optional {
+		out.required++
+	}
+	if maxLayers == 0 || rep.Drawing <= maxLayers {
+		sr.Status = StepPassed
+		return
+	}
+	var top []string
+	for _, l := range res.Largest[:min(largestInMessage, len(res.Largest))] {
+		top = append(top, l.describe())
+	}
+	msg := fmt.Sprintf("%d layers draw; the maximum is %d (%s). Largest: %s", rep.Drawing, maxLayers, e.engine, strings.Join(top, ", "))
+	sr.Status, sr.ErrorCode, sr.Message, sr.Outcome = StepFailed, string(errcode.AssertionFailed), msg, ""
+	sr.Expected, sr.Actual = fmt.Sprintf("at most %d drawing layers", maxLayers), msg
 }

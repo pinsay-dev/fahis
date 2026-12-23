@@ -95,3 +95,38 @@ func (s *Session) MeasureRound(ctx context.Context, keys []string, presses int, 
 	s.Store.Invalidate("measure_response")
 	return res, s.scrubErr(err)
 }
+
+// layerDriver is a driver that can read the browser's layer list (webtv.Driver).
+type layerDriver interface {
+	MeasureLayers(ctx context.Context) (webtv.LayerReport, error)
+}
+
+// CanMeasureLayers reports whether the session's driver can run a measure_layers step.
+func (s *Session) CanMeasureLayers() bool {
+	if s == nil {
+		return false
+	}
+	_, ok := s.Driver.(layerDriver)
+	return ok
+}
+
+// MeasureLayers reads the browser's layer list. Reading is not an action: the snapshots stay valid.
+func (s *Session) MeasureLayers(ctx context.Context) (webtv.LayerReport, error) {
+	if err := s.acquire(ctx); err != nil {
+		return webtv.LayerReport{}, err
+	}
+	defer s.release()
+
+	if s.Closed() {
+		return webtv.LayerReport{}, errcode.New(errcode.SessionNotFound, "session is closed")
+	}
+	s.pauseIdle()
+	defer s.renewIdle()
+
+	ld, ok := s.Driver.(layerDriver)
+	if !ok {
+		return webtv.LayerReport{}, errcode.New(errcode.UnsupportedCapability, "this target cannot read the layers of the page")
+	}
+	rep, err := ld.MeasureLayers(ctx)
+	return rep, s.scrubErr(err)
+}

@@ -957,6 +957,9 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if canMeasure(op) {
 		e.measure = op.Session
 	}
+	if canMeasureLayers(op) {
+		e.layers = op.Session
+	}
 	var rec driver.VideoRecording
 	if r.o.Config.Privacy.Video {
 		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
@@ -1113,6 +1116,14 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 				Message: "step " + ref.id + ": measure_response works only on a tizen target with devtools (a browser)"}
 			return false
 		}
+		if s.Layers != nil && !canMeasureLayers(op) {
+			if s.Optional && r.o.AllowOptional {
+				return true
+			}
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+				Message: "step " + ref.id + ": measure_layers works only on a tizen target with devtools (a browser)"}
+			return false
+		}
 		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
@@ -1212,6 +1223,11 @@ func canMeasure(op *target.Opened) bool {
 	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureResponse()
 }
 
+// canMeasureLayers is canMeasure for a measure_layers step.
+func canMeasureLayers(op *target.Opened) bool {
+	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureLayers()
+}
+
 // executor runs steps on one session.
 type executor struct {
 	r    *runCtx
@@ -1231,6 +1247,7 @@ type executor struct {
 	platform driver.Platform // Opened.Platform
 	engine   string          // Opened.Engine, the web engine driven
 	measure  measurer        // set only where measure_response works (canMeasure)
+	layers   layerReader     // set only where measure_layers works (canMeasureLayers)
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
 	// lastTerminate: the last dispatched action was a terminate of the app under test.

@@ -27,6 +27,11 @@ type cdpReply struct {
 	raw func(id int64) string
 	// event, when set, is sent just before the reply, as the browser sends an event a command causes.
 	event string
+	// events are sent, in order, after event and before the reply.
+	events []string
+	// late is sent lateAfter after the reply, on its own.
+	late      string
+	lateAfter time.Duration
 }
 
 type fakeCDP struct {
@@ -83,6 +88,9 @@ func newFakeCDP(t *testing.T, table func(method string, params json.RawMessage) 
 				if r.event != "" {
 					_, _ = c.Write(frame(1, true, []byte(r.event)))
 				}
+				for _, e := range r.events {
+					_, _ = c.Write(frame(1, true, []byte(e)))
+				}
 				var out []byte
 				if r.raw != nil {
 					out = []byte(r.raw(req.ID))
@@ -93,6 +101,14 @@ func newFakeCDP(t *testing.T, table func(method string, params json.RawMessage) 
 					out, _ = json.Marshal(map[string]any{"id": req.ID, "result": json.RawMessage(res)})
 				}
 				_, _ = c.Write(frame(1, true, out))
+				if r.late != "" {
+					go func() {
+						time.Sleep(r.lateAfter)
+						wmu.Lock()
+						defer wmu.Unlock()
+						_, _ = c.Write(frame(1, true, []byte(r.late)))
+					}()
+				}
 			}()
 		}
 	})
