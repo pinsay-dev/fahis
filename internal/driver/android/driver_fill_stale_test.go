@@ -2,6 +2,7 @@ package android
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,12 +12,23 @@ import (
 
 // longReadBack is shortFillWaits with a read-back window far longer than the test needs, for tests that must pass: their read-back ends
 // as soon as the text matches, so the counts they check depend on the fake's reads, not on how fast the machine runs (PR #35).
-// The settle wait is back at its real length, so a node that lags a few reads is seen on a slow machine too.
 func longReadBack(t *testing.T) {
 	t.Helper()
 	shortFillWaits(t)
 	fillReadBackWait = 10 * time.Second
+}
+
+// settleClock is longReadBack with readSettled on a clock of its own: every look at it is 10 ms later, and advance adds to it. The settle
+// time then depends on the number of reads, not on how fast the machine runs.
+func settleClock(t *testing.T) (advance func(time.Duration)) {
+	t.Helper()
+	longReadBack(t)
 	fillSettleWait = time.Second
+	var at atomic.Int64
+	base := time.Now()
+	settleNow = func() time.Time { return base.Add(time.Duration(at.Add(int64(10 * time.Millisecond)))) }
+	t.Cleanup(func() { settleNow = time.Now })
+	return func(d time.Duration) { at.Add(int64(d)) }
 }
 
 func TestFill_StaleCacheUntilFind_SetTextVerified(t *testing.T) {
@@ -81,7 +93,7 @@ func TestFill_StaleCacheUntilFind_WrongTextStillFails(t *testing.T) {
 }
 
 func TestFill_StaleCacheUntilFind_AppendBaseAfterFocus(t *testing.T) {
-	longReadBack(t)
+	settleClock(t)
 	onFocus := "abcd"
 	f := &webFieldFake{staleUntilFind: true, focusText: &onFocus}
 	f.text, f.shown, f.cached = "abc", "abc", "abc"
@@ -261,7 +273,7 @@ func TestFill_SlowRefresh_AppendFallbackReadBounded(t *testing.T) {
 
 // 4b: a page can report what it wrote on focus only some reads later (its main thread is busy): the base must settle first.
 func TestFill_NodeLagsAfterFocus_AppendBaseSettles(t *testing.T) {
-	longReadBack(t)
+	settleClock(t)
 	onFocus := "abcd"
 	f := &webFieldFake{lagReads: 3, focusText: &onFocus}
 	f.text, f.shown = "abc", "abc"
@@ -276,7 +288,7 @@ func TestFill_NodeLagsAfterFocus_AppendBaseSettles(t *testing.T) {
 }
 
 func TestEraseText_NodeLagsAfterFocus_BaseSettles(t *testing.T) {
-	longReadBack(t)
+	settleClock(t)
 	onFocus := "abcd"
 	f := &webFieldFake{lagReads: 3, focusText: &onFocus}
 	f.text, f.shown = "abc", "abc"
@@ -291,7 +303,7 @@ func TestEraseText_NodeLagsAfterFocus_BaseSettles(t *testing.T) {
 
 // A field that already has focus gets no focus step, so nothing waits for it to settle.
 func TestFill_FocusedField_NoSettleWait(t *testing.T) {
-	longReadBack(t)
+	settleClock(t)
 	f := &webFieldFake{focused: true}
 	f.text, f.shown = "abc", "abc"
 	d, _ := newWebFillDriver(t, f, false)
@@ -306,10 +318,10 @@ func TestFill_FocusedField_NoSettleWait(t *testing.T) {
 // 4b: the server can hold the hint read, which follows the text read, for seconds (seen on a Galaxy S21): that time says nothing about the
 // text, so it does not count as settled.
 func TestFill_SlowHintRead_DoesNotCountAsSettled(t *testing.T) {
-	longReadBack(t)
+	advance := settleClock(t)
 	fillSettleWait = 500 * time.Millisecond
 	onFocus := "abcd"
-	f := &webFieldFake{lagReads: 2, focusText: &onFocus, noShowingHint: true, hintDelay: 600 * time.Millisecond}
+	f := &webFieldFake{lagReads: 2, focusText: &onFocus, noShowingHint: true, onHint: func() { advance(600 * time.Millisecond) }}
 	f.text, f.shown = "abc", "abc"
 	d, _ := newWebFillDriver(t, f, false)
 	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
@@ -322,11 +334,11 @@ func TestFill_SlowHintRead_DoesNotCountAsSettled(t *testing.T) {
 
 // 4b: when a slow read runs past the bound, the field is read once more, so the base is never older than the bound.
 func TestFill_SlowHintReadPastBound_ReadsOnceMore(t *testing.T) {
-	longReadBack(t)
-	fillReadBackWait = time.Second
-	fillSettleWait = 900 * time.Millisecond
+	advance := settleClock(t)
+	fillReadBackWait = 5 * time.Second
+	fillSettleWait = 4 * time.Second
 	onFocus := "abcd"
-	f := &webFieldFake{lagReads: 1, focusText: &onFocus, noShowingHint: true, hintDelay: 1200 * time.Millisecond}
+	f := &webFieldFake{lagReads: 1, focusText: &onFocus, noShowingHint: true, onHint: func() { advance(6 * time.Second) }}
 	f.text, f.shown = "abc", "abc"
 	d, _ := newWebFillDriver(t, f, false)
 	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
@@ -334,5 +346,20 @@ func TestFill_SlowHintReadPastBound_ReadsOnceMore(t *testing.T) {
 	}
 	if f.text != "abcdX" {
 		t.Errorf("field = %q, want abcdX", f.text)
+	}
+}
+
+// PR #38: the delete keys go to whatever has focus, and a page can move it while the base settles: nothing is deleted then.
+func TestEraseText_FocusLostWhileSettling_NoKeys(t *testing.T) {
+	settleClock(t)
+	f := &webFieldFake{loseFocusAt: 4}
+	f.text, f.shown = "abcd", "abcd"
+	d, _ := newWebFillDriver(t, f, false)
+	res, err := d.Execute(context.Background(), driver.ResolvedAction{Kind: driver.KindEraseText, Handle: "el-web", Chars: 2})
+	if errcode.CodeOf(err) != errcode.PreconditionFailed || res.Outcome != driver.OutcomeFailed {
+		t.Errorf("err = %v outcome = %q, want PRECONDITION_FAILED, failed", err, res.Outcome)
+	}
+	if f.text != "abcd" {
+		t.Errorf("field = %q, want abcd: no key may be sent", f.text)
 	}
 }

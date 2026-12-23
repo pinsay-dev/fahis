@@ -77,7 +77,7 @@ type webFieldFake struct {
 	// B2: when non-zero, POST .../elements answers this HTTP status with a W3C error body and does not refresh.
 	refreshStatus int
 	refreshDelay  time.Duration // PR #35: POST .../elements answers only after this delay (set before the test starts; read without the lock)
-	hintDelay     time.Duration // 4b: the hint attribute answers only after this delay (set before the test starts; read without the lock)
+	onHint        func()        // 4b: runs when the hint attribute is read (set before the test starts)
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -122,12 +122,8 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if strings.HasSuffix(r.URL.Path, "/attribute/hint") && f.hintDelay > 0 {
-		select {
-		case <-time.After(f.hintDelay):
-		case <-r.Context().Done():
-			return
-		}
+	if strings.HasSuffix(r.URL.Path, "/attribute/hint") && f.onHint != nil {
+		f.onHint()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

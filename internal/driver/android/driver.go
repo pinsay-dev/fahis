@@ -1494,6 +1494,16 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 			return finish(err, true)
 		}
 	}
+	if focusStep && !protected {
+		// The keys go to whatever has focus, and the page had time to move it while the base settled (PR #38).
+		focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+		if err == nil && focused != "true" {
+			err = errcode.New(errcode.PreconditionFailed, "the field lost input focus before the delete; nothing was deleted").WithOutcome(errcode.Failed)
+		}
+		if err != nil {
+			return finish(err, false)
+		}
+	}
 	if err := d.cfg.UIA2.PressKeyCodeMeta(ctx, keyCodeMoveEnd, metaCtrlOn); err != nil {
 		return finish(err, true)
 	}
@@ -1943,19 +1953,19 @@ func (d *Driver) readValue(ctx context.Context, handle string) (string, error) {
 // and can take seconds. Each read is preceded by a cache refresh (B2: a click does not refresh UIA2's cache). It only reads.
 // A read error ends it: nothing has been typed yet.
 func (d *Driver) readSettled(ctx context.Context, handle string) (string, error) {
-	deadline := time.Now().Add(fillReadBackWait)
+	deadline := settleNow().Add(fillReadBackWait)
 	var last string
 	var since time.Time
 	for {
 		// The read after the bound is refreshed too; a quarter of the bound is enough for a device hub's round trip.
-		d.refreshCache(ctx, max(time.Until(deadline), fillReadBackWait/4))
-		start := time.Now()
+		d.refreshCache(ctx, max(deadline.Sub(settleNow()), fillReadBackWait/4))
+		start := settleNow()
 		v, err := d.readValue(ctx, handle)
 		if err != nil {
 			return "", err
 		}
 		if since.IsZero() || v != last {
-			last, since = v, time.Now()
+			last, since = v, settleNow()
 		}
 		if start.Sub(since) >= fillSettleWait || !start.Before(deadline) {
 			return last, nil
@@ -2025,6 +2035,8 @@ var (
 	// and an emulator). No read starts later than fillReadBackWait,
 	// except one more after a slow read.
 	fillSettleWait = time.Second
+	// settleNow is readSettled's clock; tests replace it.
+	settleNow = time.Now
 	// imeFocusWait bounds each wait for the fill target to report input focus, and commitIME's retries while the
 	// IME still has no editor.
 	imeFocusWait = 2 * time.Second
