@@ -844,11 +844,11 @@ func TestHeartbeatAfterIdleExpiry(t *testing.T) {
 
 func TestHeartbeatKeepsSessionAlive(t *testing.T) {
 	e := newEnv(t, nil)
-	e.op.idle = 400 * time.Millisecond
+	e.op.idle = 3 * time.Second // six heartbeats 600 ms apart outlast it, and a stall of 2 s on a slow machine does not end the session
 	c := e.client("ctl-a")
 	id := e.create(c)
 	for i := 0; i < 6; i++ {
-		time.Sleep(150 * time.Millisecond)
+		time.Sleep(600 * time.Millisecond)
 		if status, env := e.do(c, "POST", "/v1/sessions/"+id+"/heartbeat", nil); status != 200 || !env.OK {
 			t.Fatalf("heartbeat %d: %d %+v", i, status, env.Error)
 		}
