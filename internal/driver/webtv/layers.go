@@ -193,9 +193,11 @@ func (d *Driver) describeLayers(ctx context.Context, list []rawLayer) (LayerRepo
 		drawing = append(drawing, Layer{Width: w, Height: h, EstimatedBytes: bytes})
 		owners = append(owners, l.BackendNodeID)
 	}
-	idx := make([]int, len(drawing))
-	for i := range idx {
-		idx[i] = i
+	var idx []int
+	for i := range drawing { // a layer of no size counts as drawing but is never one of the largest
+		if drawing[i].EstimatedBytes > 0 {
+			idx = append(idx, i)
+		}
 	}
 	slices.SortStableFunc(idx, func(a, b int) int {
 		switch {
@@ -279,10 +281,7 @@ func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) er
 			l.ID = truncateBytes(a[i+1], maxNameBytes)
 		case "class":
 			l.Classes = nil
-			for _, c := range strings.Split(a[i+1], " ") {
-				if c == "" {
-					continue
-				}
+			for _, c := range strings.Fields(a[i+1]) {
 				if len(l.Classes) == maxClasses {
 					break
 				}

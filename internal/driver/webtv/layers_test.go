@@ -363,3 +363,24 @@ func TestLayersCancelledStillDisables(t *testing.T) {
 		t.Error("domains left enabled after cancel")
 	}
 }
+
+func TestLayersEmptyLayerCountsButIsNotLargest(t *testing.T) {
+	lf := &layersFake{onEnable: []string{layerEvent(lyr{"z", 0, 0, true, 0}, lyr{"flat", 500, 0, true, 0}, lyr{"a", 20, 20, true, 0})}}
+	d, f := lf.driver(t)
+	rep, err := d.MeasureLayers(t.Context())
+	if err != nil || rep.All != 3 || rep.Drawing != 3 || len(rep.Largest) != 1 || rep.Largest[0].Width != 20 {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	if countOf(f, "LayerTree.compositingReasons") != 1 {
+		t.Errorf("reasons asked for %d layers", countOf(f, "LayerTree.compositingReasons"))
+	}
+}
+
+func TestLayersClassesSplitOnAnyWhitespace(t *testing.T) {
+	lf := &layersFake{onEnable: []string{layerEvent(lyr{"1", 300, 300, true, 5})}, nodes: map[int]any{5: node("i", "class", "card\n  on\tbig")}}
+	d, _ := lf.driver(t)
+	rep, err := d.MeasureLayers(t.Context())
+	if err != nil || strings.Join(rep.Largest[0].Classes, ",") != "card,on,big" {
+		t.Fatalf("%+v %v", rep, err)
+	}
+}
