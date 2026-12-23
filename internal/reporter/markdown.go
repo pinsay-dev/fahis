@@ -87,6 +87,7 @@ func RenderMarkdown(rec *Record, o RenderOptions) ([]byte, error) {
 			break
 		}
 	}
+	measureMarkdown(&b, tbl, rec)
 	return []byte(b.String()), nil
 }
 

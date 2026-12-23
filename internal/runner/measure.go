@@ -37,7 +37,7 @@ type ResponseResult struct {
 // SlowdownResult is the slowdown asked for and the one measured in the page.
 type SlowdownResult struct {
 	Asked    int     `json:"asked"`
-	Measured float64 `json:"measured"`
+	Measured float64 `json:"measured,omitempty"`
 }
 
 // RoundResult is one round of presses.

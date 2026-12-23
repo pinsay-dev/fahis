@@ -233,6 +233,9 @@ func detail(t Test) string {
 				for _, l := range EvidenceLines(s) {
 					fmt.Fprintf(&b, "    %s\n", l)
 				}
+				for _, l := range measureDetail(s) {
+					fmt.Fprintf(&b, "    %s\n", l)
+				}
 				if a, ok := FailureShot(t, s.ID); ok {
 					fmt.Fprintf(&b, "    screenshot: %s\n", a.Path)
 				}
@@ -240,4 +243,28 @@ func detail(t Test) string {
 		}
 	}
 	return b.String()
+}
+
+// measureDetail lists what a failed measure_response or measure_layers step ran in: the slowdown, when it was asked
+// for (only the asked rate before it was measured), and the browser.
+func measureDetail(s Step) []string {
+	var out []string
+	browser := ""
+	if r := s.Response; r != nil {
+		browser = r.Browser
+		if c := r.CPUSlowdown; c.Asked > 1 {
+			if c.Measured == 0 {
+				out = append(out, fmt.Sprintf("cpu slowdown: asked %dx", c.Asked))
+			} else {
+				out = append(out, fmt.Sprintf("cpu slowdown: asked %dx, measured %.1fx", c.Asked, c.Measured))
+			}
+		}
+	}
+	if l := s.Layers; l != nil {
+		browser = l.Browser
+	}
+	if browser != "" {
+		out = append(out, "browser: "+browser)
+	}
+	return out
 }
