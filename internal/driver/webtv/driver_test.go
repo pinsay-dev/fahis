@@ -225,8 +225,11 @@ func TestKeySequences(t *testing.T) {
 			for i, e := range ev {
 				wantType := []string{"keyDown", "keyUp"}[i%2]
 				if e["type"] != wantType || e["key"] != c.cdpKey || e["code"] != c.cdpKey ||
-					int(e["windowsVirtualKeyCode"].(float64)) != c.code || int(e["nativeVirtualKeyCode"].(float64)) != c.code {
+					int(e["windowsVirtualKeyCode"].(float64)) != c.code {
 					t.Fatalf("event %d: %v", i, e)
+				}
+				if _, ok := e["nativeVirtualKeyCode"]; ok {
+					t.Errorf("%s sends nativeVirtualKeyCode: Chrome on macOS hides the page", c.key)
 				}
 				txt, has := e["text"]
 				if wantType == "keyDown" && c.text != "" {

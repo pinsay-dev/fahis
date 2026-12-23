@@ -97,9 +97,10 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	acked := false
 	for range repeat {
 		for _, typ := range []string{"keyDown", "keyUp"} {
+			// No nativeVirtualKeyCode: Chrome on macOS takes it for a Mac key and hides the page when the page leaves the key unhandled.
 			p := map[string]any{
 				"type": typ, "key": ks.key, "code": ks.key,
-				"windowsVirtualKeyCode": ks.code, "nativeVirtualKeyCode": ks.code,
+				"windowsVirtualKeyCode": ks.code,
 			}
 			if typ == "keyDown" && ks.text != "" {
 				p["text"] = ks.text
