@@ -38,11 +38,16 @@ func (e traceEvent) data() (typ, message string) {
 // Chromium 63.
 func (e traceEvent) isCommit() bool { return e.Name == "Commit" || e.Name == "CompositeLayers" }
 
-// pressTime is the time in ms from the one key press in events to the end of the page's work on the frame that shows
-// the change. sinceAnchor nil = any change on the page: the last commit before the first drawn frame after the key (a
-// commit that draws nothing does not count). sinceAnchor set = the change scripts/watch.js saw that many ms after its
-// anchor: the first commit that ends after it. answered is false when no frame was drawn after the key.
-func pressTime(events []traceEvent, sinceAnchor *float64) (ms float64, answered bool, err error) {
+// pressTime is the time in ms from the arrival of the one key press in events to the end of the page's work on the
+// frame that shows the change. keyAt is the ms from Fahis's time mark (the anchor) to the key event's own timeStamp, as
+// the page's clock tells it: the key arrived then, even when the page was busy and the browser dispatched it later, so
+// the time the key waited is counted. The dispatch (the first keydown EventDispatch) is the point after which commits
+// and frames count, so a frame drawn between the arrival and the dispatch is never the answer. An arrival after the
+// dispatch is clamped to it, up to 5 ms; a negative keyAt or a later arrival means the two clocks do not agree.
+// sinceAnchor nil = any change on the page: the last commit before the first drawn frame after the dispatch (a commit
+// that draws nothing does not count). sinceAnchor set = the change scripts/watch.js saw that many ms after its anchor:
+// the first commit that ends after it. answered is false when no frame was drawn after the dispatch.
+func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms float64, answered bool, err error) {
 	ev := slices.Clone(events)
 	slices.SortStableFunc(ev, func(a, b traceEvent) int {
 		switch {
@@ -69,15 +74,20 @@ func pressTime(events []traceEvent, sinceAnchor *float64) (ms float64, answered 
 	if key < 0 {
 		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show the key press")
 	}
+	if anchor < 0 {
+		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show Fahis's time mark")
+	}
 	start := ev[key].Ts
+	arrived := ev[anchor].Ts + keyAt*1000
+	if keyAt < 0 || arrived > start+5000 {
+		return 0, false, errcode.New(errcode.DriverError, "the page's clock and the browser's trace do not agree on when the key arrived")
+	}
+	arrived = min(arrived, start)
 	if sinceAnchor != nil {
-		if anchor < 0 {
-			return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show Fahis's time mark")
-		}
 		changed := max(start, ev[anchor].Ts+*sinceAnchor*1000)
 		for _, e := range ev {
 			if e.isCommit() && e.end() >= changed {
-				return (e.end() - start) / 1000, true, nil
+				return (e.end() - arrived) / 1000, true, nil
 			}
 		}
 		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show the frame of the change")
@@ -98,7 +108,7 @@ func pressTime(events []traceEvent, sinceAnchor *float64) (ms float64, answered 
 			last = e.end()
 		}
 	}
-	return (last - start) / 1000, true, nil
+	return (last - arrived) / 1000, true, nil
 }
 
 // quantile is the p-quantile (0..1) of v with linear interpolation; 0 for no values.

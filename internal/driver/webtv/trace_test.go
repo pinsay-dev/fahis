@@ -22,26 +22,44 @@ func anchorAt(ts float64) traceEvent {
 
 func TestPressTime(t *testing.T) {
 	ms := func(v float64) *float64 { return &v }
+	// Every row without its own keyAt has the anchor at 500 and the key arriving with its dispatch at 1000 (keyAt 0.5 ms).
+	a500 := anchorAt(500)
 	for _, c := range []struct {
 		name     string
 		events   []traceEvent
+		keyAt    *float64
 		since    *float64
 		want     float64
 		answered bool
 		code     errcode.Code
 	}{
-		{name: "commit then draw", events: []traceEvent{keydownAt(1000), ev("Commit", 1300, 200, `{}`), ev("DrawFrame", 1600, 0, `{}`)}, want: 0.5, answered: true},
-		{name: "chromium 63 names, two commits", events: []traceEvent{keydownAt(1000), ev("CompositeLayers", 1300, 200, `{}`), ev("CompositeLayers", 1550, 50, `{}`), ev("DrawFrame", 1700, 0, `{}`)}, want: 0.6, answered: true},
-		{name: "a commit that draws nothing is not the answer", events: []traceEvent{keydownAt(1000), ev("Commit", 1300, 100, `{}`), ev("Commit", 102000, 500, `{}`), ev("DrawFrame", 102600, 0, `{}`)}, want: 101.5, answered: true},
-		{name: "unsorted, and frames before the key", events: []traceEvent{ev("DrawFrame", 1600, 0, `{}`), ev("Commit", 100, 10, `{}`), ev("DrawFrame", 200, 0, `{}`), ev("Commit", 1300, 200, `{}`), keydownAt(1000)}, want: 0.5, answered: true},
-		{name: "drawn without a commit", events: []traceEvent{keydownAt(1000), ev("DrawFrame", 3000, 0, `{}`)}, want: 2, answered: true},
-		{name: "no frame", events: []traceEvent{keydownAt(1000), ev("Commit", 1300, 100, `{}`)}},
-		{name: "no key", events: []traceEvent{ev("DrawFrame", 3000, 0, `{}`)}, code: errcode.DriverError},
-		{name: "scoped: earlier frames of other elements do not count", events: []traceEvent{anchorAt(500), keydownAt(1000), ev("Commit", 40000, 100, `{}`), ev("DrawFrame", 40200, 0, `{}`), ev("Commit", 101000, 1000, `{}`)}, since: ms(100.5), want: 101, answered: true},
+		{name: "commit then draw", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 200, `{}`), ev("DrawFrame", 1600, 0, `{}`)}, want: 0.5, answered: true},
+		{name: "chromium 63 names, two commits", events: []traceEvent{a500, keydownAt(1000), ev("CompositeLayers", 1300, 200, `{}`), ev("CompositeLayers", 1550, 50, `{}`), ev("DrawFrame", 1700, 0, `{}`)}, want: 0.6, answered: true},
+		{name: "a commit that draws nothing is not the answer", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 100, `{}`), ev("Commit", 102000, 500, `{}`), ev("DrawFrame", 102600, 0, `{}`)}, want: 101.5, answered: true},
+		{name: "unsorted, and frames before the key", events: []traceEvent{ev("DrawFrame", 1600, 0, `{}`), ev("Commit", 100, 10, `{}`), ev("DrawFrame", 200, 0, `{}`), ev("Commit", 1300, 200, `{}`), keydownAt(1000), a500}, want: 0.5, answered: true},
+		{name: "drawn without a commit", events: []traceEvent{a500, keydownAt(1000), ev("DrawFrame", 3000, 0, `{}`)}, want: 2, answered: true},
+		{name: "no frame", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 100, `{}`)}},
+		{name: "no key", events: []traceEvent{a500, ev("DrawFrame", 3000, 0, `{}`)}, code: errcode.DriverError},
+		{name: "scoped: earlier frames of other elements do not count", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 40000, 100, `{}`), ev("DrawFrame", 40200, 0, `{}`), ev("Commit", 101000, 1000, `{}`)}, since: ms(100.5), want: 101, answered: true},
 		{name: "scoped: no anchor", events: []traceEvent{keydownAt(1000), ev("Commit", 1300, 100, `{}`)}, since: ms(1), code: errcode.DriverError},
-		{name: "scoped: the frame is missing", events: []traceEvent{anchorAt(500), keydownAt(1000)}, since: ms(1), code: errcode.DriverError},
+		{name: "scoped: the frame is missing", events: []traceEvent{a500, keydownAt(1000)}, since: ms(1), code: errcode.DriverError},
+		{name: "whole page: no anchor", events: []traceEvent{keydownAt(1000), ev("Commit", 1300, 200, `{}`), ev("DrawFrame", 1600, 0, `{}`)}, code: errcode.DriverError},
+		// The key arrived 40 ms before its dispatch (the page was busy): that wait is part of the time.
+		{name: "whole page: the key waited 40 ms", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 100300, 200, `{}`), ev("DrawFrame", 100600, 0, `{}`)}, keyAt: ms(59.5), want: 40.5, answered: true},
+		{name: "scoped: the key waited 40 ms", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 100800, 200, `{}`)}, keyAt: ms(59.5), since: ms(100.5), want: 41, answered: true},
+		{name: "whole page: a frame between arrival and dispatch is not the answer", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 70000, 100, `{}`), ev("DrawFrame", 70200, 0, `{}`), ev("Commit", 100300, 200, `{}`), ev("DrawFrame", 100600, 0, `{}`)}, keyAt: ms(59.5), want: 40.5, answered: true},
+		{name: "scoped: a frame between arrival and dispatch is not the answer", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 70000, 100, `{}`), ev("DrawFrame", 70200, 0, `{}`), ev("Commit", 100300, 200, `{}`)}, keyAt: ms(59.5), since: ms(40), want: 40.5, answered: true},
+		{name: "whole page: an arrival 3 ms after the dispatch counts from the dispatch", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 200, `{}`), ev("DrawFrame", 1600, 0, `{}`)}, keyAt: ms(3.5), want: 0.5, answered: true},
+		{name: "whole page: negative keyAt", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 200, `{}`), ev("DrawFrame", 1600, 0, `{}`)}, keyAt: ms(-1), code: errcode.DriverError},
+		{name: "scoped: negative keyAt", events: []traceEvent{a500, keydownAt(1000), ev("Commit", 1300, 200, `{}`)}, keyAt: ms(-1), since: ms(1), code: errcode.DriverError},
+		{name: "whole page: an arrival 6 ms after the dispatch", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 100300, 200, `{}`), ev("DrawFrame", 100600, 0, `{}`)}, keyAt: ms(105.5), code: errcode.DriverError},
+		{name: "scoped: an arrival 6 ms after the dispatch", events: []traceEvent{a500, keydownAt(100000), ev("Commit", 100300, 200, `{}`)}, keyAt: ms(105.5), since: ms(1), code: errcode.DriverError},
 	} {
-		got, answered, err := pressTime(c.events, c.since)
+		keyAt := 0.5
+		if c.keyAt != nil {
+			keyAt = *c.keyAt
+		}
+		got, answered, err := pressTime(c.events, keyAt, c.since)
 		if c.code != "" {
 			if errcode.CodeOf(err) != c.code {
 				t.Errorf("%s: error %v, want %s", c.name, err, c.code)

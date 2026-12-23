@@ -324,3 +324,58 @@ func TestLiveKeysKeepThePageVisible(t *testing.T) {
 		t.Fatalf("after the last key: visibilityState %q", got)
 	}
 }
+
+// TestLiveMeasureRound presses RIGHT and LEFT five times each on the whole demo page: the page answers at once, so no
+// time may be over 100 ms.
+func TestLiveMeasureRound(t *testing.T) {
+	e := startLive(t, "")
+	got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"RIGHT", "LEFT"}, Presses: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	for _, k := range got {
+		if k.NoResponse != 0 || len(k.Ms) != 5 {
+			t.Fatalf("%s: %+v", k.Key, k)
+		}
+		for _, ms := range k.Ms {
+			if ms <= 0 || ms > 100 {
+				t.Errorf("%s: %.1f ms, want 0 to 100 (all: %v)", k.Key, ms, k.Ms)
+			}
+		}
+	}
+}
+
+// TestLiveWaitingKeyIsCounted makes the page busy for 300 ms whenever Fahis marks the moment before a key: the key
+// waits, and the time of each press must hold that wait (200 to 500 ms), for the whole page and for an element.
+func TestLiveWaitingKeyIsCounted(t *testing.T) {
+	e := startLive(t, "")
+	const busy = "(function(){var o=console.timeStamp;console.timeStamp=function(m){o.call(console,m);setTimeout(function(){var e=performance.now()+300;while(performance.now()<e){}},0);};})()"
+	if _, _, err := evalScript(e.ctx, e.d.client, "function () { "+busy+"; return ''; }", map[string]any{}, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		el   func(context.Context) (string, error)
+	}{
+		{"whole page", nil},
+		{"element", func(context.Context) (string, error) { return "", nil }}, // the handle of document.documentElement
+	} {
+		got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"RIGHT", "LEFT"}, Presses: 5, Element: c.el})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for _, k := range got {
+			if k.NoResponse != 0 || len(k.Ms) != 5 {
+				t.Fatalf("%s %s: %+v", c.name, k.Key, k)
+			}
+			for _, ms := range k.Ms {
+				if ms < 200 || ms > 500 {
+					t.Errorf("%s %s: %.1f ms, want 200 to 500 (all: %v)", c.name, k.Key, ms, k.Ms)
+				}
+			}
+		}
+	}
+}

@@ -7,13 +7,13 @@
   function out(o) { return JSON.stringify(o); }
   if (args.op === 'read') {
     if (!w) { return out({ state: 'gone' }); }
-    return out({ state: 'ok', self: w.self, changed: w.at >= 0, sinceAnchor: w.at >= 0 ? w.at - w.anchor : 0, queued: w.queued, error: w.error });
+    return out({ state: 'ok', self: w.self, changed: w.at >= 0, sinceAnchor: w.at >= 0 ? w.at - w.anchor : 0, keyed: w.keyed, keyAt: w.keyAt, error: w.error });
   }
   if (args.op === 'ready') {
     if (!w) { return out({ state: 'gone' }); }
     w.phase = 'ready'; w.first = -1; w.follow = 0;
     w.anchor = now(); console.timeStamp('fahis-anchor');
-    return out({ state: 'ok', self: w.self, changed: false, sinceAnchor: 0, queued: 0, error: w.error });
+    return out({ state: 'ok', self: w.self, changed: false, sinceAnchor: 0, keyed: false, keyAt: 0, error: w.error });
   }
   if (w) { w.stop(); }
   if (args.op === 'stop') { return out({ state: 'gone' }); }
@@ -61,7 +61,7 @@
     return el ? sign(el) : 'missing';
   }
   var ch = new MessageChannel(), pending = false, dead = false, frameAt = 0;
-  w = window[KEY] = { phase: 'quiet', self: false, at: -1, anchor: 0, queued: 0, first: -1, follow: 0, error: '', base: signature() };
+  w = window[KEY] = { phase: 'quiet', self: false, at: -1, anchor: 0, keyed: false, keyAt: 0, first: -1, follow: 0, error: '', base: signature() };
   if (w.base === 'missing') { w.error = 'missing'; } else if (blocked) { w.error = 'blocked:' + blocked; } else if (count > MAX) { w.error = 'big'; }
   function frame() { pending = false; if (dead) { return; } frameAt = now(); ch.port2.postMessage(0); }
   function next() { if (!pending && !dead) { pending = true; window.requestAnimationFrame(frame); } }
@@ -86,7 +86,7 @@
   function onEvent(e) { trigger(e.target); }
   function onKey(e) {
     if (w.phase !== 'ready') { return; }
-    w.phase = 'key'; w.queued = Math.max(0, now() - e.timeStamp);
+    w.phase = 'key'; w.keyed = true; w.keyAt = e.timeStamp - w.anchor;
   }
   var EVENTS = ['focusin', 'focusout', 'scroll', 'input', 'transitionrun', 'transitionstart', 'animationstart', 'load'];
   var mo = new MutationObserver(function (list) { for (var i = 0; i < list.length; i++) { trigger(list[i].target); } });
@@ -108,5 +108,5 @@
     ch.port1.close(); delete window[KEY];
   };
   next();
-  return out({ state: 'ok', self: false, changed: false, sinceAnchor: 0, queued: 0, error: w.error });
+  return out({ state: 'ok', self: false, changed: false, sinceAnchor: 0, keyed: false, keyAt: 0, error: w.error });
 })
