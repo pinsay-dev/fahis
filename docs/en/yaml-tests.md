@@ -274,7 +274,7 @@ What you can do: `tap` the app's own button if its label is different, or, in th
 
 #### Enter submits twice on Android
 
-On Android, `press_key: {key: enter}` presses the Enter key, as a physical keyboard does. It is not the action button (Done, Search, Go) of an on-screen keyboard. In a text field Android calls the app's `OnEditorActionListener` when the key goes down and, if the listener returned `true`, again when it goes up. An app that submits on every call then submits twice, for example two sign-in requests, and the second can make the sign-in fail. Android's own `SearchView` does the same. It happens without Fahis too; hiding or showing the phone's keyboard and `inputMode` do not change it.
+On Android, `press_key: {key: enter}` presses the Enter key, as a physical keyboard does. It is not the action button (Done, Search, Go) of an on-screen keyboard. In a text field Android calls the app's `OnEditorActionListener` when the key goes down and, if the listener returned `true`, again when it goes up. An app that submits on every call then submits twice, for example two sign-in requests, and the second can make the sign-in fail. Android's own `SearchView` does the same. It happens without Fahis too; hiding or showing the phone's keyboard and `inputMode` do not prevent it.
 
 - In the test: `tap` the form's own button instead of pressing Enter.
 - In the app: submit only when the listener's `event` is `null` (an on-screen keyboard's button) or its action is `KeyEvent.ACTION_DOWN`, and still return `true`. This also fixes it for people with a physical keyboard. `SearchView` gives its query listener no `event`, so use `tap` there.
