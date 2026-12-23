@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -289,5 +290,76 @@ func TestUIA2Remote_FindElementsBody(t *testing.T) {
 		} else if body != `{"context":"","selector":"//a","strategy":"xpath"}` {
 			t.Errorf("local body = %s", body)
 		}
+	}
+}
+
+// A hub speaks Appium's value command, which drops "replace" and appends to the field's text; only mobile: replaceElementValue replaces it.
+func TestUIA2Remote_SetTextReplaces(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		status  int
+		body    string // the answer to replaceElementValue
+		calls   []string
+		code    errcode.Code // "" = no error
+		outcome errcode.Outcome
+	}{
+		{"replaced", 200, `{"value":null}`, []string{"execute"}, "", ""},
+		{"unknown method: the old way", 404, `{"value":{"error":"unknown method","message":"Unknown mobile command"}}`, []string{"execute", "value"}, "", ""},
+		{"unknown command: the old way", 404, `{"value":{"error":"unknown command","message":"Unknown mobile command"}}`, []string{"execute", "value"}, "", ""},
+		{"refused by the server: no second write", 400, `{"value":{"error":"invalid element state","message":"Cannot set the element to 'x'"}}`, []string{"execute"}, errcode.DriverError, errcode.Failed},
+		{"no usable answer: no second write", 502, `<html>`, []string{"execute"}, errcode.UncertainOutcome, errcode.Unknown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				switch r.URL.Path {
+				case "/wd/hub/session/sess-1/execute/sync":
+					calls = append(calls, "execute")
+					if want := `{"args":[{"elementId":"el-1","text":"abX"}],"script":"mobile: replaceElementValue"}`; string(b) != want {
+						t.Errorf("body = %s, want %s", b, want)
+					}
+					w.WriteHeader(tc.status)
+					_, _ = io.WriteString(w, tc.body)
+				case "/wd/hub/session/sess-1/element/el-1/value":
+					calls = append(calls, "value")
+					_, _ = io.WriteString(w, `{"value":null}`)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			err := remoteClient(srv, true).SetText(context.Background(), "el-1", "abX", true)
+			if tc.code == "" {
+				if err != nil {
+					t.Errorf("err = %v", err)
+				}
+			} else {
+				var e *errcode.Error
+				if !errors.As(err, &e) || e.Code != tc.code || e.Outcome != tc.outcome {
+					t.Errorf("err = %#v, want %s, %s", err, tc.code, tc.outcome)
+				}
+			}
+			if !slices.Equal(calls, tc.calls) {
+				t.Errorf("calls = %v, want %v", calls, tc.calls)
+			}
+		})
+	}
+}
+
+// A local UIA2 server knows "replace": one value request, as before.
+func TestUIA2_SetTextLocalUsesValue(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got += r.URL.Path + " " + string(b)
+		_, _ = io.WriteString(w, `{"value":null}`)
+	}))
+	defer srv.Close()
+	if err := remoteClient(srv, false).SetText(context.Background(), "el-1", "abX", true); err != nil {
+		t.Fatal(err)
+	}
+	if want := `/wd/hub/session/sess-1/element/el-1/value {"replace":true,"text":"abX"}`; got != want {
+		t.Errorf("request = %s, want %s", got, want)
 	}
 }

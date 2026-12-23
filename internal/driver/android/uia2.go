@@ -576,11 +576,19 @@ func (c *UIA2) Clear(ctx context.Context, id string) error {
 	return err
 }
 
-// SetText enters text into an element (POST /session/{sid}/element/{id}/value).
+// SetText enters text into an element (POST /session/{sid}/element/{id}/value). On a hub a replace goes through "mobile: replaceElementValue":
+// Appium's value command has no "replace", so the server appends to what the field holds, or not, depending on how fresh its read is. A
+// driver that does not know the script did nothing with it, so the value command is sent then.
 func (c *UIA2) SetText(ctx context.Context, id, text string, replace bool) error {
 	sid, err := c.requireSession()
 	if err != nil {
 		return err
+	}
+	if c.Remote != nil && replace {
+		err := c.Execute(ctx, "mobile: replaceElementValue", map[string]any{"elementId": id, "text": text}, nil, true)
+		if err == nil || !unknownScript(err) {
+			return err
+		}
 	}
 	path := fmt.Sprintf("/session/%s/element/%s/value", sid, url.PathEscape(id))
 	body := map[string]any{
@@ -589,6 +597,12 @@ func (c *UIA2) SetText(ctx context.Context, id, text string, replace bool) error
 	}
 	_, err = c.do(ctx, http.MethodPost, path, body, true, uia2MaxResponseBytes)
 	return err
+}
+
+// unknownScript reports whether err is the driver's answer that it does not know a "mobile:" script: nothing ran.
+func unknownScript(err error) bool {
+	e, ok := errcode.As(err)
+	return ok && e.Code == errcode.DriverError && (strings.HasPrefix(e.Message, "unknown method: ") || strings.HasPrefix(e.Message, "unknown command: "))
 }
 
 // Text reads an element's text (GET /session/{sid}/element/{id}/text).

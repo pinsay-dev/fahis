@@ -689,6 +689,20 @@ func (c *fakeCloud) execute(w http.ResponseWriter, sid string, in map[string]any
 		default:
 			hubErr(w, 403, "invalid argument", fmt.Sprintf("Command %q is not allowed", cmd))
 		}
+	case "mobile: replaceElementValue":
+		id, _ := arg["elementId"].(string)
+		text, _ := arg["text"].(string)
+		for i := range screen {
+			if screen[i].ID == id {
+				c.mu.Lock()
+				c.Values = append(c.Values, text)
+				c.mu.Unlock()
+				c.setField(screen[i].Name, text, true)
+				hubOK(w, sid, nil)
+				return
+			}
+		}
+		hubErr(w, 404, "no such element", "qa fake: no element "+id)
 	case "mobile: activateApp":
 		c.mu.Lock()
 		c.app.Foreground = true
