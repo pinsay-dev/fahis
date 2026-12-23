@@ -1,4 +1,4 @@
-# Evidence: the response-time limit does not fail at random
+# Evidence: a response-time limit, repeated
 
 ## What it shows
 
@@ -24,25 +24,42 @@ slowed page runs the same mode with `ms` = limit + 40. Each run measures respons
 Each part starts a new browser with its own temporary profile, stopped when the part ends. A part does not start when
 the 1-minute load average is above 8.
 
-## Run TO BE FILLED BY THE LEAD
+## Run 2026-12-24, task/fahis-response-time at de1c8f0
 
-- Browsers and versions: `TO BE FILLED BY THE LEAD`
-- Commit: `TO BE FILLED BY THE LEAD`
-- Machine: `TO BE FILLED BY THE LEAD`
+- Browsers: Google Chrome 159.0.8154.113, headless; Chromium 63.0.3239.0, headless, in a Linux x86_64 container under
+  emulation ([tizen-browser-chromium63.md](tizen-browser-chromium63.md)).
+- Machine: macOS 27.2.1 arm64, Apple M5 Pro. One browser at a time, no CPU slowdown.
 
 ```sh
 go build -o /tmp/fahis ./cmd/fahis
 for part in 0 1 2 3 4 5 6 7; do
   sh qualification/tv-speed/run.sh chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" $part /tmp/fahis /tmp/tv-speed || break
 done
-# the same with the label chromium63 and qualification/tizen-browser-chromium63/chrome63-wrapper.sh
+# the same with the label chromium63 and the browser qualification/tizen-browser-chromium63/chrome63-wrapper.sh
 ```
 
-| Browser | Median without a limit | Limit | Unchanged runs that passed | Slowed runs that failed | Runs that needed a second round | Load average |
-|---|---|---|---|---|---|---|
-| Google Chrome, headless | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD |
-| Chromium 63, headless, in a Linux x86_64 container | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD | TO BE FILLED BY THE LEAD |
+| | Chrome 159 | Chromium 63 |
+|---|---|---|
+| Medians of the 3 runs without a limit | 30.7, 30.7, 30.9 ms | 31.9, 31.6, 31.5 ms |
+| Limit from the rule | 50 ms | 50 ms |
+| Unchanged page: passed | **45 of 50; 5 not measured, see below** | 50 of 50 |
+| Unchanged page: failed on the limit | 0 | 0 |
+| Unchanged page: lowest and highest median | 30.4, 31.1 ms | 31.8, 32.6 ms |
+| Unchanged page: runs that needed a second round | 0 | 0 |
+| Slowed page (90 ms of work): failed with `ASSERTION_FAILED` | 20 of 20 | 20 of 20 |
+| Slowed page: lowest and highest median, both rounds | 90.5, 90.8 ms | 91.5, 92.2 ms |
+| 1-minute load average before the runs | 1.1 to 10.1 | 0.6 to 4.0 |
+
+**The 5 runs that were not measured.** On Chrome 159, in part 3, the browser died during run 6: `DRIVER_ERROR`, "CDP
+connection failed" (exit code 4). Runs 7 to 10 of that part use the same browser and ended with "the DevTools endpoint
+does not answer" (exit code 3). In the same second another Chrome on the machine exited and helper processes of other
+apps started anew, so something outside the test ended them; which program did it was not found. Fahis reported an
+infrastructure error, not a slow page. The runs were not repeated, so Chrome 159 has 45 measured runs, not 50.
 
 ## Limits
 
-`TO BE FILLED BY THE LEAD`
+- The unchanged medians stayed at least 17 ms under the limit, because the rule never goes under 50 ms. A page with a
+  larger median gets a margin of 17 ms or 20%; that was not repeated here.
+- One key, one kind of work (script that blocks the page) and no `cpuSlowdown`. The slowed page is 40 ms over the limit;
+  a page just over it was not tried.
+- The load average was read before each run. Runs beside heavy work on the same machine were not tried on purpose.
