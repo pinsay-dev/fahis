@@ -313,6 +313,17 @@ func TestSpeedDeadKey(t *testing.T) {
 		r.check(t, false, "no response with a round")
 		return
 	}
+	var names []string
+	if len(st.Response.Rounds) == 1 {
+		for _, k := range st.Response.Rounds[0].Keys {
+			names = append(names, k.Key)
+		}
+	}
+	slices.Sort(names)
+	if !r.check(t, len(st.Response.Rounds) == 1 && slices.Equal(names, []string{"LEFT", "RIGHT"}),
+		"want exactly one round with the keys LEFT and RIGHT, got %d rounds and keys %v", len(st.Response.Rounds), names) {
+		return
+	}
 	for _, k := range st.Response.Rounds[0].Keys {
 		switch k.Key {
 		case "LEFT":
