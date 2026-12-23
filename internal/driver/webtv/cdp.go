@@ -61,6 +61,9 @@ type Client struct {
 	err     error
 	closed  bool
 	leaving bool // a leave-page prompt is accepted: Fahis is reloading the page itself
+
+	listeners    map[string]map[int]func(json.RawMessage)
+	nextListener int
 }
 
 // Dial connects to a loopback CDP WebSocket URL and starts the reader goroutine.
@@ -107,6 +110,27 @@ func (c *Client) allowLeave(on bool) {
 	c.mu.Unlock()
 }
 
+// listen calls fn with the params of every event named method, in arrival order, until stop is called. fn runs on the
+// reader goroutine: it must not block and must not wait for a reply (a reply is read by the same goroutine).
+func (c *Client) listen(method string, fn func(json.RawMessage)) (stop func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.listeners == nil {
+		c.listeners = map[string]map[int]func(json.RawMessage){}
+	}
+	if c.listeners[method] == nil {
+		c.listeners[method] = map[int]func(json.RawMessage){}
+	}
+	c.nextListener++
+	id := c.nextListener
+	c.listeners[method][id] = fn
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		delete(c.listeners[method], id)
+	}
+}
+
 func (c *Client) readLoop() {
 	var cause error
 	for {
@@ -132,6 +156,15 @@ func (c *Client) readLoop() {
 				accept := dialog.Type == "beforeunload" && c.leaving
 				c.mu.Unlock()
 				go c.answerDialog(accept)
+			}
+			c.mu.Lock()
+			fns := make([]func(json.RawMessage), 0, len(c.listeners[env.Method]))
+			for _, fn := range c.listeners[env.Method] {
+				fns = append(fns, fn)
+			}
+			c.mu.Unlock()
+			for _, fn := range fns {
+				fn(env.Params)
 			}
 			continue
 		}

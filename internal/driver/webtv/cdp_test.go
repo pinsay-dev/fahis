@@ -254,3 +254,57 @@ func TestPageWebSocketURLCap(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestListen(t *testing.T) {
+	f := newFakeCDP(t, func(m string, p json.RawMessage) cdpReply {
+		return cdpReply{result: map[string]any{}, event: `{"method":"Test.ev","params":{"n":1}}`}
+	})
+	c := dialFake(t, f)
+	var mu sync.Mutex
+	var got []string
+	record := func(tag string) func(json.RawMessage) {
+		return func(p json.RawMessage) {
+			mu.Lock()
+			defer mu.Unlock()
+			got = append(got, tag+string(p))
+		}
+	}
+	snapshot := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), got...)
+	}
+	stopSome := c.listen("Some.event", record("some"))
+	stopEv := c.listen("Test.ev", record("ev"))
+	c.listen("Other.ev", record("other"))
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`some{}`, `ev{"n":1}`}; strings.Join(snapshot(), "|") != strings.Join(want, "|") {
+		t.Fatalf("got %v, want %v", snapshot(), want)
+	}
+	stopSome()
+	stopEv()
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(snapshot()); n != 2 {
+		t.Fatalf("events after stop: %v", snapshot())
+	}
+
+	// a listener that makes a Call from its own goroutine does not deadlock the reader
+	called := make(chan error, 1)
+	c.listen("Test.ev", func(json.RawMessage) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			called <- c.Call(ctx, "X.z", nil, nil)
+		}()
+	})
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-called; err != nil {
+		t.Fatal(err)
+	}
+}
