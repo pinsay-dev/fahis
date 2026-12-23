@@ -77,6 +77,10 @@ func (c *expCtx) list(list []Step, params map[string]string) ([]Step, error) {
 			e, keep, err = c.block(s, params)
 		case s.CopyText != nil:
 			e, err = c.copyText(s, params)
+		case s.Response != nil:
+			e, err = c.response(s, params)
+		case s.Layers != nil:
+			e = s // nothing in it to expand
 		default:
 			e, err = c.step(s, params)
 		}
@@ -187,6 +191,24 @@ func (c *expCtx) copyText(s Step, params map[string]string) (Step, error) {
 	ct.Target = tg
 	s.CopyText = &ct
 	s.Captures = used
+	return s, nil
+}
+
+// response expands a measure_response step's in selector (measure_layers has nothing to expand). The parsed
+// Response is copied, never changed.
+func (c *expCtx) response(s Step, params map[string]string) (Step, error) {
+	r := *s.Response
+	r.Keys = slices.Clone(r.Keys)
+	if r.In != nil {
+		used := false
+		tg, err := c.target(action.Target{Selector: r.In}, params, &used)
+		if err != nil {
+			return c.fail(s, err)
+		}
+		r.In = tg.Selector
+		s.Captures = used
+	}
+	s.Response = &r
 	return s, nil
 }
 
@@ -767,6 +789,21 @@ func ExpandCaptures(s Step, values map[string]string) (Step, error) {
 		}
 		ct.Target = *a.Target
 		s.CopyText = &ct
+	case s.Response != nil:
+		r := *s.Response
+		r.Keys = slices.Clone(r.Keys)
+		if r.In != nil {
+			a := cloneAction(action.Action{Target: &action.Target{Selector: r.In}})
+			if err := mapStrings(&a, f); err != nil {
+				return fail(err)
+			}
+			if err := a.Target.Validate(); err != nil {
+				return fail(err)
+			}
+			r.In = a.Target.Selector
+		}
+		s.Response = &r
+	case s.Layers != nil:
 	default:
 		a := cloneAction(s.Action)
 		if err := mapStrings(&a, f); err != nil {

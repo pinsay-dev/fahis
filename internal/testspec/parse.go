@@ -532,7 +532,7 @@ func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
 	for _, k := range []struct {
 		name string
 		set  bool
-	}{{"run_flow", s.RunFlow != nil}, {"repeat", s.Repeat != nil}, {"copy_text", s.CopyText != nil}} {
+	}{{"run_flow", s.RunFlow != nil}, {"repeat", s.Repeat != nil}, {"copy_text", s.CopyText != nil}, {"measure_response", s.Response != nil}, {"measure_layers", s.Layers != nil}} {
 		if k.set {
 			kind = k.name
 			count++
@@ -591,6 +591,20 @@ func (b *builder) step(n *yaml.Node, s *stepV1, lc *listCtx) (Step, error) {
 			return Step{}, err
 		}
 		out.CopyText = ct
+		return out, nil
+	case "measure_response":
+		r, err := b.response(n, s)
+		if err != nil {
+			return Step{}, err
+		}
+		out.Response = r
+		return out, nil
+	case "measure_layers":
+		l, err := b.layers(n, s)
+		if err != nil {
+			return Step{}, err
+		}
+		out.Layers = l
 		return out, nil
 	}
 
@@ -683,6 +697,73 @@ func (b *builder) copyText(n *yaml.Node, s *stepV1) (*CopyText, error) {
 		a.InheritMatch(b.t.Defaults.Match)
 	}
 	return ct, nil
+}
+
+// response converts a measure_response body.
+func (b *builder) response(n *yaml.Node, s *stepV1) (*Response, error) {
+	fail := func(field, format string, args ...any) error {
+		return yamlError(b.name, n, "step %q: measure_response.%s %s", s.ID, field, fmt.Sprintf(format, args...))
+	}
+	c := s.Response
+	if len(c.Keys) == 0 || len(c.Keys) > MaxResponseKeys {
+		return nil, fail("keys", "is required and must list 1 to %d keys (got %d)", MaxResponseKeys, len(c.Keys))
+	}
+	seen := map[string]bool{}
+	for _, k := range c.Keys {
+		if k == "HOME" {
+			return nil, yamlError(b.name, n, "step %q: measure_response cannot press HOME on a TV web target", s.ID)
+		}
+		a := action.Action{Op: action.OpPressDPad, Key: k}
+		if err := a.Normalize(); err != nil {
+			return nil, fail("keys", "has an invalid key %q: it must be a press_dpad key", k)
+		}
+		if seen[k] {
+			return nil, fail("keys", "lists %s twice", k)
+		}
+		seen[k] = true
+	}
+	r := &Response{Keys: slices.Clone(c.Keys), Presses: DefaultPresses, CPUSlowdown: 1}
+	if c.Presses != nil {
+		if *c.Presses < MinPresses || *c.Presses > MaxPresses {
+			return nil, fail("presses", "must be %d to %d (got %d)", MinPresses, MaxPresses, *c.Presses)
+		}
+		r.Presses = *c.Presses
+	}
+	if c.CPUSlowdown != nil {
+		if *c.CPUSlowdown < 1 || *c.CPUSlowdown > MaxCPUSlowdown {
+			return nil, fail("cpuSlowdown", "must be 1 to %d (got %d)", MaxCPUSlowdown, *c.CPUSlowdown)
+		}
+		r.CPUSlowdown = *c.CPUSlowdown
+	}
+	if c.LimitMs != nil {
+		if *c.LimitMs < MinLimitMs || *c.LimitMs > MaxLimitMs {
+			return nil, fail("limitMs", "must be %d to %d (got %d): one frame is about 17 ms, so a lower limit fails at random", MinLimitMs, MaxLimitMs, *c.LimitMs)
+		}
+		r.LimitMs = *c.LimitMs
+	}
+	if c.In != nil {
+		if in := mapValue(mapValue(n, "measure_response"), "in"); mapValue(in, "ref") != nil {
+			return nil, yamlError(b.name, in, "targets in test files use selectors only (ref is not allowed)")
+		}
+		r.In = c.In
+		if b.t.Defaults.Match != "" {
+			a := action.Action{Target: &action.Target{Selector: r.In}}
+			a.InheritMatch(b.t.Defaults.Match)
+		}
+	}
+	return r, nil
+}
+
+// layers converts a measure_layers body.
+func (b *builder) layers(n *yaml.Node, s *stepV1) (*Layers, error) {
+	l := &Layers{}
+	if m := s.Layers.MaxLayers; m != nil {
+		if *m < 1 || *m > MaxMaxLayers {
+			return nil, yamlError(b.name, n, "step %q: measure_layers.maxLayers must be 1 to %d (got %d)", s.ID, MaxMaxLayers, *m)
+		}
+		l.MaxLayers = *m
+	}
+	return l, nil
 }
 
 // repeat converts a repeat body.

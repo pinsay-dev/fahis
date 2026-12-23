@@ -56,6 +56,9 @@ async function runStep(
   const op = opOf(step);
   const body = prepare((step as unknown as Body)[op] ?? {}, appId, step.id) as Body;
   switch (op) {
+    case "measure_response":
+    case "measure_layers":
+      throw new FahisError({ code: "INVALID_INPUT", message: `${op} needs fahis run`, outcome: "not_started" });
     case "wait":
       await waitFor(c, { sessionId, ...body } as Parameters<typeof waitFor>[1]);
       return;
