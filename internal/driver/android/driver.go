@@ -1937,24 +1937,26 @@ func (d *Driver) readValue(ctx context.Context, handle string) (string, error) {
 	return text, nil
 }
 
-// readSettled reads the field's content (readValue) after a focus step until it has read the same for fillSettleWait, at
-// most fillReadBackWait in all, and returns the last read. Each read is preceded by a cache refresh (B2: a click does not
-// refresh UIA2's cache). It only reads. A read error ends it: nothing has been typed yet.
+// readSettled reads the field's content (readValue) after a focus step until it has read the same for fillSettleWait and
+// returns the last read. No read starts later than fillReadBackWait after the first, except the one that follows a slow read.
+// The time counts from the end of one read to the start of a later one: the hint read inside readValue comes after the text
+// and can take seconds. Each read is preceded by a cache refresh (B2: a click does not refresh UIA2's cache). It only reads.
+// A read error ends it: nothing has been typed yet.
 func (d *Driver) readSettled(ctx context.Context, handle string) (string, error) {
 	deadline := time.Now().Add(fillReadBackWait)
 	var last string
 	var since time.Time
 	for {
-		d.refreshCache(ctx, time.Until(deadline))
+		d.refreshCache(ctx, max(time.Until(deadline), fillPollInterval))
+		start := time.Now()
 		v, err := d.readValue(ctx, handle)
 		if err != nil {
 			return "", err
 		}
-		now := time.Now()
 		if since.IsZero() || v != last {
-			last, since = v, now
+			last, since = v, time.Now()
 		}
-		if now.Sub(since) >= fillSettleWait || !now.Before(deadline) {
+		if start.Sub(since) >= fillSettleWait || !start.Before(deadline) {
 			return last, nil
 		}
 		if err := imeSleep(ctx, fillPollInterval); err != nil {

@@ -439,7 +439,7 @@ func TestDriver_ResolveHandle_SeveralMatchesPickedByBounds(t *testing.T) {
 
 func TestDriver_Execute_FillFlutterWrapperWritesInnerEditText(t *testing.T) {
 	settle := fillSettleWait
-	fillSettleWait = 0 // one base read, so one refresh
+	fillSettleWait = -time.Minute // one base read, so one refresh
 	t.Cleanup(func() { fillSettleWait = settle })
 	dumpsys := readDumpsysFixture(t)
 	runner := &driverFakeRunner{

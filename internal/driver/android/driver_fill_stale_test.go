@@ -302,3 +302,37 @@ func TestFill_FocusedField_NoSettleWait(t *testing.T) {
 		t.Errorf("field=%q finds=%d textReads=%d, want abcX, no refresh and 2 reads (base, read-back)", f.text, f.finds, f.textReads)
 	}
 }
+
+// 4b: the server can hold the hint read, which follows the text read, for seconds (seen on a Galaxy S21): that time says nothing about the
+// text, so it does not count as settled.
+func TestFill_SlowHintRead_DoesNotCountAsSettled(t *testing.T) {
+	longReadBack(t)
+	fillSettleWait = 500 * time.Millisecond
+	onFocus := "abcd"
+	f := &webFieldFake{lagReads: 2, focusText: &onFocus, noShowingHint: true, hintDelay: 600 * time.Millisecond}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcdX" {
+		t.Errorf("field = %q, want abcdX: two old reads with a slow hint read after them are not a settled field", f.text)
+	}
+}
+
+// 4b: when a slow read runs past the bound, the field is read once more, so the base is never older than the bound.
+func TestFill_SlowHintReadPastBound_ReadsOnceMore(t *testing.T) {
+	longReadBack(t)
+	fillReadBackWait = time.Second
+	fillSettleWait = 900 * time.Millisecond
+	onFocus := "abcd"
+	f := &webFieldFake{lagReads: 1, focusText: &onFocus, noShowingHint: true, hintDelay: 1200 * time.Millisecond}
+	f.text, f.shown = "abc", "abc"
+	d, _ := newWebFillDriver(t, f, false)
+	if _, err := d.Execute(context.Background(), webFill("X", "set_text", false)); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	if f.text != "abcdX" {
+		t.Errorf("field = %q, want abcdX", f.text)
+	}
+}
