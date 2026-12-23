@@ -264,7 +264,7 @@ setup:
 steps:
   - id: move-speed
     measure_response:
-      keys: [RIGHT, LEFT]
+      keys: [LEFT, RIGHT]
       presses: 10
       cpuSlowdown: 4
       limitMs: 150
@@ -280,7 +280,7 @@ steps:
 - **Measured in a browser, not on a TV.** Chrome or Chromium on a computer, with the CPU slowed on request. Use the numbers to compare builds measured the same way.
 - **A page that changes by itself gets no number.** Before the first press of each key, and before the press that follows a "no response", Fahis waits for 3 s without a change, at most 10 s. Before the other presses it waits 500 ms. If that stillness is not reached, the step fails with `PRECONDITION_FAILED` and shows no number. A clock that shows seconds is refused for this reason: use `in` on the part of the page that answers the key.
 - **A round with any "no response" shows no times for any key**, only the counts. `run.json` leaves the five times out, and HTML and Markdown show `–`, because a late change could belong to another press.
-- **A press with no response** is 2 s without a change. The first press of each key is not recorded, and it counts too. The step fails with `ASSERTION_FAILED` naming the key and "3 of 3 presses", and after 3 for one key the round stops.
+- **A press with no response** is 2 s without a change. The first press of each key is not recorded, and it counts too. The step fails with `ASSERTION_FAILED` naming the key, for example "LEFT: no response within 2 s in 3 of 3 presses", and after 3 for one key the round stops.
 - **A change that happens once, by chance, within 2 s after a press can be taken for the answer to that press.** The median of the presses hides one such case; a dead key would need it on every press. The same happens when a key answers in the warm-up and then goes dead, next to a key whose content arrives 0.5 to 2 s late. `in` narrows both.
 - **Use `in` on a page that changes by itself:** a clock, a carousel, a spinner, a blinking text cursor.
 
@@ -307,7 +307,7 @@ A median at or under `limitMs` passes. If a key is over, Fahis presses the whole
 #### Other rules for `measure_response`
 
 - **A key must reach the page's own window.** It is refused when a frame has the focus, or when the page stops the key before Fahis can time it, because the wait is then unknown.
-- **Keys alternate** (`RIGHT`, `LEFT`, `RIGHT`, …). Pair a key with its opposite, so focus does not reach the end of a row: a key that cannot move anything reads as "no response".
+- **Keys alternate** (the first key, the second, the first, …). Pair a key with its opposite, so focus does not reach the end of a row: a key that cannot move anything reads as "no response". The first key in `keys` is pressed first, so start with one that can move from where the focus is (in a right-to-left row that starts on its first card: `[LEFT, RIGHT]`).
 - **Length:** about 0.75 s for each press of each key, plus 3 s for each key, doubled when a second round runs. Four keys with 50 presses go past the default 2 minutes, so raise `--timeout` ([CLI Reference](cli.md)).
 
 #### Layers: `measure_layers`
@@ -592,7 +592,7 @@ Children of a block have the ID `parent/child`; each pass of a `repeat` is `pare
 
 - Statically (`status: validated`, `fahis validate`): an `assert` inside an unconditional `run_flow` counts as the platform's required assertion. An `assert` inside a `when` block or a `repeat` does not, because it may never run.
 - At run time: every executed, required `assert` counts, wherever it is. This is the [pass rule](#the-pass-rule).
-- A `measure_response` step with `limitMs`, or a `measure_layers` step with `maxLayers`, counts as a required assertion, in both cases, unless the step is `optional`. Without that field it does not count.
+- A `measure_response` step with `limitMs`, or a `measure_layers` step with `maxLayers`, counts as a required assertion, like an `assert`, unless the step is `optional`. Without that field it does not count.
 
 ### Limits
 
