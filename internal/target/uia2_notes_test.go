@@ -10,16 +10,14 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pinsay-dev/fahis/internal/buildinfo"
 	"github.com/pinsay-dev/fahis/internal/driver/android"
 )
 
-// A server helper of another version on the device: Open uninstalls it (version read first), installs the pinned
-// one, and the driver's note is in Opened.Warnings.
-func TestOpenReportsReplacedHelperInWarnings(t *testing.T) {
-	r := devRunnerFor(t)
-	a, o := devOpener(t, r)
-	// Pre-cache fake pinned APKs so EnsureAPKs needs no network: the lock's two UIA2 components get their digest
-	// and size, and devRunner (r.lock) answers sha256sum with them once installed.
+// cacheFakeHelperAPKs puts fake UIA2 helper APKs in o's cache and returns o's lock with their digests and sizes, so
+// EnsureAPKs needs no network.
+func cacheFakeHelperAPKs(t *testing.T, o Options) buildinfo.Lock {
+	t.Helper()
 	lock := o.Lock
 	comps := append(lock.Components[:0:0], lock.Components...)
 	for i, c := range comps {
@@ -38,7 +36,17 @@ func TestOpenReportsReplacedHelperInWarnings(t *testing.T) {
 		}
 	}
 	lock.Components = comps
-	o.Lock, r.lock = lock, lock
+	return lock
+}
+
+// A server helper of another version on the device: Open uninstalls it (version read first), installs the pinned
+// one, and the driver's note is in Opened.Warnings.
+func TestOpenReportsReplacedHelperInWarnings(t *testing.T) {
+	r := devRunnerFor(t)
+	a, o := devOpener(t, r)
+	// devRunner (r.lock) answers sha256sum with the fake APKs' digests once they are installed.
+	o.Lock = cacheFakeHelperAPKs(t, o)
+	r.lock = o.Lock
 
 	var mu sync.Mutex
 	serverInstalled := false

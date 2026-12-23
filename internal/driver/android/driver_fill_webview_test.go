@@ -21,9 +21,9 @@ import (
 
 func shortFillWaits(t *testing.T) {
 	t.Helper()
-	rb, fw, pi := fillReadBackWait, imeFocusWait, fillPollInterval
-	fillReadBackWait, imeFocusWait, fillPollInterval = 300*time.Millisecond, 300*time.Millisecond, 10*time.Millisecond
-	t.Cleanup(func() { fillReadBackWait, imeFocusWait, fillPollInterval = rb, fw, pi })
+	rb, fw, pi, sw := fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait
+	fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait = 300*time.Millisecond, 300*time.Millisecond, 10*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { fillReadBackWait, imeFocusWait, fillPollInterval, fillSettleWait = rb, fw, pi, sw })
 }
 
 // webFieldFake is a UIA2 fake for one field "el-web" at rect (42,300) 996x102 whose text reads lag behind edits
@@ -77,6 +77,7 @@ type webFieldFake struct {
 	// B2: when non-zero, POST .../elements answers this HTTP status with a W3C error body and does not refresh.
 	refreshStatus int
 	refreshDelay  time.Duration // PR #35: POST .../elements answers only after this delay (set before the test starts; read without the lock)
+	onHint        func()        // 4b: runs when the hint attribute is read (set before the test starts)
 }
 
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
@@ -120,6 +121,9 @@ func (f *webFieldFake) handler(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		}
+	}
+	if strings.HasSuffix(r.URL.Path, "/attribute/hint") && f.onHint != nil {
+		f.onHint()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

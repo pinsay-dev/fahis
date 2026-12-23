@@ -1462,8 +1462,15 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 	// The field must hold input focus. A focused field is left alone (a tap on it opens the cursor handle's popup
 	// window, which then fails the next action's foreground-app policy check); otherwise it is clicked and focus
 	// is proven.
-	if _, err := d.focusEditor(ctx, handle, false); err != nil {
+	focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+	if err != nil {
 		return finish(err, true)
+	}
+	focusStep := focused != "true"
+	if focusStep {
+		if _, err := d.focusEditor(ctx, handle, false); err != nil {
+			return finish(err, true)
+		}
 	}
 	// A protected field is never read (SPEC 13.2), so its delete cannot be verified and keeps the earlier
 	// behaviour: confirmed once the keys were sent.
@@ -1478,8 +1485,19 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 	var pre string
 	if !protected {
 		var err error
-		if pre, err = d.readPre(ctx, handle); err != nil {
+		if focusStep {
+			// The app can change the content while the field takes focus, and a page can report that late (4b).
+			if pre, err = d.readSettled(ctx, handle); err != nil {
+				return finish(errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read after the focus step (the field was clicked); nothing was deleted", err).WithOutcome(errcode.Failed), false)
+			}
+		} else if pre, err = d.readPre(ctx, handle); err != nil {
 			return finish(err, true)
+		}
+	}
+	if focusStep && !protected {
+		// The keys go to whatever has focus, and the page had time to move it while the base settled (PR #38).
+		if err := d.requireStillFocused(ctx, handle, "nothing was deleted"); err != nil {
+			return finish(err, false)
 		}
 	}
 	if err := d.cfg.UIA2.PressKeyCodeMeta(ctx, keyCodeMoveEnd, metaCtrlOn); err != nil {
@@ -1641,11 +1659,14 @@ func (d *Driver) execFill(ctx context.Context, a driver.ResolvedAction) (driver.
 		// The app can change the field's content while it takes focus (PR #20 review), so after a focus step the
 		// append base is read again: set_text writes pre + text as a replacement. The field was already clicked,
 		// so a failed read is a failed fill, not one that never started.
-		// The read is refreshed first (B2): a click does not refresh UIA2's cache.
-		d.refreshCache(ctx, fillReadBackWait)
-		if pre, err = d.readValue(ctx, handle); err != nil {
+		// It must settle first (4b): a page can report late what it wrote on focus.
+		if pre, err = d.readSettled(ctx, handle); err != nil {
 			err = errcode.Wrap(errcode.InputVerificationUnavailable, "the field's content could not be read again after the focus step (the field was clicked); nothing was typed", err).WithOutcome(errcode.Failed)
 			return fillResult(driver.OutcomeFailed, "", "set_text", focusCoords, dispatchedAt), err
+		}
+		// A Flutter field without focus ignores set_text and still reports the text.
+		if err := d.requireStillFocused(ctx, handle, "nothing was typed"); err != nil {
+			return fillResult(actionOutcomeFromErr(err), "", "set_text", focusCoords, dispatchedAt), err
 		}
 	}
 
@@ -1926,6 +1947,47 @@ func (d *Driver) readValue(ctx context.Context, handle string) (string, error) {
 	return text, nil
 }
 
+// readSettled reads the field's content (readValue) after a focus step until it has read the same for fillSettleWait and
+// returns the last read. No read starts later than fillReadBackWait after the first, except the one that follows a slow read.
+// The time counts from the end of one read to the start of a later one: the hint read inside readValue comes after the text
+// and can take seconds. Each read is preceded by a cache refresh (B2: a click does not refresh UIA2's cache). It only reads.
+// A read error ends it: nothing has been typed yet.
+func (d *Driver) readSettled(ctx context.Context, handle string) (string, error) {
+	deadline := settleNow().Add(fillReadBackWait)
+	var last string
+	var since time.Time
+	for {
+		// The read after the bound is refreshed too; a quarter of the bound is enough for a device hub's round trip.
+		d.refreshCache(ctx, max(deadline.Sub(settleNow()), fillReadBackWait/4))
+		start := settleNow()
+		v, err := d.readValue(ctx, handle)
+		if err != nil {
+			return "", err
+		}
+		if since.IsZero() || v != last {
+			last, since = v, settleNow()
+		}
+		if start.Sub(since) >= fillSettleWait || !start.Before(deadline) {
+			return last, nil
+		}
+		if err := imeSleep(ctx, fillPollInterval); err != nil {
+			return "", err
+		}
+	}
+}
+
+// requireStillFocused reads the field's focus again after readSettled: the app had time to move it (PR #38). nothing says what was not done.
+func (d *Driver) requireStillFocused(ctx context.Context, handle, nothing string) error {
+	focused, err := d.cfg.UIA2.Attribute(ctx, handle, "focused")
+	if err != nil {
+		return err
+	}
+	if focused != "true" {
+		return errcode.New(errcode.PreconditionFailed, "the field lost input focus while its content settled; "+nothing).WithOutcome(errcode.Failed)
+	}
+	return nil
+}
+
 // selection reads the field's selection-start and selection-end (UTF-16 indices). ok is false when either is
 // unreadable or not a number.
 func (d *Driver) selection(ctx context.Context, handle string) (start, end int, ok bool) {
@@ -1979,6 +2041,14 @@ var (
 	// accessibility node reports a set_text, clear or IME edit some 100-200 ms after the edit is applied
 	// (measured on emulator-5580, T28c), so a single immediate read misses edits that did apply.
 	fillReadBackWait = 2 * time.Second
+	// fillSettleWait is how long a field must read the same after a focus step before its content is the base of an
+	// append or an erase_text. UIA2's own wait after a click ends about 500 ms after the last accessibility event,
+	// and a page whose main thread is busy sends none, so what it wrote on focus can show later (4b: a Galaxy S21
+	// and an emulator). No read starts later than fillReadBackWait,
+	// except one more after a slow read.
+	fillSettleWait = time.Second
+	// settleNow is readSettled's clock; tests replace it.
+	settleNow = time.Now
 	// imeFocusWait bounds each wait for the fill target to report input focus, and commitIME's retries while the
 	// IME still has no editor.
 	imeFocusWait = 2 * time.Second
