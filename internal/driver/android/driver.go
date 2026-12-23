@@ -1947,7 +1947,8 @@ func (d *Driver) readSettled(ctx context.Context, handle string) (string, error)
 	var last string
 	var since time.Time
 	for {
-		d.refreshCache(ctx, max(time.Until(deadline), fillPollInterval))
+		// The read after the bound is refreshed too; a quarter of the bound is enough for a device hub's round trip.
+		d.refreshCache(ctx, max(time.Until(deadline), fillReadBackWait/4))
 		start := time.Now()
 		v, err := d.readValue(ctx, handle)
 		if err != nil {
