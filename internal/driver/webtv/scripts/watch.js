@@ -7,7 +7,7 @@
   function out(o) { return JSON.stringify(o); }
   if (args.op === 'read') {
     if (!w) { return out({ state: 'gone' }); }
-    return out({ state: 'ok', self: w.self, changed: w.at >= 0, sinceAnchor: w.at >= 0 ? w.at - w.anchor : 0, keyed: w.keyed, keyAt: w.keyAt, error: w.error });
+    return out({ state: 'ok', self: w.self, changed: w.done, sinceAnchor: w.done ? w.at - w.anchor : 0, keyed: w.keyed, keyAt: w.keyAt, error: w.error });
   }
   if (args.op === 'ready') {
     if (!w) { return out({ state: 'gone' }); }
@@ -61,17 +61,18 @@
     return el ? sign(el) : 'missing';
   }
   var ch = new MessageChannel(), pending = false, dead = false, frameAt = 0;
-  w = window[KEY] = { phase: 'quiet', self: false, at: -1, anchor: 0, keyed: false, keyAt: 0, first: -1, follow: 0, error: '', base: signature() };
+  w = window[KEY] = { phase: 'quiet', self: false, at: -1, done: false, anchor: 0, keyed: false, keyAt: 0, first: -1, follow: 0, error: '', base: signature() };
   if (w.base === 'missing') { w.error = 'missing'; } else if (blocked) { w.error = 'blocked:' + blocked; } else if (count > MAX) { w.error = 'big'; }
   function frame() { pending = false; if (dead) { return; } frameAt = now(); ch.port2.postMessage(0); }
   function next() { if (!pending && !dead) { pending = true; window.requestAnimationFrame(frame); } }
   ch.port1.onmessage = function () {
-    if (dead || w.error || w.at >= 0) { return; }
+    if (dead || w.error || w.done) { return; }
+    if (w.at >= 0) { w.done = true; return; } // one frame later: the frame that shows the change is in the trace
     var first = w.first, s = signature();
     w.first = -1;
     if (s !== w.base) {
       w.base = s;
-      if (w.phase === 'key') { w.at = first >= 0 ? first : frameAt; return; }
+      if (w.phase === 'key') { w.at = first >= 0 ? first : frameAt; next(); return; }
       w.self = true;
     }
     if (w.phase === 'quiet') { next(); } else if (w.follow > 0) { w.follow--; next(); }

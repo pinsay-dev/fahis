@@ -4,6 +4,7 @@ package webtv
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -350,14 +351,29 @@ func TestLiveMeasureRound(t *testing.T) {
 }
 
 // Keys are LEFT, RIGHT in this order, as in TestLiveMeasureRound: the demo page is right to left.
-// TestLiveWaitingKeyIsCounted makes the page busy for 300 ms whenever Fahis marks the moment before a key: the key
-// waits, and the time of each press must hold that wait (200 to 500 ms), for the whole page and for an element.
+// TestLiveWaitingKeyIsCounted makes the page busy for 300 ms whenever Fahis marks the moment before a key, so the key waits
+// for the page. The page notes how long each key really waited (now and then one is handled just before the page gets
+// busy, and only its frame waits), and the time of each press must hold that wait, for the whole page and for an element.
 func TestLiveWaitingKeyIsCounted(t *testing.T) {
 	e := startLive(t, "")
-	const busy = "(function(){var o=console.timeStamp;console.timeStamp=function(m){o.call(console,m);setTimeout(function(){var e=performance.now()+300;while(performance.now()<e){}},0);};})()"
-	if _, _, err := evalScript(e.ctx, e.d.client, "function () { "+busy+"; return ''; }", map[string]any{}, true); err != nil {
-		t.Fatal(err)
+	run := func(script string) string {
+		t.Helper()
+		s, _, err := evalScript(e.ctx, e.d.client, script, map[string]any{}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
 	}
+	run(`function () {
+  var mark = console.timeStamp, busy = new MessageChannel(); // a message comes sooner than a timer
+  busy.port1.onmessage = function () { var end = performance.now() + 300; while (performance.now() < end) {} };
+  window.addEventListener('keydown', function (e) { window.__waits.push(performance.now() - e.timeStamp); }, true);
+  console.timeStamp = function (m) {
+    mark.call(console, m);
+    busy.port2.postMessage(0);
+  };
+  return '';
+}`)
 	for _, c := range []struct {
 		name string
 		el   func(context.Context) (string, error)
@@ -365,19 +381,32 @@ func TestLiveWaitingKeyIsCounted(t *testing.T) {
 		{"whole page", nil},
 		{"element", func(context.Context) (string, error) { return "", nil }}, // the handle of document.documentElement
 	} {
+		run(`function () { window.__waits = []; return ''; }`)
 		got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"LEFT", "RIGHT"}, Presses: 5, Element: c.el})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		for _, k := range got {
+		var waits []float64
+		if err := json.Unmarshal([]byte(run(`function () { return JSON.stringify(window.__waits); }`)), &waits); err != nil || len(waits) != 12 {
+			t.Fatalf("%s: the page noted %v, want 12 keys (%v)", c.name, waits, err)
+		}
+		long := 0
+		for ki, k := range got {
 			if k.NoResponse != 0 || len(k.Ms) != 5 {
 				t.Fatalf("%s %s: %+v", c.name, k.Key, k)
 			}
-			for _, ms := range k.Ms {
-				if ms < 200 || ms > 500 {
-					t.Errorf("%s %s: %.1f ms, want 200 to 500 (all: %v)", c.name, k.Key, ms, k.Ms)
+			for i, ms := range k.Ms {
+				wait := waits[2+2*i+ki] // the first press of each key is not recorded
+				if wait > 200 {
+					long++
+				}
+				if ms < wait-1 || ms > 500 {
+					t.Errorf("%s %s: %.1f ms, but the key waited %.1f ms", c.name, k.Key, ms, wait)
 				}
 			}
+		}
+		if long < 5 {
+			t.Errorf("%s: only %d of 10 keys waited for the page: %v", c.name, long, waits)
 		}
 	}
 }
@@ -399,5 +428,44 @@ func TestLiveSlowCPU(t *testing.T) {
 				t.Fatalf("restore %d of slowdown %d: %v", j+1, i+1, err)
 			}
 		}
+	}
+}
+
+// TestLiveChangeIsReportedWithItsFrame changes the element between the watcher's frame and its check, so the check sees a
+// change the screen does not show yet. The watcher must report it one frame later: Fahis then ends the trace, which must
+// hold that frame.
+func TestLiveChangeIsReportedWithItsFrame(t *testing.T) {
+	e := startLive(t, "")
+	run := func(script string, args map[string]any) string {
+		t.Helper()
+		s, _, err := evalScript(e.ctx, e.d.client, script, args, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	run(watchScript, map[string]any{"op": "arm", "handle": "", "maxNodes": watchMaxNodes})
+	run(watchScript, map[string]any{"op": "ready"})
+	run(`function (a) {
+  var read = (0, eval)('(' + a.src + ')'), early = new MessageChannel(), late = new MessageChannel();
+  window.__early = '';
+  early.port1.onmessage = function () { document.getElementById('card-1').style.opacity = '0.5'; late.port2.postMessage(0); };
+  late.port1.onmessage = function () { window.__early = read({ op: 'read' }); };
+  window.dispatchEvent(new KeyboardEvent('keydown'));
+  window.requestAnimationFrame(function () { early.port2.postMessage(0); });
+  document.body.setAttribute('data-x', '1');
+  return '';
+}`, map[string]any{"src": watchScript})
+	last := ""
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && !strings.Contains(last, `"changed":true`); time.Sleep(20 * time.Millisecond) {
+		last = run(watchScript, map[string]any{"op": "read"})
+	}
+	early := run(`function () { return window.__early; }`, map[string]any{})
+	run(watchScript, map[string]any{"op": "stop"})
+	if !strings.Contains(early, `"changed":false`) {
+		t.Errorf("before the frame of the change: %s, want changed false", early)
+	}
+	if !strings.Contains(last, `"changed":true`) {
+		t.Errorf("after it: %s, want changed true", last)
 	}
 }

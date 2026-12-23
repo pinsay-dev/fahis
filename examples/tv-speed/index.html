@@ -86,9 +86,9 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
 </div>
 <div id="clock"></div>
 <div id="spinner" hidden></div>
-<div id="canvas-box"><canvas id="canvas" width="200" height="60"></canvas></div>
-<div id="list"><div id="list-content"></div></div>
-<div id="host"></div>
+<div id="canvas-box" role="group" aria-label="Canvas"><canvas id="canvas" width="200" height="60"></canvas></div>
+<div id="list" role="group" aria-label="List"><div id="list-content"></div></div>
+<div id="host" role="group" aria-label="Host"></div>
 <script>
 (function () {
   'use strict';
