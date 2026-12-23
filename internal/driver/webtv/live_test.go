@@ -325,11 +325,12 @@ func TestLiveKeysKeepThePageVisible(t *testing.T) {
 	}
 }
 
-// TestLiveMeasureRound presses RIGHT and LEFT five times each on the whole demo page: the page answers at once, so no
-// time may be over 100 ms.
+// TestLiveMeasureRound presses LEFT and RIGHT five times each on the whole demo page: the page answers at once, so no
+// time may be over 100 ms. The order matters: the demo page is right to left, so RIGHT from the first card goes to a
+// text field, whose blinking cursor is a page that changes by itself.
 func TestLiveMeasureRound(t *testing.T) {
 	e := startLive(t, "")
-	got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"RIGHT", "LEFT"}, Presses: 5})
+	got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"LEFT", "RIGHT"}, Presses: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,6 +349,7 @@ func TestLiveMeasureRound(t *testing.T) {
 	}
 }
 
+// Keys are LEFT, RIGHT in this order, as in TestLiveMeasureRound: the demo page is right to left.
 // TestLiveWaitingKeyIsCounted makes the page busy for 300 ms whenever Fahis marks the moment before a key: the key
 // waits, and the time of each press must hold that wait (200 to 500 ms), for the whole page and for an element.
 func TestLiveWaitingKeyIsCounted(t *testing.T) {
@@ -363,7 +365,7 @@ func TestLiveWaitingKeyIsCounted(t *testing.T) {
 		{"whole page", nil},
 		{"element", func(context.Context) (string, error) { return "", nil }}, // the handle of document.documentElement
 	} {
-		got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"RIGHT", "LEFT"}, Presses: 5, Element: c.el})
+		got, err := e.d.MeasureRound(e.ctx, RoundOptions{Keys: []string{"LEFT", "RIGHT"}, Presses: 5, Element: c.el})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -375,6 +377,26 @@ func TestLiveWaitingKeyIsCounted(t *testing.T) {
 				if ms < 200 || ms > 500 {
 					t.Errorf("%s %s: %.1f ms, want 200 to 500 (all: %v)", c.name, k.Key, ms, k.Ms)
 				}
+			}
+		}
+	}
+}
+
+// TestLiveSlowCPU slows the page 4 times, takes it back, and slows it again: the second measure can only reach 1.25 if the
+// first slowdown was undone.
+func TestLiveSlowCPU(t *testing.T) {
+	e := startLive(t, "")
+	for i := 0; i < 2; i++ {
+		measured, restore, err := e.d.SlowCPU(e.ctx, 4)
+		if err != nil {
+			t.Fatalf("slowdown %d: %v", i+1, err)
+		}
+		if measured < 1.25 {
+			t.Errorf("slowdown %d: measured %.2f, want at least 1.25", i+1, measured)
+		}
+		for j := 0; j < 2; j++ {
+			if err := restore(); err != nil {
+				t.Fatalf("restore %d of slowdown %d: %v", j+1, i+1, err)
 			}
 		}
 	}

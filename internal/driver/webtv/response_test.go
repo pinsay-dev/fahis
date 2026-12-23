@@ -605,7 +605,12 @@ func TestMeasureRoundTimes(t *testing.T) {
 			t.Errorf("element %v: %d traces started, %d ended", element, p.count("Tracing.start"), p.count("Tracing.end"))
 		}
 		for _, c := range p.methods() {
-			if c.Method == "Tracing.start" && (!strings.Contains(c.Params, `"transferMode":"ReportEvents"`) || !strings.Contains(c.Params, "disabled-by-default-devtools.timeline")) {
+			if c.Method != "Tracing.start" {
+				continue
+			}
+			var in struct{ TransferMode, Categories string }
+			if err := json.Unmarshal([]byte(c.Params), &in); err != nil || in.TransferMode != "ReportEvents" ||
+				in.Categories != "devtools.timeline,devtools.timeline.frame,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame" {
 				t.Errorf("Tracing.start %s", c.Params)
 			}
 		}

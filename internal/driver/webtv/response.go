@@ -34,8 +34,9 @@ const (
 	cleanupWithin = 5 * time.Second
 	watchMaxNodes = 500
 	maxNoResponse = 3
-	traceCats     = "devtools.timeline,devtools.timeline.frame,disabled-by-default-devtools.timeline"
-	minSlowdown   = 1.25
+	// The last category holds DrawFrame: without it no press has a response.
+	traceCats   = "devtools.timeline,devtools.timeline.frame,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame"
+	minSlowdown = 1.25
 )
 
 //go:embed scripts/watch.js
