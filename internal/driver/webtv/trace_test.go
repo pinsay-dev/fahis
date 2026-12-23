@@ -75,11 +75,11 @@ func TestPressTime(t *testing.T) {
 func TestQuantile(t *testing.T) {
 	v := []float64{40, 10, 30, 20}
 	for p, want := range map[float64]float64{0: 10, 0.5: 25, 1: 40, 0.1: 13, 0.9: 37} {
-		if got := quantile(v, p); math.Abs(got-want) > 1e-9 {
+		if got := Quantile(v, p); math.Abs(got-want) > 1e-9 {
 			t.Errorf("p%v = %v, want %v", p, got, want)
 		}
 	}
-	if v[0] != 40 || quantile(nil, 0.5) != 0 {
+	if v[0] != 40 || Quantile(nil, 0.5) != 0 {
 		t.Error("the input was changed, or no values did not give 0")
 	}
 }

@@ -111,8 +111,8 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	return (last - arrived) / 1000, true, nil
 }
 
-// quantile is the p-quantile (0..1) of v with linear interpolation; 0 for no values.
-func quantile(v []float64, p float64) float64 {
+// Quantile is the p-quantile (0..1) of v with linear interpolation; 0 for no values.
+func Quantile(v []float64, p float64) float64 {
 	if len(v) == 0 {
 		return 0
 	}

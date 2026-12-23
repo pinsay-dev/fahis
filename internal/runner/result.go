@@ -56,6 +56,8 @@ type StepResult struct {
 	Expected string `json:"expected,omitempty"`
 	Actual   string `json:"actual,omitempty"`
 	Detail   string `json:"detail,omitempty"`
+	// Response is what a measure_response step measured (set on failures too).
+	Response *ResponseResult `json:"response,omitempty"`
 }
 
 // Attempt is one execution of a test, setup to cleanup.

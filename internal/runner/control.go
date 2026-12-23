@@ -185,7 +185,19 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 		}
 		e.copyText(ctx, parent, s, &sr)
 		return e.record(out, done())
-	case s.Response != nil || s.Layers != nil:
+	case s.Response != nil:
+		if e.measure == nil {
+			if s.Optional && e.r.o.AllowOptional {
+				sr.Status, sr.Message = StepSkipped, "measure_response works only on a tizen target with devtools (a browser)"
+			} else {
+				failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, "measure_response works only on a tizen target with devtools (a browser)"), "")
+			}
+			return e.record(out, done())
+		}
+		e.measureResponse(ctx, parent, s, &sr, out)
+		e.actedAt, e.lastTerminate = time.Now(), false
+		return e.record(out, done())
+	case s.Layers != nil:
 		failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, opOf(s)+" is not wired yet"), "")
 		return e.record(out, done())
 	}

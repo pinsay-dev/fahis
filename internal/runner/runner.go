@@ -953,7 +953,10 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if stepper == nil && op.Session != nil {
 		stepper = op.Session
 	}
-	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine}
+	if canMeasure(op) {
+		e.measure = op.Session
+	}
 	var rec driver.VideoRecording
 	if r.o.Config.Privacy.Video {
 		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
@@ -1102,6 +1105,14 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 				Message: "step " + ref.id + ": digits needs a local session: worker observations do not carry element parents, packages or scroll-indicator marks"}
 			return false
 		}
+		if s.Response != nil && !canMeasure(op) {
+			if s.Optional && r.o.AllowOptional {
+				return true
+			}
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+				Message: "step " + ref.id + ": measure_response works only on a tizen target with devtools (a browser)"}
+			return false
+		}
 		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
@@ -1195,6 +1206,12 @@ func capabilityNames(c driver.Capabilities) []string {
 	return out
 }
 
+// canMeasure reports whether a measure_response step can run on the opened target: a browser reached by DevTools,
+// driven in this process.
+func canMeasure(op *target.Opened) bool {
+	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureResponse()
+}
+
 // executor runs steps on one session.
 type executor struct {
 	r    *runCtx
@@ -1212,6 +1229,8 @@ type executor struct {
 
 	appID    string          // the attempt's app (Opened.AppID)
 	platform driver.Platform // Opened.Platform
+	engine   string          // Opened.Engine, the web engine driven
+	measure  measurer        // set only where measure_response works (canMeasure)
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
 	// lastTerminate: the last dispatched action was a terminate of the app under test.
