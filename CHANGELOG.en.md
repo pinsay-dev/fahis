@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Docs: why Enter can submit a form twice on Android, and what to do in the test and in the app ([YAML Tests](docs/en/yaml-tests.md#enter-submits-twice-on-android)). Fahis's behaviour is unchanged.
+
 ## 0.1.17 (2026-12-23)
 
 ### Fixed

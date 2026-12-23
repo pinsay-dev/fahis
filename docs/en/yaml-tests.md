@@ -243,7 +243,7 @@ steps:
 | Action | What it does | Android | iOS simulator |
 |---|---|---|---|
 | `open_link` | Opens a URL in the app `appId` (an allowed app). The URL is at most 2048 bytes, has a scheme and no whitespace; the schemes `file`, `content`, `javascript`, `intent` and `data` are refused. | `am start -W -a android.intent.action.VIEW -d URL APP`; an `Error:` line is `DRIVER_ERROR` | `xcrun simctl openurl` |
-| `press_key` | Presses a system key, `repeat` times. | `enter`, `back`, `home`, `backspace`, `tab`, `search` | `home`, `enter`, `backspace`, `tab`; `back` and `search` are `UNSUPPORTED_CAPABILITY` |
+| `press_key` | Presses a system key, `repeat` times. On Android, [Enter can submit a form twice](#enter-submits-twice-on-android). | `enter`, `back`, `home`, `backspace`, `tab`, `search` | `home`, `enter`, `backspace`, `tab`; `back` and `search` are `UNSUPPORTED_CAPABILITY` |
 | `hide_keyboard` | Hides the on-screen keyboard if one is shown; does nothing when none is, so it never leaves the screen. On Android it fails when the keyboard stays after Back. On iOS it uses the one Done or Hide keyboard button of the bar an app attaches above the keyboard (a SwiftUI keyboard toolbar or a UIKit `inputAccessoryView`), else the keyboard's own Done or Hide key, so whatever the app does on that button happens. A Done button of the page itself is never tapped. [A keyboard with no such key stays](#ios-keyboards-that-stay) (Return is never pressed): the step passes with the warning `keyboard still shown` in `run.json` and the report, and a later `tap` or `long_press` on a point under the keyboard fails with `PRECONDITION_FAILED`. An element under that keyboard is often missing from the accessibility tree: a later `tap`, `long_press`, `fill` or `erase_text` whose target is not found then fails with `ELEMENT_NOT_FOUND`, and its message adds that an on-screen keyboard is shown and the target may be under it. | One Back, only while a keyboard is shown | A tap on Done or Hide keyboard in the bar above the keyboard, else WDA keyboard dismiss with those keys (never Return) |
 | `erase_text` | Without `chars`, clears the field; with `chars`, taps it, moves to the end and deletes that many characters. Needs the `fill` capability. | element clear / delete key | element clear / backspace |
 | `clear_state` | Clears the app's data (`pm clear`). Needs `app_reset`; the app must be in `allowedApps`. | Supported | Supported: reinstalls the app (data, defaults and permissions reset; keychain items stay) |
@@ -271,6 +271,15 @@ Most iPhone keyboards, such as the number pad, have no key that only closes them
 - the bar has two such keys with the same meaning, or the app draws the bar itself as part of the page.
 
 What you can do: `tap` the app's own button if its label is different, or, in the app, add a Done button to the keyboard bar or place the next button above the keyboard. When Return is safe in that form, press it yourself with `press_key: {key: enter}`; a number pad has no Return key.
+
+#### Enter submits twice on Android
+
+On Android, `press_key: {key: enter}` presses the Enter key, as a physical keyboard does. It is not the action button (Done, Search, Go) of an on-screen keyboard. In a text field Android calls the app's `OnEditorActionListener` when the key goes down and, if the listener returned `true`, again when it goes up. An app that submits on every call then submits twice, for example two sign-in requests, and the second can make the sign-in fail. Android's own `SearchView` does the same. It happens without Fahis too; hiding or showing the phone's keyboard and `inputMode` do not prevent it.
+
+- In the test: `tap` the form's own button instead of pressing Enter. If an on-screen keyboard covers the button, use `hide_keyboard` first.
+- In the app: keep your check of the listener's `actionId`, so that Next still moves to the next field. For the actions that submit, do it only when `event` is `null` (an on-screen keyboard's button) or is the first key down (`event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0`; holding Enter repeats the key down), and return `true` for the other Enter events too. This also fixes it for people with a physical keyboard. `SearchView` gives its query listener no `event`, so use `tap` there; its submit button is shown only if the app calls `setSubmitButtonEnabled(true)`.
+
+Fahis does not send the field's action instead of the key: some apps that listen for the Enter key itself, and web forms with several fields, would then not get their Enter.
 
 ### Launch Arguments
 

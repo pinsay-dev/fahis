@@ -72,6 +72,7 @@ The other capabilities are the same as on Android. A test that lists an unsuppor
 - `get_focused_element` returns the one focused element (`ELEMENT_NOT_FOUND` when none is focused) and `texts`, the visible texts of that element and of what is inside it (an element with no text gives its accessible name; at most 20).
 - `press_dpad` also sends the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` (`KEYCODE_PROG_RED` … `KEYCODE_PROG_BLUE`). Most apps ignore them unless they handle these keys.
 - The `focused` predicate in `wait` and `assert` checks the same state ([Waits and Assertions](waits-assertions.md)).
+- After filling a form on a TV emulator, `tap` its button instead of pressing Enter: [Enter can submit twice](yaml-tests.md#enter-submits-twice-on-android).
 
 ### The Focus Rule on TV
 
