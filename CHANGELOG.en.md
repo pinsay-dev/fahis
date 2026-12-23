@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- TV web: on Chrome for macOS, a `press_dpad` whose key the app does not handle itself (no `preventDefault()`) no longer hides the page. Before, `document.visibilityState` became `hidden` and `requestAnimationFrame` stopped, so animations froze and an app that pauses when hidden did so. The page gets the same key events as before (checked on Chrome 159 and Chromium 63, not on a TV).
+
 ## 0.1.16 (2026-12-23)
 
 ### Fixed

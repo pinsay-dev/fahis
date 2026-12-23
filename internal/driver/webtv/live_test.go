@@ -298,3 +298,29 @@ func TestLiveLTROverflow(t *testing.T) {
 		t.Fatalf("HOME: %v", err)
 	}
 }
+
+// Chrome on macOS passes a key the page leaves unhandled on to macOS. With nativeVirtualKeyCode it took it for a Mac key and hid the page.
+func TestLiveKeysKeepThePageVisible(t *testing.T) {
+	e := startLive(t, "")
+	eval := func(script string) string {
+		t.Helper()
+		got, _, err := evalScript(e.ctx, e.d.client, script, map[string]any{}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	// The demo page handles most keys itself: keep them from its handlers, so that nobody calls preventDefault.
+	eval("function () { window.addEventListener('keydown', function (ev) { ev.stopImmediatePropagation(); }, true); return ''; }")
+	const visibility = "function () { return document.visibilityState; }"
+	for _, k := range []string{"RIGHT", "LEFT", "DOWN", "UP", "BACK", "RED"} {
+		e.press(k)
+		if got := eval(visibility); got != "visible" {
+			t.Fatalf("after %s: visibilityState %q", k, got)
+		}
+	}
+	time.Sleep(500 * time.Millisecond) // a late change would show here
+	if got := eval(visibility); got != "visible" {
+		t.Fatalf("after the last key: visibilityState %q", got)
+	}
+}
