@@ -265,7 +265,7 @@ func TestMeasureNoResponseFailsWithCounts(t *testing.T) {
 func TestMeasureNoResponseWithInNamesTheLimit(t *testing.T) {
 	_, op := newMeasure([]webtv.KeyTimes{dead("LEFT", 0, 3)})
 	tr := runMeasure(t, op, "", measureStep("keys: [LEFT], in: {resourceId: grid}")+assertExists("check", "title"))
-	want := `LEFT: no response within 2 s in 3 of 3 presses; a change made only by a stylesheet rule or element.animate() is not seen with "in"`
+	want := `LEFT: no response within 2 s in 3 of 3 presses; a change made only by a stylesheet rule or element.animate() is not seen with "in"; moving the focus is seen, also when only a :focus rule changes the look`
 	if s := stepResp(t, tr); s.Message != want || s.Response.In != `resourceId="grid"` {
 		t.Fatalf("%+v", s)
 	}

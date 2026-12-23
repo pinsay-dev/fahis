@@ -60,7 +60,7 @@ type KeyResult struct {
 
 const noResponseWant = "a change within 2 s"
 
-const stylesheetHint = `a change made only by a stylesheet rule or element.animate() is not seen with "in"`
+const stylesheetHint = `a change made only by a stylesheet rule or element.animate() is not seen with "in"; moving the focus is seen, also when only a :focus rule changes the look`
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
 

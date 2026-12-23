@@ -302,7 +302,7 @@ A median at or under `limitMs` passes. If a key is over, Fahis presses the whole
 
 - `in` finds only an element Fahis lists. A container without text, a name (`aria-label`) or a list role gives `ELEMENT_NOT_FOUND`. Name one, or use a parent that Fahis lists.
 - It is refused with `UNSUPPORTED_CAPABILITY` when the element is or holds a canvas, video, iframe, object or embed, and with `PRECONDITION_FAILED` over 500 elements.
-- It cannot see a change made only by a stylesheet rule or `element.animate()`: that gives "no response".
+- It cannot see a change made only by a stylesheet rule or `element.animate()`: that gives "no response". Moving the focus is seen, also when only a `:focus` rule changes the look.
 
 #### Other rules for `measure_response`
 
