@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.18 (2026-12-24)
 
 ### Added
 - `measure_response` (YAML only): presses keys on TV web and reports, for each key, how long the page takes to answer, with an optional `limitMs` that fails the step when the median stays over it, `cpuSlowdown` to slow the page's script, and `in` to watch one element. The numbers are measured in a browser on a computer, not on a TV. They compare two builds of your app; they are not the TV's speed. A page that changes by itself, or a key with no response, gives no number rather than a wrong one ([Measuring speed on TV web](docs/en/yaml-tests.md#measuring-speed-on-tv-web)). Schema 1 now accepts this step, so an older Fahis version refuses a test that uses it. Checked on Chrome 159 and Chromium 63, not on a TV.
