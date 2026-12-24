@@ -237,6 +237,7 @@ type roundRun struct {
 
 	tracing bool   // a trace was started and not ended (main goroutine only)
 	armed   string // "watch" or "clock": the script to stop
+	pressed bool   // a key was sent to the page
 }
 
 func (r *roundRun) frameState() (int, time.Time) {
@@ -455,8 +456,10 @@ func (r *roundRun) cleanupPress(ctx context.Context) error {
 	if r.tracing {
 		err = r.endTrace(cctx)
 	}
-	if serr := r.stopScript(cctx); err == nil {
-		err = serr
+	sctx, scancel := cleanupCtx(ctx) // its own time: a trace that never ends uses up the one above
+	defer scancel()
+	if serr := r.stopScript(sctx); serr != nil && err == nil {
+		err = errcode.Wrap(errcode.DriverError, "the page script of the measurement could not be stopped", serr)
 	}
 	return err
 }
@@ -500,6 +503,7 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	}
 	before, _ := r.frameState()
 	t0 := time.Now() // (d)
+	r.pressed = true
 	if err := r.d.pressKey(ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key}); err != nil {
 		return 0, false, missingMethod("Input.dispatchKeyEvent", err)
 	}
@@ -564,7 +568,8 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	return ms, answered, nil
 }
 
-// MeasureRound presses every key of o in turn and measures the time of each press.
+// MeasureRound presses every key of o in turn and measures the time of each press. With an error the times are of no use:
+// they are nil when the round failed before its first key, and not nil when the page has seen one.
 func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyTimes, err error) {
 	if len(o.Keys) == 0 || o.Presses < 1 {
 		return nil, errcode.New(errcode.InvalidInput, "a round needs at least one key and one press")
@@ -583,7 +588,7 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 				cctx, cancel := cleanupCtx(ctx)
 				defer cancel()
 				if cerr := d.rcall(cctx, "Page.stopScreencast", nil, nil); cerr != nil && err == nil {
-					times, err = nil, cerr
+					err = cerr
 				}
 			}()
 		}
@@ -597,6 +602,12 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 	res := make([]KeyTimes, len(o.Keys))
 	for i, k := range o.Keys {
 		res[i].Key = k
+	}
+	failed := func(err error) ([]KeyTimes, error) {
+		if r.pressed {
+			return res, err
+		}
+		return nil, err
 	}
 	lastDead := false
 	one := func(ki int, record, calm bool) (stop bool, err error) {
@@ -617,7 +628,7 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 	for ki := range o.Keys { // the unrecorded first press of each key
 		stop, err := one(ki, false, true)
 		if err != nil {
-			return nil, err
+			return failed(err)
 		}
 		if stop {
 			return res, nil
@@ -627,7 +638,7 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 		for ki := range o.Keys {
 			stop, err := one(ki, true, false)
 			if err != nil {
-				return nil, err
+				return failed(err)
 			}
 			if stop {
 				return res, nil

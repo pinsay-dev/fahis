@@ -173,7 +173,7 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	k1, err := e.measure.MeasureRound(ctx, r.Keys, r.Presses, r.In)
 	if err != nil {
 		failWith(err)
-		return true
+		return k1 != nil // nil: it failed before its first key
 	}
 	rr, dead := roundOf(k1, nil)
 	res.Rounds = append(res.Rounds, rr)

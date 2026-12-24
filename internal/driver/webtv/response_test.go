@@ -947,7 +947,7 @@ func TestMeasureRoundAnswerAfterTheCutoffIsNone(t *testing.T) {
 // What Fahis started and could not stop is an error, not a result.
 func TestMeasureRoundCleanupFailureIsAnError(t *testing.T) {
 	p, res, err := run(t, respConfig{missing: map[string]bool{"Page.stopScreencast": true}, answer: always(time.Millisecond)}, false, 3)
-	if err == nil || !strings.Contains(err.Error(), "Page.stopScreencast") || res != nil || p.count("Page.stopScreencast") != 1 {
+	if err == nil || !strings.Contains(err.Error(), "Page.stopScreencast") || res == nil || p.count("Page.stopScreencast") != 1 {
 		t.Errorf("screencast: %v %v", res, err)
 	}
 	for _, armed := range []string{"watch", "clock"} {
@@ -955,6 +955,16 @@ func TestMeasureRoundCleanupFailureIsAnError(t *testing.T) {
 		r := &roundRun{d: p.driver(t), armed: armed}
 		if err := r.cleanupPress(context.Background()); err == nil {
 			t.Errorf("%s: a script that was not stopped is no error", armed)
+		}
+	}
+}
+
+// The runner has to know whether the page has seen a key, also when the round failed.
+func TestMeasureRoundErrorSaysWhetherAKeyWasPressed(t *testing.T) {
+	for method, pressed := range map[string]bool{"Tracing.start": false, "Tracing.end": true} {
+		_, res, err := run(t, respConfig{missing: map[string]bool{method: true}, answer: always(time.Millisecond)}, false, 3)
+		if err == nil || (res != nil) != pressed {
+			t.Errorf("%s: %v %v, want a result only after a key", method, res, err)
 		}
 	}
 }

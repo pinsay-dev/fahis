@@ -508,13 +508,19 @@ func TestMeasureRestoreFailureIsNeverPassedOver(t *testing.T) {
 // A step skipped before its first key is no action: the end check has nothing to wait for.
 func TestMeasureSkippedIsNoAction(t *testing.T) {
 	withEndCheck(t, 5*time.Second)
-	d, op := newMeasure()
-	d.slowErr = errcode.New(errcode.UnsupportedCapability, "no slowdown")
-	o := testOptions(op)
-	o.AllowOptional, o.Timeout = true, 2*time.Second
-	tr := guardRun(t, o, "1000", measureStep("keys: [RIGHT], cpuSlowdown: 4")+"    optional: true\n"+assertExists("check", "title"), "setup: {reset: none, launch: false}\n")
-	if s := stepResp(t, tr); tr.Result != Passed || s.Status != StepSkipped {
-		t.Fatalf("%s %+v", tr.Result, lastAttempt(tr).Steps)
+	unsupported := errcode.New(errcode.UnsupportedCapability, "this browser cannot")
+	for name, set := range map[string]func(*measureDriver){
+		"slowdown": func(d *measureDriver) { d.slowErr = unsupported },
+		"round":    func(d *measureDriver) { d.errs = map[int]error{0: unsupported} },
+	} {
+		d, op := newMeasure()
+		set(d)
+		o := testOptions(op)
+		o.AllowOptional, o.Timeout = true, 2*time.Second
+		tr := guardRun(t, o, "1000", measureStep("keys: [RIGHT], cpuSlowdown: 4")+"    optional: true\n"+assertExists("check", "title"), "setup: {reset: none, launch: false}\n")
+		if s := stepResp(t, tr); tr.Result != Passed || s.Status != StepSkipped {
+			t.Errorf("%s: %s %+v", name, tr.Result, lastAttempt(tr).Steps)
+		}
 	}
 }
 
