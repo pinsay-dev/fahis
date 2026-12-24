@@ -281,12 +281,12 @@ func TestExecRunnerKillsOnOutputOverflow(t *testing.T) {
 			t.Setenv("HELPER_MODE", mode)
 			pidFile := t.TempDir() + "/pid"
 			t.Setenv("HELPER_PID_FILE", pidFile)
-			// Without the kill the child never exits, so only this limit would end it.
+			// The limit only ends a hang: Run must return on overflow by itself.
 			ctx, cancel := context.WithTimeout(context.Background(), childLimit)
 			defer cancel()
 			out, errOut, err := ExecRunner{}.Run(ctx, os.Args[0], nil, nil)
 			if ctx.Err() != nil {
-				t.Fatalf("the child was not killed on overflow within %v", childLimit)
+				t.Fatalf("Run did not return on overflow within %v", childLimit)
 			}
 			wantCode(t, err, errcode.ResourceLimit)
 			if len(out) > outputCap || len(errOut) > outputCap {
