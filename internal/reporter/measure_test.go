@@ -160,7 +160,10 @@ func TestMeasureOldRecordStillRenders(t *testing.T) {
 		if err != nil || htmlBlocks(page) != nil {
 			t.Fatalf("html %s: %v", lang, err)
 		}
-		md, _ := Render(rec, "md", RenderOptions{Lang: lang})
+		md, err := Render(rec, "md", RenderOptions{Lang: lang})
+		if err != nil {
+			t.Fatalf("md %s: %v", lang, err)
+		}
 		if strings.Contains(string(md), "## "+htmlText[lang]["rt.title"]) || strings.Contains(string(md), "## "+htmlText[lang]["ly.title"]) {
 			t.Fatalf("md %s: a section without a result", lang)
 		}
@@ -203,7 +206,10 @@ func TestMeasureRecordRoundTrips(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		again, _ := back.MarshalCanonical()
+		again, err := back.MarshalCanonical()
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
 		if !bytes.Equal(data, again) {
 			t.Fatalf("%s: the record changed on the way back", c.name)
 		}
@@ -246,7 +252,10 @@ func TestMeasureJUnitDetail(t *testing.T) {
 			t.Errorf("%s: a slowdown of 0 is shown", cs[c.i].name)
 		}
 	}
-	x, _ := RenderJUnit(BuildRecord(cs[1].run)) // a pass: no detail at all
+	x, err := RenderJUnit(BuildRecord(cs[1].run)) // a pass: no detail at all
+	if err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(string(x), "cpu slowdown") {
 		t.Error("a passing step has detail")
 	}
@@ -290,5 +299,28 @@ func TestMeasureBlockHasARowOfItsOwn(t *testing.T) {
 				t.Errorf("%s: the block row is not one cell", c.name)
 			}
 		}
+	}
+}
+
+// Names come from the page: Markdown shows them as they are, and a secret in any of them is removed.
+func TestMeasureMarkdownShowsPageTextAsItIs(t *testing.T) {
+	layers := &runner.LayersResult{Browser: "Chrome/159", All: 1, Drawing: 1, EstimatedBytes: 400, Largest: []runner.LayerResult{
+		{Width: 10, Height: 10, EstimatedBytes: 400, Reasons: []string{"because tok-9f3a"}, Tag: "div", ID: "**a**<br>|[x](y)", Classes: []string{"my_row_1", "`c`"}}}}
+	resp := &runner.ResponseResult{Browser: "Chrome/159", In: `resourceId="*g*"`, Presses: 1, CPUSlowdown: runner.SlowdownResult{Asked: 1, Measured: 1},
+		Rounds: []runner.RoundResult{{Keys: []runner.KeyResult{timedKey("UP", 5, 5, 5, 5, 5, 1)}}}}
+	r := run(measureTest("names", runner.Passed, runner.StepResult{ID: "m", Op: "measure_layers", Status: runner.StepPassed, Layers: layers}),
+		measureTest("in", runner.Passed, responseStep(resp, runner.StepPassed, "", "")))
+	r.SecretValues = []string{"tok-9f3a"}
+	md, err := Render(BuildRecord(r), "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`div#\*\*a\*\*\<br\>\|\[x\](y).my\_row\_1.` + "\\`c\\`", `resourceId="\*g\*"`, "because [REDACTED]"} {
+		if !strings.Contains(string(md), want) {
+			t.Errorf("no %s in:\n%s", want, md)
+		}
+	}
+	if strings.Contains(string(md), "tok-9f3a") {
+		t.Error("the secret value is in the report")
 	}
 }

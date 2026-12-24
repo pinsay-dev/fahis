@@ -3,6 +3,7 @@ package webtv
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/errcode"
@@ -18,6 +19,30 @@ func keydownAt(ts float64) traceEvent {
 
 func anchorAt(ts float64) traceEvent {
 	return ev("TimeStamp", ts, 0, `{"data":{"message":"fahis-anchor"}}`)
+}
+
+// from marks events as those of one process of the browser.
+func from(pid int, events ...traceEvent) []traceEvent {
+	for i := range events {
+		events[i].Pid = pid
+	}
+	return events
+}
+
+// The browser's own window and other pages draw too, and their events are in the same trace.
+func TestPressTimeCountsOnlyThePagesProcess(t *testing.T) {
+	since := 100.5
+	page := from(7, anchorAt(500), keydownAt(1000), ev("Commit", 101000, 1000, `{}`), ev("DrawFrame", 102500, 0, `{}`))
+	other := from(8, ev("Commit", 1200, 100, `{}`), ev("DrawFrame", 1500, 0, `{}`), ev("Commit", 101100, 100, `{}`), ev("DrawFrame", 101500, 0, `{}`))
+	for name, s := range map[string]*float64{"whole page": nil, "in": &since} {
+		if got, ok, err := pressTime(append(slices.Clone(other), page...), 0.5, s); err != nil || !ok || math.Abs(got-101) > 1e-9 {
+			t.Errorf("%s: %v %v %v, want 101 ms", name, got, ok, err)
+		}
+	}
+	// Only the other process drew: the page did not answer.
+	if got, ok, err := pressTime(append(slices.Clone(other), page[:2]...), 0.5, nil); err != nil || ok {
+		t.Errorf("no answer: %v %v %v", got, ok, err)
+	}
 }
 
 func TestPressTime(t *testing.T) {

@@ -142,7 +142,9 @@ func (d *Driver) SlowCPU(ctx context.Context, rate int) (measured float64, resto
 		}
 		cctx, cancel := cleanupCtx(ctx)
 		defer cancel()
-		if err := d.setRate(cctx, 1); err != nil {
+		// A browser without the method never slowed the page.
+		err := d.client.Call(cctx, "Emulation.setCPUThrottlingRate", map[string]any{"rate": 1}, nil)
+		if err != nil && !IsMethodNotFound(err) {
 			return err
 		}
 		restored = true
@@ -427,7 +429,7 @@ func (r *roundRun) startTrace(ctx context.Context, stillFrames int) (changed boo
 }
 
 // stopScript removes the armed script from the page. It stays armed when that fails, so that cleanupPress tries again.
-func (r *roundRun) stopScript(ctx context.Context) {
+func (r *roundRun) stopScript(ctx context.Context) error {
 	var src string
 	switch r.armed {
 	case "watch":
@@ -435,26 +437,37 @@ func (r *roundRun) stopScript(ctx context.Context) {
 	case "clock":
 		src = keyclockScript
 	default:
-		return
+		return nil
 	}
-	if _, _, err := evalScript(ctx, r.d.client, src, map[string]any{"op": "stop"}, true); err == nil {
-		r.armed = ""
+	if _, _, err := evalScript(ctx, r.d.client, src, map[string]any{"op": "stop"}, true); err != nil {
+		return err
 	}
+	r.armed = ""
+	return nil
 }
 
-// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind.
-func (r *roundRun) cleanupPress(ctx context.Context) {
+// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind. Its error is the first of the
+// two; both are tried.
+func (r *roundRun) cleanupPress(ctx context.Context) error {
 	cctx, cancel := cleanupCtx(ctx)
 	defer cancel()
+	var err error
 	if r.tracing {
-		_ = r.endTrace(cctx)
+		err = r.endTrace(cctx)
 	}
-	r.stopScript(cctx)
+	if serr := r.stopScript(cctx); err == nil {
+		err = serr
+	}
+	return err
 }
 
 // press measures one key press. ok is false when the press had no response.
 func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64, ok bool, err error) {
-	defer r.cleanupPress(ctx)
+	defer func() { // an error of the press itself comes first
+		if cerr := r.cleanupPress(ctx); cerr != nil && err == nil {
+			ms, ok, err = 0, false, cerr
+		}
+	}()
 	handle := ""
 	if !r.whole { // (a)
 		if handle, err = r.o.Element(ctx); err != nil {
@@ -529,8 +542,8 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	if err := r.endTrace(ctx); err != nil {
 		return 0, false, err
 	}
-	r.stopScript(ctx)
-	if !responded { // (g)
+	_ = r.stopScript(ctx) // when it fails, cleanupPress tries again and reports it
+	if !responded {       // (g)
 		return 0, false, nil
 	}
 	var since *float64
@@ -545,11 +558,14 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	if err != nil {
 		return 0, false, err
 	}
+	if ms > float64(responseWithin)/float64(time.Millisecond) { // the page was asked just after the cutoff
+		return 0, false, nil
+	}
 	return ms, answered, nil
 }
 
 // MeasureRound presses every key of o in turn and measures the time of each press.
-func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) ([]KeyTimes, error) {
+func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyTimes, err error) {
 	if len(o.Keys) == 0 || o.Presses < 1 {
 		return nil, errcode.New(errcode.InvalidInput, "a round needs at least one key and one press")
 	}
@@ -561,16 +577,18 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) ([]KeyTimes, 
 	defer r.d.client.listen("Tracing.tracingComplete", r.onComplete)()
 	if r.whole {
 		defer d.client.listen("Page.screencastFrame", r.onFrame)()
-		err := d.rcall(ctx, "Page.startScreencast", map[string]any{"format": "jpeg", "quality": 1, "maxWidth": 64, "maxHeight": 36}, nil)
-		if errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		serr := d.rcall(ctx, "Page.startScreencast", map[string]any{"format": "jpeg", "quality": 1, "maxWidth": 64, "maxHeight": 36}, nil)
+		if errcode.CodeOf(serr) != errcode.UnsupportedCapability {
 			defer func() {
 				cctx, cancel := cleanupCtx(ctx)
 				defer cancel()
-				_ = d.client.Call(cctx, "Page.stopScreencast", nil, nil)
+				if cerr := d.rcall(cctx, "Page.stopScreencast", nil, nil); cerr != nil && err == nil {
+					times, err = nil, cerr
+				}
 			}()
 		}
-		if err != nil {
-			return nil, err
+		if serr != nil {
+			return nil, serr
 		}
 		if err := sleepCtx(ctx, castSettle); err != nil {
 			return nil, err

@@ -469,3 +469,35 @@ func TestLiveChangeIsReportedWithItsFrame(t *testing.T) {
 		t.Errorf("after it: %s, want changed true", last)
 	}
 }
+
+// A key can put something inside the watched element that Fahis cannot watch: the change is refused, not timed.
+func TestLiveChangeThatCannotBeWatchedIsRefused(t *testing.T) {
+	e := startLive(t, "")
+	for _, c := range []struct{ name, change, want string }{
+		{"canvas", `var w = document.createElement('div'); w.appendChild(document.createElement('canvas')); document.body.appendChild(w);`, `"error":"blocked:canvas"`},
+		{"big", `for (var i = 0; i < 600; i++) { document.body.appendChild(document.createElement('i')); }`, `"error":"big"`},
+	} {
+		run := func(script string, args map[string]any) string {
+			t.Helper()
+			s, _, err := evalScript(e.ctx, e.d.client, script, args, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+		run(watchScript, map[string]any{"op": "arm", "handle": "", "maxNodes": watchMaxNodes})
+		if got := run(watchScript, map[string]any{"op": "ready"}); !strings.Contains(got, `"error":""`) {
+			t.Fatalf("%s: before the key: %s", c.name, got)
+		}
+		run(`function () { window.dispatchEvent(new KeyboardEvent('keydown')); `+c.change+` return ''; }`, map[string]any{})
+		got := ""
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && !strings.Contains(got, `"changed":true`) && !strings.Contains(got, c.want); time.Sleep(20 * time.Millisecond) {
+			got = run(watchScript, map[string]any{"op": "read"})
+		}
+		run(watchScript, map[string]any{"op": "stop"})
+		run(`function () { var c = document.querySelector('canvas'); if (c) { c.parentNode.parentNode.removeChild(c.parentNode); } return ''; }`, map[string]any{})
+		if !strings.Contains(got, c.want) || strings.Contains(got, `"changed":true`) {
+			t.Errorf("%s: %s, want %s and no change", c.name, got, c.want)
+		}
+	}
+}

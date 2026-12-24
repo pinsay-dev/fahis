@@ -127,15 +127,19 @@ func (w *layerWatch) settle(ctx context.Context) error {
 
 // MeasureLayers reads the browser's layer list. Reading is not an action: no key, no page change, no resize.
 // It never reads text or any attribute but id and class.
-func (d *Driver) MeasureLayers(ctx context.Context) (LayerReport, error) {
+func (d *Driver) MeasureLayers(ctx context.Context) (rep LayerReport, err error) {
 	w := &layerWatch{notify: make(chan struct{}, 1)}
 	stop := d.client.listen("LayerTree.layerTreeDidChange", w.onChange)
 	defer stop()
-	defer func() {
-		cctx, cancel := cleanupCtx(ctx)
-		defer cancel()
-		_ = d.client.Call(cctx, "LayerTree.disable", nil, nil)
-		_ = d.client.Call(cctx, "DOM.disable", nil, nil)
+	defer func() { // each with its own time; an error of the reading itself comes first
+		for _, m := range []string{"LayerTree.disable", "DOM.disable"} {
+			cctx, cancel := cleanupCtx(ctx)
+			cerr := d.rcall(cctx, m, nil, nil)
+			cancel()
+			if cerr != nil && err == nil {
+				rep, err = LayerReport{}, cerr
+			}
+		}
 	}()
 
 	if err := d.rcall(ctx, "DOM.enable", nil, nil); err != nil {

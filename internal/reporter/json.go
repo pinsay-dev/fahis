@@ -232,7 +232,8 @@ func copyFloat(p *float64) *float64 {
 	return &v
 }
 
-// copyLayers copies a measure_layers result deeply and scrubs the browser and the layers' element names.
+// copyLayers copies a measure_layers result deeply and scrubs the browser, and the reasons and element
+// names of the layers.
 func copyLayers(in *runner.LayersResult, scrub func(string) string) *runner.LayersResult {
 	if in == nil {
 		return nil
@@ -242,8 +243,8 @@ func copyLayers(in *runner.LayersResult, scrub func(string) string) *runner.Laye
 	if in.Largest != nil {
 		out.Largest = make([]runner.LayerResult, len(in.Largest))
 		for i, l := range in.Largest {
-			if l.Reasons != nil {
-				l.Reasons = slices.Clone(l.Reasons)
+			if len(l.Reasons) > 0 {
+				l.Reasons = scrubAll(l.Reasons, scrub)
 			}
 			l.Tag, l.ID = scrub(l.Tag), scrub(l.ID)
 			l.Classes = scrubAll(l.Classes, scrub)

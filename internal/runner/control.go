@@ -194,8 +194,9 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 			}
 			return e.record(out, done())
 		}
-		e.measureResponse(ctx, parent, s, &sr, out)
-		e.actedAt, e.lastTerminate = time.Now(), false
+		if e.measureResponse(ctx, parent, s, &sr, out) {
+			e.actedAt, e.lastTerminate = time.Now(), false
+		}
 		return e.record(out, done())
 	case s.Layers != nil:
 		if e.layers == nil {

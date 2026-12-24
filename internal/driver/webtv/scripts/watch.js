@@ -69,6 +69,8 @@
     if (dead || w.error || w.done) { return; }
     if (w.at >= 0) { w.done = true; return; } // one frame later: the frame that shows the change is in the trace
     var first = w.first, s = signature();
+    if (blocked) { w.error = 'blocked:' + blocked; return; } // put there after the watch began
+    if (count > MAX) { w.error = 'big'; return; }
     w.first = -1;
     if (s !== w.base) {
       w.base = s;

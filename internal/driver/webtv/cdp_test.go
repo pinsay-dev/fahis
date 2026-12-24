@@ -273,6 +273,9 @@ func TestPageWebSocketURLCap(t *testing.T) {
 
 func TestListen(t *testing.T) {
 	f := newFakeCDP(t, func(m string, p json.RawMessage) cdpReply {
+		if m != "X.y" { // the listener's own call below must not start another one
+			return cdpReply{result: map[string]any{}}
+		}
 		return cdpReply{result: map[string]any{}, event: `{"method":"Test.ev","params":{"n":1}}`}
 	})
 	c := dialFake(t, f)

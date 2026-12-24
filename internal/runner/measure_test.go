@@ -483,6 +483,41 @@ func TestMeasureOptionalIsSkippedWhenTheBrowserCannot(t *testing.T) {
 	}
 }
 
+// The page may still be slowed: an expected failure must not turn that into a pass.
+func TestMeasureRestoreFailureIsNeverPassedOver(t *testing.T) {
+	over := []webtv.KeyTimes{same("RIGHT", 10, 120)}
+	for _, broken := range []bool{false, true} {
+		d, op := newMeasure(over, over)
+		if broken {
+			d.restErr = errcode.New(errcode.DriverError, "still slow")
+		}
+		tr := runMeasure(t, op, "expect: {result: failed}\n", measureStep("keys: [RIGHT], limitMs: 100"))
+		s := stepResp(t, tr)
+		if s.ErrorCode != "ASSERTION_FAILED" || !strings.HasPrefix(s.Message, "RIGHT: median 120.0 ms") {
+			t.Errorf("broken %v: the step's own failure is lost: %+v", broken, s)
+		}
+		if !broken && (tr.Result != Passed || tr.CleanupError != "") {
+			t.Errorf("%s %q, want the expected failure", tr.Result, tr.CleanupError)
+		}
+		if broken && (tr.Result != InfrastructureError || !strings.Contains(tr.CleanupError, "still slow")) {
+			t.Errorf("%s %q, want an infrastructure error that names the slowdown", tr.Result, tr.CleanupError)
+		}
+	}
+}
+
+// A step skipped before its first key is no action: the end check has nothing to wait for.
+func TestMeasureSkippedIsNoAction(t *testing.T) {
+	withEndCheck(t, 5*time.Second)
+	d, op := newMeasure()
+	d.slowErr = errcode.New(errcode.UnsupportedCapability, "no slowdown")
+	o := testOptions(op)
+	o.AllowOptional, o.Timeout = true, 2*time.Second
+	tr := guardRun(t, o, "1000", measureStep("keys: [RIGHT], cpuSlowdown: 4")+"    optional: true\n"+assertExists("check", "title"), "setup: {reset: none, launch: false}\n")
+	if s := stepResp(t, tr); tr.Result != Passed || s.Status != StepSkipped {
+		t.Fatalf("%s %+v", tr.Result, lastAttempt(tr).Steps)
+	}
+}
+
 func TestMeasureCapturesInIn(t *testing.T) {
 	d, op := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 20)})
 	steps := "  - id: remember\n    copy_text: {target: {selector: {accessibilityId: grid}}, from: text, into: g}\n" +

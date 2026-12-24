@@ -121,7 +121,8 @@ func (e *executor) skipMeasure(s testspec.Step, sr *StepResult, err error) bool 
 }
 
 // measureResponse runs a measure_response step: the slowdown once, round 1, and round 2 when the limit was exceeded.
-func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step, sr *StepResult, out *attemptOut) {
+// acted reports that it came to the keys.
+func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step, sr *StepResult, out *attemptOut) (acted bool) {
 	r := s.Response
 	res := &ResponseResult{Browser: e.engine, Presses: r.Presses, LimitMs: r.LimitMs, CPUSlowdown: SlowdownResult{Asked: r.CPUSlowdown}, Rounds: []RoundResult{}}
 	if r.In != nil {
@@ -149,14 +150,20 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		if restore == nil {
 			return
 		}
-		if rerr := restore(); rerr != nil && (sr.Status == StepPassed || sr.Status == StepSkipped) { // the next steps would run slowed
+		rerr := restore()
+		if rerr == nil {
+			return
+		}
+		// The next steps would run slowed. A failure of the step itself stays the step's; an expected one must not hide this.
+		out.restoreErrs = append(out.restoreErrs, sr.ID+": the page may still be slowed: "+errMsg(rerr))
+		if sr.Status == StepPassed || sr.Status == StepSkipped {
 			sr.Status = ""
 			failWith(rerr)
 		}
 	}()
 	if err != nil {
 		failWith(err)
-		return
+		return false
 	}
 	res.CPUSlowdown.Measured = round1(measured)
 	if r.CPUSlowdown > 1 && measured < 0.75*float64(r.CPUSlowdown) {
@@ -166,7 +173,7 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	k1, err := e.measure.MeasureRound(ctx, r.Keys, r.Presses, r.In)
 	if err != nil {
 		failWith(err)
-		return
+		return true
 	}
 	rr, dead := roundOf(k1, nil)
 	res.Rounds = append(res.Rounds, rr)
@@ -175,11 +182,11 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	}
 	if dead {
 		fail(leftMessage(k1, r.In != nil), noResponseWant)
-		return
+		return true
 	}
 	if r.LimitMs == 0 {
 		sr.Status = StepPassed
-		return
+		return true
 	}
 	limit := float64(r.LimitMs)
 	over := map[string]float64{} // the median of round 1, by key
@@ -190,19 +197,19 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	}
 	if len(over) == 0 {
 		sr.Status = StepPassed
-		return
+		return true
 	}
 
 	k2, err := e.measure.MeasureRound(ctx, r.Keys, r.Presses, r.In)
 	if err != nil {
 		failWith(err)
-		return
+		return true
 	}
 	rr2, dead2 := roundOf(k2, func(key string) bool { _, ok := over[key]; return ok })
 	res.Rounds = append(res.Rounds, rr2)
 	if dead2 {
 		fail(leftMessage(k2, r.In != nil), noResponseWant)
-		return
+		return true
 	}
 	var failed []string
 	for _, k := range k2 {
@@ -219,9 +226,10 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	}
 	if len(failed) > 0 {
 		fail(strings.Join(failed, "; "), expected)
-		return
+		return true
 	}
 	sr.Status = StepPassed
+	return true
 }
 
 // LayersResult is what a measure_layers step read.

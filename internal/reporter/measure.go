@@ -146,6 +146,14 @@ func elementText(tbl map[string]string, l runner.LayerResult) string {
 	return el
 }
 
+var mdEscaper = strings.NewReplacer(`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `~`, `\~`, `&`, `\&`)
+
+// mdLiteral makes Markdown show a text as it is: ids, classes and selectors come from the page. Fahis's own mark for a
+// removed secret stays readable.
+func mdLiteral(s string) string {
+	return strings.ReplaceAll(mdEscaper.Replace(s), `\[REDACTED\]`, "[REDACTED]")
+}
+
 // measureMarkdown writes the Markdown sections of a run's results: the last attempt of each test, at the end of the file.
 func measureMarkdown(b *strings.Builder, tbl map[string]string, rec *Record) {
 	for _, t := range rec.Tests {
@@ -159,7 +167,7 @@ func measureMarkdown(b *strings.Builder, tbl map[string]string, rec *Record) {
 					if f.Value == "" {
 						fmt.Fprintf(b, "- %s\n", mdLine(f.Label))
 					} else {
-						fmt.Fprintf(b, "- %s: %s\n", mdLine(f.Label), mdLine(f.Value))
+						fmt.Fprintf(b, "- %s: %s\n", mdLine(f.Label), mdLine(mdLiteral(f.Value)))
 					}
 				}
 				if v.Caption != "" {
@@ -174,7 +182,7 @@ func measureMarkdown(b *strings.Builder, tbl map[string]string, rec *Record) {
 					for _, row := range g.Rows {
 						b.WriteString("|")
 						for _, c := range row {
-							fmt.Fprintf(b, " %s |", mdCell(c))
+							fmt.Fprintf(b, " %s |", mdCell(mdLiteral(c)))
 						}
 						b.WriteString("\n")
 					}

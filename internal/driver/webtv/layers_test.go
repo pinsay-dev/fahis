@@ -339,6 +339,21 @@ func TestLayersEmptyListIsNoList(t *testing.T) {
 	}
 }
 
+// Both domains are turned off, each with its own time, and a failure to do so is not passed over.
+func TestLayersCleanupFailureIsAnError(t *testing.T) {
+	for _, m := range []string{"LayerTree.disable", "DOM.disable"} {
+		lf := &layersFake{missing: map[string]bool{m: true}, onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 0})}}
+		d, f := lf.driver(t)
+		rep, err := d.MeasureLayers(t.Context())
+		if err == nil || !strings.Contains(err.Error(), m) || rep.All != 0 {
+			t.Errorf("%s: %+v, %v", m, rep, err)
+		}
+		if countOf(f, "LayerTree.disable") != 1 || countOf(f, "DOM.disable") != 1 {
+			t.Errorf("%s: the other domain was not turned off", m)
+		}
+	}
+}
+
 func TestLayersClassLimits(t *testing.T) {
 	var cls []string
 	for i := 0; i < 12; i++ {

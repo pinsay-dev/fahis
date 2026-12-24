@@ -36,7 +36,9 @@ Screenshot policies (`privacy.screenshots`):
 
 An MCP argument cannot elevate the configured screenshot policy. Masked capture is not a guarantee against unknown PII.
 
-A failed step in `fahis run` is the one exception to "off": `privacy.failureScreenshots` (default `masked`) takes a masked screenshot of the failure, which stays in the local run folder and never changes a test's result. Set it to `off` to take none. See [Negative Tests and Failure Evidence](negative-tests.md#the-failure-screenshot).
+A failed step in `fahis run` is an exception to "off": `privacy.failureScreenshots` (default `masked`) takes a masked screenshot of the failure, which stays in the local run folder and never changes a test's result. Set it to `off` to take none. See [Negative Tests and Failure Evidence](negative-tests.md#the-failure-screenshot).
+
+On a TV web browser target, `measure_response` without `in` and `measure_layers` make the browser send images of the page (64 x 36 pixels, or one screenshot when the browser does not send its layer list). They only tell Fahis that something was drawn: Fahis does not look at them, keep them or report them, so `privacy.screenshots` does not turn them off. Fahis only connects to a DevTools port on your own computer. `measure_layers` reports the tag, id and classes of an element, without its text. Secret values are removed from them; `sensitiveIds` and `sensitiveLabels` do not hide the names themselves.
 
 Video (`privacy.video`) defaults to `false` and requires explicit opt-in (qualified optional video is planned for Phase 6). Video is never described as reliably redacted.
 

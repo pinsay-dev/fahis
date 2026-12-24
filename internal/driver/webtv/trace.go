@@ -13,6 +13,7 @@ const anchorMessage = "fahis-anchor"
 // traceEvent is one event of the browser's trace; times are microseconds.
 type traceEvent struct {
 	Name string          `json:"name"`
+	Pid  int             `json:"pid"`
 	Ts   float64         `json:"ts"`
 	Dur  float64         `json:"dur"`
 	Args json.RawMessage `json:"args"`
@@ -45,7 +46,8 @@ func (e traceEvent) isCommit() bool { return e.Name == "Commit" || e.Name == "Co
 // and frames count, so a frame drawn between the arrival and the dispatch is never the answer. An arrival after the
 // dispatch is clamped to it, up to 5 ms; a negative keyAt or a later arrival means the two clocks do not agree.
 // sinceAnchor nil = any change on the page: the last commit before the first drawn frame after the dispatch (a commit
-// that draws nothing does not count). sinceAnchor set = the change scripts/watch.js saw that many ms after its anchor:
+// that draws nothing does not count). Only events of the process that got the key count: the browser's own window and
+// other pages draw into the same trace. sinceAnchor set = the change scripts/watch.js saw that many ms after its anchor:
 // the first commit that ends after it. answered is false when no frame was drawn after the dispatch.
 func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms float64, answered bool, err error) {
 	ev := slices.Clone(events)
@@ -77,6 +79,7 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	if anchor < 0 {
 		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show Fahis's time mark")
 	}
+	pid := ev[key].Pid
 	start := ev[key].Ts
 	arrived := ev[anchor].Ts + keyAt*1000
 	if keyAt < 0 || arrived > start+5000 {
@@ -86,7 +89,7 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	if sinceAnchor != nil {
 		changed := max(start, ev[anchor].Ts+*sinceAnchor*1000)
 		for _, e := range ev {
-			if e.isCommit() && e.end() >= changed {
+			if e.Pid == pid && e.isCommit() && e.end() >= changed {
 				return (e.end() - arrived) / 1000, true, nil
 			}
 		}
@@ -94,7 +97,7 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	}
 	draw := -1.0
 	for _, e := range ev {
-		if e.Name == "DrawFrame" && e.Ts > start {
+		if e.Pid == pid && e.Name == "DrawFrame" && e.Ts > start {
 			draw = e.Ts
 			break
 		}
@@ -104,7 +107,7 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	}
 	last := draw // a frame without a commit after the key: its draw time
 	for _, e := range ev {
-		if e.isCommit() && e.Ts > start && e.end() <= draw {
+		if e.Pid == pid && e.isCommit() && e.Ts > start && e.end() <= draw {
 			last = e.end()
 		}
 	}

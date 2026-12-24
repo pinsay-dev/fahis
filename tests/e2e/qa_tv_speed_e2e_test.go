@@ -306,7 +306,7 @@ func TestSpeedQAAC10AC12ValidateRefuses(t *testing.T) {
 func TestSpeedQAAC2PressesReachThePage(t *testing.T) {
 	r := runSpeedCase(t, "counts")
 	r.passed(t, 1)
-	if got, want := evalInPage(context.Background(), r.port, "qa.keys"), strings.Repeat("RL", 6); got != want {
+	if got, want := evalSpeedPage(t, r.port, "qa.keys"), strings.Repeat("RL", 6); got != want {
 		t.Errorf("the page got %q, want %q (one warm-up and 5 presses of each key, in turn)", got, want)
 	}
 	for _, key := range []string{"RIGHT", "LEFT"} {
@@ -537,13 +537,13 @@ func TestSpeedQAAC13LayerNumbersAgree(t *testing.T) {
 func TestSpeedQAAC14ReadingLeavesThePageAlone(t *testing.T) {
 	port := openSpeedPage(t, speedCases["layers-ten"])
 	const state = `JSON.stringify(qa)`
-	if got := evalInPage(context.Background(), port, `qa.mark = "kept"`); got != "kept" {
+	if got := evalSpeedPage(t, port, `qa.mark = "kept"`); got != "kept" {
 		t.Fatalf("mark: %q", got)
 	}
-	before := evalInPage(context.Background(), port, state)
+	before := evalSpeedPage(t, port, state)
 	r := runSpeedCaseOn(t, "layers-ten", port, port)
 	r.passed(t, 10)
-	if after := evalInPage(context.Background(), port, state); before == "" || after != before {
+	if after := evalSpeedPage(t, port, state); before == "" || after != before {
 		t.Errorf("the page saw a key, a change, a scroll, a resize or a reload:\nbefore %s\nafter  %s", before, after)
 	}
 	for i, s := range r.steps {
@@ -732,4 +732,12 @@ func (r *cdpRecorder) read(br *bufio.Reader) {
 		}
 		message = nil
 	}
+}
+
+// evalSpeedPage is evalInPage with a time limit: a page that stops answering fails the test, it does not hang it.
+func evalSpeedPage(t *testing.T, port, expression string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	return evalInPage(ctx, port, expression)
 }

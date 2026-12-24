@@ -19,7 +19,7 @@ slowed page runs the same mode with `ms` = limit + 40. Each run measures respons
 |---|---|---|---|
 | 0 | 3, no limit | unchanged | saves `<label>-limit`: M = the median of the 3 medians; limit = the larger of M + 17 and M x 1.2, rounded up, at least 50 |
 | 1 to 5 | 10 each | unchanged | 10 pass |
-| 6, 7 | 10 each | `ms` = limit + 40 | 10 fail with `ASSERTION_FAILED` |
+| 6, 7 | 10 each | `ms` = limit + 40 | 10 fail with `ASSERTION_FAILED`, both medians over the limit |
 
 Each part starts a new browser with its own temporary profile, stopped when the part ends. A part does not start when
 the 1-minute load average is above 8.

@@ -816,6 +816,7 @@ func exitCodeOf(res Result, code string, cancelled bool) int {
 type attemptOut struct {
 	Attempt
 	required     int
+	restoreErrs  []string // a page that a measure_response step could not bring back to full speed
 	cleanupErr   string
 	caps         []string
 	appID        string
@@ -980,7 +981,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	// an earlier failure.
 	cctx, ccancel := context.WithTimeout(context.Background(), cleanupBudget)
 	defer ccancel()
-	var cleanupErrs []string
+	cleanupErrs := slices.Clone(out.restoreErrs)
 	for _, s := range finally {
 		sr, _ := e.runStep(cctx, parent, s, true)
 		out.Steps = append(out.Steps, sr)

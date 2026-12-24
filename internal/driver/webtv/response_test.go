@@ -180,6 +180,19 @@ func TestSlowCPURestoresAfterACancelledContext(t *testing.T) {
 	}
 }
 
+// A browser that never slowed the page has nothing to take back.
+func TestSlowCPUMissingCommandRestoresNothing(t *testing.T) {
+	d, _ := slowDriver(t, func(m string, p json.RawMessage) cdpReply {
+		if m == "Emulation.setCPUThrottlingRate" {
+			return cdpReply{code: -32601, msg: "not found"}
+		}
+		return cpuTable(func(int) float64 { return 2 }, nil)(m, p)
+	})
+	if _, restore, err := d.SlowCPU(context.Background(), 4); err == nil || restore() != nil {
+		t.Fatalf("%v", err)
+	}
+}
+
 func TestSlowCPUMissingCommand(t *testing.T) {
 	d, f := slowDriver(t, func(m string, p json.RawMessage) cdpReply {
 		if m == "Emulation.setCPUThrottlingRate" {
@@ -882,11 +895,15 @@ func TestMeasureRoundCleanupSendsWhatTheCancelStopped(t *testing.T) {
 		if err := r.endTrace(ctx); !errors.Is(err, context.Canceled) {
 			t.Fatalf("%s: %v", armed, err)
 		}
-		r.stopScript(ctx)
+		if err := r.stopScript(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s: %v", armed, err)
+		}
 		if n := len(p.methods()); n != 0 {
 			t.Fatalf("%s: %d commands were sent with a cancelled context", armed, n)
 		}
-		r.cleanupPress(ctx)
+		if err := r.cleanupPress(ctx); err != nil {
+			t.Fatalf("%s: %v", armed, err)
+		}
 		stops := 0
 		for _, c := range p.methods() {
 			if c.isOp("stop") {
@@ -896,9 +913,8 @@ func TestMeasureRoundCleanupSendsWhatTheCancelStopped(t *testing.T) {
 		if p.count("Tracing.end") != 1 || stops != 1 {
 			t.Errorf("%s: Tracing.end sent %d times and the script stopped %d times, want 1 and 1", armed, p.count("Tracing.end"), stops)
 		}
-		r.cleanupPress(ctx)
-		if n := p.count("Tracing.end"); n != 1 {
-			t.Errorf("%s: a second cleanup sent Tracing.end again (%d)", armed, n)
+		if err := r.cleanupPress(ctx); err != nil || p.count("Tracing.end") != 1 {
+			t.Errorf("%s: a second cleanup: %v, Tracing.end sent %d times", armed, err, p.count("Tracing.end"))
 		}
 	}
 }
@@ -907,6 +923,39 @@ func TestMeasureRoundTraceThatNeverCompletes(t *testing.T) {
 	_, _, err := run(t, respConfig{answer: always(10 * time.Millisecond), noComplete: true}, false, 3)
 	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "trace") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// The time of a press is read from the trace; one over the limit of a response is none, however fast the page was asked.
+func TestMeasureRoundAnswerAfterTheCutoffIsNone(t *testing.T) {
+	for _, element := range []bool{false, true} {
+		shortWaits(t)
+		responseWithin = 3500 * time.Microsecond // the fake's trace always says 4 ms
+		p := newRespFake(t, respConfig{answer: always(0)})
+		res, err := p.driver(t).MeasureRound(context.Background(), roundOpts(element, 3, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range res {
+			if len(k.Ms) != 0 {
+				t.Errorf("element %v: %s has times %v", element, k.Key, k.Ms)
+			}
+		}
+	}
+}
+
+// What Fahis started and could not stop is an error, not a result.
+func TestMeasureRoundCleanupFailureIsAnError(t *testing.T) {
+	p, res, err := run(t, respConfig{missing: map[string]bool{"Page.stopScreencast": true}, answer: always(time.Millisecond)}, false, 3)
+	if err == nil || !strings.Contains(err.Error(), "Page.stopScreencast") || res != nil || p.count("Page.stopScreencast") != 1 {
+		t.Errorf("screencast: %v %v", res, err)
+	}
+	for _, armed := range []string{"watch", "clock"} {
+		p := newRespFake(t, respConfig{missing: map[string]bool{"Runtime.evaluate": true}})
+		r := &roundRun{d: p.driver(t), armed: armed}
+		if err := r.cleanupPress(context.Background()); err == nil {
+			t.Errorf("%s: a script that was not stopped is no error", armed)
+		}
 	}
 }
 

@@ -54,11 +54,12 @@ page=$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).as_uri())
   "$page?mode=work&ms=$ms&spin=1" >"$work/browser.log" 2>&1 &
 pid=$!
 port=
-i=0
+end=$(($(date +%s) + 60))
+left=60
 # The page sets its title when it is ready.
-until [ -n "$port" ] && curl -fsS --noproxy '*' "http://127.0.0.1:$port/json/list" 2>/dev/null | grep -q '"tv-speed work"'; do
-  i=$((i + 1))
-  [ $i -le 300 ] || die "the page did not load in 60 s"
+until [ -n "$port" ] && curl -fsS --max-time "$left" --noproxy '*' "http://127.0.0.1:$port/json/list" 2>/dev/null | grep -q '"tv-speed work"'; do
+  left=$((end - $(date +%s)))
+  [ $left -gt 0 ] || die "the page did not load in 60 s"
   sleep 0.2
   [ -f "$work/profile/DevToolsActivePort" ] && port=$(head -n 1 "$work/profile/DevToolsActivePort")
 done
@@ -119,7 +120,9 @@ PY
   if [ "$want" = pass ]; then
     [ "$code" -eq 0 ] && [ "$err" = - ] || bad=$((bad + 1))
   else
-    [ "$code" -ne 0 ] && [ "$err" = ASSERTION_FAILED ] || bad=$((bad + 1))
+    # Failed on the limit: two medians, both over it. A key with no response has none and is not that.
+    [ "$code" -eq 1 ] && [ "$err" = ASSERTION_FAILED ] &&
+      printf '%s\n' "$row" | awk -F '\t' -v l="$limit" '{ exit !($2 + 0 > l + 0 && $3 + 0 > l + 0) }' || bad=$((bad + 1))
   fi
   n=$((n + 1))
 done
