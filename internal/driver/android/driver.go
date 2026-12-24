@@ -749,8 +749,9 @@ func (d *Driver) deviceCrashLog(ctx context.Context) (string, bool) {
 	return parseCrashLogOutput(string(out))
 }
 
-// LogTime returns the device's own time as logcat -T takes it ("<seconds>.<milliseconds>"), "" when it cannot be read. A
-// device whose date has no fractions gives the next full second: what is logged since then is never older than the call.
+// LogTime returns the device's own time as logcat -T takes it ("<seconds>.<milliseconds>", its granularity: a record of
+// the same millisecond counts), "" when it cannot be read. On a device whose date has no fractions it waits for the next
+// full second and returns that one.
 func LogTime(ctx context.Context, adb *ADB, serial string) string {
 	out, err := adb.FastShell(ctx, serial, "date +%s.%N")
 	if err != nil {
@@ -762,6 +763,9 @@ func LogTime(ctx context.Context, adb *ADB, serial string) string {
 		return ""
 	}
 	if len(frac) != 9 || !decimal(frac) {
+		if _, err := adb.FastShell(ctx, serial, "sleep 1"); err != nil {
+			return ""
+		}
 		return fmt.Sprintf("%d.000", n+1)
 	}
 	return fmt.Sprintf("%d.%s", n, frac[:3])
@@ -803,13 +807,16 @@ func CrashSince(ctx context.Context, adb *ADB, serial, pkg, since string) string
 // contains such words is no record.
 func crashRecordPID(line, pkg string) string {
 	line = strings.TrimSpace(line)
-	if _, text, ok := strings.Cut(line, " AndroidRuntime: "); ok {
+	f := strings.Fields(line) // date, time, pid, tid, level, tag, text
+	switch {
+	case len(f) < 8:
+	case f[5] == "AndroidRuntime:":
+		_, text, _ := strings.Cut(line, "AndroidRuntime: ")
 		if p, ok := strings.CutPrefix(text, "Process: "+pkg+", PID: "); ok && decimal(p) && isHeaderPID(line, p) {
 			return p
 		}
-		return ""
-	}
-	if _, text, ok := strings.Cut(line, " DEBUG   : pid: "); ok && strings.Contains(text, ">>> "+pkg+" <<<") {
+	case f[5] == "DEBUG" && f[6] == ":" && f[7] == "pid:" && strings.Contains(line, ">>> "+pkg+" <<<"):
+		_, text, _ := strings.Cut(line, "pid: ")
 		if p, _, _ := strings.Cut(text, ","); decimal(p) {
 			return p
 		}

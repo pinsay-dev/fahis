@@ -6,7 +6,7 @@
 
 ### Fixed
 - Android: an app that crashes at the setup launch is a failed test, not `DRIVER_ERROR` (exit 4 to 1). It stays `DRIVER_ERROR` when a local device's crash log cannot be read; on TestingBot an app that ended itself reads the same as a crash. The session's result on TestingBot is then failed too. Proven on a Galaxy S23 on TestingBot and on an Android 14 emulator.
-- iOS on TestingBot: a crash that lands while the next test's session is set up gets the same change. Proven on an iPhone 16 (iOS 26.5) on TestingBot. A worker target reports both the same way (unit tests only).
+- iOS on TestingBot: a crash that lands while the next test's session is set up gets the same change. Proven on an iPhone 16 (iOS 26.5) on TestingBot. A worker target reports both the same way when the worker and the controller have this version (unit tests only).
 - Android on TestingBot: `fill` and `erase_text` over a slow connection no longer end `ACTION_TIMEOUT` after 15 s; they get 30 s more. Proven on a Galaxy S25 on TestingBot over a connection slowed on purpose.
 - `fahis ecr replay` shows a `warning:` line, and `result.warnings` in JSON, when the app could not be checked after the last step; the result and exit code are unchanged (unit tests only). See [Replay Explore-Compile-Replay Traces](docs/en/ecr-replay.md).
 

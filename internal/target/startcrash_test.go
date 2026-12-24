@@ -93,10 +93,14 @@ func TestTestingBotSetupLaunchOfALiveAppIsNoCrash(t *testing.T) {
 // crashLogRunner is a local device whose launcher stays in front; log answers the crash-log read ("" = it fails).
 type crashLogRunner struct {
 	log, date string
-	from      *string // gets the time the log is read from
+	calls     *[]string // gets the device commands
+	from      *string   // gets the time the log is read from
 }
 
 func (r crashLogRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
+	if r.calls != nil {
+		*r.calls = append(*r.calls, args[len(args)-1])
+	}
 	switch line := args[len(args)-1]; {
 	case strings.HasPrefix(line, "date "):
 		return []byte(r.date + "\n"), nil, nil
@@ -122,6 +126,19 @@ func TestTestingBotSetupLaunchCrashIsAFailedVerdict(t *testing.T) {
 	}
 	if _, v, _ = hubLaunchVerdict(t, "4"); v.Has("test[success]") {
 		t.Errorf("no crash: verdict %v", v)
+	}
+}
+
+// A device whose date has no fractions: the app starts only after the full second the log is read from, so a crash right
+// after the launch counts and one before it does not.
+func TestLocalSetupLaunchWaitsForAWholeSecond(t *testing.T) {
+	for date, want := range map[string]bool{"1798105922.%N": true, "1798105922.747123456": false} {
+		shortLaunchWait(t)
+		var calls []string
+		_ = launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: "fahis-crash-log-read\n", date: date, calls: &calls}), "s", demoApp)
+		if len(calls) < 2 || !strings.HasPrefix(calls[0], "date ") || (calls[1] == "sleep 1") != want {
+			t.Errorf("%s: %q", date, calls)
+		}
 	}
 }
 
@@ -153,6 +170,7 @@ func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 		"a native crash": {"12-24 12:00:01.000  99  99 F DEBUG   : pid: 77, tid: 77, name: x  >>> " + demoApp + " <<<\n" + done, "process 77 ended"},
 		"text that looks like a record": {head + "Process: " + demoApp + ", PID: 4242\n" + head + "java.lang.IllegalStateException: Process: " + demoApp + ", PID: private text\n" +
 			head + "java.lang.Error: pid: private, >>> " + demoApp + " <<<\n" + done, "process 4242 ended; java.lang.IllegalStateException"},
+		"a tombstone's text that looks like a record": {"12-24 12:00:01.000  99  99 F DEBUG   : Abort message: ' DEBUG   : pid: 77, tid: 77 >>> " + demoApp + " <<<'\n" + done, ""},
 		"only such text":           {"12-24 12:00:01.000  9  9 E AndroidRuntime: java.lang.Error: Process: " + demoApp + ", PID: 4242\n" + done, ""},
 		"another app's":            {head + "Process: com.other, PID: 4242\n" + done, ""},
 		"the app's second process": {head + "Process: " + demoApp + ":push, PID: 4242\n" + done, ""},
