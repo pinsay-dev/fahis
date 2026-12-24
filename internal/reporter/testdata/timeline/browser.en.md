@@ -16,7 +16,7 @@ Keys sent: 4; not confirmed: 1
 15:04:03.800  -2.404 s  s1  step started: press_dpad
 15:04:03.900  -2.304 s  s1  key sent: RIGHT ×3, the browser replied in 12 ms
 15:04:04.500  -1.704 s  s2  text sent (not shown), the browser replied in 7 ms
-15:04:04.700  -1.504 s  s2b  erase sent, the browser replied in 3 ms
+15:04:04.700  -1.504 s  s2b  erase sent, the browser replied in under 1 ms
 15:04:05.000  -1.204 s  s3  key sent: SELECT, the browser replied in 5 ms
 15:04:05.300  -0.904 s  s3  key LEFT: not confirmed
 15:04:05.500  -0.704 s  speed  measure_response: RIGHT, SELECT, 10 measured presses

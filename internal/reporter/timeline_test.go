@@ -43,7 +43,7 @@ func tlBrowserEvidence() *runner.Evidence {
 				r.Step, r.Op, r.Confirmed, r.ReplyMs = "s2", "fill", tlBool(true), tlMs(7)
 			}),
 			tlRow("text", 1504, func(r *runner.EvidenceRow) {
-				r.Step, r.Op, r.Confirmed, r.ReplyMs = "s2b", "erase_text", tlBool(true), tlMs(3)
+				r.Step, r.Op, r.Confirmed, r.ReplyMs = "s2b", "erase_text", tlBool(true), tlMs(0)
 			}),
 			tlRow("key", 1204, func(r *runner.EvidenceRow) {
 				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s3", "SELECT", tlBool(true), tlMs(5)
@@ -257,7 +257,7 @@ func TestTimelineLeavesReportsWithoutEvidenceAlone(t *testing.T) {
 func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 	want := []string{"tl.title", "tl.time", "tl.before", "tl.what", "tl.step", "tl.kind.step", "tl.kind.key",
 		"tl.key.no", "tl.kind.fill", "tl.kind.erase", "tl.text.no", "tl.kind.measure", "tl.measure.none",
-		"tl.reply.browser", "tl.reply.device", "tl.note", "tl.count", "tl.none", "tl.unavailable",
+		"tl.reply.browser", "tl.reply.device", "tl.reply.browser.fast", "tl.reply.device.fast", "tl.note", "tl.count", "tl.none", "tl.unavailable",
 		"tl.cut.keys", "tl.cut.steps", "tl.last"}
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
 		for _, k := range want {

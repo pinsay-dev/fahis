@@ -56,8 +56,8 @@ func tlFormat(tbl map[string]string, key string, values ...any) []tlPart {
 
 // timelineRowView is one timeline row in words, shared by HTML and Markdown.
 type timelineRowView struct {
-	Time, Before, Step string
-	What               []tlPart
+	Time, Before, Unit, Step string
+	What                     []tlPart
 }
 
 // timelineView is the pre-failure timeline of one attempt in words, shared by HTML and Markdown.
@@ -70,17 +70,32 @@ type timelineView struct {
 	Note  string
 }
 
-func tlBefore(ms int64, lang i18n.Lang) string {
-	unit := "s"
+func tlBefore(ms int64) string {
+	return fmt.Sprintf("%.3f", float64(ms)/1000)
+}
+
+func tlUnit(lang i18n.Lang) string {
 	if lang == i18n.AR {
-		unit = "ث"
+		return "ث"
 	}
-	return fmt.Sprintf("-%.3f %s", float64(ms)/1000, unit)
+	return "s"
 }
 
 func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) []tlPart {
 	var parts []tlPart
 	add := func(ps ...tlPart) { parts = append(parts, ps...) }
+	addReply := func() {
+		if r.ReplyMs == nil {
+			return
+		}
+		if *r.ReplyMs == 0 {
+			add(tlPart{Text: sep})
+			add(tlFormat(tbl, replyKey+".fast")...)
+			return
+		}
+		add(tlPart{Text: sep})
+		add(tlFormat(tbl, replyKey, *r.ReplyMs)...)
+	}
 	switch r.Kind {
 	case "step":
 		add(tlFormat(tbl, "tl.kind.step", r.Op)...)
@@ -91,10 +106,7 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 		}
 		if r.Confirmed != nil && *r.Confirmed {
 			add(tlFormat(tbl, "tl.kind.key", key)...)
-			if r.ReplyMs != nil {
-				add(tlPart{Text: sep})
-				add(tlFormat(tbl, replyKey, *r.ReplyMs)...)
-			}
+			addReply()
 		} else {
 			add(tlFormat(tbl, "tl.key.no", key)...)
 		}
@@ -105,10 +117,7 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 			} else {
 				add(tlPart{Text: tbl["tl.kind.fill"]})
 			}
-			if r.ReplyMs != nil {
-				add(tlPart{Text: sep})
-				add(tlFormat(tbl, replyKey, *r.ReplyMs)...)
-			}
+			addReply()
 		} else {
 			add(tlPart{Text: tbl["tl.text.no"]})
 		}
@@ -152,10 +161,12 @@ func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *run
 	if lang == i18n.AR {
 		sep = "، "
 	}
+	unit := tlUnit(lang)
 	for _, r := range ev.Rows {
 		v.Rows = append(v.Rows, timelineRowView{
 			Time:   r.At.UTC().Format("15:04:05.000"),
-			Before: tlBefore(r.BeforeMs, lang),
+			Before: tlBefore(r.BeforeMs),
+			Unit:   unit,
 			Step:   r.Step,
 			What:   tlWhat(tbl, replyKey, sep, r),
 		})
@@ -210,7 +221,7 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		}
 		lines := make([]string, len(rows))
 		for i, r := range rows {
-			lines[i] = fmt.Sprintf("%s  %s  %s  %s", r.Time, r.Before, r.Step, tlPlain(r.What))
+			lines[i] = fmt.Sprintf("%s  -%s %s  %s  %s", r.Time, r.Before, r.Unit, r.Step, tlPlain(r.What))
 		}
 		if len(lines) > 0 {
 			n := longestBackticks(lines) + 1
