@@ -93,6 +93,10 @@ func helperMain() {
 	os.Exit(0)
 }
 
+// childLimit is how long a test waits for a child process before it calls it a hang. macOS can take over 10 s to
+// start one (seen just after the Mac woke from sleep), so no shorter limit may wait for its output.
+const childLimit = 2 * time.Minute
+
 func helperCLI(t *testing.T, mode, url string, wait time.Duration) (CLI, string) {
 	t.Helper()
 	argsFile := t.TempDir() + "/args"
@@ -108,7 +112,7 @@ func helperCLI(t *testing.T, mode, url string, wait time.Duration) (CLI, string)
 }
 
 func TestStartInspectorPrintsURLAfterDelay(t *testing.T) {
-	c, argsFile := helperCLI(t, "delay", "http://localhost:9998", 10*time.Second)
+	c, argsFile := helperCLI(t, "delay", "http://localhost:9998", childLimit)
 	in, err := c.startInspector(context.Background(), testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +144,7 @@ func TestStartInspectorTimeout(t *testing.T) {
 }
 
 func TestStartInspectorEarlyExit(t *testing.T) {
-	c, _ := helperCLI(t, "exit", "", 10*time.Second)
+	c, _ := helperCLI(t, "exit", "", childLimit)
 	_, err := c.startInspector(context.Background(), testDevice, testApp)
 	wantCode(t, err, errcode.DriverError)
 	if !strings.Contains(err.Error(), "Unable to connect") {
@@ -149,13 +153,13 @@ func TestStartInspectorEarlyExit(t *testing.T) {
 }
 
 func TestStartInspectorReadCap(t *testing.T) {
-	c, _ := helperCLI(t, "flood", "", 10*time.Second)
+	c, _ := helperCLI(t, "flood", "", childLimit)
 	_, err := c.startInspector(context.Background(), testDevice, testApp)
 	wantCode(t, err, errcode.ResourceLimit)
 }
 
 func TestStartInspectorContextCancel(t *testing.T) {
-	c, _ := helperCLI(t, "never", "", 10*time.Second)
+	c, _ := helperCLI(t, "never", "", childLimit)
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	_, err := c.startInspector(ctx, testDevice, testApp)
@@ -223,13 +227,13 @@ func TestStopReturnsWithDescendantHoldingStdout(t *testing.T) {
 	}
 	descPID := t.TempDir() + "/desc.pid"
 	t.Setenv("HELPER_DESC_PID", descPID)
-	c, _ := helperCLI(t, "tree", "http://localhost:1234", 10*time.Second)
+	c, _ := helperCLI(t, "tree", "http://localhost:1234", childLimit)
 	in, err := c.startInspector(context.Background(), testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var pid int
-	for i := 0; i < 100 && pid == 0; i++ {
+	for deadline := time.Now().Add(childLimit); pid == 0 && time.Now().Before(deadline); {
 		b, _ := os.ReadFile(descPID)
 		pid, _ = strconv.Atoi(string(b))
 		time.Sleep(50 * time.Millisecond)
@@ -257,7 +261,7 @@ func TestStopWithDescendantDuringStartupFailure(t *testing.T) {
 		t.Skip("process groups are unix only")
 	}
 	t.Setenv("HELPER_DESC_PID", t.TempDir()+"/desc.pid")
-	c, _ := helperCLI(t, "tree", "", 10*time.Second) // prints no URL: the print line is "Application Debugging - "
+	c, _ := helperCLI(t, "tree", "", childLimit) // prints no URL: the print line is "Application Debugging - "
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -277,12 +281,14 @@ func TestExecRunnerKillsOnOutputOverflow(t *testing.T) {
 			t.Setenv("HELPER_MODE", mode)
 			pidFile := t.TempDir() + "/pid"
 			t.Setenv("HELPER_PID_FILE", pidFile)
-			start := time.Now()
-			out, errOut, err := ExecRunner{}.Run(context.Background(), os.Args[0], nil, nil)
-			wantCode(t, err, errcode.ResourceLimit)
-			if d := time.Since(start); d > 5*time.Second {
-				t.Fatalf("took %v", d)
+			// The limit only ends a hang: Run must return on overflow by itself.
+			ctx, cancel := context.WithTimeout(context.Background(), childLimit)
+			defer cancel()
+			out, errOut, err := ExecRunner{}.Run(ctx, os.Args[0], nil, nil)
+			if ctx.Err() != nil {
+				t.Fatalf("Run did not return on overflow within %v", childLimit)
 			}
+			wantCode(t, err, errcode.ResourceLimit)
 			if len(out) > outputCap || len(errOut) > outputCap {
 				t.Fatalf("returned %d/%d bytes", len(out), len(errOut))
 			}
@@ -336,7 +342,7 @@ func processGone(t *testing.T, argsFile string) bool {
 }
 
 func TestStartInspectorCancelledContextStartsNothing(t *testing.T) {
-	c, argsFile := helperCLI(t, "never", "", 10*time.Second)
+	c, argsFile := helperCLI(t, "never", "", childLimit)
 	looked := 0
 	inner := c.LookPath
 	c.LookPath = func(n string) (string, error) { looked++; return inner(n) }
@@ -355,14 +361,14 @@ func TestStartInspectorCancelledContextStartsNothing(t *testing.T) {
 }
 
 func TestStopSendsNoSignalAfterChildExited(t *testing.T) {
-	c, _ := helperCLI(t, "print-exit", "http://localhost:1234", 10*time.Second)
+	c, _ := helperCLI(t, "print-exit", "http://localhost:1234", childLimit)
 	in, err := c.startInspector(context.Background(), testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-in.done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(childLimit):
 		t.Fatal("child did not exit")
 	}
 	var calls atomic.Int32

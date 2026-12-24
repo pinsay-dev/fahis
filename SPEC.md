@@ -1321,6 +1321,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["sessionId"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "cursor":{"type":"string"},
         "maxElements":{"type":"integer","minimum":1,"maximum":200,"default":200}
       }
@@ -1334,6 +1335,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["sessionId","baseSnapshotId"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "baseSnapshotId":{"$ref":"#/$defs/Id"}
       }
     },
@@ -1401,6 +1403,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["sessionId","predicate"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "predicate":{"$ref":"#/$defs/Predicate"},
         "timeoutMs":{"type":"integer","minimum":0,"maximum":120000,"default":10000},
         "pollMs":{"type":"integer","minimum":50,"maximum":5000,"default":200},
@@ -1423,6 +1426,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "required":["sessionId","predicate"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "predicate":{"$ref":"#/$defs/Predicate"}
       }
     },
@@ -1433,7 +1437,10 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{
       "type":"object","additionalProperties":false,
@@ -1450,7 +1457,10 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{"$ref":"#/$defs/Artifact"}
   },
@@ -1483,7 +1493,10 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{
       "type":"object","additionalProperties":false,
@@ -1499,6 +1512,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
     "input":{
       "type":"object","additionalProperties":false,
       "properties":{
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "topic":{"type":"string","minLength":1},
         "lang":{"enum":["en","ar"],"default":"en"}
       }
@@ -1540,6 +1554,8 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
 - Maximum total serialized request size is 1 MiB.
 
 Deduplication is keyed by authenticated client identity, session, tool, and request ID. `start_session` uses client identity, tool, and request ID.
+
+Only `start_session`, `execute_batch`, `press_dpad` and `save_test` require a request ID and are deduplicated. Every other tool accepts one and ignores it: the call runs again.
 
 - Same ID and same canonical payload returns the prior result or current in-progress status.
 - Same ID with different payload returns `REQUEST_ID_CONFLICT`.

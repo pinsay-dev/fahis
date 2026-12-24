@@ -514,7 +514,7 @@ func TestToolFailures(t *testing.T) {
 			rawButton(1, "B", driver.Bounds{0, 200, 500, 300}, true)))
 	})
 	e = h.mustFail(h.call("get_focused_element", map[string]any{"sessionId": id}), "DRIVER_ERROR")
-	if e.Message != "multiple focused elements" {
+	if e.Message != "multiple focused elements"+assertion.ManyFocusedHint {
 		t.Errorf("message %q", e.Message)
 	}
 
@@ -933,9 +933,9 @@ func TestInvalidInputNamesMissingFields(t *testing.T) {
 	if got := msg("press_dpad", map[string]any{"sessionId": id}); got != `invalid input at /: missing required fields "requestId", "key"` {
 		t.Errorf("press_dpad: %q", got)
 	}
-	// An unknown field and a wrong type keep the old message: the caller's names and values stay out of it.
+	// A name only the caller knows and a wrong type: the caller's names and values stay out of the message.
 	for _, tc := range []struct{ tool, raw, want string }{
-		{"get_screen", `{"sessionId":"s","bogusField":1}`, "INVALID_INPUT: invalid input at /"},
+		{"get_screen", `{"sessionId":"s","bogusField":1}`, `INVALID_INPUT: invalid input at /: 1 unknown field; accepted: "cursor", "maxElements", "requestId", "sessionId"`},
 		{"press_dpad", `{"sessionId":"s","requestId":"r","key":"UP","repeat":"x"}`, "INVALID_INPUT: invalid input at /repeat"},
 		// A missing field inside a oneOf: the first branch may not be the one meant, so nothing is named.
 		{"assert_state", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"text":{}}}}`, "INVALID_INPUT: invalid input at /predicate/selector/text"},

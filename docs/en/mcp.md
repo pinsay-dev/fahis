@@ -112,13 +112,19 @@ The tool `get_docs` returns the documentation built into the installed Fahis, th
 | `execute_batch` | Runs actions in order; stops at the first failure; no rollback. | Yes |
 | `press_dpad` | Presses `UP`, `DOWN`, `LEFT`, `RIGHT`, `SELECT`, `BACK` or `HOME` (`repeat` 1 to 20); the color keys `RED`, `GREEN`, `YELLOW` and `BLUE` on TV web, Android and Android TV; on Tizen also `MEDIA_PLAY`, `MEDIA_PAUSE`, `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_FAST_FORWARD`, `MEDIA_REWIND`, `MEDIA_NEXT` and `MEDIA_PREVIOUS` (Tizen only; other platforms refuse them with `UNSUPPORTED_CAPABILITY`). `HOME` is refused on Tizen. | Yes |
 | `wait_for` | Waits until a predicate holds. See [Waits and Assertions](waits-assertions.md). | No |
-| `assert_state` | Checks a predicate on a fresh observation; unsatisfied is a failure. | No |
-| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none) and `texts`, the visible texts of that element and of what is inside it (an element with no text gives its accessible name; at most 20). | No |
+| `assert_state` | Checks a predicate on one fresh observation; unsatisfied is a failure. Right after a key that scrolls the screen, use `wait_for` ([why](waits-assertions.md#after-a-key-that-scrolls)). | No |
+| `get_focused_element` | Returns the one focused element (`ELEMENT_NOT_FOUND` when none) as `element` and, beside it in `data` (not inside `element`), `texts`: the visible texts of that element and of what is inside it (an element with no text gives its accessible name; at most 20). When several elements have focus it fails; see [Two Focused Elements](waits-assertions.md#two-focused-elements). | No |
 | `capture_screenshot` | Stores a screenshot as an artifact under the privacy policy. | No |
 | `save_test` | Exports the session as a test file. | Writes a file |
 | `end_session` | Closes the session. | No |
 
-Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp/<tool>.output.json`; the server validates every call against its input schema and rejects unknown fields.
+Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp/<tool>.output.json`; the server validates every call against its input schema and rejects unknown fields. For an unknown field the `INVALID_INPUT` message says where it is and which fields are accepted there:
+
+```text
+invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
+```
+
+An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value. When a predicate's `kind` or an action's `op` is itself wrong, the message gives only that place.
 
 Actions allowed in `execute_batch`: `tap`, `long_press`, `fill`, `swipe`, `navigate`, `press_dpad`, `launch`, `terminate`, `wait`, `assert`, and the [new actions](#new-actions) `open_link`, `press_key`, `hide_keyboard`, `erase_text`, `clear_state`, `add_media`. Their fields are the same as the YAML step bodies (see [YAML Tests](yaml-tests.md)), written as `{"op": "tap", "target": {...}}`.
 
@@ -183,6 +189,8 @@ A failure envelope carries `code`, `message`, `retryable` and `outcome` (plus `s
 - Same `requestId` and same arguments: the stored result is returned and nothing runs again.
 - Same `requestId` and different arguments: `REQUEST_ID_CONFLICT`.
 - Same `requestId` while the first call is still running: `SESSION_BUSY`.
+
+The other tools (`get_screen`, `get_screen_diff`, `wait_for`, `assert_state`, `get_focused_element`, `capture_screenshot`, `end_session` and `get_docs`) accept a `requestId` and ignore it: the call runs again every time, and never returns a stored result or `REQUEST_ID_CONFLICT`. You can send one on every call.
 
 Arguments are compared as canonical JSON without `requestId`. Records live as long as the session and 10 minutes after it ends (10 minutes after the result for a request with no session), up to 10,000 records (`RESOURCE_LIMIT` beyond that). A failure that certainly never started (`SESSION_BUSY`, `RESOURCE_LIMIT`, `SESSION_NOT_FOUND`) is not stored, so resending it as it was is safe.
 

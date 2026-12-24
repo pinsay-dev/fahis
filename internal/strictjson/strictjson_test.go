@@ -262,3 +262,14 @@ func TestUnmarshalerOtherCodeStaysInvalidInput(t *testing.T) {
 		t.Fatalf("err = %v, want INVALID_INPUT with the generic message", err)
 	}
 }
+
+func TestIsUnknownMember(t *testing.T) {
+	var v struct {
+		A int `json:"a"`
+	}
+	for in, want := range map[string]bool{`{"a":1}`: false, `{"b":1}`: true, `{"A":1}`: false, `{"a":1,"a":2}`: false, `{`: false} {
+		if err := Decode([]byte(in), &v, Options{}); IsUnknownMember(err) != want {
+			t.Errorf("%s: %v, want %v", in, err, want)
+		}
+	}
+}

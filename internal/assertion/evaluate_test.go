@@ -3,6 +3,7 @@ package assertion
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -467,5 +468,65 @@ func TestEvaluateFocusHintSelectorOnFocusPath(t *testing.T) {
 	c, err := Evaluate(Predicate{Kind: KindWithinBounds, Selector: sel("label"), Other: focusedAny}, s, Options{})
 	if err != nil || c.Satisfied || c.Reason != "other_ambiguous" {
 		t.Fatalf("check = %+v, err %v; want other_ambiguous", c, err)
+	}
+}
+
+// A dialog over a card that stays lit: two elements have focus. The check names no winner; its hint points at within,
+// and with within only the element lit inside the dialog is judged.
+func TestTwoFocusedElementsNeedWithin(t *testing.T) {
+	at := func(id, key, parent string, parentIndex int, b driver.Bounds, focused bool) distiller.Element {
+		el := rtlEl(id, "", b)
+		el.Key, el.ParentKey, el.ParentIndex, el.Focused = key, parent, parentIndex, bp(focused)
+		return el
+	}
+	s := snap(driver.Tizen,
+		at("card", "k1", "", -1, driver.Bounds{0, 0, 200, 200}, true),
+		at("card-title", "k2", "k1", 0, driver.Bounds{0, 0, 50, 10}, false),
+		at("dialog", "k3", "", -1, driver.Bounds{0, 0, 400, 400}, false),
+		at("ok", "k4", "k3", 2, driver.Bounds{0, 300, 100, 400}, true),
+		at("ok-label", "k5", "k4", 3, driver.Bounds{0, 310, 50, 320}, false),
+	)
+	yes := true
+	lit := selector.Selector{Atom: selector.Atom{ResourceIDRegex: ".*"}, State: &selector.State{Focused: &yes}}
+	eval := func(p Predicate) Check {
+		t.Helper()
+		c, err := Evaluate(p, s, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	c := eval(Predicate{Kind: KindWithinBounds, Selector: sel("ok-label"), Other: &lit})
+	if c.Satisfied || c.Reason != reasonOtherAmbiguous || HintFor(c, s) != OtherAmbiguousHint {
+		t.Errorf("other: %+v, hint %q", c, HintFor(c, s))
+	}
+	c = eval(Predicate{Kind: KindEnabled, Selector: lit})
+	if c.Satisfied || c.Reason != reasonAmbiguous || HintFor(c, s) != AmbiguousHint {
+		t.Errorf("selector: %+v, hint %q", c, HintFor(c, s))
+	}
+	lit.Within = &selector.Atom{ResourceID: "dialog"}
+	for id, want := range map[string]bool{"ok-label": true, "card-title": false} {
+		if c := eval(Predicate{Kind: KindWithinBounds, Selector: sel(id), Other: &lit}); c.Satisfied != want || HintFor(c, s) != "" {
+			t.Errorf("within the dialog, %s: %+v, hint %q", id, c, HintFor(c, s))
+		}
+	}
+}
+
+// The selector a hint tells the caller to use must be one Fahis accepts.
+func TestHintSelectorsAreValid(t *testing.T) {
+	for _, hint := range []string{ManyFocusedHint, FocusHint} {
+		from := strings.Index(hint, "{resourceIdRegex")
+		if from < 0 {
+			t.Fatalf("no whole selector in %q", hint)
+		}
+		text := strings.TrimSuffix(hint[from:], ")")
+		text = regexp.MustCompile(`(\w+): `).ReplaceAllString(text, `"$1": `)
+		var s selector.Selector
+		if err := json.Unmarshal([]byte(text), &s); err != nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+		if err := s.Validate(); err != nil || s.State == nil {
+			t.Errorf("%s: %v", text, err)
+		}
 	}
 }

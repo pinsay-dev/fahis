@@ -34,7 +34,11 @@ func (s *Server) CallTool(ctx context.Context, client, tool string, args json.Ra
 			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a single JSON object")}))
 		}
 		if key, dup := duplicateMember(args); dup {
-			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments contain a duplicate member "+strconv.Quote(key))}))
+			msg := "arguments contain a duplicate member"
+			if schemaFields()[key] {
+				msg += " " + strconv.Quote(key)
+			}
+			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, msg)}))
 		}
 	}
 	req := gomcp.CallToolRequest{}

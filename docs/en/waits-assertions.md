@@ -79,6 +79,21 @@ The set of fields is closed for every kind. A field that does not belong to the 
 | `other_not_found`, `other_ambiguous` | The same for the `other` selector. |
 | `mismatch` | One element was found and the condition does not hold. |
 
+#### Two Focused Elements
+
+When a dialog opens over a lit card and the card keeps its focus class ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)), two elements have focus. A check that needs the one focused element then ends `ambiguous` or `other_ambiguous`, and `get_focused_element` fails with `multiple focused elements`. Fahis does not pick the one on top, because a wrong guess would pass a check on the wrong element. Name the container with `within`, in both selectors:
+
+```yaml
+- id: yes-is-lit
+  assert:
+    predicate:
+      kind: within_bounds
+      selector: {text: {value: "Yes"}, within: {resourceId: exit-dialog}}
+      other: {resourceIdRegex: ".*", state: {focused: true}, within: {resourceId: exit-dialog}}
+```
+
+`within` matches any element around the lit one: a `resourceId`, an `accessibilityId`, a `role` or a text. `within_bounds` compares positions only, so without `within` on the label too, a label of the card behind the dialog that lies in the same place could pass.
+
 **An absence check passes on a blank or loading screen.** `absent` (and `count` with `expected: 0`) only means that no element matches right now. On a screen of the app that has not drawn anything yet, or still shows a spinner, nothing matches, so the check passes. Fahis cannot tell when an app has finished loading. First `wait` for something the loaded screen always shows, then check the absence:
 
 ```yaml
@@ -149,6 +164,19 @@ Flutter `Semantics` labels appear in the snapshot as `name`, not `text`. Use `na
 With `stableForMs: 0` the first satisfied observation ends the wait. With a value, the predicate must stay satisfied for that long; if an observation is unsatisfied the window starts over. Use it for screens that settle after a transition. If the time runs out, the error is `WAIT_TIMEOUT` with the last state (`satisfied-but-not-stable` when it held but never long enough). Out-of-range values are `INVALID_INPUT`.
 
 In a YAML file, a `wait` step that omits `timeoutMs` or `pollMs` takes `defaults.waitTimeoutMs` and `defaults.pollMs`. Every attempt also has the overall `--timeout` deadline of `fahis run`.
+
+### After a Key That Scrolls
+
+A key press does not wait until the screen stops moving. `assert` looks once, so right after a key that scrolls or animates the screen it can see the element on its way and fail. Use `wait` there, with `stableForMs` for a position, and then `assert` what the test must prove (a wait does not count toward the pass rule):
+
+```yaml
+- id: down
+  press_dpad: {key: DOWN}
+- id: news-in-view
+  wait: {predicate: {kind: within_bounds, selector: {resourceId: news-card}, other: {resourceId: list}}, stableForMs: 300}
+- id: news-is-lit
+  assert: {predicate: {kind: focused, selector: {resourceId: news-card}}}
+```
 
 ### Skipping a Wait That Finds Nothing
 

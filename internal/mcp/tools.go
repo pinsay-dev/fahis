@@ -2,20 +2,19 @@ package mcp
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"image/png"
-	"strconv"
 	"strings"
 	"time"
 
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/assertion"
@@ -80,10 +79,17 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	}
 	// Strict JSON (duplicate and case-confusable members) comes before schema validation and before dedup, so a
 	// refused request reserves and stores nothing.
-	if err := strict(raw); err != nil {
+	var whole json.RawMessage // nesting depth first: nothing below walks arguments that are too deep
+	if err := strictjson.Decode(raw, &whole, strictjson.Options{MaxBytes: maxRequestBytes}); err != nil {
 		return failResult(toolFailure{err: err})
 	}
-	if err := validateInput(name, raw); err != nil {
+	strictErr, schemaErr := strict(raw), validateInput(name, raw)
+	// The strict decoders of predicates, actions and selectors refuse an unknown field too, and their messages may
+	// name a field as the caller wrote it: then the schema check answers (inputMessage).
+	if schemaErr != nil && (strictjson.IsUnknownMember(strictErr) || hasCallerName(raw)) {
+		return failResult(toolFailure{err: schemaErr})
+	}
+	if err := cmp.Or(strictErr, schemaErr); err != nil {
 		return failResult(toolFailure{err: err})
 	}
 	exec := func() *gomcp.CallToolResult {
@@ -108,9 +114,7 @@ func codeOf(err error) string {
 	return string(errcode.DriverError)
 }
 
-// validateInput checks raw against the tool's generated input schema. The message names the instance location and,
-// for a missing required field outside a oneOf or anyOf (there the first branch may not be the one the caller
-// meant), the missing field names from our schema; it never prints a name or value from the caller.
+// validateInput checks raw against the tool's generated input schema; inputMessage says what the error tells.
 func validateInput(name string, raw []byte) error {
 	sch, err := schema.CompileInput(name)
 	if err != nil {
@@ -123,30 +127,7 @@ func validateInput(name string, raw []byte) error {
 	if err := sch.Validate(doc); err != nil {
 		var ve *jsonschema.ValidationError
 		if errors.As(err, &ve) {
-			leaf, branching := ve, false
-			for {
-				switch leaf.ErrorKind.(type) {
-				case *kind.OneOf, *kind.AnyOf:
-					branching = true
-				}
-				if len(leaf.Causes) == 0 {
-					break
-				}
-				leaf = leaf.Causes[0]
-			}
-			msg := "invalid input at /" + strings.Join(leaf.InstanceLocation, "/")
-			if req, ok := leaf.ErrorKind.(*kind.Required); ok && !branching && len(req.Missing) > 0 {
-				quoted := make([]string, len(req.Missing))
-				for i, name := range req.Missing {
-					quoted[i] = strconv.Quote(name)
-				}
-				noun := "field"
-				if len(quoted) > 1 {
-					noun = "fields"
-				}
-				msg += ": missing required " + noun + " " + strings.Join(quoted, ", ")
-			}
-			return failure(errcode.InvalidInput, msg)
+			return failure(errcode.InvalidInput, inputMessage(name, doc, ve))
 		}
 		return failure(errcode.InvalidInput, "invalid input")
 	}
@@ -305,6 +286,7 @@ func applyLocale(ctx context.Context, o *target.Opened, locale string, launch bo
 
 type getScreenInput struct {
 	SessionID   string `json:"sessionId"`
+	RequestID   string `json:"requestId"` // accepted and ignored (SPEC §10.4)
 	Cursor      string `json:"cursor"`
 	MaxElements *int   `json:"maxElements"`
 }
@@ -338,6 +320,7 @@ func (s *Server) getScreen(ctx context.Context, owner string, in *getScreenInput
 
 type getDiffInput struct {
 	SessionID      string `json:"sessionId"`
+	RequestID      string `json:"requestId"` // accepted and ignored (SPEC §10.4)
 	BaseSnapshotID string `json:"baseSnapshotId"`
 }
 
@@ -456,6 +439,7 @@ func (s *Server) inheritMatch(p *assertion.Predicate) {
 
 type waitInput struct {
 	SessionID   string              `json:"sessionId"`
+	RequestID   string              `json:"requestId"` // accepted and ignored (SPEC §10.4)
 	Predicate   assertion.Predicate `json:"predicate"`
 	TimeoutMs   *int                `json:"timeoutMs"`
 	PollMs      *int                `json:"pollMs"`
@@ -502,6 +486,7 @@ func (s *Server) waitFor(ctx context.Context, owner string, in *waitInput) (any,
 
 type assertInput struct {
 	SessionID string              `json:"sessionId"`
+	RequestID string              `json:"requestId"` // accepted and ignored (SPEC §10.4)
 	Predicate assertion.Predicate `json:"predicate"`
 }
 
@@ -568,6 +553,7 @@ func focusedTexts(els []distiller.Element, at int) []string {
 
 type sessionInput struct {
 	SessionID string `json:"sessionId"`
+	RequestID string `json:"requestId"` // accepted and ignored (SPEC §10.4)
 }
 
 func (s *Server) getFocusedElement(ctx context.Context, owner string, in *sessionInput) (any, *toolFailure) {
@@ -595,7 +581,7 @@ func (s *Server) getFocusedElement(ctx context.Context, owner string, in *sessio
 			Texts      []string `json:"texts"`
 		}{snap.SnapshotID, snap.Elements[focused[0]], focusedTexts(snap.Elements, focused[0])}, nil
 	}
-	return failAt(failure(errcode.DriverError, "multiple focused elements"), snap.SnapshotID)
+	return failAt(failure(errcode.DriverError, "multiple focused elements"+assertion.ManyFocusedHint), snap.SnapshotID)
 }
 
 // ---- capture_screenshot ----
@@ -725,8 +711,9 @@ func hintWaitErr(err error, check assertion.Check, snap *snapshot.Snapshot, secr
 // ---- get_docs ----
 
 type docsInput struct {
-	Topic string `json:"topic"`
-	Lang  string `json:"lang"`
+	RequestID string `json:"requestId"` // accepted and ignored (SPEC §10.4)
+	Topic     string `json:"topic"`
+	Lang      string `json:"lang"`
 }
 
 func (s *Server) getDocs(_ context.Context, _ string, in *docsInput) (any, *toolFailure) {

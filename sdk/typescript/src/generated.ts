@@ -41,10 +41,10 @@ export type Viewport = { height: number; insets: number[]; rotation: 0 | 90 | 18
 export type StartSessionInput = { headed?: boolean; launch?: boolean; locale?: string; requestId: Id; target: string };
 export type StartSessionData = { capabilities: Capabilities; sessionId: Id; snapshot: Snapshot };
 
-export type GetScreenInput = { cursor?: string; maxElements?: number; sessionId: Id };
+export type GetScreenInput = { cursor?: string; maxElements?: number; requestId?: Id; sessionId: Id };
 export type GetScreenData = Snapshot;
 
-export type GetScreenDiffInput = { baseSnapshotId: Id; sessionId: Id };
+export type GetScreenDiffInput = { baseSnapshotId: Id; requestId?: Id; sessionId: Id };
 export type GetScreenDiffData = Diff;
 
 export type ExecuteBatchInput = { actions: Action[]; expectedSnapshotId?: Id; preconditions?: Predicate[]; requestId: Id; sessionId: Id };
@@ -53,25 +53,25 @@ export type ExecuteBatchData = { completedCount: number; results: { check?: Chec
 export type PressDpadInput = { key: "UP" | "DOWN" | "LEFT" | "RIGHT" | "SELECT" | "BACK" | "HOME" | "RED" | "GREEN" | "YELLOW" | "BLUE" | "MEDIA_PLAY" | "MEDIA_PAUSE" | "MEDIA_PLAY_PAUSE" | "MEDIA_STOP" | "MEDIA_FAST_FORWARD" | "MEDIA_REWIND" | "MEDIA_NEXT" | "MEDIA_PREVIOUS"; repeat?: number; requestId: Id; sessionId: Id };
 export type PressDpadData = Snapshot;
 
-export type WaitForInput = { pollMs?: number; predicate: Predicate; sessionId: Id; stableForMs?: number; timeoutMs?: number };
+export type WaitForInput = { pollMs?: number; predicate: Predicate; requestId?: Id; sessionId: Id; stableForMs?: number; timeoutMs?: number };
 export type WaitForData = { check: Check; snapshot: Snapshot };
 
-export type AssertStateInput = { predicate: Predicate; sessionId: Id };
+export type AssertStateInput = { predicate: Predicate; requestId?: Id; sessionId: Id };
 export type AssertStateData = Check;
 
-export type GetFocusedElementInput = { sessionId: Id };
+export type GetFocusedElementInput = { requestId?: Id; sessionId: Id };
 export type GetFocusedElementData = { element: Element | null; snapshotId: Id; texts?: string[] };
 
-export type CaptureScreenshotInput = { sessionId: Id };
+export type CaptureScreenshotInput = { requestId?: Id; sessionId: Id };
 export type CaptureScreenshotData = Artifact;
 
 export type SaveTestInput = { format?: "yaml" | "typescript"; name: string; overwrite?: boolean; path: string; requestId: Id; sessionId: Id };
 export type SaveTestData = { path: string; status: "draft" | "validated"; warnings: string[] };
 
-export type EndSessionInput = { sessionId: Id };
+export type EndSessionInput = { requestId?: Id; sessionId: Id };
 export type EndSessionData = { closed: true; warnings: string[] };
 
-export type GetDocsInput = { lang?: "en" | "ar"; topic?: string };
+export type GetDocsInput = { lang?: "en" | "ar"; requestId?: Id; topic?: string };
 export type GetDocsData = { lang?: "en" | "ar"; text?: string; topic?: string; topics?: { kind: "doc" | "skill"; name: string; title: string }[] };
 
 export type ToolName = "start_session" | "get_screen" | "get_screen_diff" | "execute_batch" | "press_dpad" | "wait_for" | "assert_state" | "get_focused_element" | "capture_screenshot" | "save_test" | "end_session" | "get_docs";

@@ -26,6 +26,15 @@ type Options struct {
 	AllowUnknownFields bool
 }
 
+const unknownMember = "unknown member "
+
+// IsUnknownMember reports a refusal by Decode, at any depth, whose message names a member that no known field matches:
+// that name is the sender's own text.
+func IsUnknownMember(err error) bool {
+	e, ok := errcode.As(err)
+	return ok && e.Code == errcode.InvalidInput && strings.HasPrefix(e.Message, unknownMember)
+}
+
 const (
 	defaultMaxBytes = 1 << 20
 	defaultMaxDepth = 64
@@ -173,7 +182,7 @@ func checkMembers(data []byte, t reflect.Type, path string, allowUnknown bool) e
 				if allowUnknown {
 					continue
 				}
-				return invalid(fmt.Sprintf("unknown member %q at %s", k, path), nil)
+				return invalid(fmt.Sprintf(unknownMember+"%q at %s", k, path), nil)
 			}
 			if err := checkMembers(raw, ft, path+"."+k, allowUnknown); err != nil {
 				return err

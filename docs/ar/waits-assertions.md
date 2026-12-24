@@ -79,6 +79,21 @@ title: الانتظار والتحقق
 | `other_not_found`, `other_ambiguous` | الأمر نفسه للمحدّد `other`. |
 | `mismatch` | وُجد عنصر واحد والشرط لا يتحقق. |
 
+#### عنصران عليهما التركيز
+
+إذا فُتح مربع حوار فوق بطاقة مضيئة وبقي صنف التركيز على البطاقة ([إعداد التلفاز](tv-setup.md#التركيز-المعروض-بصنف-css)) صار التركيز على عنصرين. فينتهي الفحص الذي يحتاج العنصر الوحيد المُركَّز عليه بالقيمة `ambiguous` أو `other_ambiguous`، وتفشل `get_focused_element` بالرسالة `multiple focused elements`. ولا يختار فاحِص العنصر الأعلى، لأن التخمين الخطأ ينجّح الفحص على العنصر الخطأ. حدّد الحاوية بالحقل `within` في المحدّدين معاً:
+
+```yaml
+- id: yes-is-lit
+  assert:
+    predicate:
+      kind: within_bounds
+      selector: {text: {value: "نعم"}, within: {resourceId: exit-dialog}}
+      other: {resourceIdRegex: ".*", state: {focused: true}, within: {resourceId: exit-dialog}}
+```
+
+يطابق `within` أي عنصر يحيط بالعنصر المضيء: بالحقل `resourceId` أو `accessibilityId` أو `role` أو بنص. ويقارن `within_bounds` المواضع فقط، فبدون `within` على العنوان أيضاً قد ينجح الفحص بعنوان على البطاقة التي خلف مربع الحوار إذا وقع في المكان نفسه.
+
 **فحص الغياب ينجح على شاشة فارغة أو قيد التحميل.** معنى `absent` (و`count` مع `expected: 0`) أن لا عنصر يطابق في هذه اللحظة فقط. فعلى شاشة للتطبيق لم ترسم شيئاً بعد، أو ما زالت تعرض مؤشر تحميل، لا يطابق شيء، فينجح الفحص. ولا يستطيع فاحِص أن يعرف متى انتهى التطبيق من التحميل. انتظر أولاً بـ`wait` شيئاً تعرضه الشاشة المحمّلة دائماً، ثم افحص الغياب:
 
 ```yaml
@@ -149,6 +164,19 @@ predicate:
 مع `stableForMs: 0` تنهي أول مراقبة متحققة الانتظار. ومع قيمة أخرى يجب أن يبقى الشرط متحققاً طوال تلك المدة؛ وإذا كانت مراقبة غير متحققة تبدأ النافذة من جديد. استخدمها للشاشات التي تستقر بعد انتقال. وإذا انتهى الوقت فالخطأ `WAIT_TIMEOUT` مع آخر حالة (`satisfied-but-not-stable` إن تحقق الشرط ولم يدم كفاية). القيم خارج المدى `INVALID_INPUT`.
 
 في ملف YAML تأخذ خطوة `wait` التي تحذف `timeoutMs` أو `pollMs` القيمتين `defaults.waitTimeoutMs` و`defaults.pollMs`. ولكل محاولة أيضاً المهلة الكلية `--timeout` في `fahis run`.
+
+### بعد زر يمرر الشاشة
+
+لا تنتظر ضغطة الزر حتى تتوقف الشاشة عن الحركة. و`assert` ينظر مرة واحدة، فبعد زر يمرر الشاشة أو يحركها مباشرةً قد يرى العنصر في طريقه فيفشل. استخدم هنا `wait`، ومعه `stableForMs` إن كنت تفحص موضعاً، ثم تحقق بـ`assert` مما يجب أن يثبته الاختبار (الانتظار لا يُحتسب في قاعدة النجاح):
+
+```yaml
+- id: down
+  press_dpad: {key: DOWN}
+- id: news-in-view
+  wait: {predicate: {kind: within_bounds, selector: {resourceId: news-card}, other: {resourceId: list}}, stableForMs: 300}
+- id: news-is-lit
+  assert: {predicate: {kind: focused, selector: {resourceId: news-card}}}
+```
 
 ### تخطّي انتظار لا يجد شيئاً
 

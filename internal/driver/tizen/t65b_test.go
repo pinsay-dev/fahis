@@ -82,18 +82,24 @@ func TestHelperProcess(t *testing.T) {
 	}
 }
 
+// childLimit is how long a test waits for a child process before it calls it a hang. macOS can take over 10 s to
+// start one (seen just after the Mac woke from sleep), so no shorter limit may wait for its output.
+const childLimit = 2 * time.Minute
+
 func TestExecRunnerKillsOnOutputOverflow(t *testing.T) {
 	for _, mode := range []string{"stdout", "stderr"} {
 		t.Run(mode, func(t *testing.T) {
 			pidFile := filepath.Join(t.TempDir(), "pid")
 			t.Setenv("FAHIS_TIZEN_HELPER", mode)
 			t.Setenv("FAHIS_TIZEN_PID", pidFile)
-			start := time.Now()
-			out, errOut, err := ExecRunner{}.Run(context.Background(), os.Args[0], []string{"-test.run=^TestHelperProcess$"}, nil)
-			wantCode(t, err, errcode.ResourceLimit)
-			if d := time.Since(start); d > 5*time.Second {
-				t.Fatalf("took %v", d)
+			// The limit only ends a hang: Run must return on overflow by itself.
+			ctx, cancel := context.WithTimeout(context.Background(), childLimit)
+			defer cancel()
+			out, errOut, err := ExecRunner{}.Run(ctx, os.Args[0], []string{"-test.run=^TestHelperProcess$"}, nil)
+			if ctx.Err() != nil {
+				t.Fatalf("Run did not return on overflow within %v", childLimit)
 			}
+			wantCode(t, err, errcode.ResourceLimit)
 			if len(out) > outputCap || len(errOut) > outputCap {
 				t.Fatalf("returned %d/%d bytes", len(out), len(errOut))
 			}

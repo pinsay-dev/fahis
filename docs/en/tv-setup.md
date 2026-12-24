@@ -85,7 +85,7 @@ Many TV web apps never move the browser's focus: they put a class on the lit ele
 }
 ```
 
-The `focused` predicate, `state: {focused: true}` and `get_focused_element` then follow the class, and the browser's own focus is ignored. Hidden elements that keep the class do not count. When a row and a card inside it both have the class, the card is the focused one. The card's label is often in a child element, not on the card. `focused` with `text` then fails on the label, and the failure says that the label is inside the focused element and does not have focus itself. Fahis does not count it as focused: a focused row or list holds many labels, so a check for the wrong card would pass. To check a lit card that has no `id`, check that its title lies inside the focused element:
+The `focused` predicate, `state: {focused: true}` and `get_focused_element` then follow the class, and the browser's own focus is ignored. Hidden elements that keep the class do not count. When a row and a card inside it both have the class, the card is the focused one. When a dialog opens over a card that keeps the class, two elements are focused: [name the dialog with `within`](waits-assertions.md#two-focused-elements). The card's label is often in a child element, not on the card. `focused` with `text` then fails on the label, and the failure says that the label is inside the focused element and does not have focus itself. Fahis does not count it as focused: a focused row or list holds many labels, so a check for the wrong card would pass. To check a lit card that has no `id`, check that its title lies inside the focused element:
 
 ```yaml
 assert: {predicate: {kind: within_bounds, selector: {text: {value: "Movies"}}, other: {resourceIdRegex: ".*", state: {focused: true}}}}

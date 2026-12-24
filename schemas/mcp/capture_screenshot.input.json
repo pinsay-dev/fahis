@@ -1648,6 +1648,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "requestId": {
+      "$ref": "#/$defs/Id",
+      "description": "Optional and ignored: the tool runs again on every call."
+    },
     "sessionId": {
       "$ref": "#/$defs/Id"
     }

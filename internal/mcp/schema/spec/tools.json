@@ -29,6 +29,7 @@
       "required":["sessionId"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "cursor":{"type":"string"},
         "maxElements":{"type":"integer","minimum":1,"maximum":200,"default":200}
       }
@@ -42,6 +43,7 @@
       "required":["sessionId","baseSnapshotId"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "baseSnapshotId":{"$ref":"#/$defs/Id"}
       }
     },
@@ -109,6 +111,7 @@
       "required":["sessionId","predicate"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "predicate":{"$ref":"#/$defs/Predicate"},
         "timeoutMs":{"type":"integer","minimum":0,"maximum":120000,"default":10000},
         "pollMs":{"type":"integer","minimum":50,"maximum":5000,"default":200},
@@ -131,6 +134,7 @@
       "required":["sessionId","predicate"],
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "predicate":{"$ref":"#/$defs/Predicate"}
       }
     },
@@ -141,7 +145,10 @@
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{
       "type":"object","additionalProperties":false,
@@ -158,7 +165,10 @@
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{"$ref":"#/$defs/Artifact"}
   },
@@ -191,7 +201,10 @@
     "input":{
       "type":"object","additionalProperties":false,
       "required":["sessionId"],
-      "properties":{"sessionId":{"$ref":"#/$defs/Id"}}
+      "properties":{
+        "sessionId":{"$ref":"#/$defs/Id"},
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."}
+      }
     },
     "output":{
       "type":"object","additionalProperties":false,
@@ -207,6 +220,7 @@
     "input":{
       "type":"object","additionalProperties":false,
       "properties":{
+        "requestId":{"$ref":"#/$defs/Id","description":"Optional and ignored: the tool runs again on every call."},
         "topic":{"type":"string","minLength":1},
         "lang":{"enum":["en","ar"],"default":"en"}
       }
