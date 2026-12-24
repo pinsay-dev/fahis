@@ -81,18 +81,18 @@ The set of fields is closed for every kind. A field that does not belong to the 
 
 #### Two Focused Elements
 
-When a dialog opens over a lit card and the card keeps its focus class ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)), two elements have focus. A check that needs the one focused element then ends `ambiguous` or `other_ambiguous`, and `get_focused_element` fails with `multiple focused elements`. Fahis does not pick the one on top, because a wrong guess would pass a check on the wrong element. Name the container with `within`:
+When a dialog opens over a lit card and the card keeps its focus class ([TV Setup](tv-setup.md#focus-shown-with-a-css-class)), two elements have focus. A check that needs the one focused element then ends `ambiguous` or `other_ambiguous`, and `get_focused_element` fails with `multiple focused elements`. Fahis does not pick the one on top, because a wrong guess would pass a check on the wrong element. Name the container with `within`, in both selectors:
 
 ```yaml
 - id: yes-is-lit
   assert:
     predicate:
       kind: within_bounds
-      selector: {text: {value: "Yes"}}
+      selector: {text: {value: "Yes"}, within: {resourceId: exit-dialog}}
       other: {resourceIdRegex: ".*", state: {focused: true}, within: {resourceId: exit-dialog}}
 ```
 
-`within` matches any element around the lit one: a `resourceId`, an `accessibilityId`, a `role` or a text. The card behind the dialog is not inside it, so it cannot satisfy the check.
+`within` matches any element around the lit one: a `resourceId`, an `accessibilityId`, a `role` or a text. `within_bounds` compares positions only, so without `within` on the label too, a label of the card behind the dialog that lies in the same place could pass.
 
 **An absence check passes on a blank or loading screen.** `absent` (and `count` with `expected: 0`) only means that no element matches right now. On a screen of the app that has not drawn anything yet, or still shows a spinner, nothing matches, so the check passes. Fahis cannot tell when an app has finished loading. First `wait` for something the loaded screen always shows, then check the absence:
 

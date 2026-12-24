@@ -79,6 +79,10 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	}
 	// Strict JSON (duplicate and case-confusable members) comes before schema validation and before dedup, so a
 	// refused request reserves and stores nothing.
+	var whole json.RawMessage // nesting depth first: nothing below walks arguments that are too deep
+	if err := strictjson.Decode(raw, &whole, strictjson.Options{MaxBytes: maxRequestBytes}); err != nil {
+		return failResult(toolFailure{err: err})
+	}
 	strictErr, schemaErr := strict(raw), validateInput(name, raw)
 	// The strict decoders of predicates, actions and selectors refuse an unknown field too, and their messages may
 	// name a field as the caller wrote it: then the schema check answers (inputMessage).

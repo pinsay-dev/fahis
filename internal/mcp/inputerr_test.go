@@ -115,6 +115,17 @@ func TestInvalidInputNamesTheRightCase(t *testing.T) {
 	}
 }
 
+func TestTooDeepArgumentsAreRefusedFirst(t *testing.T) {
+	h := newHarness(t, listScene(2, 0), nil)
+	var deep any = 1
+	for range 100 {
+		deep = map[string]any{"hunter2": deep}
+	}
+	if got := h.mustFail(h.call("get_screen", map[string]any{"sessionId": deep}), "INVALID_INPUT").Message; got != "JSON nesting exceeds 64" {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestDuplicateMemberNeverEchoesTheCaller(t *testing.T) {
 	h := newHarness(t, listScene(2, 0), nil)
 	for raw, want := range map[string]string{

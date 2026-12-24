@@ -13,11 +13,11 @@ const FocusHint = ` (this element does not have focus itself: it is inside the f
 // matches itself: which one is on top is not known from the element list, so it could judge the wrong one.
 const (
 	AmbiguousHint      = ` (the selector matches several elements; to look inside one container only, such as an open dialog, add within to it: within: {resourceId: "<the dialog's id>"})`
-	OtherAmbiguousHint = ` (the other selector matches several elements; to look inside one container only, such as an open dialog, add within to it: within: {resourceId: "<the dialog's id>"})`
+	OtherAmbiguousHint = ` (the other selector matches several elements; to look inside one container only, such as an open dialog, add within to it, and to the selector too when its element is in there: within: {resourceId: "<the dialog's id>"})`
 )
 
 // ManyFocusedHint is appended when a call needs the one focused element and the screen has several.
-const ManyFocusedHint = ` (such as a dialog over a card that stays lit); to check the one in the dialog, use a selector with state: {focused: true} and within: {resourceId: "<the dialog's id>"}`
+const ManyFocusedHint = ` (such as a dialog over a card that stays lit); to check the one in the dialog, use the selector {resourceIdRegex: ".*", state: {focused: true}, within: {resourceId: "<the dialog's id>"}}`
 
 // HintFor returns AmbiguousHint or OtherAmbiguousHint when c is unsatisfied because a selector matches several elements, NameHint when c is an unsatisfied text check whose unique subject in snap has empty text and a
 // non-empty name, FocusHint when c is an unsatisfied focused check whose unique subject has a focused ancestor (FocusPathHint instead of

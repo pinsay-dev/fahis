@@ -124,7 +124,7 @@ Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value.
+An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value. When a predicate's `kind` or an action's `op` is itself wrong, the message gives only that place.
 
 Actions allowed in `execute_batch`: `tap`, `long_press`, `fill`, `swipe`, `navigate`, `press_dpad`, `launch`, `terminate`, `wait`, `assert`, and the [new actions](#new-actions) `open_link`, `press_key`, `hide_keyboard`, `erase_text`, `clear_state`, `add_media`. Their fields are the same as the YAML step bodies (see [YAML Tests](yaml-tests.md)), written as `{"op": "tap", "target": {...}}`.
 

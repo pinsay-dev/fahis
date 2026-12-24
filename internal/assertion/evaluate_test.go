@@ -3,6 +3,7 @@ package assertion
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -507,6 +508,25 @@ func TestTwoFocusedElementsNeedWithin(t *testing.T) {
 	for id, want := range map[string]bool{"ok-label": true, "card-title": false} {
 		if c := eval(Predicate{Kind: KindWithinBounds, Selector: sel(id), Other: &lit}); c.Satisfied != want || HintFor(c, s) != "" {
 			t.Errorf("within the dialog, %s: %+v, hint %q", id, c, HintFor(c, s))
+		}
+	}
+}
+
+// The selector a hint tells the caller to use must be one Fahis accepts.
+func TestHintSelectorsAreValid(t *testing.T) {
+	for _, hint := range []string{ManyFocusedHint, FocusHint} {
+		from := strings.Index(hint, "{resourceIdRegex")
+		if from < 0 {
+			t.Fatalf("no whole selector in %q", hint)
+		}
+		text := strings.TrimSuffix(hint[from:], ")")
+		text = regexp.MustCompile(`(\w+): `).ReplaceAllString(text, `"$1": `)
+		var s selector.Selector
+		if err := json.Unmarshal([]byte(text), &s); err != nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+		if err := s.Validate(); err != nil || s.State == nil {
+			t.Errorf("%s: %v", text, err)
 		}
 	}
 }

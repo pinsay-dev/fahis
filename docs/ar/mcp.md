@@ -124,7 +124,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص أو خالف أحدها في حالة الأحرف فقط؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تعيد هذه الرسالة أي قيمة.
+لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص أو خالف أحدها في حالة الأحرف فقط؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تعيد هذه الرسالة أي قيمة. وإذا كان `kind` في الشرط أو `op` في الإجراء نفسه خطأً فالرسالة تذكر موضعه فقط.
 
 الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 

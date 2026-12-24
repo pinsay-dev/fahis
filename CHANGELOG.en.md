@@ -5,7 +5,7 @@
 ## Unreleased
 
 ### Added
-- MCP: every tool accepts a `requestId`. `start_session`, `execute_batch`, `press_dpad` and `save_test` still require it and never run the same request twice; the others ignore it and run again on every call ([MCP Server](docs/en/mcp.md#retries-without-repeating-requestid)). Proven with `fahis mcp` on Chrome 159.
+- MCP: every tool accepts a `requestId`. `start_session`, `execute_batch`, `press_dpad` and `save_test` still require it and follow the same rules as before; the others ignore it and run again on every call ([MCP Server](docs/en/mcp.md#retries-without-repeating-requestid)). Proven with `fahis mcp` on Chrome 159.
 
 ### Fixed
 - MCP: an `INVALID_INPUT` for an unknown field says where it is and lists the accepted fields, also inside a predicate, a selector or a batch action. The field is named only when it is a field of some Fahis tool; any other name, and every value, stays out of the message. Before, it said only `invalid input at /`, or repeated a name the caller wrote inside a predicate. Proven with `fahis mcp` on Chrome 159.
