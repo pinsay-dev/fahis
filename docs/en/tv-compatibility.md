@@ -98,7 +98,7 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
 - Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
 - A slowed desktop is not a TV. `cpuSlowdown` slows the page's script only, not timers, network, graphics or memory.
-- The measured slowdown can be lower than the one asked for: 4x gave 2.2x to 2.5x in an emulated Chromium 63 container. The report shows both.
+- The measured slowdown can be lower than the one asked for: 4x gave 2.0x to 2.5x in an emulated Chromium 63 container. The report shows both.
 - Numbers from different machines, browsers or slowdowns do not compare.
 - Layer counts differ between browser versions, and between a desktop and a TV. A high count is a place to look, not proof.
 - On Chromium 63 a layout change that looks the same can count as the first change, so a whole-page time can come too early. Use `in`.

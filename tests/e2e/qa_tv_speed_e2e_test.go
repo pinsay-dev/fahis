@@ -56,7 +56,7 @@ var speedCases = map[string]speedCase{
 	"in-scroll":      {speedDemo, "mode=scroll", []string{"measure_response: {keys: [RIGHT], presses: 5, in: {resourceId: list}}"}},
 	"in-shadow":      {speedDemo, "mode=shadow", []string{"measure_response: {keys: [RIGHT], presses: 5, in: {resourceId: host}}"}},
 	"in-rerender":    {speedQA, "mode=rerender", []string{"measure_response: {keys: [RIGHT], presses: 5, in: {resourceId: grid}}"}},
-	"slowdown":       {speedQA, "mode=loop", []string{"measure_response: {keys: [RIGHT], presses: 5}", "measure_response: {keys: [RIGHT], presses: 5, cpuSlowdown: 4}"}},
+	"slowdown":       {speedQA, "mode=loop", []string{"measure_response: {keys: [RIGHT], presses: 11}", "measure_response: {keys: [RIGHT], presses: 11, cpuSlowdown: 4}"}},
 	"stopped":        {speedQA, "mode=class", []string{"measure_response: {keys: [RIGHT, LEFT], presses: 50, cpuSlowdown: 6}"}},
 	"layers":         {speedDemo, "mode=class&raised=1", []string{"measure_layers: {maxLayers: 10000}"}},
 	"layers-ten":     {speedQA, "mode=class", slices.Repeat([]string{"measure_layers: {}"}, 10)},
@@ -415,7 +415,8 @@ func TestSpeedQAAC7InSeesEveryChange(t *testing.T) {
 
 // AC 8: the slowdown is on while the keys are pressed, not only while Fahis checks it. The page does a fixed amount of
 // work per key, so its time must grow; a page that waits for a time (mode=delay, mode=work) cannot show this. 1.6 is
-// under the weakest slowdown measured at 4x (2.2, on Chromium 63).
+// under the weakest slowdown measured at 4x (2.0, on Chromium 63). An old engine slows script in uneven slices, so the
+// work per key is long and the presses are many: with 40 ms and 5 presses the ratio came down to 1.6 by chance.
 func TestSpeedQAAC8SlowdownReachesTheKeys(t *testing.T) {
 	r := runSpeedCase(t, "slowdown")
 	r.passed(t, 2)

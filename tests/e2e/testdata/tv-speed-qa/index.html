@@ -21,7 +21,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
 //   mode=class     a key moves the class "on" (default)
 //   mode=dead      a key does nothing
 //   mode=unseen    a key changes only an attribute and a display:none element: nothing on screen changes
-//   mode=loop      a fixed amount of script (about 40 ms, sized once at load), then as class
+//   mode=loop      a fixed amount of script (about 120 ms, sized once at load), then as class
 //   mode=rerender  a key replaces the whole #grid element, as a framework may
 //   mode=preview   RIGHT moves the class at once and changes #other 1.2 s later; LEFT does nothing
 //   skip=N         every Nth press of a key does nothing
@@ -63,8 +63,8 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
   if (mode === 'loop') {
     for (var t = 0; t < 12; t++) {
       var took = work(loops);
-      if (took >= 35 && took <= 45) { break; }
-      loops = Math.round(loops * Math.min(5, 40 / Math.max(took, 1)));
+      if (took >= 105 && took <= 135) { break; }
+      loops = Math.round(loops * Math.min(5, 120 / Math.max(took, 1)));
     }
   }
 
