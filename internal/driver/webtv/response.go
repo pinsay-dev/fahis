@@ -73,6 +73,35 @@ func missingMethod(method string, err error) error {
 	return err
 }
 
+// also names a failed clean-up beside the error of the work itself, which keeps its code and outcome. A browser without
+// the command of the clean-up has nothing left on.
+func also(err, cerr error) error {
+	switch {
+	case cerr == nil:
+		return err
+	case err == nil:
+		return cerr
+	}
+	for e, ok := errcode.As(cerr); ok; e, ok = errcode.As(e.Cause) {
+		if e.Code == errcode.UnsupportedCapability {
+			return err
+		}
+	}
+	left := cerr.Error()
+	if e, ok := errcode.As(cerr); ok {
+		left = e.Message
+	}
+	if strings.Contains(err.Error(), left) {
+		return err
+	}
+	if e, ok := errcode.As(err); ok {
+		both := *e
+		both.Message += "; also: " + left
+		return &both
+	}
+	return errcode.Wrap(errcode.DriverError, err.Error()+"; also: "+left, err)
+}
+
 func (d *Driver) rcall(ctx context.Context, method string, params, result any) error {
 	return missingMethod(method, d.client.Call(ctx, method, params, result))
 }
@@ -447,8 +476,7 @@ func (r *roundRun) stopScript(ctx context.Context) error {
 	return nil
 }
 
-// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind. Its error is the first of the
-// two; both are tried.
+// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind. Both are tried.
 func (r *roundRun) cleanupPress(ctx context.Context) error {
 	cctx, cancel := cleanupCtx(ctx)
 	defer cancel()
@@ -458,8 +486,8 @@ func (r *roundRun) cleanupPress(ctx context.Context) error {
 	}
 	sctx, scancel := cleanupCtx(ctx) // its own time: a trace that never ends uses up the one above
 	defer scancel()
-	if serr := r.stopScript(sctx); serr != nil && err == nil {
-		err = errcode.Wrap(errcode.DriverError, "the page script of the measurement could not be stopped", serr)
+	if serr := r.stopScript(sctx); serr != nil {
+		err = also(err, errcode.Wrap(errcode.DriverError, "the page script of the measurement could not be stopped", serr))
 	}
 	return err
 }
@@ -467,8 +495,8 @@ func (r *roundRun) cleanupPress(ctx context.Context) error {
 // press measures one key press. ok is false when the press had no response.
 func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64, ok bool, err error) {
 	defer func() { // an error of the press itself comes first
-		if cerr := r.cleanupPress(ctx); cerr != nil && err == nil {
-			ms, ok, err = 0, false, cerr
+		if cerr := r.cleanupPress(ctx); cerr != nil {
+			ms, ok, err = 0, false, also(err, cerr)
 		}
 	}()
 	handle := ""
@@ -588,8 +616,8 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 			defer func() {
 				cctx, cancel := cleanupCtx(ctx)
 				defer cancel()
-				if cerr := d.rcall(cctx, "Page.stopScreencast", nil, nil); cerr != nil && err == nil {
-					err = errcode.Wrap(errcode.DriverError, "Page.stopScreencast failed: the screencast may still run", cerr)
+				if cerr := d.rcall(cctx, "Page.stopScreencast", nil, nil); cerr != nil {
+					err = also(err, errcode.Wrap(errcode.DriverError, "Page.stopScreencast failed: the screencast may still run", cerr))
 				}
 			}()
 		}

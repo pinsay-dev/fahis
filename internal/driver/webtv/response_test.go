@@ -957,6 +957,11 @@ func TestMeasureRoundCleanupFailureIsAnError(t *testing.T) {
 	if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), "Page.stopScreencast") || res == nil || p.count("Page.stopScreencast") != 1 {
 		t.Errorf("screencast: %v %v", res, err)
 	}
+	// The measurement failed first: its code stays, and what is left on is named too.
+	_, _, err = run(t, respConfig{rejected: map[string]bool{"Tracing.start": true, "Page.stopScreencast": true}, answer: always(time.Millisecond)}, false, 3)
+	if e, ok := errcode.As(err); !ok || !strings.Contains(e.Message, "Tracing.start") || !strings.Contains(e.Message, "Page.stopScreencast") {
+		t.Errorf("both: %v", err)
+	}
 	for _, armed := range []string{"watch", "clock"} {
 		p := newRespFake(t, respConfig{missing: map[string]bool{"Runtime.evaluate": true}})
 		r := &roundRun{d: p.driver(t), armed: armed}

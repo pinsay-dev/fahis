@@ -148,10 +148,9 @@ func elementText(tbl map[string]string, l runner.LayerResult) string {
 
 var mdEscaper = strings.NewReplacer(`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `~`, `\~`, `&`, `\&`)
 
-// mdLiteral makes Markdown show a text as it is: ids, classes and selectors come from the page. Fahis's own mark for a
-// removed secret stays readable.
+// mdLiteral makes Markdown show a text as it is: ids, classes and selectors come from the page.
 func mdLiteral(s string) string {
-	return strings.ReplaceAll(mdEscaper.Replace(s), `\[REDACTED\]`, "[REDACTED]")
+	return mdEscaper.Replace(s)
 }
 
 // measureMarkdown writes the Markdown sections of a run's results: the last attempt of each test, at the end of the file.

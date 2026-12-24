@@ -58,10 +58,10 @@ end=$(($(date +%s) + 60))
 left=60
 # The page sets its title when it is ready.
 until [ -n "$port" ] && curl -fsS --max-time "$left" --noproxy '*' "http://127.0.0.1:$port/json/list" 2>/dev/null | grep -q '"tv-speed work"'; do
-  left=$((end - $(date +%s)))
-  [ $left -gt 0 ] || die "the page did not load in 60 s"
   sleep 0.2
   [ -f "$work/profile/DevToolsActivePort" ] && port=$(head -n 1 "$work/profile/DevToolsActivePort")
+  left=$((end - $(date +%s))) # last, just before the next request
+  [ $left -gt 0 ] || die "the page did not load in 60 s"
 done
 
 mkdir "$work/project" "$work/home"

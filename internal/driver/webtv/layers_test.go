@@ -3,6 +3,7 @@ package webtv
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -51,11 +52,15 @@ type layersFake struct {
 	nodes      map[int]any     // backendNodeId -> result of DOM.describeNode
 	nodesErr   map[int]int     // backendNodeId -> protocol error code
 	missing    map[string]bool // methods answered with -32601
+	rejected   map[string]bool // methods answered with another protocol error
 }
 
 func (l *layersFake) table(m string, p json.RawMessage) cdpReply {
 	if l.missing[m] {
 		return cdpReply{code: -32601, msg: "'" + m + "' wasn't found"}
+	}
+	if l.rejected[m] {
+		return cdpReply{code: -32000, msg: "refused"}
 	}
 	switch m {
 	case "LayerTree.enable":
@@ -417,5 +422,53 @@ func TestLayersClassesSplitOnAnyWhitespace(t *testing.T) {
 	rep, err := d.MeasureLayers(t.Context())
 	if err != nil || strings.Join(rep.Largest[0].Classes, ",") != "card,on,big" {
 		t.Fatalf("%+v %v", rep, err)
+	}
+}
+
+// The reading failed and the browser was left on as well: the error keeps its code and names both.
+func TestLayersCleanupFailureIsNamedBesideTheFirstError(t *testing.T) {
+	shortLayerWaits(t)
+	lf := &layersFake{rejected: map[string]bool{"DOM.getDocument": true, "LayerTree.disable": true, "DOM.disable": true}}
+	d, _ := lf.driver(t)
+	_, err := d.MeasureLayers(t.Context())
+	e, ok := errcode.As(err)
+	if !ok || e.Code != errcode.DriverError {
+		t.Fatalf("%v", err)
+	}
+	for _, want := range []string{"DOM.getDocument", "LayerTree.disable failed", "DOM.disable failed"} {
+		if !strings.Contains(e.Message, want) {
+			t.Errorf("%q does not name %s", e.Message, want)
+		}
+	}
+}
+
+func TestAlsoKeepsTheFirstError(t *testing.T) {
+	first := errcode.New(errcode.UncertainOutcome, "key press outcome unknown")
+	left := errcode.Wrap(errcode.DriverError, "the page script could not be stopped", errors.New("closed"))
+	if err := also(nil, nil); err != nil {
+		t.Errorf("%v", err)
+	}
+	if err := also(first, nil); err != error(first) {
+		t.Errorf("%v", err)
+	}
+	if err := also(nil, left); err != error(left) {
+		t.Errorf("%v", err)
+	}
+	e, _ := errcode.As(also(first, left))
+	if e.Code != errcode.UncertainOutcome || e.Outcome != errcode.Unknown || e.Message != "key press outcome unknown; also: the page script could not be stopped" {
+		t.Errorf("%+v", e)
+	}
+	if first.Message != "key press outcome unknown" {
+		t.Error("the first error was changed")
+	}
+	if err := also(context.Canceled, left); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "could not be stopped") {
+		t.Errorf("%v", err)
+	}
+	// Said once, and a browser without the command has nothing left on.
+	if err := also(first, first); err != error(first) {
+		t.Errorf("%v", err)
+	}
+	if err := also(first, errcode.Wrap(errcode.DriverError, "x", missingMethod("DOM.disable", &Error{Code: -32601}))); err != error(first) {
+		t.Errorf("%v", err)
 	}
 }

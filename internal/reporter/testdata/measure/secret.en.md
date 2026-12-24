@@ -8,7 +8,7 @@
 
 ## Layers — leak · m2
 
-- Browser: Chrome/63.0.3239.0 [REDACTED]
+- Browser: Chrome/63.0.3239.0 \[REDACTED\]
 - All layers: 2
 - Layers that draw: 1
 - Memory (estimate): 2 KB
@@ -18,7 +18,7 @@
 
 | Size | Memory (estimate) | Browser's reason | Element |
 |---|---|---|---|
-| 8×8 | 2 KB | Opacity | div#id-[REDACTED].user-[REDACTED].row |
+| 8×8 | 2 KB | Opacity | div#id-\[REDACTED\].user-\[REDACTED\].row |
 
 Measured in a desktop browser. Use it to compare builds; it is not the TV's speed.
 
@@ -27,7 +27,7 @@ Layer counts belong to this browser version. Do not compare them, or reuse a max
 ## Response time — leakr · m1
 
 - Browser: Chrome/63.0.3239.0
-- Watched element: #[REDACTED]
+- Watched element: #\[REDACTED\]
 - Limit: none
 
 | Round | Key | Median | Fastest to slowest | Middle 80% | No response |

@@ -315,12 +315,19 @@ func TestMeasureMarkdownShowsPageTextAsItIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`div#\*\*a\*\*\<br\>\|\[x\](y).my\_row\_1.` + "\\`c\\`", `resourceId="\*g\*"`, "because [REDACTED]"} {
+	for _, want := range []string{`div#\*\*a\*\*\<br\>\|\[x\](y).my\_row\_1.` + "\\`c\\`", `resourceId="\*g\*"`, "because \\[REDACTED\\]"} {
 		if !strings.Contains(string(md), want) {
 			t.Errorf("no %s in:\n%s", want, md)
 		}
 	}
 	if strings.Contains(string(md), "tok-9f3a") {
 		t.Error("the secret value is in the report")
+	}
+}
+
+// The page can call an element [REDACTED](address): the report must not make a link of it.
+func TestMeasureMarkdownMarkIsNeverALink(t *testing.T) {
+	if got := mdLiteral("div#[REDACTED](https://example.com)"); got != `div#\[REDACTED\](https://example.com)` {
+		t.Errorf("%s", got)
 	}
 }
