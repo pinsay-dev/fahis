@@ -224,6 +224,39 @@ func accepted(tool string, e *jsonschema.ValidationError) []string {
 	return names
 }
 
+// hasCallerName reports whether raw has a member name, at any depth, that is not one of our schemas' fields. A name
+// that differs from a field only by letter case is not the caller's own text: the message about it may show it.
+func hasCallerName(raw []byte) bool {
+	var doc any
+	if json.Unmarshal(raw, &doc) != nil {
+		return true
+	}
+	var walk func(v any) bool
+	walk = func(v any) bool {
+		switch v := v.(type) {
+		case map[string]any:
+			for name, c := range v {
+				if !schemaFields()[name] && !likeSchemaField(name) || walk(c) {
+					return true
+				}
+			}
+		case []any:
+			return slices.ContainsFunc(v, walk)
+		}
+		return false
+	}
+	return walk(doc)
+}
+
+func likeSchemaField(name string) bool {
+	for f := range schemaFields() {
+		if strings.EqualFold(f, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // inputSchemas holds every tool's input schema as decoded JSON.
 var inputSchemas = sync.OnceValue(func() map[string]any {
 	out := map[string]any{}

@@ -118,13 +118,13 @@ The tool `get_docs` returns the documentation built into the installed Fahis, th
 | `save_test` | Exports the session as a test file. | Writes a file |
 | `end_session` | Closes the session. | No |
 
-Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp/<tool>.output.json`; the server validates every call against its input schema and rejects unknown fields. The `INVALID_INPUT` message says where, and which fields are accepted there:
+Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp/<tool>.output.json`; the server validates every call against its input schema and rejects unknown fields. For an unknown field the `INVALID_INPUT` message says where it is and which fields are accepted there:
 
 ```text
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-An unknown field is named only when it is a field of some Fahis tool; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. Values are never repeated.
+An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value.
 
 Actions allowed in `execute_batch`: `tap`, `long_press`, `fill`, `swipe`, `navigate`, `press_dpad`, `launch`, `terminate`, `wait`, `assert`, and the [new actions](#new-actions) `open_link`, `press_key`, `hide_keyboard`, `erase_text`, `clear_state`, `add_media`. Their fields are the same as the YAML step bodies (see [YAML Tests](yaml-tests.md)), written as `{"op": "tap", "target": {...}}`.
 

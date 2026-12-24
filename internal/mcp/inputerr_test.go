@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -86,6 +87,12 @@ func TestInvalidInputNeverEchoesTheCaller(t *testing.T) {
 		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"fill","target":{"` + secret + `":"x"},"text":"` + secret + `"}]}`},
 		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"launch","appId":"a","arguments":{"` + secret + `":[1]}}]}`},
 		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"` + secret + `"}]}`},
+		{"assert_state", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"resourceId":"x"},"` + secret + `":null}}`},
+		{"assert_state", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"text":{"value":"x","` + secret + `":null}}}}`},
+		{"assert_state", `{"sessionId":"s","predicate":{"kind":"exists","Selector":{"resourceId":"x"},"` + secret + `":1}}`},
+		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"hide_keyboard","` + secret + `":null}]}`},
+		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"tap","target":{"ref":"x","` + secret + `":null}}]}`},
+		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"launch","appId":"a","arguments":{"` + secret + `":null}}]}`},
 		{"press_dpad", `{"sessionId":"s","requestId":"r","key":"` + secret + `"}`},
 	} {
 		var args map[string]any
@@ -95,6 +102,28 @@ func TestInvalidInputNeverEchoesTheCaller(t *testing.T) {
 		got := h.mustFail(h.call(tc[0], args), "INVALID_INPUT").Message
 		if strings.Contains(got, "hunter2") || len(got) > 500 {
 			t.Errorf("%s: %.200s", tc[0], got)
+		}
+	}
+}
+
+// A field that differs from ours only by letter case keeps the message that says so.
+func TestInvalidInputNamesTheRightCase(t *testing.T) {
+	h := newHarness(t, listScene(2, 0), nil)
+	got := h.mustFail(h.call("get_screen", map[string]any{"sessionid": "s"}), "INVALID_INPUT").Message
+	if !strings.Contains(got, `differs from "sessionId" only by case`) {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestDuplicateMemberNeverEchoesTheCaller(t *testing.T) {
+	h := newHarness(t, listScene(2, 0), nil)
+	for raw, want := range map[string]string{
+		`{"sessionId":"a","sessionId":"b"}`: `arguments contain a duplicate member "sessionId"`,
+		`{"hunter2":1,"hunter2":2}`:         `arguments contain a duplicate member"`,
+	} {
+		env, failed := h.srv.CallTool(context.Background(), "A", "get_screen", json.RawMessage(raw))
+		if !failed || strings.Contains(string(env), "hunter2") || !strings.Contains(strings.ReplaceAll(string(env), `\"`, `"`), want) {
+			t.Errorf("%s: %s", raw, env)
 		}
 	}
 }

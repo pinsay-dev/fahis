@@ -94,7 +94,7 @@ func helperMain() {
 }
 
 // childLimit is how long a test waits for a child process before it calls it a hang. macOS can take over 10 s to
-// start one (seen just after the Mac woke from sleep), so no shorter limit may include a start.
+// start one (seen just after the Mac woke from sleep), so no shorter limit may wait for its output.
 const childLimit = 2 * time.Minute
 
 func helperCLI(t *testing.T, mode, url string, wait time.Duration) (CLI, string) {

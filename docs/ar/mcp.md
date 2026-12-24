@@ -118,13 +118,13 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `save_test` | تصدّر الجلسة كملف اختبار. | تكتب ملفاً |
 | `end_session` | تغلق الجلسة. | لا |
 
-مخططات المدخلات والمخرجات في `schemas/mcp/<tool>.input.json` و`schemas/mcp/<tool>.output.json`؛ ويتحقق الخادم من كل استدعاء مقابل مخطط مدخلاته ويرفض الحقول غير المعروفة. وتذكر رسالة `INVALID_INPUT` الموضع والحقول المقبولة فيه:
+مخططات المدخلات والمخرجات في `schemas/mcp/<tool>.input.json` و`schemas/mcp/<tool>.output.json`؛ ويتحقق الخادم من كل استدعاء مقابل مخطط مدخلاته ويرفض الحقول غير المعروفة. وعند حقل غير معروف تذكر رسالة `INVALID_INPUT` موضعه والحقول المقبولة فيه:
 
 ```text
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تُعاد القيم أبداً.
+لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص أو خالف أحدها في حالة الأحرف فقط؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تعيد هذه الرسالة أي قيمة.
 
 الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 
