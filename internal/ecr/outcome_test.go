@@ -170,6 +170,41 @@ func TestOutcomeKeyboardHint(t *testing.T) {
 	}
 }
 
+// TestOutcomeShowsTheUncheckedEnd: a passed attempt whose end check could not be done carries a fixed warning; the
+// replay shows only the warnings that name that (never an ordinary one), for both `pass` and `fixed` (T56).
+func TestOutcomeShowsTheUncheckedEnd(t *testing.T) {
+	passedStep := runner.StepResult{ID: "s01", Status: runner.StepPassed}
+	other := "replaced the automation helper"
+	unchecked := runner.EndUnchecked + " (DRIVER_ERROR): a crash after it would not be seen"
+
+	mPass := oneTasksMap(t)
+	for i := range mPass.Steps {
+		mPass.Steps[i].Observed = ""
+	}
+
+	tr := attempt(runner.Passed, "", passedStep)
+	tr.Attempts[0].Warnings = []string{other, unchecked}
+	if outcome, r := Outcome(mPass, tr); outcome != OutcomePass || r.Verdict != "pass" || !reflect.DeepEqual(r.Warnings, []string{unchecked}) {
+		t.Fatalf("pass with the unchecked end: outcome %s verdict %s warnings %+v", outcome, r.Verdict, r.Warnings)
+	}
+	tr = attempt(runner.Passed, "", passedStep)
+	tr.Attempts[0].Warnings = []string{other}
+	if outcome, r := Outcome(mPass, tr); outcome != OutcomePass || r.Verdict != "pass" || r.Warnings != nil {
+		t.Fatalf("pass without the unchecked end: outcome %s verdict %s warnings %+v", outcome, r.Verdict, r.Warnings)
+	}
+
+	tr = attempt(runner.Passed, "", passedStep)
+	tr.Attempts[0].Warnings = []string{other, unchecked}
+	if outcome, r := Outcome(oneTasksMap(t), tr); outcome != OutcomeFixed || r.Verdict != "pass" || !reflect.DeepEqual(r.Warnings, []string{unchecked}) {
+		t.Fatalf("fixed with the unchecked end: outcome %s verdict %s warnings %+v", outcome, r.Verdict, r.Warnings)
+	}
+	tr = attempt(runner.Passed, "", passedStep)
+	tr.Attempts[0].Warnings = []string{other}
+	if outcome, r := Outcome(oneTasksMap(t), tr); outcome != OutcomeFixed || r.Verdict != "pass" || r.Warnings != nil {
+		t.Fatalf("fixed without the unchecked end: outcome %s verdict %s warnings %+v", outcome, r.Verdict, r.Warnings)
+	}
+}
+
 // A crash after the last step fails the synthetic end-check step, which no compiled step has: the divergence is the
 // last ECR step's.
 func TestOutcomeEndCheckIsTheLastStep(t *testing.T) {

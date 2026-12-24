@@ -15,6 +15,9 @@ import (
 // passed (J: a last tap that crashed the app passed). Negative: the end check is off (tests).
 var endCrashWindow = 2 * time.Second
 
+// EndUnchecked starts the attempt warning that the end check could not be done (ecr replay shows it).
+const EndUnchecked = "the app could not be checked after the last step"
+
 // endReadSlack is added to actionTimeoutMs for the end check's read (a variable so a test can shorten it).
 var endReadSlack = 5 * time.Second
 
@@ -72,11 +75,11 @@ func (e *executor) endCheck(ctx context.Context) (*StepResult, string) {
 	case err == nil && octx.Err() != nil:
 		// The read returned but its own bound ended (the test's time did not): the driver may have dropped a late
 		// sub-read, so the crash state was not really checked.
-		warning = "the app could not be checked after the last step (" + string(errcode.ActionTimeout) + "): a crash after it would not be seen"
+		warning = EndUnchecked + " (" + string(errcode.ActionTimeout) + "): a crash after it would not be seen"
 	case err == nil && snap != nil && snap.AppCrashUnread:
-		warning = "the app could not be checked after the last step (" + string(errcode.DriverError) + "): a crash after it would not be seen"
+		warning = EndUnchecked + " (" + string(errcode.DriverError) + "): a crash after it would not be seen"
 	case err != nil:
-		warning = "the app could not be checked after the last step (" + string(errcode.CodeOf(err)) + "): a crash after it would not be seen"
+		warning = EndUnchecked + " (" + string(errcode.CodeOf(err)) + "): a crash after it would not be seen"
 	}
 	return endCheckStep(msg, start), warning
 }
