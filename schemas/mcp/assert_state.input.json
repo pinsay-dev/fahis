@@ -1651,6 +1651,10 @@
     "predicate": {
       "$ref": "#/$defs/Predicate"
     },
+    "requestId": {
+      "$ref": "#/$defs/Id",
+      "description": "Optional and ignored: the tool runs again on every call."
+    },
     "sessionId": {
       "$ref": "#/$defs/Id"
     }
