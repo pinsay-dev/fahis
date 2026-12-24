@@ -144,7 +144,7 @@ func (d *Driver) setUp(ctx context.Context, call func() error) error {
 	case started:
 		return call()
 	case errors.Is(err, driver.ErrAppCrashed):
-		return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed (it ended while the session was being set up; "+
+		return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (it ended while the session was being set up; "+
 			"a test that ran before in the same session may have caused it)", driver.ErrAppCrashed)
 	}
 	return err
@@ -411,7 +411,7 @@ func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bo
 
 // appCrashed is the error of a crash after which no screen can be read.
 func appCrashed(detail string) error {
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
+	return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }
 
 // latchEnded latches the end of process base and returns the crash detail; "" when resetPID ran meanwhile.

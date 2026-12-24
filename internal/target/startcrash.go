@@ -14,7 +14,7 @@ var startEndedRecheck = time.Second
 // startCrashed is the error of an app that crashed while a setup launch waited for it to come to the front. It carries
 // driver.ErrAppCrashed: the runner reports a failed test, not a failed tool.
 func startCrashed(detail string) error {
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+")", driver.ErrAppCrashed)
+	return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" ("+detail+")", driver.ErrAppCrashed)
 }
 
 // hubStartEnded reports whether app, launched and never seen in front, does not run: state (queryAppState) says 1
