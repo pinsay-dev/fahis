@@ -2391,7 +2391,7 @@ Failure screenshots (`privacy.failureScreenshots`) are a separate setting taken 
 
 Masked capture is not a guarantee against unknown PII. Reports document that limitation.
 
-These settings cover pictures Fahis takes to show or keep. On a browser target `measure_response` without `in` and `measure_layers` make the browser send images only as a sign that it drew; Fahis does not decode, keep, report or return them, so the settings do not reject these steps.
+These settings cover pictures Fahis takes to show or keep. On a browser target `measure_response` without `in` uses screencast images only as a sign that the browser drew, and `measure_layers` takes one screenshot when the browser does not send its layer list without it. Fahis does not decode, keep, report or return these images, so the settings do not reject these steps.
 
 Video defaults off and requires explicit configuration. It is never described as reliably redacted.
 
