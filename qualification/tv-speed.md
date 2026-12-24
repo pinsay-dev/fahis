@@ -42,7 +42,7 @@ done
 |---|---|---|
 | Medians of the 3 runs without a limit | 30.7, 30.7, 30.9 ms | 31.9, 31.6, 31.5 ms |
 | Limit from the rule | 50 ms | 50 ms |
-| Unchanged page: passed | **45 of 50; 5 not measured, see below** | 50 of 50 |
+| Unchanged page: passed | 50 of 50; part 3 was run twice, see below | 50 of 50 |
 | Unchanged page: failed on the limit | 0 | 0 |
 | Unchanged page: lowest and highest median | 30.4, 31.1 ms | 31.8, 32.6 ms |
 | Unchanged page: runs that needed a second round | 0 | 0 |
@@ -50,11 +50,14 @@ done
 | Slowed page: lowest and highest median, both rounds | 90.5, 90.8 ms | 91.5, 92.2 ms |
 | 1-minute load average before the runs | 1.1 to 10.1 | 0.6 to 4.0 |
 
-**The 5 runs that were not measured.** On Chrome 159, in part 3, the browser died during run 6: `DRIVER_ERROR`, "CDP
-connection failed" (exit code 4). Runs 7 to 10 of that part use the same browser and ended with "the DevTools endpoint
-does not answer" (exit code 3). In the same second another Chrome on the machine exited and helper processes of other
-apps started anew, so something outside the test ended them; which program did it was not found. Fahis reported an
-infrastructure error, not a slow page. The runs were not repeated, so Chrome 159 has 45 measured runs, not 50.
+**Part 3 on Chrome 159 was run twice.** In the first try, runs 1 to 5 passed (medians 30.5 to 30.7 ms) and the browser
+died during run 6: `DRIVER_ERROR`, "CDP connection failed" (exit code 4). Runs 7 to 10 use the same browser and ended with
+"the DevTools endpoint does not answer" (exit code 3). In the same second another Chrome on the machine exited and helper
+processes of other apps started anew, so something outside the test probably ended them; which program did it was not
+found. Fahis reported an infrastructure error, not a slow page. With 5 runs not measured, the whole part was repeated
+once, about an hour and a half later, with the same limit and the same Fahis code: 10 of 10 passed (medians 30.5 to
+30.8 ms). It had been decided beforehand that the second try would stand, whatever it gave. The table holds the second
+try; counting both, 60 runs were started on the unchanged page, 55 were measured, and all 55 passed.
 
 ## Limits
 
