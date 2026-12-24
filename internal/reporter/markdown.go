@@ -88,6 +88,7 @@ func RenderMarkdown(rec *Record, o RenderOptions) ([]byte, error) {
 		}
 	}
 	measureMarkdown(&b, tbl, rec)
+	timelineMarkdown(&b, tbl, lang, rec)
 	return []byte(b.String()), nil
 }
 

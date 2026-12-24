@@ -230,6 +230,9 @@ func detail(t Test) string {
 		for _, s := range a.Steps {
 			if s.Status == runner.StepFailed {
 				fmt.Fprintf(&b, "  step %s (%s): %s %s outcome=%s\n", s.ID, s.Op, s.ErrorCode, s.Message, s.Outcome)
+				if a.Evidence != nil && a.Evidence.StepID == s.ID {
+					fmt.Fprintf(&b, "    %s\n", evidenceCountLine(a.Evidence))
+				}
 				for _, l := range EvidenceLines(s) {
 					fmt.Fprintf(&b, "    %s\n", l)
 				}
@@ -243,6 +246,18 @@ func detail(t Test) string {
 		}
 	}
 	return b.String()
+}
+
+// evidenceCountLine is the one English line JUnit shows for the sent-key evidence before a failed step.
+func evidenceCountLine(ev *runner.Evidence) string {
+	if ev.Keys == "unavailable" {
+		return "before the failure: sent keys not available on a worker target"
+	}
+	s := fmt.Sprintf("before the failure: %d keys sent", ev.Counts.Keys)
+	if ev.Counts.NotConfirmed > 0 {
+		s += fmt.Sprintf(", %d not confirmed", ev.Counts.NotConfirmed)
+	}
+	return s
 }
 
 // measureDetail lists what a failed measure_response or measure_layers step ran in: the slowdown, when it was asked
