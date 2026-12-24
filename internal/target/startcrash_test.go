@@ -24,7 +24,7 @@ func shortLaunchWait(t *testing.T) {
 
 // hubLaunch opens an Android hub session with setup.launch whose app never comes to the front; states are the answers
 // of queryAppState in turn (the last repeats; "" is an HTTP 500).
-func hubLaunch(t *testing.T, states ...string) (err error, asked int) {
+func hubLaunch(t *testing.T, states ...string) (asked int, err error) {
 	t.Helper()
 	shortLaunchWait(t)
 	srv, x := tbSetup(t)
@@ -50,13 +50,13 @@ func hubLaunch(t *testing.T, states ...string) (err error, asked int) {
 	if err == nil {
 		t.Fatal("the app never came to the front, yet Open succeeded")
 	}
-	return err, int(n.Load())
+	return int(n.Load()), err
 }
 
 // The app under test died while a setup launch waited for it (TestingBot, Pixel 8: DRIVER_ERROR, exit code 4): the
 // device says it does not run, so it crashed.
 func TestTestingBotSetupLaunchOfACrashingApp(t *testing.T) {
-	err, asked := hubLaunch(t, "1")
+	asked, err := hubLaunch(t, "1")
 	wantCode(t, err, errcode.PreconditionFailed)
 	if !errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "the app under test crashed (") || asked != 2 {
 		t.Fatalf("asked %d times: %v", asked, err)
@@ -70,7 +70,7 @@ func TestTestingBotSetupLaunchOfALiveAppIsNoCrash(t *testing.T) {
 		"the state cannot be read": {""}, "still starting": {"1", "3"}, "then unreadable": {"1", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err, _ := hubLaunch(t, states...)
+			_, err := hubLaunch(t, states...)
 			wantCode(t, err, errcode.DriverError)
 			if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "did not reach the foreground") {
 				t.Fatalf("%v", err)
