@@ -42,6 +42,23 @@ func TestWriteLinesFixed(t *testing.T) {
 	}
 }
 
+func TestWriteLinesPrintsWarnings(t *testing.T) {
+	// `pass` and `fixed` print their usual first line, then each warning as a `warning:` line on stdout.
+	o, e := lines(OutcomePass, ReplayResult{Verdict: "pass", DurationMs: 4210, Warnings: []string{"w"}}, nil)
+	if o != "pass  tiny-todo-one-tasks (fahis, 4210 ms)\n      warning: w\n" || e != "" {
+		t.Fatalf("pass with a warning: stdout %q stderr %q", o, e)
+	}
+	o, e = lines(OutcomeFixed, ReplayResult{Verdict: "pass", DurationMs: 15, Warnings: []string{"w"}}, []string{"a"})
+	if o != "fixed tiny-todo-one-tasks (fahis, 15 ms)\n      Recorded as a bug, and it holds now: a. Remove \"observed\": \"failed\" from the trace to keep it as a guard.\n      warning: w\n" || e != "" {
+		t.Fatalf("fixed with a warning: stdout %q stderr %q", o, e)
+	}
+	// Without warnings the output is as before.
+	o, e = lines(OutcomePass, ReplayResult{Verdict: "pass", DurationMs: 4210}, nil)
+	if o != "pass  tiny-todo-one-tasks (fahis, 4210 ms)\n" || e != "" {
+		t.Fatalf("pass without a warning: stdout %q stderr %q", o, e)
+	}
+}
+
 func TestWriteLinesFail(t *testing.T) {
 	o, e := lines(OutcomeFail, ReplayResult{Verdict: "fail", DurationMs: 3, Divergences: []Divergence{{Type: "target_not_found", StepID: "name-field", Message: "ELEMENT_NOT_FOUND (fahis step s02)"}}}, nil)
 	want := "FAIL  tiny-todo-one-tasks (fahis, 3 ms)\n      target_not_found  step name-field: ELEMENT_NOT_FOUND (fahis step s02)\n"
