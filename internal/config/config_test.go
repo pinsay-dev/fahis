@@ -611,3 +611,55 @@ func TestFailureScreenshotsPolicy(t *testing.T) {
 		t.Fatal("bogus value accepted")
 	}
 }
+
+func TestFailureKeysPolicy(t *testing.T) {
+	load := func(t *testing.T, content string) (Config, error) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "fahis.config.json")
+		writeFile(t, path, content)
+		loaded, err := Load(Options{
+			ExplicitPath: path,
+			Env:          envFrom(map[string]string{"FAHIS_HOME": t.TempDir()}),
+		})
+		return loaded.Config, err
+	}
+
+	c, err := load(t, `{"language":"en"}`)
+	if err != nil {
+		t.Fatalf("load without failureKeys: %v", err)
+	}
+	if c.Privacy.FailureKeys != "on" {
+		t.Fatalf("default failureKeys = %q, want on", c.Privacy.FailureKeys)
+	}
+
+	c, err = load(t, `{"privacy":{"failureKeys":"off"}}`)
+	if err != nil {
+		t.Fatalf("load failureKeys off: %v", err)
+	}
+	if c.Privacy.FailureKeys != "off" {
+		t.Fatalf("failureKeys = %q, want off", c.Privacy.FailureKeys)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		value   string
+		wantMsg string
+	}{
+		{"yes", `"yes"`, "privacy.failureKeys"},
+		{"empty", `""`, "privacy.failureKeys"},
+		{"true", `true`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := load(t, `{"privacy":{"failureKeys":`+tc.value+`}}`)
+			if err == nil {
+				t.Fatal("expected validation error, got nil")
+			}
+			if got := errcode.CodeOf(err); got != errcode.InvalidInput {
+				t.Fatalf("code = %q, want %q (err=%v)", got, errcode.InvalidInput, err)
+			}
+			if tc.wantMsg != "" && !strings.Contains(err.Error(), tc.wantMsg) {
+				t.Fatalf("error %q does not name %q", err.Error(), tc.wantMsg)
+			}
+		})
+	}
+}

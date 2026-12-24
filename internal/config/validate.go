@@ -178,6 +178,9 @@ func (c Config) Validate() error {
 	if c.Privacy.FailureScreenshots == "explicit" && c.Privacy.Screenshots != "explicit" {
 		return errcode.New(errcode.InvalidInput, "privacy.failureScreenshots: explicit needs privacy.screenshots explicit")
 	}
+	if k := c.Privacy.FailureKeys; k != "on" && k != "off" {
+		return errcode.New(errcode.InvalidInput, fmt.Sprintf("privacy.failureKeys: must be on or off, got %q", k))
+	}
 	if c.Privacy.RetentionDays < 1 || c.Privacy.RetentionDays > 365 {
 		return errcode.New(errcode.InvalidInput, fmt.Sprintf("privacy.retentionDays: must be 1..365, got %d", c.Privacy.RetentionDays))
 	}

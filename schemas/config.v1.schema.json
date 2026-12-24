@@ -272,6 +272,12 @@
             "explicit"
           ]
         },
+        "failureKeys": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
         "video": {
           "type": "boolean"
         },
