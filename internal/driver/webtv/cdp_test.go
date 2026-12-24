@@ -27,6 +27,11 @@ type cdpReply struct {
 	raw func(id int64) string
 	// event, when set, is sent just before the reply, as the browser sends an event a command causes.
 	event string
+	// events are sent, in order, after event and before the reply.
+	events []string
+	// late is sent lateAfter after the reply, on its own.
+	late      string
+	lateAfter time.Duration
 }
 
 type fakeCDP struct {
@@ -83,6 +88,9 @@ func newFakeCDP(t *testing.T, table func(method string, params json.RawMessage) 
 				if r.event != "" {
 					_, _ = c.Write(frame(1, true, []byte(r.event)))
 				}
+				for _, e := range r.events {
+					_, _ = c.Write(frame(1, true, []byte(e)))
+				}
 				var out []byte
 				if r.raw != nil {
 					out = []byte(r.raw(req.ID))
@@ -93,6 +101,14 @@ func newFakeCDP(t *testing.T, table func(method string, params json.RawMessage) 
 					out, _ = json.Marshal(map[string]any{"id": req.ID, "result": json.RawMessage(res)})
 				}
 				_, _ = c.Write(frame(1, true, out))
+				if r.late != "" {
+					go func() {
+						time.Sleep(r.lateAfter)
+						wmu.Lock()
+						defer wmu.Unlock()
+						_, _ = c.Write(frame(1, true, []byte(r.late)))
+					}()
+				}
 			}()
 		}
 	})
@@ -252,5 +268,62 @@ func TestPageWebSocketURLCap(t *testing.T) {
 	base := listServer(t, big)
 	if _, err := PageWebSocketURL(context.Background(), base, ""); errcode.CodeOf(err) != errcode.ResourceLimit {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestListen(t *testing.T) {
+	f := newFakeCDP(t, func(m string, p json.RawMessage) cdpReply {
+		if m != "X.y" { // the listener's own call below must not start another one
+			return cdpReply{result: map[string]any{}}
+		}
+		return cdpReply{result: map[string]any{}, event: `{"method":"Test.ev","params":{"n":1}}`}
+	})
+	c := dialFake(t, f)
+	var mu sync.Mutex
+	var got []string
+	record := func(tag string) func(json.RawMessage) {
+		return func(p json.RawMessage) {
+			mu.Lock()
+			defer mu.Unlock()
+			got = append(got, tag+string(p))
+		}
+	}
+	snapshot := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), got...)
+	}
+	stopSome := c.listen("Some.event", record("some"))
+	stopEv := c.listen("Test.ev", record("ev"))
+	c.listen("Other.ev", record("other"))
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`some{}`, `ev{"n":1}`}; strings.Join(snapshot(), "|") != strings.Join(want, "|") {
+		t.Fatalf("got %v, want %v", snapshot(), want)
+	}
+	stopSome()
+	stopEv()
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(snapshot()); n != 2 {
+		t.Fatalf("events after stop: %v", snapshot())
+	}
+
+	// a listener that makes a Call from its own goroutine does not deadlock the reader
+	called := make(chan error, 1)
+	c.listen("Test.ev", func(json.RawMessage) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			called <- c.Call(ctx, "X.z", nil, nil)
+		}()
+	})
+	if err := c.Call(context.Background(), "X.y", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-called; err != nil {
+		t.Fatal(err)
 	}
 }

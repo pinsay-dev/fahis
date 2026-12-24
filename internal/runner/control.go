@@ -55,7 +55,7 @@ func preflightCaps(s testspec.Step) []driver.CapabilityName {
 		}
 		return capabilitiesOf(testspec.Step{Action: action.Action{Op: action.OpAssert, Predicate: s.Block.While}})
 	}
-	if s.CopyText != nil {
+	if s.CopyText != nil || s.Response != nil || s.Layers != nil {
 		return nil
 	}
 	return capabilitiesOf(s)
@@ -76,6 +76,10 @@ func opOf(s testspec.Step) string {
 		return s.Block.Kind
 	case s.CopyText != nil:
 		return "copy_text"
+	case s.Response != nil:
+		return "measure_response"
+	case s.Layers != nil:
+		return "measure_layers"
 	}
 	return s.Action.Op
 }
@@ -130,11 +134,11 @@ func failErr(ctx, parent context.Context, sr *StepResult, err error, outcome str
 	}
 }
 
-// runOne runs one step of a list (a plain action, copy_text or a block) and records its result(s).
+// runOne runs one step of a list (a plain action, copy_text, a measure step or a block) and records its result(s).
 func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id string, out *attemptOut) *stepFail {
 	start := time.Now()
 	sr := StepResult{ID: id, Op: opOf(s)}
-	plain := s.Block == nil && s.CopyText == nil
+	plain := s.Block == nil && s.CopyText == nil && s.Response == nil && s.Layers == nil
 	e.guard = e.newGuard()
 	pre := ""
 	if plain {
@@ -180,6 +184,30 @@ func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id strin
 			}
 		}
 		e.copyText(ctx, parent, s, &sr)
+		return e.record(out, done())
+	case s.Response != nil:
+		if e.measure == nil {
+			if s.Optional && e.r.o.AllowOptional {
+				sr.Status, sr.Message = StepSkipped, "measure_response works only on a tizen target with devtools (a browser)"
+			} else {
+				failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, "measure_response works only on a tizen target with devtools (a browser)"), "")
+			}
+			return e.record(out, done())
+		}
+		if e.measureResponse(ctx, parent, s, &sr, out) {
+			e.actedAt, e.lastTerminate = time.Now(), false
+		}
+		return e.record(out, done())
+	case s.Layers != nil:
+		if e.layers == nil {
+			if s.Optional && e.r.o.AllowOptional {
+				sr.Status, sr.Message = StepSkipped, "measure_layers works only on a tizen target with devtools (a browser)"
+			} else {
+				failErr(ctx, parent, &sr, errcode.New(errcode.UnsupportedCapability, "measure_layers works only on a tizen target with devtools (a browser)"), "")
+			}
+			return e.record(out, done())
+		}
+		e.measureLayers(ctx, parent, s, &sr, out)
 		return e.record(out, done())
 	}
 

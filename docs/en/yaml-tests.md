@@ -188,8 +188,10 @@ Every step has an `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`, unique across `steps`
 | `assert` | `predicate` |
 | `run_flow`, `repeat` | Blocks of steps (see [Control Flow](#control-flow)) |
 | `copy_text` | `target`, `from` (`text` or `name`), `into` (a declared capture) |
+| `measure_response` | `keys`, `presses`, `cpuSlowdown`, `limitMs`, `in` (see [Measuring speed on TV web](#measuring-speed-on-tv-web)) |
+| `measure_layers` | `maxLayers` (see [Measuring speed on TV web](#measuring-speed-on-tv-web)) |
 
-Any `tap`, `long_press`, `fill`, `erase_text`, `copy_text` or `wait` step, and a `swipe` that has a `target`, also accepts `skipIfAbsent` and `absentTimeoutMs`. A `swipe` also accepts `until` and `maxSwipes` ([Waits and Assertions](waits-assertions.md#swipe-until-visible)). Each step has exactly one action key; the block keys and `copy_text` are exclusive with the action keys.
+Any `tap`, `long_press`, `fill`, `erase_text`, `copy_text` or `wait` step, and a `swipe` that has a `target`, also accepts `skipIfAbsent` and `absentTimeoutMs`. A `swipe` also accepts `until` and `maxSwipes` ([Waits and Assertions](waits-assertions.md#swipe-until-visible)). Each step has exactly one action key; the block keys, `copy_text`, `measure_response` and `measure_layers` are exclusive with the action keys.
 
 A `target` is `selector:` only in a file (a `ref` belongs to one session and is rejected). A selector needs at least one of `resourceId`, `resourceIdRegex`, `accessibilityId`, `accessibilityIdRegex`, `role`, `text`, `name` or `label`:
 
@@ -233,6 +235,86 @@ steps:
   - id: check
     assert: {predicate: {kind: text, selector: {resourceId: last-key-name}, expected: MediaPlay, match: exact}}
 ```
+
+### Measuring speed on TV web
+
+**Measured in a browser, not on a TV.** The numbers are measured in a browser on a computer, not on a TV. They compare two builds of your app; they are not the TV's speed.
+
+Two steps measure it. `measure_response` presses keys and reports how long the page takes to answer each one. `measure_layers` reads the browser's layers, the surfaces it composes into the picture, and counts them. They run only on a `tizen` target with `devtools`; any other target fails with `UNSUPPORTED_CAPABILITY` before the first step. They are YAML only, never MCP, and `skipIfAbsent` and `finally` refuse them. With `optional: true` and `--allow-optional` they are skipped on a target that cannot measure.
+
+| Step | Field | Rule |
+|---|---|---|
+| `measure_response` | `keys` | Required. 1 to 4 `press_dpad` keys, no duplicates, `HOME` excluded. |
+| | `presses` | 5 to 50, default 10. Presses recorded for each key in a round. |
+| | `cpuSlowdown` | Whole number 1 to 10, default 1. |
+| | `limitMs` | Whole number 50 to 2000, optional. Under 50 is refused because one frame is about 17 ms; 2000 is the time after which a press counts as "no response". |
+| | `in` | Optional selector: watch one element instead of the whole page. |
+| `measure_layers` | `maxLayers` | Whole number 1 to 10000, optional. `measure_layers: {}` is valid. |
+
+```yaml fahis
+schemaVersion: 1
+status: validated
+name: Speed of the card row
+platforms: [tizen]
+app:
+  tizen: FahisDemo0.demoweb
+setup:
+  reset: none
+  launch: true
+steps:
+  - id: move-speed
+    measure_response:
+      keys: [LEFT, RIGHT]
+      presses: 10
+      cpuSlowdown: 4
+      limitMs: 150
+      in: {resourceId: cards}
+  - id: home-layers
+    measure_layers: {maxLayers: 40}
+```
+
+**What the number is.** The time runs from the moment the key reaches the page, including the time the key waits while the page is busy, to the end of the page's work on the first frame that shows a change. It is not the final drawing on the screen, and it does not include content that loads later. Each key reports a median, the fastest and the slowest press, and the middle 80%.
+
+**What to know before you trust a number:**
+
+- **Measured in a browser, not on a TV.** Chrome or Chromium on a computer, with the CPU slowed on request. Use the numbers to compare builds measured the same way.
+- **A page that changes by itself gets no number.** Before the first press of each key, and before the press that follows a "no response", Fahis waits for 3 s without a change, at most 10 s. Before the other presses it waits for 500 ms without a change, at most 5 s. If that stillness is not reached, the step fails with `PRECONDITION_FAILED` and shows no number. A clock that shows seconds is refused for this reason: use `in` on the part of the page that answers the key.
+- **A round with any "no response" shows no times for any key**, only the counts. `run.json` leaves the five times out, and HTML and Markdown show `–`, because a late change could belong to another press.
+- **A press with no response** is 2 s without a change. The first press of each key is not recorded; when it has no response, it counts too. The step fails with `ASSERTION_FAILED` naming the key, for example "LEFT: no response within 2 s in 3 of 3 presses", and after 3 for one key the round stops.
+- **A change that happens once, by chance, within 2 s after a press can be taken for the answer to that press.** The median of the presses hides one such case; a dead key would need it on every press. The same happens when a key answers in the warm-up and then goes dead, next to a key whose content arrives 0.5 to 2 s late. `in` narrows both.
+- **Use `in` on a page that changes by itself:** a clock, a carousel, a spinner, a blinking text cursor.
+
+#### Choosing a limit
+
+1. Run the step without `limitMs` and read the median of each key.
+2. Set the limit to the usual median plus 17 ms or plus 20%, whichever is larger, and never under 50 ms.
+3. Measure the same way every time: the same machine, the same browser and the same `cpuSlowdown`. Numbers from different setups do not compare.
+
+A median at or under `limitMs` passes. If a key is over, Fahis presses the whole round once more and judges only the keys that were over. Over twice fails the step with `ASSERTION_FAILED` (`RIGHT: median 132.4 ms, then 129.8 ms; the limit is 100 ms`). Over once passes with the warning "close to the limit". A limit set at the median itself will warn often; keep the margin above.
+
+#### Slowing the CPU
+
+`cpuSlowdown` slows the page's script. Fahis checks the real slowdown in the page, and the report shows both: "asked 4x, measured 2.3x". Under 1.25x measured, twice, the step fails with `UNSUPPORTED_CAPABILITY`. Under 75% of what was asked, the step goes on with a warning. `cpuSlowdown: 1` slows nothing.
+
+#### `in`: watching one element
+
+`in` takes a selector. Fahis then asks whether that element, or something inside it, changed. Things to know:
+
+- `in` finds only an element Fahis lists. A container without text, a name (`aria-label`) or a list role gives `ELEMENT_NOT_FOUND`. Name one, or use a parent that Fahis lists.
+- It is refused with `UNSUPPORTED_CAPABILITY` when the element is or holds a canvas, video, iframe, object or embed, and with `PRECONDITION_FAILED` over 500 elements.
+- It cannot see a change made only by a stylesheet rule or `element.animate()`: that gives "no response". Moving the focus is seen, also when only a `:focus` rule changes the look.
+
+#### Other rules for `measure_response`
+
+- **A key must reach the page's own window.** It is refused when a frame has the focus, or when the page stops the key before Fahis can time it, because the wait is then unknown.
+- **Keys alternate** (the first key, the second, the first, …). Pair a key with its opposite, so focus does not reach the end of a row: a key that cannot move anything reads as "no response". The first key in `keys` is pressed first, so start with one that can move from where the focus is (in a right-to-left row that starts on its first card: `[LEFT, RIGHT]`).
+- **Length:** about 0.75 s for each press of each key, plus 3 s for each key, doubled when a second round runs. Four keys with 50 presses go past the default 2 minutes, so raise `--timeout` ([CLI Reference](cli.md)).
+
+#### Layers: `measure_layers`
+
+`measure_layers` presses no key. It counts all layers and the layers that draw, and lists the 10 largest with their size, estimated memory, the browser's reasons, tag, id and classes. No page text is stored. Memory is the browser's size times 4 bytes, an estimate. A layer with no size that the browser says draws is counted but not listed among the 10 largest. `maxLayers` compares the layers that draw, and **belongs to one browser version**: the same page gives other counts in other versions, so set it again when the browser changes.
+
+Checked on Chrome 159 and Chromium 63, not on a TV. What a report shows for these steps is in [Reports](reports.md#response-time-and-layers); the limits of browser targets are in [TV Compatibility](tv-compatibility.md#tizen-browser-targets-keys-text-and-focus).
 
 ### Cleanup (`finally`)
 
@@ -510,6 +592,7 @@ Children of a block have the ID `parent/child`; each pass of a `repeat` is `pare
 
 - Statically (`status: validated`, `fahis validate`): an `assert` inside an unconditional `run_flow` counts as the platform's required assertion. An `assert` inside a `when` block or a `repeat` does not, because it may never run.
 - At run time: every executed, required `assert` counts, wherever it is. This is the [pass rule](#the-pass-rule).
+- A `measure_response` step with `limitMs`, or a `measure_layers` step with `maxLayers`, counts as a required assertion, like an `assert`, unless the step is `optional`. Without that field it does not count.
 
 ### Limits
 

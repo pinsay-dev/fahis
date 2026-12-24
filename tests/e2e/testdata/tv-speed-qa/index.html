@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tv-speed-qa</title>
+<style>
+html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #111111; color: #eeeeee; font-family: sans-serif; }
+.card { display: inline-block; width: 200px; height: 60px; margin: 4px; background: #333333; line-height: 60px; text-align: center; }
+.card.on { background: orange; }
+#other { width: 400px; height: 40px; }
+#hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="area"></div>
+<div id="other">other</div>
+<div id="clock">0</div>
+<div id="hidden">0</div>
+<script>
+// Pages that could make a response-time check pass when it should fail. ES5: Chromium 63 runs it too.
+//   mode=class     a key moves the class "on" (default)
+//   mode=dead      a key does nothing
+//   mode=unseen    a key changes only an attribute and a display:none element: nothing on screen changes
+//   mode=loop      a fixed amount of script (about 120 ms, sized once at load), then as class
+//   mode=rerender  a key replaces the whole #grid element, as a framework may
+//   mode=preview   RIGHT moves the class at once and changes #other 1.2 s later; LEFT does nothing
+//   skip=N         every Nth press of a key does nothing
+//   clock=MS       #clock changes by itself every MS ms; gridclock=MS: the last card does
+// window.qa counts what reached the page.
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var mode = params.get('mode') || 'class';
+  var skip = Number(params.get('skip')) || 0;
+  var area = document.getElementById('area');
+  var current = 0, pressed = {}, sink = 0, loops = 200000;
+  var qa = window.qa = { keys: '', resizes: 0, scrolls: 0, changes: 0, mark: '' };
+
+  function build(on) {
+    var grid = document.createElement('div');
+    grid.id = 'grid';
+    for (var i = 0; i < 5; i++) {
+      var c = document.createElement('div');
+      c.id = 'card-' + i;
+      c.className = i === on ? 'card on' : 'card';
+      c.textContent = 'Card ' + i;
+      grid.appendChild(c);
+    }
+    return grid;
+  }
+  function work(n) {
+    var start = performance.now();
+    for (var j = 0; j < n; j++) { sink += Math.sqrt(j) * Math.sin(j); }
+    return performance.now() - start;
+  }
+  function show(index) {
+    var old = document.querySelector('.card.on');
+    if (old) { old.classList.remove('on'); }
+    document.getElementById('card-' + index).classList.add('on');
+  }
+
+  area.appendChild(build(0));
+  if (mode === 'loop') {
+    for (var t = 0; t < 12; t++) {
+      var took = work(loops);
+      if (took >= 105 && took <= 135) { break; }
+      loops = Math.round(loops * Math.min(5, 120 / Math.max(took, 1)));
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var right = e.keyCode === 39, left = e.keyCode === 37;
+    if (!right && !left) { qa.keys += '?'; return; }
+    e.preventDefault();
+    qa.keys += right ? 'R' : 'L';
+    pressed[e.keyCode] = (pressed[e.keyCode] || 0) + 1;
+    if (mode === 'dead' || (skip > 0 && pressed[e.keyCode] % skip === 0)) { return; }
+    if (mode === 'preview') {
+      if (left) { return; }
+      setTimeout(function () { document.getElementById('other').textContent = 'preview ' + pressed[39]; }, 1200);
+    }
+    current = (current + (right ? 1 : 4)) % 5;
+    if (mode === 'unseen') {
+      document.body.setAttribute('data-current', String(current));
+      document.getElementById('grid').setAttribute('data-current', String(current));
+      document.getElementById('hidden').textContent = String(pressed[e.keyCode]);
+      return;
+    }
+    if (mode === 'rerender') {
+      area.replaceChild(build(current), document.getElementById('grid'));
+      return;
+    }
+    if (mode === 'loop') { work(loops); }
+    show(current);
+  });
+  window.addEventListener('resize', function () { qa.resizes++; });
+  document.addEventListener('scroll', function () { qa.scrolls++; }, true);
+
+  function tick(id, every) {
+    var n = 0;
+    if (every > 0) { setInterval(function () { document.getElementById(id).textContent = String(++n); }, every); }
+  }
+  tick('clock', Number(params.get('clock')));
+  tick('card-4', Number(params.get('gridclock')));
+
+  document.body.setAttribute('data-ready', '1');
+  setTimeout(function () {
+    new MutationObserver(function (list) { qa.changes += list.length; })
+      .observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  }, 0);
+})();
+</script>
+</body>
+</html>

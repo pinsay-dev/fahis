@@ -46,6 +46,18 @@ An unknown format is refused with `INVALID_INPUT`.
 
 The HTML page and the Markdown summary are available in Arabic and English. The language comes from the global `--lang` flag, then from the configuration, then from the default `ar`. The Arabic page is right-to-left (`dir="rtl"`). The English page is left-to-right. In the Arabic page the values shown to people (a test's result, an outcome, a repair status, the privacy setting, `none`, `confirmed`, `off` and the like) are in Arabic too. Machine fields, identifiers and error codes stay in English in every format.
 
+## Response time and layers
+
+Measured in a browser on a computer, not on a TV. The numbers compare two builds of your app; they are not the TV's speed.
+
+A `measure_response` or `measure_layers` step ([Measuring speed on TV web](yaml-tests.md#measuring-speed-on-tv-web)) adds a block to the step in `run.json` (`response`, `layers`) and shows it in a row of its own under the step in HTML, and in a section of its own at the end of the Markdown report. Other steps and tests are unchanged.
+
+- Response time: the browser, the watched element (`in`), the presses, the limit, and the CPU slowdown asked and measured. For each key of each round: the median, the fastest to the slowest, the middle 80%, and how many presses had no response.
+- A round with any press that had no response shows no times for any key, only the counts: `run.json` leaves the five times out, and HTML and Markdown show `–`.
+- Layers: all layers, layers that draw, estimated memory, the maximum, and the 10 largest with their size, the browser's reasons, tag, id and classes. No page text is stored.
+- Layer counts belong to the browser version in the report; the report says so.
+- JUnit has no table: a failed step's text there holds the message with the medians or the counts, the CPU slowdown asked and measured, and the browser. When the layer list itself could not be read, the text does not name the browser.
+
 ## Categories
 
 The HTML page groups each test under one or more of eight categories, in this order. A test appears under every category that applies to it.

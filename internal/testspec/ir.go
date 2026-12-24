@@ -56,9 +56,11 @@ type Step struct {
 	Action      action.Action
 	Secret      string // fill.secret name, "" otherwise; declared in Test.Secrets
 
-	// Exactly one of Action.Op != "", Block != nil, CopyText != nil.
+	// Exactly one of Action.Op != "", Block != nil, CopyText != nil, Response != nil, Layers != nil.
 	Block           *Block
 	CopyText        *CopyText
+	Response        *Response
+	Layers          *Layers
 	SkipIfAbsent    bool
 	AbsentTimeoutMs int  // 0 = not set (the runner default is DefaultAbsentTimeoutMs); only with SkipIfAbsent on non-wait steps
 	Captures        bool // some string of this step (or its Condition/While) still holds ${capture} after Expand
@@ -107,6 +109,30 @@ type CopyText struct {
 	From   string        // "text" | "name"
 	Into   string        // a declared capture name
 }
+
+// Measure step limits.
+const (
+	DefaultPresses  = 10
+	MinPresses      = 5
+	MaxPresses      = 50
+	MaxResponseKeys = 4
+	MaxCPUSlowdown  = 10
+	MinLimitMs      = 50
+	MaxLimitMs      = 2000
+	MaxMaxLayers    = 10000
+)
+
+// Response is a measure_response step: the time from a key press to the first change on screen.
+type Response struct {
+	Keys        []string
+	Presses     int                // 5..50
+	CPUSlowdown int                // 1..10; 1 = no slowdown
+	LimitMs     int                // 0 = no limit
+	In          *selector.Selector // nil = the whole page
+}
+
+// Layers is a measure_layers step. MaxLayers 0 = no maximum.
+type Layers struct{ MaxLayers int }
 
 // Fingerprint is the §12.4 evidence the compiler records for a step.
 type Fingerprint struct {
@@ -244,6 +270,8 @@ type stepV1 struct {
 	RunFlow      *runFlowV1  `json:"run_flow"`
 	Repeat       *repeatV1   `json:"repeat"`
 	CopyText     *copyTextV1 `json:"copy_text"`
+	Response     *responseV1 `json:"measure_response"`
+	Layers       *layersV1   `json:"measure_layers"`
 	SkipIfAbsent bool        `json:"skipIfAbsent"`
 	// AbsentTimeoutMs is a pointer so that "written" is known.
 	AbsentTimeoutMs *int `json:"absentTimeoutMs"`
@@ -272,6 +300,19 @@ type copyTextV1 struct {
 	Target *action.Target `json:"target"`
 	From   string         `json:"from"`
 	Into   string         `json:"into"`
+}
+
+// The numbers are pointers so that a written 0 is refused and not taken for "absent".
+type responseV1 struct {
+	Keys        []string           `json:"keys"`
+	Presses     *int               `json:"presses"`
+	CPUSlowdown *int               `json:"cpuSlowdown"`
+	LimitMs     *int               `json:"limitMs"`
+	In          *selector.Selector `json:"in"`
+}
+
+type layersV1 struct {
+	MaxLayers *int `json:"maxLayers"`
 }
 
 // flowFileV1 is a *.fahis-flow.yaml file.
@@ -371,6 +412,10 @@ func inheritSteps(list []Step, p arabic.Profile) {
 		s.Action.InheritMatch(p)
 		if s.CopyText != nil {
 			a := action.Action{Target: &s.CopyText.Target}
+			a.InheritMatch(p)
+		}
+		if s.Response != nil && s.Response.In != nil {
+			a := action.Action{Target: &action.Target{Selector: s.Response.In}}
 			a.InheritMatch(p)
 		}
 		if b := s.Block; b != nil {

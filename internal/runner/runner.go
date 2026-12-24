@@ -300,7 +300,7 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		}
 	}
 
-	r := &runCtx{o: o, runID: runID}
+	r := &runCtx{o: o, runID: runID, secrets: res.SecretValues}
 	res.Tests = append(res.Tests, r.runUnits(ctx, units, sched)...)
 	if sched != nil {
 		sum := sched.Summary()
@@ -579,6 +579,7 @@ func selectTargets(o Options) ([]string, error) {
 type runCtx struct {
 	o       Options
 	runID   string
+	secrets []string     // values no result may hold (RunResult.SecretValues)
 	n       atomic.Int64 // attempts started, for session ids
 	stopped atomic.Bool  // --fail-fast: a unit did not pass, admit no more
 	logMu   sync.Mutex   // serializes writes to o.Log across concurrent units
@@ -816,6 +817,7 @@ func exitCodeOf(res Result, code string, cancelled bool) int {
 type attemptOut struct {
 	Attempt
 	required     int
+	restoreErrs  []string // a page that a measure_response step could not bring back to full speed
 	cleanupErr   string
 	caps         []string
 	appID        string
@@ -953,7 +955,13 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if stepper == nil && op.Session != nil {
 		stepper = op.Session
 	}
-	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine}
+	if canMeasure(op) {
+		e.measure = op.Session
+	}
+	if canMeasureLayers(op) {
+		e.layers = op.Session
+	}
 	var rec driver.VideoRecording
 	if r.o.Config.Privacy.Video {
 		// Video never fails a test: a recorder that is missing or does not start is a skipped "video" step.
@@ -974,7 +982,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	// an earlier failure.
 	cctx, ccancel := context.WithTimeout(context.Background(), cleanupBudget)
 	defer ccancel()
-	var cleanupErrs []string
+	cleanupErrs := slices.Clone(out.restoreErrs)
 	for _, s := range finally {
 		sr, _ := e.runStep(cctx, parent, s, true)
 		out.Steps = append(out.Steps, sr)
@@ -1102,6 +1110,22 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 				Message: "step " + ref.id + ": digits needs a local session: worker observations do not carry element parents, packages or scroll-indicator marks"}
 			return false
 		}
+		if s.Response != nil && !canMeasure(op) {
+			if s.Optional && r.o.AllowOptional {
+				return true
+			}
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+				Message: "step " + ref.id + ": measure_response works only on a tizen target with devtools (a browser)"}
+			return false
+		}
+		if s.Layers != nil && !canMeasureLayers(op) {
+			if s.Optional && r.o.AllowOptional {
+				return true
+			}
+			unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+				Message: "step " + ref.id + ": measure_layers works only on a tizen target with devtools (a browser)"}
+			return false
+		}
 		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {
@@ -1195,6 +1219,17 @@ func capabilityNames(c driver.Capabilities) []string {
 	return out
 }
 
+// canMeasure reports whether a measure_response step can run on the opened target: a browser reached by DevTools,
+// driven in this process.
+func canMeasure(op *target.Opened) bool {
+	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureResponse()
+}
+
+// canMeasureLayers is canMeasure for a measure_layers step.
+func canMeasureLayers(op *target.Opened) bool {
+	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureLayers()
+}
+
 // executor runs steps on one session.
 type executor struct {
 	r    *runCtx
@@ -1212,6 +1247,9 @@ type executor struct {
 
 	appID    string          // the attempt's app (Opened.AppID)
 	platform driver.Platform // Opened.Platform
+	engine   string          // Opened.Engine, the web engine driven
+	measure  measurer        // set only where measure_response works (canMeasure)
+	layers   layerReader     // set only where measure_layers works (canMeasureLayers)
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
 	// lastTerminate: the last dispatched action was a terminate of the app under test.

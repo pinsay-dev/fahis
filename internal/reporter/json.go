@@ -124,6 +124,9 @@ type Step struct {
 	Detail   string `json:"detail,omitempty"`
 	// Warnings the driver reported for the step (for example a permission that was skipped).
 	Warnings []string `json:"warnings,omitempty"`
+	// What a measure_response or measure_layers step measured.
+	Response *runner.ResponseResult `json:"response,omitempty"`
+	Layers   *runner.LayersResult   `json:"layers,omitempty"`
 }
 
 // ScrubPolicy is the secret-value policy BuildRecord scrubs texts with; the CLI uses it for the healing state.
@@ -174,7 +177,7 @@ func BuildRecord(r *runner.RunResult) *Record {
 					Message: scrub(s.Message), Outcome: s.Outcome, DurationMs: s.DurationMs, Check: check, Cleanup: s.Cleanup,
 					Reason: s.Reason, Iterations: s.Iterations, StopReason: s.StopReason, Value: scrub(s.Value),
 					Expected: scrub(s.Expected), Actual: scrub(s.Actual), Detail: scrub(s.Detail),
-					Warnings: scrubAll(s.Warnings, scrub)})
+					Warnings: scrubAll(s.Warnings, scrub), Response: copyResponse(s.Response, scrub), Layers: copyLayers(s.Layers, scrub)})
 			}
 			rt.Attempts = append(rt.Attempts, ra)
 		}
@@ -194,6 +197,61 @@ func BuildRecord(r *runner.RunResult) *Record {
 		}
 	}
 	return rec
+}
+
+// copyResponse copies a measure_response result deeply and scrubs the texts that name the page: the browser and
+// the watched element.
+func copyResponse(in *runner.ResponseResult, scrub func(string) string) *runner.ResponseResult {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	out.Browser, out.In = scrub(in.Browser), scrub(in.In)
+	if in.Rounds != nil {
+		out.Rounds = make([]runner.RoundResult, len(in.Rounds))
+		for i, r := range in.Rounds {
+			if r.Keys == nil {
+				continue
+			}
+			out.Rounds[i].Keys = make([]runner.KeyResult, len(r.Keys))
+			for j, k := range r.Keys {
+				k.MedianMs, k.FastestMs, k.SlowestMs = copyFloat(k.MedianMs), copyFloat(k.FastestMs), copyFloat(k.SlowestMs)
+				k.P10Ms, k.P90Ms = copyFloat(k.P10Ms), copyFloat(k.P90Ms)
+				out.Rounds[i].Keys[j] = k
+			}
+		}
+	}
+	return &out
+}
+
+func copyFloat(p *float64) *float64 {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+// copyLayers copies a measure_layers result deeply and scrubs the browser, and the reasons and element
+// names of the layers.
+func copyLayers(in *runner.LayersResult, scrub func(string) string) *runner.LayersResult {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	out.Browser = scrub(in.Browser)
+	if in.Largest != nil {
+		out.Largest = make([]runner.LayerResult, len(in.Largest))
+		for i, l := range in.Largest {
+			if len(l.Reasons) > 0 {
+				l.Reasons = scrubAll(l.Reasons, scrub)
+			}
+			l.Tag, l.ID = scrub(l.Tag), scrub(l.ID)
+			l.Classes = scrubAll(l.Classes, scrub)
+			out.Largest[i] = l
+		}
+	}
+	return &out
 }
 
 func scrubAll(in []string, scrub func(string) string) []string {

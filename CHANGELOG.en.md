@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### Added
+- `measure_response` (YAML only): presses keys on TV web and reports, for each key, how long the page takes to answer, with an optional `limitMs` that fails the step when the median stays over it, `cpuSlowdown` to slow the page's script, and `in` to watch one element. The numbers are measured in a browser on a computer, not on a TV. They compare two builds of your app; they are not the TV's speed. A page that changes by itself, or a key with no response, gives no number rather than a wrong one ([Measuring speed on TV web](docs/en/yaml-tests.md#measuring-speed-on-tv-web)). Schema 1 now accepts this step, so an older Fahis version refuses a test that uses it. Checked on Chrome 159 and Chromium 63, not on a TV.
+- `measure_layers` (YAML only): counts the browser's layers (all, and those that draw), estimates their memory and lists the 10 largest, with an optional `maxLayers` that fails the step above it. The numbers are measured in a browser on a computer, not on a TV. They compare two builds of your app; they are not the TV's speed. Layer counts belong to one browser version. Schema 1 now accepts this step, so an older Fahis version refuses a test that uses it. Checked on Chrome 159 and Chromium 63, not on a TV.
+- Reports: the results of both steps show in `run.json`, HTML and Markdown ([Reports](docs/en/reports.md#response-time-and-layers)).
+
 ### Fixed
 - Docs: why Enter can submit a form twice on Android, and what to do in the test and in the app ([YAML Tests](docs/en/yaml-tests.md#enter-submits-twice-on-android)). Fahis's behaviour is unchanged.
 

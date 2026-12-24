@@ -97,6 +97,12 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - A browser is not a TV: Samsung's JavaScript APIs (`tizen.*`, `webapis.*`, AVPlay, `tvinputdevice`) are absent, so an app that needs them needs a stub for browser runs ([`initScript`](tv-setup.md#a-script-before-the-app-loads)); DRM and AVPlay video, memory limits and TV performance are not represented.
 - Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
 - Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
+- A slowed desktop is not a TV. `cpuSlowdown` slows the page's script only, not timers, network, graphics or memory.
+- The measured slowdown can be lower than the one asked for: 4x gave 2.0x to 2.5x in an emulated Chromium 63 container. The report shows both.
+- Numbers from different machines, browsers or slowdowns do not compare.
+- Layer counts differ between browser versions, and between a desktop and a TV. A high count is a place to look, not proof.
+- On Chromium 63 a layout change that looks the same can count as the first change, so a whole-page time can come too early. Use `in`.
+- Read [Measuring speed on TV web](yaml-tests.md#measuring-speed-on-tv-web) before you trust a response time.
 - Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
 - The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
 

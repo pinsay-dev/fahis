@@ -141,6 +141,16 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"note.expired":     "انتهت صلاحية الملف وحُذف (سياسة الاحتفاظ)", "note.not_embedded": "الملف مدرج فقط",
 		"note.invalid": "الصورة لم تجتز فحوص السلامة ولم تُعرض",
 		"md.title":     "تشغيل فحص", "md.test": "الاختبار", "md.result": "النتيجة", "md.step": "الخطوة",
+		"rt.title": "زمن الاستجابة", "rt.key": "المفتاح", "rt.round": "الجولة", "rt.median": "الوسيط", "rt.range": "الأسرع إلى الأبطأ",
+		"rt.middle": "الـ80% الوسطى", "rt.none": "بلا استجابة", "rt.of": "%d من %d",
+		"rt.notimes": "لا تُعرض أزمنة لهذه الجولة: ضغطةٌ بقيت بلا استجابة، وقد يعود تغيير متأخر إلى ضغطة أخرى.",
+		"rt.limit":   "الحد", "rt.nolimit": "لا يوجد", "rt.slow": "إبطاء المعالج: المطلوب %d×، والمقيس %.1f×", "rt.slowasked": "إبطاء المعالج: المطلوب %d×",
+		"rt.in": "العنصر المراقَب", "rt.browser": "المتصفح",
+		"rt.note":  "قيس هذا في متصفح على حاسوب. استخدمه للمقارنة بين نسخ التطبيق؛ فهو ليس سرعة التلفاز.",
+		"ly.title": "الطبقات", "ly.all": "كل الطبقات", "ly.draw": "الطبقات التي تُرسم", "ly.mem": "الذاكرة (تقدير)", "ly.max": "الحد الأقصى",
+		"ly.size": "المقاس", "ly.why": "سبب المتصفح", "ly.el": "العنصر", "ly.noel": "لا عنصر", "ly.largest": "أكبر الطبقات",
+		"ly.note": "عدد الطبقات خاص بإصدار هذا المتصفح. لا تقارنه بإصدار آخر ولا تستخدم الحد الأقصى نفسه معه.",
+		"unit.mb": "ميغابايت", "unit.kb": "كيلوبايت",
 	},
 	i18n.EN: {
 		"title": "Fahis report", "run_id": "Run ID", "version": "Fahis version", "started": "Started", "duration": "Duration",
@@ -163,6 +173,16 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"note.expired":     "artifact expired and was pruned (retention policy)", "note.not_embedded": "artifact listed only",
 		"note.invalid": "image failed integrity checks and is not shown",
 		"md.title":     "Fahis run", "md.test": "Test", "md.result": "Result", "md.step": "Step",
+		"rt.title": "Response time", "rt.key": "Key", "rt.round": "Round", "rt.median": "Median", "rt.range": "Fastest to slowest",
+		"rt.middle": "Middle 80%", "rt.none": "No response", "rt.of": "%d of %d",
+		"rt.notimes": "No times are shown for this round: a press had no response, and a late change could belong to another press.",
+		"rt.limit":   "Limit", "rt.nolimit": "none", "rt.slow": "CPU slowdown: asked %dx, measured %.1fx", "rt.slowasked": "CPU slowdown: asked %dx",
+		"rt.in": "Watched element", "rt.browser": "Browser",
+		"rt.note":  "Measured in a desktop browser. Use it to compare builds; it is not the TV's speed.",
+		"ly.title": "Layers", "ly.all": "All layers", "ly.draw": "Layers that draw", "ly.mem": "Memory (estimate)", "ly.max": "Maximum",
+		"ly.size": "Size", "ly.why": "Browser's reason", "ly.el": "Element", "ly.noel": "no element", "ly.largest": "Largest layers",
+		"ly.note": "Layer counts belong to this browser version. Do not compare them, or reuse a maximum, with another version.",
+		"unit.mb": "MB", "unit.kb": "KB",
 	},
 }
 
@@ -190,6 +210,7 @@ type stepView struct {
 	StatusLabel string
 	ShotSrc     template.URL // failure screenshot, embedded like every artifact image
 	ShotNote    string
+	Measures    []measureView // the step's response times and layers; nil for any other step
 }
 
 type attemptView struct {
@@ -263,7 +284,7 @@ func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
 				if l == "" {
 					l = s.Status
 				}
-				sv := stepView{Step: s, StatusLabel: l}
+				sv := stepView{Step: s, StatusLabel: l, Measures: measureViews(tbl, s)}
 				if shot, ok := FailureShot(t, s.ID); ok {
 					sv.ShotNote, sv.ShotSrc = artifactImage(shot, showFailures, o, tr)
 				}

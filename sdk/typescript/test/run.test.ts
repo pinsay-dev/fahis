@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { FahisClient, FahisError, runTest, type TestDefinition } from "../src/index.js";
+import { FahisClient, FahisError, runTest, type TestDefinition, type TestStep } from "../src/index.js";
 
 const FAKE = process.cwd() + "/test/fake-mcp.mjs";
 
@@ -79,6 +79,26 @@ test("variables are refused with INVALID_INPUT, but an escaped $${ is literal", 
   await withClient({}, async (c) => {
     await runTest(c, escaped, { target: "phone" });
   });
+});
+
+test("measure_response and measure_layers need fahis run", async () => {
+  const cases: [string, TestStep][] = [
+    ["measure_response", { id: "m1", measure_response: { keys: ["RIGHT"], limitMs: 100 } }],
+    ["measure_layers", { id: "m1", measure_layers: { maxLayers: 40 } }],
+  ];
+  for (const [op, step] of cases) {
+    const t: TestDefinition = { ...base, steps: [step] };
+    await withClient({}, async (c, calls) => {
+      await assert.rejects(runTest(c, t, { target: "phone" }), (e) => {
+        assert.ok(e instanceof FahisError);
+        assert.equal(e.code, "INVALID_INPUT");
+        assert.equal(e.outcome, "not_started");
+        assert.match(e.message, new RegExp(`${op} needs fahis run`));
+        return true;
+      });
+      assert.equal(calls().at(-1)?.name, "end_session");
+    });
+  }
 });
 
 test("finally steps and endSession run after a failing step, and the error names the step", async () => {

@@ -138,7 +138,7 @@ Text matching uses the same default as YAML: an omitted `match` takes the projec
 
 Their behaviour on each platform, bounds and capability names are in [YAML Tests](yaml-tests.md#new-actions). All of them are mutations: `--read-only` refuses them with `POLICY_DENIED`.
 
-**YAML only.** `swipe` with `until`/`maxSwipes`, the control-flow blocks (`run_flow`, `repeat`), `skipIfAbsent`, and `copy_text` with captures are not available over MCP; `execute_batch` refuses `until` with `INVALID_INPUT`. An MCP session is one agent's exploration, and its journal exports what ran; a loop, a condition or a captured value would make the exported test depend on state the compiler cannot check before replay. Explore step by step, and add the loop or the swipe-until to the exported file by hand ([Control Flow](yaml-tests.md#control-flow)).
+**YAML only.** `swipe` with `until`/`maxSwipes`, the control-flow blocks (`run_flow`, `repeat`), `skipIfAbsent`, `copy_text` with captures, `measure_response` and `measure_layers` are not available over MCP; `execute_batch` refuses `until` with `INVALID_INPUT`. An MCP session is one agent's exploration, and its journal exports what ran; a loop, a condition or a captured value would make the exported test depend on state the compiler cannot check before replay. Explore step by step, and add the loop or the swipe-until to the exported file by hand ([Control Flow](yaml-tests.md#control-flow)).
 
 ## Results and Errors
 

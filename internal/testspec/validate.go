@@ -56,7 +56,7 @@ func (t *Test) Validate(strict bool) []Issue {
 
 func (t *Test) hasRequiredAssertion(p driver.Platform) bool { return countsAssertion(t.Steps, p) }
 
-// countsAssertion reports whether list holds a required assert that runs on p and always runs: at the top
+// countsAssertion reports whether list holds a required assert (or a measure step with a limit) that runs on p and always runs: at the top
 // level or inside run_flow blocks without when (recursively). Asserts inside a when block or a repeat do not
 // count.
 func countsAssertion(list []Step, p driver.Platform) bool {
@@ -70,6 +70,10 @@ func countsAssertion(list []Step, p driver.Platform) bool {
 				return true
 			}
 		case s.Action.Op == action.OpAssert && !s.Optional:
+			return true
+		case s.Response != nil && s.Response.LimitMs > 0 && !s.Optional:
+			return true
+		case s.Layers != nil && s.Layers.MaxLayers > 0 && !s.Optional:
 			return true
 		}
 	}

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tv-speed</title>
+<style>
+html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #111111; color: #eeeeee; font-family: sans-serif; }
+#grid { position: absolute; left: 20px; top: 20px; width: 1360px; }
+.card { display: inline-block; vertical-align: top; width: 124px; height: 58px; margin: 4px; background: #333333; color: #eeeeee; line-height: 58px; text-align: center; box-sizing: border-box; }
+.card.on { background: orange; }
+.card.big { transform: scale(1.1); }
+.card:focus { background: orange; outline: none; }
+#clock { position: absolute; left: 20px; top: 460px; width: 400px; height: 30px; }
+#spinner { position: absolute; left: 460px; top: 460px; width: 40px; height: 40px; border: 4px solid #555555; border-top-color: orange; border-radius: 50%; box-sizing: border-box; animation: spin 0.5s linear infinite; }
+#spinner[hidden] { display: none; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+#canvas-box { position: absolute; left: 20px; top: 520px; }
+#canvas { display: block; width: 200px; height: 60px; }
+#list { position: absolute; left: 260px; top: 520px; width: 200px; height: 60px; overflow: hidden; background: #222222; }
+#list-content { width: 100%; height: 4000px; background: #333333; }
+#host { position: absolute; left: 500px; top: 520px; }
+</style>
+</head>
+<body>
+<div id="grid">
+<div class="card" id="card-0" tabindex="-1">0</div>
+<div class="card" id="card-1" tabindex="-1">1</div>
+<div class="card" id="card-2" tabindex="-1">2</div>
+<div class="card" id="card-3" tabindex="-1">3</div>
+<div class="card" id="card-4" tabindex="-1">4</div>
+<div class="card" id="card-5" tabindex="-1">5</div>
+<div class="card" id="card-6" tabindex="-1">6</div>
+<div class="card" id="card-7" tabindex="-1">7</div>
+<div class="card" id="card-8" tabindex="-1">8</div>
+<div class="card" id="card-9" tabindex="-1">9</div>
+<div class="card" id="card-10" tabindex="-1">10</div>
+<div class="card" id="card-11" tabindex="-1">11</div>
+<div class="card" id="card-12" tabindex="-1">12</div>
+<div class="card" id="card-13" tabindex="-1">13</div>
+<div class="card" id="card-14" tabindex="-1">14</div>
+<div class="card" id="card-15" tabindex="-1">15</div>
+<div class="card" id="card-16" tabindex="-1">16</div>
+<div class="card" id="card-17" tabindex="-1">17</div>
+<div class="card" id="card-18" tabindex="-1">18</div>
+<div class="card" id="card-19" tabindex="-1">19</div>
+<div class="card" id="card-20" tabindex="-1">20</div>
+<div class="card" id="card-21" tabindex="-1">21</div>
+<div class="card" id="card-22" tabindex="-1">22</div>
+<div class="card" id="card-23" tabindex="-1">23</div>
+<div class="card" id="card-24" tabindex="-1">24</div>
+<div class="card" id="card-25" tabindex="-1">25</div>
+<div class="card" id="card-26" tabindex="-1">26</div>
+<div class="card" id="card-27" tabindex="-1">27</div>
+<div class="card" id="card-28" tabindex="-1">28</div>
+<div class="card" id="card-29" tabindex="-1">29</div>
+<div class="card" id="card-30" tabindex="-1">30</div>
+<div class="card" id="card-31" tabindex="-1">31</div>
+<div class="card" id="card-32" tabindex="-1">32</div>
+<div class="card" id="card-33" tabindex="-1">33</div>
+<div class="card" id="card-34" tabindex="-1">34</div>
+<div class="card" id="card-35" tabindex="-1">35</div>
+<div class="card" id="card-36" tabindex="-1">36</div>
+<div class="card" id="card-37" tabindex="-1">37</div>
+<div class="card" id="card-38" tabindex="-1">38</div>
+<div class="card" id="card-39" tabindex="-1">39</div>
+<div class="card" id="card-40" tabindex="-1">40</div>
+<div class="card" id="card-41" tabindex="-1">41</div>
+<div class="card" id="card-42" tabindex="-1">42</div>
+<div class="card" id="card-43" tabindex="-1">43</div>
+<div class="card" id="card-44" tabindex="-1">44</div>
+<div class="card" id="card-45" tabindex="-1">45</div>
+<div class="card" id="card-46" tabindex="-1">46</div>
+<div class="card" id="card-47" tabindex="-1">47</div>
+<div class="card" id="card-48" tabindex="-1">48</div>
+<div class="card" id="card-49" tabindex="-1">49</div>
+<div class="card" id="card-50" tabindex="-1">50</div>
+<div class="card" id="card-51" tabindex="-1">51</div>
+<div class="card" id="card-52" tabindex="-1">52</div>
+<div class="card" id="card-53" tabindex="-1">53</div>
+<div class="card" id="card-54" tabindex="-1">54</div>
+<div class="card" id="card-55" tabindex="-1">55</div>
+<div class="card" id="card-56" tabindex="-1">56</div>
+<div class="card" id="card-57" tabindex="-1">57</div>
+<div class="card" id="card-58" tabindex="-1">58</div>
+<div class="card" id="card-59" tabindex="-1">59</div>
+</div>
+<div id="clock"></div>
+<div id="spinner" hidden></div>
+<div id="canvas-box" role="group" aria-label="Canvas"><canvas id="canvas" width="200" height="60"></canvas></div>
+<div id="list" role="group" aria-label="List"><div id="list-content"></div></div>
+<div id="host" role="group" aria-label="Host"></div>
+<script>
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(location.search);
+  var mode = params.get('mode') || 'class';
+  var ms = parseInt(params.get('ms'), 10);
+  if (isNaN(ms)) {
+    ms = 100;
+  }
+
+  var cards = [];
+  var i;
+  for (i = 0; i < 60; i++) {
+    cards.push(document.getElementById('card-' + i));
+  }
+  var clockEl = document.getElementById('clock');
+  var spinnerEl = document.getElementById('spinner');
+  var canvasEl = document.getElementById('canvas');
+  var listEl = document.getElementById('list');
+  var hostEl = document.getElementById('host');
+  var ctx = canvasEl.getContext('2d');
+  var shadow = hostEl.attachShadow({ mode: 'open' });
+  var shadowP = document.createElement('p');
+  shadow.appendChild(shadowP);
+
+  function removeClassAll(cls) {
+    var j;
+    for (j = 0; j < cards.length; j++) {
+      cards[j].classList.remove(cls);
+    }
+  }
+
+  function setOn(index) {
+    removeClassAll('on');
+    cards[index].classList.add('on');
+  }
+
+  function setBig(index) {
+    removeClassAll('big');
+    cards[index].classList.add('big');
+  }
+
+  function drawCanvas() {
+    ctx.fillStyle = canvasRed ? '#ff0000' : '#00ff00';
+    ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+    canvasRed = !canvasRed;
+  }
+
+  var current = 0;
+  var canvasRed = true;
+
+  if (mode === 'class' || mode === 'delay' || mode === 'work' || mode === 'dead-left') {
+    setOn(0);
+  } else if (mode === 'focus') {
+    cards[0].focus();
+  } else if (mode === 'transform') {
+    setBig(0);
+  } else if (mode === 'shadow') {
+    shadowP.textContent = '0';
+  }
+
+  function moveTo(index) {
+    if (mode === 'class' || mode === 'dead-left') {
+      setOn(index);
+    } else if (mode === 'focus') {
+      cards[index].focus();
+    } else if (mode === 'transform') {
+      setBig(index);
+    } else if (mode === 'scroll') {
+      listEl.scrollTop = index * 40;
+    } else if (mode === 'canvas') {
+      drawCanvas();
+    } else if (mode === 'shadow') {
+      shadowP.textContent = String(index);
+    } else if (mode === 'delay') {
+      setTimeout(function () {
+        setOn(index);
+      }, ms);
+    } else if (mode === 'work') {
+      var start = performance.now();
+      while (performance.now() - start < ms) {
+      }
+      setOn(index);
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var key = e.key;
+    var code = e.keyCode;
+    var right = key === 'ArrowRight' || code === 39;
+    var left = key === 'ArrowLeft' || code === 37;
+    if (!right && !left) {
+      return;
+    }
+    if (mode === 'dead-left' && left) {
+      return;
+    }
+    if (left) {
+      current = (current + cards.length - 1) % cards.length;
+    } else {
+      current = (current + 1) % cards.length;
+    }
+    if (mode !== 'dead') {
+      moveTo(current);
+    }
+  });
+
+  if (params.get('clock') === '1') {
+    setInterval(function () {
+      clockEl.textContent = String(Date.now());
+    }, 100);
+  }
+  if (params.get('gridclock') === '1') {
+    var gridClockEl = document.getElementById('card-59');
+    setInterval(function () {
+      gridClockEl.textContent = String(Date.now());
+    }, 100);
+  }
+  if (params.get('spin') === '1') {
+    spinnerEl.removeAttribute('hidden');
+  }
+  if (params.get('raised') === '1') {
+    for (i = 0; i < cards.length; i++) {
+      cards[i].style.willChange = 'transform';
+    }
+  }
+
+  document.title = 'tv-speed ' + mode;
+  document.body.setAttribute('data-ready', '1');
+})();
+</script>
+</body>
+</html>
