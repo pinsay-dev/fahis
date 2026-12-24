@@ -112,13 +112,19 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `execute_batch` | تنفّذ إجراءات بالترتيب؛ وتتوقف عند أول فشل؛ بلا تراجع. | نعم |
 | `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
 | `wait_for` | تنتظر حتى يتحقق شرط. راجع [الانتظار والتحقق](waits-assertions.md). | لا |
-| `assert_state` | تفحص شرطاً على مراقبة جديدة؛ وعدم تحققه فشل. | لا |
-| `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد) و`texts`، وهي النصوص الظاهرة في ذلك العنصر وفي ما بداخله (العنصر الذي لا نص فيه يعطي اسمه المتاح؛ 20 نصاً على الأكثر). | لا |
+| `assert_state` | تفحص شرطاً على مراقبة جديدة واحدة؛ وعدم تحققه فشل. بعد زر يمرّر الشاشة مباشرةً استخدم `wait_for` ([السبب](waits-assertions.md#بعد-زر-يمرر-الشاشة)). | لا |
+| `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد) في `element`، وبجانبه في `data` (لا داخل `element`) الحقل `texts`: النصوص الظاهرة في ذلك العنصر وفي ما بداخله (العنصر الذي لا نص فيه يعطي اسمه المتاح؛ 20 نصاً على الأكثر). وتفشل إذا كان التركيز على عدة عناصر؛ انظر [عنصران عليهما التركيز](waits-assertions.md#عنصران-عليهما-التركيز). | لا |
 | `capture_screenshot` | تحفظ لقطة شاشة كملف ناتج وفق سياسة الخصوصية. | لا |
 | `save_test` | تصدّر الجلسة كملف اختبار. | تكتب ملفاً |
 | `end_session` | تغلق الجلسة. | لا |
 
-مخططات المدخلات والمخرجات في `schemas/mcp/<tool>.input.json` و`schemas/mcp/<tool>.output.json`؛ ويتحقق الخادم من كل استدعاء مقابل مخطط مدخلاته ويرفض الحقول غير المعروفة.
+مخططات المدخلات والمخرجات في `schemas/mcp/<tool>.input.json` و`schemas/mcp/<tool>.output.json`؛ ويتحقق الخادم من كل استدعاء مقابل مخطط مدخلاته ويرفض الحقول غير المعروفة. وتذكر رسالة `INVALID_INPUT` الموضع والحقول المقبولة فيه:
+
+```text
+invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
+```
+
+لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تُعاد القيم أبداً.
 
 الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 
@@ -183,6 +189,8 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 - `requestId` نفسه والمعطيات نفسها: تُعاد النتيجة المخزنة ولا يُنفَّذ شيء من جديد.
 - `requestId` نفسه ومعطيات مختلفة: `REQUEST_ID_CONFLICT`.
 - `requestId` نفسه بينما الاستدعاء الأول ما زال يعمل: `SESSION_BUSY`.
+
+أما الأدوات الأخرى (`get_screen` و`get_screen_diff` و`wait_for` و`assert_state` و`get_focused_element` و`capture_screenshot` و`end_session` و`get_docs`) فتقبل `requestId` وتتجاهله: يُنفَّذ الاستدعاء من جديد في كل مرة، ولا يعيد نتيجة مخزنة ولا `REQUEST_ID_CONFLICT`. فيمكنك إرساله مع كل استدعاء.
 
 تُقارَن المعطيات كـ JSON قانوني بدون `requestId`. تبقى السجلات ما دامت الجلسة قائمة و10 دقائق بعد انتهائها (و10 دقائق بعد النتيجة لطلب بلا جلسة)، وبحد أقصى 10,000 سجل (`RESOURCE_LIMIT` بعد ذلك). والفشل الذي لم يبدأ يقيناً (`SESSION_BUSY` و`RESOURCE_LIMIT` و`SESSION_NOT_FOUND`) لا يُخزَّن، فإعادة إرساله كما هو آمنة.
 

@@ -2,6 +2,16 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Added
+- MCP: every tool accepts a `requestId`. `start_session`, `execute_batch`, `press_dpad` and `save_test` still require it and never run the same request twice; the others ignore it and run again on every call ([MCP Server](docs/en/mcp.md#retries-without-repeating-requestid)). Proven with `fahis mcp` on Chrome 159.
+
+### Fixed
+- MCP: an `INVALID_INPUT` for an unknown field says where it is and lists the accepted fields, also inside a predicate, a selector or a batch action. The field is named only when it is a field of some Fahis tool; any other name, and every value, stays out of the message. Before, it said only `invalid input at /`, or repeated a name the caller wrote inside a predicate. Proven with `fahis mcp` on Chrome 159.
+- When a selector matches several elements (a dialog over a card that keeps its focus class, for example), the failure says to add `within`, in MCP and in `fahis run` ([Two Focused Elements](docs/en/waits-assertions.md#two-focused-elements)). Which checks pass is unchanged. Proven on Chrome 159.
+- Docs: `texts` sits beside `element` in the reply of `get_focused_element`; after a key that scrolls, use `wait`, not `assert` ([After a Key That Scrolls](docs/en/waits-assertions.md#after-a-key-that-scrolls)). Both checked on Chrome 159.
+
 ## 0.1.19 (2026-12-24)
 
 ### Fixed
