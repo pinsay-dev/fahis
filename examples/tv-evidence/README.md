@@ -18,7 +18,7 @@
 | `hang` | بعد `done` بنصف ثانية تكون الشيفرة مشغولة `n` مللي ثانية (الافتراضي 20000) |
 | `silent` | لا شيء؛ الصفحة لا تسجّل شيئًا |
 | `secrets` | تسجّل `s` كما هو، و`encodeURIComponent(s)`، و`JSON.stringify({v:s})`، وكائنًا يحمله، و`new Error('E '+s)`، وصورة من `missing.png?token=`+s ومن `https://user:`+s+`@127.0.0.1:1/x.png`، و`token=`+s، وخطأً غير مُعالَج ورفضًا يحملانه، ثم `someone@example.com` و`+966 50 123 4567` و`Bearer abc.def` ونصًا بشكل JWT. كل سطر يبدأ بعلامته `L1 `، `L2 `، … |
-| `cut` | لكل i من 470 إلى 505: `console.error` بـ `C<i> ` ثم `x` بعدد i ثم `s` ثم ` end` |
+| `cut` | لكل i من 470 إلى 505: سطر `console.error` يبدأ بـ `C<i> `، ويُملأ بـ `x` حتى الحرف i، ثم `s` ثم ` end` |
 | `flood` | `console.error('BEFORE FLOOD')` ثم `n` (الافتراضي 5000) سطر `console.debug` |
 | `long` | سطر `console.log` واحد بحجم `n` ميغابايت (الافتراضي 70) |
 | `reload` | تسجّل `BEFORE RELOAD`، تعيد التحميل مرة واحدة (`sessionStorage`)، وبعد التحميل تسجّل `AFTER RELOAD` وتكتب `done` |

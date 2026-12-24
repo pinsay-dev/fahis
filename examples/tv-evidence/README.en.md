@@ -18,7 +18,7 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `hang` | 500 ms after `done`, the script is busy `n` milliseconds (default 20000) |
 | `silent` | nothing; the page never logs |
 | `secrets` | logs `s` plain, `encodeURIComponent(s)`, `JSON.stringify({v:s})`, an object holding it, `new Error('E '+s)`, an image from `missing.png?token=`+s and from `https://user:`+s+`@127.0.0.1:1/x.png`, `token=`+s, an uncaught error and a rejection each with it, then `someone@example.com`, `+966 50 123 4567`, `Bearer abc.def` and a JWT-shaped text. Each line starts with its own marker `L1 `, `L2 `, … |
-| `cut` | for every i from 470 to 505: `console.error` of `C<i> ` + `x` up to i characters + `s` + ` end` |
+| `cut` | for every i from 470 to 505: a `console.error` line that starts with `C<i> `, is filled with `x` up to character i, then `s` and ` end` |
 | `flood` | `console.error('BEFORE FLOOD')`, then `n` (default 5000) `console.debug` lines |
 | `long` | one `console.log` line of `n` MB (default 70) |
 | `reload` | logs `BEFORE RELOAD`, reloads once (`sessionStorage`), and after the load logs `AFTER RELOAD` and writes `done` |

@@ -374,50 +374,34 @@ func TestEvidencePassingRunThroughRelay(t *testing.T) {
 	}
 }
 
+type evidenceStep struct {
+	ID        string
+	Op        string
+	Status    string
+	ErrorCode string
+	Outcome   string
+	Cleanup   bool
+}
+
+type evidenceAttempt struct {
+	Result    runner.Result
+	ErrorCode string
+	Steps     []evidenceStep
+}
+
 type evidenceOutcomeShape struct {
 	ExitCode int
 	Result   runner.Result
-	Attempts []struct {
-		Result    runner.Result
-		ErrorCode string
-		Steps     []struct {
-			ID        string
-			Op        string
-			Status    string
-			ErrorCode string
-			Outcome   string
-			Cleanup   bool
-		}
-	}
+	Attempts []evidenceAttempt
 }
 
-func evidenceOutcome(t *testing.T, r evidenceRun) (string, evidenceOutcomeShape) {
+func evidenceOutcome(t *testing.T, r evidenceRun) string {
 	t.Helper()
-	var shape evidenceOutcomeShape
-	shape.ExitCode = r.rec.ExitCode
-	shape.Result = r.rec.Tests[0].Result
+	shape := evidenceOutcomeShape{ExitCode: r.rec.ExitCode, Result: r.rec.Tests[0].Result}
 	for _, a := range r.rec.Tests[0].Attempts {
-		at := struct {
-			Result    runner.Result
-			ErrorCode string
-			Steps     []struct {
-				ID        string
-				Op        string
-				Status    string
-				ErrorCode string
-				Outcome   string
-				Cleanup   bool
-			}
-		}{Result: a.Result, ErrorCode: a.ErrorCode}
+		at := evidenceAttempt{Result: a.Result, ErrorCode: a.ErrorCode}
 		for _, s := range a.Steps {
-			at.Steps = append(at.Steps, struct {
-				ID        string
-				Op        string
-				Status    string
-				ErrorCode string
-				Outcome   string
-				Cleanup   bool
-			}{s.ID, s.Op, s.Status, s.ErrorCode, s.Outcome, s.Cleanup})
+			at.Steps = append(at.Steps, evidenceStep{s.ID, s.Op, s.Status, s.ErrorCode, s.Outcome, s.Cleanup})
 		}
 		shape.Attempts = append(shape.Attempts, at)
 	}
@@ -425,7 +409,7 @@ func evidenceOutcome(t *testing.T, r evidenceRun) (string, evidenceOutcomeShape)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b), shape
+	return string(b)
 }
 
 func TestEvidenceFailureKeysOff(t *testing.T) {
@@ -453,7 +437,7 @@ func TestEvidenceFailureKeysOff(t *testing.T) {
 		if r.attempt(t).Evidence == nil {
 			t.Fatalf("the on run has no evidence\n%s", r.raw)
 		}
-		onShape, _ = evidenceOutcome(t, r)
+		onShape = evidenceOutcome(t, r)
 		onCode = r.res.code
 	})
 	t.Run("off", func(t *testing.T) {
@@ -470,7 +454,7 @@ func TestEvidenceFailureKeysOff(t *testing.T) {
 		if r.res.code != onCode {
 			t.Errorf("off exit code %d, on %d", r.res.code, onCode)
 		}
-		offShape, _ := evidenceOutcome(t, r)
+		offShape := evidenceOutcome(t, r)
 		if offShape != onShape {
 			t.Errorf("the off run differs from the on run:\non:  %s\noff: %s", onShape, offShape)
 		}

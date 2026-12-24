@@ -155,8 +155,10 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
 
   function logCut() {
     var i;
+    var head;
     for (i = 470; i <= 505; i++) {
-      console.error('C' + i + ' ' + repeatChar('x', i) + s + ' end');
+      head = 'C' + i + ' ';
+      console.error(head + repeatChar('x', i - head.length) + s + ' end');
     }
   }
 
