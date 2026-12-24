@@ -193,6 +193,15 @@ func TestLayersOptionalSkipsWhenTheBrowserCannot(t *testing.T) {
 			t.Errorf("without --allow-optional: %s %+v", tr.Result, s)
 		}
 	}
+	// A step that is not optional fails, also with --allow-optional.
+	d, op := newLayers(webtv.LayerReport{})
+	d.err = errcode.New(errcode.UnsupportedCapability, "this browser sent no layer list")
+	o := testOptions(op)
+	o.AllowOptional = true
+	tr := expectRun(t, o, "", layersStep("maxLayers: 40")+assertExists("check", "title"))
+	if s := stepLay(t, tr); tr.Result == Passed || s.Status != StepFailed || s.ErrorCode != "UNSUPPORTED_CAPABILITY" {
+		t.Errorf("not optional: %s %+v", tr.Result, s)
+	}
 }
 
 func TestLayersReadingIsNotAnAction(t *testing.T) {

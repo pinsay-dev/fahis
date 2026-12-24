@@ -324,6 +324,7 @@ func TestLayersEmptyListIsNoList(t *testing.T) {
 	for name, lf := range map[string]*layersFake{
 		"only empty lists":       {onEnable: []string{none}, onShot: []string{none}},
 		"empty after a real one": {onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 0}), none}},
+		"empty while it settles": {onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 0})}, late: none, lateAfter: 5 * time.Millisecond},
 	} {
 		d, _ := lf.driver(t)
 		rep, err := d.MeasureLayers(t.Context())

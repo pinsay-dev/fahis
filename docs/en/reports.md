@@ -56,7 +56,7 @@ A `measure_response` or `measure_layers` step ([Measuring speed on TV web](yaml-
 - A round with any press that had no response shows no times for any key, only the counts: `run.json` leaves the five times out, and HTML and Markdown show `–`.
 - Layers: all layers, layers that draw, estimated memory, the maximum, and the 10 largest with their size, the browser's reasons, tag, id and classes. No page text is stored.
 - Layer counts belong to the browser version in the report; the report says so.
-- JUnit has no table: a failed step's text there holds the message with the medians or the counts, the CPU slowdown asked and measured, and the browser. When the layer list itself could not be read, it holds only the message.
+- JUnit has no table: a failed step's text there holds the message with the medians or the counts, the CPU slowdown asked and measured, and the browser. When the layer list itself could not be read, the text does not name the browser.
 
 ## Categories
 
