@@ -502,6 +502,9 @@ func TestMeasureRestoreFailureIsNeverPassedOver(t *testing.T) {
 		if broken && (tr.Result != InfrastructureError || !strings.Contains(tr.CleanupError, "still slow")) {
 			t.Errorf("%s %q, want an infrastructure error that names the slowdown", tr.Result, tr.CleanupError)
 		}
+		if named := strings.Contains(strings.Join(s.Warnings, "|"), "may still be slowed"); named != broken {
+			t.Errorf("broken %v: warnings %q", broken, s.Warnings)
+		}
 	}
 }
 

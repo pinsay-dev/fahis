@@ -161,11 +161,14 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 			return
 		}
 		// The next steps would run slowed. A failure of the step itself stays the step's; an expected one must not hide this.
-		out.restoreErrs = append(out.restoreErrs, sr.ID+": the page may still be slowed: "+errMsg(rerr))
+		slowed := "the page may still be slowed: " + errMsg(rerr)
+		out.restoreErrs = append(out.restoreErrs, sr.ID+": "+slowed)
 		if sr.Status == StepPassed || sr.Status == StepSkipped {
 			sr.Status = ""
 			failWith(rerr)
+			return
 		}
+		sr.Warnings = append(sr.Warnings, slowed) // stays in the report when a later attempt passes
 	}()
 	if err != nil {
 		failWith(err)
@@ -262,6 +265,7 @@ type LayerResult struct {
 const (
 	largestInMessage = 3
 	maxNameBytes     = 100
+	maxClasses       = 10
 )
 
 // cutName cuts a tag, id or class to at most maxNameBytes bytes on a rune boundary.
@@ -311,13 +315,16 @@ func (e *executor) measureLayers(ctx, parent context.Context, s testspec.Step, s
 		return
 	}
 	res := &LayersResult{Browser: e.engine, All: rep.All, Drawing: rep.Drawing, EstimatedBytes: rep.EstimatedBytes, MaxLayers: maxLayers, Largest: []LayerResult{}}
-	name := func(s string) string { // the secret values first: a cut one would leave its beginning
-		return cutName(redact.Text(s, redact.Policy{SecretValues: e.r.secrets}))
+	clean := func(s string) string { // before a name is split or cut: a part of a secret value would stay
+		return redact.Text(s, redact.Policy{SecretValues: e.r.secrets})
 	}
 	for _, l := range rep.Largest {
-		lr := LayerResult{Width: l.Width, Height: l.Height, EstimatedBytes: l.EstimatedBytes, Reasons: l.Reasons, Tag: name(l.Tag), ID: name(l.ID)}
-		for _, c := range l.Classes {
-			lr.Classes = append(lr.Classes, name(c))
+		lr := LayerResult{Width: l.Width, Height: l.Height, EstimatedBytes: l.EstimatedBytes, Reasons: l.Reasons, Tag: cutName(clean(l.Tag)), ID: cutName(clean(l.ID))}
+		for _, c := range strings.Fields(clean(l.Class)) {
+			if len(lr.Classes) == maxClasses {
+				break
+			}
+			lr.Classes = append(lr.Classes, cutName(c))
 		}
 		if lr.Reasons == nil {
 			lr.Reasons = []string{}

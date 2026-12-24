@@ -134,7 +134,7 @@ func TestLayersListAtOnce(t *testing.T) {
 		t.Fatalf("largest %+v", rep.Largest)
 	}
 	g := rep.Largest[0]
-	if g.EstimatedBytes != 1920*1080*4 || g.Tag != "div" || g.ID != "grid" || strings.Join(g.Classes, ",") != "row,big" ||
+	if g.EstimatedBytes != 1920*1080*4 || g.Tag != "div" || g.ID != "grid" || g.Class != "row  big" ||
 		strings.Join(g.Reasons, ",") != "rootScroller" {
 		t.Fatalf("%+v", g)
 	}
@@ -246,7 +246,7 @@ func TestLayersWithoutOwner(t *testing.T) {
 	if err != nil || len(rep.Largest) != 1 {
 		t.Fatalf("%+v %v", rep, err)
 	}
-	if l := rep.Largest[0]; l.Tag != "" || l.ID != "" || len(l.Classes) != 0 {
+	if l := rep.Largest[0]; l.Tag != "" || l.ID != "" || l.Class != "" {
 		t.Fatalf("%+v", l)
 	}
 	if countOf(f, "DOM.describeNode") != 0 {
@@ -359,24 +359,6 @@ func TestLayersCleanupFailureIsAnError(t *testing.T) {
 	}
 }
 
-func TestLayersClassLimits(t *testing.T) {
-	var cls []string
-	for i := 0; i < 12; i++ {
-		cls = append(cls, fmt.Sprintf("c%d", i))
-	}
-	cls[0] = strings.Repeat("é", 80) // 160 bytes
-	lf := &layersFake{onEnable: []string{layerEvent(lyr{"1", 300, 300, true, 5})}, nodes: map[int]any{5: node("i", "class", strings.Join(cls, " "))}}
-	d, _ := lf.driver(t)
-	rep, err := d.MeasureLayers(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := rep.Largest[0].Classes
-	if len(c) != 10 || c[0] != cls[0] || c[9] != "c9" { // whole: the runner cuts it, after it removed the secret values
-		t.Fatalf("%d %q", len(c), c)
-	}
-}
-
 func TestLayersMissingMethodNamesIt(t *testing.T) {
 	for _, m := range []string{"LayerTree.enable", "DOM.enable", "DOM.getDocument", "LayerTree.compositingReasons", "DOM.describeNode"} {
 		lf := &layersFake{missing: map[string]bool{m: true}, onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 5})}}
@@ -416,11 +398,12 @@ func TestLayersEmptyLayerCountsButIsNotLargest(t *testing.T) {
 	}
 }
 
-func TestLayersClassesSplitOnAnyWhitespace(t *testing.T) {
+// The runner splits and cuts it, after it removed the secret values.
+func TestLayersClassIsTheWholeAttribute(t *testing.T) {
 	lf := &layersFake{onEnable: []string{layerEvent(lyr{"1", 300, 300, true, 5})}, nodes: map[int]any{5: node("i", "class", "card\n  on\tbig")}}
 	d, _ := lf.driver(t)
 	rep, err := d.MeasureLayers(t.Context())
-	if err != nil || strings.Join(rep.Largest[0].Classes, ",") != "card,on,big" {
+	if err != nil || rep.Largest[0].Class != "card\n  on\tbig" {
 		t.Fatalf("%+v %v", rep, err)
 	}
 }

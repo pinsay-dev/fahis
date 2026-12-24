@@ -64,8 +64,8 @@ func stepLay(t *testing.T, tr *TestResult) *StepResult {
 
 func report(drawing int) webtv.LayerReport {
 	return webtv.LayerReport{All: drawing + 2, Drawing: drawing, EstimatedBytes: 13526630, Largest: []webtv.Layer{
-		{Width: 1920, Height: 1080, EstimatedBytes: 8294400, Reasons: []string{"RootScroller"}, Tag: "div", ID: "grid", Classes: []string{"row"}},
-		{Width: 640, Height: 480, EstimatedBytes: 1228800, Reasons: []string{"transform3D", "willChange"}, Tag: "ul", Classes: []string{"a", "b"}},
+		{Width: 1920, Height: 1080, EstimatedBytes: 8294400, Reasons: []string{"RootScroller"}, Tag: "div", ID: "grid", Class: "row"},
+		{Width: 640, Height: 480, EstimatedBytes: 1228800, Reasons: []string{"transform3D", "willChange"}, Tag: "ul", Class: "a b"},
 		{Width: 10, Height: 10, EstimatedBytes: 400},
 		{Width: 9, Height: 9, EstimatedBytes: 324},
 	}}
@@ -221,7 +221,7 @@ func TestLayersNamesAreCutAfterTheSecretIsRemoved(t *testing.T) {
 	t.Setenv("FAHIS_TEST_LAYER_SECRET", secret)
 	long := strings.Repeat("a", 90) + secret + "z"
 	_, op := newLayers(webtv.LayerReport{All: 1, Drawing: 1, EstimatedBytes: 400, Largest: []webtv.Layer{
-		{Width: 10, Height: 10, EstimatedBytes: 400, Tag: long, ID: long, Classes: []string{long, strings.Repeat("é", 80)}}}})
+		{Width: 10, Height: 10, EstimatedBytes: 400, Tag: long, ID: long, Class: long + " " + strings.Repeat("é", 80)}}})
 	o := testOptions(op)
 	o.Config.AllowedSecretEnv = []string{"FAHIS_TEST_LAYER_SECRET"}
 	s := stepLay(t, expectRun(t, o, "", layersStep("maxLayers: 1")+assertTitle))
@@ -233,5 +233,27 @@ func TestLayersNamesAreCutAfterTheSecretIsRemoved(t *testing.T) {
 	}
 	if len(l.Classes[1]) != 100 {
 		t.Errorf("class of %d bytes, want 100", len(l.Classes[1]))
+	}
+}
+
+// A secret value of several words is several classes: it must be gone before they are split.
+func TestLayersSecretOfSeveralClassesIsRemoved(t *testing.T) {
+	t.Setenv("FAHIS_TEST_LAYER_SECRET", "correct horse battery")
+	_, op := newLayers(webtv.LayerReport{All: 1, Drawing: 1, EstimatedBytes: 400, Largest: []webtv.Layer{
+		{Width: 10, Height: 10, EstimatedBytes: 400, Tag: "div", Class: "card correct horse battery on"}}})
+	o := testOptions(op)
+	o.Config.AllowedSecretEnv = []string{"FAHIS_TEST_LAYER_SECRET"}
+	s := stepLay(t, expectRun(t, o, "", layersStep("maxLayers: 1")+assertTitle))
+	if got := strings.Join(s.Layers.Largest[0].Classes, ","); got != "card,[REDACTED],on" {
+		t.Errorf("classes %s", got)
+	}
+}
+
+func TestLayersClassLimits(t *testing.T) {
+	_, op := newLayers(webtv.LayerReport{All: 1, Drawing: 1, EstimatedBytes: 400, Largest: []webtv.Layer{
+		{Width: 10, Height: 10, EstimatedBytes: 400, Tag: "i", Class: "c0\n  c1\tc2 c3 c4 c5 c6 c7 c8 c9 c10 c11"}}})
+	s := stepLay(t, runLayers(t, op, layersStep("maxLayers: 1")+assertTitle))
+	if got := strings.Join(s.Layers.Largest[0].Classes, ","); got != "c0,c1,c2,c3,c4,c5,c6,c7,c8,c9" {
+		t.Errorf("classes %s", got)
 	}
 }

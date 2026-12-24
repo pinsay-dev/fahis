@@ -6,7 +6,6 @@ import (
 	"errors"
 	"math"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,7 +23,6 @@ var (
 
 const (
 	largestLayers = 10
-	maxClasses    = 10
 	maxLayerSide  = 1e7
 )
 
@@ -36,13 +34,13 @@ type LayerReport struct {
 	Largest        []Layer
 }
 
-// Layer is one drawing layer. Tag, ID and Classes are those of its element; they are empty without one.
+// Layer is one drawing layer. Tag, ID and Class are those of its element, whole; they are empty without one. The caller
+// removes the secret values before it splits or cuts them.
 type Layer struct {
 	Width, Height  int
 	EstimatedBytes int64
 	Reasons        []string
-	Tag, ID        string
-	Classes        []string
+	Tag, ID, Class string
 }
 
 type rawLayer struct {
@@ -276,8 +274,7 @@ func (d *Driver) layerReasons(ctx context.Context, layerID string) ([]string, er
 	return slices.Clone(res.Texts), nil
 }
 
-// layerOwner fills the tag, id and classes of the element a layer belongs to. Nothing else of it is read. The names
-// are whole: the caller cuts them, after it removed the secret values.
+// layerOwner fills the tag, id and classes of the element a layer belongs to. Nothing else of it is read.
 func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) error {
 	var res struct {
 		Node struct {
@@ -295,13 +292,7 @@ func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) er
 		case "id":
 			l.ID = a[i+1]
 		case "class":
-			l.Classes = nil
-			for _, c := range strings.Fields(a[i+1]) {
-				if len(l.Classes) == maxClasses {
-					break
-				}
-				l.Classes = append(l.Classes, c)
-			}
+			l.Class = a[i+1]
 		}
 	}
 	return nil
