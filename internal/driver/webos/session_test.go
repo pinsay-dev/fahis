@@ -146,7 +146,7 @@ func fakeTVPages(t *testing.T, pages []tvPage) *tvServer {
 
 func TestConnectEndToEnd(t *testing.T) {
 	srv := fakeTV(t, false)
-	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), 10*time.Second)
+	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), childLimit)
 	// The helper prints http://127.0.0.1:<port>; the fake TV listens on exactly that.
 	ctx := context.Background()
 	s, err := connect(ctx, c, testDevice, testApp)
@@ -177,7 +177,7 @@ func TestConnectEndToEnd(t *testing.T) {
 
 func TestConnectStopsInspectorWhenCDPFails(t *testing.T) {
 	srv := fakeTV(t, true) // no debuggable page
-	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), 10*time.Second)
+	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), childLimit)
 	s, err := connect(context.Background(), c, testDevice, testApp)
 	if s != nil || errcode.CodeOf(err) != errcode.PrerequisiteMissing {
 		t.Fatalf("s=%v err=%v", s, err)
@@ -188,7 +188,7 @@ func TestConnectStopsInspectorWhenCDPFails(t *testing.T) {
 }
 
 func TestConnectInspectorFailureIsReturned(t *testing.T) {
-	c, _ := helperCLI(t, "exit", "", 10*time.Second)
+	c, _ := helperCLI(t, "exit", "", childLimit)
 	s, err := connect(context.Background(), c, testDevice, testApp)
 	if s != nil {
 		t.Fatal("session returned")
@@ -203,7 +203,7 @@ func TestStopKillsStubbornInspector(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows Stop kills the inspector at once (proc_windows.go signalGroup has no SIGTERM grace period), so the 5 s grace assertion does not apply")
 	}
-	c, _ := helperCLI(t, "stubborn", "http://localhost:1234", 10*time.Second)
+	c, _ := helperCLI(t, "stubborn", "http://localhost:1234", childLimit)
 	in, err := c.startInspector(context.Background(), testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +250,7 @@ func TestConnectRefusesExposedTunnel(t *testing.T) {
 func TestConnectSelectsTheAppPage(t *testing.T) {
 	other := "file:///media/developer/apps/usr/palm/applications/dev.other.app/index.html"
 	srv := fakeTVPages(t, []tvPage{{"7", other}, {"8", demoPageURL}})
-	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), 10*time.Second)
+	c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), childLimit)
 	s, err := connect(context.Background(), c, testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +275,7 @@ func TestConnectAppPageErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := fakeTVPages(t, tc.pages)
-			c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), 10*time.Second)
+			c, argsFile := helperCLI(t, "delay", "http://"+srv.Listener.Addr().String(), childLimit)
 			s, err := connect(context.Background(), c, testDevice, testApp)
 			if s != nil {
 				t.Fatal("session returned")
@@ -297,7 +297,7 @@ func TestConnectInspectorNamedTargetMustMatch(t *testing.T) {
 	frontend := func(id string) string {
 		return "http://" + addr + "/devtools/inspector.html?ws=" + addr + "/devtools/page/" + id
 	}
-	c, argsFile := helperCLI(t, "delay", frontend("9"), 10*time.Second)
+	c, argsFile := helperCLI(t, "delay", frontend("9"), childLimit)
 	s, err := connect(context.Background(), c, testDevice, testApp)
 	if s != nil {
 		t.Fatal("session returned")
@@ -306,7 +306,7 @@ func TestConnectInspectorNamedTargetMustMatch(t *testing.T) {
 	if len(srv.dials()) != 0 || !processGone(t, argsFile) {
 		t.Fatalf("dialed %v", srv.dials())
 	}
-	c, _ = helperCLI(t, "delay", frontend("8"), 10*time.Second)
+	c, _ = helperCLI(t, "delay", frontend("8"), childLimit)
 	s, err = connect(context.Background(), c, testDevice, testApp)
 	if err != nil {
 		t.Fatal(err)
