@@ -970,6 +970,14 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		stepper = op.Session
 	}
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
+	if r.o.Config.Privacy.FailureKeys == "on" {
+		e.tl = &timeline{keys: "on"}
+		if op.Session == nil {
+			e.tl.keys = "unavailable"
+		} else {
+			op.Session.OnSent(e.tl.sent)
+		}
+	}
 	if canMeasure(op) {
 		e.measure = op.Session
 	}
@@ -1196,6 +1204,10 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
 		if parent.Err() == nil {
+			out.Evidence = e.evidence(first.leafOf().id, time.Now())
+			if op.Session != nil {
+				op.Session.OnSent(nil)
+			}
 			if art, skip := e.failureShot(first.leafOf().id); skip != nil {
 				insertAfterStep(out, first.leafOf().id, *skip)
 			} else if art.ArtifactID != "" {
@@ -1207,6 +1219,12 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	if out.required < 1 {
 		out.Steps = append(out.Steps, StepResult{ID: "pass-rule", Op: "pass_rule", Status: StepFailed,
 			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
+		if parent.Err() == nil {
+			out.Evidence = e.evidence("pass-rule", time.Now())
+			if op.Session != nil {
+				op.Session.OnSent(nil)
+			}
+		}
 		return finish(Failed, string(errcode.AssertionFailed)).Attempt
 	}
 	sr, warn := e.endCheck(ctx)
@@ -1220,6 +1238,12 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			sr.Outcome, f.outcome = string(errcode.Unknown), string(errcode.Unknown)
 		}
 		out.Steps = append(out.Steps, *sr)
+		if parent.Err() == nil {
+			out.Evidence = e.evidence(sr.ID, time.Now())
+			if op.Session != nil {
+				op.Session.OnSent(nil)
+			}
+		}
 		return failWith(f).Attempt
 	}
 	return finish(Passed, "").Attempt
@@ -1268,6 +1292,7 @@ type executor struct {
 	engine   string          // Opened.Engine, the web engine driven
 	measure  measurer        // set only where measure_response works (canMeasure)
 	layers   layerReader     // set only where measure_layers works (canMeasureLayers)
+	tl       *timeline       // evidence timeline when privacy.failureKeys is on; nil otherwise
 	actedAt  time.Time       // when the last action (or the setup's launch) ended; zero before the first
 	guard    *fgGuard        // foreground guard of the step being run
 	// lastTerminate: the last dispatched action was a terminate of the app under test.

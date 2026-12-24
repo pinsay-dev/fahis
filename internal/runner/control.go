@@ -137,6 +137,7 @@ func failErr(ctx, parent context.Context, sr *StepResult, err error, outcome str
 // runOne runs one step of a list (a plain action, copy_text, a measure step or a block) and records its result(s).
 func (e *executor) runOne(ctx, parent context.Context, s testspec.Step, id string, out *attemptOut) *stepFail {
 	start := time.Now()
+	e.tl.startStep(id, opOf(s))
 	sr := StepResult{ID: id, Op: opOf(s)}
 	plain := s.Block == nil && s.CopyText == nil && s.Response == nil && s.Layers == nil
 	e.guard = e.newGuard()

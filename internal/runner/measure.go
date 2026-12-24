@@ -179,7 +179,16 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		sr.Warnings = append(sr.Warnings, fmt.Sprintf("cpuSlowdown: asked %dx, measured %.1fx; compare only runs with the same browser and machine", r.CPUSlowdown, measured))
 	}
 
+	presses := 0
+	countPresses := func(kts []webtv.KeyTimes) {
+		for _, k := range kts {
+			presses += len(k.Ms) + k.NoResponse
+		}
+	}
+	defer func() { e.tl.measure(r.Keys, presses) }()
+
 	k1, err := e.measure.MeasureRound(ctx, r.Keys, r.Presses, r.In)
+	countPresses(k1)
 	if err != nil {
 		failWith(err)
 		return k1 != nil // nil: it failed before its first key
@@ -210,6 +219,7 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	}
 
 	k2, err := e.measure.MeasureRound(ctx, r.Keys, r.Presses, r.In)
+	countPresses(k2)
 	if err != nil {
 		failWith(err)
 		return true
