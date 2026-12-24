@@ -106,8 +106,19 @@ func leftMessage(kts []webtv.KeyTimes, withIn bool) string {
 	return msg
 }
 
-// median is the unrounded median of a key's presses (callers only use it for a round without a dead key).
-func median(k webtv.KeyTimes) float64 { return webtv.Quantile(k.Ms, 0.5) }
+// median is the median of a key's presses as the report shows it, one decimal: the limit is held against the number the
+// reader sees (callers only use it for a round without a dead key).
+func median(k webtv.KeyTimes) float64 { return round1(webtv.Quantile(k.Ms, 0.5)) }
+
+// skipMeasure skips an optional step, with --allow-optional, when the browser turns out to lack what the step needs.
+func (e *executor) skipMeasure(s testspec.Step, sr *StepResult, err error) bool {
+	if !s.Optional || !e.r.o.AllowOptional || errcode.CodeOf(err) != errcode.UnsupportedCapability {
+		return false
+	}
+	sr.Status, sr.Message = StepSkipped, errMsg(err)
+	sr.Response, sr.Layers = nil, nil
+	return true
+}
 
 // measureResponse runs a measure_response step: the slowdown once, round 1, and round 2 when the limit was exceeded.
 func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step, sr *StepResult, out *attemptOut) {
@@ -126,6 +137,9 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		sr.Expected, sr.Actual = want, msg
 	}
 	failWith := func(err error) {
+		if e.skipMeasure(s, sr, err) {
+			return
+		}
 		failErr(ctx, parent, sr, err, "")
 		sr.Expected, sr.Actual = expected, sr.Message
 	}
@@ -135,7 +149,7 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		if restore == nil {
 			return
 		}
-		if rerr := restore(); rerr != nil && sr.Status == StepPassed {
+		if rerr := restore(); rerr != nil && (sr.Status == StepPassed || sr.Status == StepSkipped) { // the next steps would run slowed
 			sr.Status = ""
 			failWith(rerr)
 		}
@@ -168,7 +182,7 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		return
 	}
 	limit := float64(r.LimitMs)
-	over := map[string]float64{} // the unrounded median of round 1, by key
+	over := map[string]float64{} // the median of round 1, by key
 	for _, k := range k1 {
 		if m := median(k); m > limit {
 			over[k.Key] = m
@@ -257,6 +271,9 @@ func (e *executor) measureLayers(ctx, parent context.Context, s testspec.Step, s
 	maxLayers := s.Layers.MaxLayers
 	rep, err := e.layers.MeasureLayers(ctx)
 	if err != nil {
+		if e.skipMeasure(s, sr, err) {
+			return
+		}
 		failErr(ctx, parent, sr, err, "")
 		if maxLayers > 0 {
 			sr.Expected = fmt.Sprintf("at most %d drawing layers", maxLayers)

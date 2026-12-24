@@ -26,6 +26,7 @@ type measureDriver struct {
 	measured  float64
 	rates     []int
 	restores  int
+	restErr   error
 	roundKeys [][]string
 	elements  []string // the handles Element returned
 	elemErr   error
@@ -39,7 +40,7 @@ func (m *measureDriver) SlowCPU(_ context.Context, rate int) (float64, func() er
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.restores++
-		return nil
+		return m.restErr
 	}
 	if m.measured == 0 {
 		m.measured = float64(rate)
@@ -170,12 +171,16 @@ func TestMeasureMedianEqualToLimitPasses(t *testing.T) {
 	}
 }
 
-func TestMeasureRoundingOnlyWhenFilling(t *testing.T) {
-	// 100.04 rounds to 100.0 in the report but is over the limit: round 2 runs.
-	d, op := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 100.04)}, []webtv.KeyTimes{same("RIGHT", 10, 100.04)})
+func TestMeasureJudgesTheMedianItShows(t *testing.T) {
+	// The report shows one decimal, and the limit is held against that number: never "100.0 ms; the limit is 100 ms".
+	d, op := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 100.04)})
 	tr := runMeasure(t, op, "", measureStep("keys: [RIGHT], limitMs: 100"))
-	s := stepResp(t, tr)
-	if tr.Result != Failed || d.presses() != 2 || s.Message != "RIGHT: median 100.0 ms, then 100.0 ms; the limit is 100 ms" || *s.Response.Rounds[0].Keys[0].MedianMs != 100 {
+	if s := stepResp(t, tr); tr.Result != Passed || d.presses() != 1 || *s.Response.Rounds[0].Keys[0].MedianMs != 100 {
+		t.Fatalf("%s presses=%d %+v", tr.Result, d.presses(), s)
+	}
+	d, op = newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 100.06)}, []webtv.KeyTimes{same("RIGHT", 10, 100.06)})
+	tr = runMeasure(t, op, "", measureStep("keys: [RIGHT], limitMs: 100"))
+	if s := stepResp(t, tr); tr.Result != Failed || d.presses() != 2 || s.Message != "RIGHT: median 100.1 ms, then 100.1 ms; the limit is 100 ms" || *s.Response.Rounds[0].Keys[0].MedianMs != 100.1 {
 		t.Fatalf("%s presses=%d %+v", tr.Result, d.presses(), s)
 	}
 }
@@ -426,6 +431,40 @@ func TestMeasureOptionalIsSkippedWithAllowOptional(t *testing.T) {
 	tr = runMeasure(t, op, "", measureStep("keys: [RIGHT], limitMs: 100")+"    optional: true\n"+assertExists("check", "title"))
 	if tr.Result != Failed || stepResp(t, tr).ErrorCode != "UNSUPPORTED_CAPABILITY" {
 		t.Fatalf("%s", tr.Result)
+	}
+}
+
+// The browser is only found to lack something while the step runs: the optional step is skipped there too.
+func TestMeasureOptionalIsSkippedWhenTheBrowserCannot(t *testing.T) {
+	unsupported := errcode.New(errcode.UnsupportedCapability, "this browser does not support X.y")
+	step := measureStep("keys: [RIGHT], cpuSlowdown: 4, limitMs: 100") + "    optional: true\n" + assertExists("check", "title")
+	for name, set := range map[string]func(*measureDriver){
+		"slowdown": func(d *measureDriver) { d.slowErr = unsupported },
+		"round":    func(d *measureDriver) { d.errs = map[int]error{0: unsupported} },
+	} {
+		for _, allow := range []bool{true, false} {
+			d, op := newMeasure()
+			set(d)
+			o := testOptions(op)
+			o.AllowOptional = allow
+			tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", step))
+			s := stepResp(t, tr)
+			if allow && (tr.Result != Passed || s.Status != StepSkipped || s.Message != "this browser does not support X.y" || s.Response != nil || d.restores != 1) {
+				t.Errorf("%s: %s restores=%d %+v", name, tr.Result, d.restores, s)
+			}
+			if !allow && (tr.Result == Passed || s.Status != StepFailed || s.ErrorCode != "UNSUPPORTED_CAPABILITY") {
+				t.Errorf("%s without --allow-optional: %s %+v", name, tr.Result, s)
+			}
+		}
+	}
+	// A skipped step whose page could not be brought back to full speed must not go on in silence.
+	d, op := newMeasure()
+	d.slowErr, d.restErr = unsupported, errcode.New(errcode.DriverError, "still slow")
+	o := testOptions(op)
+	o.AllowOptional = true
+	tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", step))
+	if s := stepResp(t, tr); tr.Result == Passed || s.Status != StepFailed || s.ErrorCode != "DRIVER_ERROR" {
+		t.Errorf("restore failed: %s %+v", tr.Result, s)
 	}
 }
 

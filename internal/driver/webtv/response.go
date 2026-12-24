@@ -374,10 +374,10 @@ func (r *roundRun) endTrace(ctx context.Context) error {
 	r.mu.Lock()
 	done := r.done
 	r.mu.Unlock()
-	r.tracing = false
 	if err := r.d.rcall(ctx, "Tracing.end", nil, nil); err != nil {
-		return err
+		return err // perhaps never sent: cleanupPress sends it again
 	}
+	r.tracing = false
 	if done != nil {
 		t := time.NewTimer(traceWithin)
 		defer t.Stop()
@@ -426,14 +426,20 @@ func (r *roundRun) startTrace(ctx context.Context, stillFrames int) (changed boo
 	return st.Self, nil
 }
 
+// stopScript removes the armed script from the page. It stays armed when that fails, so that cleanupPress tries again.
 func (r *roundRun) stopScript(ctx context.Context) {
+	var src string
 	switch r.armed {
 	case "watch":
-		_, _, _ = evalScript(ctx, r.d.client, watchScript, map[string]any{"op": "stop"}, true)
+		src = watchScript
 	case "clock":
-		_, _, _ = evalScript(ctx, r.d.client, keyclockScript, map[string]any{"op": "stop"}, true)
+		src = keyclockScript
+	default:
+		return
 	}
-	r.armed = ""
+	if _, _, err := evalScript(ctx, r.d.client, src, map[string]any{"op": "stop"}, true); err == nil {
+		r.armed = ""
+	}
 }
 
 // cleanupPress ends a trace and a watcher that a failed or cancelled press left behind.
@@ -482,7 +488,7 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	before, _ := r.frameState()
 	t0 := time.Now() // (d)
 	if err := r.d.pressKey(ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key}); err != nil {
-		return 0, false, err
+		return 0, false, missingMethod("Input.dispatchKeyEvent", err)
 	}
 	var st scriptState // (e)
 	responded := false

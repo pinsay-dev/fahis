@@ -319,6 +319,25 @@ func TestLayersProtocolErrorForOneLayerLeavesItEmpty(t *testing.T) {
 	}
 }
 
+func TestLayersEmptyListIsNoList(t *testing.T) {
+	const none = `{"method":"LayerTree.layerTreeDidChange","params":{"layers":[]}}`
+	for name, lf := range map[string]*layersFake{
+		"only empty lists":       {onEnable: []string{none}, onShot: []string{none}},
+		"empty after a real one": {onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 0}), none}},
+	} {
+		d, _ := lf.driver(t)
+		rep, err := d.MeasureLayers(t.Context())
+		if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "sent no layer list") {
+			t.Errorf("%s: %+v, %v", name, rep, err)
+		}
+	}
+	lf := &layersFake{onEnable: []string{none}, onShot: []string{layerEvent(lyr{"1", 50, 50, true, 0})}}
+	d, _ := lf.driver(t)
+	if rep, err := d.MeasureLayers(t.Context()); err != nil || rep.Drawing != 1 {
+		t.Errorf("a list after an empty one: %+v, %v", rep, err)
+	}
+}
+
 func TestLayersClassLimits(t *testing.T) {
 	var cls []string
 	for i := 0; i < 12; i++ {
@@ -338,8 +357,8 @@ func TestLayersClassLimits(t *testing.T) {
 }
 
 func TestLayersMissingMethodNamesIt(t *testing.T) {
-	for _, m := range []string{"LayerTree.enable", "DOM.enable", "DOM.getDocument"} {
-		lf := &layersFake{missing: map[string]bool{m: true}}
+	for _, m := range []string{"LayerTree.enable", "DOM.enable", "DOM.getDocument", "LayerTree.compositingReasons", "DOM.describeNode"} {
+		lf := &layersFake{missing: map[string]bool{m: true}, onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 5})}}
 		d, f := lf.driver(t)
 		_, err := d.MeasureLayers(t.Context())
 		if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), m) {

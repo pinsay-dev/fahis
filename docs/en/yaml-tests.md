@@ -278,9 +278,9 @@ steps:
 **What to know before you trust a number:**
 
 - **Measured in a browser, not on a TV.** Chrome or Chromium on a computer, with the CPU slowed on request. Use the numbers to compare builds measured the same way.
-- **A page that changes by itself gets no number.** Before the first press of each key, and before the press that follows a "no response", Fahis waits for 3 s without a change, at most 10 s. Before the other presses it waits 500 ms. If that stillness is not reached, the step fails with `PRECONDITION_FAILED` and shows no number. A clock that shows seconds is refused for this reason: use `in` on the part of the page that answers the key.
+- **A page that changes by itself gets no number.** Before the first press of each key, and before the press that follows a "no response", Fahis waits for 3 s without a change, at most 10 s. Before the other presses it waits for 500 ms without a change, at most 5 s. If that stillness is not reached, the step fails with `PRECONDITION_FAILED` and shows no number. A clock that shows seconds is refused for this reason: use `in` on the part of the page that answers the key.
 - **A round with any "no response" shows no times for any key**, only the counts. `run.json` leaves the five times out, and HTML and Markdown show `–`, because a late change could belong to another press.
-- **A press with no response** is 2 s without a change. The first press of each key is not recorded, and it counts too. The step fails with `ASSERTION_FAILED` naming the key, for example "LEFT: no response within 2 s in 3 of 3 presses", and after 3 for one key the round stops.
+- **A press with no response** is 2 s without a change. The first press of each key is not recorded; when it has no response, it counts too. The step fails with `ASSERTION_FAILED` naming the key, for example "LEFT: no response within 2 s in 3 of 3 presses", and after 3 for one key the round stops.
 - **A change that happens once, by chance, within 2 s after a press can be taken for the answer to that press.** The median of the presses hides one such case; a dead key would need it on every press. The same happens when a key answers in the warm-up and then goes dead, next to a key whose content arrives 0.5 to 2 s late. `in` narrows both.
 - **Use `in` on a page that changes by itself:** a clock, a carousel, a spinner, a blinking text cursor.
 

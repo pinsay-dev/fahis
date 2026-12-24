@@ -797,6 +797,7 @@ func TestMeasureRoundMissingCommands(t *testing.T) {
 		element bool
 	}{
 		{"Page.enable", false}, {"Page.startScreencast", false}, {"Tracing.start", false}, {"Tracing.start", true}, {"Tracing.end", false},
+		{"Input.dispatchKeyEvent", false}, {"Input.dispatchKeyEvent", true},
 	} {
 		p, _, err := run(t, respConfig{missing: map[string]bool{c.method: true}, answer: always(time.Millisecond)}, c.element, 3)
 		if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), "this browser does not support "+c.method) {
@@ -867,6 +868,37 @@ func TestMeasureRoundCancelledMidPress(t *testing.T) {
 		}
 		if lastEnd < lastStart || stopScript < lastStart || (!element && stopCast < 0) {
 			t.Errorf("element %v: start %d end %d stopScript %d stopCast %d", element, lastStart, lastEnd, stopScript, stopCast)
+		}
+	}
+}
+
+// A cancel can land between two commands: a stop that was not sent is not done, so the cleanup must send it.
+func TestMeasureRoundCleanupSendsWhatTheCancelStopped(t *testing.T) {
+	for _, armed := range []string{"watch", "clock"} {
+		p := newRespFake(t, respConfig{})
+		r := &roundRun{d: p.driver(t), tracing: true, armed: armed}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := r.endTrace(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s: %v", armed, err)
+		}
+		r.stopScript(ctx)
+		if n := len(p.methods()); n != 0 {
+			t.Fatalf("%s: %d commands were sent with a cancelled context", armed, n)
+		}
+		r.cleanupPress(ctx)
+		stops := 0
+		for _, c := range p.methods() {
+			if c.isOp("stop") {
+				stops++
+			}
+		}
+		if p.count("Tracing.end") != 1 || stops != 1 {
+			t.Errorf("%s: Tracing.end sent %d times and the script stopped %d times, want 1 and 1", armed, p.count("Tracing.end"), stops)
+		}
+		r.cleanupPress(ctx)
+		if n := p.count("Tracing.end"); n != 1 {
+			t.Errorf("%s: a second cleanup sent Tracing.end again (%d)", armed, n)
 		}
 	}
 }

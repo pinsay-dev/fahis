@@ -531,6 +531,7 @@ func TestSpeedLayers(t *testing.T) {
 			r.check(t, false, "a step has no layers result")
 			return
 		}
+		r.check(t, a.Layers.Drawing > 0 && a.Layers.All >= a.Layers.Drawing, "layers: all %d, drawing %d", a.Layers.All, a.Layers.Drawing)
 		r.check(t, a.Layers.All == b.Layers.All && a.Layers.Drawing == b.Layers.Drawing,
 			"the two steps differ: all %d and %d, drawing %d and %d", a.Layers.All, b.Layers.All, a.Layers.Drawing, b.Layers.Drawing)
 		t.Logf("layers on %s: all %d, drawing %d", a.Layers.Browser, a.Layers.All, a.Layers.Drawing)

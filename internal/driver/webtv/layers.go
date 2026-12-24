@@ -71,7 +71,7 @@ func (w *layerWatch) onChange(params json.RawMessage) {
 		return
 	}
 	w.mu.Lock()
-	w.list, w.has, w.at = *ev.Layers, true, time.Now()
+	w.list, w.has, w.at = *ev.Layers, len(*ev.Layers) > 0, time.Now() // a page on screen has a layer: an empty list is no list
 	w.mu.Unlock()
 	select {
 	case w.notify <- struct{}{}:
@@ -161,14 +161,21 @@ func (d *Driver) MeasureLayers(ctx context.Context) (LayerReport, error) {
 			return LayerReport{}, err
 		}
 		if !has {
-			return LayerReport{}, errcode.New(errcode.UnsupportedCapability, "this browser sent no layer list")
+			return LayerReport{}, errNoList()
 		}
 	}
 	if err := w.settle(ctx); err != nil {
 		return LayerReport{}, err
 	}
-	list, _, _ := w.state()
+	list, has, _ := w.state()
+	if !has { // it became empty while it settled
+		return LayerReport{}, errNoList()
+	}
 	return d.describeLayers(ctx, list)
+}
+
+func errNoList() error {
+	return errcode.New(errcode.UnsupportedCapability, "this browser sent no layer list")
 }
 
 func side(v float64) int {
@@ -238,8 +245,12 @@ func drawingIDs(list []rawLayer) []string {
 	return ids
 }
 
-// protocolOnly returns nil for a protocol error reply (that answer is empty) and err otherwise.
-func protocolOnly(err error) error {
+// protocolOnly returns nil for a protocol error reply (the layer or node is gone: that answer is empty) and err
+// otherwise. A browser without the method is refused, not answered with an empty value.
+func protocolOnly(method string, err error) error {
+	if IsMethodNotFound(err) {
+		return missingMethod(method, err)
+	}
 	var perr *Error
 	if errors.As(err, &perr) {
 		return nil
@@ -254,7 +265,7 @@ func (d *Driver) layerReasons(ctx context.Context, layerID string) ([]string, er
 		Texts []string  `json:"compositingReasons"`
 	}
 	if err := d.client.Call(ctx, "LayerTree.compositingReasons", map[string]any{"layerId": layerID}, &res); err != nil {
-		return nil, protocolOnly(err)
+		return nil, protocolOnly("LayerTree.compositingReasons", err)
 	}
 	if res.IDs != nil {
 		return slices.Clone(*res.IDs), nil
@@ -271,7 +282,7 @@ func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) er
 		} `json:"node"`
 	}
 	if err := d.client.Call(ctx, "DOM.describeNode", map[string]any{"backendNodeId": backendNodeID}, &res); err != nil {
-		return protocolOnly(err)
+		return protocolOnly("DOM.describeNode", err)
 	}
 	l.Tag = truncateBytes(res.Node.LocalName, maxNameBytes)
 	a := res.Node.Attributes
