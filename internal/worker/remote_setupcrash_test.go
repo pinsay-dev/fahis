@@ -1,33 +1,40 @@
 package worker
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
-	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/target"
 )
 
 // An app that crashed while the worker set the session up is a failed test on the controller too (driver.ErrAppCrashed);
-// no other refusal is.
+// no other refusal is. The mark does not depend on the message, which the worker's secrets may change.
 func TestRemoteOpenKeepsTheCrashMark(t *testing.T) {
-	for _, tc := range []struct {
-		code  errcode.Code
-		msg   string
-		crash bool
+	for name, tc := range map[string]struct {
+		err    error
+		secret string
+		crash  bool
 	}{
-		{errcode.PreconditionFailed, driver.AppCrashedMessage + " (process 42 ended)", true},
-		{errcode.PreconditionFailed, "the locale could not be set", false},
-		{errcode.DriverError, "app a did not reach the foreground within 15s", false},
+		"crash":                              {errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (process 42 ended)", driver.ErrAppCrashed), "pw-1234", true},
+		"crash, a secret inside the message": {errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (process 42 ended)", driver.ErrAppCrashed), "test", true},
+		"another precondition":               {errcode.New(errcode.PreconditionFailed, "the locale could not be set"), "pw-1234", false},
+		"not in front":                       {errcode.New(errcode.DriverError, "app a did not reach the foreground within 15s"), "pw-1234", false},
 	} {
-		fw := startFakeWorker(t, func(w http.ResponseWriter, _ *http.Request, _ *fakeWorker) {
-			_ = json.NewEncoder(w).Encode(Envelope{Error: &EnvelopeError{Code: string(tc.code), Message: tc.msg}})
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("FAHIS_TEST_PW", tc.secret)
+			e := startRemote(t, nil)
+			e.op.err = tc.err
+			_, err := e.opener.Open(context.Background(), target.Options{Config: e.cfg, TargetName: "dev", SessionID: "sess_x/1"})
+			if errcode.CodeOf(err) != errcode.CodeOf(tc.err) || errors.Is(err, driver.ErrAppCrashed) != tc.crash {
+				t.Fatalf("%v, crash %v", err, errors.Is(err, driver.ErrAppCrashed))
+			}
+			if tc.secret == "test" && strings.Contains(err.Error(), "test") {
+				t.Fatalf("the secret is in the message: %v", err)
+			}
 		})
-		_, err := fw.open(t, Opener{}, demoApp)
-		if errcode.CodeOf(err) != tc.code || errors.Is(err, driver.ErrAppCrashed) != tc.crash {
-			t.Errorf("%s %q: %v, crash %v", tc.code, tc.msg, err, errors.Is(err, driver.ErrAppCrashed))
-		}
 	}
 }

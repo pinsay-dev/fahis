@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -81,7 +80,7 @@ func (o Opener) Open(ctx context.Context, opt target.Options) (*target.Opened, e
 	}
 	if !env.OK {
 		e := envError(env)
-		if e.Code == errcode.PreconditionFailed && strings.HasPrefix(e.Message, driver.AppCrashedMessage) {
+		if e.Code == errcode.PreconditionFailed && env.appCrashed {
 			e.Cause = driver.ErrAppCrashed // the runner reads it: a crash is a failed test
 		}
 		return nil, e

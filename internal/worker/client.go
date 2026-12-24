@@ -90,6 +90,7 @@ func reasonOf(err error) string {
 type response struct {
 	status int
 	ctype  string
+	crash  bool // crashHeader
 	body   []byte
 }
 
@@ -129,7 +130,7 @@ func (c *Client) send(ctx context.Context, method, path string, body io.Reader, 
 	if int64(len(data)) > limit {
 		return nil, wrap("response is too large", nil)
 	}
-	return &response{status: resp.StatusCode, ctype: resp.Header.Get("Content-Type"), body: data}, nil
+	return &response{status: resp.StatusCode, ctype: resp.Header.Get("Content-Type"), crash: resp.Header.Get(crashHeader) != "", body: data}, nil
 }
 
 func (c *Client) envelope(r *response, mutating bool) (Envelope, error) {
@@ -141,6 +142,7 @@ func (c *Client) envelope(r *response, mutating bool) (Envelope, error) {
 		}
 		return Envelope{}, e
 	}
+	env.appCrashed = r.crash
 	return env, nil
 }
 

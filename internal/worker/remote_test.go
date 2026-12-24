@@ -52,11 +52,15 @@ func itoa(i int) string {
 }
 
 type bigOpener struct {
+	err     error // when set, Open fails with it
 	mu      sync.Mutex
 	drivers []*fakeDrv
 }
 
 func (o *bigOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
+	if o.err != nil {
+		return nil, o.err
+	}
 	d := &fakeDrv{started: make(chan struct{})}
 	o.mu.Lock()
 	o.drivers = append(o.drivers, d)

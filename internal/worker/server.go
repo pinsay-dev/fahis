@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -214,6 +215,10 @@ func (o secretOpener) Open(ctx context.Context, opt target.Options) (*target.Ope
 func targetName(i, j int) string { return "w" + strconv.Itoa(i) + "_" + strconv.Itoa(j) }
 
 // ---- envelopes ----
+
+// crashHeader marks the answer of a session that was not opened because the app under test crashed: the controller
+// reports a failed test. A header, because a controller of an earlier version refuses an unknown envelope field.
+const crashHeader = "Fahis-App-Crashed"
 
 func failEnv(code errcode.Code, msg string, outcome errcode.Outcome) []byte {
 	b, _ := json.Marshal(Envelope{Error: &EnvelopeError{
@@ -465,6 +470,11 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if json.Unmarshal(env, &parsed) == nil && parsed.OK && parsed.Data.SessionID != "" &&
 		s.mcp.SessionLive(owner, parsed.Data.SessionID) {
 		s.leases.add(parsed.Data.SessionID, owner)
+	}
+	var failed Envelope
+	if json.Unmarshal(env, &failed) == nil && failed.Error != nil && failed.Error.Code == string(errcode.PreconditionFailed) &&
+		strings.HasPrefix(failed.Error.Message, driver.AppCrashedMessage) {
+		w.Header().Set(crashHeader, "1") // read before scrub, which may change the message
 	}
 	s.write(w, toolStatus(env), s.scrub(env))
 }

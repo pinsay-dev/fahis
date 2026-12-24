@@ -82,6 +82,14 @@ func (s *tbSession) record(o CloudOutcome) {
 	s.outcomes[o.TestName] = o
 }
 
+// recordCrash records test as failed when err says the app crashed while its session was set up: Open then returns no
+// Report to do it with. An expect block never matches the setup, so failed is the test's own result.
+func (s *tbSession) recordCrash(test string, err error) {
+	if test != "" && errors.Is(err, driver.ErrAppCrashed) {
+		s.record(CloudOutcome{TestName: test, Message: string(errcode.CodeOf(err))})
+	}
+}
+
 // TestingBotPool keeps one TestingBot session per target across the tests of one fahis run (PLAN D7).
 type TestingBotPool struct {
 	mu       sync.Mutex
@@ -396,6 +404,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		remoteApps = apps
 		ad, err := apple.New(ctx, tbs.ios, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps, Remote: true})
 		if err != nil {
+			tbs.recordCrash(o.TestName, err)
 			_ = lease.Release()
 			freeOnFail()
 			return nil, err
@@ -430,6 +439,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 	}
 	if o.Launch {
 		if err := launch(ctx); err != nil {
+			tbs.recordCrash(o.TestName, err)
 			return fail(err)
 		}
 	}

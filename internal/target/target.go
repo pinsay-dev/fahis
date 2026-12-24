@@ -216,7 +216,7 @@ func waitForeground(ctx context.Context, adb *android.ADB, serial, appID string,
 // launchAndWait starts appID and returns once it holds the foreground window. When it never does and the device's crash
 // log records a crash of it since the launch, the error is startCrashed.
 func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string) error {
-	start := time.Now()
+	since := android.LogTime(ctx, adb, serial)
 	if err := LaunchApp(ctx, adb, serial, appID); err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string) 
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
-	if detail := android.CrashSince(ctx, adb, serial, appID, time.Since(start)); detail != "" {
+	if detail := android.CrashSince(ctx, adb, serial, appID, since); detail != "" {
 		return startCrashed(detail)
 	}
 	return err

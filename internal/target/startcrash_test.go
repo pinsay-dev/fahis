@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -25,6 +26,13 @@ func shortLaunchWait(t *testing.T) {
 // hubLaunch opens an Android hub session with setup.launch whose app never comes to the front; states are the answers
 // of queryAppState in turn (the last repeats; "" is an HTTP 500).
 func hubLaunch(t *testing.T, states ...string) (asked int, err error) {
+	t.Helper()
+	asked, _, err = hubLaunchVerdict(t, states...)
+	return asked, err
+}
+
+// hubLaunchVerdict is hubLaunch that also returns the verdict sent for the session.
+func hubLaunchVerdict(t *testing.T, states ...string) (asked int, verdict url.Values, err error) {
 	t.Helper()
 	shortLaunchWait(t)
 	srv, x := tbSetup(t)
@@ -50,7 +58,10 @@ func hubLaunch(t *testing.T, states ...string) (asked int, err error) {
 	if err == nil {
 		t.Fatal("the app never came to the front, yet Open succeeded")
 	}
-	return int(n.Load()), err
+	if len(srv.Updates) != 1 {
+		t.Fatalf("verdicts: %v", srv.Updates)
+	}
+	return int(n.Load()), srv.Updates[0], err
 }
 
 // The app under test died while a setup launch waited for it (TestingBot, Pixel 8: DRIVER_ERROR, exit code 4): the
@@ -80,11 +91,19 @@ func TestTestingBotSetupLaunchOfALiveAppIsNoCrash(t *testing.T) {
 }
 
 // crashLogRunner is a local device whose launcher stays in front; log answers the crash-log read ("" = it fails).
-type crashLogRunner struct{ log string }
+type crashLogRunner struct {
+	log, date string
+	from      *string // gets the time the log is read from
+}
 
 func (r crashLogRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
 	switch line := args[len(args)-1]; {
+	case strings.HasPrefix(line, "date "):
+		return []byte(r.date + "\n"), nil, nil
 	case strings.Contains(line, "logcat"):
+		if _, f, ok := strings.Cut(line, "-T "); ok && r.from != nil {
+			*r.from, _, _ = strings.Cut(f, " ")
+		}
 		if r.log == "" {
 			return nil, []byte("device offline"), errors.New("exit status 1")
 		}
@@ -95,6 +114,35 @@ func (r crashLogRunner) Run(_ context.Context, _ string, args []string, _ io.Rea
 	return nil, nil, nil
 }
 
+// The provider's verdict follows: the test failed, though Open returned no session to report on.
+func TestTestingBotSetupLaunchCrashIsAFailedVerdict(t *testing.T) {
+	_, v, err := hubLaunchVerdict(t, "1")
+	if !errors.Is(err, driver.ErrAppCrashed) || v.Get("test[success]") != "0" || !strings.Contains(v.Get("test[status_message]"), "a.fahis.yaml") {
+		t.Errorf("crash: %v, verdict %v", err, v)
+	}
+	if _, v, _ = hubLaunchVerdict(t, "4"); v.Has("test[success]") {
+		t.Errorf("no crash: verdict %v", v)
+	}
+}
+
+// Only the log since the launch is read: from the device's own time just before it, never earlier.
+func TestLocalSetupLaunchReadsTheLogSinceTheLaunch(t *testing.T) {
+	const crash = "12-24 12:00:01.000  4242  4242 E AndroidRuntime: Process: " + demoApp + ", PID: 4242\nfahis-crash-log-read\n"
+	for _, tc := range []struct{ date, from string }{
+		{"1798105922.747123456", "1798105922.747"},
+		{"1798105922.%N", "1798105923.000"}, // no fractions: the next full second, so no earlier crash counts
+		{"1798105922.N", "1798105923.000"},
+		{"garbage", ""}, // unknown: the log is not read
+	} {
+		shortLaunchWait(t)
+		var from string
+		err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: crash, date: tc.date, from: &from}), "s", demoApp)
+		if from != tc.from || errors.Is(err, driver.ErrAppCrashed) != (tc.from != "") {
+			t.Errorf("%s: read from %q, want %q; %v", tc.date, from, tc.from, err)
+		}
+	}
+}
+
 func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 	const head, done = "12-24 12:00:01.000  4242  4242 E AndroidRuntime: ", "fahis-crash-log-read\n"
 	for name, tc := range map[string]struct {
@@ -102,7 +150,10 @@ func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 	}{
 		"a crash of the app": {head + "FATAL EXCEPTION: main\n" + head + "Process: " + demoApp + ", PID: 4242\n" + head +
 			"java.lang.IllegalStateException: private text\n" + done, "process 4242 ended; java.lang.IllegalStateException"},
-		"a native crash":           {"12-24 12:00:01.000  99  99 F DEBUG   : pid: 77, tid: 77, name: x  >>> " + demoApp + " <<<\n" + done, "process 77 ended"},
+		"a native crash": {"12-24 12:00:01.000  99  99 F DEBUG   : pid: 77, tid: 77, name: x  >>> " + demoApp + " <<<\n" + done, "process 77 ended"},
+		"text that looks like a record": {head + "Process: " + demoApp + ", PID: 4242\n" + head + "java.lang.IllegalStateException: Process: " + demoApp + ", PID: private text\n" +
+			head + "java.lang.Error: pid: private, >>> " + demoApp + " <<<\n" + done, "process 4242 ended; java.lang.IllegalStateException"},
+		"only such text":           {"12-24 12:00:01.000  9  9 E AndroidRuntime: java.lang.Error: Process: " + demoApp + ", PID: 4242\n" + done, ""},
 		"another app's":            {head + "Process: com.other, PID: 4242\n" + done, ""},
 		"the app's second process": {head + "Process: " + demoApp + ":push, PID: 4242\n" + done, ""},
 		"an empty log":             {done, ""},
@@ -111,7 +162,7 @@ func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			shortLaunchWait(t)
-			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{tc.log}), "s", demoApp)
+			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: tc.log, date: "1798105922.747123456"}), "s", demoApp)
 			if tc.want == "" {
 				wantCode(t, err, errcode.DriverError)
 				if errors.Is(err, driver.ErrAppCrashed) {

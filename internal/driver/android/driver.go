@@ -749,11 +749,32 @@ func (d *Driver) deviceCrashLog(ctx context.Context) (string, bool) {
 	return parseCrashLogOutput(string(out))
 }
 
-// CrashSince returns the detail of the last crash of pkg's main process that the device's crash log records in the last
-// d ("process <pid> ended; <exception class>"), "" when there is none or the log cannot be read.
-func CrashSince(ctx context.Context, adb *ADB, serial, pkg string, d time.Duration) string {
-	from := fmt.Sprintf("$(( $(date +%%s) - %d )).000", int(math.Ceil(d.Seconds())))
-	raw, err := adb.FastShell(ctx, serial, `logcat -b crash -d -T "`+from+`" && echo `+crashLogDone+"; true")
+// LogTime returns the device's own time as logcat -T takes it ("<seconds>.<milliseconds>"), "" when it cannot be read. A
+// device whose date has no fractions gives the next full second: what is logged since then is never older than the call.
+func LogTime(ctx context.Context, adb *ADB, serial string) string {
+	out, err := adb.FastShell(ctx, serial, "date +%s.%N")
+	if err != nil {
+		return ""
+	}
+	sec, frac, _ := strings.Cut(strings.TrimSpace(string(out)), ".")
+	n, err := strconv.ParseInt(sec, 10, 64)
+	if err != nil {
+		return ""
+	}
+	if len(frac) != 9 || !decimal(frac) {
+		return fmt.Sprintf("%d.000", n+1)
+	}
+	return fmt.Sprintf("%d.%s", n, frac[:3])
+}
+
+// CrashSince returns the detail of the last crash of pkg's main process that the device's crash log records since the
+// device time since (LogTime): "process <pid> ended; <exception class>", never text of the exception. "" when there is
+// none, or the log cannot be read.
+func CrashSince(ctx context.Context, adb *ADB, serial, pkg, since string) string {
+	if since == "" {
+		return ""
+	}
+	raw, err := adb.FastShell(ctx, serial, "logcat -b crash -d -T "+since+" && echo "+crashLogDone+"; true")
 	if err != nil {
 		return ""
 	}
@@ -763,14 +784,11 @@ func CrashSince(ctx context.Context, adb *ADB, serial, pkg string, d time.Durati
 	}
 	pid := ""
 	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if _, p, ok := strings.Cut(line, "Process: "+pkg+", PID: "); ok {
+		if p := crashRecordPID(line, pkg); p != "" {
 			pid = p
-		} else if _, p, ok := strings.Cut(line, "pid: "); ok && strings.Contains(p, ">>> "+pkg+" <<<") {
-			pid, _, _ = strings.Cut(p, ",")
 		}
 	}
-	if pid == "" || !crashLogged(out, pkg, pid) {
+	if pid == "" {
 		return ""
 	}
 	detail := "process " + pid + " ended"
@@ -778,6 +796,30 @@ func CrashSince(ctx context.Context, adb *ADB, serial, pkg string, d time.Durati
 		detail += "; " + cls
 	}
 	return detail
+}
+
+// crashRecordPID returns the process id when line is itself the record of a crash of pkg: the runtime's "Process: <pkg>,
+// PID: <pid>" that the process logged, or a tombstone's "pid: <pid>, … >>> <pkg> <<<". Text of an exception that only
+// contains such words is no record.
+func crashRecordPID(line, pkg string) string {
+	line = strings.TrimSpace(line)
+	if _, text, ok := strings.Cut(line, " AndroidRuntime: "); ok {
+		if p, ok := strings.CutPrefix(text, "Process: "+pkg+", PID: "); ok && decimal(p) && isHeaderPID(line, p) {
+			return p
+		}
+		return ""
+	}
+	if _, text, ok := strings.Cut(line, " DEBUG   : pid: "); ok && strings.Contains(text, ">>> "+pkg+" <<<") {
+		if p, _, _ := strings.Cut(text, ","); decimal(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+// decimal reports whether s is one or more ASCII digits.
+func decimal(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }
 
 // parseCrashLogOutput strips the crashLogDone line that ends a successful read; without it the read failed.
