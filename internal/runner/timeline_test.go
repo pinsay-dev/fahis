@@ -9,10 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/session"
 	"github.com/pinsay-dev/fahis/internal/target"
+	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
 func evidenceOptions(op target.Opener) Options {
@@ -537,4 +540,65 @@ func TestEvidenceNeverChangesResultErrorCodeOrExitCode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEvidenceIsASnapshot(t *testing.T) {
+	tl := &timeline{keys: "on"}
+	tl.startStep("s1", "press_dpad")
+	tl.sent(session.Sent{Op: action.OpPressDPad, Key: "RIGHT", Repeat: 1, At: time.Now(), Took: 5 * time.Millisecond, Confirmed: true})
+	ev := tl.evidence("s1", time.Now())
+	before, err := json.Marshal(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl.startStep("s2", "press_dpad")
+	tl.sent(session.Sent{Op: action.OpPressDPad, Key: "LEFT", Repeat: 1, At: time.Now(), Took: time.Millisecond, Confirmed: true})
+	tl.measure([]string{"RIGHT"}, 10)
+	after, err := json.Marshal(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) {
+		t.Fatalf("evidence changed after it was made:\nbefore: %s\nafter:  %s", before, after)
+	}
+}
+
+func TestEvidenceOfPassRuleAndEndCheck(t *testing.T) {
+	t.Run("pass-rule", func(t *testing.T) {
+		doc := strings.Replace(header, "validated", "draft", 1) + "steps:\n" + tapGo
+		test, err := testspec.Parse([]byte(doc), "draft.fahis.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, err := evidenceOptions(newOpener(staticScene(titleNode, goNode))).withDefaults()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := &runCtx{o: o, runID: "run_x"}
+		tr := r.runTest(context.Background(), TestResult{Path: "draft", Name: "t", Target: "dev", Platform: driver.Android}, test)
+		if tr.Result != Failed || lastAttempt(&tr).ErrorCode != string(errcode.AssertionFailed) {
+			t.Fatalf("result=%s code=%q steps=%v", tr.Result, lastAttempt(&tr).ErrorCode, stepIDs(lastAttempt(&tr)))
+		}
+		ev := lastAttempt(&tr).Evidence
+		if ev == nil || ev.StepID != "pass-rule" {
+			t.Fatalf("evidence = %+v", ev)
+		}
+	})
+	t.Run("end-check", func(t *testing.T) {
+		const steps = assertThenTap
+		stepReads := learnStepReads(t, "1000", steps)
+		withEndCheck(t, 50*time.Millisecond)
+		d := &endDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode), caps: defaultCaps()}, stepReads: stepReads}
+		d.obs = crashObs(d)
+		o := evidenceOptions(endOpener{d})
+		o.RunsDir = ""
+		tr := guardRun(t, o, "1000", steps, "")
+		if s := endStepOf(t, tr); tr.Result != Failed || s == nil || s.ErrorCode != string(errcode.PreconditionFailed) {
+			t.Fatalf("result=%s end-check=%+v", tr.Result, s)
+		}
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.StepID != "end-check" {
+			t.Fatalf("evidence = %+v", ev)
+		}
+	})
 }

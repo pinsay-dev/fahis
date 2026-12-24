@@ -6,6 +6,7 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/target"
 )
 
 // Evidence is what Fahis did up to a failed step, oldest first.
@@ -59,10 +60,6 @@ type timeline struct {
 	currentStep string
 	stepAt      time.Time // start time of the current step (the measure row's time)
 	counts      EvidenceCounts
-
-	built     *Evidence // set once evidence is taken; later notes would refresh it
-	builtStep string
-	builtAt   time.Time // original failedAt with its monotonic reading
 }
 
 // cutEvidenceRows drops rows from the front beyond maxEvidenceRows and counts them.
@@ -89,7 +86,6 @@ func (tl *timeline) startStep(id, op string) {
 	tl.stepAt = at
 	tl.steps = append(tl.steps, EvidenceRow{Kind: "step", At: at, Step: id, Op: op})
 	tl.steps = cutEvidenceRows(tl.steps, &tl.cutStep)
-	tl.refresh()
 }
 
 // sent notes one key command or text entry. A nil timeline does nothing.
@@ -128,7 +124,6 @@ func (tl *timeline) sent(s session.Sent) {
 	}
 	tl.actions = append(tl.actions, row)
 	tl.actions = cutEvidenceRows(tl.actions, &tl.cutAct)
-	tl.refresh()
 }
 
 // measure notes a measure_response step's measured presses. A nil timeline does nothing.
@@ -141,27 +136,13 @@ func (tl *timeline) measure(keys []string, presses int) {
 		Keys: append([]string(nil), keys...), Presses: presses,
 	})
 	tl.actions = cutEvidenceRows(tl.actions, &tl.cutAct)
-	tl.refresh()
 }
 
-// evidence builds the attempt's evidence and keeps it current if another note arrives before OnSent(nil).
+// evidence builds the attempt's evidence as a fixed snapshot of what was noted so far.
 func (tl *timeline) evidence(stepID string, failedAt time.Time) *Evidence {
 	if tl == nil {
 		return nil
 	}
-	ev := tl.buildEvidence(stepID, failedAt)
-	tl.built, tl.builtStep, tl.builtAt = ev, stepID, failedAt
-	return ev
-}
-
-func (tl *timeline) refresh() {
-	if tl == nil || tl.built == nil {
-		return
-	}
-	*tl.built = *tl.buildEvidence(tl.builtStep, tl.builtAt)
-}
-
-func (tl *timeline) buildEvidence(stepID string, failedAt time.Time) *Evidence {
 	replaced := map[string]bool{}
 	for _, r := range tl.actions {
 		if r.Kind == "text" || r.Kind == "measure" {
@@ -200,10 +181,13 @@ func (tl *timeline) buildEvidence(stepID string, failedAt time.Time) *Evidence {
 	}
 }
 
-// evidence returns the timeline's evidence for stepID, or nil when failureKeys did not start one.
-func (e *executor) evidence(stepID string, failedAt time.Time) *Evidence {
+// takeEvidence keeps what was sent up to the failed step, and stops noting: the keys of finally are not evidence.
+func (e *executor) takeEvidence(op *target.Opened, out *attemptOut, stepID string) {
 	if e.tl == nil {
-		return nil
+		return
 	}
-	return e.tl.evidence(stepID, failedAt)
+	out.Evidence = e.tl.evidence(stepID, time.Now())
+	if op.Session != nil {
+		op.Session.OnSent(nil)
+	}
 }
