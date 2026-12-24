@@ -62,24 +62,27 @@ func pressTime(events []traceEvent, keyAt float64, sinceAnchor *float64) (ms flo
 	})
 	key, anchor := -1, -1
 	for i, e := range ev {
-		switch e.Name {
-		case "EventDispatch":
-			if typ, _ := e.data(); typ == "keydown" && key < 0 {
-				key = i
-			}
-		case "TimeStamp":
+		if e.Name == "TimeStamp" {
 			if _, msg := e.data(); msg == anchorMessage {
 				anchor = i
+			}
+		}
+	}
+	if anchor < 0 {
+		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show Fahis's time mark")
+	}
+	pid := ev[anchor].Pid // the page's process: another page can get a key of its own
+	for i, e := range ev {
+		if e.Name == "EventDispatch" && e.Pid == pid {
+			if typ, _ := e.data(); typ == "keydown" {
+				key = i
+				break
 			}
 		}
 	}
 	if key < 0 {
 		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show the key press")
 	}
-	if anchor < 0 {
-		return 0, false, errcode.New(errcode.DriverError, "the browser's trace does not show Fahis's time mark")
-	}
-	pid := ev[key].Pid
 	start := ev[key].Ts
 	arrived := ev[anchor].Ts + keyAt*1000
 	if keyAt < 0 || arrived > start+5000 {

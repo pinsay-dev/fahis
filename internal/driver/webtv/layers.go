@@ -25,7 +25,6 @@ var (
 const (
 	largestLayers = 10
 	maxClasses    = 10
-	maxNameBytes  = 100
 	maxLayerSide  = 1e7
 )
 
@@ -132,12 +131,12 @@ func (d *Driver) MeasureLayers(ctx context.Context) (rep LayerReport, err error)
 	stop := d.client.listen("LayerTree.layerTreeDidChange", w.onChange)
 	defer stop()
 	defer func() { // each with its own time; an error of the reading itself comes first
-		for _, m := range []string{"LayerTree.disable", "DOM.disable"} {
+		for _, m := range [][2]string{{"LayerTree.disable", "its layers"}, {"DOM.disable", "changes of the page"}} {
 			cctx, cancel := cleanupCtx(ctx)
-			cerr := d.rcall(cctx, m, nil, nil)
+			cerr := d.rcall(cctx, m[0], nil, nil)
 			cancel()
 			if cerr != nil && err == nil {
-				rep, err = LayerReport{}, errcode.Wrap(errcode.DriverError, m+" failed: the browser may still send its layers", cerr)
+				rep, err = LayerReport{}, errcode.Wrap(errcode.DriverError, m[0]+" failed: the browser may still send "+m[1], cerr)
 			}
 		}
 	}()
@@ -277,7 +276,8 @@ func (d *Driver) layerReasons(ctx context.Context, layerID string) ([]string, er
 	return slices.Clone(res.Texts), nil
 }
 
-// layerOwner fills the tag, id and classes of the element a layer belongs to. Nothing else of it is read.
+// layerOwner fills the tag, id and classes of the element a layer belongs to. Nothing else of it is read. The names
+// are whole: the caller cuts them, after it removed the secret values.
 func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) error {
 	var res struct {
 		Node struct {
@@ -288,19 +288,19 @@ func (d *Driver) layerOwner(ctx context.Context, backendNodeID int, l *Layer) er
 	if err := d.client.Call(ctx, "DOM.describeNode", map[string]any{"backendNodeId": backendNodeID}, &res); err != nil {
 		return protocolOnly("DOM.describeNode", err)
 	}
-	l.Tag = truncateBytes(res.Node.LocalName, maxNameBytes)
+	l.Tag = res.Node.LocalName
 	a := res.Node.Attributes
 	for i := 0; i+1 < len(a); i += 2 {
 		switch a[i] {
 		case "id":
-			l.ID = truncateBytes(a[i+1], maxNameBytes)
+			l.ID = a[i+1]
 		case "class":
 			l.Classes = nil
 			for _, c := range strings.Fields(a[i+1]) {
 				if len(l.Classes) == maxClasses {
 					break
 				}
-				l.Classes = append(l.Classes, truncateBytes(c, maxNameBytes))
+				l.Classes = append(l.Classes, c)
 			}
 		}
 	}

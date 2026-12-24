@@ -542,3 +542,31 @@ func TestMeasureInThatMatchesNothingFails(t *testing.T) {
 		t.Fatalf("%s %+v", tr.Result, s)
 	}
 }
+
+// The page may have seen the key: another attempt would press it again.
+func TestMeasureUncertainKeyIsNeverRetried(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		errs     map[int]error
+		attempts int
+		outcome  string
+	}{
+		{"uncertain in round 1", map[int]error{0: errcode.New(errcode.UncertainOutcome, "key press outcome unknown")}, 1, string(errcode.Unknown)},
+		{"uncertain in round 2", map[int]error{1: errcode.New(errcode.UncertainOutcome, "key press outcome unknown")}, 1, string(errcode.Unknown)},
+		{"certain", map[int]error{0: errcode.New(errcode.DriverError, "no trace")}, 3, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, op := newMeasure([]webtv.KeyTimes{same("RIGHT", 5, 90)})
+			d.errs = c.errs
+			o := testOptions(op)
+			o.Retries = 2
+			tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", measureStep("keys: [RIGHT], presses: 5, limitMs: 50")))
+			if tr.Result != InfrastructureError || len(tr.Attempts) != c.attempts {
+				t.Fatalf("result=%s attempts=%d, want %d", tr.Result, len(tr.Attempts), c.attempts)
+			}
+			if got := tr.Attempts[0].Steps; got[len(got)-1].Outcome != c.outcome {
+				t.Errorf("outcome %q, want %q", got[len(got)-1].Outcome, c.outcome)
+			}
+		})
+	}
+}

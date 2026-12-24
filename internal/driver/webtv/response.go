@@ -504,7 +504,7 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	before, _ := r.frameState()
 	t0 := time.Now() // (d)
 	err = r.d.pressKey(ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key})
-	r.pressed = r.pressed || !IsMethodNotFound(err) // after any other error the page may have seen it
+	r.pressed = r.pressed || err == nil || errcode.CodeOf(err) == errcode.UncertainOutcome // else the page did not see it
 	if err != nil {
 		return 0, false, missingMethod("Input.dispatchKeyEvent", err)
 	}

@@ -300,7 +300,7 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		}
 	}
 
-	r := &runCtx{o: o, runID: runID}
+	r := &runCtx{o: o, runID: runID, secrets: res.SecretValues}
 	res.Tests = append(res.Tests, r.runUnits(ctx, units, sched)...)
 	if sched != nil {
 		sum := sched.Summary()
@@ -579,6 +579,7 @@ func selectTargets(o Options) ([]string, error) {
 type runCtx struct {
 	o       Options
 	runID   string
+	secrets []string     // values no result may hold (RunResult.SecretValues)
 	n       atomic.Int64 // attempts started, for session ids
 	stopped atomic.Bool  // --fail-fast: a unit did not pass, admit no more
 	logMu   sync.Mutex   // serializes writes to o.Log across concurrent units

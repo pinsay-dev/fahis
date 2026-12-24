@@ -213,8 +213,9 @@ func TestSlowCPUMissingCommand(t *testing.T) {
 
 type respConfig struct {
 	missing       map[string]bool
-	selfEvery     time.Duration // the page changes by itself this often
-	selfAfterKeys int           // ... starting after this many key presses (0 = from the start)
+	rejected      map[string]bool // answered with another protocol error
+	selfEvery     time.Duration   // the page changes by itself this often
+	selfAfterKeys int             // ... starting after this many key presses (0 = from the start)
 	answer        func(key string, n int) (time.Duration, bool)
 	late          func(key string, n int) time.Duration // one more change this long after the key
 	blockKey      bool                                  // the key never reaches the page's window
@@ -300,10 +301,16 @@ func newRespFake(t *testing.T, cfg respConfig) *respFake {
 				return
 			}
 			var out []byte
-			if cfg.missing[req.Method] {
+			fail := func(code int, message string) {
 				p.record(req.Method, req.Params)
-				out, _ = json.Marshal(map[string]any{"id": req.ID, "error": map[string]any{"code": -32601, "message": "'" + req.Method + "' wasn't found"}})
-			} else {
+				out, _ = json.Marshal(map[string]any{"id": req.ID, "error": map[string]any{"code": code, "message": message}})
+			}
+			switch {
+			case cfg.missing[req.Method]:
+				fail(-32601, "'"+req.Method+"' wasn't found")
+			case cfg.rejected[req.Method]:
+				fail(-32000, "refused")
+			default:
 				res := p.handle(req.Method, req.Params)
 				raw, _ := json.Marshal(res)
 				out, _ = json.Marshal(map[string]any{"id": req.ID, "result": json.RawMessage(raw)})
@@ -966,6 +973,10 @@ func TestMeasureRoundErrorSaysWhetherAKeyWasPressed(t *testing.T) {
 		if err == nil || (res != nil) != pressed {
 			t.Errorf("%s: %v %v, want a result only after a key", method, res, err)
 		}
+	}
+	_, res, err := run(t, respConfig{rejected: map[string]bool{"Input.dispatchKeyEvent": true}, answer: always(time.Millisecond)}, false, 3)
+	if err == nil || res != nil {
+		t.Errorf("a key the browser rejects: %v %v", res, err)
 	}
 }
 

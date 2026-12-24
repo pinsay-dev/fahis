@@ -214,3 +214,24 @@ func TestLayersReadingIsNotAnAction(t *testing.T) {
 		t.Errorf("the driver was asked to act %d times", d.fakeDriver.executeCount())
 	}
 }
+
+// A secret value that crosses the cut of a long name must not leave its beginning in the result.
+func TestLayersNamesAreCutAfterTheSecretIsRemoved(t *testing.T) {
+	const secret = "tok-1234567890abcdef"
+	t.Setenv("FAHIS_TEST_LAYER_SECRET", secret)
+	long := strings.Repeat("a", 90) + secret + "z"
+	_, op := newLayers(webtv.LayerReport{All: 1, Drawing: 1, EstimatedBytes: 400, Largest: []webtv.Layer{
+		{Width: 10, Height: 10, EstimatedBytes: 400, Tag: long, ID: long, Classes: []string{long, strings.Repeat("é", 80)}}}})
+	o := testOptions(op)
+	o.Config.AllowedSecretEnv = []string{"FAHIS_TEST_LAYER_SECRET"}
+	s := stepLay(t, expectRun(t, o, "", layersStep("maxLayers: 1")+assertTitle))
+	l := s.Layers.Largest[0]
+	for _, name := range []string{l.Tag, l.ID, l.Classes[0]} {
+		if strings.Contains(name, "tok") || len(name) != 100 {
+			t.Errorf("name %q (%d bytes)", name, len(name))
+		}
+	}
+	if len(l.Classes[1]) != 100 {
+		t.Errorf("class of %d bytes, want 100", len(l.Classes[1]))
+	}
+}

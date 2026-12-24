@@ -6,9 +6,11 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
@@ -141,7 +143,11 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 		if e.skipMeasure(s, sr, err) {
 			return
 		}
-		failErr(ctx, parent, sr, err, "")
+		outcome := ""
+		if errcode.CodeOf(err) == errcode.UncertainOutcome {
+			outcome = string(errcode.Unknown) // the page may have seen the key: never retried
+		}
+		failErr(ctx, parent, sr, err, outcome)
 		sr.Expected, sr.Actual = expected, sr.Message
 	}
 
@@ -253,7 +259,22 @@ type LayerResult struct {
 	Classes        []string `json:"classes,omitempty"`
 }
 
-const largestInMessage = 3
+const (
+	largestInMessage = 3
+	maxNameBytes     = 100
+)
+
+// cutName cuts a tag, id or class to at most maxNameBytes bytes on a rune boundary.
+func cutName(s string) string {
+	if len(s) <= maxNameBytes {
+		return s
+	}
+	n := maxNameBytes
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
 
 // describe is a layer as the failure message names it: 1920x1080 div#grid.row (RootScroller).
 func (l LayerResult) describe() string {
@@ -290,8 +311,14 @@ func (e *executor) measureLayers(ctx, parent context.Context, s testspec.Step, s
 		return
 	}
 	res := &LayersResult{Browser: e.engine, All: rep.All, Drawing: rep.Drawing, EstimatedBytes: rep.EstimatedBytes, MaxLayers: maxLayers, Largest: []LayerResult{}}
+	name := func(s string) string { // the secret values first: a cut one would leave its beginning
+		return cutName(redact.Text(s, redact.Policy{SecretValues: e.r.secrets}))
+	}
 	for _, l := range rep.Largest {
-		lr := LayerResult{Width: l.Width, Height: l.Height, EstimatedBytes: l.EstimatedBytes, Reasons: l.Reasons, Tag: l.Tag, ID: l.ID, Classes: l.Classes}
+		lr := LayerResult{Width: l.Width, Height: l.Height, EstimatedBytes: l.EstimatedBytes, Reasons: l.Reasons, Tag: name(l.Tag), ID: name(l.ID)}
+		for _, c := range l.Classes {
+			lr.Classes = append(lr.Classes, name(c))
+		}
 		if lr.Reasons == nil {
 			lr.Reasons = []string{}
 		}

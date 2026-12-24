@@ -367,7 +367,7 @@ func TestLayersClassLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := rep.Largest[0].Classes
-	if len(c) != 10 || len(c[0]) != 100 || c[9] != "c9" {
+	if len(c) != 10 || c[0] != cls[0] || c[9] != "c9" { // whole: the runner cuts it, after it removed the secret values
 		t.Fatalf("%d %q", len(c), c)
 	}
 }

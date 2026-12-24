@@ -45,6 +45,21 @@ func TestPressTimeCountsOnlyThePagesProcess(t *testing.T) {
 	}
 }
 
+// Another page can get a key of its own while this one is measured.
+func TestPressTimeTakesTheKeyOfTheAnchorsProcess(t *testing.T) {
+	since := 100.5
+	page := from(7, anchorAt(500), keydownAt(1000), ev("Commit", 101000, 1000, `{}`), ev("DrawFrame", 102500, 0, `{}`))
+	other := from(8, keydownAt(700), ev("Commit", 800, 100, `{}`), ev("DrawFrame", 950, 0, `{}`), ev("Commit", 100500, 100, `{}`))
+	for name, s := range map[string]*float64{"whole page": nil, "in": &since} {
+		if got, ok, err := pressTime(append(slices.Clone(other), page...), 0.5, s); err != nil || !ok || math.Abs(got-101) > 1e-9 {
+			t.Errorf("%s: %v %v %v, want 101 ms", name, got, ok, err)
+		}
+	}
+	if _, _, err := pressTime(append(slices.Clone(other), page[0]), 0.5, nil); errcode.CodeOf(err) != errcode.DriverError {
+		t.Errorf("only another process got a key: %v", err)
+	}
+}
+
 func TestPressTime(t *testing.T) {
 	ms := func(v float64) *float64 { return &v }
 	// Every row without its own keyAt has the anchor at 500 and the key arriving with its dispatch at 1000 (keyAt 0.5 ms).
