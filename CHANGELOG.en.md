@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.19 (2026-12-24)
 
 ### Fixed
 - Android: an app that crashes at the setup launch is a failed test, not `DRIVER_ERROR` (exit 4 to 1). It stays `DRIVER_ERROR` when a local device's crash log cannot be read; on TestingBot an app that ended itself reads the same as a crash. The session's result on TestingBot is then failed too. Proven on a Galaxy S23 on TestingBot and on an Android 14 emulator.
