@@ -109,6 +109,11 @@ var opCapability = map[string]driver.CapabilityName{
 // busy machine (T37: a 3-core CI runner).
 const appResetBudget = 120 * time.Second
 
+// cloudActionBudget is added to the driver bound of an action on a cloud device: a fill there is about 30 calls to the
+// hub, each a network round trip, and a read of a busy app is held for up to 8 s (measured on TestingBot). A launch
+// keeps the plain bound: it is few calls, and startCrash asks about an app that died in it.
+const cloudActionBudget = 30 * time.Second
+
 // needsAppReset reports whether a step resets the app under test.
 func needsAppReset(s testspec.Step) bool {
 	for _, c := range capabilitiesOf(s) {
@@ -964,7 +969,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	if stepper == nil && op.Session != nil {
 		stepper = op.Session
 	}
-	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine}
+	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
 	if canMeasure(op) {
 		e.measure = op.Session
 	}
@@ -1249,7 +1254,8 @@ type executor struct {
 	caps driver.Capabilities
 	t    *testspec.Test
 
-	attempt   int // run-wide attempt sequence (r.n after this attempt's Add)
+	cloud     bool // the device is a cloud provider's (target.Opened.Cloud)
+	attempt   int  // run-wide attempt sequence (r.n after this attempt's Add)
 	artifacts []Artifact
 	// lastSnap is the last snapshot a successful Observe in actionable returned; heal is the failure state of the
 	// first locator failure of the attempt (never set in cleanup, never when healing is off).
@@ -1350,6 +1356,8 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 			budget := "actionTimeoutMs + 5 s"
 			if needsAppReset(s) {
 				budget = fmt.Sprintf("actionTimeoutMs + 5 s + %.0f s for the app reset", appResetBudget.Seconds())
+			} else if e.cloudAction(s) {
+				budget = fmt.Sprintf("actionTimeoutMs + 5 s + %.0f s for a cloud device", cloudActionBudget.Seconds())
 			}
 			sr.Message = fmt.Sprintf("the driver did not answer within %.0f s (%s); the action may or may not have happened",
 				dispatchTimeout.Seconds(), budget)
@@ -1553,6 +1561,8 @@ func (e *executor) runStep(ctx, parent context.Context, s testspec.Step, cleanup
 	bound := actionTimeout + 5*time.Second
 	if needsAppReset(s) {
 		bound += appResetBudget
+	} else if e.cloudAction(s) {
+		bound += cloudActionBudget
 	}
 	// A launch of the app under test is confirmed after dispatch against the app that was in front before it
 	// (confirmLaunched); a valid capture is reused, otherwise one is taken here and the launch resolves against it.
@@ -1800,6 +1810,11 @@ func (e *executor) runProber() appRunProber {
 // launchProbeWait is how long startCrash waits for the driver to say whether the app runs. A hub iPhone whose app
 // died in init does not answer for about 60 s (measured on TestingBot, iOS 26.5).
 var launchProbeWait = 90 * time.Second
+
+// cloudAction reports whether s is an action that gets cloudActionBudget.
+func (e *executor) cloudAction(s testspec.Step) bool {
+	return e.cloud && s.Action.Op != action.OpLaunch
+}
 
 // startCrash is asked when a launch of the app under test did not answer within bound: it returns the crash error when
 // the driver then says the app does not run (K: an app that dies while starting made the launch, or the read after it,
