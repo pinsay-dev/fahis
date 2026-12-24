@@ -698,17 +698,22 @@ func scrubErr(err error, p redact.Policy) error {
 		return err
 	}
 	if e, ok := errcode.As(err); ok {
-		return errcode.New(e.Code, redact.Text(e.Message, only))
+		out := errcode.New(e.Code, redact.Text(e.Message, only))
+		if errors.Is(err, driver.ErrAppCrashed) {
+			out.Cause = driver.ErrAppCrashed // the runner reads it: a crash is a failed test
+		}
+		return out
 	}
 	return errors.New(clean)
 }
 
-const (
-	launchTimeout = 15 * time.Second
-	launchPoll    = 250 * time.Millisecond
-)
+const launchPoll = 250 * time.Millisecond
 
-// launchTB starts app on the cloud device and waits until it is the foreground package.
+// launchTimeout is how long launchTB waits for the app (a variable so tests shorten it).
+var launchTimeout = 15 * time.Second
+
+// launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
+// does not run any more crashed (startCrashed); its crash log cannot be read there.
 func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
@@ -732,6 +737,9 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 			return ctx.Err()
 		case <-time.After(launchPoll):
 		}
+	}
+	if hubStartEnded(ctx, app, testingbot.AppState(hub)) {
+		return startCrashed(android.HubEndedDetail)
 	}
 	if last == "" {
 		last = "none"

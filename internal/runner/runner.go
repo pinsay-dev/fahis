@@ -874,6 +874,12 @@ func classify(code string, outcome string) Result {
 	return InfrastructureError
 }
 
+// crashedInSetup reports whether a setup error says the app under test crashed: a failure of the app (exit code 1), not
+// of the infrastructure, with foregroundGuardMs: 0 too (the app the test needs is not there either way).
+func crashedInSetup(err error) bool {
+	return errors.Is(err, driver.ErrAppCrashed) && errcode.CodeOf(err) == errcode.PreconditionFailed
+}
+
 func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, path string, n int) *attemptOut {
 	started := r.o.Now().UTC()
 	out := &attemptOut{Attempt: Attempt{Number: n, Started: started, Steps: []StepResult{}}}
@@ -942,6 +948,9 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	op, err := r.o.Opener.Open(ctx, opts)
 	if err != nil {
 		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "open", Status: StepFailed, ErrorCode: string(errcode.CodeOf(err)), Message: errMsg(err)})
+		if crashedInSetup(err) {
+			return failWith(stepFail{code: string(errcode.CodeOf(err)), id: "setup"})
+		}
 		return infra(string(errcode.CodeOf(err)))
 	}
 	out.caps = capabilityNames(op.Capabilities)
@@ -1144,6 +1153,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	setupFail := func(err error) Attempt {
 		code := string(errcode.CodeOf(err))
 		out.Steps = append(out.Steps, StepResult{ID: "setup", Op: "setup", Status: StepFailed, ErrorCode: code, Message: errMsg(err)})
+		if crashedInSetup(err) {
+			return failWith(stepFail{code: code, id: "setup"}).Attempt
+		}
 		return infra(code).Attempt
 	}
 	if t.Setup.Reset == testspec.ResetClearData || t.Setup.Locale != "" {

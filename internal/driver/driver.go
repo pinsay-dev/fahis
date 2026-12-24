@@ -14,7 +14,8 @@ import (
 var ErrDeviceGone = errors.New("device is no longer connected")
 
 // ErrAppCrashed is carried by Observe's PRECONDITION_FAILED error when the app under test crashed and no screen can be
-// read after it (an iPhone behind an Appium hub). A driver that still reads a screen reports RawObservation.AppCrash.
+// read after it (an iPhone behind an Appium hub), and by a target's error when the app crashed while its session was set
+// up (a setup launch, an iPhone's session): the runner reports a failed test, not a failed tool. A driver that still reads a screen reports RawObservation.AppCrash.
 var ErrAppCrashed = errors.New("no screen to read after a crash")
 
 // Driver automates one context on one device. A session serializes calls.

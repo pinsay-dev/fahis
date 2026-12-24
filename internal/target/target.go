@@ -213,12 +213,21 @@ func waitForeground(ctx context.Context, adb *android.ADB, serial, appID string,
 	return errcode.New(errcode.DriverError, fmt.Sprintf("app %s did not reach the foreground within %s (focus: %s)", appID, timeout, lastWindow))
 }
 
-// launchAndWait starts appID and returns once it holds the foreground window.
+// launchAndWait starts appID and returns once it holds the foreground window. When it never does and the device's crash
+// log records a crash of it since the launch, the error is startCrashed.
 func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string) error {
+	start := time.Now()
 	if err := LaunchApp(ctx, adb, serial, appID); err != nil {
 		return err
 	}
-	return waitForeground(ctx, adb, serial, appID, foregroundTimeout, foregroundPoll)
+	err := waitForeground(ctx, adb, serial, appID, foregroundTimeout, foregroundPoll)
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	if detail := android.CrashSince(ctx, adb, serial, appID, time.Since(start)); detail != "" {
+		return startCrashed(detail)
+	}
+	return err
 }
 
 func defaultNewADB(sdkRoot string) (*android.ADB, error) {

@@ -587,9 +587,9 @@ func parsePIDs(out string) (pids string, ok bool) {
 	return strings.Join(toks, " "), true
 }
 
-// hubEndedDetail is the crash detail of a process end seen only through Config.AppState: the crash log cannot be read
+// HubEndedDetail is the crash detail of a process end seen only through Config.AppState: the crash log cannot be read
 // there, so a crash and an app that ended itself are not told apart (reported as crashed, like any unreadable log).
-const hubEndedDetail = "its process ended; this device does not let Fahis read its crash log, so a crash and an app that ended itself look the same"
+const HubEndedDetail = "its process ended; this device does not let Fahis read its crash log, so a crash and an app that ended itself look the same"
 
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
 func (d *Driver) resetPID() {
@@ -665,7 +665,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 }
 
 // checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
-// in front while Config.AppState says the app does not run is latched as hubEndedDetail (changed stays false). The
+// in front while Config.AppState says the app does not run is latched as HubEndedDetail (changed stays false). The
 // state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
 // unread (the app's state is not known).
 func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
@@ -695,7 +695,7 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 	if !d.seenFront { // resetPID ran meanwhile
 		return d.crash, d.crashChanged, false
 	}
-	d.crash, d.crashChanged, d.seenFront = hubEndedDetail, false, false
+	d.crash, d.crashChanged, d.seenFront = HubEndedDetail, false, false
 	return d.crash, false, false
 }
 
@@ -747,6 +747,37 @@ func (d *Driver) deviceCrashLog(ctx context.Context) (string, bool) {
 		return "", false
 	}
 	return parseCrashLogOutput(string(out))
+}
+
+// CrashSince returns the detail of the last crash of pkg's main process that the device's crash log records in the last
+// d ("process <pid> ended; <exception class>"), "" when there is none or the log cannot be read.
+func CrashSince(ctx context.Context, adb *ADB, serial, pkg string, d time.Duration) string {
+	from := fmt.Sprintf("$(( $(date +%%s) - %d )).000", int(math.Ceil(d.Seconds())))
+	raw, err := adb.FastShell(ctx, serial, `logcat -b crash -d -T "`+from+`" && echo `+crashLogDone+"; true")
+	if err != nil {
+		return ""
+	}
+	out, ok := parseCrashLogOutput(string(raw))
+	if !ok {
+		return ""
+	}
+	pid := ""
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if _, p, ok := strings.Cut(line, "Process: "+pkg+", PID: "); ok {
+			pid = p
+		} else if _, p, ok := strings.Cut(line, "pid: "); ok && strings.Contains(p, ">>> "+pkg+" <<<") {
+			pid, _, _ = strings.Cut(p, ",")
+		}
+	}
+	if pid == "" || !crashLogged(out, pkg, pid) {
+		return ""
+	}
+	detail := "process " + pid + " ended"
+	if cls := parseFatalClass(out, pkg, pid); cls != "" {
+		detail += "; " + cls
+	}
+	return detail
 }
 
 // parseCrashLogOutput strips the crashLogDone line that ends a successful read; without it the read failed.
