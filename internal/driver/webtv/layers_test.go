@@ -431,13 +431,12 @@ func TestLayersCleanupFailureIsNamedBesideTheFirstError(t *testing.T) {
 	lf := &layersFake{rejected: map[string]bool{"DOM.getDocument": true, "LayerTree.disable": true, "DOM.disable": true}}
 	d, _ := lf.driver(t)
 	_, err := d.MeasureLayers(t.Context())
-	e, ok := errcode.As(err)
-	if !ok || e.Code != errcode.DriverError {
+	if errcode.CodeOf(err) != errcode.DriverError {
 		t.Fatalf("%v", err)
 	}
 	for _, want := range []string{"DOM.getDocument", "LayerTree.disable failed", "DOM.disable failed"} {
-		if !strings.Contains(e.Message, want) {
-			t.Errorf("%q does not name %s", e.Message, want)
+		if strings.Count(err.Error(), want) != 1 {
+			t.Errorf("%q does not name %s once", err, want)
 		}
 	}
 }
@@ -455,13 +454,13 @@ func TestAlsoKeepsTheFirstError(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	e, _ := errcode.As(also(first, left))
-	if e.Code != errcode.UncertainOutcome || e.Outcome != errcode.Unknown || e.Message != "key press outcome unknown; also: the page script could not be stopped" {
+	if e.Code != errcode.UncertainOutcome || e.Outcome != errcode.Unknown || e.Message != "key press outcome unknown; also: the page script could not be stopped: closed" {
 		t.Errorf("%+v", e)
 	}
 	if first.Message != "key press outcome unknown" {
 		t.Error("the first error was changed")
 	}
-	if err := also(context.Canceled, left); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "could not be stopped") {
+	if err := also(context.Canceled, left); !errors.Is(err, context.Canceled) || err.Error() != "context canceled; also: the page script could not be stopped: closed" {
 		t.Errorf("%v", err)
 	}
 	// Said once, and a browser without the command has nothing left on.

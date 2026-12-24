@@ -89,7 +89,9 @@ func also(err, cerr error) error {
 	}
 	left := cerr.Error()
 	if e, ok := errcode.As(cerr); ok {
-		left = e.Message
+		if left = e.Message; e.Cause != nil {
+			left += ": " + e.Cause.Error()
+		}
 	}
 	if strings.Contains(err.Error(), left) {
 		return err
@@ -99,7 +101,7 @@ func also(err, cerr error) error {
 		both.Message += "; also: " + left
 		return &both
 	}
-	return errcode.Wrap(errcode.DriverError, err.Error()+"; also: "+left, err)
+	return fmt.Errorf("%w; also: %s", err, left)
 }
 
 func (d *Driver) rcall(ctx context.Context, method string, params, result any) error {
@@ -476,13 +478,13 @@ func (r *roundRun) stopScript(ctx context.Context) error {
 	return nil
 }
 
-// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind. Both are tried.
-func (r *roundRun) cleanupPress(ctx context.Context) error {
+// cleanupPress ends a trace and a watcher that a failed or cancelled press left behind. Both are tried; err is the
+// error of the press itself.
+func (r *roundRun) cleanupPress(ctx context.Context, err error) error {
 	cctx, cancel := cleanupCtx(ctx)
 	defer cancel()
-	var err error
 	if r.tracing {
-		err = r.endTrace(cctx)
+		err = also(err, r.endTrace(cctx))
 	}
 	sctx, scancel := cleanupCtx(ctx) // its own time: a trace that never ends uses up the one above
 	defer scancel()
@@ -495,8 +497,8 @@ func (r *roundRun) cleanupPress(ctx context.Context) error {
 // press measures one key press. ok is false when the press had no response.
 func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64, ok bool, err error) {
 	defer func() { // an error of the press itself comes first
-		if cerr := r.cleanupPress(ctx); cerr != nil {
-			ms, ok, err = 0, false, also(err, cerr)
+		if err = r.cleanupPress(ctx, err); err != nil {
+			ms, ok = 0, false
 		}
 	}()
 	handle := ""

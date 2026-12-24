@@ -908,7 +908,7 @@ func TestMeasureRoundCleanupSendsWhatTheCancelStopped(t *testing.T) {
 		if n := len(p.methods()); n != 0 {
 			t.Fatalf("%s: %d commands were sent with a cancelled context", armed, n)
 		}
-		if err := r.cleanupPress(ctx); err != nil {
+		if err := r.cleanupPress(ctx, nil); err != nil {
 			t.Fatalf("%s: %v", armed, err)
 		}
 		stops := 0
@@ -920,7 +920,7 @@ func TestMeasureRoundCleanupSendsWhatTheCancelStopped(t *testing.T) {
 		if p.count("Tracing.end") != 1 || stops != 1 {
 			t.Errorf("%s: Tracing.end sent %d times and the script stopped %d times, want 1 and 1", armed, p.count("Tracing.end"), stops)
 		}
-		if err := r.cleanupPress(ctx); err != nil || p.count("Tracing.end") != 1 {
+		if err := r.cleanupPress(ctx, nil); err != nil || p.count("Tracing.end") != 1 {
 			t.Errorf("%s: a second cleanup: %v, Tracing.end sent %d times", armed, err, p.count("Tracing.end"))
 		}
 	}
@@ -959,13 +959,18 @@ func TestMeasureRoundCleanupFailureIsAnError(t *testing.T) {
 	}
 	// The measurement failed first: its code stays, and what is left on is named too.
 	_, _, err = run(t, respConfig{rejected: map[string]bool{"Tracing.start": true, "Page.stopScreencast": true}, answer: always(time.Millisecond)}, false, 3)
-	if e, ok := errcode.As(err); !ok || !strings.Contains(e.Message, "Tracing.start") || !strings.Contains(e.Message, "Page.stopScreencast") {
+	if err == nil || strings.Count(err.Error(), "Tracing.start") != 1 || strings.Count(err.Error(), "Page.stopScreencast failed") != 1 {
 		t.Errorf("both: %v", err)
+	}
+	// The trace that failed the press fails its clean-up as well: said once.
+	_, _, err = run(t, respConfig{rejected: map[string]bool{"Tracing.end": true}, answer: always(time.Millisecond)}, false, 3)
+	if err == nil || strings.Count(err.Error(), "Tracing.end") != 1 {
+		t.Errorf("once: %v", err)
 	}
 	for _, armed := range []string{"watch", "clock"} {
 		p := newRespFake(t, respConfig{missing: map[string]bool{"Runtime.evaluate": true}})
 		r := &roundRun{d: p.driver(t), armed: armed}
-		if err := r.cleanupPress(context.Background()); err == nil {
+		if err := r.cleanupPress(context.Background(), nil); err == nil {
 			t.Errorf("%s: a script that was not stopped is no error", armed)
 		}
 	}
