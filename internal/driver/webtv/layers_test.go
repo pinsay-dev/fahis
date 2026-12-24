@@ -345,7 +345,7 @@ func TestLayersCleanupFailureIsAnError(t *testing.T) {
 		lf := &layersFake{missing: map[string]bool{m: true}, onEnable: []string{layerEvent(lyr{"1", 50, 50, true, 0})}}
 		d, f := lf.driver(t)
 		rep, err := d.MeasureLayers(t.Context())
-		if err == nil || !strings.Contains(err.Error(), m) || rep.All != 0 {
+		if errcode.CodeOf(err) != errcode.DriverError || !strings.Contains(err.Error(), m) || rep.All != 0 {
 			t.Errorf("%s: %+v, %v", m, rep, err)
 		}
 		if countOf(f, "LayerTree.disable") != 1 || countOf(f, "DOM.disable") != 1 {

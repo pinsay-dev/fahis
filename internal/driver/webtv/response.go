@@ -237,7 +237,7 @@ type roundRun struct {
 
 	tracing bool   // a trace was started and not ended (main goroutine only)
 	armed   string // "watch" or "clock": the script to stop
-	pressed bool   // a key was sent to the page
+	pressed bool   // the page has, or may have, seen a key
 }
 
 func (r *roundRun) frameState() (int, time.Time) {
@@ -503,8 +503,9 @@ func (r *roundRun) press(ctx context.Context, key string, calm bool) (ms float64
 	}
 	before, _ := r.frameState()
 	t0 := time.Now() // (d)
-	r.pressed = true
-	if err := r.d.pressKey(ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key}); err != nil {
+	err = r.d.pressKey(ctx, driver.ResolvedAction{Kind: driver.KindPressKey, Key: key})
+	r.pressed = r.pressed || !IsMethodNotFound(err) // after any other error the page may have seen it
+	if err != nil {
 		return 0, false, missingMethod("Input.dispatchKeyEvent", err)
 	}
 	var st scriptState // (e)
@@ -588,7 +589,7 @@ func (d *Driver) MeasureRound(ctx context.Context, o RoundOptions) (times []KeyT
 				cctx, cancel := cleanupCtx(ctx)
 				defer cancel()
 				if cerr := d.rcall(cctx, "Page.stopScreencast", nil, nil); cerr != nil && err == nil {
-					err = cerr
+					err = errcode.Wrap(errcode.DriverError, "Page.stopScreencast failed: the screencast may still run", cerr)
 				}
 			}()
 		}

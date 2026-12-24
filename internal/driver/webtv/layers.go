@@ -137,7 +137,7 @@ func (d *Driver) MeasureLayers(ctx context.Context) (rep LayerReport, err error)
 			cerr := d.rcall(cctx, m, nil, nil)
 			cancel()
 			if cerr != nil && err == nil {
-				rep, err = LayerReport{}, cerr
+				rep, err = LayerReport{}, errcode.Wrap(errcode.DriverError, m+" failed: the browser may still send its layers", cerr)
 			}
 		}
 	}()
