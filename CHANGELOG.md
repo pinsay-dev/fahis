@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## Unreleased
+## 0.1.20 (2026-12-24)
 
 ### أُضيف
 - MCP: كل الأدوات تقبل `requestId`. ما زالت `start_session` و`execute_batch` و`press_dpad` و`save_test` تتطلبه وتتبع القواعد نفسها كما كانت؛ أما الأدوات الأخرى فتتجاهله وتعمل من جديد في كل استدعاء ([خادم MCP](docs/ar/mcp.md)). تحققنا منه عبر `fahis mcp` على Chrome 159.

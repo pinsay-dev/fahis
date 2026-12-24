@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.20 (2026-12-24)
 
 ### Added
 - MCP: every tool accepts a `requestId`. `start_session`, `execute_batch`, `press_dpad` and `save_test` still require it and follow the same rules as before; the others ignore it and run again on every call ([MCP Server](docs/en/mcp.md#retries-without-repeating-requestid)). Proven with `fahis mcp` on Chrome 159.
