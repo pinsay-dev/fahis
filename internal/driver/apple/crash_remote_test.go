@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -258,5 +259,55 @@ func TestLocalRefusalIsNoCrash(t *testing.T) {
 	f.setFront(springboard, 77, 1)
 	if app, crash := observeCrash(t, d); app != springboard || crash != "" {
 		t.Fatalf("after terminate: app=%q crash=%q", app, crash)
+	}
+}
+
+// newOnCrashHub opens a driver on a hub whose /window/rect refuses as after a crash (measured on TestingBot, iPhone 16:
+// a crash landed while the next test's session was set up; DRIVER_ERROR, exit code 4) while queryAppState says state.
+// starts: the app runs again while the driver waits.
+func newOnCrashHub(t *testing.T, state int, starts bool) (*Driver, error) {
+	t.Helper()
+	h := &crashHub{app: "crashed", state: state}
+	onStartingAppWait(t, func() {
+		if starts {
+			h.set("running", 4243, 4)
+		}
+	})
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.mu.Lock()
+		refuse := h.app == "crashed" && strings.HasSuffix(r.URL.Path, "/window/rect")
+		h.mu.Unlock()
+		if refuse {
+			r.URL.Path = strings.TrimSuffix(r.URL.Path, "/window/rect") + "/source"
+		}
+		h.serve(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	c, err := NewRemoteClient(srv.URL+"/wd/hub/", RemoteHub{Authorization: hubAuth}, "abc", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(t.Context(), c, Options{Platform: driver.IOS, BundleID: crashApp, Remote: true, Apps: &RemoteApps{C: c}})
+}
+
+func TestRemoteCrashWhileTheSessionIsSetUp(t *testing.T) {
+	_, err := newOnCrashHub(t, AppStateNotRunning, false)
+	if ec, ok := errcode.As(err); !ok || ec.Code != errcode.PreconditionFailed || !errors.Is(err, driver.ErrAppCrashed) ||
+		!strings.Contains(ec.Message, "the app under test crashed (it ended while the session was being set up") {
+		t.Fatalf("New: %v", err)
+	}
+}
+
+// An app that is starting is not a crash: the read is done again. One whose state says it runs, or is not known, is not
+// called crashed either.
+func TestRemoteSessionSetUpOfALiveAppIsNoCrash(t *testing.T) {
+	if d, err := newOnCrashHub(t, AppStateNotRunning, true); err != nil || d.Scale() != 2 {
+		t.Fatalf("the app started meanwhile: %v", err)
+	}
+	for _, state := range []int{0, 2, 3, 4} {
+		if _, err := newOnCrashHub(t, state, false); errcode.CodeOf(err) != errcode.DriverError || errors.Is(err, driver.ErrAppCrashed) {
+			t.Fatalf("state %d: %v, want the refusal as it was (DRIVER_ERROR)", state, err)
+		}
 	}
 }

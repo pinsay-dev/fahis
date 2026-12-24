@@ -587,9 +587,9 @@ func parsePIDs(out string) (pids string, ok bool) {
 	return strings.Join(toks, " "), true
 }
 
-// hubEndedDetail is the crash detail of a process end seen only through Config.AppState: the crash log cannot be read
+// HubEndedDetail is the crash detail of a process end seen only through Config.AppState: the crash log cannot be read
 // there, so a crash and an app that ended itself are not told apart (reported as crashed, like any unreadable log).
-const hubEndedDetail = "its process ended; this device does not let Fahis read its crash log, so a crash and an app that ended itself look the same"
+const HubEndedDetail = "its process ended; this device does not let Fahis read its crash log, so a crash and an app that ended itself look the same"
 
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
 func (d *Driver) resetPID() {
@@ -665,7 +665,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 }
 
 // checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
-// in front while Config.AppState says the app does not run is latched as hubEndedDetail (changed stays false). The
+// in front while Config.AppState says the app does not run is latched as HubEndedDetail (changed stays false). The
 // state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
 // unread (the app's state is not known).
 func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
@@ -695,7 +695,7 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 	if !d.seenFront { // resetPID ran meanwhile
 		return d.crash, d.crashChanged, false
 	}
-	d.crash, d.crashChanged, d.seenFront = hubEndedDetail, false, false
+	d.crash, d.crashChanged, d.seenFront = HubEndedDetail, false, false
 	return d.crash, false, false
 }
 
@@ -747,6 +747,86 @@ func (d *Driver) deviceCrashLog(ctx context.Context) (string, bool) {
 		return "", false
 	}
 	return parseCrashLogOutput(string(out))
+}
+
+// LogTime returns the device's own time as logcat -T takes it ("<seconds>.<milliseconds>", its granularity: a record of
+// the same millisecond counts), "" when it cannot be read. On a device whose date has no fractions it waits for the next
+// full second and returns that one.
+func LogTime(ctx context.Context, adb *ADB, serial string) string {
+	out, err := adb.FastShell(ctx, serial, "date +%s.%N")
+	if err != nil {
+		return ""
+	}
+	sec, frac, _ := strings.Cut(strings.TrimSpace(string(out)), ".")
+	n, err := strconv.ParseInt(sec, 10, 64)
+	if err != nil {
+		return ""
+	}
+	if len(frac) != 9 || !decimal(frac) {
+		if _, err := adb.FastShell(ctx, serial, "sleep 1"); err != nil {
+			return ""
+		}
+		return fmt.Sprintf("%d.000", n+1)
+	}
+	return fmt.Sprintf("%d.%s", n, frac[:3])
+}
+
+// CrashSince returns the detail of the last crash of pkg's main process that the device's crash log records since the
+// device time since (LogTime): "process <pid> ended; <exception class>", never text of the exception. "" when there is
+// none, or the log cannot be read.
+func CrashSince(ctx context.Context, adb *ADB, serial, pkg, since string) string {
+	if since == "" {
+		return ""
+	}
+	raw, err := adb.FastShell(ctx, serial, "logcat -b crash -d -T "+since+" && echo "+crashLogDone+"; true")
+	if err != nil {
+		return ""
+	}
+	out, ok := parseCrashLogOutput(string(raw))
+	if !ok {
+		return ""
+	}
+	pid := ""
+	for _, line := range strings.Split(out, "\n") {
+		if p := crashRecordPID(line, pkg); p != "" {
+			pid = p
+		}
+	}
+	if pid == "" {
+		return ""
+	}
+	detail := "process " + pid + " ended"
+	if cls := parseFatalClass(out, pkg, pid); cls != "" {
+		detail += "; " + cls
+	}
+	return detail
+}
+
+// crashRecordPID returns the process id when line is itself the record of a crash of pkg: the runtime's "Process: <pkg>,
+// PID: <pid>" that the process logged, or a tombstone's "pid: <pid>, … >>> <pkg> <<<". Text of an exception that only
+// contains such words is no record.
+func crashRecordPID(line, pkg string) string {
+	line = strings.TrimSpace(line)
+	f := strings.Fields(line) // date, time, pid, tid, level, tag, text
+	switch {
+	case len(f) < 8:
+	case f[5] == "AndroidRuntime:":
+		_, text, _ := strings.Cut(line, "AndroidRuntime: ")
+		if p, ok := strings.CutPrefix(text, "Process: "+pkg+", PID: "); ok && decimal(p) && isHeaderPID(line, p) {
+			return p
+		}
+	case f[5] == "DEBUG" && f[6] == ":" && f[7] == "pid:" && strings.Contains(line, ">>> "+pkg+" <<<"):
+		_, text, _ := strings.Cut(line, "pid: ")
+		if p, _, _ := strings.Cut(text, ","); decimal(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+// decimal reports whether s is one or more ASCII digits.
+func decimal(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }
 
 // parseCrashLogOutput strips the crashLogDone line that ends a successful read; without it the read failed.

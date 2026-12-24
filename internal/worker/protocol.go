@@ -95,6 +95,8 @@ type Envelope struct {
 	OK    bool            `json:"ok"`
 	Data  json.RawMessage `json:"data,omitempty"`
 	Error *EnvelopeError  `json:"error,omitempty"`
+
+	appCrashed bool // the answer carried crashHeader
 }
 
 // EnvelopeError is the failure member of an Envelope.

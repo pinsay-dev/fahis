@@ -79,7 +79,11 @@ func (o Opener) Open(ctx context.Context, opt target.Options) (*target.Opened, e
 		return nil, err
 	}
 	if !env.OK {
-		return nil, envError(env)
+		e := envError(env)
+		if e.Code == errcode.PreconditionFailed && env.appCrashed {
+			e.Cause = driver.ErrAppCrashed // the runner reads it: a crash is a failed test
+		}
+		return nil, e
 	}
 	var d openData
 	if err := json.Unmarshal(env.Data, &d); err != nil || d.SessionID == "" {

@@ -101,19 +101,22 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	if err := c.SetSnapshotMaxDepth(ctx, SnapshotMaxDepth); err != nil {
+	d := &Driver{c: c, opts: opts}
+	if err := d.setUp(ctx, func() error { return c.SetSnapshotMaxDepth(ctx, SnapshotMaxDepth) }); errors.Is(err, driver.ErrAppCrashed) {
+		return nil, err
+	} else if err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "cannot set the WDA snapshot depth", err)
 	}
-	png, err := c.Screenshot(ctx)
-	if err != nil {
+	var png []byte
+	if err := d.setUp(ctx, func() (err error) { png, err = c.Screenshot(ctx); return err }); err != nil {
 		return nil, err
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(png))
 	if err != nil {
 		return nil, errcode.New(errcode.DriverError, "WDA screenshot is not a PNG image")
 	}
-	w, _, err := c.WindowSize(ctx)
-	if err != nil {
+	var w float64
+	if err := d.setUp(ctx, func() (err error) { w, _, err = c.WindowSize(ctx); return err }); err != nil {
 		return nil, err
 	}
 	scale := math.Round(float64(cfg.Width)/w*100) / 100
@@ -124,7 +127,27 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	if err := caps.Validate(); err != nil {
 		return nil, errcode.Wrap(errcode.DriverError, "invalid capability table", err)
 	}
-	return &Driver{c: c, opts: opts, scale: scale, caps: caps, width: cfg.Width, height: cfg.Height}, nil
+	d.scale, d.caps, d.width, d.height = scale, caps, cfg.Width, cfg.Height
+	return d, nil
+}
+
+// setUp does one of New's calls. A hub refuses it when the app is not running (crashedErr): the app crashed while the
+// session was set up, often one an earlier test of the session left dying; when the app runs by now the call is done
+// again. None of these calls acts on the app.
+func (d *Driver) setUp(ctx context.Context, call func() error) error {
+	err := call()
+	if err == nil {
+		return nil
+	}
+	err, started := d.crashedErr(ctx, err)
+	switch {
+	case started:
+		return call()
+	case errors.Is(err, driver.ErrAppCrashed):
+		return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (it ended while the session was being set up; "+
+			"a test that ran before in the same session may have caused it)", driver.ErrAppCrashed)
+	}
+	return err
 }
 
 // Scale returns screenshot pixels per WDA point.
@@ -388,7 +411,7 @@ func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bo
 
 // appCrashed is the error of a crash after which no screen can be read.
 func appCrashed(detail string) error {
-	return errcode.Wrap(errcode.PreconditionFailed, "the app under test crashed ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
+	return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" ("+detail+"); its screen cannot be read", driver.ErrAppCrashed)
 }
 
 // latchEnded latches the end of process base and returns the crash detail; "" when resetPID ran meanwhile.

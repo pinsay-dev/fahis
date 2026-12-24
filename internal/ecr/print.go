@@ -15,6 +15,9 @@ func WriteLines(stdout, stderr io.Writer, traceID, outcome string, r ReplayResul
 	switch outcome {
 	case OutcomePass:
 		_, _ = fmt.Fprintln(stdout, head("pass"))
+		for _, w := range r.Warnings {
+			_, _ = fmt.Fprintf(stdout, "      warning: %s\n", w)
+		}
 	case OutcomeKnownBug:
 		_, _ = fmt.Fprintln(stdout, head("bug"))
 		for _, d := range r.Divergences {
@@ -24,6 +27,9 @@ func WriteLines(stdout, stderr io.Writer, traceID, outcome string, r ReplayResul
 	case OutcomeFixed:
 		_, _ = fmt.Fprintln(stdout, head("fixed"))
 		_, _ = fmt.Fprintf(stdout, "      Recorded as a bug, and it holds now: %s. Remove \"observed\": \"failed\" from the trace to keep it as a guard.\n", strings.Join(bugIDs, ", "))
+		for _, w := range r.Warnings {
+			_, _ = fmt.Fprintf(stdout, "      warning: %s\n", w)
+		}
 	default:
 		_, _ = fmt.Fprintln(stderr, head("FAIL"))
 		oracle := false

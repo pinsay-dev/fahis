@@ -161,7 +161,8 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 | `media_push` | Unsupported: `adb push` is not available. |
 | `permissions` | Unsupported: `pm grant` and `pm revoke` are refused. TestingBot grants the permissions the app requests at install. |
 | `setup.locale` | Not available. Set `testingbot.locale` instead. |
-| Crash detection | `pidof` and `logcat` are refused, so Fahis asks Appium for the app's state while another app is in front. An app that was in front and no longer runs is reported as crashed (`its process ended; this device does not let Fahis read its crash log …`), also when the app ended itself, because the crash log cannot be read there. An app that restarts at once, or a crash Android recovers into an earlier screen of the app, is not seen. |
+| Crash detection | `pidof` and `logcat` are refused, so Fahis asks Appium for the app's state while another app is in front. An app that was in front and no longer runs is reported as crashed (`its process ended; this device does not let Fahis read its crash log …`), also when the app ended itself, because the crash log cannot be read there. An app that restarts at once, or a crash Android recovers into an earlier screen of the app, is not seen. Fahis also asks this when the setup launch does not bring the app to the front in 15 seconds. |
+| Time for an action | A step gets `actionTimeoutMs` plus 5 seconds to answer; on TestingBot 30 seconds more, because one `fill` or `erase_text` is about 30 calls to the hub, and a slow connection alone could reach the limit (`ACTION_TIMEOUT`, exit code 4) although the text was entered. Fahis never sends the action again. Two exceptions: a `launch` keeps the plain 5 seconds, and a step that resets the app gets 120 seconds more, as on a local device. |
 | Deep links | Supported, through Appium. |
 | Clear data | Supported, through `pm clear`. |
 

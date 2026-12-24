@@ -28,11 +28,11 @@ func TestHubCrash_EndedAfterSeenInFront(t *testing.T) {
 		t.Fatalf("in front: %q", got)
 	}
 	got, changed, _ := d.checkCrash(ctx, "com.android.launcher")
-	if got != hubEndedDetail || changed {
+	if got != HubEndedDetail || changed {
 		t.Fatalf("after leaving: %q, changed %v", got, changed)
 	}
 	n := calls
-	if again, ch, _ := d.checkCrash(ctx, "com.other"); again != hubEndedDetail || ch {
+	if again, ch, _ := d.checkCrash(ctx, "com.other"); again != HubEndedDetail || ch {
 		t.Fatalf("latched: %q, changed %v", again, ch)
 	}
 	if calls != n {
@@ -96,7 +96,7 @@ func TestHubCrash_ResetForgets(t *testing.T) {
 		t.Fatalf("after reset: %q", got)
 	}
 	d.checkCrash(ctx, "com.x")
-	if got, _, _ := d.checkCrash(ctx, "com.other"); got != hubEndedDetail {
+	if got, _, _ := d.checkCrash(ctx, "com.other"); got != HubEndedDetail {
 		t.Fatalf("latch: %q", got)
 	}
 	d.resetPID()
@@ -151,7 +151,7 @@ func TestHubCrash_StateUnread(t *testing.T) {
 		t.Fatalf("state unread: %q, unread %v", got, unread)
 	}
 	err = nil
-	if got, _, unread := d.checkCrash(ctx, "com.other"); got != hubEndedDetail || unread {
+	if got, _, unread := d.checkCrash(ctx, "com.other"); got != HubEndedDetail || unread {
 		t.Fatalf("state 1: %q, unread %v", got, unread)
 	}
 }

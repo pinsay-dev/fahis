@@ -20,6 +20,8 @@ type ReplayResult struct {
 	Verdict     string       `json:"verdict"` // pass | fail
 	Divergences []Divergence `json:"divergences"`
 	DurationMs  int64        `json:"durationMs"`
+	// Warnings say what the replay could not check (the end check); never app text.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Outcome names.
@@ -44,6 +46,11 @@ func Outcome(m *Map, t *runner.TestResult) (outcome string, r ReplayResult) {
 	r.DurationMs = last.DurationMs
 	if last.Result == runner.Passed {
 		r.Verdict = "pass"
+		for _, w := range last.Warnings {
+			if strings.HasPrefix(w, runner.EndUnchecked) {
+				r.Warnings = append(r.Warnings, w)
+			}
+		}
 		if hasBug {
 			return OutcomeFixed, r
 		}
