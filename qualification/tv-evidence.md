@@ -37,8 +37,7 @@ FAHIS_CHROME="$PWD/qualification/tizen-browser-chromium63/chrome63-wrapper.sh" \
 | WebSockets | 1 on a passing run (`errors`, `all`) and with the default; 2 on a failing run with it on | the same |
 
 On Chromium 63 `TestEvidenceConsoleReload` got no browser (the container did not start within 20 s; it passed at
-377bc1bb). `TestEvidenceQARetryThatPasses` had an invalid test file (corrected in 5f182198). They are to be repeated
-when Docker answers again.
+377bc1bb). `TestEvidenceQARetryThatPasses` had an invalid test file (corrected in 5f182198).
 
 ## Limits
 

@@ -2393,7 +2393,7 @@ Automatic detection is imperfect; explicit project configuration remains necessa
 
 An MCP agent cannot request arbitrary host environment values. `secretEnv` must be explicitly allowlisted.
 
-Console text of a browser TV target is recorded only when `privacy.failureConsole` is `errors` or `all`; it is masked before it is stored or shown: known values (also URL-encoded and JSON-escaped), control and direction characters, addresses, secret-named values, Bearer tokens and JWTs, emails and phones. Masking cannot find every value, and the report says so: not a name, an address or a token the server issued without a known name, nor a value in Base64, hex, reversed, split over two lines or changed in case. JUnit carries counts only; MCP returns no console text.
+Console text of a browser TV target is recorded only when `privacy.failureConsole` is `errors` or `all`; it is masked before it is stored or shown: values known in this run (also URL-encoded, JSON-escaped or with other white space), control and direction characters, addresses, secret-named values, Bearer tokens and JWTs, emails and phones. Masking cannot find every value, and the report says so: not a name, an address or a token the server issued without a known name, nor a part of a known value, nor a value in Base64, hex, reversed, split over two lines or changed in case. JUnit carries counts only; MCP returns no console text.
 
 ### 17.3 Screenshots/video
 

@@ -105,7 +105,7 @@ The report words its rows and notes like this:
 | `the browser refused a second connection to the page` | reason: a second connection was refused |
 | `this browser does not have the commands` | reason: the browser lacks the commands |
 | `the connection ended early` | reason: the connection ended while the console was read |
-| `there were too many private values to mask` | reason: more than 5,000 values, 1 MB of them, or too many forms to mask |
+| `there were too many private values to mask` | reason: more than 5,000 values in one run, 1 MB of them, or too many forms to mask |
 | `The console is recorded only on browser TV targets.` | the setting is on for another target |
 | `The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.` | shown after a successful read: the browser keeps about 1,000 lines and does not say when it dropped any |
 | `The browser's list was full: older lines, errors included, are missing or may be.` | the browser's list reached its limit |

@@ -50,20 +50,23 @@ On a browser TV target, `privacy.failureConsole` is `off` by default. It is off 
 
 When it is on, Fahis masks a line before it stores or shows it. It removes:
 
-- the configured secret values (`allowedSecretEnv` and the values a step resolves from `secretEnv`), the text the test typed, and the texts of sensitive elements seen during the attempt;
-- those values URL-encoded (either case of the hex digits, a space as `%20` or `+`) and JSON-escaped once or twice (including `\uXXXX`);
+- the configured secret values (`allowedSecretEnv` and the values a step resolves from `secretEnv`), the text any test of this run typed, and the texts of sensitive elements any test of this run read (the page can still hold them in a later attempt or test);
+- those values URL-encoded (up to three times), JSON-escaped once or twice (including `\uXXXX`), and with other white space than the original;
 - control and direction characters;
 - web addresses: the query, the fragment and the user name are removed; a `file:` address keeps only the file's name, and a `data:` address keeps only its kind;
-- the value after a secret name such as `token`, `password`, `secret`, `authorization`, `api_key`, `session_id`, `cookie`, `otp` or `pin_code` (`name=value`, `name: value` or a quoted JSON value), `Bearer`/`Basic` tokens and JWT-shaped values;
+- the value after a secret name such as `token`, `password`, `secret`, `authorization`, `api_key`, `session_id`, `cookie`, `otp` or `pin_code` (`name=value`, `name: value` or a quoted JSON value), `Bearer`/`Basic` tokens and JWT-shaped values. After `Authorization` or `Cookie` without quotes, the rest of the line is removed;
 - emails and phone numbers.
 
-Then the line is cut at 500 characters. A value of 1 or 2 characters is replaced only where it stands alone. Over 5,000 values to remember or 1 MB of them, or too many forms of the known values to mask, no console text is recorded and the report says why.
+Then the line is cut at 500 characters. A value of 1 or 2 characters is replaced only where it stands alone. Over 5,000 values to remember in one run or 1 MB of them, or too many forms of the known values to mask, no console text is recorded and the report says why.
 
 What it cannot mask:
 
 - A name, an address or a token that is not a known value and does not have one of the shapes above, such as a token the server issued without a known name.
-- A known value in Base64, in hexadecimal, reversed, split over two lines, or changed in case.
-- A password field's value on a web page: Fahis never reads it, so there the typed text is what protects it.
+- A known value in Base64, in hexadecimal, reversed, split over two lines, changed in case, written with HTML entities (`&amp;`), with an accented letter in its other Unicode form, or with an invisible character inside it.
+- A part of a known value: what is left after `erase_text`, or a value the page cut or logs letter by letter.
+- A query inside an address that is itself encoded (`next=https%3A%2F%2F…%3Fcode%3D…`), when it holds a value Fahis does not know.
+
+Fahis never reads the value of a password field on a web page. If the test did not type it, Fahis does not know it.
 
 Read the console lines before you share a report. JUnit holds only the counts, because CI servers show it widely. MCP never returns console text.
 
