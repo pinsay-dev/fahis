@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +159,182 @@ func tlExpectedTest() runner.TestResult {
 	return tr
 }
 
+func tlConsoleTest(name string, ev *runner.Evidence) runner.TestResult {
+	tr := test("tests/"+name+".fahis.yaml", name, runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("s4", "ASSERTION_FAILED", "title is not visible")))
+	tr.Device = &runner.Device{Serial: "http://127.0.0.1:9222", Mode: "devtools", Engine: "Chrome/159"}
+	tr.Attempts[0].Evidence = ev
+	return tr
+}
+
+func tlAllConsoleEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 8, NotConfirmed: 1, PageErrors: 3, ConsoleLines: 10},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("console", 1500, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text = "console", "error", "Boom"
+				r.Places = []string{"main (main.js:12:3)"}
+			}),
+			tlRow("console", 1400, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "warning", "careful" }),
+			tlRow("console", 1300, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "info", "info line" }),
+			tlRow("console", 1200, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text, r.Shortened = "console", "log", "log line", true
+			}),
+			tlRow("console", 1100, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "debug", "debug line" }),
+			tlRow("console", 1000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "trace", "unknown level" }),
+			tlRow("console", 900, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text = "exception", "error", "Uncaught TypeError: x is undefined"
+				r.Places = []string{"run (page.js:4:9)"}
+			}),
+			tlRow("console", 800, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text = "rejection", "error", "Unhandled rejection: nope"
+			}),
+			tlRow("console", 700, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text = "browser", "warning", "Resource blocked"
+			}),
+			tlRow("console", 600, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "network", "debug", "unknown source" }),
+		},
+	}
+}
+
+func tlConsoleCutEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 2, PageErrors: 2, ConsoleLines: 342},
+		Cut:     &runner.EvidenceCut{KeyRows: 3, StepRows: 2, ConsoleLines: 340, EarlierLines: 12, EarlierErrors: 2, TooLong: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2, BrowserFull: true},
+		Rows: []runner.EvidenceRow{
+			tlRow("console", 800, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "error", "kept error" }),
+			tlRow("console", 600, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", "kept log" }),
+		},
+	}
+}
+
+func tlConsoleReloadEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1, PageErrors: 1, ConsoleLines: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 1, Reloaded: true},
+		Rows: []runner.EvidenceRow{
+			tlRow("page_start", 2500, nil),
+			tlRow("page_loaded", 400, nil),
+			tlRow("console", 300, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "error", "after reload" }),
+		},
+	}
+}
+
+func tlConsoleUncertainEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1, PageErrors: 1, ConsoleLines: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("key", 1200, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs, r.OrderUncertain = "s3", "LEFT", tlBool(true), tlMs(5), true
+			}),
+			tlRow("console", 300, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text, r.Shortened, r.OrderUncertain = "console", "error", "late line", true, true
+			}),
+		},
+	}
+}
+
+func tlConsoleApproxEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 2, PageErrors: 1, ConsoleLines: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", Approximate: true},
+		Rows: []runner.EvidenceRow{
+			tlRow("page_start", 1000, func(r *runner.EvidenceRow) { r.OrderUncertain = true }),
+			tlRow("page_loaded", 500, func(r *runner.EvidenceRow) { r.OrderUncertain = true }),
+			tlRow("console", 300, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text, r.OrderUncertain = "console", "error", "approx line", true
+			}),
+		},
+	}
+}
+
+func tlConsoleKeysOffEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+		Counts:  runner.EvidenceCounts{PageErrors: 1, ConsoleLines: 2},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 1500, func(r *runner.EvidenceRow) { r.Step, r.Op = "s2", "assert" }),
+			tlRow("console", 800, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "error", "boom" }),
+			tlRow("console", 600, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", "later" }),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }),
+		},
+	}
+}
+
+func tlConsoleOffEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1},
+		Console: &runner.ConsoleEvidence{Status: "off"},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "press_dpad" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "RIGHT", tlBool(true), tlMs(5)
+			}),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }),
+		},
+	}
+}
+
+func tlConsoleUnsupportedEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1},
+		Console: &runner.ConsoleEvidence{Status: "unsupported", Mode: "all"},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "press_dpad" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "RIGHT", tlBool(true), tlMs(5)
+			}),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }),
+		},
+	}
+}
+
+func tlConsoleNoRowsEvidence(mode string) *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: mode, ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "press_dpad" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "RIGHT", tlBool(true), tlMs(5)
+			}),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }),
+		},
+	}
+}
+
+func tlConsoleNoRowsEvidenceOff() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+	}
+}
+
+func tlConsoleFailedEvidence(reason string) *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 8, NotConfirmed: 1},
+		Console: &runner.ConsoleEvidence{Status: "failed", Mode: "all", Reason: reason},
+		Rows: []runner.EvidenceRow{
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s3", "SELECT", tlBool(true), tlMs(5)
+			}),
+		},
+	}
+}
+
 func timelineCases() []struct {
 	name string
 	run  *runner.RunResult
@@ -175,15 +350,63 @@ func timelineCases() []struct {
 		{"cut", run(tlCutTest())},
 		{"flaky", run(tlFlakyTest())},
 		{"expected", run(tlExpectedTest())},
+		{"all", run(tlConsoleTest("all", tlAllConsoleEvidence()))},
+		{"console_cut", run(tlConsoleTest("cut", tlConsoleCutEvidence()))},
+		{"console_reload", run(tlConsoleTest("reload", tlConsoleReloadEvidence()))},
+		{"console_uncertain", run(tlConsoleTest("uncertain", tlConsoleUncertainEvidence()))},
+		{"console_approx", run(tlConsoleTest("approx", tlConsoleApproxEvidence()))},
+		{"console_keys_off", run(tlConsoleTest("keys_off", tlConsoleKeysOffEvidence()))},
+		{"console_off", run(tlConsoleTest("off", tlConsoleOffEvidence()))},
+		{"console_unsupported", run(tlConsoleTest("unsupported", tlConsoleUnsupportedEvidence()))},
+		{"console_none", run(tlConsoleTest("none", tlConsoleNoRowsEvidence("all")))},
+		{"console_none_errors", run(tlConsoleTest("none_errors", tlConsoleNoRowsEvidence("errors")))},
+		{"console_no_rows", run(tlConsoleTest("no_rows", tlConsoleNoRowsEvidenceOff()))},
+		{"console_failed_no_answer", run(tlConsoleTest("failed_no_answer", tlConsoleFailedEvidence("no_answer")))},
+		{"console_failed_refused", run(tlConsoleTest("failed_refused", tlConsoleFailedEvidence("refused")))},
+		{"console_failed_no_command", run(tlConsoleTest("failed_no_command", tlConsoleFailedEvidence("no_command")))},
+		{"console_failed_closed", run(tlConsoleTest("failed_closed", tlConsoleFailedEvidence("closed")))},
+		{"console_failed_too_many_values", run(tlConsoleTest("failed_too_many_values", tlConsoleFailedEvidence("too_many_values")))},
+		{"console_failed_unknown", run(tlConsoleTest("failed_unknown", tlConsoleFailedEvidence("browser_busy")))},
 	}
 }
 
-var timelineBlock = regexp.MustCompile(`(?s)<tr><td colspan="8"><div class="timeline">.*?</div></td></tr>`)
-
 func timelineHTML(page []byte) []byte {
+	const start = `<tr><td colspan="8"><div class="timeline">`
+	s := string(page)
 	var out []string
-	for _, m := range timelineBlock.FindAll(page, -1) {
-		out = append(out, strings.ReplaceAll(string(m), "><", ">\n<"))
+	for off := 0; off < len(s); {
+		i := strings.Index(s[off:], start)
+		if i < 0 {
+			break
+		}
+		i += off
+		depth := 1
+		j := i + len(start)
+		for j < len(s) && depth > 0 {
+			open := strings.Index(s[j:], "<div")
+			close := strings.Index(s[j:], "</div")
+			if close < 0 {
+				break
+			}
+			if open >= 0 && open < close {
+				depth++
+				j += open + len("<div")
+				continue
+			}
+			depth--
+			j += close + len("</div>")
+			if depth == 0 {
+				if strings.HasPrefix(s[j:], "</td></tr>") {
+					j += len("</td></tr>")
+				}
+				out = append(out, strings.ReplaceAll(s[i:j], "><", ">\n<"))
+				off = j
+				break
+			}
+		}
+		if depth > 0 {
+			off = len(s)
+		}
 	}
 	if len(out) == 0 {
 		return nil
@@ -258,7 +481,13 @@ func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 	want := []string{"tl.title", "tl.time", "tl.before", "tl.what", "tl.step", "tl.kind.step", "tl.kind.key",
 		"tl.key.no", "tl.kind.fill", "tl.kind.erase", "tl.text.no", "tl.kind.measure", "tl.measure.none",
 		"tl.reply.browser", "tl.reply.device", "tl.reply.browser.fast", "tl.reply.device.fast", "tl.note", "tl.count", "tl.none", "tl.unavailable",
-		"tl.cut.keys", "tl.cut.steps", "tl.last"}
+		"tl.cut.keys", "tl.cut.steps", "tl.last",
+		"tl.page_start", "tl.page_loaded", "tl.src.console", "tl.src.exception", "tl.src.rejection", "tl.src.browser",
+		"tl.lvl.error", "tl.lvl.warning", "tl.lvl.info", "tl.lvl.log", "tl.lvl.debug", "tl.short", "tl.order",
+		"tl.c.count", "tl.c.off", "tl.c.none", "tl.c.none.errors", "tl.c.failed",
+		"tl.r.no_answer", "tl.r.refused", "tl.r.no_command", "tl.r.closed", "tl.r.too_many_values",
+		"tl.c.unsupported", "tl.c.keeps", "tl.c.full", "tl.c.reloaded", "tl.c.clock", "tl.c.approx",
+		"tl.c.cut", "tl.c.earlier", "tl.c.long", "tl.c.private"}
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
 		for _, k := range want {
 			if htmlText[lang][k] == "" {
@@ -270,7 +499,7 @@ func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 				continue
 			}
 			for _, term := range []string{"received", "handled", "استلم", "تعامل"} {
-				if strings.Contains(v, term) {
+				if strings.Contains(strings.ReplaceAll(v, "unhandled", ""), term) {
 					t.Errorf("%s %s holds %q", lang, k, term)
 				}
 			}
@@ -538,5 +767,188 @@ func TestTimelineJUnitDetail(t *testing.T) {
 	}
 	if !strings.Contains(string(x), "before the failure: sent keys not available on a worker target") {
 		t.Fatalf("no worker line in:\n%s", x)
+	}
+}
+
+func TestTimelineConsoleEvidenceIsCopiedAndScrubbed(t *testing.T) {
+	tr := tlConsoleTest("copy", &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{PageErrors: 1, ConsoleLines: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("console", 300, func(r *runner.EvidenceRow) {
+				r.Source, r.Level = "console", "error"
+				r.Text, r.Places = "boom tok-secret", []string{"run (tok-secret.js:1:1)"}
+			}),
+		},
+	})
+	r := run(tr)
+	r.SecretValues = []string{"tok-secret"}
+	rec := BuildRecord(r)
+	data, err := rec.MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("tok-secret")) {
+		t.Fatalf("the secret is in the record:\n%s", data)
+	}
+	if !bytes.Contains(data, []byte("[REDACTED]")) {
+		t.Fatalf("no [REDACTED] in the record:\n%s", data)
+	}
+	src := r.Tests[0].Attempts[0].Evidence
+	dst := rec.Tests[0].Attempts[0].Evidence
+	if src.Console == dst.Console {
+		t.Fatal("the console evidence is shared with the runner")
+	}
+	if src.Rows[0].Places[0] == dst.Rows[0].Places[0] {
+		t.Fatal("the places are not copied")
+	}
+	dst.Console.Status = "changed"
+	dst.Rows[0].Text = "changed"
+	dst.Rows[0].Places[0] = "changed"
+	if src.Console.Status == "changed" || src.Rows[0].Text == "changed" || src.Rows[0].Places[0] == "changed" {
+		t.Fatal("the record shares memory with the runner")
+	}
+}
+
+func TestTimelineConsoleTextCannotChangeAReport(t *testing.T) {
+	nasty := []string{"<script>alert(1)</script>", "</bdi></td>", "`````", "| a |", "[x](javascript:1)"}
+	joined := strings.Join(nasty, " ")
+	tr := tlConsoleTest("markup", &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{PageErrors: 1, ConsoleLines: 1},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("console", 300, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text, r.Places = "console", "error", joined, []string{joined}
+			}),
+		},
+	})
+	rec := BuildRecord(run(tr))
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		page, err := Render(rec, "html", RenderOptions{Lang: lang})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(page)
+		for _, bad := range []string{"<script", `href="javascript:`, "</bdi></td> `````"} {
+			if strings.Contains(s, bad) {
+				t.Fatalf("%s: HTML holds %q:\n%s", lang, bad, s)
+			}
+		}
+		for _, good := range []string{"&lt;script&gt;alert(1)&lt;/script&gt;", "&lt;/bdi&gt;&lt;/td&gt; `````"} {
+			if !strings.Contains(s, good) {
+				t.Fatalf("%s: HTML lacks escaped %q:\n%s", lang, good, s)
+			}
+		}
+		md, err := Render(rec, "md", RenderOptions{Lang: lang})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := string(md)
+		const fence = "``````"
+		start := strings.Index(m, fence+"text\n")
+		if start < 0 {
+			t.Fatalf("%s: no six-backtick fence:\n%s", lang, m)
+		}
+		rest := m[start+len(fence+"text\n"):]
+		end := strings.Index(rest, "\n"+fence+"\n")
+		if end < 0 {
+			t.Fatalf("%s: no closing six-backtick fence:\n%s", lang, m)
+		}
+		block := rest[:end]
+		for _, n := range nasty {
+			if !strings.Contains(block, n) {
+				t.Fatalf("%s: %q is not inside the fenced block:\n%s", lang, n, m)
+			}
+		}
+		if strings.Contains(m[:start], "[x](javascript:1)") || strings.Contains(rest[end:], "[x](javascript:1)") {
+			t.Fatalf("%s: a line escaped the fenced block:\n%s", lang, m)
+		}
+	}
+}
+
+func TestTimelineConsoleNoneOnlyWhenRead(t *testing.T) {
+	none := htmlText[i18n.EN]["tl.c.none"]
+	for _, ev := range []*runner.Evidence{
+		tlConsoleOffEvidence(),
+		tlConsoleFailedEvidence("no_answer"),
+		tlConsoleUnsupportedEvidence(),
+	} {
+		tr := tlConsoleTest("none-check", ev)
+		rec := BuildRecord(run(tr))
+		for _, format := range []string{"html", "md"} {
+			b, err := Render(rec, format, RenderOptions{Lang: i18n.EN})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(b), none) {
+				t.Fatalf("%s status %s shows %q:\n%s", format, ev.Console.Status, none, b)
+			}
+		}
+	}
+	tr := tlConsoleTest("none-read", tlConsoleNoRowsEvidence("all"))
+	rec := BuildRecord(run(tr))
+	b, err := Render(rec, "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), none) {
+		t.Fatalf("read with no rows and no cut lacks %q:\n%s", none, b)
+	}
+}
+
+func TestTimelineJUnitConsole(t *testing.T) {
+	cases := []struct {
+		name string
+		ev   *runner.Evidence
+		want string
+	}{
+		{"read both", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+			Counts:  runner.EvidenceCounts{Keys: 8, PageErrors: 2},
+			Console: &runner.ConsoleEvidence{Status: "read", Mode: "all"},
+			Rows: []runner.EvidenceRow{tlRow("console", 300, func(r *runner.EvidenceRow) {
+				r.Source, r.Level, r.Text, r.Places = "console", "error", "secret text", []string{"secret address"}
+			})}},
+			"before the failure: 8 keys sent, 2 page errors"},
+		{"read one", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+			Counts:  runner.EvidenceCounts{PageErrors: 1},
+			Console: &runner.ConsoleEvidence{Status: "read", Mode: "errors"},
+			Rows:    []runner.EvidenceRow{tlRow("console", 300, nil)}},
+			"before the failure: 1 page error"},
+		{"read zero keys off", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+			Console: &runner.ConsoleEvidence{Status: "read", Mode: "all"},
+			Rows:    []runner.EvidenceRow{}},
+			"before the failure: 0 page errors"},
+		{"failed keys on", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+			Counts:  runner.EvidenceCounts{Keys: 8, PageErrors: 2},
+			Console: &runner.ConsoleEvidence{Status: "failed", Mode: "all", Reason: "no_answer"}},
+			"before the failure: 8 keys sent, console not read"},
+		{"failed keys off", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+			Console: &runner.ConsoleEvidence{Status: "failed", Mode: "all", Reason: "refused"}},
+			"before the failure: console not read"},
+		{"unsupported keys off", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "off",
+			Console: &runner.ConsoleEvidence{Status: "unsupported", Mode: "all"}},
+			"before the failure: console not recorded on this target"},
+		{"off", &runner.Evidence{StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+			Counts:  runner.EvidenceCounts{Keys: 8},
+			Console: &runner.ConsoleEvidence{Status: "off"}},
+			"before the failure: 8 keys sent&#xA;"},
+	}
+	for _, c := range cases {
+		tr := tlConsoleTest("junit", c.ev)
+		x, err := RenderJUnit(BuildRecord(run(tr)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(x)
+		if !strings.Contains(s, c.want) {
+			t.Fatalf("%s: no %q in:\n%s", c.name, c.want, s)
+		}
+		for _, bad := range []string{"secret text", "secret address", "console not read,", "page error,"} {
+			if strings.Contains(s, bad) {
+				t.Fatalf("%s: JUnit holds %q:\n%s", c.name, bad, s)
+			}
+		}
 	}
 }

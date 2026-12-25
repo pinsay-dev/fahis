@@ -54,20 +54,86 @@ func tlFormat(tbl map[string]string, key string, values ...any) []tlPart {
 	return parts
 }
 
+// tlFormatParts fills a catalog format with parts that are already in the right direction.
+func tlFormatParts(tbl map[string]string, key string, values ...[]tlPart) []tlPart {
+	f := tbl[key]
+	var parts []tlPart
+	vi := 0
+	for len(f) > 0 {
+		i := strings.IndexByte(f, '%')
+		if i < 0 {
+			parts = append(parts, tlPart{Text: f})
+			break
+		}
+		if i > 0 {
+			parts = append(parts, tlPart{Text: f[:i]})
+		}
+		if i+1 < len(f) && f[i+1] == '%' {
+			parts = append(parts, tlPart{Text: "%"})
+			f = f[i+2:]
+			continue
+		}
+		if i+1 >= len(f) || vi >= len(values) {
+			parts = append(parts, tlPart{Text: f[i:]})
+			break
+		}
+		parts = append(parts, values[vi]...)
+		vi++
+		f = f[i+2:]
+	}
+	return parts
+}
+
+func tlLevelParts(tbl map[string]string, level string) []tlPart {
+	if level == "" {
+		return nil
+	}
+	if v, ok := tbl["tl.lvl."+level]; ok {
+		return []tlPart{{Text: v}}
+	}
+	return []tlPart{{Text: level, LTR: true}}
+}
+
+func tlReasonParts(tbl map[string]string, reason string) []tlPart {
+	if reason == "" {
+		return nil
+	}
+	if v, ok := tbl["tl.r."+reason]; ok {
+		return []tlPart{{Text: v}}
+	}
+	return []tlPart{{Text: reason, LTR: true}}
+}
+
+func tlSourceParts(tbl map[string]string, r runner.EvidenceRow) []tlPart {
+	switch r.Source {
+	case "exception":
+		return []tlPart{{Text: tbl["tl.src.exception"]}}
+	case "rejection":
+		return []tlPart{{Text: tbl["tl.src.rejection"]}}
+	case "browser":
+		return tlFormatParts(tbl, "tl.src.browser", tlLevelParts(tbl, r.Level))
+	default:
+		return tlFormatParts(tbl, "tl.src.console", tlLevelParts(tbl, r.Level))
+	}
+}
+
 // timelineRowView is one timeline row in words, shared by HTML and Markdown.
 type timelineRowView struct {
 	Time, Before, Unit, Step string
 	What                     []tlPart
+	Places                   []string
 }
 
 // timelineView is the pre-failure timeline of one attempt in words, shared by HTML and Markdown.
 type timelineView struct {
-	Title string
-	Count []tlPart
-	Rows  []timelineRowView
-	Cuts  [][]tlPart
-	Last  []tlPart // tl.last, when Markdown shows only the last rows
-	Note  string
+	Title   string
+	Count   []tlPart
+	Console [][]tlPart
+	Private string
+	Rows    []timelineRowView
+	Cuts    [][]tlPart
+	Last    []tlPart // tl.last, when Markdown shows only the last rows
+	Note    string
 }
 
 func tlBefore(ms int64) string {
@@ -128,8 +194,94 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 		} else {
 			add(tlFormat(tbl, "tl.measure.none", keys)...)
 		}
+	case "page_start":
+		add(tlPart{Text: tbl["tl.page_start"]})
+	case "page_loaded":
+		add(tlPart{Text: tbl["tl.page_loaded"]})
+	case "console":
+		add(tlSourceParts(tbl, r)...)
+		if r.Text != "" {
+			add(tlPart{Text: ": "})
+			add(tlPart{Text: r.Text, LTR: true})
+			if r.Shortened {
+				add(tlPart{Text: " (" + tbl["tl.short"] + ")"})
+			}
+			if r.OrderUncertain {
+				add(tlPart{Text: " (" + tbl["tl.order"] + ")"})
+			}
+		}
+	}
+	if r.Kind != "console" && r.OrderUncertain {
+		add(tlPart{Text: " (" + tbl["tl.order"] + ")"})
 	}
 	return parts
+}
+
+// tlConsoleView builds the lines under the console's count and the private-values warning.
+func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.ConsoleEvidence) ([][]tlPart, string) {
+	hasConsole, hasPageOrConsole := false, false
+	for _, r := range ev.Rows {
+		switch r.Kind {
+		case "console":
+			hasConsole, hasPageOrConsole = true, true
+		case "page_start", "page_loaded":
+			hasPageOrConsole = true
+		}
+	}
+	var lines [][]tlPart
+	switch ce.Status {
+	case "read":
+		lines = append(lines, tlFormat(tbl, "tl.c.count", ev.Counts.PageErrors, ev.Counts.ConsoleLines))
+		cut := ev.Cut
+		nothingCut := cut == nil || (cut.ConsoleLines == 0 && cut.EarlierLines == 0 && cut.TooLong == 0)
+		if !hasConsole && nothingCut {
+			key := "tl.c.none"
+			if ce.Mode == "errors" {
+				key = "tl.c.none.errors"
+			}
+			lines = append(lines, []tlPart{{Text: tbl[key]}})
+		}
+		if hasPageOrConsole {
+			if ce.Approximate {
+				lines = append(lines, []tlPart{{Text: tbl["tl.c.approx"]}})
+			} else {
+				lines = append(lines, tlFormat(tbl, "tl.c.clock", ce.ClockErrorMs))
+			}
+		}
+		if ce.BrowserFull {
+			lines = append(lines, []tlPart{{Text: tbl["tl.c.full"]}})
+		} else {
+			lines = append(lines, []tlPart{{Text: tbl["tl.c.keeps"]}})
+		}
+		if ce.Reloaded {
+			lines = append(lines, []tlPart{{Text: tbl["tl.c.reloaded"]}})
+		}
+		if cut != nil {
+			if cut.ConsoleLines > 0 {
+				lines = append(lines, tlFormat(tbl, "tl.c.cut", cut.ConsoleLines))
+			}
+			if cut.EarlierLines > 0 {
+				lines = append(lines, tlFormat(tbl, "tl.c.earlier", cut.EarlierLines, cut.EarlierErrors))
+			}
+			if cut.TooLong > 0 {
+				lines = append(lines, tlFormat(tbl, "tl.c.long", cut.TooLong))
+			}
+		}
+		private := ""
+		if hasConsole {
+			private = tbl["tl.c.private"]
+		}
+		return lines, private
+	case "off":
+		lines = append(lines, []tlPart{{Text: tbl["tl.c.off"]}})
+	case "failed":
+		lines = append(lines, tlFormatParts(tbl, "tl.c.failed", tlReasonParts(tbl, ce.Reason)))
+	case "unsupported":
+		lines = append(lines, []tlPart{{Text: tbl["tl.c.unsupported"]}})
+	default:
+		lines = append(lines, []tlPart{{Text: ce.Status, LTR: true}})
+	}
+	return lines, ""
 }
 
 func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *runner.Evidence) *timelineView {
@@ -137,13 +289,20 @@ func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *run
 		return nil
 	}
 	v := &timelineView{Title: tbl["tl.title"], Note: tbl["tl.note"]}
-	switch {
-	case ev.Keys == "unavailable":
-		v.Count = []tlPart{{Text: tbl["tl.unavailable"]}}
-	case ev.Counts.Keys == 0 && ev.Counts.NotConfirmed == 0:
-		v.Count = []tlPart{{Text: tbl["tl.none"]}}
-	default:
-		v.Count = tlFormat(tbl, "tl.count", ev.Counts.Keys, ev.Counts.NotConfirmed)
+	if ev.Console != nil && ev.Keys == "off" {
+		v.Note = ""
+	} else {
+		switch {
+		case ev.Keys == "unavailable":
+			v.Count = []tlPart{{Text: tbl["tl.unavailable"]}}
+		case ev.Counts.Keys == 0 && ev.Counts.NotConfirmed == 0:
+			v.Count = []tlPart{{Text: tbl["tl.none"]}}
+		default:
+			v.Count = tlFormat(tbl, "tl.count", ev.Counts.Keys, ev.Counts.NotConfirmed)
+		}
+	}
+	if ev.Console != nil {
+		v.Console, v.Private = tlConsoleView(tbl, ev, ev.Console)
 	}
 	if ev.Cut != nil {
 		if ev.Cut.KeyRows > 0 {
@@ -169,6 +328,7 @@ func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *run
 			Unit:   unit,
 			Step:   r.Step,
 			What:   tlWhat(tbl, replyKey, sep, r),
+			Places: r.Places,
 		})
 	}
 	if len(v.Rows) > 10 {
@@ -211,9 +371,19 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		browser := t.Device != nil && t.Device.Mode == "devtools"
 		v := timelineViewOf(tbl, lang, browser, a.Evidence)
 		fmt.Fprintf(b, "\n## %s: %s (%s %d)\n\n", tbl["tl.title"], mdLine(mdTestName(t)), tbl["attempt"], a.Number)
-		fmt.Fprintf(b, "%s\n", tlPlain(v.Count))
-		for _, c := range v.Cuts {
+		if line := tlPlain(v.Count); line != "" {
+			fmt.Fprintf(b, "%s\n", line)
+		}
+		for _, c := range v.Console {
 			fmt.Fprintf(b, "%s\n", tlPlain(c))
+		}
+		if v.Private != "" {
+			fmt.Fprintf(b, "%s\n", v.Private)
+		}
+		if len(v.Console) == 0 {
+			for _, c := range v.Cuts {
+				fmt.Fprintf(b, "%s\n", tlPlain(c))
+			}
 		}
 		rows := v.Rows
 		if len(rows) > 10 {
@@ -221,7 +391,11 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		}
 		lines := make([]string, len(rows))
 		for i, r := range rows {
-			lines[i] = fmt.Sprintf("%s  -%s %s  %s  %s", r.Time, r.Before, r.Unit, r.Step, tlPlain(r.What))
+			line := fmt.Sprintf("%s  -%s %s  %s  %s", r.Time, r.Before, r.Unit, r.Step, tlPlain(r.What))
+			for _, p := range r.Places {
+				line += " at " + p
+			}
+			lines[i] = line
 		}
 		if len(lines) > 0 {
 			n := longestBackticks(lines) + 1
@@ -235,9 +409,16 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 			}
 			b.WriteString(fence + "\n")
 		}
+		if len(v.Console) > 0 {
+			for _, c := range v.Cuts {
+				fmt.Fprintf(b, "%s\n", tlPlain(c))
+			}
+		}
 		if len(v.Last) > 0 {
 			fmt.Fprintf(b, "\n%s\n", tlPlain(v.Last))
 		}
-		fmt.Fprintf(b, "\n%s\n", v.Note)
+		if v.Note != "" {
+			fmt.Fprintf(b, "\n%s\n", v.Note)
+		}
 	}
 }

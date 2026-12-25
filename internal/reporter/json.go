@@ -211,12 +211,18 @@ func copyEvidence(in *runner.Evidence, scrub func(string) string) *runner.Eviden
 		c := *in.Cut
 		out.Cut = &c
 	}
+	if in.Console != nil {
+		c := *in.Console
+		out.Console = &c
+	}
 	if in.Rows != nil {
 		out.Rows = make([]runner.EvidenceRow, len(in.Rows))
 		for i, r := range in.Rows {
 			nr := r
 			nr.Key = scrub(r.Key)
 			nr.Keys = scrubAll(r.Keys, scrub)
+			nr.Text = scrub(r.Text)
+			nr.Places = scrubAll(r.Places, scrub)
 			if r.Confirmed != nil {
 				v := *r.Confirmed
 				nr.Confirmed = &v
