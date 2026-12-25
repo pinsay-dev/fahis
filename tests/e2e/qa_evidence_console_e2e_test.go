@@ -275,3 +275,65 @@ func TestEvidenceConsoleQAFailedRequestPath(t *testing.T) {
 		t.Errorf("the typed text is in %d files of the run folder", len(hits))
 	}
 }
+
+// The page still holds what an earlier attempt or test of the same run typed or showed, and logs it in a later one that
+// fails before it types anything. AC 19, 22.
+func TestEvidenceConsoleQAValueOfAnEarlierAttempt(t *testing.T) {
+	skipWithoutChrome(t)
+	check := func(t *testing.T, r evidenceRun, ev *runner.Evidence, secrets map[string]string) {
+		t.Helper()
+		row := consoleQARow(t, consoleQARead(t, ev), "R1") // the line is there, masked or not
+		for what, secret := range secrets {
+			if strings.Contains(row, secret) {
+				t.Errorf("the %s is in the console row", what)
+			}
+			if hits := filesHolding(t, consoleRunDir(r), secret); len(hits) > 0 {
+				t.Errorf("the %s is in %d files of the run folder", what, len(hits))
+			}
+		}
+	}
+	t.Run("retry", func(t *testing.T) {
+		typed := consoleSecret(t)
+		port := startConsoleQAPage(t, typed, `console.log('R1 ' + S);`)
+		dir := consoleQAProject(t, port, "all")
+		rig := newTBRig(t)
+		s := &tbSteps{}
+		s.dpad("SELECT")
+		s.assert(predFocused("card-0")) // fails in attempt 2: the field has the focus since attempt 1
+		s.fill("name", typed)
+		s.assert(predExists(evidenceQAMissing))
+		file := writeConsoleTest(t, dir, "retry.fahis.yaml", "evidence console retry", s, "")
+		r := runEvidence(t, rig, dir, file, "--retries", "1")
+		rig.noToolCalls()
+		at := r.rec.Tests[0].Attempts
+		if len(at) != 2 || at[0].Evidence == nil || at[0].Evidence.StepID != "s4" || at[1].Evidence == nil || at[1].Evidence.StepID != "s2" {
+			t.Fatalf("%d attempts, want 2 that fail at s4 and s2", len(at))
+		}
+		check(t, r, at[1].Evidence, map[string]string{"text typed in attempt 1": typed})
+	})
+	t.Run("next test", func(t *testing.T) {
+		typed, shown := consoleSecret(t), consoleSecret(t)
+		port := startConsoleQAPage(t, typed, `console.log('R1 ' + S + ' ' + window.shownBefore);`)
+		evalSpeedPage(t, port, `(function () {
+  var el = document.getElementById('shown'); window.shownBefore = el.textContent = `+jsonQ(shown)+`;
+  document.addEventListener('input', function () { el.textContent = ''; });
+})()`)
+		dir := consoleQAProject(t, port, "all")
+		rig := newTBRig(t)
+		first, second := &tbSteps{}, &tbSteps{}
+		first.assert(predExists("shown"))
+		first.fill("name", typed)
+		first.assert(predExists("grid"))
+		second.dpad("SELECT")
+		second.assert(predExists(evidenceQAMissing))
+		writeConsoleTest(t, dir, "a.fahis.yaml", "evidence console types", first, "")
+		writeConsoleTest(t, dir, "b.fahis.yaml", "evidence console later", second, "")
+		r, _ := runTwoConsoleTests(t, rig, dir, "a.fahis.yaml", "b.fahis.yaml")
+		rig.noToolCalls()
+		if r.rec.Tests[0].Result != runner.Passed {
+			t.Fatalf("the first test: %s, want passed", r.rec.Tests[0].Result)
+		}
+		check(t, r, consoleLastAttempt(t, r.rec, 1).Evidence,
+			map[string]string{"text the first test typed": typed, "sensitive text shown in the first test": shown})
+	})
+}
