@@ -48,14 +48,15 @@ func TestSeenValuesTypedAndSensitive(t *testing.T) {
 	s := New("sess_seen", d, redact.Policy{SecretValues: []string{"configured-secret"}}, time.Minute)
 	defer s.Close(context.Background())
 
-	s.KeepSeen()
+	store := &SeenStore{}
+	s.KeepSeen(store)
 	if _, err := s.Observe(context.Background()); err != nil {
 		t.Fatalf("observe: %v", err)
 	}
 	if _, _, err := s.Do(context.Background(), fillWithText("typed-text"), allowExample); err != nil {
 		t.Fatalf("fill: %v", err)
 	}
-	s.KeepSeen()
+	s.KeepSeen(store)
 
 	values, complete := s.SeenValues()
 	if !complete {
@@ -92,7 +93,7 @@ func TestSeenValuesWithoutKeepSeen(t *testing.T) {
 		t.Fatalf("nothing must be remembered without KeepSeen: %q", values)
 	}
 
-	s.KeepSeen()
+	s.KeepSeen(&SeenStore{})
 	if _, _, err := s.Do(context.Background(), fillWithText("later-text"), allowExample); err != nil {
 		t.Fatalf("fill after KeepSeen: %v", err)
 	}
@@ -116,7 +117,7 @@ func TestSeenValuesIncompleteOverLimits(t *testing.T) {
 		s := New("sess_seen_limit", d, redact.Policy{}, time.Minute)
 		defer s.Close(context.Background())
 
-		s.KeepSeen()
+		s.KeepSeen(&SeenStore{})
 		if _, err := s.Observe(context.Background()); err != nil {
 			t.Fatalf("observe: %v", err)
 		}
@@ -144,7 +145,7 @@ func TestSeenValuesIncompleteOverLimits(t *testing.T) {
 		s := New("sess_seen_bytes", d, redact.Policy{}, time.Minute)
 		defer s.Close(context.Background())
 
-		s.KeepSeen()
+		s.KeepSeen(&SeenStore{})
 		for i := 0; i < 17; i++ {
 			text := strings.Repeat(string(rune('a'+i)), 65536)
 			if _, _, err := s.Do(context.Background(), fillWithText(text), allowExample); err != nil {
@@ -167,7 +168,7 @@ func TestSeenValuesIncompleteAfterUnredactableObservation(t *testing.T) {
 	s := New("sess_seen_bad", d, redact.Policy{}, time.Minute)
 	defer s.Close(context.Background())
 
-	s.KeepSeen()
+	s.KeepSeen(&SeenStore{})
 	if _, err := s.Observe(context.Background()); err == nil {
 		t.Fatal("observation with more nodes than the distiller takes succeeded")
 	}
@@ -185,7 +186,7 @@ func TestSeenValuesFailedFillText(t *testing.T) {
 	s := New("sess_seen_fail", d, redact.Policy{}, time.Minute)
 	defer s.Close(context.Background())
 
-	s.KeepSeen()
+	s.KeepSeen(&SeenStore{})
 	if _, _, err := s.Do(context.Background(), fillWithText("failed-fill-text"), allowExample); err == nil {
 		t.Fatal("failed fill returned a nil error")
 	}
@@ -195,5 +196,22 @@ func TestSeenValuesFailedFillText(t *testing.T) {
 	}
 	if !seenContains(values, "failed-fill-text") {
 		t.Fatalf("failed fill text not remembered: %q", values)
+	}
+}
+
+// The sessions of one run share a store: a later one masks what an earlier one typed.
+func TestSeenValuesSharedByTheSessionsOfARun(t *testing.T) {
+	store := &SeenStore{}
+	first := New("sess_seen_first", newFakeDriver(seenScreen()), redact.Policy{}, time.Minute)
+	first.KeepSeen(store)
+	if _, _, err := first.Do(context.Background(), fillWithText("typed-before"), allowExample); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	first.Close(context.Background())
+	second := New("sess_seen_second", newFakeDriver(seenScreen()), redact.Policy{}, time.Minute)
+	defer second.Close(context.Background())
+	second.KeepSeen(store)
+	if values, complete := second.SeenValues(); !complete || !seenContains(values, "typed-before") {
+		t.Fatalf("complete %v, %d values, want the text of the first session", complete, len(values))
 	}
 }

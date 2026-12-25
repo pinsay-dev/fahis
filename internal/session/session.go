@@ -47,12 +47,7 @@ type Session struct {
 	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
 	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
 
-	seenOn         bool                // KeepSeen was called (guarded by stateMu)
-	seen           []string            // distinct values remembered, in order (guarded by stateMu)
-	seenSet        map[string]struct{} // the values in seen (guarded by stateMu)
-	seenBytes      int                 // total bytes of seen (guarded by stateMu)
-	seenStopped    bool                // a value was refused: nothing more is stored (guarded by stateMu)
-	seenIncomplete bool                // some value was left out or the observation could not be redacted (guarded by stateMu)
+	seen *SeenStore // where KeepSeen remembers values; nil without it (guarded by stateMu)
 }
 
 // New creates a lease-less Session with an empty snapshot store and starts its idle timer (default 15 minutes).

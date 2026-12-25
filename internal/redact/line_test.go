@@ -2,6 +2,8 @@ package redact
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/rand/v2"
 	"net/url"
 	"strings"
 	"testing"
@@ -150,4 +152,61 @@ func make20001() []string {
 		out = append(out, "value-"+strings.Repeat("x", i%7)+string(rune(0x4e00+i)))
 	}
 	return out
+}
+
+// A known value is found however an address or a page writes it, and what stands around it stays.
+func TestLineKnownValueReadInOtherWays(t *testing.T) {
+	for _, c := range []struct{ name, value, in, want string }{
+		{"encoded twice", "a b/secret", "x a%2520b%252Fsecret y", "x [REDACTED] y"},
+		{"partly encoded", "p@ss word!", "GET /m/p@ss%20word!/q.png", "GET /m/[REDACTED]/q.png"},
+		{"a value that holds an encoding", "a%41b", "x a%41b y", "x [REDACTED] y"},
+		{"other white space", "first second", "x first\n\t  second y", "x [REDACTED] y"},
+		{"no-break space", "first second", "x first\u00a0second y", "x [REDACTED] y"},
+		{"white space in JSON", "first second", `{"v":"first\n  second"}`, `{"v":"[REDACTED]"}`},
+		{"a dropped line break", "first\nsecond", "x firstsecond y", "x [REDACTED] y"},
+		{"+ for a space, ! encoded", "first second!", "x first+second%21 y", "x [REDACTED] y"},
+		{"another value stays", "first second", "x first third y%20z", "x first third y%20z"},
+		{"a value without white space is not looked for across it", "cat", "magic at 5", "magic at 5"},
+		{"two characters, alone", "é1", "pin=%C3%A91 end", "pin=[REDACTED] end"},
+	} {
+		if out := line(t, []string{c.value}, c.in); out != c.want {
+			t.Errorf("%s: %q, want %q", c.name, out, c.want)
+		}
+	}
+}
+
+func TestLineHeadersAndAddressesEndWhereTheyShould(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"cookie":true,"next":"stays"}`:                       `{"cookie":[REDACTED],"next":"stays"}`,
+		`{"Authorization":"Token abc","next":"stays"}`:         `{"Authorization":[REDACTED],"next":"stays"}`,
+		"Authorization: Token abc def":                         "Authorization: [REDACTED]",
+		`{"u":"https://h.test/a?b=1","next":"stays"}`:          `{"u":"https://h.test/a","next":"stays"}`,
+		`{"u":"data:text/plain,a b","next":"stays"}`:           `{"u":"data:…","next":"stays"}`,
+		`load data:text/plain,f('x','y') failed`:               "load data:… failed",
+		`"https://h.test/a","https://user:pw@g.test/b?c=1" ok`: `"https://h.test/a","https://g.test/b" ok`,
+	} {
+		if out := line(t, nil, in); out != want {
+			t.Errorf("%q: %q, want %q", in, out, want)
+		}
+	}
+}
+
+// Made-up values full of special characters disappear in every way a page or a browser writes them.
+func TestLineRandomValuesInEveryForm(t *testing.T) {
+	alphabet := []rune("abcXYZ019 !@#$&*()_+-=[]{};:'\"\\/<>,.?%éسر~\n")
+	rng := rand.New(rand.NewPCG(1, 2))
+	for range 3000 {
+		around := make([]rune, 8+rng.IntN(8))
+		for i := range around {
+			around[i] = alphabet[rng.IntN(len(alphabet))]
+		}
+		core := fmt.Sprintf("K%dK", 100000+rng.IntN(900000))
+		v := string(around[:4]) + core + string(around[4:])
+		js, q := jsonEscape(v), url.QueryEscape(v)
+		for _, form := range []string{v, q, url.QueryEscape(q), url.PathEscape(v), (&url.URL{Path: v}).EscapedPath(), js, jsonEscape(js), asciiEscape(js), url.QueryEscape(js)} {
+			if out := line(t, []string{v}, "pre "+form+" post"); strings.Contains(out, core) {
+				t.Fatalf("%q in %q is left: %q", v, form, out)
+			}
+		}
+	}
 }

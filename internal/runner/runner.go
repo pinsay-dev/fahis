@@ -584,10 +584,11 @@ func selectTargets(o Options) ([]string, error) {
 type runCtx struct {
 	o       Options
 	runID   string
-	secrets []string     // values no result may hold (RunResult.SecretValues)
-	n       atomic.Int64 // attempts started, for session ids
-	stopped atomic.Bool  // --fail-fast: a unit did not pass, admit no more
-	logMu   sync.Mutex   // serializes writes to o.Log across concurrent units
+	secrets []string          // values no result may hold (RunResult.SecretValues)
+	seen    session.SeenStore // what the run's tests typed and which sensitive texts they read, to mask the page's console
+	n       atomic.Int64      // attempts started, for session ids
+	stopped atomic.Bool       // --fail-fast: a unit did not pass, admit no more
+	logMu   sync.Mutex        // serializes writes to o.Log across concurrent units
 }
 
 func (r *runCtx) logf(format string, args ...any) {
@@ -987,7 +988,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 			}
 		}
 		if consoleOn && canReadConsole(op) {
-			op.Session.KeepSeen()
+			op.Session.KeepSeen(&e.r.seen)
 		}
 	}
 	if canMeasure(op) {
