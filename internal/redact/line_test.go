@@ -61,6 +61,22 @@ func TestLineMasksShapes(t *testing.T) {
 	}
 }
 
+// A known value is masked before the name=value rule sees it: its placeholder is taken as a whole, and so is what the
+// page wrote around it.
+func TestLineNamedValueAlreadyMasked(t *testing.T) {
+	for in, want := range map[string]string{
+		"token=S1x9q":                 "token=[REDACTED]",
+		"token=ab-S1x9q-cd end":       "token=[REDACTED] end",
+		"[token=S1x9q]":               "[token=[REDACTED]]",
+		"Authorization: Bearer S1x9q": "Authorization: [REDACTED]",
+		`{"token":"S1x9q","n":1}`:     `{"token":[REDACTED],"n":1}`,
+	} {
+		if got := line(t, []string{"S1x9q"}, in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
 func TestLineShortValuesOnlyAlone(t *testing.T) {
 	if got := line(t, []string{"7", "ab"}, "7 77 x7 (7) ab cab ab7 ab"); got != "[REDACTED] 77 x7 ([REDACTED]) [REDACTED] cab ab7 [REDACTED]" {
 		t.Error(got)

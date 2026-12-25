@@ -36,7 +36,7 @@ var (
 	// namedRe finds name=value, name: value and "name":"value"; a quoted value ends at its quote (an escaped quote does
 	// not end it; the third form is JSON inside JSON), any other at a space, comma, semicolon or closing bracket.
 	namedRe = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]*(?:token|passw(?:or)?d|passphrase|pwd|secret|authorization|api[_-]?key|session[_-]?id|credential|cookie|otp|pin[_-]?code)[A-Za-z0-9_-]*\\*["']?\s*(?:=>|[:=])\s*)` +
-		`(?:"(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$)|\\"(?:[^"\\]|\\\\\\"|\\[^"])*(?:\\?"|$)|(?:(?:bearer|basic)\s+)?[^\s,;&)}\]]+)`)
+		`(?:"(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$)|\\"(?:[^"\\]|\\\\\\"|\\[^"])*(?:\\?"|$)|(?:(?:bearer|basic)\s+)?(?:\[REDACTED\]|[^\s,;&)}\]])+)`)
 )
 
 // NewLineMasker builds a masker for values (duplicates and empty ones are ignored). Too many values are an error: the

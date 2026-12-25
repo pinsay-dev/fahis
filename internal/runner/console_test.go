@@ -21,9 +21,25 @@ import (
 // consoleDriver is a fake browser driver: the runner's fake driver plus ReadConsole.
 type consoleDriver struct {
 	*fakeDriver
-	mu    sync.Mutex
-	calls int
-	read  func(context.Context) (webtv.ConsoleLog, error)
+	mu       sync.Mutex
+	calls    int
+	read     func(context.Context) (webtv.ConsoleLog, error)
+	observed time.Time
+}
+
+// Observe calls the fake's and then remembers when the last observation ended.
+func (d *consoleDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	obs, err := d.fakeDriver.Observe(ctx, o)
+	d.mu.Lock()
+	d.observed = time.Now()
+	d.mu.Unlock()
+	return obs, err
+}
+
+func (d *consoleDriver) lastObserve() time.Time {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.observed
 }
 
 func (d *consoleDriver) ReadConsole(ctx context.Context) (webtv.ConsoleLog, error) {
@@ -230,20 +246,21 @@ func bulkConsoleLog(base time.Time) (webtv.ConsoleLog, []int) {
 			level = "error"
 		}
 		entries[i] = webtv.ConsoleEntry{
-			At: base.Add(time.Duration(i) * time.Microsecond), Level: level, Source: "console",
+			At: base.Add(-time.Duration(len(entries)-i) * time.Microsecond), Level: level, Source: "console",
 			Text: fmt.Sprintf("line-%03d", i),
 		}
 	}
-	return webtv.ConsoleLog{Entries: entries, ClockError: 20 * time.Millisecond}, errs
+	return webtv.ConsoleLog{Entries: entries, ClockError: 2 * time.Millisecond}, errs
 }
 
 func TestConsoleCutsAndCounts(t *testing.T) {
 	bulk := func(t *testing.T, mode string) *Evidence {
 		t.Helper()
-		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
-			log, _ := bulkConsoleLog(time.Now().Add(2 * time.Millisecond))
+		d, op := newConsole(nil)
+		d.read = func(context.Context) (webtv.ConsoleLog, error) {
+			log, _ := bulkConsoleLog(d.lastObserve())
 			return log, nil
-		})
+		}
 		tr := runOne(t, consoleOptions(op, "off", mode), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
 		if tr.Result != Failed {
 			t.Fatalf("result=%s", tr.Result)
@@ -316,8 +333,9 @@ func TestConsoleCutsAndCounts(t *testing.T) {
 }
 
 func TestConsoleEarlierLinesAreOnlyCounted(t *testing.T) {
-	_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
-		base := time.Now()
+	d, op := newConsole(nil)
+	d.read = func(context.Context) (webtv.ConsoleLog, error) {
+		base := d.lastObserve()
 		entries := []webtv.ConsoleEntry{{At: base, Level: "log", Source: "console", Text: "CURRENT-LINE"}}
 		for i := 0; i < 12; i++ {
 			level := "log"
@@ -328,8 +346,8 @@ func TestConsoleEarlierLinesAreOnlyCounted(t *testing.T) {
 				At: base.Add(-time.Hour), Level: level, Source: "console", Text: fmt.Sprintf("EARLIER-LINE-%02d", i),
 			})
 		}
-		return webtv.ConsoleLog{Entries: entries, ClockError: 20 * time.Millisecond}, nil
-	})
+		return webtv.ConsoleLog{Entries: entries, ClockError: 2 * time.Millisecond}, nil
+	}
 	tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
 	ev := lastAttempt(tr).Evidence
 	if ev == nil || ev.Cut == nil || ev.Cut.EarlierLines != 12 || ev.Cut.EarlierErrors != 2 || ev.Cut.ConsoleLines != 0 {
@@ -356,11 +374,10 @@ func TestConsoleEarlierLinesAreOnlyCounted(t *testing.T) {
 	}
 }
 
-func consoleSecretLog(secret string) webtv.ConsoleLog {
-	base := time.Now()
+func consoleSecretLog(base time.Time, secret string) webtv.ConsoleLog {
 	// The secret crosses the 500-character cut in this line: it is masked before the cut.
 	line := "log line " + strings.Repeat("a", 475) + " " + secret
-	return webtv.ConsoleLog{ClockError: 20 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+	return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
 		{At: base, Level: "log", Source: "console", Text: line},
 		{At: base.Add(time.Microsecond), Level: "error", Source: "exception", Text: "Uncaught Error: " + secret},
 		{At: base.Add(2 * time.Microsecond), Level: "error", Source: "exception", Text: "place",
@@ -420,7 +437,8 @@ func TestConsoleMasksTheKnownSecrets(t *testing.T) {
 	t.Run("secretEnv", func(t *testing.T) {
 		const secret = "EnvSecret-A1b2C3d4"
 		t.Setenv("FAHIS_TEST_PASSWORD", secret)
-		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		d, op := newConsole(nil)
+		d.read = func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(d.lastObserve(), secret), nil }
 		op.drv.fakeDriver.scene = staticScene(titleNode, field, goNode)
 		steps := "  - id: type\n    fill:\n      target: {selector: {accessibilityId: field}}\n      secret: pw\n" + badTitle
 		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "secrets:\n  pw: FAHIS_TEST_PASSWORD\n", steps))
@@ -428,7 +446,8 @@ func TestConsoleMasksTheKnownSecrets(t *testing.T) {
 	})
 	t.Run("typed text", func(t *testing.T) {
 		const secret = "TypedSecret-A1b2C3d4"
-		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		d, op := newConsole(nil)
+		d.read = func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(d.lastObserve(), secret), nil }
 		op.drv.fakeDriver.scene = staticScene(titleNode, field, goNode)
 		steps := "  - id: type\n    fill:\n      target: {selector: {accessibilityId: field}}\n      text: " + secret + "\n" + badTitle
 		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
@@ -436,7 +455,8 @@ func TestConsoleMasksTheKnownSecrets(t *testing.T) {
 	})
 	t.Run("sensitive element text", func(t *testing.T) {
 		const secret = "ElementSecret-A1b2C3d4"
-		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		d, op := newConsole(nil)
+		d.read = func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(d.lastObserve(), secret), nil }
 		sensitive := node{id: "sensitive", text: secret, bounds: driver.Bounds{80, 400, 1000, 500}}
 		op.drv.fakeDriver.scene = staticScene(titleNode, sensitive, goNode)
 		o := consoleOptions(op, "off", "all")
@@ -444,6 +464,36 @@ func TestConsoleMasksTheKnownSecrets(t *testing.T) {
 		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
 		checkConsoleSecret(t, tr, secret)
 	})
+}
+
+func TestConsoleFailedAtIsBeforeTheRead(t *testing.T) {
+	var called time.Time
+	d, op := newConsole(nil)
+	d.read = func(context.Context) (webtv.ConsoleLog, error) {
+		called = time.Now()
+		time.Sleep(300 * time.Millisecond)
+		return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+			{At: d.lastObserve(), Level: "log", Source: "console", Text: "BEFORE-FAILURE"},
+			{At: time.Now(), Level: "log", Source: "console", Text: "DURING-READ"},
+		}}, nil
+	}
+	tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+	ev := lastAttempt(tr).Evidence
+	if ev == nil || ev.Console == nil || ev.Console.Status != "read" {
+		t.Fatalf("evidence = %+v", ev)
+	}
+	if !ev.FailedAt.Before(called) {
+		t.Fatalf("FailedAt = %s, not before ReadConsole was called at %s", ev.FailedAt, called)
+	}
+	var texts []string
+	for _, r := range ev.Rows {
+		if r.Kind == "console" {
+			texts = append(texts, r.Text)
+		}
+	}
+	if len(texts) != 1 || texts[0] != "BEFORE-FAILURE" {
+		t.Fatalf("console rows = %v", texts)
+	}
 }
 
 func TestConsoleOrderAndClock(t *testing.T) {

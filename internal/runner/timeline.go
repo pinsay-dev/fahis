@@ -38,9 +38,9 @@ type EvidenceCut struct {
 	TooLong       int `json:"tooLong,omitempty"`
 }
 
-// EvidenceRow is one step start, key command, text entry or measurement.
+// EvidenceRow is one step start, key command, text entry, measurement, page load or console line.
 type EvidenceRow struct {
-	Kind           string    `json:"kind"` // step, key, text or measure
+	Kind           string    `json:"kind"` // step, key, text, measure, page_start, page_loaded or console
 	At             time.Time `json:"at"`
 	BeforeMs       int64     `json:"beforeFailureMs"`
 	Step           string    `json:"step,omitempty"`
@@ -59,6 +59,7 @@ type EvidenceRow struct {
 	OrderUncertain bool      `json:"orderUncertain,omitempty"`
 }
 
+// ConsoleEvidence is whether and how the page's console was read (privacy.failureConsole).
 type ConsoleEvidence struct {
 	Status       string `json:"status"`           // off, read, failed or unsupported
 	Mode         string `json:"mode,omitempty"`   // errors or all
@@ -163,13 +164,9 @@ func (tl *timeline) measure(keys []string, presses int) {
 }
 
 // evidence builds the attempt's evidence as a fixed snapshot of what was noted so far.
-func (tl *timeline) evidence(stepID string, failedAt time.Time, consoles ...*consoleResult) *Evidence {
+func (tl *timeline) evidence(stepID string, failedAt time.Time, c *consoleResult) *Evidence {
 	if tl == nil {
 		return nil
-	}
-	var c *consoleResult
-	if len(consoles) > 0 {
-		c = consoles[0]
 	}
 	replaced := map[string]bool{}
 	for _, r := range tl.actions {
