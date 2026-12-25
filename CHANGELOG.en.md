@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.21 (2026-12-25)
 
 ### Added
 - Reports: when a step fails, the report now lists the keys Fahis sent before it, with their times and how long the browser or device took to reply. `run.json` has the full list in `attempts[].evidence`, HTML and Markdown show it, and JUnit gives the counts. Typed text and its length are never recorded, and nothing here says whether the app handled a key ([Before the failure](docs/en/reports.md#before-the-failure)). Checked on Chrome 159 and Chromium 63 (browser TV targets), and on a Galaxy S24 (Android 14) and iPhone 17 (iOS 26.0 and 27.0) in TestingBot; not on a TV. Android TV: unit tests only.
