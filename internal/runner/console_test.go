@@ -1,0 +1,723 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/config"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/driver/webtv"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/session"
+	"github.com/pinsay-dev/fahis/internal/target"
+)
+
+// consoleDriver is a fake browser driver: the runner's fake driver plus ReadConsole.
+type consoleDriver struct {
+	*fakeDriver
+	mu    sync.Mutex
+	calls int
+	read  func(context.Context) (webtv.ConsoleLog, error)
+}
+
+func (d *consoleDriver) ReadConsole(ctx context.Context) (webtv.ConsoleLog, error) {
+	d.mu.Lock()
+	d.calls++
+	fn := d.read
+	d.mu.Unlock()
+	if fn == nil {
+		return webtv.ConsoleLog{}, nil
+	}
+	return fn(ctx)
+}
+
+func (d *consoleDriver) callCount() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.calls
+}
+
+// consoleOpener is like measureOpener, on a browser (DevTools) target.
+type consoleOpener struct {
+	drv  *consoleDriver
+	mode string
+}
+
+func (o *consoleOpener) Open(_ context.Context, opt target.Options) (*target.Opened, error) {
+	d := o.drv
+	if d.fakeDriver.caps == nil {
+		d.fakeDriver.caps = defaultCaps()
+	}
+	sess := session.New(opt.SessionID, d, target.RedactPolicy(opt.Config.Privacy), 0)
+	return &target.Opened{
+		Session: sess, Stepper: sess, Capabilities: d.fakeDriver.caps, Platform: driver.Android, AppID: testApp,
+		TargetMode: o.mode, Engine: "Chrome/159.0.1",
+	}, nil
+}
+
+func newConsole(read func(context.Context) (webtv.ConsoleLog, error)) (*consoleDriver, *consoleOpener) {
+	d := &consoleDriver{fakeDriver: &fakeDriver{scene: staticScene(titleNode, goNode)}, read: read}
+	return d, &consoleOpener{drv: d, mode: target.TizenModeDevTools}
+}
+
+func consoleOptions(op target.Opener, keys, mode string) Options {
+	o := testOptions(op)
+	o.Config.Privacy.FailureKeys = keys
+	o.Config.Privacy.FailureConsole = mode
+	return o
+}
+
+// directConsoleEvidence calls the console read and the timeline without an attempt, with fixed clocks.
+func directConsoleEvidence(t *testing.T, log webtv.ConsoleLog, attemptStart, failedAt time.Time) (*Evidence, *consoleDriver) {
+	t.Helper()
+	d := &consoleDriver{fakeDriver: &fakeDriver{}, read: func(context.Context) (webtv.ConsoleLog, error) {
+		return log, nil
+	}}
+	sess := session.New("direct", d, target.RedactPolicy(config.Privacy{}), 0)
+	defer sess.Close(context.Background())
+	op := &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}
+	o := Options{Config: config.Config{Privacy: config.Privacy{FailureConsole: "all"}}}
+	r := &runCtx{o: o}
+	tl := &timeline{keys: "off", attemptStart: attemptStart}
+	e := &executor{r: r, tl: tl}
+	res := e.readConsole(op, failedAt)
+	return tl.evidence("bad", failedAt, res), d
+}
+
+func TestConsoleStatusesAndReasons(t *testing.T) {
+	t.Run("off", func(t *testing.T) {
+		for _, mode := range []string{"off", ""} {
+			d, op := newConsole(nil)
+			tr := runOne(t, consoleOptions(op, "on", mode), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+			if tr.Result != Failed {
+				t.Fatalf("result=%s", tr.Result)
+			}
+			ev := lastAttempt(tr).Evidence
+			if ev == nil || ev.Console == nil || ev.Console.Status != "off" || ev.Console.Mode != "" {
+				t.Fatalf("mode %q: evidence=%+v", mode, ev)
+			}
+			if d.callCount() != 0 {
+				t.Fatalf("mode %q: ReadConsole called %d times", mode, d.callCount())
+			}
+		}
+	})
+	t.Run("read", func(t *testing.T) {
+		d, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+			return webtv.ConsoleLog{ClockError: 2 * time.Millisecond}, nil
+		})
+		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Console == nil || ev.Console.Status != "read" || ev.Console.Mode != "all" {
+			t.Fatalf("evidence=%+v", ev)
+		}
+		if d.callCount() != 1 {
+			t.Fatalf("ReadConsole called %d times", d.callCount())
+		}
+	})
+	t.Run("unsupported", func(t *testing.T) {
+		d, op := newConsole(nil)
+		op.mode = target.TizenModeSDB
+		tr := runOne(t, consoleOptions(op, "on", "errors"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Console == nil || ev.Console.Status != "unsupported" || ev.Console.Mode != "errors" {
+			t.Fatalf("evidence=%+v", ev)
+		}
+		if d.callCount() != 0 {
+			t.Fatalf("ReadConsole called %d times", d.callCount())
+		}
+	})
+	t.Run("failed reasons", func(t *testing.T) {
+		for _, reason := range []string{webtv.ConsoleNoAnswer, webtv.ConsoleRefused, webtv.ConsoleNoCommand, webtv.ConsoleClosed} {
+			t.Run(reason, func(t *testing.T) {
+				_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+					return webtv.ConsoleLog{}, &webtv.ConsoleError{Reason: reason}
+				})
+				tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+				ev := lastAttempt(tr).Evidence
+				if ev == nil || ev.Console == nil || ev.Console.Status != "failed" || ev.Console.Mode != "all" || ev.Console.Reason != reason {
+					t.Fatalf("evidence=%+v", ev)
+				}
+				for _, r := range ev.Rows {
+					if r.Kind == "console" || r.Kind == "page_start" || r.Kind == "page_loaded" {
+						t.Fatalf("failed read kept row: %+v", r)
+					}
+				}
+				if ev.Cut != nil {
+					t.Fatalf("failed read has cut: %+v", ev.Cut)
+				}
+			})
+		}
+		t.Run("other error is closed without its text", func(t *testing.T) {
+			_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+				return webtv.ConsoleLog{}, errors.New("PRIVATE-ERROR-TEXT")
+			})
+			tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+			ev := lastAttempt(tr).Evidence
+			if ev == nil || ev.Console == nil || ev.Console.Status != "failed" || ev.Console.Reason != webtv.ConsoleClosed {
+				t.Fatalf("evidence=%+v", ev)
+			}
+			b, _ := json.Marshal(tr)
+			if strings.Contains(string(b), "PRIVATE-ERROR-TEXT") {
+				t.Fatalf("error text in JSON: %s", b)
+			}
+		})
+	})
+	t.Run("passed never reads", func(t *testing.T) {
+		d, op := newConsole(nil)
+		tr := runOne(t, consoleOptions(op, "on", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", assertTitle))
+		if tr.Result != Passed {
+			t.Fatalf("result=%s", tr.Result)
+		}
+		requireNoEvidence(t, tr)
+		if d.callCount() != 0 {
+			t.Fatalf("ReadConsole called %d times on a passed attempt", d.callCount())
+		}
+	})
+}
+
+func TestConsoleBlockingReadIsBoundedAndChangesNothing(t *testing.T) {
+	run := func(t *testing.T, mode string) (*TestResult, time.Duration, *consoleDriver) {
+		t.Helper()
+		d, op := newConsole(func(ctx context.Context) (webtv.ConsoleLog, error) {
+			<-ctx.Done()
+			return webtv.ConsoleLog{}, ctx.Err()
+		})
+		o := consoleOptions(op, "on", mode)
+		steps := "  - id: press\n    press_dpad:\n      key: RIGHT\n" + badTitle + "finally:\n  - id: fin\n    press_dpad:\n      key: LEFT\n"
+		start := time.Now()
+		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+		return tr, time.Since(start), d
+	}
+	off, offDur, offDrv := run(t, "off")
+	on, onDur, onDrv := run(t, "all")
+	if offDrv.callCount() != 0 || onDrv.callCount() != 1 {
+		t.Fatalf("ReadConsole calls off=%d on=%d", offDrv.callCount(), onDrv.callCount())
+	}
+	if onDur-offDur > 2*time.Second {
+		t.Fatalf("with the setting on the attempt took %s more than off", onDur-offDur)
+	}
+	if resultShape(off) != resultShape(on) {
+		t.Fatalf("result changed:\noff: %s\non:  %s", resultShape(off), resultShape(on))
+	}
+	ev := lastAttempt(on).Evidence
+	if ev == nil || ev.Console == nil || ev.Console.Status != "failed" || ev.Console.Reason != webtv.ConsoleNoAnswer {
+		t.Fatalf("evidence = %+v", ev)
+	}
+	if s := stepByID(lastAttempt(on), "fin"); s == nil || s.Status != StepPassed {
+		t.Fatalf("finally step = %+v", s)
+	}
+}
+
+func bulkConsoleLog(base time.Time) (webtv.ConsoleLog, []int) {
+	var errs []int
+	for k := 0; k < 25; k++ {
+		errs = append(errs, 10*k)
+	}
+	isErr := map[int]bool{}
+	for _, i := range errs {
+		isErr[i] = true
+	}
+	entries := make([]webtv.ConsoleEntry, 440)
+	for i := range entries {
+		level := "log"
+		if isErr[i] {
+			level = "error"
+		}
+		entries[i] = webtv.ConsoleEntry{
+			At: base.Add(time.Duration(i) * time.Microsecond), Level: level, Source: "console",
+			Text: fmt.Sprintf("line-%03d", i),
+		}
+	}
+	return webtv.ConsoleLog{Entries: entries, ClockError: 20 * time.Millisecond}, errs
+}
+
+func TestConsoleCutsAndCounts(t *testing.T) {
+	bulk := func(t *testing.T, mode string) *Evidence {
+		t.Helper()
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+			log, _ := bulkConsoleLog(time.Now().Add(2 * time.Millisecond))
+			return log, nil
+		})
+		tr := runOne(t, consoleOptions(op, "off", mode), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		if tr.Result != Failed {
+			t.Fatalf("result=%s", tr.Result)
+		}
+		return lastAttempt(tr).Evidence
+	}
+	t.Run("all", func(t *testing.T) {
+		ev := bulk(t, "all")
+		if ev == nil || ev.Console == nil || ev.Console.Status != "read" {
+			t.Fatalf("evidence=%+v", ev)
+		}
+		if ev.Counts.ConsoleLines != 440 || ev.Counts.PageErrors != 25 {
+			t.Fatalf("counts = %+v", ev.Counts)
+		}
+		if ev.Cut == nil || ev.Cut.ConsoleLines != 320 || ev.Cut.EarlierLines != 0 || ev.Cut.EarlierErrors != 0 || ev.Cut.TooLong != 0 {
+			t.Fatalf("cut = %+v", ev.Cut)
+		}
+		var rows []EvidenceRow
+		for _, r := range ev.Rows {
+			if r.Kind == "console" {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) != 120 {
+			t.Fatalf("console rows = %d", len(rows))
+		}
+		want := map[string]bool{}
+		for i := 340; i < 440; i++ {
+			want[fmt.Sprintf("line-%03d", i)] = true
+		}
+		for k := 5; k < 25; k++ {
+			want[fmt.Sprintf("line-%03d", 10*k)] = true
+		}
+		for _, r := range rows {
+			if !want[r.Text] {
+				t.Fatalf("unexpected kept row: %+v", r)
+			}
+			delete(want, r.Text)
+		}
+		if len(want) != 0 {
+			t.Fatalf("missing kept rows: %v", want)
+		}
+	})
+	t.Run("errors", func(t *testing.T) {
+		ev := bulk(t, "errors")
+		if ev == nil || ev.Console == nil || ev.Console.Status != "read" || ev.Console.Mode != "errors" {
+			t.Fatalf("evidence=%+v", ev)
+		}
+		if ev.Counts.ConsoleLines != 25 || ev.Counts.PageErrors != 25 {
+			t.Fatalf("counts = %+v", ev.Counts)
+		}
+		if ev.Cut != nil && ev.Cut.ConsoleLines != 0 {
+			t.Fatalf("cut = %+v", ev.Cut)
+		}
+		var rows []EvidenceRow
+		for _, r := range ev.Rows {
+			if r.Kind == "console" {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) != 25 {
+			t.Fatalf("console rows = %d", len(rows))
+		}
+		for _, r := range rows {
+			if r.Level != "error" {
+				t.Fatalf("non-error line in errors mode: %+v", r)
+			}
+		}
+	})
+}
+
+func TestConsoleEarlierLinesAreOnlyCounted(t *testing.T) {
+	_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+		base := time.Now()
+		entries := []webtv.ConsoleEntry{{At: base, Level: "log", Source: "console", Text: "CURRENT-LINE"}}
+		for i := 0; i < 12; i++ {
+			level := "log"
+			if i < 2 {
+				level = "error"
+			}
+			entries = append(entries, webtv.ConsoleEntry{
+				At: base.Add(-time.Hour), Level: level, Source: "console", Text: fmt.Sprintf("EARLIER-LINE-%02d", i),
+			})
+		}
+		return webtv.ConsoleLog{Entries: entries, ClockError: 20 * time.Millisecond}, nil
+	})
+	tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+	ev := lastAttempt(tr).Evidence
+	if ev == nil || ev.Cut == nil || ev.Cut.EarlierLines != 12 || ev.Cut.EarlierErrors != 2 || ev.Cut.ConsoleLines != 0 {
+		t.Fatalf("evidence = %+v", ev)
+	}
+	if ev.Counts.ConsoleLines != 1 || ev.Counts.PageErrors != 0 {
+		t.Fatalf("counts = %+v", ev.Counts)
+	}
+	var consoleRows []EvidenceRow
+	for _, r := range ev.Rows {
+		if r.Kind == "console" {
+			consoleRows = append(consoleRows, r)
+		}
+	}
+	if len(consoleRows) != 1 || consoleRows[0].Text != "CURRENT-LINE" {
+		t.Fatalf("console rows = %+v", consoleRows)
+	}
+	b, err := json.Marshal(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "EARLIER-LINE") {
+		t.Fatalf("earlier line text in JSON: %s", b)
+	}
+}
+
+func consoleSecretLog(secret string) webtv.ConsoleLog {
+	base := time.Now()
+	// The secret crosses the 500-character cut in this line: it is masked before the cut.
+	line := "log line " + strings.Repeat("a", 475) + " " + secret
+	return webtv.ConsoleLog{ClockError: 20 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+		{At: base, Level: "log", Source: "console", Text: line},
+		{At: base.Add(time.Microsecond), Level: "error", Source: "exception", Text: "Uncaught Error: " + secret},
+		{At: base.Add(2 * time.Microsecond), Level: "error", Source: "exception", Text: "place",
+			Places: []webtv.Place{{Func: "fn", URL: "https://host/" + secret, Line: 1, Col: 2}}},
+		{At: base.Add(3 * time.Microsecond), Level: "error", Source: "browser", Text: "failed request",
+			URL: "https://host/" + secret + "?token=" + secret},
+	}}
+}
+
+func checkConsoleSecret(t *testing.T, tr *TestResult, secret string) {
+	t.Helper()
+	b, err := json.Marshal(tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	if strings.Contains(js, secret) || strings.Contains(js, secret[:8]) {
+		t.Fatalf("secret %q (or a part of it) in TestResult JSON", secret)
+	}
+	ev := lastAttempt(tr).Evidence
+	if ev == nil {
+		t.Fatal("no evidence")
+	}
+	var rows []EvidenceRow
+	for _, r := range ev.Rows {
+		if r.Kind == "console" {
+			rows = append(rows, r)
+		}
+	}
+	if len(rows) != 4 {
+		t.Fatalf("console rows = %d: %+v", len(rows), rows)
+	}
+	var line, message, place, request bool
+	for _, r := range rows {
+		all := r.Text + " " + strings.Join(r.Places, " ")
+		if !strings.Contains(all, redact.Replacement) {
+			t.Fatalf("row lacks %s: %+v", redact.Replacement, r)
+		}
+		switch {
+		case r.Source == "console" && strings.Contains(r.Text, "log line"):
+			line = true
+		case r.Source == "exception" && strings.Contains(r.Text, "Uncaught Error"):
+			message = true
+		case r.Source == "exception" && len(r.Places) > 0 && strings.Contains(strings.Join(r.Places, " "), redact.Replacement):
+			place = true
+		case r.Source == "browser" && strings.Contains(r.Text, "failed request"):
+			request = true
+		}
+	}
+	if !line || !message || !place || !request {
+		t.Fatalf("a row is missing (%v %v %v %v): %+v", line, message, place, request, rows)
+	}
+}
+
+func TestConsoleMasksTheKnownSecrets(t *testing.T) {
+	field := node{id: "field", class: "android.widget.EditText", bounds: driver.Bounds{80, 300, 1000, 400}}
+	t.Run("secretEnv", func(t *testing.T) {
+		const secret = "EnvSecret-A1b2C3d4"
+		t.Setenv("FAHIS_TEST_PASSWORD", secret)
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		op.drv.fakeDriver.scene = staticScene(titleNode, field, goNode)
+		steps := "  - id: type\n    fill:\n      target: {selector: {accessibilityId: field}}\n      secret: pw\n" + badTitle
+		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "secrets:\n  pw: FAHIS_TEST_PASSWORD\n", steps))
+		checkConsoleSecret(t, tr, secret)
+	})
+	t.Run("typed text", func(t *testing.T) {
+		const secret = "TypedSecret-A1b2C3d4"
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		op.drv.fakeDriver.scene = staticScene(titleNode, field, goNode)
+		steps := "  - id: type\n    fill:\n      target: {selector: {accessibilityId: field}}\n      text: " + secret + "\n" + badTitle
+		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+		checkConsoleSecret(t, tr, secret)
+	})
+	t.Run("sensitive element text", func(t *testing.T) {
+		const secret = "ElementSecret-A1b2C3d4"
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return consoleSecretLog(secret), nil })
+		sensitive := node{id: "sensitive", text: secret, bounds: driver.Bounds{80, 400, 1000, 500}}
+		op.drv.fakeDriver.scene = staticScene(titleNode, sensitive, goNode)
+		o := consoleOptions(op, "off", "all")
+		o.Config.Privacy.SensitiveIDs = []string{"sensitive"}
+		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		checkConsoleSecret(t, tr, secret)
+	})
+}
+
+func TestConsoleOrderAndClock(t *testing.T) {
+	t.Run("order uncertain within the clock error", func(t *testing.T) {
+		for _, c := range []struct {
+			offset    time.Duration
+			uncertain bool
+		}{{-time.Millisecond, true}, {-10 * time.Millisecond, false}} {
+			d, op := newConsole(nil)
+			var keyAt time.Time
+			d.fakeDriver.executeHook = func(int, driver.ResolvedAction) (driver.ActionResult, error) {
+				time.Sleep(30 * time.Millisecond)
+				keyAt = time.Now().UTC()
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: keyAt}, nil
+			}
+			d.read = func(context.Context) (webtv.ConsoleLog, error) {
+				return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+					{At: keyAt.Add(c.offset), Level: "log", Source: "console", Text: "line"},
+				}}, nil
+			}
+			steps := "  - id: press\n    press_dpad:\n      key: RIGHT\n" + badTitle
+			tr := runOne(t, consoleOptions(op, "on", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+			ev := lastAttempt(tr).Evidence
+			if ev == nil || ev.Console == nil || ev.Console.Approximate {
+				t.Fatalf("evidence = %+v", ev)
+			}
+			var row *EvidenceRow
+			for i := range ev.Rows {
+				if ev.Rows[i].Kind == "console" {
+					row = &ev.Rows[i]
+				}
+			}
+			if row == nil {
+				t.Fatalf("no console row: %+v", ev.Rows)
+			}
+			if row.OrderUncertain != c.uncertain {
+				t.Fatalf("offset %s: orderUncertain=%v want %v", c.offset, row.OrderUncertain, c.uncertain)
+			}
+		}
+	})
+	t.Run("approximate when unmeasured or over 50 ms", func(t *testing.T) {
+		for _, c := range []struct {
+			err    time.Duration
+			approx bool
+			ms     int
+		}{{0, true, 0}, {2 * time.Millisecond, false, 2}, {60 * time.Millisecond, true, 60}} {
+			_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+				return webtv.ConsoleLog{ClockError: c.err}, nil
+			})
+			tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+			ev := lastAttempt(tr).Evidence
+			if ev == nil || ev.Console == nil || ev.Console.Status != "read" {
+				t.Fatalf("err %s: evidence = %+v", c.err, ev)
+			}
+			if ev.Console.Approximate != c.approx || ev.Console.ClockErrorMs != c.ms {
+				t.Fatalf("err %s: approximate=%v clockErrorMs=%d, want %v %d", c.err, ev.Console.Approximate, ev.Console.ClockErrorMs, c.approx, c.ms)
+			}
+			b, _ := json.Marshal(ev.Console)
+			if c.ms == 0 && strings.Contains(string(b), "clockErrorMs") {
+				t.Fatalf("clockErrorMs 0 is in JSON: %s", b)
+			}
+		}
+	})
+}
+
+func TestConsoleFailureWindowAndPageRows(t *testing.T) {
+	t.Run("lines after the failure", func(t *testing.T) {
+		failedAt := time.Unix(10_000, 0).UTC()
+		attemptStart := failedAt.Add(-time.Minute)
+		log := webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+			{At: failedAt.Add(time.Millisecond), Level: "error", Source: "console", Text: "IN-1MS"},
+			{At: failedAt.Add(10 * time.Millisecond), Level: "error", Source: "console", Text: "OUT-10MS"},
+		}}
+		ev, _ := directConsoleEvidence(t, log, attemptStart, failedAt)
+		var rows []EvidenceRow
+		for _, r := range ev.Rows {
+			if r.Kind == "console" {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) != 1 || rows[0].Text != "IN-1MS" {
+			t.Fatalf("console rows = %+v", rows)
+		}
+		if rows[0].BeforeMs != 0 || rows[0].OrderUncertain {
+			t.Fatalf("row = %+v", rows[0])
+		}
+		if strings.Contains(resultJSON(t, ev), "OUT-10MS") {
+			t.Fatal("the line after the window is in the evidence")
+		}
+	})
+	t.Run("page rows and reload", func(t *testing.T) {
+		failedAt := time.Unix(20_000, 0).UTC()
+		attemptStart := failedAt.Add(-100 * time.Millisecond)
+		log := webtv.ConsoleLog{
+			ClockError: 2 * time.Millisecond,
+			PageStart:  failedAt.Add(-50 * time.Millisecond),
+			PageLoaded: failedAt.Add(-40 * time.Millisecond),
+			Entries: []webtv.ConsoleEntry{
+				{At: failedAt.Add(-60 * time.Millisecond), Level: "log", Source: "console", Text: "page line"},
+			},
+		}
+		ev, _ := directConsoleEvidence(t, log, attemptStart, failedAt)
+		if ev.Console == nil || !ev.Console.Reloaded {
+			t.Fatalf("console = %+v", ev.Console)
+		}
+		kinds := map[string]int{}
+		for _, r := range ev.Rows {
+			kinds[r.Kind]++
+		}
+		if kinds["page_start"] != 1 || kinds["page_loaded"] != 1 || kinds["console"] != 1 {
+			t.Fatalf("rows = %+v", ev.Rows)
+		}
+	})
+	t.Run("page rows before the attempt and after the window", func(t *testing.T) {
+		failedAt := time.Unix(30_000, 0).UTC()
+		attemptStart := failedAt.Add(-100 * time.Millisecond)
+		log := webtv.ConsoleLog{
+			ClockError: 2 * time.Millisecond,
+			PageStart:  attemptStart.Add(-10 * time.Millisecond),
+			PageLoaded: failedAt.Add(10 * time.Millisecond),
+		}
+		ev, _ := directConsoleEvidence(t, log, attemptStart, failedAt)
+		if ev.Console == nil || ev.Console.Reloaded {
+			t.Fatalf("console = %+v", ev.Console)
+		}
+		kinds := map[string]int{}
+		for _, r := range ev.Rows {
+			kinds[r.Kind]++
+		}
+		if kinds["page_start"] != 1 || kinds["page_loaded"] != 0 {
+			t.Fatalf("rows = %+v", ev.Rows)
+		}
+	})
+}
+
+func resultJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestConsoleTooManyValues(t *testing.T) {
+	t.Run("seen values incomplete", func(t *testing.T) {
+		scene := make([]node, 0, 5002)
+		scene = append(scene, titleNode, goNode)
+		for i := 0; i < 5001; i++ {
+			scene = append(scene, node{id: "sensitive", text: fmt.Sprintf("sensitive-value-%05d", i), bounds: driver.Bounds{10, 10, 100, 100}})
+		}
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+			return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+				{At: time.Now(), Level: "error", Source: "console", Text: "MUST-NOT-SHOW"},
+			}}, nil
+		})
+		op.drv.fakeDriver.scene = staticScene(scene...)
+		o := consoleOptions(op, "off", "all")
+		o.Config.Privacy.SensitiveIDs = []string{"sensitive"}
+		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Console == nil || ev.Console.Status != "failed" || ev.Console.Reason != "too_many_values" {
+			t.Fatalf("evidence = %+v", ev)
+		}
+		if ev.Counts.ConsoleLines != 0 || ev.Counts.PageErrors != 0 || ev.Cut != nil {
+			t.Fatalf("counts = %+v cut=%+v", ev.Counts, ev.Cut)
+		}
+		for _, r := range ev.Rows {
+			if r.Kind == "console" || r.Kind == "page_start" || r.Kind == "page_loaded" {
+				t.Fatalf("unexpected row: %+v", r)
+			}
+		}
+		if strings.Contains(resultJSON(t, tr), "MUST-NOT-SHOW") {
+			t.Fatal("console text is in the JSON")
+		}
+	})
+	t.Run("masker refuses too many values", func(t *testing.T) {
+		scene := make([]node, 0, 2502)
+		scene = append(scene, titleNode, goNode)
+		for i := 0; i < 2500; i++ {
+			scene = append(scene, node{id: "sensitive", text: fmt.Sprintf("v%04d é/+?=&%% x", i), bounds: driver.Bounds{10, 10, 100, 100}})
+		}
+		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+			return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+				{At: time.Now(), Level: "error", Source: "console", Text: "MUST-NOT-SHOW"},
+			}}, nil
+		})
+		op.drv.fakeDriver.scene = staticScene(scene...)
+		o := consoleOptions(op, "off", "all")
+		o.Config.Privacy.SensitiveIDs = []string{"sensitive"}
+		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Console == nil || ev.Console.Status != "failed" || ev.Console.Reason != "too_many_values" {
+			t.Fatalf("evidence = %+v", ev)
+		}
+		if strings.Contains(resultJSON(t, tr), "MUST-NOT-SHOW") {
+			t.Fatal("console text is in the JSON")
+		}
+	})
+}
+
+func TestConsoleKeysOffBothOffAndOtherTargets(t *testing.T) {
+	t.Run("keys off console on", func(t *testing.T) {
+		d, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) {
+			return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
+				{At: time.Now(), Level: "log", Source: "console", Text: "line"},
+			}}, nil
+		})
+		steps := "  - id: press\n    press_dpad:\n      key: RIGHT\n" + badTitle
+		tr := runOne(t, consoleOptions(op, "off", "all"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Keys != "off" || ev.Counts.Keys != 0 || ev.Counts.NotConfirmed != 0 {
+			t.Fatalf("evidence = %+v", ev)
+		}
+		if d.callCount() != 1 || ev.Console == nil || ev.Console.Status != "read" {
+			t.Fatalf("console = %+v calls=%d", ev.Console, d.callCount())
+		}
+		for _, r := range ev.Rows {
+			if r.Kind == "key" || r.Kind == "text" || r.Kind == "measure" {
+				t.Fatalf("action row with keys off: %+v", r)
+			}
+		}
+		var stepRows int
+		for _, r := range ev.Rows {
+			if r.Kind == "step" {
+				stepRows++
+			}
+		}
+		if stepRows != 2 {
+			t.Fatalf("step rows = %d: %+v", stepRows, ev.Rows)
+		}
+	})
+	t.Run("keys off on a worker target", func(t *testing.T) {
+		fo := &fakeOpener{newDrv: func(int) *fakeDriver {
+			return &fakeDriver{scene: staticScene(titleNode, goNode)}
+		}}
+		o := testOptions(workerLike{fo})
+		o.Config.Privacy.FailureKeys = "off"
+		o.Config.Privacy.FailureConsole = "all"
+		steps := "  - id: press\n    press_dpad:\n      key: RIGHT\n" + badTitle
+		tr := runOne(t, o, writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps))
+		ev := lastAttempt(tr).Evidence
+		if ev == nil || ev.Keys != "off" {
+			t.Fatalf("evidence = %+v", ev)
+		}
+		if ev.Console == nil || ev.Console.Status != "unsupported" {
+			t.Fatalf("console = %+v", ev.Console)
+		}
+	})
+	t.Run("both off", func(t *testing.T) {
+		d, op := newConsole(nil)
+		tr := runOne(t, consoleOptions(op, "off", "off"), writeTest(t, t.TempDir(), "a.fahis.yaml", "", badTitle))
+		requireNoEvidence(t, tr)
+		if d.callCount() != 0 {
+			t.Fatalf("ReadConsole called %d times", d.callCount())
+		}
+	})
+	t.Run("android target with the setting on", func(t *testing.T) {
+		o := testOptions(newOpener(staticScene(node{id: "title", text: "Other", bounds: titleNode.bounds}, goNode)))
+		o.Config.Privacy.FailureKeys = "on"
+		p := writeTest(t, t.TempDir(), "a.fahis.yaml", "", "  - id: press\n    press_dpad:\n      key: RIGHT\n"+badTitle+stopApp)
+		off := runOne(t, o, p)
+		o.Config.Privacy.FailureConsole = "all"
+		on := runOne(t, o, p)
+		evOff := lastAttempt(off).Evidence
+		evOn := lastAttempt(on).Evidence
+		if evOff == nil || evOff.Console != nil {
+			t.Fatalf("off console = %+v", evOff)
+		}
+		if evOn == nil || evOn.Console == nil || evOn.Console.Status != "unsupported" || evOn.Console.Mode != "all" {
+			t.Fatalf("on console = %+v", evOn)
+		}
+		if resultShape(off) != resultShape(on) {
+			t.Fatalf("run changed:\noff: %s\non:  %s", resultShape(off), resultShape(on))
+		}
+	})
+}

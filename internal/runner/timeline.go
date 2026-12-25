@@ -11,39 +11,62 @@ import (
 
 // Evidence is what Fahis did up to a failed step, oldest first.
 type Evidence struct {
-	StepID   string         `json:"stepId"`
-	FailedAt time.Time      `json:"failedAt"`
-	Keys     string         `json:"keys"` // on, off or unavailable (a worker target)
-	Counts   EvidenceCounts `json:"counts"`
-	Cut      *EvidenceCut   `json:"cut,omitempty"`
-	Rows     []EvidenceRow  `json:"rows"`
+	StepID   string           `json:"stepId"`
+	FailedAt time.Time        `json:"failedAt"`
+	Keys     string           `json:"keys"` // on, off or unavailable (a worker target)
+	Counts   EvidenceCounts   `json:"counts"`
+	Cut      *EvidenceCut     `json:"cut,omitempty"`
+	Console  *ConsoleEvidence `json:"console,omitempty"`
+	Rows     []EvidenceRow    `json:"rows"`
 }
 
 // EvidenceCounts are the totals over the whole attempt, including cut rows.
 type EvidenceCounts struct {
 	Keys         int `json:"keys"`                   // presses of confirmed key commands (repeats added), cut rows included
 	NotConfirmed int `json:"notConfirmed,omitempty"` // key commands that failed or got no reply, cut rows included
+	PageErrors   int `json:"pageErrors,omitempty"`   // of this attempt, rows that were cut included
+	ConsoleLines int `json:"consoleLines,omitempty"` // the same, all levels the setting records
 }
 
 // EvidenceCut says how many rows were dropped from the front of each list.
 type EvidenceCut struct {
-	KeyRows  int `json:"keyRows,omitempty"`
-	StepRows int `json:"stepRows,omitempty"`
+	KeyRows       int `json:"keyRows,omitempty"`
+	StepRows      int `json:"stepRows,omitempty"`
+	ConsoleLines  int `json:"consoleLines,omitempty"`
+	EarlierLines  int `json:"earlierLines,omitempty"`
+	EarlierErrors int `json:"earlierErrors,omitempty"`
+	TooLong       int `json:"tooLong,omitempty"`
 }
 
 // EvidenceRow is one step start, key command, text entry or measurement.
 type EvidenceRow struct {
-	Kind      string    `json:"kind"` // step, key, text or measure
-	At        time.Time `json:"at"`
-	BeforeMs  int64     `json:"beforeFailureMs"`
-	Step      string    `json:"step,omitempty"`
-	Op        string    `json:"op,omitempty"`
-	Key       string    `json:"key,omitempty"`
-	Keys      []string  `json:"keys,omitempty"`
-	Repeat    int       `json:"repeat,omitempty"` // over 1 only
-	Presses   int       `json:"presses,omitempty"`
-	Confirmed *bool     `json:"confirmed,omitempty"` // key and text
-	ReplyMs   *int64    `json:"replyMs,omitempty"`   // only when confirmed
+	Kind           string    `json:"kind"` // step, key, text or measure
+	At             time.Time `json:"at"`
+	BeforeMs       int64     `json:"beforeFailureMs"`
+	Step           string    `json:"step,omitempty"`
+	Op             string    `json:"op,omitempty"`
+	Key            string    `json:"key,omitempty"`
+	Keys           []string  `json:"keys,omitempty"`
+	Repeat         int       `json:"repeat,omitempty"` // over 1 only
+	Presses        int       `json:"presses,omitempty"`
+	Confirmed      *bool     `json:"confirmed,omitempty"` // key and text
+	ReplyMs        *int64    `json:"replyMs,omitempty"`   // only when confirmed
+	Level          string    `json:"level,omitempty"`
+	Source         string    `json:"source,omitempty"`
+	Text           string    `json:"text,omitempty"`
+	Places         []string  `json:"places,omitempty"`
+	Shortened      bool      `json:"shortened,omitempty"`
+	OrderUncertain bool      `json:"orderUncertain,omitempty"`
+}
+
+type ConsoleEvidence struct {
+	Status       string `json:"status"`           // off, read, failed or unsupported
+	Mode         string `json:"mode,omitempty"`   // errors or all
+	Reason       string `json:"reason,omitempty"` // failed: a webtv.Console… reason, or too_many_values
+	ClockErrorMs int    `json:"clockErrorMs,omitempty"`
+	Approximate  bool   `json:"approximate,omitempty"`
+	Reloaded     bool   `json:"reloaded,omitempty"`
+	BrowserFull  bool   `json:"browserFull,omitempty"`
 }
 
 const maxEvidenceRows = 200 // of key, text and measure rows together, and of step rows
@@ -57,9 +80,10 @@ type timeline struct {
 	cutStep int
 	cutAct  int
 
-	currentStep string
-	stepAt      time.Time // start time of the current step (the measure row's time)
-	counts      EvidenceCounts
+	currentStep  string
+	stepAt       time.Time // start time of the current step (the measure row's time)
+	attemptStart time.Time
+	counts       EvidenceCounts
 }
 
 // cutEvidenceRows drops rows from the front beyond maxEvidenceRows and counts them.
@@ -90,7 +114,7 @@ func (tl *timeline) startStep(id, op string) {
 
 // sent notes one key command or text entry. A nil timeline does nothing.
 func (tl *timeline) sent(s session.Sent) {
-	if tl == nil {
+	if tl == nil || tl.keys != "on" {
 		return
 	}
 	row := EvidenceRow{At: s.At, Step: tl.currentStep}
@@ -128,7 +152,7 @@ func (tl *timeline) sent(s session.Sent) {
 
 // measure notes a measure_response step's measured presses. A nil timeline does nothing.
 func (tl *timeline) measure(keys []string, presses int) {
-	if tl == nil {
+	if tl == nil || tl.keys != "on" {
 		return
 	}
 	tl.actions = append(tl.actions, EvidenceRow{
@@ -139,9 +163,13 @@ func (tl *timeline) measure(keys []string, presses int) {
 }
 
 // evidence builds the attempt's evidence as a fixed snapshot of what was noted so far.
-func (tl *timeline) evidence(stepID string, failedAt time.Time) *Evidence {
+func (tl *timeline) evidence(stepID string, failedAt time.Time, consoles ...*consoleResult) *Evidence {
 	if tl == nil {
 		return nil
+	}
+	var c *consoleResult
+	if len(consoles) > 0 {
+		c = consoles[0]
 	}
 	replaced := map[string]bool{}
 	for _, r := range tl.actions {
@@ -157,26 +185,83 @@ func (tl *timeline) evidence(stepID string, failedAt time.Time) *Evidence {
 		}
 		rows = append(rows, r)
 	}
+	if c != nil {
+		rows = append(rows, c.rows...)
+		for i := range rows {
+			if rows[i].Kind != "page_start" && rows[i].Kind != "page_loaded" && rows[i].Kind != "console" {
+				continue
+			}
+			if c.approximate {
+				rows[i].OrderUncertain = true
+				continue
+			}
+			for _, r := range rows {
+				if r.Kind != "key" && r.Kind != "text" {
+					continue
+				}
+				d := rows[i].At.Sub(r.At)
+				if d < 0 {
+					d = -d
+				}
+				if d < c.clockErr {
+					rows[i].OrderUncertain = true
+					break
+				}
+			}
+		}
+	}
+	rank := func(kind string) int {
+		switch kind {
+		case "step":
+			return 0
+		case "key", "text", "measure":
+			return 1
+		case "page_start", "page_loaded":
+			return 2
+		case "console":
+			return 3
+		}
+		return 4
+	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].At.Equal(rows[j].At) {
-			return rows[i].Kind == "step" && rows[j].Kind != "step"
+			return rank(rows[i].Kind) < rank(rows[j].Kind)
 		}
 		return rows[i].At.Before(rows[j].At)
 	})
 	for i := range rows {
-		rows[i].BeforeMs = failedAt.Sub(rows[i].At).Milliseconds()
+		ms := failedAt.Sub(rows[i].At).Milliseconds()
+		if ms < 0 {
+			ms = 0
+		}
+		rows[i].BeforeMs = ms
 		rows[i].At = rows[i].At.UTC().Truncate(time.Millisecond)
 	}
+	counts := tl.counts
+	cutConsole, earlierLines, earlierErrors, tooLong := 0, 0, 0, 0
+	if c != nil {
+		counts.PageErrors = c.pageErrors
+		counts.ConsoleLines = c.consoleLines
+		cutConsole, earlierLines, earlierErrors, tooLong = c.cutConsole, c.earlierLines, c.earlierErrors, c.tooLong
+	}
 	var cut *EvidenceCut
-	if tl.cutAct > 0 || tl.cutStep > 0 {
-		cut = &EvidenceCut{KeyRows: tl.cutAct, StepRows: tl.cutStep}
+	if tl.cutAct > 0 || tl.cutStep > 0 || cutConsole > 0 || earlierLines > 0 || earlierErrors > 0 || tooLong > 0 {
+		cut = &EvidenceCut{
+			KeyRows: tl.cutAct, StepRows: tl.cutStep, ConsoleLines: cutConsole,
+			EarlierLines: earlierLines, EarlierErrors: earlierErrors, TooLong: tooLong,
+		}
+	}
+	var ce *ConsoleEvidence
+	if c != nil {
+		ce = c.ev
 	}
 	return &Evidence{
 		StepID:   stepID,
 		FailedAt: failedAt.UTC().Truncate(time.Millisecond),
 		Keys:     tl.keys,
-		Counts:   tl.counts,
+		Counts:   counts,
 		Cut:      cut,
+		Console:  ce,
 		Rows:     rows,
 	}
 }
@@ -186,8 +271,10 @@ func (e *executor) takeEvidence(op *target.Opened, out *attemptOut, stepID strin
 	if e.tl == nil {
 		return
 	}
-	out.Evidence = e.tl.evidence(stepID, time.Now())
+	failedAt := time.Now()
 	if op.Session != nil {
 		op.Session.OnSent(nil)
 	}
+	c := e.readConsole(op, failedAt)
+	out.Evidence = e.tl.evidence(stepID, failedAt, c)
 }

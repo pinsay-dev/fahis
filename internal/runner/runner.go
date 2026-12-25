@@ -886,6 +886,7 @@ func crashedInSetup(err error) bool {
 }
 
 func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName string, plat driver.Platform, path string, n int) *attemptOut {
+	attemptStart := time.Now()
 	started := r.o.Now().UTC()
 	out := &attemptOut{Attempt: Attempt{Number: n, Started: started, Steps: []StepResult{}}}
 	finish := func(res Result, code string) *attemptOut {
@@ -973,12 +974,20 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		stepper = op.Session
 	}
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
-	if r.o.Config.Privacy.FailureKeys == "on" {
-		e.tl = &timeline{keys: "on"}
-		if op.Session == nil {
-			e.tl.keys = "unavailable"
-		} else {
-			op.Session.OnSent(e.tl.sent)
+	keysOn := r.o.Config.Privacy.FailureKeys == "on"
+	consoleOn := r.o.Config.Privacy.FailureConsole == "errors" || r.o.Config.Privacy.FailureConsole == "all"
+	if keysOn || consoleOn {
+		e.tl = &timeline{keys: "off", attemptStart: attemptStart}
+		if keysOn {
+			e.tl.keys = "on"
+			if op.Session == nil {
+				e.tl.keys = "unavailable"
+			} else {
+				op.Session.OnSent(e.tl.sent)
+			}
+		}
+		if consoleOn && canReadConsole(op) {
+			op.Session.KeepSeen()
 		}
 	}
 	if canMeasure(op) {
@@ -1263,6 +1272,11 @@ func canMeasure(op *target.Opened) bool {
 // canMeasureLayers is canMeasure for a measure_layers step.
 func canMeasureLayers(op *target.Opened) bool {
 	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanMeasureLayers()
+}
+
+// canReadConsole reports whether the opened target is a browser whose page console can be read.
+func canReadConsole(op *target.Opened) bool {
+	return op.TargetMode == target.TizenModeDevTools && op.Session != nil && op.Session.CanReadConsole()
 }
 
 // executor runs steps on one session.
