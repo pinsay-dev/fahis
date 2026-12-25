@@ -5,7 +5,8 @@
 ## Unreleased
 
 ### Added
-- Reports: a failed attempt now records what was sent before the failed step in `attempts[].evidence` — the step starts, the keys sent, a `fill` or `erase_text` as one row without the text or its length, and a `measure_response` step as one row — and `run.json` holds all of it, HTML shows it under the failed step, Markdown the last 10 rows and the counts, and JUnit the counts. The new key `privacy.failureKeys` (`on` by default) leaves it out with `off`, because the order of keys on an on-screen keyboard can reveal a PIN or a password ([Reports](docs/en/reports.md#before-the-failure)). An older Fahis refuses a config with the key and a `run.json` with the field. Checked on Chrome 159 and Chromium 63 (browser TV targets), not on a TV; Android, Android TV and iOS: unit tests only.
+- Reports: when a step fails, the report now lists the keys Fahis sent before it, with their times and how long the browser or device took to reply. `run.json` has the full list in `attempts[].evidence`, HTML and Markdown show it, and JUnit gives the counts. Typed text and its length are never recorded, and nothing here says whether the app handled a key ([Before the failure](docs/en/reports.md#before-the-failure)). Checked on Chrome 159 and Chromium 63 (browser TV targets), not on a TV; Android, Android TV and iOS: unit tests only.
+- `privacy.failureKeys` (`on` by default): set it to `off` for a project that types a PIN or a password on an on-screen keyboard, because the order of the keys can reveal it ([Privacy](docs/en/privacy.md)). An older Fahis refuses a config with this key, and a `run.json` with `evidence`.
 
 ## 0.1.20 (2026-12-24)
 
