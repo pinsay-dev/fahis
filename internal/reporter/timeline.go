@@ -201,6 +201,14 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 	return parts
 }
 
+// tlCountKey is the text for n: English says one line in other words (the Arabic texts fit every number).
+func tlCountKey(key string, n int) string {
+	if n == 1 {
+		return key + ".one"
+	}
+	return key
+}
+
 // tlConsoleView builds the lines under the console's count and the private-values warning.
 func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.ConsoleEvidence) ([][]tlPart, string) {
 	hasConsole, hasPageOrConsole, anyOrderUncertain := false, false, false
@@ -248,13 +256,13 @@ func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.Consol
 		}
 		if cut != nil {
 			if cut.ConsoleLines > 0 {
-				lines = append(lines, tlFormat(tbl, "tl.c.cut", cut.ConsoleLines))
+				lines = append(lines, tlFormat(tbl, tlCountKey("tl.c.cut", cut.ConsoleLines), cut.ConsoleLines))
 			}
 			if cut.EarlierLines > 0 {
-				lines = append(lines, tlFormat(tbl, "tl.c.earlier", cut.EarlierLines, cut.EarlierErrors))
+				lines = append(lines, tlFormat(tbl, tlCountKey("tl.c.earlier", cut.EarlierLines), cut.EarlierLines, cut.EarlierErrors))
 			}
 			if cut.TooLong > 0 {
-				lines = append(lines, tlFormat(tbl, "tl.c.long", cut.TooLong))
+				lines = append(lines, tlFormat(tbl, tlCountKey("tl.c.long", cut.TooLong), cut.TooLong))
 			}
 		}
 		private := ""

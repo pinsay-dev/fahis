@@ -952,3 +952,32 @@ func TestTimelineJUnitConsole(t *testing.T) {
 		}
 	}
 }
+
+func TestTimelineConsoleCountsOfOne(t *testing.T) {
+	text := func(lang i18n.Lang, n int) string {
+		ev := &runner.Evidence{Cut: &runner.EvidenceCut{ConsoleLines: n, EarlierLines: n, TooLong: n}}
+		lines, _ := tlConsoleView(htmlText[lang], ev, &runner.ConsoleEvidence{Status: "read"})
+		var b strings.Builder
+		for _, l := range lines {
+			for _, p := range l {
+				b.WriteString(p.Text)
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	for n, want := range map[int][]string{
+		1: {"1 older line not shown\n", "1 earlier line, 0 of them errors, not shown: it may", "1 line longer than 1 MB was not read\n"},
+		2: {"2 older lines not shown\n", "2 earlier lines, 0 of them errors, not shown: they may", "2 lines longer than 1 MB were not read\n"},
+	} {
+		got := text(i18n.EN, n)
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%d: no %q in:\n%s", n, w, got)
+			}
+		}
+	}
+	if got := text(i18n.AR, 1); !strings.Contains(got, "لم يُقرأ 1 من الأسطر الأطول من 1 ميغابايت") {
+		t.Errorf("Arabic:\n%s", got)
+	}
+}

@@ -80,17 +80,31 @@ func evidenceQAReport(t *testing.T, rig *tbRig, dir string, r evidenceRun, forma
 	return readText(t, out)
 }
 
-var evidenceQATag = regexp.MustCompile(`<[^>]*>`)
+var (
+	evidenceQATag = regexp.MustCompile(`<[^>]*>`)
+	evidenceQADiv = regexp.MustCompile(`</?div\b`)
+)
 
 // evidenceQATimeline is the timeline of an HTML report, as markup.
 func evidenceQATimeline(t *testing.T, page string) string {
 	t.Helper()
 	_, rest, ok := strings.Cut(page, `<div class="timeline">`)
-	block, _, end := strings.Cut(rest, `</div>`)
-	if !ok || !end || strings.Contains(rest, `<div class="timeline">`) {
+	end, open := -1, 1 // a line's places are blocks of their own
+	for _, p := range evidenceQADiv.FindAllStringIndex(rest, -1) {
+		if rest[p[0]+1] == '/' {
+			open--
+		} else {
+			open++
+		}
+		if open == 0 {
+			end = p[0]
+			break
+		}
+	}
+	if !ok || end < 0 || strings.Contains(rest, `<div class="timeline">`) {
 		t.Fatalf("the HTML report does not hold exactly one timeline")
 	}
-	return block
+	return rest[:end]
 }
 
 // evidenceQAText is markup as a reader sees it.

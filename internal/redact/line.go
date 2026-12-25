@@ -66,6 +66,11 @@ var (
 	headerRe = regexp.MustCompile(`(?i)\b((?:(?:proxy[_-]?)?authorization\\*["']?|(?:set[_-]?)?cookie)\s*(?:=>|[:=])\s*)[^\s"'\\].*$`)
 	bearerRe = regexp.MustCompile(`(?i)\b(bearer|basic)[\s:]+[A-Za-z0-9._~+/=-]+`)
 	jwtRe    = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)*`)
+	// linePhoneRe finds a duration as console.timeEnd writes it (first, so that its digits are not taken for a phone
+	// number), a phone number with its area code in brackets, and one without.
+	linePhoneRe = regexp.MustCompile(`(\b[0-9]{1,7}\.[0-9]+ ?ms\b)` +
+		`|(?:\+?[0-9٠-٩۰-۹]{1,5}[ -]?|\+|\B)\([0-9٠-٩۰-۹]{1,5}\)[ -]?[0-9٠-٩۰-۹](?:[0-9٠-٩۰-۹ -]{3,}[0-9٠-٩۰-۹])` +
+		`|` + phoneRe.String())
 	// namedRe finds name=value, name: value and "name":"value"; a quoted value ends at its quote (an escaped quote does
 	// not end it; the third form is JSON inside JSON), any other at a space, comma, semicolon or closing bracket.
 	namedRe = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]*(?:token|passw(?:or)?d|passphrase|pwd|secret|authorization|api[_-]?key|session[_-]?id|credential|cookie|otp|pin[_-]?code)[A-Za-z0-9_-]*\\*["']?\s*(?:=>|[:=])\s*)` +
@@ -181,11 +186,26 @@ func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
 	s = namedRe.ReplaceAllString(s, "${1}"+Replacement)
 	s = bearerRe.ReplaceAllString(s, "${1} "+Replacement)
 	s = jwtRe.ReplaceAllString(s, Replacement)
-	s = Text(s, Policy{DetectEmail: true, DetectPhone: true})
+	s = Text(s, Policy{DetectEmail: true})
+	s = maskPhones(s)
 	if r := []rune(s); len(r) > limit {
 		s, cut = string(r[:limit]), true
 	}
 	return s, cut
+}
+
+// maskPhones replaces phone numbers of 8 digits or more; a duration stays.
+func maskPhones(s string) string {
+	var b strings.Builder
+	from := 0
+	for _, p := range linePhoneRe.FindAllStringSubmatchIndex(s, -1) {
+		if p[2] >= 0 || countDigits(s[p[0]:p[1]]) < 8 {
+			continue
+		}
+		b.WriteString(s[from:p[0]] + Replacement)
+		from = p[1]
+	}
+	return b.String() + s[from:]
 }
 
 // values replaces every stretch covered by values, overlapping ones as one. It looks at the line as it is, URL-decoded

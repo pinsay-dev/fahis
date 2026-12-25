@@ -17,7 +17,7 @@ Keys sent: 2; not confirmed: 0
 - The browser's list was full: older lines, errors included, are missing or may be.
 - 340 older lines not shown
 - 12 earlier lines, 2 of them errors, not shown: they may belong to another test
-- 1 lines longer than 1 MB were not read
+- 1 line longer than 1 MB was not read
 
 Fahis masked what it knows to be private. It cannot recognise every name, token or encoded value: read these lines before you share them.
 

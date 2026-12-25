@@ -210,3 +210,32 @@ func TestLineRandomValuesInEveryForm(t *testing.T) {
 		}
 	}
 }
+
+func TestLinePhones(t *testing.T) {
+	m, err := NewLineMasker(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"call (050) 123 4567 now":          "call [REDACTED] now",
+		"call (050)123-4567":               "call [REDACTED]",
+		"call +966 (50) 123 4567":          "call [REDACTED]",
+		"call +(966) 50 123 4567":          "call [REDACTED]",
+		"(050) 123 4567":                   "[REDACTED]",
+		"call (٠٥٠) ١٢٣ ٤٥٦٧":              "call [REDACTED]",
+		"call 050-123-4567":                "call [REDACTED]",
+		"call +966 50 123 4567":            "call [REDACTED]",
+		"load: 0.0439453125 ms":            "load: 0.0439453125 ms",
+		"load: 12.0439453125ms":            "load: 12.0439453125ms",
+		"load: 0.0439453125 ms 0501234567": "load: 0.0439453125 ms [REDACTED]",
+		"0501234567.5 ms":                  "[REDACTED].5 ms",
+		"1.0501234567":                     "1.[REDACTED]",
+		"1.0501234567 msg":                 "1.[REDACTED] msg",
+		"Array(5) 123 4567":                "Array(5) 123 4567",
+		"(12) 123 45":                      "(12) 123 45",
+	} {
+		if got, _ := m.Line(in, 500); got != want {
+			t.Errorf("Line(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

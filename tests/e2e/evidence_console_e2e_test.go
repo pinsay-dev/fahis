@@ -223,23 +223,23 @@ func runTwoConsoleTests(t *testing.T, rig *tbRig, dir, first, second string, ext
 func consoleAssertAbsent(t *testing.T, what string, rig *tbRig, dir string, r evidenceRun, needles []string) {
 	t.Helper()
 	runDir := consoleRunDir(r)
-	for _, needle := range needles {
+	for i, needle := range needles { // the messages name the form, never the secret
 		if needle == "" {
 			continue
 		}
 		if hits := filesHolding(t, runDir, needle); len(hits) > 0 {
-			t.Errorf("%s: %q found in run files: %v", what, needle, hits)
+			t.Errorf("%s: form %d of the secret found in run files: %v", what, i, hits)
 		}
 		if strings.Contains(r.res.stdout, needle) || strings.Contains(r.res.stderr, needle) {
-			t.Errorf("%s: %q found in stdout or stderr", what, needle)
+			t.Errorf("%s: form %d of the secret found in stdout or stderr", what, i)
 		}
 	}
 	for _, format := range []string{"json", "html", "md", "junit"} {
 		for _, lang := range []string{"en", "ar"} {
 			text := evidenceQAReport(t, rig, dir, r, format, lang)
-			for _, needle := range needles {
+			for i, needle := range needles {
 				if needle != "" && strings.Contains(text, needle) {
-					t.Errorf("%s: %q found in the %s report (%s)", what, needle, format, lang)
+					t.Errorf("%s: form %d of the secret found in the %s report (%s)", what, i, format, lang)
 				}
 			}
 		}
@@ -350,22 +350,31 @@ func TestEvidenceConsoleSecretInLines(t *testing.T) {
 		}
 		qVals, _ := url.ParseQuery(c.query)
 		if got := qVals.Get("s"); got != secret {
-			t.Fatalf("the query does not hold S: %q", c.query)
+			t.Fatal("the query does not hold S")
 		}
 		page := evalSpeedPage(t, port, `new URLSearchParams(location.search).get('s') + " " + document.body.textContent`)
 		if !strings.Contains(page, secret) {
-			t.Fatalf("the page does not hold S (%q)", page)
+			t.Fatal("the page does not hold S")
 		}
 		needles := consoleSecretForms(secret)
+		hide := func(v any) string { // a failing test does not print the secret
+			s := fmt.Sprintf("%+v", v)
+			for _, needle := range needles {
+				if needle != "" {
+					s = strings.ReplaceAll(s, needle, "<SECRET>")
+				}
+			}
+			return s
+		}
 		rows := consoleRows(ev)
 		for _, row := range rows {
-			for _, needle := range needles {
+			for n, needle := range needles {
 				if strings.Contains(row.Text, needle) {
-					t.Errorf("S form %q is in a row: %+v", needle, row)
+					t.Errorf("form %d of S is in a row: %s", n, hide(row))
 				}
 				for _, p := range row.Places {
 					if strings.Contains(p, needle) {
-						t.Errorf("S form %q is in a place: %q", needle, p)
+						t.Errorf("form %d of S is in a place: %s", n, hide(p))
 					}
 				}
 			}
@@ -380,18 +389,18 @@ func TestEvidenceConsoleSecretInLines(t *testing.T) {
 				}
 			}
 			if len(hits) != 1 {
-				t.Errorf("marker %s is in %d rows, want 1: %+v", marker, len(hits), rows)
+				t.Errorf("marker %s is in %d rows, want 1: %s", marker, len(hits), hide(rows))
 				continue
 			}
 			row := hits[0]
 			switch i {
 			case 4:
 				if row.Text != "L4 Object" {
-					t.Errorf("L4 row = %q, want %q", row.Text, "L4 Object")
+					t.Errorf("L4 row = %s, want %q", hide(row.Text), "L4 Object")
 				}
 			case 1, 2, 3, 5, 6, 7, 8:
 				if !strings.Contains(row.Text, "[REDACTED]") {
-					t.Errorf("%s row has no [REDACTED]: %q", marker, row.Text)
+					t.Errorf("%s row has no [REDACTED]: %s", marker, hide(row.Text))
 				}
 			}
 		}
@@ -409,7 +418,7 @@ func TestEvidenceConsoleSecretInLines(t *testing.T) {
 				continue
 			}
 			if strings.Contains(hits[0].Text, forbidden) {
-				t.Errorf("%s row holds %q: %q", marker, forbidden, hits[0].Text)
+				t.Errorf("%s row holds %q: %s", marker, forbidden, hide(hits[0].Text))
 			}
 		}
 		browserRow := false
@@ -419,7 +428,7 @@ func TestEvidenceConsoleSecretInLines(t *testing.T) {
 			}
 		}
 		if !browserRow {
-			t.Errorf("no browser row names missing.png: %+v", rows)
+			t.Errorf("no browser row names missing.png: %s", hide(rows))
 		}
 		consoleAssertAbsent(t, name, rig, dir, r, needles)
 	}
