@@ -11,7 +11,8 @@ Step s4: assert — title is not visible
 ## Before the failure: unsupported (Attempt 1)
 
 Keys sent: 1; not confirmed: 0
-The console is recorded only on browser TV targets.
+
+- The console is recorded only on browser TV targets.
 
 ```text
 15:04:05.704  -0.500 s  s1  step started: press_dpad

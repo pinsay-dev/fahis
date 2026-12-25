@@ -11,10 +11,12 @@ Step s4: assert — title is not visible
 ## Before the failure: reload (Attempt 1)
 
 Keys sent: 1; not confirmed: 0
-Page errors: 1; console lines: 1
-Page times are exact to ±1 ms.
-The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
-The page loaded during this test: lines from before that are lost.
+
+- Page errors: 1; console lines: 1
+- Page times are exact to ±1 ms.
+- The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
+- The page loaded during this test: lines from before that are lost.
+
 Fahis masked what it knows to be private. It cannot recognise every name, token or encoded value: read these lines before you share them.
 
 ```text

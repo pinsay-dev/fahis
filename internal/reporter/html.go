@@ -185,6 +185,7 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"tl.c.earlier":         "لم يُعرض %d من الأسطر السابقة، منها %d أخطاء: قد تخص اختباراً آخر",
 		"tl.c.long":            "لم يُقرأ %d من الأسطر الأطول من 1 ميغابايت",
 		"tl.c.private":         "أخفى فاحِص ما يعرف أنه خاص. ولا يمكنه التعرف على كل اسم أو رمز أو قيمة مرمّزة: اقرأ هذه الأسطر قبل مشاركتها.",
+		"tl.c.uncertain":       "«الترتيب غير مؤكَّد» تعني أن السطر قد يكون سبق المفتاح المجاور له أو تلاه.",
 	},
 	i18n.EN: {
 		"title": "Fahis report", "run_id": "Run ID", "version": "Fahis version", "started": "Started", "duration": "Duration",
@@ -251,6 +252,7 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"tl.c.earlier":         "%d earlier lines, %d of them errors, not shown: they may belong to another test",
 		"tl.c.long":            "%d lines longer than 1 MB were not read",
 		"tl.c.private":         "Fahis masked what it knows to be private. It cannot recognise every name, token or encoded value: read these lines before you share them.",
+		"tl.c.uncertain":       `"Order uncertain" means that the line may have come before or after the key next to it.`,
 	},
 }
 

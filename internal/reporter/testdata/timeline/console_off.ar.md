@@ -11,7 +11,8 @@
 ## قبل الفشل: off (المحاولة 1)
 
 المفاتيح المرسلة: 1؛ غير المؤكَّدة: 0
-كونسول الصفحة غير مسجَّل. لتسجيله بعد الفشل اضبط "privacy": {"failureConsole": "errors"} في fahis.config.json.
+
+- كونسول الصفحة غير مسجَّل. لتسجيله بعد الفشل اضبط "privacy": {"failureConsole": "errors"} في fahis.config.json.
 
 ```text
 15:04:05.704  -0.500 ث  s1  بدأت الخطوة: press_dpad

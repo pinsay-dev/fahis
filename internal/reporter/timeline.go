@@ -25,37 +25,20 @@ func tlPlain(parts []tlPart) string {
 
 // tlFormat fills a catalog format, marking every value as left to right.
 func tlFormat(tbl map[string]string, key string, values ...any) []tlPart {
-	f := tbl[key]
-	var parts []tlPart
-	vi := 0
-	for len(f) > 0 {
-		i := strings.IndexByte(f, '%')
-		if i < 0 {
-			parts = append(parts, tlPart{Text: f})
-			break
-		}
-		if i > 0 {
-			parts = append(parts, tlPart{Text: f[:i]})
-		}
-		if i+1 < len(f) && f[i+1] == '%' {
-			parts = append(parts, tlPart{Text: "%"})
-			f = f[i+2:]
-			continue
-		}
-		if i+1 >= len(f) || vi >= len(values) {
-			parts = append(parts, tlPart{Text: f[i:]})
-			break
-		}
-		verb := f[i+1]
-		parts = append(parts, tlPart{Text: fmt.Sprintf("%"+string(verb), values[vi]), LTR: true})
-		vi++
-		f = f[i+2:]
-	}
-	return parts
+	return tlFormatFill(tbl, key, len(values), func(i int, verb byte) []tlPart {
+		return []tlPart{{Text: fmt.Sprintf("%"+string(verb), values[i]), LTR: true}}
+	})
 }
 
 // tlFormatParts fills a catalog format with parts that are already in the right direction.
 func tlFormatParts(tbl map[string]string, key string, values ...[]tlPart) []tlPart {
+	return tlFormatFill(tbl, key, len(values), func(i int, _ byte) []tlPart {
+		return values[i]
+	})
+}
+
+// tlFormatFill fills a catalog format with the parts of one value per verb.
+func tlFormatFill(tbl map[string]string, key string, n int, value func(int, byte) []tlPart) []tlPart {
 	f := tbl[key]
 	var parts []tlPart
 	vi := 0
@@ -73,11 +56,12 @@ func tlFormatParts(tbl map[string]string, key string, values ...[]tlPart) []tlPa
 			f = f[i+2:]
 			continue
 		}
-		if i+1 >= len(f) || vi >= len(values) {
+		if i+1 >= len(f) || vi >= n {
 			parts = append(parts, tlPart{Text: f[i:]})
 			break
 		}
-		parts = append(parts, values[vi]...)
+		verb := f[i+1]
+		parts = append(parts, value(vi, verb)...)
 		vi++
 		f = f[i+2:]
 	}
@@ -219,8 +203,11 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 
 // tlConsoleView builds the lines under the console's count and the private-values warning.
 func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.ConsoleEvidence) ([][]tlPart, string) {
-	hasConsole, hasPageOrConsole := false, false
+	hasConsole, hasPageOrConsole, anyOrderUncertain := false, false, false
 	for _, r := range ev.Rows {
+		if r.OrderUncertain {
+			anyOrderUncertain = true
+		}
 		switch r.Kind {
 		case "console":
 			hasConsole, hasPageOrConsole = true, true
@@ -247,6 +234,9 @@ func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.Consol
 			} else {
 				lines = append(lines, tlFormat(tbl, "tl.c.clock", ce.ClockErrorMs))
 			}
+		}
+		if anyOrderUncertain {
+			lines = append(lines, []tlPart{{Text: tbl["tl.c.uncertain"]}})
 		}
 		if ce.BrowserFull {
 			lines = append(lines, []tlPart{{Text: tbl["tl.c.full"]}})
@@ -371,20 +361,6 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		browser := t.Device != nil && t.Device.Mode == "devtools"
 		v := timelineViewOf(tbl, lang, browser, a.Evidence)
 		fmt.Fprintf(b, "\n## %s: %s (%s %d)\n\n", tbl["tl.title"], mdLine(mdTestName(t)), tbl["attempt"], a.Number)
-		if line := tlPlain(v.Count); line != "" {
-			fmt.Fprintf(b, "%s\n", line)
-		}
-		for _, c := range v.Console {
-			fmt.Fprintf(b, "%s\n", tlPlain(c))
-		}
-		if v.Private != "" {
-			fmt.Fprintf(b, "%s\n", v.Private)
-		}
-		if len(v.Console) == 0 {
-			for _, c := range v.Cuts {
-				fmt.Fprintf(b, "%s\n", tlPlain(c))
-			}
-		}
 		rows := v.Rows
 		if len(rows) > 10 {
 			rows = rows[len(rows)-10:]
@@ -397,21 +373,56 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 			}
 			lines[i] = line
 		}
+		fence := ""
 		if len(lines) > 0 {
 			n := longestBackticks(lines) + 1
 			if n < 3 {
 				n = 3
 			}
-			fence := strings.Repeat("`", n)
+			fence = strings.Repeat("`", n)
+		}
+		if len(v.Console) == 0 {
+			if line := tlPlain(v.Count); line != "" {
+				fmt.Fprintf(b, "%s\n", line)
+			}
+			for _, c := range v.Cuts {
+				fmt.Fprintf(b, "%s\n", tlPlain(c))
+			}
+			if fence != "" {
+				fmt.Fprintf(b, "\n%s%s\n", fence, "text")
+				for _, line := range lines {
+					b.WriteString(line + "\n")
+				}
+				b.WriteString(fence + "\n")
+			}
+			if len(v.Last) > 0 {
+				fmt.Fprintf(b, "\n%s\n", tlPlain(v.Last))
+			}
+			if v.Note != "" {
+				fmt.Fprintf(b, "\n%s\n", v.Note)
+			}
+			continue
+		}
+		if line := tlPlain(v.Count); line != "" {
+			fmt.Fprintf(b, "%s\n\n", line)
+		}
+		for _, c := range v.Console {
+			fmt.Fprintf(b, "- %s\n", tlPlain(c))
+		}
+		if v.Private != "" {
+			fmt.Fprintf(b, "\n%s\n", v.Private)
+		}
+		if fence != "" {
 			fmt.Fprintf(b, "\n%s%s\n", fence, "text")
 			for _, line := range lines {
 				b.WriteString(line + "\n")
 			}
 			b.WriteString(fence + "\n")
 		}
-		if len(v.Console) > 0 {
+		if len(v.Cuts) > 0 {
+			b.WriteString("\n")
 			for _, c := range v.Cuts {
-				fmt.Fprintf(b, "%s\n", tlPlain(c))
+				fmt.Fprintf(b, "- %s\n", tlPlain(c))
 			}
 		}
 		if len(v.Last) > 0 {

@@ -265,38 +265,19 @@ func detail(t Test) string {
 
 // evidenceCountLine is the one English line JUnit shows for the sent-key evidence before a failed step.
 func evidenceCountLine(ev *runner.Evidence) string {
-	if ev.Console == nil {
-		return legacyEvidenceCountLine(ev)
-	}
 	var parts []string
 	if k := evidenceKeysLine(ev); k != "" {
 		parts = append(parts, k)
 	}
-	if c := evidenceConsoleLine(ev); c != "" {
-		parts = append(parts, c)
+	if ev.Console != nil {
+		if c := evidenceConsoleLine(ev); c != "" {
+			parts = append(parts, c)
+		}
 	}
 	if len(parts) == 0 {
 		return ""
 	}
 	return "before the failure: " + strings.Join(parts, ", ")
-}
-
-func legacyEvidenceCountLine(ev *runner.Evidence) string {
-	if ev.Keys == "unavailable" {
-		return "before the failure: sent keys not available on a worker target"
-	}
-	if ev.Counts.Keys == 0 && ev.Counts.NotConfirmed == 0 {
-		return "before the failure: no press_dpad or press_key sent"
-	}
-	noun := "keys"
-	if ev.Counts.Keys == 1 {
-		noun = "key"
-	}
-	s := fmt.Sprintf("before the failure: %d %s sent", ev.Counts.Keys, noun)
-	if ev.Counts.NotConfirmed > 0 {
-		s += fmt.Sprintf(", %d not confirmed", ev.Counts.NotConfirmed)
-	}
-	return s
 }
 
 func evidenceKeysLine(ev *runner.Evidence) string {

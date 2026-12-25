@@ -487,7 +487,7 @@ func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 		"tl.c.count", "tl.c.off", "tl.c.none", "tl.c.none.errors", "tl.c.failed",
 		"tl.r.no_answer", "tl.r.refused", "tl.r.no_command", "tl.r.closed", "tl.r.too_many_values",
 		"tl.c.unsupported", "tl.c.keeps", "tl.c.full", "tl.c.reloaded", "tl.c.clock", "tl.c.approx",
-		"tl.c.cut", "tl.c.earlier", "tl.c.long", "tl.c.private"}
+		"tl.c.cut", "tl.c.earlier", "tl.c.long", "tl.c.private", "tl.c.uncertain"}
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
 		for _, k := range want {
 			if htmlText[lang][k] == "" {

@@ -11,9 +11,10 @@ Step s4: assert — title is not visible
 ## Before the failure: none (Attempt 1)
 
 Keys sent: 1; not confirmed: 0
-Page errors: 0; console lines: 0
-The browser holds no console messages from this test.
-The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
+
+- Page errors: 0; console lines: 0
+- The browser holds no console messages from this test.
+- The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
 
 ```text
 15:04:05.704  -0.500 s  s1  step started: press_dpad

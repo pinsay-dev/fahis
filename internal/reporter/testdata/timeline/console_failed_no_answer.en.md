@@ -11,7 +11,8 @@ Step s4: assert — title is not visible
 ## Before the failure: failed_no_answer (Attempt 1)
 
 Keys sent: 8; not confirmed: 1
-The console could not be read: the page or the browser did not answer in time.
+
+- The console could not be read: the page or the browser did not answer in time.
 
 ```text
 15:04:05.904  -0.300 s  s3  key sent: SELECT, the browser replied in 5 ms

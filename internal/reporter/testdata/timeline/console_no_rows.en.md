@@ -10,6 +10,6 @@ Step s4: assert — title is not visible
 
 ## Before the failure: no_rows (Attempt 1)
 
-Page errors: 0; console lines: 0
-The browser holds no console messages from this test.
-The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
+- Page errors: 0; console lines: 0
+- The browser holds no console messages from this test.
+- The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
