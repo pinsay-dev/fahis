@@ -337,3 +337,34 @@ func TestEvidenceConsoleQAValueOfAnEarlierAttempt(t *testing.T) {
 			map[string]string{"text the first test typed": typed, "sensitive text shown in the first test": shown})
 	})
 }
+
+// The same text with other white space: Fahis reads a shown text with its spaces collapsed, the page logs it as it is in
+// the page; and a one-line field drops the line break of a typed text (Fahis then fails the fill). AC 19, 22.
+func TestEvidenceConsoleQAWhiteSpace(t *testing.T) {
+	skipWithoutChrome(t)
+	shown, typed := consoleSecret(t), consoleSecret(t)
+	port := startConsoleQAPage(t, "", `console.log('W1 ' + id('shown').textContent);`)
+	evalSpeedPage(t, port, `(function () {
+  document.getElementById('shown').innerHTML = `+jsonQ(shown[:12]+"\n      "+shown[12:]+"&nbsp;x")+`;
+  document.getElementById('name').addEventListener('input', function (e) { console.log('W2 ' + e.target.value); });
+})()`)
+	dir := consoleQAProject(t, port, "all")
+	rig := newTBRig(t)
+	s := &tbSteps{}
+	s.assert(predExists("shown"))
+	s.dpad("SELECT")
+	s.fill("name", typed[:12]+"\n"+typed[12:])
+	file := writeConsoleTest(t, dir, "space.fahis.yaml", "evidence console white space", s, "")
+	r := runEvidence(t, rig, dir, file)
+	rig.noToolCalls()
+	ev := r.evidence(t)
+	if ev.StepID != "s3" {
+		t.Fatalf("failed at %s, want the fill", ev.StepID)
+	}
+	rows := consoleQARead(t, ev)
+	for _, c := range []struct{ marker, what, secret string }{{"W1", "sensitive text", shown}, {"W2", "typed text", typed}} {
+		if row := consoleQARow(t, rows, c.marker); strings.Contains(row, c.secret[:12]) || strings.Contains(row, c.secret[12:]) {
+			t.Errorf("%s: the %s is in the row", c.marker, c.what)
+		}
+	}
+}
