@@ -253,7 +253,11 @@ func evidenceCountLine(ev *runner.Evidence) string {
 	if ev.Keys == "unavailable" {
 		return "before the failure: sent keys not available on a worker target"
 	}
-	s := fmt.Sprintf("before the failure: %d keys sent", ev.Counts.Keys)
+	noun := "keys"
+	if ev.Counts.Keys == 1 {
+		noun = "key"
+	}
+	s := fmt.Sprintf("before the failure: %d %s sent", ev.Counts.Keys, noun)
 	if ev.Counts.NotConfirmed > 0 {
 		s += fmt.Sprintf(", %d not confirmed", ev.Counts.NotConfirmed)
 	}

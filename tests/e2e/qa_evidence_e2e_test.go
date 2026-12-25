@@ -229,7 +229,7 @@ func TestEvidenceQAKeyWithoutReply(t *testing.T) {
 			t.Errorf("%s says SELECT was sent:\n%s", what, text)
 		}
 	}
-	evidenceQAHolds(t, "JUnit", evidenceQAReport(t, rig, dir, r, "junit", "en"), "before the failure: 1 keys sent, 1 not confirmed")
+	evidenceQAHolds(t, "JUnit", evidenceQAReport(t, rig, dir, r, "junit", "en"), "before the failure: 1 key sent, 1 not confirmed")
 }
 
 func TestEvidenceQAOver200Keys(t *testing.T) {

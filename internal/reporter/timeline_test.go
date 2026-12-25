@@ -451,6 +451,24 @@ func TestTimelineJUnitDetail(t *testing.T) {
 	if s := string(x); !strings.Contains(s, "before the failure: 8 keys sent") || strings.Contains(s, "not confirmed") {
 		t.Fatalf("a zero not-confirmed count is shown:\n%s", x)
 	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{Keys: 1}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: 1 key sent") || strings.Contains(s, "1 keys sent") {
+		t.Fatalf("one key is not \"1 key sent\":\n%s", x)
+	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{NotConfirmed: 1}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: 0 keys sent, 1 not confirmed") {
+		t.Fatalf("zero keys with one not confirmed is wrong:\n%s", x)
+	}
 	x, err = RenderJUnit(BuildRecord(run(tlWorkerTest())))
 	if err != nil {
 		t.Fatal(err)
