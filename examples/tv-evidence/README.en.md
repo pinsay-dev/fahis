@@ -9,6 +9,7 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `mode` | The mode (default `plain`) |
 | `s` | A text the mode uses (default `demo`) |
 | `n` | A number the mode uses |
+| `show` | `1` shows `s` in the element `#shown` (empty otherwise) |
 
 | Mode | On SELECT |
 |---|---|
