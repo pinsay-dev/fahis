@@ -1918,6 +1918,7 @@ Repeated waits and observations may be compacted only when semantics are preserv
 - A test with `expect` is attempted once. After the attempt the failing leaf step is compared with `expect`: a match on step (the failing chain includes it), error code and message makes the test `passed` with an `expectation` record `{result, step, errorCode, matched: true, actualStep, actualCode, actualMessage}`; a passing attempt makes it `failed` with `ASSERTION_FAILED` and an extra step `expect` (false-pass guard); a failure elsewhere or with another code makes it `failed` with an extra `expect` step naming both. A failure at `preflight`, `requires`, `setup`, `pass-rule` or `expect`, or with `INVALID_INPUT`, `POLICY_DENIED`, `UNSUPPORTED_CAPABILITY` or an infrastructure code, never satisfies `expect`; `infrastructure_error` and cancellation are never turned into a pass.
 - Every failed step that is not cleanup or cancelled records `expected` and `actual` (human lines: predicate kind, selector summary, expected value with its match profile; observed value, "no element matches", "N elements match", or the error) and `detail` (the `Check` detail), and, when `privacy.failureScreenshots` is not `off`, a `failure_screenshot` artifact tied to the step (`failures/<id>.png`, 5-second budget of its own, local sessions only; worker targets record a skipped `failure-screenshot` step). A screenshot failure or a masking failure never changes the result. The console, the HTML report and JUnit print the step, code, message, `expected`, `actual`, the detail lines and the screenshot path; an expected failure is printed as `passed (expected failure at STEP: CODE)` and JUnit carries `fahis.expected.*` and `fahis.actual.*` properties.
 - Every failed attempt that is not cancelled records `evidence` when `privacy.failureKeys` is `on` (the default): the step starts and rows for key commands, `fill`, `erase_text` and `measure_response` up to the failed step (the last 200 of each list, counts over the whole attempt). A `fill` or `erase_text` row has no text or length; an expected failure and `end-check` or `pass-rule` failures have it, a failure before the first step or only in `finally` does not; a worker target records `keys: "unavailable"`.
+- A failed attempt records the page's console only when `privacy.failureConsole` is `errors` or `all` (default `off`, set per project; browser TV targets only). It is read after the failure on a second connection and adds at most 2 seconds to a failed attempt: the last 100 lines and up to 20 older errors, 500 characters a line after masking, a line over 1 MB counted and not read, page load times, the measured clock error and `orderUncertain`; a line logged after the failure is not shown. The report says that masking cannot recognise every name, token or encoded value and to read the lines before sharing; an older Fahis refuses a config with the key and a `run.json` with the new fields.
 - A test that fails does not stop the run: each test has its own attempt and result; only `--fail-fast` stops admitting new tests.
 
 Results:
@@ -2392,6 +2393,8 @@ Automatic detection is imperfect; explicit project configuration remains necessa
 
 An MCP agent cannot request arbitrary host environment values. `secretEnv` must be explicitly allowlisted.
 
+Console text of a browser TV target is recorded only when `privacy.failureConsole` is `errors` or `all`; it is masked before it is stored or shown: values known in this run (also URL-encoded, JSON-escaped or with other white space), control and direction characters, addresses, secret-named values, Bearer tokens and JWTs, emails and phones. Masking cannot find every value, and the report says so: not a name, an address or a token the server issued without a known name, nor a part of a known value, nor a value in Base64, hex, reversed, split over two lines or changed in case. JUnit carries counts only; MCP returns no console text.
+
 ### 17.3 Screenshots/video
 
 Default screenshots: `off`.
@@ -2472,6 +2475,7 @@ JUnit represents flaky tests and infrastructure failures as unsuccessful, with d
 No healed or retried result is presented as an ordinary pass.
 
 - A failed attempt's `evidence` (step starts and the keys sent before the failed step) is in `run.json` in full, under the failed step in HTML, as the last 10 rows and the counts in Markdown, and as the counts in JUnit; `privacy.failureKeys: "off"` leaves it out.
+- A failed browser TV attempt's console evidence, when `privacy.failureConsole` is on, is in `run.json` in full, in the timeline under the failed step in HTML, as the last rows and the counts in Markdown, and as the counts in JUnit; the report says when the console is off and that it is recorded only on browser TV targets.
 
 ## 19. Distribution and release engineering
 
@@ -3040,6 +3044,7 @@ Schema 1 rejects unknown fields. Additions that change accepted inputs require a
 - D54 — Tests have no script or expression step; `copy_text` captures, `text` contains/regex/negate, `digits`, `run_flow` `when` and `repeat` `while` cover what scripts were used for — Claude (lead), 2026-12-04.
 - D55 — Failure screenshots are on by default and masked (`privacy.failureScreenshots`), independent of `privacy.screenshots`, local run directory only — maintainer request, recorded by the lead, 2026-12-04.
 - D56 — Sent keys are in a failed attempt's report by default; `privacy.failureKeys: off` leaves them out — maintainer decision, 2026-12-24.
+- D57 — Console text is off by default and set per project; no masking can find every private value — maintainer decision, 2026-12-24.
 
 ## Open questions
 

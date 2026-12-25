@@ -9,6 +9,7 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `mode` | The mode (default `plain`) |
 | `s` | A text the mode uses (default `demo`) |
 | `n` | A number the mode uses |
+| `show` | `1` shows `s` in the element `#shown` (empty otherwise) |
 
 | Mode | On SELECT |
 |---|---|
@@ -26,4 +27,4 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `fakedate` | replaces `Date` and `Date.now` by a clock in 1999, then logs `FAKE` |
 | `echo` | the key handler logs `key <name>` for every key, from the load on |
 
-Fahis does not read the page's console. The modes from `silent` to `echo` that log lines are test pages for later work.
+After a failed step, Fahis reads the page's console when `privacy.failureConsole` is `errors` or `all` (off by default; see [Reports](../../docs/en/reports.md#before-the-failure)). The modes from `silent` to `echo` that log lines are the pages for those tests.

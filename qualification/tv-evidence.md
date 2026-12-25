@@ -1,0 +1,49 @@
+# Evidence: the page's console in a failed run's report
+
+## What it shows
+
+On a browser TV target, a failed `fahis run` records the page's console when `privacy.failureConsole` is `errors` or
+`all`: the console lines and page load times in one timeline with the sent keys, masked before they are stored, within
+the stated limits. A passing run sends the browser nothing new.
+
+## What it does not show
+
+- No television; browser TV targets only.
+- One Chromium 63 build; other old engines and TV browser builds were not run.
+- On Chromium 63 the page crashes when it logs one line of 70 MB, with the setting off and on.
+
+## Run 2026-12-25, the code of 4c00dac3
+
+- Browsers: Google Chrome 159.0.8154.113, headless, macOS; Chromium 63.0.3239.0, headless, in a Linux container
+  (amd64, emulated) ([tizen-browser-chromium63.md](tizen-browser-chromium63.md)).
+- What ran: the 31 `TestEvidence…` tests in `tests/e2e`, 18 for the console and 13 for the keys.
+- The first run on Chromium 63 at 4c00dac3 had 30 of 31: one test expected an error's later name in the line, and
+  Chromium 63 keeps the name the error was made with. No secret was in any file. The test was corrected, the product was
+  not changed, and all 31 were run again on both browsers.
+
+```sh
+FAHIS_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  go test -tags e2e ./tests/e2e -run TestEvidence -count=1 -v
+FAHIS_CHROME="$PWD/qualification/tizen-browser-chromium63/chrome63-wrapper.sh" \
+  go test -tags e2e ./tests/e2e -run TestEvidence -count=1 -v
+```
+
+| | Chrome 159.0.8154.113, headless, macOS | Chromium 63.0.3239.0, headless, Linux container (amd64, emulated) |
+|---|---|---|
+| Result | 31 of 31 pass, 279 s | 31 of 31 pass, 408 s |
+| Page times against Fahis's | within 2 ms in all 13 reads that log it | within 2 ms in all 12 reads that log it |
+| Hung page, no `finally`, 3 pairs, time added by the setting | 1.20 s (median) on 13.0 s | 1.20 s (median) on 13.0 s |
+| 5,000 debug lines, time added | 18 ms | 105 ms |
+| Test after a hung page, same run | passes with the setting off and on | passes with the setting off and on |
+| One line of 70 MB | counted, not read; the attempt takes 0.68 s instead of 0.22 s; the next test passes off and on | the page dies when it logs it, off and on; the next test is an infrastructure error off and on; 36.3 s instead of 35.1 s |
+| WebSockets | 1 on a passing run (`errors`, `all`) and with the default; 2 on a failing run with it on | the same |
+
+On Chrome 159 one of the three hung-page runs with the setting on ended after 9.2 s instead of 14.2 s, with the same
+result. Ten more pairs all added 1.20 s. The cause of the shorter run is not known.
+
+## Limits
+
+- No television was driven; the evidence is for browser TV targets only.
+- One Chromium 63 build was run. Chromium versions between 63 and current Chrome were not run one by one.
+- On Chromium 63 the page crashes when it logs one line of 70 MB, with the setting off and on; the test after it cannot
+  pass there. On Chrome 159 such a line is counted and not read, and the next test passes off and on.

@@ -67,6 +67,7 @@ title: التكوين
     "screenshots": "off",
     "failureScreenshots": "masked",
     "failureKeys": "on",
+    "failureConsole": "off",
     "video": false,
     "retentionDays": 7
   },
@@ -135,6 +136,7 @@ title: التكوين
 | `textMatch` | `ar` | ملف المطابقة الافتراضي للمشروع للنصوص والأسماء: `ar` أو `exact` أو `nfc` أو `ar-search` أو `ar-legacy`. يتفوق عليه `defaults.match` في الاختبار، ويتفوق `match` الخاص بالمحدّد أو الشرط على الاثنين. وهو يسري على جلسات MCP أيضاً، فيقارن الاستكشاف والاختبار المصدَّر منه النص بالطريقة نفسها. و`"textMatch": "exact"` يعطّل التوحيد العربي في المشروع كله ([ملفات المطابقة العربية](arabic-profiles.md#الافتراضي-وكيفية-التعطيل)). |
 | `privacy.failureScreenshots` | `masked` | اللقطة التي يأخذها `fahis run` عند فشل خطوة: `off` أو `masked` (تُطلى العناصر الحساسة بالأسود؛ ولا لقطة إن تعذّر ضمان الإخفاء) أو `explicit` (كما التُقطت؛ ولا تُسمح إلا مع `"screenshots": "explicit"`، وإلا `INVALID_INPUT`). وهي مستقلة عن `privacy.screenshots`، ولا تغيّر نتيجة الاختبار أبداً، وتبقى في مجلد التشغيل المحلي ([الاختبارات السلبية وأدلة الفشل](negative-tests.md#لقطة-الفشل)). |
 | `privacy.failureKeys` | `on` | `on` أو `off`. يسجّل ما أُرسل قبل الخطوة الفاشلة في `evidence` الخاص بالمحاولة ([قبل الفشل](reports.md#قبل-الفشل))؛ و`off` لا يسجّله. |
+| `privacy.failureConsole` | `off` | `off` أو `errors` أو `all`. مع `errors` أو `all` يُقرأ كونسول الصفحة بعد خطوة فاشلة وتكون أسطره في `evidence` الخاص بالمحاولة ([قبل الفشل](reports.md#قبل-الفشل)): يُبقي `errors` أسطر الأخطاء فقط، و`all` كل المستويات. أهداف التلفاز في المتصفح فقط؛ ولا يسجّل أي هدف آخر نص كونسول. |
 
 ## الأسرار
 

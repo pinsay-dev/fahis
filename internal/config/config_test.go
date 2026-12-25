@@ -663,3 +663,57 @@ func TestFailureKeysPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestFailureConsolePolicy(t *testing.T) {
+	load := func(t *testing.T, content string) (Config, error) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "fahis.config.json")
+		writeFile(t, path, content)
+		loaded, err := Load(Options{
+			ExplicitPath: path,
+			Env:          envFrom(map[string]string{"FAHIS_HOME": t.TempDir()}),
+		})
+		return loaded.Config, err
+	}
+
+	c, err := load(t, `{"language":"en"}`)
+	if err != nil {
+		t.Fatalf("load without failureConsole: %v", err)
+	}
+	if c.Privacy.FailureConsole != "off" {
+		t.Fatalf("default failureConsole = %q, want off", c.Privacy.FailureConsole)
+	}
+
+	for _, value := range []string{"off", "errors", "all"} {
+		c, err = load(t, `{"privacy":{"failureConsole":"`+value+`"}}`)
+		if err != nil {
+			t.Fatalf("load failureConsole %s: %v", value, err)
+		}
+		if c.Privacy.FailureConsole != value {
+			t.Fatalf("failureConsole = %q, want %q", c.Privacy.FailureConsole, value)
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		value   string
+		wantMsg string
+	}{
+		{"on", `"on"`, "privacy.failureConsole"},
+		{"empty", `""`, "privacy.failureConsole"},
+		{"true", `true`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := load(t, `{"privacy":{"failureConsole":`+tc.value+`}}`)
+			if err == nil {
+				t.Fatal("expected validation error, got nil")
+			}
+			if got := errcode.CodeOf(err); got != errcode.InvalidInput {
+				t.Fatalf("code = %q, want %q (err=%v)", got, errcode.InvalidInput, err)
+			}
+			if tc.wantMsg != "" && !strings.Contains(err.Error(), tc.wantMsg) {
+				t.Fatalf("error %q does not name %q", err.Error(), tc.wantMsg)
+			}
+		})
+	}
+}
