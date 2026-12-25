@@ -153,6 +153,8 @@ type eraseField struct {
 	metaOnEnd bool   // the cursor is at the end
 	hint      string // shown as the text (and showing-hint true) while the value is empty
 	noShowing bool   // showing-hint is unavailable (the server refuses to read it)
+	readTimes []time.Time
+	keyTimes  []time.Time
 }
 
 func (f *eraseField) server(t *testing.T) *UIA2 {
@@ -177,6 +179,7 @@ func (f *eraseField) server(t *testing.T) *UIA2 {
 			writeUIA2JSON(w, f.hint)
 		case strings.HasSuffix(r.URL.Path, "/element/el-1/text"):
 			f.log = append(f.log, "read")
+			f.readTimes = append(f.readTimes, time.Now())
 			if f.text == "" {
 				writeUIA2JSON(w, f.hint)
 			} else {
@@ -200,6 +203,7 @@ func (f *eraseField) server(t *testing.T) *UIA2 {
 				entry += "+meta" + itoa(body.MetaState)
 			}
 			f.log = append(f.log, entry)
+			f.keyTimes = append(f.keyTimes, time.Now())
 			if body.Keycode == 123 && body.MetaState == metaCtrlOn {
 				f.metaOnEnd = true
 			}
@@ -243,6 +247,15 @@ func TestExecEraseText(t *testing.T) {
 		}
 		if f.text != "مرحبا بالع" {
 			t.Fatalf("text = %q", f.text)
+		}
+		if len(f.readTimes) == 0 || len(f.keyTimes) == 0 {
+			t.Fatalf("readTimes = %v, keyTimes = %v", f.readTimes, f.keyTimes)
+		}
+		if res.DispatchedAt.Before(f.readTimes[0]) {
+			t.Fatalf("DispatchedAt = %v, before the first read at %v", res.DispatchedAt, f.readTimes[0])
+		}
+		if res.DispatchedAt.After(f.keyTimes[0]) {
+			t.Fatalf("DispatchedAt = %v, after the first key at %v", res.DispatchedAt, f.keyTimes[0])
 		}
 	})
 	t.Run("an unfocused field is clicked first, a focused one is not", func(t *testing.T) {

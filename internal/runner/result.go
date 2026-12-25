@@ -73,6 +73,8 @@ type Attempt struct {
 	// Warnings are what the session noted while opening (target.Opened.Warnings), e.g. a replaced automation
 	// helper or an unavailable IME.
 	Warnings []string `json:"warnings,omitempty"`
+	// Evidence is what Fahis did up to a failed step (privacy.failureKeys on); nil otherwise.
+	Evidence *Evidence `json:"evidence,omitempty"`
 }
 
 // TestResult is one test on one target.

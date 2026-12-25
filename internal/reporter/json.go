@@ -93,13 +93,14 @@ type Test struct {
 
 // Attempt is one execution of a test.
 type Attempt struct {
-	Number     int           `json:"number"`
-	Result     runner.Result `json:"result"`
-	ErrorCode  string        `json:"errorCode,omitempty"`
-	StartedAt  time.Time     `json:"startedAt"`
-	DurationMs int64         `json:"durationMs"`
-	Steps      []Step        `json:"steps"`
-	Warnings   []string      `json:"warnings,omitempty"`
+	Number     int              `json:"number"`
+	Result     runner.Result    `json:"result"`
+	ErrorCode  string           `json:"errorCode,omitempty"`
+	StartedAt  time.Time        `json:"startedAt"`
+	DurationMs int64            `json:"durationMs"`
+	Steps      []Step           `json:"steps"`
+	Warnings   []string         `json:"warnings,omitempty"`
+	Evidence   *runner.Evidence `json:"evidence,omitempty"`
 }
 
 // Step is one step of an attempt. Outcome is the dispatch certainty (confirmed, failed, unknown, not_started).
@@ -165,7 +166,8 @@ func BuildRecord(r *runner.RunResult) *Record {
 		}
 		for _, a := range t.Attempts {
 			ra := Attempt{Number: a.Number, Result: a.Result, ErrorCode: a.ErrorCode, StartedAt: a.Started.UTC(),
-				DurationMs: a.DurationMs, Warnings: scrubAll(a.Warnings, scrub), Steps: []Step{}}
+				DurationMs: a.DurationMs, Warnings: scrubAll(a.Warnings, scrub), Steps: []Step{},
+				Evidence: copyEvidence(a.Evidence, scrub)}
 			for _, s := range a.Steps {
 				check := s.Check
 				if check != nil {
@@ -197,6 +199,36 @@ func BuildRecord(r *runner.RunResult) *Record {
 		}
 	}
 	return rec
+}
+
+// copyEvidence copies the sent-key evidence deeply and scrubs the key names. Step ids stay as they are in Step.ID, so the reports find the failed step.
+func copyEvidence(in *runner.Evidence, scrub func(string) string) *runner.Evidence {
+	if in == nil {
+		return nil
+	}
+	out := *in
+	if in.Cut != nil {
+		c := *in.Cut
+		out.Cut = &c
+	}
+	if in.Rows != nil {
+		out.Rows = make([]runner.EvidenceRow, len(in.Rows))
+		for i, r := range in.Rows {
+			nr := r
+			nr.Key = scrub(r.Key)
+			nr.Keys = scrubAll(r.Keys, scrub)
+			if r.Confirmed != nil {
+				v := *r.Confirmed
+				nr.Confirmed = &v
+			}
+			if r.ReplyMs != nil {
+				v := *r.ReplyMs
+				nr.ReplyMs = &v
+			}
+			out.Rows[i] = nr
+		}
+	}
+	return &out
 }
 
 // copyResponse copies a measure_response result deeply and scrubs the texts that name the page: the browser and

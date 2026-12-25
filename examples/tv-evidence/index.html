@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tv-evidence</title>
+<style>
+html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #111111; color: #eeeeee; font-family: sans-serif; }
+#grid { position: absolute; left: 20px; top: 20px; width: 600px; white-space: nowrap; }
+.card { display: inline-block; vertical-align: top; width: 124px; height: 58px; margin: 4px; background: #333333; color: #eeeeee; line-height: 58px; text-align: center; box-sizing: border-box; }
+.card:focus { background: orange; outline: none; }
+#status { position: absolute; left: 20px; top: 100px; }
+#seen { position: absolute; left: 20px; top: 130px; }
+#name { position: absolute; left: 20px; top: 170px; width: 300px; height: 32px; }
+#frame { position: absolute; left: 500px; top: 100px; width: 400px; height: 200px; border: 1px solid #555555; }
+</style>
+</head>
+<body>
+<div id="grid">
+<div class="card" id="card-0" tabindex="-1">0</div>
+<div class="card" id="card-1" tabindex="-1">1</div>
+<div class="card" id="card-2" tabindex="-1">2</div>
+</div>
+<div id="status">ready</div>
+<div id="seen">0</div>
+<input id="name" type="text">
+<script>
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(location.search);
+  var mode = params.get('mode') || 'plain';
+  var s = params.get('s');
+  if (s === null) {
+    s = 'demo';
+  }
+  var n = null;
+  if (params.get('n') !== null) {
+    n = parseInt(params.get('n'), 10);
+    if (isNaN(n)) {
+      n = 0;
+    }
+  }
+
+  function number(defaultValue) {
+    return n === null ? defaultValue : n;
+  }
+
+  var cards = [
+    document.getElementById('card-0'),
+    document.getElementById('card-1'),
+    document.getElementById('card-2')
+  ];
+  var statusEl = document.getElementById('status');
+  var seenEl = document.getElementById('seen');
+  var current = 0;
+  var seen = 0;
+
+  function focusCard(index) {
+    current = (index + cards.length) % cards.length;
+    cards[current].focus();
+  }
+
+  function keyName(e) {
+    var k = e.key || '';
+    var code = e.keyCode || e.which;
+    if (k === 'ArrowLeft' || code === 37) { return 'LEFT'; }
+    if (k === 'ArrowRight' || code === 39) { return 'RIGHT'; }
+    if (k === 'ArrowUp' || code === 38) { return 'UP'; }
+    if (k === 'ArrowDown' || code === 40) { return 'DOWN'; }
+    if (k === 'Enter' || code === 13) { return 'SELECT'; }
+    if (k === 'Backspace' || code === 8) { return 'DEL'; }
+    if (k === 'Tab' || code === 9) { return 'TAB'; }
+    if (k) { return k; }
+    return String(code);
+  }
+
+  function busyWait(ms) {
+    var start = performance.now();
+    while (performance.now() - start < ms) {
+    }
+  }
+
+  function repeatChar(ch, count) {
+    var parts = [];
+    var i;
+    for (i = 0; i < count; i++) {
+      parts.push(ch);
+    }
+    return parts.join('');
+  }
+
+  function reloadFlag() {
+    try {
+      return sessionStorage.getItem('tv-evidence-reload') === '1';
+    } catch (e) {
+      return window.name === 'tv-evidence-reload';
+    }
+  }
+
+  function setReloadFlag() {
+    try {
+      sessionStorage.setItem('tv-evidence-reload', '1');
+    } catch (e) {
+    }
+    window.name = 'tv-evidence-reload';
+  }
+
+  function fakeDate() {
+    var RealDate = Date;
+    var fixed = 915148800000;
+    function FakeDate(a, b, c, d, e, f, g) {
+      if (!(this instanceof FakeDate)) {
+        return new RealDate(fixed).toString();
+      }
+      switch (arguments.length) {
+      case 0: return new RealDate(fixed);
+      case 1: return new RealDate(a);
+      case 2: return new RealDate(a, b);
+      case 3: return new RealDate(a, b, c);
+      case 4: return new RealDate(a, b, c, d);
+      case 5: return new RealDate(a, b, c, d, e);
+      case 6: return new RealDate(a, b, c, d, e, f);
+      default: return new RealDate(a, b, c, d, e, f, g);
+      }
+    }
+    FakeDate.now = function () {
+      return fixed;
+    };
+    FakeDate.parse = RealDate.parse;
+    FakeDate.UTC = RealDate.UTC;
+    FakeDate.prototype = RealDate.prototype;
+    window.Date = FakeDate;
+  }
+
+  function logSecrets() {
+    console.log('L1 ' + s);
+    console.log('L2 ' + encodeURIComponent(s));
+    console.log('L3 ' + JSON.stringify({ v: s }));
+    console.log('L4', { v: s });
+    console.log('L5', new Error('E ' + s));
+    var img = new Image();
+    img.src = 'missing.png?token=' + s;
+    var img2 = new Image();
+    img2.src = 'https://user:' + s + '@127.0.0.1:1/x.png';
+    console.log('L6 token=' + s);
+    setTimeout(function () {
+      throw new Error('L7 ' + s);
+    }, 0);
+    Promise.reject(new Error('L8 ' + s));
+    console.log('L9 someone@example.com');
+    console.log('L10 +966 50 123 4567');
+    console.log('L11 Bearer abc.def');
+    console.log('L12 eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl');
+  }
+
+  function logCut() {
+    var i;
+    var head;
+    for (i = 470; i <= 505; i++) {
+      head = 'C' + i + ' ';
+      console.error(head + repeatChar('x', i - head.length) + s + ' end');
+    }
+  }
+
+  function logFlood() {
+    console.error('BEFORE FLOOD');
+    var count = number(5000);
+    var i;
+    for (i = 0; i < count; i++) {
+      console.debug('flood ' + i);
+    }
+  }
+
+  function logLong() {
+    var mb = number(70);
+    var chunk = repeatChar('x', 1024);
+    var parts = [];
+    var i;
+    for (i = 0; i < mb * 1024; i++) {
+      parts.push(chunk);
+    }
+    console.log(parts.join(''));
+  }
+
+  function logMarkup() {
+    console.log('<img src=x onerror=alert(1)>');
+    console.log('```');
+    console.log('# x');
+    console.log('\u001b[31m');
+    console.log('\u202eabc');
+  }
+
+  function runMode() {
+    if (mode === 'busy') {
+      busyWait(number(800));
+    } else if (mode === 'hang') {
+      setTimeout(function () {
+        busyWait(number(20000));
+      }, 500);
+    } else if (mode === 'secrets') {
+      logSecrets();
+    } else if (mode === 'cut') {
+      logCut();
+    } else if (mode === 'flood') {
+      logFlood();
+    } else if (mode === 'long') {
+      logLong();
+    } else if (mode === 'reload') {
+      if (!reloadFlag()) {
+        console.log('BEFORE RELOAD');
+        setReloadFlag();
+        location.reload();
+        return;
+      }
+    } else if (mode === 'markup') {
+      logMarkup();
+    } else if (mode === 'fakedate') {
+      fakeDate();
+      console.log('FAKE');
+    }
+    statusEl.textContent = 'done';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var name = keyName(e);
+    if (mode === 'frame') {
+      seen += 1;
+      seenEl.textContent = String(seen);
+    }
+    if (mode === 'echo') {
+      console.log('key ' + name);
+    }
+    if (name === 'LEFT' || name === 'RIGHT') {
+      if (e.preventDefault) {
+        e.preventDefault();
+      } else {
+        e.returnValue = false;
+      }
+      focusCard(current + (name === 'LEFT' ? -1 : 1));
+      return;
+    }
+    if (name === 'SELECT') {
+      if (e.preventDefault) {
+        e.preventDefault();
+      } else {
+        e.returnValue = false;
+      }
+      runMode();
+    }
+  });
+
+  cards[0].focus();
+
+  if (mode === 'reload' && reloadFlag()) {
+    console.log('AFTER RELOAD');
+    statusEl.textContent = 'done';
+  }
+
+  if (mode === 'frame') {
+    document.body.setAttribute('data-ready', '0');
+    var frame = document.createElement('iframe');
+    frame.id = 'frame';
+    frame.setAttribute('srcdoc', '<!DOCTYPE html><html><body><input id="inside" type="text" autofocus></body></html>');
+    frame.onload = function () {
+      try {
+        frame.contentDocument.getElementById('inside').focus();
+      } catch (e) {
+      }
+      document.body.setAttribute('data-ready', '1');
+    };
+    document.body.appendChild(frame);
+  }
+
+  document.title = 'tv-evidence ' + mode;
+  if (mode !== 'frame') {
+    document.body.setAttribute('data-ready', '1');
+  }
+})();
+</script>
+</body>
+</html>

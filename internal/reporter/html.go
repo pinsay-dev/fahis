@@ -151,6 +151,17 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"ly.size": "المقاس", "ly.why": "سبب المتصفح", "ly.el": "العنصر", "ly.noel": "لا عنصر", "ly.largest": "أكبر الطبقات",
 		"ly.note": "عدد الطبقات خاص بإصدار هذا المتصفح. لا تقارنه بإصدار آخر ولا تستخدم الحد الأقصى نفسه معه.",
 		"unit.mb": "ميغابايت", "unit.kb": "كيلوبايت",
+		"tl.title": "قبل الفشل", "tl.time": "الوقت (UTC)", "tl.before": "قبل الفشل بـ", "tl.what": "ما حدث", "tl.step": "الخطوة",
+		"tl.kind.step": "بدأت الخطوة: %s", "tl.kind.key": "أُرسل المفتاح: %s", "tl.key.no": "المفتاح %s: غير مؤكَّد",
+		"tl.kind.fill": "أُرسل نص (لا يُعرض)", "tl.kind.erase": "أُرسل طلب مسح", "tl.text.no": "إدخال نص: غير مؤكَّد",
+		"tl.kind.measure": "measure_response: \u200f%s، عدد الضغطات المقيسة %d", "tl.measure.none": "measure_response: \u200f%s",
+		"tl.reply.browser": "ردّ المتصفح خلال %d مللي ثانية", "tl.reply.device": "ردّ الجهاز خلال %d مللي ثانية",
+		"tl.reply.browser.fast": "ردّ المتصفح في أقل من مللي ثانية", "tl.reply.device.fast": "ردّ الجهاز في أقل من مللي ثانية",
+		"tl.note":  "«أُرسل» تعني أن فاحِص أرسل المفتاح وأن المتصفح أو الجهاز ردّ. ولا يُعرف هل استلمته الصفحة أو التطبيق أو تعامل معه.",
+		"tl.count": "المفاتيح المرسلة: %d؛ غير المؤكَّدة: %d", "tl.none": "لم يُرسل press_dpad ولا press_key قبل الفشل.",
+		"tl.unavailable": "المفاتيح المرسلة غير متاحة على هدف يعمل عبر worker.",
+		"tl.cut.keys":    "لم يُعرض %d من المفاتيح وعمليات الإدخال والقياسات الأقدم", "tl.cut.steps": "لم يُعرض %d من بدايات الخطوات الأقدم",
+		"tl.last": "آخر %d من %d صفاً؛ وكلها في run.json وتقرير HTML.",
 	},
 	i18n.EN: {
 		"title": "Fahis report", "run_id": "Run ID", "version": "Fahis version", "started": "Started", "duration": "Duration",
@@ -183,6 +194,17 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"ly.size": "Size", "ly.why": "Browser's reason", "ly.el": "Element", "ly.noel": "no element", "ly.largest": "Largest layers",
 		"ly.note": "Layer counts belong to this browser version. Do not compare them, or reuse a maximum, with another version.",
 		"unit.mb": "MB", "unit.kb": "KB",
+		"tl.title": "Before the failure", "tl.time": "Time (UTC)", "tl.before": "Before the failure", "tl.what": "What happened", "tl.step": "Step",
+		"tl.kind.step": "step started: %s", "tl.kind.key": "key sent: %s", "tl.key.no": "key %s: not confirmed",
+		"tl.kind.fill": "text sent (not shown)", "tl.kind.erase": "erase sent", "tl.text.no": "text entry: not confirmed",
+		"tl.kind.measure": "measure_response: %s, %d measured presses", "tl.measure.none": "measure_response: %s",
+		"tl.reply.browser": "the browser replied in %d ms", "tl.reply.device": "the device replied in %d ms",
+		"tl.reply.browser.fast": "the browser replied in under 1 ms", "tl.reply.device.fast": "the device replied in under 1 ms",
+		"tl.note":  `"Sent" means that Fahis sent the key and the browser or device replied. Whether the page or app received or handled it is unknown.`,
+		"tl.count": "Keys sent: %d; not confirmed: %d", "tl.none": "No press_dpad or press_key was sent before the failure.",
+		"tl.unavailable": "Sent keys are not available on a worker target.",
+		"tl.cut.keys":    "%d older keys, text entries and measurements not shown", "tl.cut.steps": "%d older step starts not shown",
+		"tl.last": "The last %d of %d rows; all are in run.json and the HTML report.",
 	},
 }
 
@@ -211,6 +233,7 @@ type stepView struct {
 	ShotSrc     template.URL // failure screenshot, embedded like every artifact image
 	ShotNote    string
 	Measures    []measureView // the step's response times and layers; nil for any other step
+	Timeline    *timelineView // the attempt's timeline, on its failed step; nil otherwise
 }
 
 type attemptView struct {
@@ -218,6 +241,7 @@ type attemptView struct {
 	ResultClass string
 	ResultLabel string
 	Steps       []stepView
+	After       *timelineView // a timeline with no matching failed step, after the attempt's table
 }
 
 type artifactView struct {
@@ -279,16 +303,33 @@ func RenderHTML(rec *Record, o RenderOptions) ([]byte, error) {
 		}
 		for _, a := range t.Attempts {
 			av := attemptView{A: a, ResultClass: resultClass(a.Result), ResultLabel: resultLabel(a.Result)}
-			for _, s := range a.Steps {
+			var tl *timelineView
+			match := -1
+			if a.Evidence != nil {
+				browser := t.Device != nil && t.Device.Mode == "devtools"
+				tl = timelineViewOf(tbl, lang, browser, a.Evidence)
+				for i, s := range a.Steps {
+					if s.ID == a.Evidence.StepID && s.Status == runner.StepFailed {
+						match = i
+					}
+				}
+			}
+			for i, s := range a.Steps {
 				l := tr("status." + s.Status)
 				if l == "" {
 					l = s.Status
 				}
 				sv := stepView{Step: s, StatusLabel: l, Measures: measureViews(tbl, s)}
+				if i == match {
+					sv.Timeline = tl
+				}
 				if shot, ok := FailureShot(t, s.ID); ok {
 					sv.ShotNote, sv.ShotSrc = artifactImage(shot, showFailures, o, tr)
 				}
 				av.Steps = append(av.Steps, sv)
+			}
+			if tl != nil && match < 0 {
+				av.After = tl
 			}
 			tv.Attempts = append(tv.Attempts, av)
 		}

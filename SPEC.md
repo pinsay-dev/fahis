@@ -1917,6 +1917,7 @@ Repeated waits and observations may be compacted only when semantics are preserv
 - Preserve the original failure when cleanup also fails.
 - A test with `expect` is attempted once. After the attempt the failing leaf step is compared with `expect`: a match on step (the failing chain includes it), error code and message makes the test `passed` with an `expectation` record `{result, step, errorCode, matched: true, actualStep, actualCode, actualMessage}`; a passing attempt makes it `failed` with `ASSERTION_FAILED` and an extra step `expect` (false-pass guard); a failure elsewhere or with another code makes it `failed` with an extra `expect` step naming both. A failure at `preflight`, `requires`, `setup`, `pass-rule` or `expect`, or with `INVALID_INPUT`, `POLICY_DENIED`, `UNSUPPORTED_CAPABILITY` or an infrastructure code, never satisfies `expect`; `infrastructure_error` and cancellation are never turned into a pass.
 - Every failed step that is not cleanup or cancelled records `expected` and `actual` (human lines: predicate kind, selector summary, expected value with its match profile; observed value, "no element matches", "N elements match", or the error) and `detail` (the `Check` detail), and, when `privacy.failureScreenshots` is not `off`, a `failure_screenshot` artifact tied to the step (`failures/<id>.png`, 5-second budget of its own, local sessions only; worker targets record a skipped `failure-screenshot` step). A screenshot failure or a masking failure never changes the result. The console, the HTML report and JUnit print the step, code, message, `expected`, `actual`, the detail lines and the screenshot path; an expected failure is printed as `passed (expected failure at STEP: CODE)` and JUnit carries `fahis.expected.*` and `fahis.actual.*` properties.
+- Every failed attempt that is not cancelled records `evidence` when `privacy.failureKeys` is `on` (the default): the step starts and rows for key commands, `fill`, `erase_text` and `measure_response` up to the failed step (the last 200 of each list, counts over the whole attempt). A `fill` or `erase_text` row has no text or length; an expected failure and `end-check` or `pass-rule` failures have it, a failure before the first step or only in `finally` does not; a worker target records `keys: "unavailable"`.
 - A test that fails does not stop the run: each test has its own attempt and result; only `--fail-fast` stops admitting new tests.
 
 Results:
@@ -2469,6 +2470,8 @@ HTML uses correct direction and logical CSS properties. Original test order is p
 JUnit represents flaky tests and infrastructure failures as unsuccessful, with diagnostic properties. Skips cannot masquerade as required coverage.
 
 No healed or retried result is presented as an ordinary pass.
+
+- A failed attempt's `evidence` (step starts and the keys sent before the failed step) is in `run.json` in full, under the failed step in HTML, as the last 10 rows and the counts in Markdown, and as the counts in JUnit; `privacy.failureKeys: "off"` leaves it out.
 
 ## 19. Distribution and release engineering
 
@@ -3036,6 +3039,7 @@ Schema 1 rejects unknown fields. Additions that change accepted inputs require a
 - D53 — Arabic normalization is on by default: profile `ar` is the default for every text and name comparison in YAML and MCP, recorded in every check; `exact` stays one word away (supersedes the earlier rule that lossy profiles are opt-in; D12 now means the original text is preserved and the profile used is explicit) — maintainer request, recorded by the lead, 2026-12-04.
 - D54 — Tests have no script or expression step; `copy_text` captures, `text` contains/regex/negate, `digits`, `run_flow` `when` and `repeat` `while` cover what scripts were used for — Claude (lead), 2026-12-04.
 - D55 — Failure screenshots are on by default and masked (`privacy.failureScreenshots`), independent of `privacy.screenshots`, local run directory only — maintainer request, recorded by the lead, 2026-12-04.
+- D56 — Sent keys are in a failed attempt's report by default; `privacy.failureKeys: off` leaves them out — maintainer decision, 2026-12-24.
 
 ## Open questions
 

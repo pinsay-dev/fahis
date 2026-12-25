@@ -41,7 +41,8 @@ type Session struct {
 	idleTimer *time.Timer
 	idleGen   uint64
 
-	actedAt time.Time // when the last action ended (guarded by stateMu)
+	actedAt time.Time  // when the last action ended (guarded by stateMu)
+	sentFn  func(Sent) // OnSent callback (guarded by stateMu)
 
 	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
 	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
@@ -343,7 +344,23 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 
 	// From here on the action may have reached the device: no error may say not_started (SPEC §10.4, §12.3).
+	start := time.Now()
 	res, execErr := s.Driver.Execute(ctx, resolved)
+	if isSentOp(a.Op) {
+		at, took := sentTiming(start, time.Now(), res)
+		repeat := resolved.Repeat
+		if repeat == 0 {
+			repeat = 1
+		}
+		s.noteSent(Sent{
+			Op:        a.Op,
+			Key:       resolved.Key,
+			Repeat:    repeat,
+			At:        at,
+			Took:      took,
+			Confirmed: execErr == nil && res.Outcome != driver.OutcomeUnknown && res.Outcome != driver.OutcomeFailed,
+		})
+	}
 	s.MarkActed()
 	s.Store.Invalidate("action " + a.Op)
 	if execErr != nil {

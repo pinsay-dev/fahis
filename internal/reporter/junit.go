@@ -165,7 +165,7 @@ func junitCaseOf(t Test) junitCase {
 	code, msg := failingStep(t)
 	warns := warningText(t)
 	if t.Result == runner.Passed || t.Result == runner.Skipped {
-		c.SystemOut = warns
+		c.SystemOut = expectedCounts(t) + warns
 	}
 	switch t.Result {
 	case runner.Failed:
@@ -219,6 +219,21 @@ func warningText(t Test) string {
 	return b.String()
 }
 
+// expectedCounts is one line of sent-key counts for each attempt that failed as expected. Such a test passes, so
+// detail does not show them.
+func expectedCounts(t Test) string {
+	if t.Expectation == nil || !t.Expectation.Matched {
+		return ""
+	}
+	var b strings.Builder
+	for _, a := range t.Attempts {
+		if a.Evidence != nil {
+			fmt.Fprintf(&b, "attempt %d: %s\n", a.Number, evidenceCountLine(a.Evidence))
+		}
+	}
+	return b.String()
+}
+
 // detail lists every failed step of every attempt that did not pass.
 func detail(t Test) string {
 	var b strings.Builder
@@ -230,6 +245,9 @@ func detail(t Test) string {
 		for _, s := range a.Steps {
 			if s.Status == runner.StepFailed {
 				fmt.Fprintf(&b, "  step %s (%s): %s %s outcome=%s\n", s.ID, s.Op, s.ErrorCode, s.Message, s.Outcome)
+				if a.Evidence != nil && a.Evidence.StepID == s.ID {
+					fmt.Fprintf(&b, "    %s\n", evidenceCountLine(a.Evidence))
+				}
 				for _, l := range EvidenceLines(s) {
 					fmt.Fprintf(&b, "    %s\n", l)
 				}
@@ -243,6 +261,25 @@ func detail(t Test) string {
 		}
 	}
 	return b.String()
+}
+
+// evidenceCountLine is the one English line JUnit shows for the sent-key evidence before a failed step.
+func evidenceCountLine(ev *runner.Evidence) string {
+	if ev.Keys == "unavailable" {
+		return "before the failure: sent keys not available on a worker target"
+	}
+	if ev.Counts.Keys == 0 && ev.Counts.NotConfirmed == 0 {
+		return "before the failure: no press_dpad or press_key sent"
+	}
+	noun := "keys"
+	if ev.Counts.Keys == 1 {
+		noun = "key"
+	}
+	s := fmt.Sprintf("before the failure: %d %s sent", ev.Counts.Keys, noun)
+	if ev.Counts.NotConfirmed > 0 {
+		s += fmt.Sprintf(", %d not confirmed", ev.Counts.NotConfirmed)
+	}
+	return s
 }
 
 // measureDetail lists what a failed measure_response or measure_layers step ran in: the slowdown, when it was asked

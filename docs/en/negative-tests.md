@@ -159,6 +159,8 @@ The file is stored in the run folder (`failures/<id>.png`, mode `0600`) as an ar
 
 Masking is not a guarantee against unknown personal data. It blacks out the elements Fahis knows are sensitive (`sensitiveIds`, `sensitiveLabels`, password fields); a name or an address drawn in a plain label is not one of them. Keep run folders as private as the app's data, set `"failureScreenshots": "off"` for flows that show such data, and see [Privacy and Redaction](privacy.md).
 
+The keys sent before the failed step are recorded in the attempt's `evidence`, also when `failureScreenshots` is `off`; see [Before the failure](reports.md#before-the-failure).
+
 ## The Foreground Guard
 
 If the app crashes, or a step jumps to another app, the next wait would otherwise sit out its whole timeout. The foreground guard ends it early. In every place the runner observes the screen (waits, the settle before an action, swipe until), when the front app is known, is not the app under test and not in `allowedApps`, for `defaults.foregroundGuardMs` without interruption, the step fails with `PRECONDITION_FAILED`:

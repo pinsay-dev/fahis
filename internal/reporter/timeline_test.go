@@ -1,0 +1,542 @@
+package reporter
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/i18n"
+	"github.com/pinsay-dev/fahis/internal/runner"
+)
+
+var tlFailedAt = time.Date(2026, 12, 24, 15, 4, 6, 204000000, time.UTC)
+
+func tlRow(kind string, beforeMs int, fill func(*runner.EvidenceRow)) runner.EvidenceRow {
+	r := runner.EvidenceRow{Kind: kind, At: tlFailedAt.Add(-time.Duration(beforeMs) * time.Millisecond), BeforeMs: int64(beforeMs)}
+	if fill != nil {
+		fill(&r)
+	}
+	return r
+}
+
+func tlBool(v bool) *bool { return &v }
+
+func tlMs(v int64) *int64 { return &v }
+
+func tlBrowserEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts: runner.EvidenceCounts{Keys: 4, NotConfirmed: 1},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 2404, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "press_dpad" }),
+			tlRow("key", 2304, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Repeat, r.Confirmed, r.ReplyMs = "s1", "RIGHT", 3, tlBool(true), tlMs(12)
+			}),
+			tlRow("text", 1704, func(r *runner.EvidenceRow) {
+				r.Step, r.Op, r.Confirmed, r.ReplyMs = "s2", "fill", tlBool(true), tlMs(7)
+			}),
+			tlRow("text", 1504, func(r *runner.EvidenceRow) {
+				r.Step, r.Op, r.Confirmed, r.ReplyMs = "s2b", "erase_text", tlBool(true), tlMs(0)
+			}),
+			tlRow("key", 1204, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s3", "SELECT", tlBool(true), tlMs(5)
+			}),
+			tlRow("key", 904, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed = "s3", "LEFT", tlBool(false)
+			}),
+			tlRow("measure", 704, func(r *runner.EvidenceRow) {
+				r.Step, r.Keys, r.Presses = "speed", []string{"RIGHT", "SELECT"}, 10
+			}),
+			tlRow("measure", 504, func(r *runner.EvidenceRow) {
+				r.Step, r.Keys = "speed2", []string{"UP"}
+			}),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }),
+		},
+	}
+}
+
+func tlBrowserTest() runner.TestResult {
+	tr := test("tests/tv.fahis.yaml", "tv", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", step("s1", "press_dpad", runner.StepPassed), failedStep("s4", "ASSERTION_FAILED", "title is not visible")))
+	tr.Device = &runner.Device{Serial: "http://127.0.0.1:9222", Mode: "devtools", Engine: "Chrome/159"}
+	tr.Attempts[0].Evidence = tlBrowserEvidence()
+	return tr
+}
+
+func tlAndroidTest() runner.TestResult {
+	tr := test("tests/phone.fahis.yaml", "phone", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("s4", "ASSERTION_FAILED", "title is not visible")))
+	tr.Attempts[0].Evidence = tlBrowserEvidence()
+	return tr
+}
+
+func tlWorkerTest() runner.TestResult {
+	ev := &runner.Evidence{
+		StepID: "s3", FailedAt: tlFailedAt, Keys: "unavailable",
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 1504, func(r *runner.EvidenceRow) { r.Step, r.Op = "s2", "assert" }),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s3", "assert" }),
+		},
+	}
+	tr := test("tests/worker.fahis.yaml", "worker", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("s3", "ASSERTION_FAILED", "title is not visible")))
+	tr.Device = nil
+	tr.Attempts[0].Evidence = ev
+	return tr
+}
+
+func tlNoneTest() runner.TestResult {
+	ev := &runner.Evidence{
+		StepID: "s3", FailedAt: tlFailedAt, Keys: "on",
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 1504, func(r *runner.EvidenceRow) { r.Step, r.Op = "s2", "assert" }),
+			tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "s3", "assert" }),
+		},
+	}
+	tr := test("tests/none.fahis.yaml", "none", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("s3", "ASSERTION_FAILED", "title is not visible")))
+	tr.Attempts[0].Evidence = ev
+	return tr
+}
+
+func tlCutTest() runner.TestResult {
+	var rows []runner.EvidenceRow
+	for i := 0; i < 11; i++ {
+		id := fmt.Sprintf("s%d", i+1)
+		rows = append(rows, tlRow("key", 3000-i*200, func(r *runner.EvidenceRow) {
+			r.Step, r.Key, r.Confirmed, r.ReplyMs = id, "RIGHT", tlBool(true), tlMs(3)
+		}))
+	}
+	rows = append(rows, tlRow("step", 204, func(r *runner.EvidenceRow) { r.Step, r.Op = "check", "assert" }))
+	ev := &runner.Evidence{
+		StepID: "check", FailedAt: tlFailedAt, Keys: "on",
+		Counts: runner.EvidenceCounts{Keys: 250, NotConfirmed: 3},
+		Cut:    &runner.EvidenceCut{KeyRows: 50, StepRows: 2},
+		Rows:   rows,
+	}
+	tr := test("tests/cut.fahis.yaml", "cut", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("check", "ASSERTION_FAILED", "title is not visible")))
+	tr.Attempts[0].Evidence = ev
+	return tr
+}
+
+func tlFlakyTest() runner.TestResult {
+	tr := test("tests/search.fahis.yaml", "search", runner.Flaky,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("a1", "ASSERTION_FAILED", "the element changed")),
+		attempt(2, runner.Passed, "", step("a1", "assert", runner.StepPassed)))
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "a1", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "a1", "assert" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "SELECT", tlBool(true), tlMs(5)
+			}),
+		},
+	}
+	return tr
+}
+
+func tlExpectedTest() runner.TestResult {
+	tr := test("tests/expect.fahis.yaml", "expectfail", runner.Passed,
+		attempt(1, runner.Passed, "", failedStep("bad", "ASSERTION_FAILED", "title is not visible")))
+	tr.Expectation = &runner.Expectation{Result: "failed", Step: "bad", Matched: true,
+		ActualStep: "bad", ActualCode: "ASSERTION_FAILED", ActualMessage: "title is not visible"}
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "bad", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "bad", "assert" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "RIGHT", tlBool(true), tlMs(4)
+			}),
+		},
+	}
+	return tr
+}
+
+func timelineCases() []struct {
+	name string
+	run  *runner.RunResult
+} {
+	return []struct {
+		name string
+		run  *runner.RunResult
+	}{
+		{"browser", run(tlBrowserTest())},
+		{"android", run(tlAndroidTest())},
+		{"worker", run(tlWorkerTest())},
+		{"none", run(tlNoneTest())},
+		{"cut", run(tlCutTest())},
+		{"flaky", run(tlFlakyTest())},
+		{"expected", run(tlExpectedTest())},
+	}
+}
+
+var timelineBlock = regexp.MustCompile(`(?s)<tr><td colspan="8"><div class="timeline">.*?</div></td></tr>`)
+
+func timelineHTML(page []byte) []byte {
+	var out []string
+	for _, m := range timelineBlock.FindAll(page, -1) {
+		out = append(out, strings.ReplaceAll(string(m), "><", ">\n<"))
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return []byte(strings.Join(out, "\n") + "\n")
+}
+
+func timelineGolden(t *testing.T, name string, got []byte) {
+	t.Helper()
+	p := filepath.Join("testdata", "timeline", name)
+	if os.Getenv("FAHIS_WRITE_TIMELINE_GOLDEN") == "1" {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("%s differs from its golden file:\n%s", name, got)
+	}
+}
+
+func TestTimelineGoldens(t *testing.T) {
+	for _, c := range timelineCases() {
+		rec := BuildRecord(c.run)
+		for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+			md, err := Render(rec, "md", RenderOptions{Lang: lang})
+			if err != nil {
+				t.Fatal(err)
+			}
+			page, err := Render(rec, "html", RenderOptions{Lang: lang})
+			if err != nil {
+				t.Fatal(err)
+			}
+			timelineGolden(t, fmt.Sprintf("%s.%s.md", c.name, lang), md)
+			timelineGolden(t, fmt.Sprintf("%s.%s.html", c.name, lang), timelineHTML(page))
+		}
+	}
+}
+
+// The reports of a record without evidence are byte-identical to what the branch's last commit (8dc9e83) wrote.
+func TestTimelineLeavesReportsWithoutEvidenceAlone(t *testing.T) {
+	rec := mixedAllRecord()
+	for _, c := range []struct {
+		format string
+		lang   i18n.Lang
+		sha    string
+	}{
+		{"html", i18n.AR, "e79714c9354d41ba43ed867a6a2411496cb24766c085ea8506a6b2af355e6e0b"},
+		{"html", i18n.EN, "d07fca0eddd7cc409bfa24d4144dac0d63e815be17e68da2c6ac63073abfb149"},
+		{"md", i18n.AR, "ef6eba48b818b27a9dba3024e43fadcbdccd394def8ef59bf3b73b57ef7aea42"},
+		{"md", i18n.EN, "ede4f6e425294b1df0ac76e6c8de3225e487d888c72a2c448edcd5fc7f327ea1"},
+		{"junit", "", "460eed45353f1bed4c264fbb53880c149aa7dd9927ed9ac88a250a3192570719"},
+	} {
+		b, err := Render(rec, c.format, RenderOptions{Lang: c.lang})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("%x", sha256.Sum256(b)); got != c.sha {
+			t.Errorf("%s %s: sha256 %s, want %s", c.format, c.lang, got, c.sha)
+		}
+	}
+}
+
+func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
+	want := []string{"tl.title", "tl.time", "tl.before", "tl.what", "tl.step", "tl.kind.step", "tl.kind.key",
+		"tl.key.no", "tl.kind.fill", "tl.kind.erase", "tl.text.no", "tl.kind.measure", "tl.measure.none",
+		"tl.reply.browser", "tl.reply.device", "tl.reply.browser.fast", "tl.reply.device.fast", "tl.note", "tl.count", "tl.none", "tl.unavailable",
+		"tl.cut.keys", "tl.cut.steps", "tl.last"}
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		for _, k := range want {
+			if htmlText[lang][k] == "" {
+				t.Errorf("%s: missing %s", lang, k)
+			}
+		}
+		for k, v := range htmlText[lang] {
+			if !strings.HasPrefix(k, "tl.") || k == "tl.note" {
+				continue
+			}
+			for _, term := range []string{"received", "handled", "استلم", "تعامل"} {
+				if strings.Contains(v, term) {
+					t.Errorf("%s %s holds %q", lang, k, term)
+				}
+			}
+		}
+	}
+}
+
+func TestTimelineRecordRoundTrips(t *testing.T) {
+	for _, c := range timelineCases() {
+		rec := BuildRecord(c.run)
+		data, err := rec.MarshalCanonical()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(data, []byte(`"evidence"`)) {
+			t.Fatalf("%s: the record writes no evidence", c.name)
+		}
+		back, err := ParseRecord(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		ev := rec.Tests[0].Attempts[0].Evidence
+		backEv := back.Tests[0].Attempts[0].Evidence
+		if !reflect.DeepEqual(ev, backEv) {
+			t.Fatalf("%s: evidence changed on the way back:\n%+v\n%+v", c.name, ev, backEv)
+		}
+		again, err := back.MarshalCanonical()
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !bytes.Equal(data, again) {
+			t.Fatalf("%s: the record changed on the way back", c.name)
+		}
+	}
+}
+
+func TestTimelineEvidenceIsCopiedAndScrubbed(t *testing.T) {
+	tr := tlBrowserTest()
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "s", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
+		Rows: []runner.EvidenceRow{
+			{Kind: "step", At: tlFailedAt, BeforeMs: 10, Step: "st", Op: "press_dpad"},
+			{Kind: "key", At: tlFailedAt, BeforeMs: 5, Step: "s1", Key: "KEY tok-secret", Keys: []string{"K tok-secret"},
+				Confirmed: tlBool(true), ReplyMs: tlMs(5)},
+		},
+	}
+	r := run(tr)
+	r.SecretValues = []string{"tok-secret"}
+	rec := BuildRecord(r)
+	data, err := rec.MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("tok-secret")) {
+		t.Fatalf("the secret is in the record:\n%s", data)
+	}
+	if !bytes.Contains(data, []byte("[REDACTED]")) {
+		t.Fatalf("no [REDACTED] in the record:\n%s", data)
+	}
+	src := &r.Tests[0].Attempts[0].Evidence.Rows[1]
+	dst := &rec.Tests[0].Attempts[0].Evidence.Rows[1]
+	if !strings.Contains(dst.Keys[0], "[REDACTED]") {
+		t.Fatalf("row Keys = %v", dst.Keys)
+	}
+	dst.Keys[0] = "changed"
+	*dst.ReplyMs = 99
+	if src.Keys[0] == "changed" || *src.ReplyMs == 99 {
+		t.Fatal("the record shares memory with the runner")
+	}
+}
+
+// The timeline row needs a failed step with the evidence's step id; otherwise it goes after the attempt's table.
+func TestTimelineHTMLNeedsAFailedStep(t *testing.T) {
+	tr := test("tests/fallback.fahis.yaml", "fallback", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", step("s1", "tap", runner.StepPassed),
+			failedStep("s2", "ASSERTION_FAILED", "title is not visible")))
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "s1", FailedAt: tlFailedAt, Keys: "on",
+		Rows: []runner.EvidenceRow{tlRow("step", 100, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "tap" })},
+	}
+	page, err := Render(BuildRecord(run(tr)), "html", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(page)
+	tl := strings.Index(s, `<div class="timeline">`)
+	step2 := strings.Index(s, `<tr><td><bdi>s2</bdi>`)
+	if tl < 0 || step2 < 0 {
+		t.Fatalf("missing timeline (%d) or step s2 (%d)", tl, step2)
+	}
+	if tl < step2 {
+		t.Fatalf("the timeline is at %d, before the failed step's row at %d", tl, step2)
+	}
+	if !strings.Contains(s, `</table><table><tbody><tr><td colspan="8"><div class="timeline">`) {
+		t.Fatalf("the timeline is not after the attempt's table (at %d, step s2 at %d)", tl, step2)
+	}
+}
+
+// The failed step's id may hold a secret value: the evidence keeps it so the reports find the step.
+func TestTimelineStepIDHoldsASecretValue(t *testing.T) {
+	tr := tlBrowserTest()
+	r := run(tr)
+	r.SecretValues = []string{"s4"}
+	rec := BuildRecord(r)
+	page, err := Render(rec, "html", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(page)
+	step := strings.Index(s, `<tr><td><bdi>s4</bdi>`)
+	tl := strings.Index(s, `<div class="timeline">`)
+	if step < 0 || tl < 0 {
+		t.Fatalf("missing failed step (%d) or timeline (%d)", step, tl)
+	}
+	if tl < step {
+		t.Fatalf("the timeline is at %d, before the failed step's row at %d", tl, step)
+	}
+	if strings.Contains(s, `</table><table><tbody><tr><td colspan="8"><div class="timeline">`) {
+		t.Fatalf("the timeline is after the attempt's table, not under the failed step")
+	}
+	x, err := RenderJUnit(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(x), "before the failure: 4 keys sent, 1 not confirmed") {
+		t.Fatalf("no counts line in:\n%s", x)
+	}
+}
+
+func TestTimelineJUnitExpectedFailure(t *testing.T) {
+	tr := tlExpectedTest()
+	x, err := RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(x)
+	if !strings.Contains(s, "<system-out>") || !strings.Contains(s, "attempt 1: before the failure: 1 key sent") {
+		t.Fatalf("no expected counts in system-out:\n%s", x)
+	}
+	if strings.Contains(s, "<failure") {
+		t.Fatalf("an expected failure has a failure element:\n%s", x)
+	}
+	tr.Attempts[0].Evidence = nil
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(x), "before the failure") {
+		t.Fatalf("no evidence but a counts line:\n%s", x)
+	}
+}
+
+func TestTimelineHTMLFollowsMeasureRow(t *testing.T) {
+	tr := test("tests/place.fahis.yaml", "place", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("m1", "ASSERTION_FAILED", "step m1: RIGHT: median 120.5 ms")))
+	tr.Attempts[0].Steps[0].Op = "measure_response"
+	tr.Attempts[0].Steps[0].Response = &runner.ResponseResult{Browser: "Chrome/159", Presses: 1, CPUSlowdown: runner.SlowdownResult{Asked: 1, Measured: 1},
+		Rounds: []runner.RoundResult{{Keys: []runner.KeyResult{timedKey("RIGHT", 10, 9, 11, 9.5, 10.5, 1)}}}}
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "m1", FailedAt: tlFailedAt, Keys: "on",
+		Rows: []runner.EvidenceRow{tlRow("step", 100, func(r *runner.EvidenceRow) { r.Step, r.Op = "m1", "measure_response" })},
+	}
+	page, err := Render(BuildRecord(run(tr)), "html", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(page)
+	stepRow := strings.Index(s, `<tr><td><bdi>m1</bdi>`)
+	measure := strings.Index(s, `<div class="measure">`)
+	tl := strings.Index(s, `<div class="timeline">`)
+	if stepRow < 0 || measure < 0 || tl < 0 || !(stepRow < measure && measure < tl) {
+		t.Fatalf("order step=%d measure=%d timeline=%d", stepRow, measure, tl)
+	}
+}
+
+func TestTimelineMarkdownFence(t *testing.T) {
+	tr := test("tests/fence.fahis.yaml", "fence", runner.Failed,
+		attempt(1, runner.Failed, "ASSERTION_FAILED", failedStep("s1", "ASSERTION_FAILED", "title is not visible")))
+	tr.Attempts[0].Evidence = &runner.Evidence{
+		StepID: "s1", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
+		Rows: []runner.EvidenceRow{
+			tlRow("step", 500, func(r *runner.EvidenceRow) { r.Step, r.Op = "s1", "assert" }),
+			tlRow("key", 300, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs = "s1", "A```B", tlBool(true), tlMs(5)
+			}),
+		},
+	}
+	md, err := Render(BuildRecord(run(tr)), "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(md)
+	lines := strings.Split(s, "\n")
+	open, close := false, false
+	for _, l := range lines {
+		if l == "````text" {
+			open = true
+		}
+		if l == "````" {
+			close = true
+		}
+		if l == "```text" {
+			t.Fatalf("the fence is not longer than the backticks in the rows:\n%s", s)
+		}
+	}
+	if !open || !close {
+		t.Fatalf("no four-backtick fence around the rows:\n%s", s)
+	}
+	if !strings.Contains(s, "A```B") {
+		t.Fatalf("the row was changed:\n%s", s)
+	}
+}
+
+func TestTimelineJUnitDetail(t *testing.T) {
+	x, err := RenderJUnit(BuildRecord(run(tlBrowserTest())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(x)
+	if !strings.Contains(s, "before the failure: 4 keys sent, 1 not confirmed") {
+		t.Fatalf("no counts line in:\n%s", x)
+	}
+	if strings.Contains(s, "RIGHT") || strings.Contains(s, "SELECT") || strings.Contains(s, "15:04:05") {
+		t.Fatalf("junit shows a key name or a time:\n%s", x)
+	}
+	tr := tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{Keys: 8}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: 8 keys sent") || strings.Contains(s, "not confirmed") {
+		t.Fatalf("a zero not-confirmed count is shown:\n%s", x)
+	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{Keys: 1}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: 1 key sent") || strings.Contains(s, "1 keys sent") {
+		t.Fatalf("one key is not \"1 key sent\":\n%s", x)
+	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{NotConfirmed: 1}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: 0 keys sent, 1 not confirmed") {
+		t.Fatalf("zero keys with one not confirmed is wrong:\n%s", x)
+	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: no press_dpad or press_key sent") || strings.Contains(s, "0 keys sent") {
+		t.Fatalf("zero counts are wrong:\n%s", x)
+	}
+	x, err = RenderJUnit(BuildRecord(run(tlWorkerTest())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(x), "before the failure: sent keys not available on a worker target") {
+		t.Fatalf("no worker line in:\n%s", x)
+	}
+}

@@ -108,7 +108,7 @@ A flaky test is a failure, never a plain pass. `--retries N` (0 to 5) lets Fahis
 
 ## The Run Folder
 
-`--report json,junit` (the default) writes `.fahis/runs/<runId>/run.json` and `junit.xml`. `run.json` is the full record with every attempt and step; `junit.xml` has one suite per target and can be read by any CI system that understands JUnit reports. Both have secret values removed. `--output DIR` changes the folder. To produce another report from a saved run:
+`--report json,junit` (the default) writes `.fahis/runs/<runId>/run.json` and `junit.xml`. `run.json` is the full record with every attempt and step; `junit.xml` has one suite per target and can be read by any CI system that understands JUnit reports. Both have secret values removed. The keys sent before a failed step stay in them: if a test types a PIN or a password on an on-screen keyboard, set [`privacy.failureKeys`](privacy.md) to `off` before you upload reports. `--output DIR` changes the folder. To produce another report from a saved run:
 
 ```sh
 fahis report <runId> --format junit --out report.xml

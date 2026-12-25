@@ -92,6 +92,7 @@ type Privacy struct {
 	SensitiveLabels    []string `json:"sensitiveLabels"`
 	Screenshots        string   `json:"screenshots"`
 	FailureScreenshots string   `json:"failureScreenshots"`
+	FailureKeys        string   `json:"failureKeys"`
 	Video              bool     `json:"video"`
 	RetentionDays      int      `json:"retentionDays"`
 }
@@ -116,6 +117,7 @@ func Defaults() Config {
 		Privacy: Privacy{
 			Screenshots:        "off",
 			FailureScreenshots: "masked",
+			FailureKeys:        "on",
 			Video:              false,
 			RetentionDays:      7,
 		},
