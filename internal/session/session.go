@@ -46,6 +46,13 @@ type Session struct {
 
 	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
 	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
+
+	seenOn         bool                // KeepSeen was called (guarded by stateMu)
+	seen           []string            // distinct values remembered, in order (guarded by stateMu)
+	seenSet        map[string]struct{} // the values in seen (guarded by stateMu)
+	seenBytes      int                 // total bytes of seen (guarded by stateMu)
+	seenStopped    bool                // a value was refused: nothing more is stored (guarded by stateMu)
+	seenIncomplete bool                // some value was left out or the observation could not be redacted (guarded by stateMu)
 }
 
 // New creates a lease-less Session with an empty snapshot store and starts its idle timer (default 15 minutes).
@@ -345,6 +352,9 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 
 	// From here on the action may have reached the device: no error may say not_started (SPEC §10.4, §12.3).
 	start := time.Now()
+	if a.Op == action.OpFill {
+		s.rememberSeen(resolved.Text)
+	}
 	res, execErr := s.Driver.Execute(ctx, resolved)
 	if isSentOp(a.Op) {
 		at, took := sentTiming(start, time.Now(), res)
@@ -482,9 +492,15 @@ func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions)
 		SensitiveIDs: policy.SensitiveIDs,
 	})
 	if err != nil {
+		s.seenRedactionFailed()
 		return nil, err
 	}
-	if _, err := redact.Elements(distilled.Elements, policy); err != nil {
+	if s.keepSeen() {
+		if _, err := redact.ElementsSeen(distilled.Elements, policy, s.rememberSeen); err != nil {
+			s.seenRedactionFailed()
+			return nil, err
+		}
+	} else if _, err := redact.Elements(distilled.Elements, policy); err != nil {
 		return nil, err
 	}
 	obs := raw
