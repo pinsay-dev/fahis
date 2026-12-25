@@ -891,6 +891,9 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	finish := func(res Result, code string) *attemptOut {
 		out.Result, out.ErrorCode = res, code
 		out.DurationMs = r.o.Now().Sub(started).Milliseconds()
+		if out.cancelled {
+			out.Evidence = nil // cancelled after the failure, for example during its screenshot
+		}
 		return out
 	}
 	failWith := func(f stepFail) *attemptOut {

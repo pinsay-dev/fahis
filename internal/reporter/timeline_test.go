@@ -469,6 +469,15 @@ func TestTimelineJUnitDetail(t *testing.T) {
 	if s := string(x); !strings.Contains(s, "before the failure: 0 keys sent, 1 not confirmed") {
 		t.Fatalf("zero keys with one not confirmed is wrong:\n%s", x)
 	}
+	tr = tlBrowserTest()
+	tr.Attempts[0].Evidence.Counts = runner.EvidenceCounts{}
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(x); !strings.Contains(s, "before the failure: no press_dpad or press_key sent") || strings.Contains(s, "0 keys sent") {
+		t.Fatalf("zero counts are wrong:\n%s", x)
+	}
 	x, err = RenderJUnit(BuildRecord(run(tlWorkerTest())))
 	if err != nil {
 		t.Fatal(err)

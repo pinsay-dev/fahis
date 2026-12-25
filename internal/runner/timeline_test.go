@@ -70,6 +70,33 @@ func TestNoEvidenceWithoutAFailedAttempt(t *testing.T) {
 		tr := cancelledRun(t, "on", assertTitle)
 		requireNoEvidence(t, tr)
 	})
+	t.Run("cancelled during the failure screenshot", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		pngBytes := tinyPNG(t)
+		op := &fakeOpener{newDrv: func(int) *fakeDriver {
+			d := &fakeDriver{screenshot: pngBytes, caps: shotCaps()}
+			d.scene = func(int) []node {
+				if d.shots > 0 {
+					cancel()
+				}
+				return []node{titleNode, goNode}
+			}
+			return d
+		}}
+		o := evidenceOptions(op)
+		o.Config.Privacy.FailureScreenshots = "masked"
+		o.RunsDir = t.TempDir()
+		steps := "  - id: press\n    press_dpad:\n      key: RIGHT\n" + badTitle
+		res, err := Run(ctx, []string{writeTest(t, t.TempDir(), "a.fahis.yaml", "", steps)}, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr := &res.Tests[0]
+		if res.ExitCode != 130 || tr.ExitCode != 130 || tr.Result != InfrastructureError {
+			t.Fatalf("exit=%d test exit=%d result=%s", res.ExitCode, tr.ExitCode, tr.Result)
+		}
+		requireNoEvidence(t, tr)
+	})
 	t.Run("skipped test", func(t *testing.T) {
 		dir := t.TempDir()
 		p1 := writeTest(t, dir, "1.fahis.yaml", "", badTitle)

@@ -10,7 +10,7 @@ Step s3: assert — title is not visible
 
 ## Before the failure: none (Attempt 1)
 
-No key was sent before the failure.
+No press_dpad or press_key was sent before the failure.
 
 ```text
 15:04:04.700  -1.504 s  s2  step started: assert

@@ -253,6 +253,9 @@ func evidenceCountLine(ev *runner.Evidence) string {
 	if ev.Keys == "unavailable" {
 		return "before the failure: sent keys not available on a worker target"
 	}
+	if ev.Counts.Keys == 0 && ev.Counts.NotConfirmed == 0 {
+		return "before the failure: no press_dpad or press_key sent"
+	}
 	noun := "keys"
 	if ev.Counts.Keys == 1 {
 		noun = "key"

@@ -11,7 +11,7 @@ Step check: assert — title is not visible
 ## Before the failure: cut (Attempt 1)
 
 Keys sent: 250; not confirmed: 3
-50 older keys and text entries not shown
+50 older keys, text entries and measurements not shown
 2 older step starts not shown
 
 ```text

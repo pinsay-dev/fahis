@@ -25,3 +25,5 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `markup` | logs `<img src=x onerror=alert(1)>`, three backticks and `# x`, ESC + `[31m`, U+202E + `abc` |
 | `fakedate` | replaces `Date` and `Date.now` by a clock in 1999, then logs `FAKE` |
 | `echo` | the key handler logs `key <name>` for every key, from the load on |
+
+Fahis does not read the page's console. The modes from `silent` to `echo` that log lines are test pages for later work.

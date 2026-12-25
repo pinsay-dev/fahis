@@ -580,10 +580,12 @@ func TestSpeedQAAC16LayersNotReadWhileMeasuring(t *testing.T) {
 	}
 }
 
+// knownCDPCommands are the commands Fahis sends in a test without a measure step.
+var knownCDPCommands = []string{"Input.dispatchKeyEvent", "Page.addScriptToEvaluateOnNewDocument", "Page.captureScreenshot", "Page.enable",
+	"Page.handleJavaScriptDialog", "Page.reload", "Runtime.compileScript", "Runtime.disable", "Runtime.enable", "Runtime.evaluate"}
+
 // AC 20: a test with neither step sends only the commands Fahis already sent before the steps existed.
 func TestSpeedQAAC20NoNewCommands(t *testing.T) {
-	known := []string{"Input.dispatchKeyEvent", "Page.addScriptToEvaluateOnNewDocument", "Page.captureScreenshot", "Page.enable",
-		"Page.handleJavaScriptDialog", "Page.reload", "Runtime.compileScript", "Runtime.disable", "Runtime.enable", "Runtime.evaluate"}
 	port := openSpeedPage(t, speedCases["without-either"])
 	proxy := startCDPRecorder(t, port)
 	r := runSpeedCaseOn(t, "without-either", port, proxy.port)
@@ -592,7 +594,7 @@ func TestSpeedQAAC20NoNewCommands(t *testing.T) {
 	pressed := false
 	for _, c := range calls {
 		pressed = pressed || c.Method == "Input.dispatchKeyEvent"
-		if !slices.Contains(known, c.Method) {
+		if !slices.Contains(knownCDPCommands, c.Method) {
 			t.Errorf("new command %s", c.Method)
 		}
 	}

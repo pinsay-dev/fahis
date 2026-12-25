@@ -253,7 +253,7 @@ func TestEvidenceQAOver200Keys(t *testing.T) {
 	page := evidenceQAText(evidenceQATimeline(t, evidenceQAReport(t, rig, dir, r, "html", "en")))
 	md := evidenceQAReport(t, rig, dir, r, "md", "en")
 	for what, text := range map[string]string{"HTML": page, "Markdown": md} {
-		evidenceQAHolds(t, what, text, "Keys sent: 420; not confirmed: 0", "10 older keys and text entries not shown",
+		evidenceQAHolds(t, what, text, "Keys sent: 420; not confirmed: 0", "10 older keys, text entries and measurements not shown",
 			fmt.Sprintf("%d older step starts not shown", ev.Cut.StepRows))
 	}
 	if n := strings.Count(page, "key sent: RIGHT ×2"); n != 200 {

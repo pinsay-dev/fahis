@@ -158,9 +158,9 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"tl.reply.browser": "ردّ المتصفح خلال %d مللي ثانية", "tl.reply.device": "ردّ الجهاز خلال %d مللي ثانية",
 		"tl.reply.browser.fast": "ردّ المتصفح في أقل من مللي ثانية", "tl.reply.device.fast": "ردّ الجهاز في أقل من مللي ثانية",
 		"tl.note":  "«أُرسل» تعني أن فاحِص أرسل المفتاح وأن المتصفح أو الجهاز ردّ. ولا يُعرف هل استلمته الصفحة أو التطبيق أو تعامل معه.",
-		"tl.count": "المفاتيح المرسلة: %d؛ غير المؤكَّدة: %d", "tl.none": "لم يُرسل أي مفتاح قبل الفشل.",
+		"tl.count": "المفاتيح المرسلة: %d؛ غير المؤكَّدة: %d", "tl.none": "لم يُرسل press_dpad ولا press_key قبل الفشل.",
 		"tl.unavailable": "المفاتيح المرسلة غير متاحة على هدف يعمل عبر worker.",
-		"tl.cut.keys":    "لم يُعرض %d من المفاتيح وعمليات الإدخال الأقدم", "tl.cut.steps": "لم يُعرض %d من بدايات الخطوات الأقدم",
+		"tl.cut.keys":    "لم يُعرض %d من المفاتيح وعمليات الإدخال والقياسات الأقدم", "tl.cut.steps": "لم يُعرض %d من بدايات الخطوات الأقدم",
 		"tl.last": "آخر %d من %d صفاً؛ وكلها في run.json وتقرير HTML.",
 	},
 	i18n.EN: {
@@ -201,9 +201,9 @@ var htmlText = map[i18n.Lang]map[string]string{
 		"tl.reply.browser": "the browser replied in %d ms", "tl.reply.device": "the device replied in %d ms",
 		"tl.reply.browser.fast": "the browser replied in under 1 ms", "tl.reply.device.fast": "the device replied in under 1 ms",
 		"tl.note":  `"Sent" means that Fahis sent the key and the browser or device replied. Whether the page or app received or handled it is unknown.`,
-		"tl.count": "Keys sent: %d; not confirmed: %d", "tl.none": "No key was sent before the failure.",
+		"tl.count": "Keys sent: %d; not confirmed: %d", "tl.none": "No press_dpad or press_key was sent before the failure.",
 		"tl.unavailable": "Sent keys are not available on a worker target.",
-		"tl.cut.keys":    "%d older keys and text entries not shown", "tl.cut.steps": "%d older step starts not shown",
+		"tl.cut.keys":    "%d older keys, text entries and measurements not shown", "tl.cut.steps": "%d older step starts not shown",
 		"tl.last": "The last %d of %d rows; all are in run.json and the HTML report.",
 	},
 }

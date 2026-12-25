@@ -68,12 +68,13 @@ Every row has its time (`at`) and how long before the failure it was (`beforeFai
 - key commands (`press_dpad`, `press_key`): the step, the key, `repeat` when it is over 1, `confirmed`, and `replyMs` when confirmed. A reply under one millisecond reads `under 1 ms` in the reports.
 - a `fill` or `erase_text` as one row, without the text or its length.
 - a `measure_response` step as one row: its keys and the number of presses measured. This row and the text row replace the step's own start row.
+- a `hide_keyboard` step has only its start row; the key or tap it uses is not listed.
 
-The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0). `keys` is `on` or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no `evidence`.
+The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0); the presses of a `measure_response` are in its row only. `keys` is `on` or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no `evidence`.
 
 `run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text.
 
-An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`, a `press_dpad LEFT` with `repeat: 2`, then a failing `assert`. The first two `step` rows are left out:
+An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`, a `press_dpad LEFT` with `repeat: 2`, then a failing `assert`. The first two `step` rows are not shown here:
 
 ```json
 "evidence": {
@@ -94,7 +95,7 @@ Checked on Chrome 159 and Chromium 63 (browser TV targets) and, with `fill` and 
 **What it cannot tell**
 
 - "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing. In the iPhone run above the device replied to `backspace`, and the field kept its text.
-- A slow reply is a useful sign: the page was busy.
+- A slow reply can be a sign that the page was busy. On a cloud device the connection adds to it.
 - On a worker target the keys are not available.
 
 ## Categories

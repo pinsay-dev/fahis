@@ -351,12 +351,10 @@ func TestEvidencePassingRunThroughRelay(t *testing.T) {
 	if r.res.code != 0 || r.rec.ExitCode != 0 || r.rec.Tests[0].Result != runner.Passed {
 		t.Fatalf("exit %d (record %d), result %s, want a passed run\n%s\n%s", r.res.code, r.rec.ExitCode, r.rec.Tests[0].Result, r.res.stdout, r.res.stderr)
 	}
-	known := []string{"Input.dispatchKeyEvent", "Page.addScriptToEvaluateOnNewDocument", "Page.captureScreenshot", "Page.enable",
-		"Page.handleJavaScriptDialog", "Page.reload", "Runtime.compileScript", "Runtime.disable", "Runtime.enable", "Runtime.evaluate"}
 	pressed := false
 	for _, c := range proxy.calls() {
 		pressed = pressed || c.Method == "Input.dispatchKeyEvent"
-		if !slices.Contains(known, c.Method) {
+		if !slices.Contains(knownCDPCommands, c.Method) {
 			t.Errorf("new command %s", c.Method)
 		}
 	}
