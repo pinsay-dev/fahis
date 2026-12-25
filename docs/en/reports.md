@@ -58,6 +58,41 @@ A `measure_response` or `measure_layers` step ([Measuring speed on TV web](yaml-
 - Layer counts belong to the browser version in the report; the report says so.
 - JUnit has no table: a failed step's text there holds the message with the medians or the counts, the CPU slowdown asked and measured, and the browser. When the layer list itself could not be read, the text does not name the browser.
 
+## Before the failure
+
+A failed attempt records what Fahis did up to the failed step. An attempt has this evidence when a step failed (including `pass-rule` and `end-check`), also when a retry later passed or the failure was expected (`expect`). It has none when the attempt passed, was cancelled, failed before the first step (`preflight`, `setup`), or failed only in `finally`.
+
+Every row has its time (`at`) and how long before the failure it was (`beforeFailureMs`). The rows are, oldest first:
+
+- step starts: the step's id and operation.
+- key commands (`press_dpad`, `press_key`): the step, the key, `repeat` when it is over 1, `confirmed`, and `replyMs` when confirmed. A reply under one millisecond reads `under 1 ms` in the reports.
+- a `fill` or `erase_text` as one row, without the text or its length.
+- a `measure_response` step as one row: its keys and the number of presses measured. This row and the text row replace the step's own start row.
+
+The attempt keeps the last 200 key and text rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0). `keys` is `on` or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no `evidence`.
+
+`run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text.
+
+An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`, a `press_dpad LEFT` with `repeat: 2`, then a failing `assert`. The first two `step` rows are left out:
+
+```json
+"evidence": {
+  "stepId": "s3",
+  "failedAt": "2026-12-25T00:01:17.856Z",
+  "keys": "on",
+  "counts": {"keys": 3},
+  "rows": [
+    {"kind": "key", "at": "2026-12-25T00:01:17.836Z", "beforeFailureMs": 19, "step": "s1", "key": "RIGHT", "confirmed": true, "replyMs": 6},
+    {"kind": "key", "at": "2026-12-25T00:01:17.849Z", "beforeFailureMs": 6, "step": "s2", "key": "LEFT", "repeat": 2, "confirmed": true, "replyMs": 1},
+    {"kind": "step", "at": "2026-12-25T00:01:17.853Z", "beforeFailureMs": 2, "step": "s3", "op": "assert"}
+  ]
+}
+```
+
+**What it cannot tell**
+
+"Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown: with the focus inside an embedded frame, the browser replies and the page's own listener sees nothing. A slow reply is a useful sign: the page was busy. On a worker target keys are not available.
+
 ## Categories
 
 The HTML page groups each test under one or more of eight categories, in this order. A test appears under every category that applies to it.
