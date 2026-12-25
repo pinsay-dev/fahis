@@ -89,9 +89,11 @@ An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`
 }
 ```
 
+Checked on Chrome 159 and Chromium 63 (browser TV targets) and, with `fill` and `press_key`, on one Android phone (Galaxy S24, Android 14) and one iPhone (iPhone 17, iOS 26.0) in TestingBot. Not run on a TV. Android TV is covered by unit tests only.
+
 **What it cannot tell**
 
-- "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing.
+- "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing. In the iPhone run above the device replied to `backspace`, and the field kept its text.
 - A slow reply is a useful sign: the page was busy.
 - On a worker target the keys are not available.
 
