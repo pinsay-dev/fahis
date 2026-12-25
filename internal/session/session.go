@@ -347,7 +347,7 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	start := time.Now()
 	res, execErr := s.Driver.Execute(ctx, resolved)
 	if isSentOp(a.Op) {
-		at := sentTime(start, res)
+		at, took := sentTiming(start, time.Now(), res)
 		repeat := resolved.Repeat
 		if repeat == 0 {
 			repeat = 1
@@ -357,7 +357,7 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 			Key:       resolved.Key,
 			Repeat:    repeat,
 			At:        at,
-			Took:      time.Since(at),
+			Took:      took,
 			Confirmed: execErr == nil && res.Outcome != driver.OutcomeUnknown && res.Outcome != driver.OutcomeFailed,
 		})
 	}

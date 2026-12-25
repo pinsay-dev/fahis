@@ -165,7 +165,7 @@ func junitCaseOf(t Test) junitCase {
 	code, msg := failingStep(t)
 	warns := warningText(t)
 	if t.Result == runner.Passed || t.Result == runner.Skipped {
-		c.SystemOut = warns
+		c.SystemOut = expectedCounts(t) + warns
 	}
 	switch t.Result {
 	case runner.Failed:
@@ -214,6 +214,21 @@ func warningText(t Test) string {
 			for _, w := range s.Warnings {
 				fmt.Fprintf(&b, "warning: step %s: %s\n", s.ID, w)
 			}
+		}
+	}
+	return b.String()
+}
+
+// expectedCounts is one line of sent-key counts for each attempt that failed as expected. Such a test passes, so
+// detail does not show them.
+func expectedCounts(t Test) string {
+	if t.Expectation == nil || !t.Expectation.Matched {
+		return ""
+	}
+	var b strings.Builder
+	for _, a := range t.Attempts {
+		if a.Evidence != nil {
+			fmt.Fprintf(&b, "attempt %d: %s\n", a.Number, evidenceCountLine(a.Evidence))
 		}
 	}
 	return b.String()

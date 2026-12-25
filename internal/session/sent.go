@@ -43,11 +43,13 @@ func isSentOp(op string) bool {
 	return false
 }
 
-// sentTime is when the driver sent the command: its own DispatchedAt, because a driver may ask the device something
-// first (Android asks which window is in front). A time outside the call, or none, gives start.
-func sentTime(start time.Time, res driver.ActionResult) time.Time {
-	if at := res.DispatchedAt; !at.IsZero() && !at.Before(start) && !at.After(time.Now()) {
-		return at
+// sentTiming is when the driver sent the command and how long the answer took. The time is the driver's own
+// DispatchedAt, because a driver may ask the device something first (Android asks which window is in front). A time
+// outside the call, or none, gives start.
+func sentTiming(start, end time.Time, res driver.ActionResult) (time.Time, time.Duration) {
+	at := start
+	if d := res.DispatchedAt; !d.IsZero() && !d.Before(start) && !d.After(end) {
+		at = d
 	}
-	return start
+	return at, end.Sub(at)
 }

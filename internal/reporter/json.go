@@ -201,13 +201,12 @@ func BuildRecord(r *runner.RunResult) *Record {
 	return rec
 }
 
-// copyEvidence copies the sent-key evidence deeply and scrubs the step and key names.
+// copyEvidence copies the sent-key evidence deeply and scrubs the key names. Step ids stay as they are in Step.ID, so the reports find the failed step.
 func copyEvidence(in *runner.Evidence, scrub func(string) string) *runner.Evidence {
 	if in == nil {
 		return nil
 	}
 	out := *in
-	out.StepID = scrub(in.StepID)
 	if in.Cut != nil {
 		c := *in.Cut
 		out.Cut = &c
@@ -216,7 +215,6 @@ func copyEvidence(in *runner.Evidence, scrub func(string) string) *runner.Eviden
 		out.Rows = make([]runner.EvidenceRow, len(in.Rows))
 		for i, r := range in.Rows {
 			nr := r
-			nr.Step = scrub(r.Step)
 			nr.Key = scrub(r.Key)
 			nr.Keys = scrubAll(r.Keys, scrub)
 			if r.Confirmed != nil {

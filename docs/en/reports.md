@@ -72,7 +72,7 @@ Every row has its time (`at`) and how long before the failure it was (`beforeFai
 
 The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0); the presses of a `measure_response` are in its row only. `keys` is `on` or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no `evidence`.
 
-`run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text.
+`run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text, or in `system-out` when the failure was expected.
 
 An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`, a `press_dpad LEFT` with `repeat: 2`, then a failing `assert`. The first two `step` rows are not shown here:
 

@@ -310,9 +310,9 @@ func TestTimelineRecordRoundTrips(t *testing.T) {
 func TestTimelineEvidenceIsCopiedAndScrubbed(t *testing.T) {
 	tr := tlBrowserTest()
 	tr.Attempts[0].Evidence = &runner.Evidence{
-		StepID: "s tok-secret", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
+		StepID: "s", FailedAt: tlFailedAt, Keys: "on", Counts: runner.EvidenceCounts{Keys: 1},
 		Rows: []runner.EvidenceRow{
-			{Kind: "step", At: tlFailedAt, BeforeMs: 10, Step: "st tok-secret", Op: "press_dpad"},
+			{Kind: "step", At: tlFailedAt, BeforeMs: 10, Step: "st", Op: "press_dpad"},
 			{Kind: "key", At: tlFailedAt, BeforeMs: 5, Step: "s1", Key: "KEY tok-secret", Keys: []string{"K tok-secret"},
 				Confirmed: tlBool(true), ReplyMs: tlMs(5)},
 		},
@@ -366,6 +366,60 @@ func TestTimelineHTMLNeedsAFailedStep(t *testing.T) {
 	}
 	if !strings.Contains(s, `</table><table><tbody><tr><td colspan="8"><div class="timeline">`) {
 		t.Fatalf("the timeline is not after the attempt's table (at %d, step s2 at %d)", tl, step2)
+	}
+}
+
+// The failed step's id may hold a secret value: the evidence keeps it so the reports find the step.
+func TestTimelineStepIDHoldsASecretValue(t *testing.T) {
+	tr := tlBrowserTest()
+	r := run(tr)
+	r.SecretValues = []string{"s4"}
+	rec := BuildRecord(r)
+	page, err := Render(rec, "html", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(page)
+	step := strings.Index(s, `<tr><td><bdi>s4</bdi>`)
+	tl := strings.Index(s, `<div class="timeline">`)
+	if step < 0 || tl < 0 {
+		t.Fatalf("missing failed step (%d) or timeline (%d)", step, tl)
+	}
+	if tl < step {
+		t.Fatalf("the timeline is at %d, before the failed step's row at %d", tl, step)
+	}
+	if strings.Contains(s, `</table><table><tbody><tr><td colspan="8"><div class="timeline">`) {
+		t.Fatalf("the timeline is after the attempt's table, not under the failed step")
+	}
+	x, err := RenderJUnit(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(x), "before the failure: 4 keys sent, 1 not confirmed") {
+		t.Fatalf("no counts line in:\n%s", x)
+	}
+}
+
+func TestTimelineJUnitExpectedFailure(t *testing.T) {
+	tr := tlExpectedTest()
+	x, err := RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(x)
+	if !strings.Contains(s, "<system-out>") || !strings.Contains(s, "attempt 1: before the failure: 1 key sent") {
+		t.Fatalf("no expected counts in system-out:\n%s", x)
+	}
+	if strings.Contains(s, "<failure") {
+		t.Fatalf("an expected failure has a failure element:\n%s", x)
+	}
+	tr.Attempts[0].Evidence = nil
+	x, err = RenderJUnit(BuildRecord(run(tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(x), "before the failure") {
+		t.Fatalf("no evidence but a counts line:\n%s", x)
 	}
 }
 

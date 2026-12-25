@@ -413,7 +413,7 @@ func evidenceOutcome(t *testing.T, r evidenceRun) string {
 func TestEvidenceFailureKeysOff(t *testing.T) {
 	skipWithoutChrome(t)
 	rig := newTBRig(t)
-	run := func(t *testing.T, privacy string) evidenceRun {
+	run := func(privacy string) evidenceRun {
 		t.Helper()
 		port := startEvidencePage(t, "mode=plain")
 		dir := evidenceProject(t, "http://127.0.0.1:"+port, privacy)
@@ -425,36 +425,31 @@ func TestEvidenceFailureKeysOff(t *testing.T) {
 		rig.noToolCalls()
 		return r
 	}
-	var onShape string
-	var onCode int
-	t.Run("on", func(t *testing.T) {
-		r := run(t, evidencePrivacyOn)
-		if r.res.code == 0 || r.rec.ExitCode == 0 {
-			t.Fatalf("exit %d, want a failed run\n%s\n%s", r.res.code, r.res.stdout, r.res.stderr)
-		}
-		if r.attempt(t).Evidence == nil {
-			t.Fatalf("the on run has no evidence\n%s", r.raw)
-		}
-		onShape = evidenceOutcome(t, r)
-		onCode = r.res.code
-	})
-	t.Run("off", func(t *testing.T) {
-		r := run(t, evidencePrivacyOff)
-		if r.res.code == 0 || r.rec.ExitCode == 0 {
-			t.Fatalf("exit %d, want a failed run\n%s\n%s", r.res.code, r.res.stdout, r.res.stderr)
-		}
-		if ev := r.attempt(t).Evidence; ev != nil {
-			t.Errorf("the off run has evidence: %+v", ev)
-		}
-		if strings.Contains(r.raw, `"evidence"`) {
-			t.Errorf("run.json holds evidence: %s", r.raw)
-		}
-		if r.res.code != onCode {
-			t.Errorf("off exit code %d, on %d", r.res.code, onCode)
-		}
-		offShape := evidenceOutcome(t, r)
-		if offShape != onShape {
-			t.Errorf("the off run differs from the on run:\non:  %s\noff: %s", onShape, offShape)
-		}
-	})
+	on := run(evidencePrivacyOn)
+	if on.res.code == 0 || on.rec.ExitCode == 0 {
+		t.Fatalf("on: exit %d, want a failed run\n%s\n%s", on.res.code, on.res.stdout, on.res.stderr)
+	}
+	if on.attempt(t).Evidence == nil {
+		t.Fatalf("the on run has no evidence\n%s", on.raw)
+	}
+	onShape := evidenceOutcome(t, on)
+	onCode := on.res.code
+
+	off := run(evidencePrivacyOff)
+	if off.res.code == 0 || off.rec.ExitCode == 0 {
+		t.Fatalf("off: exit %d, want a failed run\n%s\n%s", off.res.code, off.res.stdout, off.res.stderr)
+	}
+	if ev := off.attempt(t).Evidence; ev != nil {
+		t.Errorf("the off run has evidence: %+v", ev)
+	}
+	if strings.Contains(off.raw, `"evidence"`) {
+		t.Errorf("run.json holds evidence: %s", off.raw)
+	}
+	if off.res.code != onCode {
+		t.Errorf("off exit code %d, on %d", off.res.code, onCode)
+	}
+	offShape := evidenceOutcome(t, off)
+	if offShape != onShape {
+		t.Errorf("the off run differs from the on run:\non:  %s\noff: %s", onShape, offShape)
+	}
 }

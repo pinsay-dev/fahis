@@ -1580,6 +1580,7 @@ func (d *Driver) execEraseText(ctx context.Context, a driver.ResolvedAction) (dr
 			return finish(err, false)
 		}
 	}
+	dispatchedAt = time.Now().UTC() // the first key; only questions to the device came before it (and a tap for the focus)
 	if err := d.cfg.UIA2.PressKeyCodeMeta(ctx, keyCodeMoveEnd, metaCtrlOn); err != nil {
 		return finish(err, true)
 	}
