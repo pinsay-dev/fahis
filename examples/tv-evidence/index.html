@@ -137,13 +137,14 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
     window.Date = FakeDate;
   }
 
-  function logSecrets() {
+  function logSecrets(finished) {
     console.log('L1 ' + s);
     console.log('L2 ' + encodeURIComponent(s));
     console.log('L3 ' + JSON.stringify({ v: s }));
     console.log('L4', { v: s });
     console.log('L5', new Error('E ' + s));
     var img = new Image();
+    img.onerror = function () { setTimeout(finished, 200); };
     img.src = 'missing.png?token=' + s;
     var img2 = new Image();
     img2.src = 'https://user:' + s + '@127.0.0.1:1/x.png';
@@ -203,7 +204,8 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
         busyWait(number(20000));
       }, 500);
     } else if (mode === 'secrets') {
-      logSecrets();
+      logSecrets(function () { statusEl.textContent = 'done'; });
+      return;
     } else if (mode === 'cut') {
       logCut();
     } else if (mode === 'flood') {
@@ -214,7 +216,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
       if (!reloadFlag()) {
         console.log('BEFORE RELOAD');
         setReloadFlag();
-        location.reload();
+        setTimeout(function () { location.reload(); }, 100);
         return;
       }
     } else if (mode === 'markup') {

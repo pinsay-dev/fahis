@@ -138,7 +138,7 @@ func TestEvidenceQARetryThatPasses(t *testing.T) {
 			s.dpad("RIGHT")
 			s.assert(predText("status", "done"))
 		},
-		after: "finally:\n  - id: fin\n    press_dpad: {key: SELECT}\n",
+		after: "finally:\n  - id: fin\n    press_dpad: {key: SELECT}\n  - id: back\n    wait: {predicate: " + predText("status", "done") + "}\n",
 		extra: []string{"--retries", "1"},
 	}.onAndOff(t, rig)
 	tr := r.rec.Tests[0]

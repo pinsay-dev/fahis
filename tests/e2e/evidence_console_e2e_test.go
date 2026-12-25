@@ -601,7 +601,7 @@ func TestEvidenceConsoleLongLine(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		a, b := on.r.rec.Tests[i], off.r.rec.Tests[i]
 		if a.Result != b.Result || a.ExitCode != b.ExitCode {
-			t.Errorf("second test index %d: on result=%s exit=%d, off result=%s exit=%d", i, a.Result, a.ExitCode, b.Result, b.ExitCode)
+			t.Errorf("test %d: on result=%s exit=%d, off result=%s exit=%d", i, a.Result, a.ExitCode, b.Result, b.ExitCode)
 		}
 	}
 	onA, offA := consoleLastAttempt(t, on.r.rec, 0), consoleLastAttempt(t, off.r.rec, 0)
@@ -622,9 +622,9 @@ func TestEvidenceConsoleLongLine(t *testing.T) {
 	if on.outcomes[1] != off.outcomes[1] {
 		t.Errorf("second test outcome differs:\non:  %s\noff: %s", on.outcomes[1], off.outcomes[1])
 	}
-	t.Logf("70 MB: off first attempt %d ms, second attempt %d ms, run %d ms; on first attempt %d ms, second attempt %d ms, run %d ms",
-		consoleDurationMs(off.r.rec.Tests[0]), consoleDurationMs(off.r.rec.Tests[1]), off.r.rec.DurationMs,
-		consoleDurationMs(on.r.rec.Tests[0]), consoleDurationMs(on.r.rec.Tests[1]), on.r.rec.DurationMs)
+	t.Logf("70 MB: off first attempt %d ms, second attempt %d ms, run %d ms, second test %s; on first attempt %d ms, second attempt %d ms, run %d ms, second test %s",
+		consoleDurationMs(off.r.rec.Tests[0]), consoleDurationMs(off.r.rec.Tests[1]), off.r.rec.DurationMs, off.r.rec.Tests[1].Result,
+		consoleDurationMs(on.r.rec.Tests[0]), consoleDurationMs(on.r.rec.Tests[1]), on.r.rec.DurationMs, on.r.rec.Tests[1].Result)
 	if on.r.rec.Tests[0].Device == nil {
 		t.Fatalf("device is missing")
 	}
