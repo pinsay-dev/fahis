@@ -69,10 +69,56 @@ Every row has its time (`at`) and how long before the failure it was (`beforeFai
 - a `fill` or `erase_text` as one row, without the text or its length.
 - a `measure_response` step as one row: its keys and the number of presses measured. This row and the text row replace the step's own start row.
 - a `hide_keyboard` step has only its start row; the key or tap it uses is not listed.
+- page loads (browser TV target): rows with `kind` `page_start` (the page started loading) and `page_loaded` (the page finished loading).
+- console lines (browser TV target, `privacy.failureConsole`): rows with `kind` `console`, `level`, `source`, the masked `text`, `places` (up to three in the page's code), `shortened` when cut at 500 characters, and `orderUncertain`.
 
 The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0); the presses of a `measure_response` are in its row only. `keys` is `on` or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no `evidence`.
 
 `run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text, or in `system-out` when the failure was expected.
+
+### The page's console
+
+On a browser TV target, `privacy.failureConsole` adds the page's console to the same timeline after a failed step. It is read only after the failure, on a second connection to the page, so a passing test and its speed are unchanged, and a failed attempt takes at most 2 seconds longer. A line logged after the failure is not shown.
+
+`privacy.failureConsole` is `off` (default), `errors` or `all`. `errors` keeps only error lines: `console.error`, `assert`, uncaught errors, unhandled promise rejections and the browser's own error lines. `all` keeps every level: error, warning, info, log and debug. The attempt keeps the last 100 lines and up to 20 older error lines; the rest are counted, not shown. A line over 1 MB is counted and not read. An object logged as an argument shows only its type (`Object`, `Array(3)`), and an error shows its message and up to three places.
+
+In `run.json`, all of it is in `attempts[].evidence`: `counts.pageErrors` and `counts.consoleLines` (the whole attempt, lines not shown included); `cut.consoleLines`, `cut.earlierLines`, `cut.earlierErrors` and `cut.tooLong`; `console` (`status` `off`, `read`, `failed` or `unsupported`; `mode` `errors` or `all`; `reason` `no_answer`, `refused`, `no_command`, `closed` or `too_many_values` when failed; `clockErrorMs`; `approximate`; `reloaded`; `browserFull`); and rows with `kind` `console`, `page_start` or `page_loaded`, and for a console row `level`, `source` (`console`, `exception`, `rejection` or `browser`), `text`, `places`, `shortened` and `orderUncertain`. `console` is left out on another target when the setting is off.
+
+The report words its rows and notes like this:
+
+| Text in the report | Meaning |
+|---|---|
+| `console, %s` | a console line, with its level |
+| `uncaught error` | an uncaught error |
+| `unhandled promise rejection` | an unhandled promise rejection |
+| `browser message, %s` | a line from the browser itself, such as a failed request, with its level |
+| `the page started loading` | the time the page started loading, when the browser gives it |
+| `the page finished loading` | the time the page finished loading, when the browser gives it |
+| `shortened` | the text was cut at 500 characters, after masking; shown in parentheses |
+| `order uncertain` | the line and a key are closer together than the measured clock error, or the clock could not be measured; shown in parentheses |
+| `Page errors: %d; console lines: %d` | the page errors and console lines of this attempt, lines not shown included |
+| `The page's console is not recorded. To record it after a failure, set "privacy": {"failureConsole": "errors"} in fahis.config.json.` | a failed browser TV attempt with `failureConsole` set to `off` |
+| `The browser holds no console messages from this test.` | the console was read and the attempt has no lines |
+| `The browser holds no errors from this test (only errors are recorded).` | the console was read in `errors` mode and the attempt has no error lines |
+| `The console could not be read: %s.` | the console could not be read, with one of the five reasons below |
+| `the page or the browser did not answer in time` | reason: no answer within 1.2 seconds |
+| `the browser refused a second connection to the page` | reason: a second connection was refused |
+| `this browser does not have the commands` | reason: the browser lacks the commands |
+| `the connection ended early` | reason: the connection ended while the console was read |
+| `there were too many private values to mask` | reason: more than 5,000 values, 1 MB of them, or too many forms to mask |
+| `The console is recorded only on browser TV targets.` | the setting is on for another target |
+| `The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.` | shown after a successful read: the browser keeps about 1,000 lines and does not say when it dropped any |
+| `The browser's list was full: older lines, errors included, are missing or may be.` | the browser's list reached its limit |
+| `The page loaded during this test: lines from before that are lost.` | the page reloaded during the attempt |
+| `Page times are exact to ±%d ms.` | the measured error between the page's clock and this computer's |
+| `Page times are approximate.` | the clock could not be measured, or the error is over 50 ms |
+| `%d older lines not shown` | lines read but left out beyond the last 100 and the older errors |
+| `%d earlier lines, %d of them errors, not shown: they may belong to another test` | lines from before this attempt began |
+| `%d lines longer than 1 MB were not read` | lines over 1 MB, counted and not read |
+| `Fahis masked what it knows to be private. It cannot recognise every name, token or encoded value: read these lines before you share them.` | shown beside the lines when any console line is shown |
+| `"Order uncertain" means that the line may have come before or after the key next to it.` | shown when a row is marked `order uncertain` |
+
+After a crash or a hang the report says the console could not be read, with its reason; it never says there were no messages. The page's times are on the clock of the computer running Fahis: the console rows and page load times say the measured error, or that they are approximate.
 
 An example from a run of `examples/demo-web` on Chrome 159: a `press_dpad RIGHT`, a `press_dpad LEFT` with `repeat: 2`, then a failing `assert`. The first two `step` rows are not shown here:
 
@@ -97,6 +143,11 @@ Checked on Chrome 159 and Chromium 63 (browser TV targets) and, with `fill` and 
 - "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing. In the iPhone runs above the device replied to `backspace`, and the field kept its text.
 - A slow reply can be a sign that the page was busy. On a cloud device the connection adds to it.
 - On a worker target the keys are not available.
+- The timeline shows what happened around a key, not the cause.
+- Lines from before a reload, before `console.clear()` or before the browser's limit are lost; the browser keeps only about its last 1,000 lines, fewer when they are long.
+- An app that logs nothing leaves no console lines.
+- What happens inside an embedded frame from another site was not measured.
+- A line logged after the failure is not shown: a request that fails later, for example.
 
 ## Categories
 
