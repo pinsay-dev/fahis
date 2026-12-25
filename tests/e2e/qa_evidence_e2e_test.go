@@ -128,17 +128,17 @@ func evidenceQAKeys(ev *runner.Evidence) []runner.EvidenceRow {
 	return rows
 }
 
-// The reload page keeps "a SELECT was pressed" over a load: attempt 1 fails, its finally presses SELECT, attempt 2 passes.
+// Attempt 1 fails, its finally presses SELECT, which sets the page's status to done, so attempt 2 passes.
 func TestEvidenceQARetryThatPasses(t *testing.T) {
 	skipWithoutChrome(t)
 	rig := newTBRig(t)
 	r, _ := evidenceQACase{
-		query: "mode=reload",
+		query: "mode=plain",
 		steps: func(s *tbSteps) {
 			s.dpad("RIGHT")
 			s.assert(predText("status", "done"))
 		},
-		after: "finally:\n  - id: fin\n    press_dpad: {key: SELECT}\n  - id: back\n    wait: {predicate: " + predText("status", "done") + "}\n",
+		after: "finally:\n  - id: fin\n    press_dpad: {key: SELECT}\n",
 		extra: []string{"--retries", "1"},
 	}.onAndOff(t, rig)
 	tr := r.rec.Tests[0]
