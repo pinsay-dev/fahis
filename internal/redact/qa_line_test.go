@@ -35,3 +35,19 @@ func TestQALineAuthorizationSchemes(t *testing.T) {
 		qaGone(t, name, nil, in, s)
 	}
 }
+
+// AC 19: a known value URL-encoded, also the way encodeURI and the browser write a path: @ ! ' ( ) * and the like stay.
+func TestQALineKnownValueInAPath(t *testing.T) {
+	s := qaSecret()
+	for _, c := range []struct{ name, value, written string }{
+		{"encodeURI, @ and !", "p@ " + s + "!", "p@%20" + s + "!"},
+		{"encodeURI, ? and #", "a?b#c " + s, "a?b#c%20" + s},
+		{"browser path, Arabic and !", "سر!@" + s, "/media/%D8%B3%D8%B1!@" + s + "/a.png"},
+	} {
+		qaGone(t, c.name, []string{c.value}, "x "+c.written+" y", s)
+	}
+	// A value of 2 characters that stands alone, encoded.
+	if out := line(t, []string{"سر"}, "pin %D8%B3%D8%B1 end"); strings.Contains(out, "%D8%B3%D8%B1") {
+		t.Errorf("a value of 2 characters, URL-encoded, is left: %q", out)
+	}
+}

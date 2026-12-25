@@ -251,3 +251,27 @@ func TestEvidenceConsoleQAEarlierTest(t *testing.T) {
 		}
 	}
 }
+
+// The browser's own line of a failed request writes the address its own way. AC 19, 22.
+func TestEvidenceConsoleQAFailedRequestPath(t *testing.T) {
+	skipWithoutChrome(t)
+	secret := consoleSecret(t)
+	typed := "p@ " + secret + "!"
+	port := startConsoleQAPage(t, typed, `new Image().src = 'http://127.0.0.1:1/media/' + S + '/q1.png';`)
+	dir := consoleQAProject(t, port, "all")
+	rig := newTBRig(t)
+	s := &tbSteps{}
+	s.fill("name", typed)
+	s.dpad("SELECT")
+	s.wait(predText("seen", "logged"))
+	s.assert(predExists(evidenceQAMissing))
+	file := writeConsoleTest(t, dir, "path.fahis.yaml", "evidence console path", s, "")
+	r := runEvidence(t, rig, dir, file)
+	rig.noToolCalls()
+	if row := consoleQARow(t, consoleQARead(t, r.evidence(t)), `q1\.png`); strings.Contains(row, secret) {
+		t.Errorf("the typed text is in the row: %s", strings.ReplaceAll(row, secret, "<SECRET>"))
+	}
+	if hits := filesHolding(t, consoleRunDir(r), secret); len(hits) > 0 {
+		t.Errorf("the typed text is in %d files of the run folder", len(hits))
+	}
+}
