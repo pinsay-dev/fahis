@@ -264,6 +264,49 @@ func TestWSMessageTooLargeAcrossFragments(t *testing.T) {
 	}
 }
 
+func TestWSSkipLong(t *testing.T) {
+	long := func(c net.Conn) {
+		_, _ = c.Write(frame(1, false, make([]byte, 60)))
+		_, _ = c.Write(frame(0, false, make([]byte, 60)))
+		_, _ = c.Write(frame(0, true, []byte("tail")))
+	}
+	t.Run("skips the long message and reads the next", func(t *testing.T) {
+		srv := newWSServer(t, false, func(c net.Conn, _ *bufio.Reader) {
+			long(c)
+			_, _ = c.Write(frame(1, true, []byte("next")))
+		})
+		w, err := dialTest(t, srv, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.close()
+		w.skipLong = true
+		if _, err := w.readMessage(); !errors.Is(err, errLongMessage) {
+			t.Fatalf("got %v", err)
+		}
+		if m, err := w.readMessage(); err != nil || string(m) != "next" {
+			t.Fatalf("got %q %v", m, err)
+		}
+	})
+	t.Run("without skipLong ends the connection", func(t *testing.T) {
+		srv := newWSServer(t, false, func(c net.Conn, _ *bufio.Reader) {
+			long(c)
+			time.Sleep(200 * time.Millisecond)
+		})
+		w, err := dialTest(t, srv, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.close()
+		if _, err := w.readMessage(); err == nil || !strings.Contains(err.Error(), "message too large") {
+			t.Fatalf("got %v", err)
+		}
+		if _, err := w.readMessage(); err == nil {
+			t.Fatal("connection went on")
+		}
+	})
+}
+
 func TestWSClose(t *testing.T) {
 	srv := newWSServer(t, false, func(c net.Conn, br *bufio.Reader) {
 		_, _ = c.Write(frame(8, true, []byte{0x03, 0xe8}))
