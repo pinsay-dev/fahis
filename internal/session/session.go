@@ -344,9 +344,10 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 
 	// From here on the action may have reached the device: no error may say not_started (SPEC §10.4, §12.3).
-	sentAt := time.Now()
+	start := time.Now()
 	res, execErr := s.Driver.Execute(ctx, resolved)
 	if isSentOp(a.Op) {
+		at := sentTime(start, res)
 		repeat := resolved.Repeat
 		if repeat == 0 {
 			repeat = 1
@@ -355,8 +356,8 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 			Op:        a.Op,
 			Key:       resolved.Key,
 			Repeat:    repeat,
-			At:        sentAt,
-			Took:      time.Since(sentAt),
+			At:        at,
+			Took:      time.Since(at),
 			Confirmed: execErr == nil && res.Outcome != driver.OutcomeUnknown && res.Outcome != driver.OutcomeFailed,
 		})
 	}

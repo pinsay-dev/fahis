@@ -100,6 +100,78 @@ func TestOnSentRecordsKeyCommandsAndText(t *testing.T) {
 	}
 }
 
+func TestOnSentTakesTheDriversSendTime(t *testing.T) {
+	d := newFakeDriver(sentObs())
+	const check = 40 * time.Millisecond
+	const reply = 12 * time.Millisecond
+	var sent time.Time
+	d.executeHook = func(context.Context, driver.ResolvedAction) (driver.ActionResult, error) {
+		time.Sleep(check)
+		sent = time.Now().UTC()
+		time.Sleep(reply)
+		return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: sent}, nil
+	}
+	s := New("sess_sent_time", d, redact.Policy{}, time.Minute)
+	defer s.Close(context.Background())
+
+	var got []Sent
+	s.OnSent(func(x Sent) { got = append(got, x) })
+
+	before := time.Now()
+	if _, _, err := s.Do(context.Background(), action.Action{Op: action.OpPressDPad, Key: "RIGHT"}, allowExample); err != nil {
+		t.Fatalf("press_dpad: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("press_dpad sent %d, want 1: %+v", len(got), got)
+	}
+	k := got[0]
+	if !k.At.Equal(sent) {
+		t.Fatalf("At = %v, want the driver's send time %v", k.At, sent)
+	}
+	if k.Took < reply {
+		t.Fatalf("Took = %v, want at least %v", k.Took, reply)
+	}
+	if k.Took >= k.At.Sub(before)+k.Took-check {
+		t.Fatalf("Took = %v, want less than %v", k.Took, k.At.Sub(before)+k.Took-check)
+	}
+	if k.At.Sub(before) < check {
+		t.Fatalf("At - before = %v, want at least %v", k.At.Sub(before), check)
+	}
+
+	cases := []struct {
+		name string
+		at   time.Duration
+	}{
+		{"before the call", -time.Hour},
+		{"after the call", time.Hour},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d2 := newFakeDriver(sentObs())
+			d2.executeHook = func(context.Context, driver.ResolvedAction) (driver.ActionResult, error) {
+				return driver.ActionResult{Outcome: driver.OutcomeConfirmed, DispatchedAt: time.Now().Add(tc.at)}, nil
+			}
+			s2 := New("sess_sent_time_outside", d2, redact.Policy{}, time.Minute)
+			defer s2.Close(context.Background())
+
+			var got2 []Sent
+			s2.OnSent(func(x Sent) { got2 = append(got2, x) })
+
+			before := time.Now()
+			if _, _, err := s2.Do(context.Background(), action.Action{Op: action.OpPressDPad, Key: "RIGHT"}, allowExample); err != nil {
+				t.Fatalf("press_dpad: %v", err)
+			}
+			after := time.Now()
+			if len(got2) != 1 {
+				t.Fatalf("press_dpad sent %d, want 1: %+v", len(got2), got2)
+			}
+			if k := got2[0]; k.At.Before(before) || k.At.After(after) {
+				t.Fatalf("At = %v, want between %v and %v", k.At, before, after)
+			}
+		})
+	}
+}
+
 func ptrText(s string) *string { return &s }
 
 func TestOnSentConfirmsOnlyConfirmedOutcomes(t *testing.T) {

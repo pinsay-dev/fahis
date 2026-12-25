@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/driver"
 )
 
 // Sent is one key command or text entry the session gave to the driver. It never holds the text.
@@ -11,7 +12,7 @@ type Sent struct {
 	Op        string // press_dpad, press_key, fill or erase_text
 	Key       string // of a key command
 	Repeat    int
-	At        time.Time     // when it was given to the driver
+	At        time.Time     // when the driver sent it
 	Took      time.Duration // until the driver answered
 	Confirmed bool          // the browser or device answered without an error; not that the app got the key
 }
@@ -40,4 +41,13 @@ func isSentOp(op string) bool {
 		return true
 	}
 	return false
+}
+
+// sentTime is when the driver sent the command: its own DispatchedAt, because a driver may ask the device something
+// first (Android asks which window is in front). A time outside the call, or none, gives start.
+func sentTime(start time.Time, res driver.ActionResult) time.Time {
+	if at := res.DispatchedAt; !at.IsZero() && !at.Before(start) && !at.After(time.Now()) {
+		return at
+	}
+	return start
 }
