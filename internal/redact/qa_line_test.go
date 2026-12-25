@@ -51,3 +51,16 @@ func TestQALineKnownValueInAPath(t *testing.T) {
 		t.Errorf("a value of 2 characters, URL-encoded, is left: %q", out)
 	}
 }
+
+// AC 20: an address loses its query, fragment and user name whole, also with a quote in them.
+func TestQALineAddressWithAQuote(t *testing.T) {
+	s := qaSecret()
+	for name, in := range map[string]string{
+		"query":     "GET https://h.test/find?name=O'Brien&code=" + s + " failed",
+		"fragment":  "at https://h.test/app#state='a'&code=" + s,
+		"user name": "GET https://user:o'" + s + "@h.test/a failed",
+		"data":      `load data:text/javascript,run("` + s + `") failed`,
+	} {
+		qaGone(t, name, nil, in, s)
+	}
+}
