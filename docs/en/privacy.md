@@ -55,7 +55,7 @@ When it is on, Fahis masks a line before it stores or shows it. It removes:
 - control and direction characters;
 - web addresses: the query, the fragment and the user name are removed; a `file:` address keeps only the file's name, and a `data:` address keeps only its kind;
 - the value after a secret name such as `token`, `password`, `secret`, `authorization`, `api_key`, `session_id`, `cookie`, `otp` or `pin_code` (`name=value`, `name: value` or a quoted JSON value), `Bearer`/`Basic` tokens and JWT-shaped values. After `Authorization` or `Cookie` without quotes, the rest of the line is removed;
-- emails and phone numbers.
+- emails and phone numbers. Any number of 8 digits or more counts as a phone number, so a time stamp or a long id is masked too; a duration such as `0.0439453125 ms` stays.
 
 Then the line is cut at 500 characters. A value of 1 or 2 characters is replaced only where it stands alone. Over 5,000 values to remember in one run or 1 MB of them, or too many forms of the known values to mask, no console text is recorded and the report says why.
 
@@ -65,6 +65,7 @@ What it cannot mask:
 - A known value in Base64, in hexadecimal, reversed, split over two lines, changed in case, written with HTML entities (`&amp;`), with an accented letter in its other Unicode form, or with an invisible character inside it.
 - A part of a known value: what is left after `erase_text`, or a value the page cut or logs letter by letter.
 - A query inside an address that is itself encoded (`next=https%3A%2F%2F…%3Fcode%3D…`), when it holds a value Fahis does not know.
+- The words after a space the page did not encode in an address (`?name=two words`): `words` stays when Fahis does not know it and no `&name=` follows.
 
 Fahis never reads the value of a password field on a web page. If the test did not type it, Fahis does not know it.
 

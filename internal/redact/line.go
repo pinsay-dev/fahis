@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -49,28 +50,41 @@ const (
 	maskWindow = 16 << 10
 	// maxMaskPatterns bounds the automaton. NewLineMasker refuses more: a value left out would be shown.
 	maxMaskPatterns = 20000
-	// maxDecodings is how often a line is URL-decoded to look for a value in it.
-	maxDecodings = 3
+	// maxDecodings is how often a line is URL-decoded to look for a value in it, maxUnescapings how often JSON's escapes
+	// are read.
+	maxDecodings   = 3
+	maxUnescapings = 2
 )
 
 // inQuery is the rest of an address after its ? or #. A quote ends it, unless a letter, a digit or one of &=% follows the
 // quote: then it is part of the address (?name=O'Brien&code=1).
 const inQuery = `(?:[^\s"'<>` + "`" + `]|["'` + "`" + `][A-Za-z0-9&=%])*`
 
+// moreQuery is what follows a space the page did not encode, up to the last &name=value: it is still the query
+// (?q=two words&code=1).
+const moreQuery = `(?:[^"'<>?#` + "`" + `]*?&[A-Za-z0-9_.~%\[\]-]+=` + inQuery + `)*`
+
 var (
-	webAddressRe = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*:)?(?:\\*/){2}(?:[^\s"'<>?#` + "`" + `]*[?#]` + inQuery + `|[^\s"'<>` + "`" + `]+)`)
+	// webAddressRe: a user name and password may hold quotes.
+	webAddressRe = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*:)?(?:\\*/){2}(?:[^\s/?#]*@)?(?:[^\s"'<>?#` + "`" + `]*[?#]` + inQuery + moreQuery + `|[^\s"'<>` + "`" + `]+)`)
+	fileRe       = regexp.MustCompile(`(?i)\bfile:[/\\]` + inQuery)
 	dataRe       = regexp.MustCompile(`(?i)\bdata:(?:[a-z0-9.+-]+\\*/[a-z0-9.+-]+)?[;,]`)
-	queryRe      = regexp.MustCompile(`[?#][A-Za-z0-9_.~%\[\]$&;+-]*=` + inQuery)
+	queryRe      = regexp.MustCompile(`[?#][A-Za-z0-9_.~%\[\]$&;+-]*=` + inQuery + moreQuery)
 	// headerRe finds an Authorization or Cookie header without quotes around its value. What follows can be a scheme and
 	// a token, or many parts, so the rest of the line goes.
 	headerRe = regexp.MustCompile(`(?i)\b((?:(?:proxy[_-]?)?authorization\\*["']?|(?:set[_-]?)?cookie)\s*(?:=>|[:=])\s*)[^\s"'\\].*$`)
 	bearerRe = regexp.MustCompile(`(?i)\b(bearer|basic)[\s:]+[A-Za-z0-9._~+/=-]+`)
 	jwtRe    = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]*)*`)
+	// lineEmailRe is emailRe for every script.
+	lineEmailRe = regexp.MustCompile(`[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}`)
 	// linePhoneRe finds a duration as console.timeEnd writes it (first, so that its digits are not taken for a phone
-	// number), a phone number with its area code in brackets, and one without.
-	linePhoneRe = regexp.MustCompile(`(\b[0-9]{1,7}\.[0-9]+ ?ms\b)` +
+	// number), a phone number with its area code in brackets, one with dots, and any other.
+	linePhoneRe = regexp.MustCompile(`(\b[0-9]{1,7}\.[0-9]+ ?m?s\b)` +
 		`|(?:\+?[0-9٠-٩۰-۹]{1,5}[ -]?|\+|\B)\([0-9٠-٩۰-۹]{1,5}\)[ -]?[0-9٠-٩۰-۹](?:[0-9٠-٩۰-۹ -]{3,}[0-9٠-٩۰-۹])` +
+		`|(?:\+|\b0|٠|۰)[0-9٠-٩۰-۹]{1,4}(?:\.[0-9٠-٩۰-۹]{2,4}){2,4}` +
 		`|` + phoneRe.String())
+	// cutPartRe is the end of a line that was cut there, back to a character that ends an address, an email or a number.
+	cutPartRe = regexp.MustCompile(`(?:[ ()+0-9٠-٩۰-۹-]*[0-9٠-٩۰-۹(+][ ()0-9٠-٩۰-۹-]*|[^\s"'<>,;…\]]+)$`)
 	// namedRe finds name=value, name: value and "name":"value"; a quoted value ends at its quote (an escaped quote does
 	// not end it; the third form is JSON inside JSON), any other at a space, comma, semicolon or closing bracket.
 	namedRe = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]*(?:token|passw(?:or)?d|passphrase|pwd|secret|authorization|api[_-]?key|session[_-]?id|credential|cookie|otp|pin[_-]?code)[A-Za-z0-9_-]*\\*["']?\s*(?:=>|[:=])\s*)` +
@@ -87,7 +101,7 @@ func NewLineMasker(values []string) (*LineMasker, error) {
 			switch n := utf8.RuneCountInString(w); {
 			case n == 0:
 			case n <= 2:
-				for _, f := range append(jsonForms(w), urlForms(w)...) {
+				for _, f := range slices.Concat(jsonForms(w), urlForms(w), escapedForms(w)) {
 					if !slices.Contains(m.short, f) {
 						m.short = append(m.short, f)
 					}
@@ -119,6 +133,20 @@ func jsonForms(v string) []string {
 	esc := jsonEscape(v)
 	ascii := asciiEscape(esc)
 	return []string{v, esc, jsonEscape(esc), ascii, jsonEscape(ascii), upperHexEscapes(ascii), strings.ReplaceAll(esc, "/", `\/`)}
+}
+
+// escapedForms are v with its ASCII signs as \uXXXX, as some JSON writers do for < > & ' " and +. Only a value too short to
+// be looked for in an unescaped line needs them.
+func escapedForms(v string) []string {
+	var b strings.Builder
+	for _, r := range v {
+		if r > ' ' && r < 0x7f && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			fmt.Fprintf(&b, `\u%04x`, r)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return []string{b.String(), upperHexEscapes(b.String())}
 }
 
 // urlForms are the ways an address writes v, with both cases of the hex digits. Only a value too short to be looked for
@@ -173,23 +201,32 @@ func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
 		if strings.Contains(s, "%") {
 			n *= 7 // a byte URL-encoded maxDecodings times
 		}
+		if strings.Contains(s, `\`) {
+			n *= 7 // a byte as \\u00XX
+		}
 		s = s[:max(0, len(s)-n)]
 	} else {
 		s = m.values(s)
 	}
 	s = strings.ToValidUTF8(s, "\uFFFD")
 	s = m.values(plain(s)) // again: a control character inside a value hid it from the first pass
+	if len(s) > maskWindow {
+		s, cut = strings.ToValidUTF8(s[:maskWindow], ""), true
+	}
 	s = maskData(s)
+	s = fileRe.ReplaceAllStringFunc(s, cleanFile)
 	s = webAddressRe.ReplaceAllStringFunc(s, cleanAddress)
 	s = queryRe.ReplaceAllString(s, "")
 	s = headerRe.ReplaceAllString(s, "${1}"+Replacement)
 	s = namedRe.ReplaceAllString(s, "${1}"+Replacement)
 	s = bearerRe.ReplaceAllString(s, "${1} "+Replacement)
 	s = jwtRe.ReplaceAllString(s, Replacement)
-	s = Text(s, Policy{DetectEmail: true})
+	s = lineEmailRe.ReplaceAllString(s, Replacement)
 	s = maskPhones(s)
 	if r := []rune(s); len(r) > limit {
 		s, cut = string(r[:limit]), true
+	} else if cut { // the end of the window shows, perhaps with a part of an address or a number
+		s = cutPartRe.ReplaceAllString(s, "")
 	}
 	return s, cut
 }
@@ -209,21 +246,34 @@ func maskPhones(s string) string {
 }
 
 // values replaces every stretch covered by values, overlapping ones as one. It looks at the line as it is, URL-decoded
-// (the browser, encodeURI and encodeURIComponent each leave other characters as they are), and without white space (an
-// element's text is read with its spaces collapsed; the page may log it as it stands in the page).
+// (the browser, encodeURI and encodeURIComponent each leave other characters as they are), with JSON's escapes read (each
+// JSON writer escapes other characters), and without white space (an element's text is read with its spaces collapsed; the
+// page may log it as it stands in the page).
 func (m *LineMasker) values(s string) string {
 	if m.long.auto != nil {
-		v := newView(s)
-		spans := m.long.spans(v, nil)
-		spans = m.noSpaceSpans(v, spans)
-		for range maxDecodings {
-			d, changed := urlDecoded(v)
-			if !changed {
-				break
-			}
-			v = d
+		var spans [][2]int
+		look := func(v view) {
 			spans = m.long.spans(v, spans)
 			spans = m.noSpaceSpans(v, spans)
+		}
+		escaped, changed := newView(s), true
+		for i := 0; changed && i <= maxUnescapings; i++ {
+			look(escaped)
+			v := escaped
+			for range maxDecodings {
+				d, more := urlDecoded(v)
+				if !more {
+					break
+				}
+				v = d
+				look(v)
+				if i == 0 { // JSON text inside an address
+					if u, ok := unescaped(v); ok {
+						look(u)
+					}
+				}
+			}
+			escaped, changed = unescaped(escaped)
 		}
 		slices.SortFunc(spans, func(a, b [2]int) int { return a[0] - b[0] })
 		var b strings.Builder
@@ -322,6 +372,75 @@ func urlDecoded(v view) (view, bool) {
 	return out, true
 }
 
+// unescaped replaces every escape of a JSON string in v once.
+func unescaped(v view) (view, bool) {
+	if strings.IndexByte(v.text, '\\') < 0 {
+		return v, false
+	}
+	var out view
+	text := make([]byte, 0, len(v.text))
+	changed := false
+	for i := 0; i < len(v.text); {
+		r, n := unescapeAt(v.text[i:])
+		if n == 0 {
+			text = append(text, v.text[i])
+			out.from, out.to = append(out.from, v.start(i)), append(out.to, v.end(i))
+			i++
+			continue
+		}
+		changed = true
+		from, to := v.start(i), v.end(i+n-1)
+		for range utf8.RuneLen(r) {
+			out.from, out.to = append(out.from, from), append(out.to, to)
+		}
+		text = utf8.AppendRune(text, r)
+		i += n
+	}
+	out.text = string(text)
+	return out, changed
+}
+
+// unescapeAt reads the escape s starts with; n is its length, 0 for none.
+func unescapeAt(s string) (r rune, n int) {
+	if len(s) < 2 || s[0] != '\\' {
+		return 0, 0
+	}
+	switch s[1] {
+	case '"', '\\', '/', '\'':
+		return rune(s[1]), 2
+	case 'n':
+		return '\n', 2
+	case 'r':
+		return '\r', 2
+	case 't':
+		return '\t', 2
+	case 'u':
+		r, ok := hex4(s[2:])
+		if !ok {
+			return 0, 0
+		}
+		if !utf16.IsSurrogate(r) {
+			return r, 6
+		}
+		if len(s) >= 8 && s[6] == '\\' && s[7] == 'u' {
+			if low, ok := hex4(s[8:]); ok {
+				if r := utf16.DecodeRune(r, low); r != unicode.ReplacementChar {
+					return r, 12
+				}
+			}
+		}
+	}
+	return 0, 0
+}
+
+func hex4(s string) (rune, bool) {
+	if len(s) < 4 {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(s[:4], 16, 16)
+	return rune(n), err == nil
+}
+
 // decoded is s URL-decoded as often as a line is.
 func decoded(s string) string {
 	v := newView(s)
@@ -383,6 +502,7 @@ var hexPairRe = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 func replaceAlone(s, v string) string {
 	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 	var b strings.Builder
+	written := utf8.RuneError // the last character in b
 	for {
 		i := strings.Index(s, v)
 		if i < 0 {
@@ -390,21 +510,30 @@ func replaceAlone(s, v string) string {
 		}
 		before, _ := utf8.DecodeLastRuneInString(s[:i])
 		if i == 0 && b.Len() > 0 {
-			before, _ = utf8.DecodeLastRuneInString(b.String())
+			before = written
 		}
 		after, _ := utf8.DecodeRuneInString(s[i+len(v):])
 		b.WriteString(s[:i])
 		if (i == 0 && b.Len() == 0 || !word(before)) && (i+len(v) == len(s) || !word(after)) {
 			b.WriteString(Replacement)
+			written = ']'
 		} else {
 			b.WriteString(v)
+			written, _ = utf8.DecodeLastRuneInString(v)
 		}
 		s = s[i+len(v):]
 	}
 }
 
-// cleanAddress keeps scheme, host and path of a web address; of a file address only the kind and the file's name: the rest
-// names the computer's user. (A data address holds content; dataRe keeps only its kind.)
+// cleanFile keeps the kind of a file address and the file's name: the rest names the computer's user.
+func cleanFile(a string) string {
+	if i := strings.IndexAny(a, "?#"); i >= 0 {
+		a = a[:i]
+	}
+	return a[:len("file:")] + "//…/" + a[strings.LastIndexAny(a, `/\`)+1:]
+}
+
+// cleanAddress keeps scheme, host and path of a web address. (A data address holds content; dataRe keeps only its kind.)
 func cleanAddress(a string) string {
 	if i := strings.IndexAny(a, "?#"); i >= 0 {
 		a = a[:i]
@@ -415,7 +544,7 @@ func cleanAddress(a string) string {
 		return a
 	}
 	if strings.EqualFold(scheme, "file:") {
-		return scheme + "//…/" + rest[strings.LastIndex(rest, "/")+1:]
+		return a // cleanFile was here
 	}
 	host, path := rest, ""
 	if i := strings.IndexByte(rest, '/'); i >= 0 {

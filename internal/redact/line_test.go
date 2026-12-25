@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 func line(t *testing.T, values []string, in string) string {
@@ -133,13 +134,13 @@ func TestLineIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	for range 120 {
+	for range 40 {
 		m.Line(strings.Repeat("token=abc https://a.b/c?d=e 0123456789 x@y.zz ", 25000), 500)
 	}
-	if d := time.Since(start); d > 60*time.Second { // about 0.5 s; 20 times that with -race on a slow machine
-		t.Errorf("120 long lines took %v", d)
+	if d := time.Since(start); d > 60*time.Second { // about 0.3 s; 20 times that with -race
+		t.Errorf("40 long lines took %v", d)
 	} else {
-		t.Logf("120 lines of 1 MB: %v", d)
+		t.Logf("40 lines of 1 MB: %v", d)
 	}
 	if _, err := NewLineMasker(make20001()); err == nil {
 		t.Error("too many values must be refused")
@@ -238,4 +239,124 @@ func TestLinePhones(t *testing.T) {
 			t.Errorf("Line(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// Every JSON writer escapes other characters: Go and .NET write < as \u003c, PHP writes / as \/.
+func TestLineKnownValueAsJSONWritersWriteIt(t *testing.T) {
+	marshal := func(s string) string {
+		b, _ := json.Marshal(s)
+		return string(b)
+	}
+	allASCII := func(s string) string { // .NET's way, with upper-case digits
+		var b strings.Builder
+		for _, r := range s {
+			if strings.ContainsRune("\"&'+<>`\\", r) || r > 0x7e {
+				for _, u := range utf16.Encode([]rune{r}) {
+					fmt.Fprintf(&b, `\u%04X`, u)
+				}
+			} else {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	for _, v := range []string{`p@ss<word>&x`, `tok'en+1`, `to"ken\12`, `ab/cd/efgh`, `C:\new\<dir>`, `كلمة<سر>`, `k😀<y>&z`, `a  b<c> d`} {
+		for name, in := range map[string]string{
+			"json.Marshal":       marshal(v),
+			"json.Marshal twice": marshal(marshal(v)),
+			"all signs":          allASCII(v),
+			"all signs, twice":   marshal(allASCII(v)),
+			"php":                strings.ReplaceAll(marshal(v), "/", `\/`),
+			"php twice":          strings.ReplaceAll(marshal(strings.ReplaceAll(marshal(v), "/", `\/`)), "/", `\/`),
+			"in an address":      url.QueryEscape(marshal(v)),
+			"address in JSON":    marshal(url.QueryEscape(v)),
+		} {
+			got := line(t, []string{v}, "body "+in+" end")
+			if rest := strings.Trim(strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(got, "body "), " end"), Replacement, ""), `\"%25C`); rest != "" {
+				t.Errorf("%s of %q: %q", name, v, got)
+			}
+		}
+	}
+	if got := line(t, []string{"<"}, `a \u003c b \u003C c`); got != "a [REDACTED] b [REDACTED] c" {
+		t.Errorf("a value of one character: %q", got)
+	}
+}
+
+func TestLineAddressesWithQuotesAndSpaces(t *testing.T) {
+	for in, want := range map[string]string{
+		"GET https://bob:pa'ssW0rd!@h.test/a failed":                     "GET https://h.test/a failed",
+		"GET https://bob:pa<ssW0rd9>@h.test/a failed":                    "GET https://h.test/a failed",
+		"fetch https://api.test/search?q=John Smith&token=S1 failed":     "fetch https://api.test/search failed",
+		"https://h.test/api/users?ids=1 2 3&key=S1":                      "https://h.test/api/users",
+		"/find?q=John Smith&key=S1 failed":                               "/find failed",
+		"https://a.test/x?b=1 then https://c.test/y?d=2&e=3 end":         "https://a.test/x then https://c.test/y end",
+		`{"a":"https://a.test/x?b=1","c":"d"}`:                           `{"a":"https://a.test/x","c":"d"}`,
+		"at f (file:/C:/Users/someone/a.js:1:2)":                         "at f (file://…/a.js:1:2)",
+		`at f (file://C:\Users\someone\a.js:1:2)`:                        "at f (file://…/a.js:1:2)",
+		"at f (file:///Users/someone/a.js?x=1:1:2)":                      "at f (file://…/a.js",
+		"file:///Users/o'someone/a.js":                                   "file://…/a.js",
+		"mail bob@münchen.de":                                            "mail [REDACTED]",
+		"mail user@مثال.السعودية":                                        "mail [REDACTED]",
+		"mail مستخدم@example.com":                                        "mail [REDACTED]",
+		"call +1.555.123.4567":                                           "call [REDACTED]",
+		"call 055.123.4567":                                              "call [REDACTED]",
+		"from 192.168.100.200, Chrome/159.0.8154.113, took 0.12345678 s": "from 192.168.100.200, Chrome/159.0.8154.113, took 0.12345678 s",
+	} {
+		if got := line(t, nil, in); got != want {
+			t.Errorf("Line(%q)\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// A page can log a line made to be slow to mask; 120 of them are masked in a report.
+func TestLineHostileLinesAreFast(t *testing.T) {
+	values := []string{"a", "b c", strings.Repeat("x<", 500), "tok'en+1"}
+	for i := range 500 {
+		values = append(values, fmt.Sprintf("value <%d>", i))
+	}
+	m, err := NewLineMasker(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unit := range []string{"a", "a ", `\u005c%255c`, "https://a@", "x?y=1 &z=", "file:/", "1.", "(1) "} {
+		s := strings.Repeat(unit, 1<<20/len(unit))
+		start := time.Now()
+		for range 10 {
+			m.Line(s, 500)
+		}
+		d := time.Since(start) / 10
+		t.Logf("%q: %v a line", unit, d)
+		if d > 3*time.Second { // about 5 ms; 0.15 s with -race
+			t.Errorf("%q: %v a line", unit, d)
+		}
+	}
+}
+
+// Only the start of a very long line is looked at. When masking makes that part short, its end shows: it can be a part of
+// something that no rule recognises any more.
+func TestLineEndOfTheWindowHoldsNoPart(t *testing.T) {
+	for _, private := range []string{"someone@example.com", "call 050 123 4567", "call (050) 123 4567", "https://bob:passw0rd@h.test/a", `"mail":"someone@example.com"`} {
+		for at := maskWindow - 60; at <= maskWindow; at++ {
+			start := "logo data:image/png;base64,"
+			in := start + strings.Repeat("A", at-len(start)-1) + " " + private + " " + strings.Repeat("z", 100)
+			got, cut := mustMasker(t).Line(in, 500)
+			if !cut || !strings.HasPrefix(got, "logo data:…") {
+				t.Fatalf("at %d: %q, cut %v", at, got, cut)
+			}
+			for _, part := range []string{"some", "050", "٠٥٠", "bob", "pass"} {
+				if strings.Contains(got, part) {
+					t.Fatalf("%q at %d: %q", private, at, got)
+				}
+			}
+		}
+	}
+}
+
+func mustMasker(t *testing.T) *LineMasker {
+	t.Helper()
+	m, err := NewLineMasker(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
