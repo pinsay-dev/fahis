@@ -278,6 +278,13 @@
             "off"
           ]
         },
+        "failureConsole": {
+          "enum": [
+            "off",
+            "errors",
+            "all"
+          ]
+        },
         "video": {
           "type": "boolean"
         },
