@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/redact"
@@ -155,20 +154,17 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		shortened                   bool
 	}
 	type rawKey struct{ level, source, text, url, places string }
-	var short []string
-	for _, s := range e.r.secrets {
-		if n := utf8.RuneCountInString(s); n == 1 || n == 2 {
-			short = append(short, s)
-		}
-	}
-	shown := func(s string) string { return redact.Text(s, redact.Policy{SecretValues: short}) }
+	// The report replaces the run's secrets once more in a masked line, also where the masker leaves them: in a line number,
+	// inside a word, or where a removed part brought two halves together. Lines that only then look alike are one row.
+	shown := redact.SecretReplacer(e.r.secrets).Replace
 	masked := map[rawKey]EvidenceRow{}
 	byKey := map[groupKey]*group{}
 	var groups []*group
-	for i := len(candidates) - 1; i >= 0; i-- {
+	// add masks one line and puts it in its row; false when the time is over.
+	add := func(i int) bool {
 		if time.Since(began) >= consoleWorkWithin {
 			ev.Incomplete = true
-			break
+			return false
 		}
 		entry := candidates[i]
 		var row EvidenceRow
@@ -195,12 +191,27 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		gk := groupKey{row.Level, row.Source, shown(row.Text), strings.Join(places, "\n"), row.Shortened}
 		if g, ok := byKey[gk]; ok {
 			g.count++
-			g.first = i
-			continue
+			g.first = min(g.first, i)
+			return true
 		}
 		g := &group{row: row, first: i, lastAt: entry.At, count: 1}
 		byKey[gk] = g
 		groups = append(groups, g)
+		return true
+	}
+	// From the newest line to the oldest. With all rows taken, an older line gets one only when it is an error: errors go
+	// first then, and the other lines, which can only add to a row, take the time that is left.
+	var rest []int
+	inTime := true
+	for i := len(candidates) - 1; i >= 0 && inTime; i-- {
+		if len(groups) >= consoleMaxLines && candidates[i].Level != "error" {
+			rest = append(rest, i)
+			continue
+		}
+		inTime = add(i)
+	}
+	for k := 0; k < len(rest) && inTime; k++ {
+		inTime = add(rest[k])
 	}
 	var kept []*group
 	olderErrors := 0
