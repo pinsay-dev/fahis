@@ -191,6 +191,11 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 		if r.Shortened {
 			add(tlPart{Text: " (" + tbl["tl.short"] + ")"})
 		}
+		if r.Count > 1 && r.LastAt != nil && r.LastBeforeMs != nil {
+			add(tlPart{Text: " ("})
+			add(tlFormat(tbl, "tl.joined", fmt.Sprintf("×%d", r.Count), r.LastAt.UTC().Format("15:04:05.000"), tlBefore(*r.LastBeforeMs))...)
+			add(tlPart{Text: ")"})
+		}
 	}
 	if r.OrderUncertain {
 		add(tlPart{Text: " (" + tbl["tl.order"] + ")"})
@@ -224,6 +229,9 @@ func tlConsoleView(tbl map[string]string, ev *runner.Evidence, ce *runner.Consol
 	switch ce.Status {
 	case "read":
 		lines = append(lines, tlFormat(tbl, "tl.c.count", ev.Counts.PageErrors, ev.Counts.ConsoleLines))
+		if ce.Incomplete {
+			lines = append(lines, []tlPart{{Text: tbl["tl.c.incomplete"]}})
+		}
 		cut := ev.Cut
 		nothingCut := cut == nil || (cut.ConsoleLines == 0 && cut.EarlierLines == 0 && cut.TooLong == 0)
 		if !hasConsole && nothingCut {
