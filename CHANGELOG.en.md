@@ -7,6 +7,9 @@
 ### Added
 - `press_dpad` accepts `IME_DONE` and `IME_CANCEL`, the Done and Cancel keys of the Samsung TV keyboard, on Tizen browser targets; other platforms refuse them ([TV Compatibility](docs/en/tv-compatibility.md#samsung-tv-keyboard-done-and-cancel)). An older Fahis refuses a test or an MCP call with these names.
 
+### Changed
+- An unknown field in an MCP call that is close to exactly one field of Fahis now also gets that field's name in the `INVALID_INPUT` message, as in `1 unknown field (did you mean "timeoutMs"?)`. The caller's name is still not repeated, and the call is still refused ([MCP Server](docs/en/mcp.md#tools)).
+
 ## 0.1.22 (2026-12-28)
 
 ### Added

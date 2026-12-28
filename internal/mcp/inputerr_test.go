@@ -17,7 +17,7 @@ func TestInvalidInputNamesUnknownFields(t *testing.T) {
 		{"known and not known", "end_session", `{"sessionId":"s","timeoutMs":5,"hunter2":"p","zz":1}`,
 			`/: unknown fields "timeoutMs" and 2 more; accepted: "requestId", "sessionId"`},
 		{"misspelled", "end_session", `{"session_id":"s"}`,
-			`/: missing required field "sessionId"; 1 unknown field; accepted: "requestId", "sessionId"`},
+			`/: missing required field "sessionId"; 1 unknown field (did you mean "sessionId"?); accepted: "requestId", "sessionId"`},
 		{"no required fields", "get_docs", `{"page":"mcp"}`,
 			`/: 1 unknown field; accepted: "lang", "requestId", "topic"`},
 		{"the predicate's kind decides", "wait_for", `{"sessionId":"s","predicate":{"kind":"visible","selector":{"resourceId":"x"},"timeoutMs":5}}`,
@@ -39,6 +39,22 @@ func TestInvalidInputNamesUnknownFields(t *testing.T) {
 			`/predicate/kind`},
 		{"a launch argument's name is the caller's", "execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"launch","appId":"a","arguments":{"hunter2":[1]}}]}`,
 			`/actions/0/arguments/*`},
+		{"typo", "wait_for", `{"sessionId":"s",` + predicate + `,"timoutMs":5}`,
+			`/: 1 unknown field (did you mean "timeoutMs"?); accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"underscore", "wait_for", `{"sessionId":"s",` + predicate + `,"timeout_ms":5}`,
+			`/: 1 unknown field (did you mean "timeoutMs"?); accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"both at once", "wait_for", `{"sessionId":"s",` + predicate + `,"timoutMs":5,"timeout_ms":5}`,
+			`/: 2 unknown fields (did you mean "timeoutMs"?); accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"already sent", "wait_for", `{"sessionId":"s",` + predicate + `,"timeoutMs":5,"timoutMs":5}`,
+			`/: 1 unknown field; accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"two different", "wait_for", `{"sessionId":"s",` + predicate + `,"timoutMs":5,"poll_ms":5}`,
+			`/: 2 unknown fields (did you mean "pollMs", "timeoutMs"?); accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"one typo and a secret", "wait_for", `{"sessionId":"s",` + predicate + `,"timoutMs":5,"hunter2":"p"}`,
+			`/: 2 unknown fields (did you mean "timeoutMs"?); accepted: "pollMs", "predicate", "requestId", "sessionId", "stableForMs", "timeoutMs"`},
+		{"inside a predicate", "assert_state", `{"sessionId":"s","predicate":{"kind":"exists","selectr":{"resourceId":"x"}}}`,
+			`/predicate: missing required field "selector"; 1 unknown field (did you mean "selector"?); accepted: "kind", "selector"`},
+		{"a batch action", "execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"tap","taget":{"resourceId":"x"}}]}`,
+			`/actions/0: missing required field "target"; 1 unknown field (did you mean "target"?); accepted: "op", "target"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for range 20 { // the schema library walks maps: the message must not depend on their order
@@ -94,6 +110,9 @@ func TestInvalidInputNeverEchoesTheCaller(t *testing.T) {
 		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"tap","target":{"ref":"x","` + secret + `":null}}]}`},
 		{"execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"launch","appId":"a","arguments":{"` + secret + `":null}}]}`},
 		{"press_dpad", `{"sessionId":"s","requestId":"r","key":"` + secret + `"}`},
+		{"wait_for", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"resourceId":"x"}},"timoutMs":5,"` + secret + `":1}`},
+		{"wait_for", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"resourceId":"x"}},"timoutMs":"` + secret + `"}`},
+		{"wait_for", `{"sessionId":"s","predicate":{"kind":"exists","selector":{"resourceId":"x"}},"` + strings.Repeat("x", 10000) + `":1}`},
 	} {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(tc[1]), &args); err != nil {
