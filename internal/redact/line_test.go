@@ -562,3 +562,30 @@ func TestLineCutInsideAnAddress(t *testing.T) {
 		}
 	}
 }
+
+// The secrets of HideSecrets are out before the cut: no part of one stands there, and its length does not move it.
+func TestLineHidesSecretsBeforeTheCut(t *testing.T) {
+	m, err := NewLineMasker([]string{"red fox", "ab"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.HideSecrets([]string{"red fox", "ab", ""})
+	q := strings.Repeat("q", 494)
+	for in, want := range map[string]string{
+		q + " red?a=1 fox":        q + " [REDA",
+		"xab " + q:                "x[REDACTED] " + q[:488],
+		"red?a=1 fox":             "[REDACTED]",
+		"the mark [REDACTED] too": "the mark [REDACTED] too",
+	} {
+		if got, cut := m.Line(in, 500); got != want || cut != (len(want) == 500) {
+			t.Errorf("%q\n got %q %v\nwant %q", in, got, cut, want)
+		}
+	}
+	if got := m.Secrets("a.js:ab:1"); got != "a.js:[REDACTED]:1" {
+		t.Errorf("Secrets = %q", got)
+	}
+	m.HideSecrets(nil)
+	if got, _ := m.Line("xab", 500); got != "xab" {
+		t.Errorf("without secrets: %q", got)
+	}
+}

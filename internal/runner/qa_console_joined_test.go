@@ -132,8 +132,40 @@ func TestQAJoinedRowsNeverLookAlikeInTheReport(t *testing.T) {
 		{"numbers that are secrets, as columns of a place", []string{"4711", "4712"}, qaPlace("f", "https://h.test/a.js", 1, 4711), qaPlace("f", "https://h.test/a.js", 1, 4712)},
 		{"a secret address, once with a user name in it", []string{"https://internal.test"}, qaLine("GET https://internal.test/x"), qaLine("GET https://bob@internal.test/x")},
 		{"a secret that a removed query parted", []string{"red fox"}, qaLine("see red fox"), qaLine("see red?a=1 fox")},
+		// The same at the limits of a text, an address and a function name: what the report cuts away cannot tell them apart.
+		{"a user name in a secret address, at the cut of the text", []string{"https://internal.test"}, qaLine("GET https://internal.test/x " + strings.Repeat("q", 484)), qaLine("GET https://bob@internal.test/x " + strings.Repeat("q", 484))},
+		{"a removed query, at the cut of the text", []string{"red fox"}, qaLine("see red fox " + strings.Repeat("q", 488)), qaLine("see red?a=1 fox " + strings.Repeat("q", 488))},
+		{"a removed query in the cut itself", []string{"red fox"}, qaLine(strings.Repeat("q", 494) + " red fox"), qaLine(strings.Repeat("q", 494) + " red?a=1 fox")},
+		{"secrets of 2 and 3 characters inside a word", []string{"ab", "xyz"}, qaLine("xab " + strings.Repeat("q", 496)), qaLine("xxyz " + strings.Repeat("q", 496))},
+		{"a user name in the address of a place", []string{"https://internal.test"}, qaPlace("f", "https://internal.test/"+strings.Repeat("p", 180), 1, 2), qaPlace("f", "https://bob@internal.test/"+strings.Repeat("p", 180), 1, 2)},
+		{"secrets of 2 and 3 characters in a function name", []string{"ab", "xyz"}, qaPlace("xab"+strings.Repeat("f", 95), "https://h.test/a.js", 1, 2), qaPlace("xxyz"+strings.Repeat("f", 95), "https://h.test/a.js", 1, 2)},
 	} {
 		t.Run(c.name, func(t *testing.T) { qaWantOneRow(t, qaPair(t, c.secrets, c.a, c.b), c.secrets) })
+	}
+}
+
+// The run's secrets are out of the rows before any report is made of them, whichever line came last, and no part of one
+// stands at the cut.
+func TestQAJoinedRowsHoldNoSecret(t *testing.T) {
+	const secret = "red fox"
+	for _, texts := range [][2]string{
+		{"see red fox", "see red?a=1 fox"},
+		{"see red?a=1 fox", "see red fox"},
+		{strings.Repeat("q", 494) + " red fox", strings.Repeat("q", 494) + " red?a=1 fox"},
+		{strings.Repeat("q", 494) + " red?a=1 fox", strings.Repeat("q", 494) + " red fox"},
+	} {
+		ev := qaPair(t, []string{secret}, qaLine(texts[0]), qaLine(texts[1]))
+		for _, row := range consoleRowsOf(ev) {
+			if strings.Contains(row.Text, "red f") {
+				t.Errorf("%q: the row holds a part of the secret: %q", texts, row.Text)
+			}
+		}
+	}
+	ev := qaPair(t, []string{"4711"}, qaPlace("f", "https://h.test/a.js", 1, 4711), qaPlace("f", "https://h.test/a.js", 1, 4711))
+	for _, row := range consoleRowsOf(ev) {
+		if strings.Contains(strings.Join(row.Places, " "), "4711") {
+			t.Errorf("a place holds the secret: %q", row.Places)
+		}
 	}
 }
 

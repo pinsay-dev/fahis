@@ -91,6 +91,7 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		res.ev = &ConsoleEvidence{Status: "failed", Mode: mode, Reason: consoleTooManyValues}
 		return res
 	}
+	masker.HideSecrets(e.r.secrets)
 
 	clockErr := log.ClockError
 	approximate := clockErr <= 0 || clockErr > consoleApproxOver
@@ -154,8 +155,7 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		shortened                   bool
 	}
 	type rawKey struct{ level, source, text, url, places string }
-	// The report replaces the run's secrets once more in a masked line, also where the masker leaves them: in a line number,
-	// inside a word, or where a removed part brought two halves together. Lines that only then look alike are one row.
+	// The report replaces the run's secrets once more, with redact.Text: lines that only then look alike are one row.
 	shown := redact.SecretReplacer(e.r.secrets).Replace
 	masked := map[rawKey]EvidenceRow{}
 	byKey := map[groupKey]*group{}
@@ -264,7 +264,7 @@ func maskEntry(m *redact.LineMasker, entry webtv.ConsoleEntry) EvidenceRow {
 		if p.Func != "" {
 			loc = fn + " (" + loc + ")"
 		}
-		row.Places = append(row.Places, loc)
+		row.Places = append(row.Places, m.Secrets(loc)) // a line number can be a secret too
 	}
 	return row
 }

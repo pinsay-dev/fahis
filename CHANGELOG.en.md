@@ -13,6 +13,9 @@
 - `measure_response` warns when the measured slowdown is over 125% of the `cpuSlowdown` asked: the times are longer than at the asked slowdown. The result, the limit and the exit code do not change ([YAML Tests](docs/en/yaml-tests.md#slowing-the-cpu)).
 - A test with no required assertion now says what to add: `platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)`. Which tests are accepted does not change ([YAML Tests](docs/en/yaml-tests.md#draft-and-validated)).
 
+### Fixed
+- Reports: a value of `secretEnv` in a console line that came together only when Fahis removed a part of an address is now replaced before the line is cut at its limit. Before, the first characters of such a value could stay at the cut.
+
 ## 0.1.22 (2026-12-28)
 
 ### Added

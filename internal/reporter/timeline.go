@@ -345,8 +345,8 @@ func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *run
 const tlLastRows = 10 // how many rows Markdown shows
 
 // tlLast is the places of the rows that Markdown shows, in the order of ev.Rows: the ones whose last time is the latest,
-// so that a line that still repeats is there although its row stands at its first time. The failed step's row is not
-// pushed out by them. Without a joined row they are the last rows as they stand.
+// so that a line that still repeats is there although its row stands at its first time. They do not push out the rows of
+// the failed step (its start, its key) that are among the last rows as they stand. Without a joined row those are the choice.
 func tlLast(ev *runner.Evidence) []int {
 	places := make([]int, len(ev.Rows))
 	joined := false
@@ -367,17 +367,20 @@ func tlLast(ev *runner.Evidence) []int {
 		}
 		return ev.Rows[i].At
 	}
-	slices.SortStableFunc(places, func(a, b int) int { return last(a).Compare(last(b)) })
-	shown := places[first:]
-	for i := len(ev.Rows) - 1; i >= first; i-- {
+	stays := func(i int) bool {
 		r := ev.Rows[i]
-		if r.Step == ev.StepID && (r.Kind == "step" || r.Kind == "text" || r.Kind == "measure") {
-			if !slices.Contains(shown, i) {
-				shown[0] = i
-			}
-			break
-		}
+		return i >= first && r.Step == ev.StepID && (r.Kind == "step" || r.Kind == "key" || r.Kind == "text" || r.Kind == "measure")
 	}
+	slices.SortStableFunc(places, func(a, b int) int {
+		if sa, sb := stays(a), stays(b); sa != sb {
+			if sa {
+				return 1
+			}
+			return -1
+		}
+		return last(a).Compare(last(b))
+	})
+	shown := places[first:]
 	slices.Sort(shown)
 	return shown
 }

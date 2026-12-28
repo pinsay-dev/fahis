@@ -1294,6 +1294,34 @@ func TestTimelineMarkdownKeepsTheFailedStep(t *testing.T) {
 	}
 }
 
+// A failed key step has two rows, its start and the key: both stay, also when only the key is among the last rows.
+func TestTimelineMarkdownKeepsTheFailedKey(t *testing.T) {
+	for _, stepAt := range []int{9500, 5100} {
+		ev := tlConsoleJoinedEvidence()
+		ev.Rows = nil
+		step := tlRow("step", stepAt, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "press_dpad" })
+		if stepAt == 9500 {
+			ev.Rows = append(ev.Rows, step)
+		}
+		for i := range 12 {
+			ev.Rows = append(ev.Rows, tlJoinedRow(9000-i*100, 5, int64(1200-i*100), func(r *runner.EvidenceRow) { r.Text = fmt.Sprintf("again %02d", i) }))
+		}
+		var want []string
+		first := 3
+		if stepAt != 9500 {
+			ev.Rows, first = append(ev.Rows, step), 4
+		}
+		for i := first; i < 12; i++ {
+			want = append(want, fmt.Sprintf("again %02d", i))
+		}
+		if stepAt != 9500 {
+			want = append(want, "step started: press_dpad")
+		}
+		ev.Rows = append(ev.Rows, tlRow("key", 5000, func(r *runner.EvidenceRow) { r.Step, r.Key, r.Confirmed = "s4", "DOWN", tlBool(false) }))
+		tlWantRows(t, tlMarkdownRows(t, ev), append(want, "key DOWN"))
+	}
+}
+
 // Without a joined row the choice is that of 0.1.22: the last 10 rows as they stand, also when the failed step is not one.
 func TestTimelineMarkdownWithoutRepeatsKeepsThePlace(t *testing.T) {
 	ev := tlConsoleJoinedEvidence()

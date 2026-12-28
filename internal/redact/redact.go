@@ -464,12 +464,15 @@ func validParent(pi, i, n int) bool {
 // SecretReplacer replaces the secret values as Text does, the longest first. Building it costs far more than using it: for
 // many texts build it once.
 func SecretReplacer(values []string) *strings.Replacer {
-	secrets := nonEmptySortedSecrets(values)
+	return strings.NewReplacer(secretPairs(nonEmptySortedSecrets(values))...)
+}
+
+func secretPairs(secrets []string) []string {
 	pairs := make([]string, 0, len(secrets)*2)
 	for _, sec := range secrets {
 		pairs = append(pairs, sec, Replacement)
 	}
-	return strings.NewReplacer(pairs...)
+	return pairs
 }
 
 // Text scrubs secret values (longest first, exact substring) and, when enabled, emails/phones.
