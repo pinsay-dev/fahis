@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.22 (2026-12-28)
 
 ### Added
 - Reports: on a browser TV target, a failed step's report now includes the page's console when `privacy.failureConsole` is `errors` or `all`. The lines are read only after the failure, with their times and places, and masked before they are stored. `run.json` holds all of it in `attempts[].evidence`: `counts.pageErrors` and `counts.consoleLines`, the new `cut` fields (`consoleLines`, `earlierLines`, `earlierErrors`, `tooLong`), the `console` object (`status`, `mode`, `reason`, `clockErrorMs`, `approximate`, `reloaded`, `browserFull`), and rows with `kind` `console`, `page_start` or `page_loaded` and the fields `level`, `source`, `text`, `places`, `shortened` and `orderUncertain`. HTML shows it in the timeline under the failed step, and Markdown the last rows and the counts ([Reports](docs/en/reports.md#before-the-failure)). An older Fahis refuses a config with this key and a `run.json` with these fields. Checked on Chrome 159.0.8154.113 and Chromium 63.0.3239.0 (browser TV targets), not on a TV.

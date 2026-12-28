@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## Unreleased
+## 0.1.22 (2026-12-28)
 
 ### أُضيف
 - التقارير: على هدف تلفاز في المتصفح، يتضمن تقرير الخطوة الفاشلة الآن كونسول الصفحة عندما تكون `privacy.failureConsole` بالقيمة `errors` أو `all`. وتُقرأ الأسطر بعد الفشل فقط، بأوقاتها ومواضعها، وتُخفى قبل تخزينها. ويحتوي `run.json` عليها كلها في `attempts[].evidence`: `counts.pageErrors` و`counts.consoleLines`، وحقول `cut` الجديدة (`consoleLines` و`earlierLines` و`earlierErrors` و`tooLong`)، وكائن `console` (`status` و`mode` و`reason` و`clockErrorMs` و`approximate` و`reloaded` و`browserFull`)، وصفوف بـ`kind` بقيمة `console` أو `page_start` أو `page_loaded` مع الحقول `level` و`source` و`text` و`places` و`shortened` و`orderUncertain`. ويعرض HTML الخط الزمني تحت الخطوة الفاشلة، وMarkdown آخر الصفوف والعدّادات ([التقارير](docs/ar/reports.md#قبل-الفشل)). والإصدارات الأقدم من فاحِص ترفض ملف تكوين فيه هذا المفتاح وملف `run.json` فيه هذه الحقول. فُحص على Chrome 159.0.8154.113 وChromium 63.0.3239.0 (أهداف التلفاز في المتصفح)، لا على تلفاز.
