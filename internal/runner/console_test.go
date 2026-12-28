@@ -781,9 +781,10 @@ func TestConsoleKnownValueAcrossAStack(t *testing.T) {
 		return webtv.ConsoleLog{ClockError: time.Millisecond, Entries: []webtv.ConsoleEntry{{
 			At: failedAt.Add(-time.Second), Level: "error", Source: "console", Text: "Error: SensitivePhrase",
 			Places: []webtv.Place{{Func: "privateFn", URL: "https://h.test/private.js", Line: 1, Col: 2}},
-			Render: func(known func(string) string) (string, []webtv.Place) {
-				message, _, _ := strings.Cut(known("Error: "+secret), "\n")
-				return message, []webtv.Place{{URL: "https://h.test/b.js", Line: 5, Col: 6}}
+			Render: func(known func(string) (string, bool)) (string, []webtv.Place, bool) {
+				all, _ := known("Error: " + secret)
+				message, _, _ := strings.Cut(all, "\n")
+				return message + " someone@exam", []webtv.Place{{URL: "https://h.test/b.js", Line: 5, Col: 6}}, true
 			},
 		}}}, nil
 	}
@@ -794,7 +795,7 @@ func TestConsoleKnownValueAcrossAStack(t *testing.T) {
 		tl: &timeline{keys: "off", attemptStart: failedAt.Add(-time.Minute)},
 	}
 	res := e.readConsole(t.Context(), &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, failedAt)
-	if len(res.rows) != 1 || res.rows[0].Text != "Error: [REDACTED]" || strings.Join(res.rows[0].Places, " ") != "https://h.test/b.js:5:6" {
+	if len(res.rows) != 1 || res.rows[0].Text != "Error: [REDACTED] " || !res.rows[0].Shortened || strings.Join(res.rows[0].Places, " ") != "https://h.test/b.js:5:6" {
 		t.Fatalf("rows = %+v", res.rows)
 	}
 }

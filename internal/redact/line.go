@@ -165,8 +165,15 @@ func upperHexEscapes(s string) string {
 
 // Line returns s masked, on one line, without control or direction characters, and cut to limit characters. cut reports
 // that text is missing at its end. The whole line is masked before it is cut.
-func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
-	s, cut = m.known(s, plain)
+func (m *LineMasker) Line(s string, limit int) (out string, cut bool) { return m.line(s, false, limit) }
+
+// CutLine is Line for text that Known cut: what stands at its end can be a part of something.
+func (m *LineMasker) CutLine(s string, limit int) (out string, cut bool) {
+	return m.line(s, true, limit)
+}
+
+func (m *LineMasker) line(s string, cut bool, limit int) (string, bool) {
+	s, cut = m.known(s, cut, plain)
 	if len(s) > maskWindow {
 		s, cut = strings.ToValidUTF8(s[:maskWindow], ""), true
 	}
@@ -189,18 +196,13 @@ func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
 }
 
 // Known returns s without the known values, its lines as they are. It is for text that is taken apart before Line sees the
-// parts, which a value can lie across. Of a very long text only the first part is returned.
-func (m *LineMasker) Known(s string) string {
-	s, cut := m.known(s, visible)
-	if cut {
-		s = cutPartRe.ReplaceAllString(s, "")
-	}
-	return s
-}
+// parts, which a value can lie across. cut reports that s was very long and only its first part is returned; when that is
+// shown, it is for CutLine.
+func (m *LineMasker) Known(s string) (out string, cut bool) { return m.known(s, false, visible) }
 
-// known replaces the known values in s and applies clean, which drops characters. cut reports that s was longer than the
-// window: no part of a known value is at the end then.
-func (m *LineMasker) known(s string, clean func(string) string) (out string, cut bool) {
+// known replaces the known values in s and applies clean, which drops characters. cut says that s was cut at its end, and
+// reports that it was, or now is because it is longer than the window: no part of a known value is at the end then.
+func (m *LineMasker) known(s string, cut bool, clean func(string) string) (string, bool) {
 	end := -1
 	if len(s) > maskWindow {
 		s, cut = m.values(s[:maskWindow], maskWindow-maskMargin), true

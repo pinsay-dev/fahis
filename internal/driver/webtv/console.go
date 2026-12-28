@@ -50,8 +50,9 @@ type ConsoleEntry struct {
 	URL    string // of a browser line, "" when it names none
 	Places []Place
 	// Render, set when the text holds an error, is Text and Places again, with known applied to the whole description of
-	// the error before its message is parted from its stack: a private value can lie across both.
-	Render func(known func(string) string) (text string, places []Place)
+	// the error before its message is parted from its stack: a private value can lie across both. The second result of known
+	// says that it returned only the first part of a long text; cut, that this shows at the end of the text.
+	Render func(known func(string) (string, bool)) (text string, places []Place, cut bool)
 }
 
 // Place is one place in the page's code.
@@ -262,17 +263,26 @@ func (r *consoleReader) event(method string, params json.RawMessage, size int) {
 		case "warning", "info", "debug":
 			e.Level = p.Type
 		}
-		render := func(known func(string) string) (text string, places []Place) {
-			for _, a := range p.Args {
-				if a.Subtype == "error" && len(places) == 0 {
-					_, places = splitError(known(a.Description))
+		render := func(known func(string) (string, bool)) (text string, places []Place, cut bool) {
+			text = formatArgs(p.Args, func(desc string) string {
+				msg, at, part := errorParts(desc, known)
+				if len(places) == 0 {
+					places = at
 				}
+				if part {
+					cut = true
+					return msg + cutMark
+				}
+				return msg
+			})
+			if cut { // what follows would stand after a part of something
+				text, _, _ = strings.Cut(text, cutMark)
 			}
-			return formatArgs(p.Args, known), places
+			return text, places, cut
 		}
-		e.Text, e.Places = render(asItIs)
+		e.Text, e.Places, _ = render(asItIs)
 		if p.Type == "clear" {
-			e.Text = "console.clear()"
+			e.Text, e.Places = "console.clear()", nil
 		} else if slices.ContainsFunc(p.Args, func(a remoteObject) bool { return a.Subtype == "error" }) {
 			e.Render = render
 		}
@@ -298,20 +308,24 @@ func (r *consoleReader) event(method string, params json.RawMessage, size int) {
 		if strings.HasPrefix(x.Text, "Uncaught (in promise)") {
 			e.Source = "rejection"
 		}
-		render := func(known func(string) string) (text string, places []Place) {
+		render := func(known func(string) (string, bool)) (text string, places []Place, cut bool) {
 			text = x.Text
+			hasStack := false
 			if x.Exception != nil {
-				text = argText(*x.Exception, known)
-				if x.Exception.Subtype == "error" {
-					_, places = splitError(known(x.Exception.Description))
-				}
+				text = argText(*x.Exception, func(desc string) string {
+					_, stack := splitError(desc)
+					hasStack = len(stack) > 0
+					var msg string
+					msg, places, cut = errorParts(desc, known)
+					return msg
+				})
 			}
-			if len(places) == 0 && x.URL != "" {
+			if !hasStack && x.URL != "" { // with a stack it is the first place again, which known may have removed
 				places = []Place{{URL: x.URL, Line: x.LineNumber + 1, Col: x.ColumnNumber + 1}}
 			}
-			return text, places
+			return text, places, cut
 		}
-		e.Text, e.Places = render(asItIs)
+		e.Text, e.Places, _ = render(asItIs)
 		if x.Exception != nil && x.Exception.Subtype == "error" {
 			e.Render = render
 		}
@@ -347,14 +361,31 @@ func (r *consoleReader) add(e ConsoleEntry, ms float64) {
 	r.entries = append(r.entries, e)
 }
 
-func asItIs(s string) string { return s }
+func asItIs(s string) (string, bool) { return s, false }
+
+const cutMark = "\x00"
+
+// errorParts applies known to an error's description and splits it. cut reports that a part of the message is missing.
+func errorParts(desc string, known func(string) (string, bool)) (msg string, places []Place, cut bool) {
+	text, cut := known(desc)
+	if !cut {
+		msg, places = splitError(text)
+		return msg, places, false
+	}
+	if i := strings.LastIndexByte(text, '\n'); i >= 0 { // the last line can be a part of a frame
+		if msg, places = splitError(text[:i]); msg != text[:i] {
+			return msg, places, false // only the stack was cut
+		}
+	}
+	return text, nil, true
+}
 
 // formatArgs writes the arguments of a console call as the browser's console shows them, except objects: only their type.
-// known is applied to an error's description.
-func formatArgs(args []remoteObject, known func(string) string) string {
+// message makes an error's message of its description.
+func formatArgs(args []remoteObject, message func(string) string) string {
 	var parts []string
-	if len(args) > 1 && args[0].Type == "string" && strings.Contains(argText(args[0], known), "%") {
-		format, rest := argText(args[0], known), args[1:]
+	if len(args) > 1 && args[0].Type == "string" && strings.Contains(argText(args[0], message), "%") {
+		format, rest := argText(args[0], message), args[1:]
 		var b strings.Builder
 		for i := 0; i < len(format); i++ {
 			if format[i] == '%' && i+1 < len(format) {
@@ -365,7 +396,7 @@ func formatArgs(args []remoteObject, known func(string) string) string {
 					continue
 				case strings.IndexByte("sdifoOc", c) >= 0 && len(rest) > 0:
 					if c != 'c' { // %c takes a style and shows nothing
-						b.WriteString(argText(rest[0], known))
+						b.WriteString(argText(rest[0], message))
 					}
 					rest = rest[1:]
 					i++
@@ -377,7 +408,7 @@ func formatArgs(args []remoteObject, known func(string) string) string {
 		parts, args = append(parts, b.String()), rest
 	}
 	for _, a := range args {
-		parts = append(parts, argText(a, known))
+		parts = append(parts, argText(a, message))
 	}
 	return strings.Join(parts, " ")
 }
@@ -388,7 +419,7 @@ var (
 )
 
 // argText is a plain value as text, an error as its message, and anything else as its type only.
-func argText(a remoteObject, known func(string) string) string {
+func argText(a remoteObject, message func(string) string) string {
 	switch a.Type {
 	case "string":
 		var s string
@@ -410,8 +441,7 @@ func argText(a remoteObject, known func(string) string) string {
 		return "null"
 	}
 	if a.Subtype == "error" {
-		msg, _ := splitError(known(a.Description))
-		return msg
+		return message(a.Description)
 	}
 	name := a.ClassName
 	if !typeNameRe.MatchString(name) {

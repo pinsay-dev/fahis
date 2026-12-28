@@ -216,7 +216,9 @@ func TestReadConsoleMasksAnErrorBeforeItIsParted(t *testing.T) {
 			}
 			object, _ := json.Marshal([]remoteObject{{Type: "string", Value: json.RawMessage(`"got %s"`)}, {Type: "object", Subtype: "error", Description: "Error: " + value + "\n    at last (https://h.test/b.js:5:6)"}})
 			exception, _ := json.Marshal(remoteObject{Type: "object", Subtype: "error", Description: "Error: " + value})
-			d, _ := consoleFake(t, 0, okReply(fmt.Sprintf(evLog, "error", object, at), fmt.Sprintf(evExc, at, "Uncaught", exception)), okReply())
+			// The browser names the place it was thrown at once more, outside the description.
+			thrown := strings.Replace(fmt.Sprintf(evExc, at, "Uncaught", exception), "https://h.test/a.js?v=1", "https://h.test/private.js", 1)
+			d, _ := consoleFake(t, 0, okReply(fmt.Sprintf(evLog, "error", object, at), thrown), okReply())
 			l, err := readFake(t, d, 2*time.Second)
 			if err != nil || len(l.Entries) != 2 {
 				t.Fatalf("%+v %v", l, err)
@@ -225,14 +227,64 @@ func TestReadConsoleMasksAnErrorBeforeItIsParted(t *testing.T) {
 				if l.Entries[i].Render == nil {
 					t.Fatalf("entry %d cannot be masked before it is parted", i)
 				}
-				text, places := l.Entries[i].Render(m.Known)
-				if text != want || strings.Contains(strings.ToLower(fmt.Sprint(places)), "private") {
+				text, places, cut := l.Entries[i].Render(m.Known)
+				if !strings.Contains(stack, "private") && i == 1 { // no place in the stack: the browser's is not a part of the value
+					places = nil
+				}
+				if text != want || cut || strings.Contains(strings.ToLower(fmt.Sprint(places)), "private") {
 					t.Errorf("%q, value %s: entry %d is %q %v", stack, name, i, text, places)
 				}
 			}
-			if _, places := l.Entries[0].Render(m.Known); len(places) != 1 || places[0].Func != "last" {
+			if _, places, _ := l.Entries[0].Render(m.Known); len(places) != 1 || places[0].Func != "last" {
 				t.Errorf("%q: places %v", stack, places)
 			}
+		}
+	}
+}
+
+// An error of more than 16 KiB keeps its message and first places, or says that it was cut.
+func TestReadConsoleVeryLongErrors(t *testing.T) {
+	at := float64(time.Now().UnixMicro()) / 1000
+	const frame = "\n    at recurse (https://h.test/app.js:10:5)"
+	known := "Known" + strings.Repeat("S", 600)
+	m, err := redact.NewLineMasker([]string{known, "Phrase" + strings.Repeat(frame, 500)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(desc string) (string, bool, int) {
+		t.Helper()
+		object, _ := json.Marshal([]remoteObject{{Type: "object", Subtype: "error", Description: desc}, {Type: "string", Value: json.RawMessage(`"next"`)}})
+		d, _ := consoleFake(t, 0, okReply(fmt.Sprintf(evLog, "error", object, at)), okReply())
+		l, err := readFake(t, d, 2*time.Second)
+		if err != nil || len(l.Entries) != 1 || l.Entries[0].Render == nil {
+			t.Fatalf("%+v %v", l, err)
+		}
+		text, places, cut := l.Entries[0].Render(m.Known)
+		if cut {
+			text, cut = m.CutLine(text, 500)
+		} else {
+			text, cut = m.Line(text, 500)
+		}
+		return text, cut, len(places)
+	}
+	for pad := range len(frame) + 1 { // the cut comes at every place of a frame
+		msg := "Error: boom" + strings.Repeat("x", pad)
+		if text, cut, places := read(msg + strings.Repeat(frame, 420)); text != msg+" next" || cut || places != maxPlaces {
+			t.Fatalf("pad %d: %q, cut %v, %d places", pad, text, cut, places)
+		}
+	}
+	for name, c := range map[string]struct {
+		desc, want string
+	}{
+		"no spaces":                   {"Error: " + strings.Repeat("m", 17000) + frame, "Error: " + strings.Repeat("m", 493)},
+		"a long known value":          {"Error: " + strings.Repeat(known+" ", 30) + "TRAIL", ""},
+		"dropped characters":          {strings.Repeat("\x01", 16400) + "Error: real", ""},
+		"an email at the cut":         {"Error: " + strings.Repeat(known+" ", 26) + strings.Repeat("- ", 160) + strings.Repeat("someone@example.com,", 100), ""},
+		"a value longer than is read": {"Error: Phrase" + strings.Repeat(frame, 500), "Error: "},
+	} {
+		text, cut, places := read(c.desc)
+		if !cut || places != 0 || c.want != "" && text != c.want || strings.Contains(text, "SSS") || strings.Contains(text, "Phrase") || strings.Contains(text, "someone") || strings.Contains(text, "next") {
+			t.Errorf("%s: %q, cut %v, %d places", name, text, cut, places)
 		}
 	}
 }

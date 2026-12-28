@@ -164,14 +164,18 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 			continue
 		}
 		row := EvidenceRow{Kind: "console", At: entry.At, Level: entry.Level, Source: entry.Source}
-		text, places := entry.Text, entry.Places
+		text, places, cut := entry.Text, entry.Places, false
 		if entry.Render != nil {
-			text, places = entry.Render(masker.Known)
+			text, places, cut = entry.Render(masker.Known)
 		}
 		if entry.Source == "browser" && entry.URL != "" {
 			text += " " + entry.URL
 		}
-		row.Text, row.Shortened = masker.Line(text, consoleTextLimit)
+		if cut {
+			row.Text, row.Shortened = masker.CutLine(text, consoleTextLimit)
+		} else {
+			row.Text, row.Shortened = masker.Line(text, consoleTextLimit)
+		}
 		for _, p := range places {
 			fn, _ := masker.Line(p.Func, consoleFuncLimit)
 			url, _ := masker.Line(p.URL, consoleURLLimit)

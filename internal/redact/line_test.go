@@ -495,13 +495,13 @@ func TestKnownKeepsTheLines(t *testing.T) {
 		"a fir\x01st\n second\n\tb":       "a [REDACTED]\n\tb",
 		"a b\n    at c":                   "a b\n    at c",
 	} {
-		if got := m.Known(in); got != want {
-			t.Errorf("Known(%q) = %q, want %q", in, got, want)
+		if got, cut := m.Known(in); got != want || cut {
+			t.Errorf("Known(%q) = %q, cut %v, want %q", in, got, cut, want)
 		}
 	}
-	long := "x " + strings.Repeat("third value", 1450) + " someone@example.com " + strings.Repeat("y ", 9000)
+	long := "x " + strings.Repeat("third value", 1450) + " " + strings.Repeat("y ", 9000)
 	for at := range 400 {
-		if got := m.Known(long[:2] + strings.Repeat("-", at) + long[2:]); strings.Contains(got, "third") || strings.HasSuffix(got, "someone") || strings.HasSuffix(got, "@exam") {
+		if got, cut := m.Known(long[:2] + strings.Repeat("-", at) + long[2:]); !cut || strings.Contains(got, "third") {
 			t.Fatalf("at %d: %q", at, got[max(0, len(got)-60):])
 		}
 	}
