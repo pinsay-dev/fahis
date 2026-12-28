@@ -1042,7 +1042,7 @@ func TestEvidenceConsoleOrderAndClock(t *testing.T) {
 			steps: func(s *tbSteps) {
 				s.dpad("RIGHT")
 				s.dpad("LEFT")
-				s.dpad("RIGHT")
+				s.dpad("UP") // each key once: equal lines are one row
 				s.assert(predExists(evidenceQAMissing))
 			},
 		}
@@ -1067,7 +1067,7 @@ func TestEvidenceConsoleOrderAndClock(t *testing.T) {
 		if len(keys) != 3 || len(lines) != 3 {
 			t.Fatalf("%d key rows and %d key lines, want 3 and 3: %+v", len(keys), len(lines), ev.Rows)
 		}
-		wantKeys := []string{"RIGHT", "LEFT", "RIGHT"}
+		wantKeys := []string{"RIGHT", "LEFT", "UP"}
 		for i := range keys {
 			if keys[i].Key != wantKeys[i] {
 				t.Errorf("key row %d = %s, want %s", i, keys[i].Key, wantKeys[i])
@@ -1404,7 +1404,6 @@ func TestEvidenceConsoleRetries(t *testing.T) {
 
 func TestEvidenceConsoleManyPrivateValues(t *testing.T) {
 	skipWithoutChrome(t)
-	rig := newTBRig(t)
 	var names, values []string
 	for i := 0; i < 200; i++ {
 		name := fmt.Sprintf("FAHIS_E2E_P%03d", i)
@@ -1414,6 +1413,7 @@ func TestEvidenceConsoleManyPrivateValues(t *testing.T) {
 		values = append(values, v)
 	}
 	t.Setenv("FAHIS_E2E_SECRET", consoleSecret(t))
+	rig := newTBRig(t) // after the variables: it copies the environment
 	c := consoleCase{
 		query: url.Values{"mode": {"flood"}, "n": {"1000"}, "len": {"5000"}, "s": {strings.Join(values, " ")}}.Encode(),
 		env:   names,
