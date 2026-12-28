@@ -1139,7 +1139,9 @@ func TestConsoleRepeatedLinesAreOneRow(t *testing.T) {
 	})
 }
 
-func TestConsoleMaskingIsBoundedInTime(t *testing.T) {
+// How long it takes is only logged: a clock would make the test depend on the machine. That the limit stops the work is
+// proven without one, in "no time to mask" and TestQAJoinedTimeOverInTheMiddle.
+func TestConsoleManyLinesAndPrivateValues(t *testing.T) {
 	var values []string
 	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
 	for i := 0; i < 2000; i++ {
@@ -1164,9 +1166,6 @@ func TestConsoleMaskingIsBoundedInTime(t *testing.T) {
 	took := time.Since(began)
 	rows := consoleRowsOf(ev)
 	t.Logf("took %v (limit %v): %d rows, %d of 1000 lines cut, incomplete=%v", took, consoleWorkWithin, len(rows), ev.Cut.ConsoleLines, ev.Console.Incomplete)
-	if took > consoleWorkWithin+2*time.Second {
-		t.Fatalf("took %v", took)
-	}
 	b := resultJSON(t, rows)
 	for _, v := range values {
 		if strings.Contains(b, v) {

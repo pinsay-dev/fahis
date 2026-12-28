@@ -145,10 +145,9 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		res.rows = append(res.rows, EvidenceRow{Kind: "page_loaded", At: log.PageLoaded})
 	}
 	type group struct {
-		row    EvidenceRow
-		first  int
-		lastAt time.Time
-		count  int
+		row         EvidenceRow
+		first, last int // the places of its first and last line in candidates
+		count       int
 	}
 	type groupKey struct {
 		level, source, text, places string
@@ -194,17 +193,38 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 			g.first = min(g.first, i)
 			return true
 		}
-		g := &group{row: row, first: i, lastAt: entry.At, count: 1}
+		g := &group{row: row, first: i, last: i, count: 1}
 		byKey[gk] = g
 		groups = append(groups, g)
 		return true
 	}
-	// From the newest line to the oldest. With all rows taken, an older line gets one only when it is an error: errors go
-	// first then, and the other lines, which can only add to a row, take the time that is left.
-	var rest []int
+	// The time can end before every line is masked, so the lines go in the order of their worth: the newest ones, then the
+	// older errors until they have their rows, then the others from the newest to the oldest. Lines of one row have one
+	// level, so each row still meets its lines from the last to the first.
+	newest := max(0, len(candidates)-consoleMaxLines)
 	inTime := true
-	for i := len(candidates) - 1; i >= 0 && inTime; i-- {
-		if len(groups) >= consoleMaxLines && candidates[i].Level != "error" {
+	for i := len(candidates) - 1; i >= newest && inTime; i-- {
+		inTime = add(i)
+	}
+	recent, olderFrom := len(groups), newest
+	for i := newest - 1; i >= 0 && inTime && len(groups)-recent < consoleMaxOldErrors; i-- {
+		olderFrom = i // the older errors from here on are done
+		if candidates[i].Level == "error" {
+			inTime = add(i)
+		}
+	}
+	older := groups[recent:] // the newest first
+	// With all rows taken by newer lines, one that is no error can only add to a row: it waits for the errors.
+	var rest []int
+	for i := newest - 1; i >= 0 && inTime; i-- {
+		isError := candidates[i].Level == "error"
+		if isError && i >= olderFrom {
+			continue
+		}
+		for len(older) > 0 && older[0].last > i {
+			older = older[1:]
+		}
+		if !isError && len(groups)-len(older) >= consoleMaxLines {
 			rest = append(rest, i)
 			continue
 		}
@@ -213,6 +233,7 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 	for k := 0; k < len(rest) && inTime; k++ {
 		inTime = add(rest[k])
 	}
+	sort.Slice(groups, func(i, j int) bool { return groups[i].last > groups[j].last })
 	var kept []*group
 	olderErrors := 0
 	for i, g := range groups {
@@ -232,7 +253,7 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		row.At = candidates[g.first].At
 		if g.count > 1 {
 			row.Count = g.count
-			at := g.lastAt
+			at := candidates[g.last].At
 			row.LastAt = &at
 		}
 		res.rows = append(res.rows, row)

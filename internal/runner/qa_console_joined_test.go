@@ -3,9 +3,11 @@ package runner
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -289,6 +291,78 @@ func TestQAJoinedOldErrorsComeBeforeOtherOldLines(t *testing.T) {
 	}
 	if errs != 10 {
 		t.Errorf("%d of the 10 old errors are shown among %d rows", errs, len(consoleRowsOf(ev)))
+	}
+}
+
+// The same when the newer lines are few rows that take the time: 990 lines of one text, or of three.
+func TestQAJoinedOldErrorsComeBeforeRepeatedLines(t *testing.T) {
+	for _, texts := range []int{1, 3} {
+		log := webtv.ConsoleLog{ClockError: 2 * time.Millisecond}
+		for i := range 1000 {
+			level, text := "log", fmt.Sprintf("again %d", i%texts)
+			if i < 10 {
+				level, text = "error", fmt.Sprintf("error %d", i)
+			}
+			log.Entries = append(log.Entries, webtv.ConsoleEntry{At: qaBase.Add(time.Duration(i) * time.Millisecond), Level: level, Source: "console", Text: text})
+		}
+		qaTimeOverAfter(t, &log, 150)
+		ev := qaRead(t, "all", log, nil, nil)
+		checkConsoleSum(t, ev)
+		if rows := consoleRowsOf(ev); len(rows) != 10+texts || rows[0].Text != "error 0" || rows[9].Text != "error 9" || !ev.Console.Incomplete {
+			t.Errorf("%d texts: %d rows, want the 10 old errors and %d more: %+v", texts, len(rows), texts, rows)
+		}
+	}
+}
+
+// Whatever order the lines are masked in, the rows are those of the rule, worked out here in the plain way: the 100 rows
+// whose last line is the newest, and the 20 next rows of errors. AC 11.
+func TestQAJoinedRowsAreThoseOfTheRule(t *testing.T) {
+	r := rand.New(rand.NewSource(1))
+	for round := range 300 {
+		log := webtv.ConsoleLog{ClockError: 2 * time.Millisecond}
+		lines, texts, errorsIn := 1+r.Intn(700), 1+r.Intn(400), 1+r.Intn(12)
+		type rule struct {
+			text               string
+			first, last, count int
+		}
+		byText := map[string]*rule{}
+		for i := range lines {
+			level := "log"
+			if r.Intn(errorsIn) == 0 {
+				level = "error"
+			}
+			text := fmt.Sprintf("%s %d", level, r.Intn(texts))
+			log.Entries = append(log.Entries, webtv.ConsoleEntry{At: qaBase.Add(time.Duration(i) * time.Millisecond), Level: level, Source: "console", Text: text})
+			if byText[text] == nil {
+				byText[text] = &rule{text: text, first: i}
+			}
+			byText[text].last = i
+			byText[text].count++
+		}
+		all := slices.SortedFunc(maps.Values(byText), func(a, b *rule) int { return b.last - a.last })
+		var want []*rule
+		old := 0
+		for i, g := range all {
+			if i < 100 {
+				want = append(want, g)
+			} else if strings.HasPrefix(g.text, "error") && old < 20 {
+				want = append(want, g)
+				old++
+			}
+		}
+		slices.SortFunc(want, func(a, b *rule) int { return a.first - b.first })
+		ev := qaRead(t, "all", log, nil, nil)
+		checkConsoleSum(t, ev)
+		rows := consoleRowsOf(ev)
+		if len(rows) != len(want) {
+			t.Fatalf("round %d: %d rows, want %d", round, len(rows), len(want))
+		}
+		for i, g := range want {
+			at := func(n int) time.Time { return qaBase.Add(time.Duration(n) * time.Millisecond) }
+			if row := rows[i]; row.Text != g.text || !row.At.Equal(at(g.first)) || max(row.Count, 1) != g.count || (g.count > 1) != (row.LastAt != nil) || row.LastAt != nil && !row.LastAt.Equal(at(g.last)) {
+				t.Fatalf("round %d, row %d = %+v, want %+v", round, i, row, *g)
+			}
+		}
 	}
 }
 
