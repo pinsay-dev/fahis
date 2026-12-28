@@ -41,23 +41,26 @@ type EvidenceCut struct {
 
 // EvidenceRow is one step start, key command, text entry, measurement, page load or console line.
 type EvidenceRow struct {
-	Kind           string    `json:"kind"` // step, key, text, measure, page_start, page_loaded or console
-	At             time.Time `json:"at"`
-	BeforeMs       int64     `json:"beforeFailureMs"`
-	Step           string    `json:"step,omitempty"`
-	Op             string    `json:"op,omitempty"`
-	Key            string    `json:"key,omitempty"`
-	Keys           []string  `json:"keys,omitempty"`
-	Repeat         int       `json:"repeat,omitempty"` // over 1 only
-	Presses        int       `json:"presses,omitempty"`
-	Confirmed      *bool     `json:"confirmed,omitempty"` // key and text
-	ReplyMs        *int64    `json:"replyMs,omitempty"`   // only when confirmed
-	Level          string    `json:"level,omitempty"`
-	Source         string    `json:"source,omitempty"`
-	Text           string    `json:"text,omitempty"`
-	Places         []string  `json:"places,omitempty"`
-	Shortened      bool      `json:"shortened,omitempty"`
-	OrderUncertain bool      `json:"orderUncertain,omitempty"`
+	Kind           string     `json:"kind"` // step, key, text, measure, page_start, page_loaded or console
+	At             time.Time  `json:"at"`
+	BeforeMs       int64      `json:"beforeFailureMs"`
+	Step           string     `json:"step,omitempty"`
+	Op             string     `json:"op,omitempty"`
+	Key            string     `json:"key,omitempty"`
+	Keys           []string   `json:"keys,omitempty"`
+	Repeat         int        `json:"repeat,omitempty"` // over 1 only
+	Presses        int        `json:"presses,omitempty"`
+	Confirmed      *bool      `json:"confirmed,omitempty"` // key and text
+	ReplyMs        *int64     `json:"replyMs,omitempty"`   // only when confirmed
+	Level          string     `json:"level,omitempty"`
+	Source         string     `json:"source,omitempty"`
+	Text           string     `json:"text,omitempty"`
+	Places         []string   `json:"places,omitempty"`
+	Shortened      bool       `json:"shortened,omitempty"`
+	OrderUncertain bool       `json:"orderUncertain,omitempty"`
+	Count          int        `json:"count,omitempty"`               // console: how many lines this row stands for, over 1 only
+	LastAt         *time.Time `json:"lastAt,omitempty"`              // console: when the last of them came
+	LastBeforeMs   *int64     `json:"lastBeforeFailureMs,omitempty"` // the same, before the failure
 }
 
 // ConsoleEvidence is whether and how the page's console was read (privacy.failureConsole).
@@ -69,6 +72,7 @@ type ConsoleEvidence struct {
 	Approximate  bool   `json:"approximate,omitempty"`
 	Reloaded     bool   `json:"reloaded,omitempty"`
 	BrowserFull  bool   `json:"browserFull,omitempty"`
+	Incomplete   bool   `json:"incomplete,omitempty"` // not every line could be masked in time
 }
 
 const maxEvidenceRows = 200 // of key, text and measure rows together, and of step rows

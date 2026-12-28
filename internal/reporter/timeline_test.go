@@ -536,6 +536,70 @@ func TestTimelineRecordRoundTrips(t *testing.T) {
 	}
 }
 
+func TestTimelineJoinedRowRoundTrips(t *testing.T) {
+	want := tlFailedAt.Add(-900 * time.Millisecond)
+	build := func(joined bool) (runner.TestResult, *runner.EvidenceRow) {
+		tr := tlBrowserTest()
+		last := want
+		ev := &runner.Evidence{
+			StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+			Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", Incomplete: joined},
+			Rows: []runner.EvidenceRow{
+				tlRow("console", 1000, func(r *runner.EvidenceRow) {
+					r.Step, r.Level, r.Text = "s2", "error", "boom"
+					if joined {
+						r.Count, r.LastAt, r.LastBeforeMs = 118, &last, tlMs(900)
+					}
+				}),
+			},
+		}
+		tr.Attempts[0].Evidence = ev
+		return tr, &ev.Rows[0]
+	}
+
+	tr, src := build(true)
+	r := run(tr)
+	rec := BuildRecord(r)
+	data, err := rec.MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseRecord(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := rec.Tests[0].Attempts[0].Evidence
+	backEv := back.Tests[0].Attempts[0].Evidence
+	if !reflect.DeepEqual(ev, backEv) {
+		t.Fatalf("evidence changed on the way back:\n%+v\n%+v", ev, backEv)
+	}
+	row := backEv.Rows[0]
+	if row.Count != 118 || row.LastAt == nil || !row.LastAt.Equal(want) || row.LastBeforeMs == nil || *row.LastBeforeMs != 900 || !backEv.Console.Incomplete {
+		t.Fatalf("the joined row lost a field: %+v, console %+v", row, backEv.Console)
+	}
+
+	dst := &ev.Rows[0]
+	if dst.LastAt == src.LastAt || dst.LastBeforeMs == src.LastBeforeMs {
+		t.Fatal("the record shares a pointer with the run result")
+	}
+	*src.LastAt = want.Add(time.Hour)
+	*src.LastBeforeMs = 1
+	if !dst.LastAt.Equal(want) || *dst.LastBeforeMs != 900 {
+		t.Fatalf("the record changed with the run result: %v %d", dst.LastAt, *dst.LastBeforeMs)
+	}
+
+	tr2, _ := build(false)
+	plain, err := BuildRecord(run(tr2)).MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"count", "lastAt", "lastBeforeFailureMs", "incomplete"} {
+		if bytes.Contains(plain, []byte(`"`+name+`"`)) {
+			t.Fatalf("a row without them writes %q:\n%s", name, plain)
+		}
+	}
+}
+
 func TestTimelineEvidenceIsCopiedAndScrubbed(t *testing.T) {
 	tr := tlBrowserTest()
 	tr.Attempts[0].Evidence = &runner.Evidence{
