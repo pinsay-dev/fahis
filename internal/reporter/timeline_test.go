@@ -1227,6 +1227,88 @@ func TestTimelineJoinedMarkdownKeepsTheLastTenRows(t *testing.T) {
 	}
 }
 
+// tlMarkdownRows renders ev and gives the rows of its Markdown block.
+func tlMarkdownRows(t *testing.T, ev *runner.Evidence) []string {
+	t.Helper()
+	md, err := Render(BuildRecord(run(tlConsoleTest("rows", ev))), "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(md), "```text\n")
+	block, _, ok := strings.Cut(rest, "\n```\n")
+	if !ok {
+		t.Fatalf("no rows in the Markdown:\n%s", md)
+	}
+	return strings.Split(block, "\n")
+}
+
+func tlWantRows(t *testing.T, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("Markdown has %d rows, want %d:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i := range want {
+		if !strings.Contains(got[i], want[i]) {
+			t.Errorf("row %d = %q, want it to hold %q", i, got[i], want[i])
+		}
+	}
+}
+
+// Errors that began long ago and still repeat are among Markdown's 10 rows, each at its first time.
+func TestTimelineMarkdownChoosesRowsByTheirLastTime(t *testing.T) {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = nil
+	var want []string
+	for i := range 5 {
+		text := fmt.Sprintf("missing-%d", i)
+		ev.Rows = append(ev.Rows, tlJoinedRow(60000-i*400, 30, int64(1700-i*400), func(r *runner.EvidenceRow) { r.Text = text }))
+		want = append(want, fmt.Sprintf("-%.3f s", float64(60000-i*400)/1000))
+	}
+	ev.Rows = append(ev.Rows, tlJoinedRow(50000, 2, 40000, func(r *runner.EvidenceRow) { r.Text = "stopped long ago" }))
+	for i := range 12 {
+		ev.Rows = append(ev.Rows, tlRow("console", 14000-i*1000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", fmt.Sprintf("note %02d", i) }))
+	}
+	ev.Rows = append(ev.Rows, tlRow("step", 0, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }))
+	got := tlMarkdownRows(t, ev)
+	tlWantRows(t, got, append(want, "note 08", "note 09", "note 10", "note 11", "step started: assert"))
+	for i := range 5 {
+		tlWantRows(t, got[i:i+1], []string{fmt.Sprintf("missing-%d (×30, last at", i)})
+	}
+}
+
+// Rows that repeat after the failed step began do not push that step's row out.
+func TestTimelineMarkdownKeepsTheFailedStep(t *testing.T) {
+	for _, kind := range []string{"step", "text", "measure"} {
+		ev := tlConsoleJoinedEvidence()
+		ev.Rows = nil
+		want := []string{"", "", "", "", "", "", "", "", "", "s4  "}
+		for i := range 12 {
+			text := fmt.Sprintf("again %02d", i)
+			ev.Rows = append(ev.Rows, tlJoinedRow(9000-i*100, 5, int64(1200-i*100), func(r *runner.EvidenceRow) { r.Text = text }))
+			if i >= 3 {
+				want[i-3] = text
+			}
+		}
+		ev.Rows = append(ev.Rows, tlRow(kind, 5000, func(r *runner.EvidenceRow) { r.Step, r.Op, r.Keys, r.Presses = "s4", "fill", []string{"RIGHT"}, 1 }))
+		tlWantRows(t, tlMarkdownRows(t, ev), want)
+	}
+}
+
+// Without a joined row the choice is that of 0.1.22: the last 10 rows as they stand, also when the failed step is not one.
+func TestTimelineMarkdownWithoutRepeatsKeepsThePlace(t *testing.T) {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = []runner.EvidenceRow{tlRow("step", 3000, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "wait" })}
+	var want []string
+	for i := range 14 {
+		text := fmt.Sprintf("line %02d", i)
+		ev.Rows = append(ev.Rows, tlRow("console", 1000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", text }))
+		if i >= 4 {
+			want = append(want, text)
+		}
+	}
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+}
+
 func TestTimelineIncompleteLineFollowsTheCount(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
 		tbl := htmlText[lang]

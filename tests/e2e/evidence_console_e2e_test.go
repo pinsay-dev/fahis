@@ -1383,22 +1383,24 @@ func TestEvidenceConsoleRetries(t *testing.T) {
 		}
 	}
 	md := evidenceQAReport(t, rig, dir, r, "md", "en")
-	last := ev.Rows[len(ev.Rows)-10:]
 	mdRows := evidenceQAMarkdownRows(t, md)
 	if len(mdRows) != 10 {
 		t.Fatalf("Markdown shows %d rows, want 10", len(mdRows))
 	}
 	evidenceQAHolds(t, "Markdown", md, fmt.Sprintf("The last 10 of %d rows", len(ev.Rows)))
-	for i, row := range last {
-		if row.Kind != "console" {
+	// The errors began a minute before the failure and still repeat: Markdown has all 5, at their first times, in the order of run.json.
+	next := 0
+	for _, row := range rows {
+		if row.Count <= 1 {
 			continue
 		}
-		if !strings.Contains(mdRows[i], row.Text) {
-			t.Errorf("Markdown row %d = %q, want it to hold %q", i, mdRows[i], row.Text)
+		if next >= len(mdRows) || !strings.HasPrefix(mdRows[next], row.At.UTC().Format("15:04:05.000")) || !strings.Contains(mdRows[next], fmt.Sprintf("%s (×%d, last at", row.Text, row.Count)) {
+			t.Fatalf("Markdown row %d is not %q at its first time:\n%s", next, row.Text, strings.Join(mdRows, "\n"))
 		}
-		if row.Count > 1 && !strings.Contains(mdRows[i], fmt.Sprintf("×%d", row.Count)) {
-			t.Errorf("Markdown row %d = %q, want it to hold ×%d", i, mdRows[i], row.Count)
-		}
+		next++
+	}
+	if next != 5 || !strings.Contains(mdRows[9], "step started: assert") {
+		t.Errorf("Markdown has %d repeating errors, want 5, and the failed step last:\n%s", next, strings.Join(mdRows, "\n"))
 	}
 }
 

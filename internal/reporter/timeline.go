@@ -2,7 +2,9 @@ package reporter
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/i18n"
@@ -334,10 +336,50 @@ func timelineViewOf(tbl map[string]string, lang i18n.Lang, browser bool, ev *run
 			Places: r.Places,
 		})
 	}
-	if len(v.Rows) > 10 {
-		v.Last = tlFormat(tbl, "tl.last", 10, len(v.Rows))
+	if len(v.Rows) > tlLastRows {
+		v.Last = tlFormat(tbl, "tl.last", tlLastRows, len(v.Rows))
 	}
 	return v
+}
+
+const tlLastRows = 10 // how many rows Markdown shows
+
+// tlLast is the places of the rows that Markdown shows, in the order of ev.Rows: the ones whose last time is the latest,
+// so that a line that still repeats is there although its row stands at its first time. The failed step's row is not
+// pushed out by them. Without a joined row they are the last rows as they stand.
+func tlLast(ev *runner.Evidence) []int {
+	places := make([]int, len(ev.Rows))
+	joined := false
+	for i, r := range ev.Rows {
+		places[i] = i
+		joined = joined || r.LastAt != nil
+	}
+	first := len(places) - tlLastRows
+	if first <= 0 {
+		return places
+	}
+	if !joined {
+		return places[first:]
+	}
+	last := func(i int) time.Time {
+		if at := ev.Rows[i].LastAt; at != nil {
+			return *at
+		}
+		return ev.Rows[i].At
+	}
+	slices.SortStableFunc(places, func(a, b int) int { return last(a).Compare(last(b)) })
+	shown := places[first:]
+	for i := len(ev.Rows) - 1; i >= first; i-- {
+		r := ev.Rows[i]
+		if r.Step == ev.StepID && (r.Kind == "step" || r.Kind == "text" || r.Kind == "measure") {
+			if !slices.Contains(shown, i) {
+				shown[0] = i
+			}
+			break
+		}
+	}
+	slices.Sort(shown)
+	return shown
 }
 
 func longestBackticks(lines []string) int {
@@ -374,12 +416,10 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		browser := t.Device != nil && t.Device.Mode == "devtools"
 		v := timelineViewOf(tbl, lang, browser, a.Evidence)
 		fmt.Fprintf(b, "\n## %s: %s (%s %d)\n\n", tbl["tl.title"], mdLine(mdTestName(t)), tbl["attempt"], a.Number)
-		rows := v.Rows
-		if len(rows) > 10 {
-			rows = rows[len(rows)-10:]
-		}
-		lines := make([]string, len(rows))
-		for i, r := range rows {
+		shown := tlLast(a.Evidence)
+		lines := make([]string, len(shown))
+		for i, n := range shown {
+			r := v.Rows[n]
 			line := fmt.Sprintf("%s  -%s %s  %s  %s", r.Time, r.Before, r.Unit, r.Step, tlPlain(r.What))
 			for _, p := range r.Places {
 				line += " at " + p
