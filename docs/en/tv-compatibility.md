@@ -106,6 +106,22 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
 - The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
 
+### Samsung TV keyboard: Done and Cancel
+
+`press_dpad` (YAML and MCP) also sends the Done and Cancel keys of the Samsung TV keyboard, for Tizen browser targets only.
+
+| `press_dpad` key | Key code | `key` |
+|---|---|---|
+| `IME_DONE` | 65376 | `Unidentified` |
+| `IME_CANCEL` | 65385 | `Unidentified` |
+
+Samsung documents the key codes only, in [Samsung's keyboard guide](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html) (checked 2026-12-28). So the browser page reads `Unidentified`, the standard's name for a key with no name, in `event.key`.
+
+- Tizen only. Every other platform refuses these keys with `UNSUPPORTED_CAPABILITY` and names the key, and no key is sent. `press_key` does not take them.
+- **What it proves:** how your app reacts to that key code.
+- **What it does not prove:** that a TV's keyboard opens, closes or sends the key; what the TV itself does to the text; or what `event.key` holds on a TV (Samsung does not document it). Read `keyCode` in your app, as Samsung's sample does.
+- TVs from 2021 (Tizen 6.0) show no Cancel key, but some actions, such as Back, still arrive as Cancel.
+
 ## Coverage limits
 
 - Native overlays, system UI, and TV system dialogs are never covered, by tests or by this description.

@@ -396,6 +396,7 @@ The setup follows LG’s [application debugging workflow](https://webostv.develo
 | Arrows | CDP keyDown/keyUp, Arrow keys, codes 37–40 |
 | SELECT | Enter, code 13 |
 | Tizen BACK | App key event with vendor code 10009 |
+| Samsung TV keyboard Done, Cancel | App key event with vendor codes 65376, 65385 |
 | webOS BACK | App key event with vendor code 461 |
 | HOME/system keys | Unsupported |
 | Touch swipe/navigation | Unsupported |
@@ -1028,7 +1029,7 @@ The generated JSON files are committed and checked against this contract. Runtim
         "distance":{"type":"number","minimum":0.1,"maximum":0.9},
         "direction":{"enum":["left","right","up","down","next","back"]},
         "forwardSwipe":{"enum":["left","right"]},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS","enter","back","home","backspace","tab","search"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS","IME_DONE","IME_CANCEL","enter","back","home","backspace","tab","search"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20},
         "appId":{"type":"string","minLength":1},
         "predicate":{"$ref":"#/$defs/Predicate"},
@@ -1390,7 +1391,7 @@ The following descriptors are JSON schemas. Each `output` is the successful `dat
       "properties":{
         "sessionId":{"$ref":"#/$defs/Id"},
         "requestId":{"$ref":"#/$defs/Id"},
-        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS"]},
+        "key":{"enum":["UP","DOWN","LEFT","RIGHT","SELECT","BACK","HOME","RED","GREEN","YELLOW","BLUE","MEDIA_PLAY","MEDIA_PAUSE","MEDIA_PLAY_PAUSE","MEDIA_STOP","MEDIA_FAST_FORWARD","MEDIA_REWIND","MEDIA_NEXT","MEDIA_PREVIOUS","IME_DONE","IME_CANCEL"]},
         "repeat":{"type":"integer","minimum":1,"maximum":20,"default":1}
       }
     },

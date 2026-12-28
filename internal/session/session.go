@@ -341,7 +341,7 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 	subject := s.subjectOf(a, fresh)
 
-	if err := s.checkCapabilityLocked(ctx, a, resolved); err != nil {
+	if err := s.checkCapabilityLocked(ctx, a, resolved, fresh.Platform); err != nil {
 		return driver.ActionResult{}, nil, subject, s.scrubErr(err)
 	}
 
@@ -510,7 +510,12 @@ func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions)
 	return snap, nil
 }
 
-func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, resolved driver.ResolvedAction) error {
+func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, resolved driver.ResolvedAction, p driver.Platform) error {
+	if a.Op == action.OpPressDPad {
+		if err := driver.CheckKeyPlatform(a.Key, p); err != nil {
+			return err
+		}
+	}
 	caps, err := s.Driver.Capabilities(ctx)
 	if err != nil {
 		return err

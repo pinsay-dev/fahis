@@ -26,5 +26,6 @@ Three cards `card-0`, `card-1` and `card-2` in a row; `card-0` is focused at loa
 | `markup` | logs `<img src=x onerror=alert(1)>`, three backticks and `# x`, ESC + `[31m`, U+202E + `abc` |
 | `fakedate` | replaces `Date` and `Date.now` by a clock in 1999, then logs `FAKE` |
 | `echo` | the key handler logs `key <name>` for every key, from the load on |
+| `form` | on the Samsung TV keyboard's Done key (code 65376) the page keeps the text of `#name` and shows it in `#shown`; on Cancel (65385) it puts the kept text back. `#seen` counts both |
 
 After a failed step, Fahis reads the page's console when `privacy.failureConsole` is `errors` or `all` (off by default; see [Reports](../../docs/en/reports.md#before-the-failure)). The modes from `silent` to `echo` that log lines are the pages for those tests.

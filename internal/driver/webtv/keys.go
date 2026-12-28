@@ -37,6 +37,13 @@ var tizenMediaKeys = map[string]keySpec{
 	"MEDIA_PREVIOUS":     {"MediaTrackPrevious", 10232, ""},
 }
 
+// tizenKeyboardKeys are the Done and Cancel keys of the Samsung TV keyboard. Samsung documents their key codes only
+// (developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html), so the page reads the standard's "Unidentified" as the key.
+var tizenKeyboardKeys = map[string]keySpec{
+	"IME_DONE":   {"Unidentified", 65376, ""},
+	"IME_CANCEL": {"Unidentified", 65385, ""},
+}
+
 // colorKeys are the four color keys of a TV remote: the standard key names, and the key codes Tizen and webOS both use.
 var colorKeys = map[string]keySpec{
 	"RED":    {"ColorF0Red", 403, ""},
@@ -78,6 +85,12 @@ func mapKey(name string, platform driver.Platform, back BackKey) (keySpec, error
 			return ks, nil
 		}
 		return keySpec{}, errcode.New(errcode.UnsupportedCapability, "key "+name+" is not supported on "+string(platform))
+	}
+	if ks, ok := tizenKeyboardKeys[name]; ok {
+		if err := driver.CheckKeyPlatform(name, platform); err != nil {
+			return keySpec{}, err
+		}
+		return ks, nil
 	}
 	return keySpec{}, errcode.New(errcode.UnsupportedCapability, "HOME, SEARCH and system keys are unsupported on TV web")
 }

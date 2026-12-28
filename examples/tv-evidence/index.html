@@ -228,7 +228,29 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
     statusEl.textContent = 'done';
   }
 
+  var kept = '';
+
   document.addEventListener('keydown', function (e) {
+    if (mode === 'form') {
+      var formCode = e.keyCode || e.which;
+      var nameEl = document.getElementById('name');
+      if (formCode === 65376) {
+        kept = nameEl.value;
+        document.getElementById('shown').textContent = 'saved: ' + kept;
+        statusEl.textContent = 'kept';
+        seen += 1;
+        seenEl.textContent = String(seen);
+        return;
+      }
+      if (formCode === 65385) {
+        nameEl.value = kept;
+        document.getElementById('shown').textContent = 'saved: ' + kept;
+        statusEl.textContent = 'dropped';
+        seen += 1;
+        seenEl.textContent = String(seen);
+        return;
+      }
+    }
     var name = keyName(e);
     if (mode === 'frame') {
       seen += 1;
@@ -257,6 +279,10 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
   });
 
   cards[0].focus();
+
+  if (mode === 'form') {
+    document.getElementById('shown').textContent = 'saved: ';
+  }
 
   if (mode === 'reload' && reloadFlag()) {
     console.log('AFTER RELOAD');

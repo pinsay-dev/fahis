@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.en.md)
 
+## Unreleased
+
+### أُضيف
+- يقبل `press_dpad` المفتاحين `IME_DONE` و`IME_CANCEL`، وهما مفتاحا Done وCancel في لوحة مفاتيح تلفاز Samsung، على أهداف متصفح Tizen؛ وترفضهما المنصات الأخرى ([توافق التلفاز](docs/ar/tv-compatibility.md#لوحة-مفاتيح-تلفاز-samsung-done-وcancel)). والإصدارات الأقدم من فاحِص ترفض اختباراً أو استدعاء MCP بهذين الاسمين.
+
 ## 0.1.22 (2026-12-28)
 
 ### أُضيف

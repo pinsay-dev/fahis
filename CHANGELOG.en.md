@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Added
+- `press_dpad` accepts `IME_DONE` and `IME_CANCEL`, the Done and Cancel keys of the Samsung TV keyboard, on Tizen browser targets; other platforms refuse them ([TV Compatibility](docs/en/tv-compatibility.md#samsung-tv-keyboard-done-and-cancel)). An older Fahis refuses a test or an MCP call with these names.
+
 ## 0.1.22 (2026-12-28)
 
 ### Added

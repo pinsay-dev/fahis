@@ -175,7 +175,7 @@ finally:
 | `fill` | `target`، وواحد بالضبط من `text` أو `secret`، و`replace` (الافتراضي `true`)، و`inputMode` (`auto` الافتراضي، `set_text`، `ime`) |
 | `swipe` | `direction` (`left` أو `right` أو `up` أو `down`)، و`target` اختيارياً، و`distance` (من 0.1 إلى 0.9، الافتراضي 0.6)، و`durationMs` (من 50 إلى 5000، الافتراضي 300) |
 | `navigate` | `target` و`direction` (`next` أو `back`)، و`forwardSwipe` اختيارياً (`left` أو `right`) |
-| `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen فقط `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS`؛ ويُرفض `HOME` على Tizen)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
+| `press_dpad` | `key` (`UP` و`DOWN` و`LEFT` و`RIGHT` و`SELECT` و`BACK` و`HOME`؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen فقط `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` و`IME_DONE` و`IME_CANCEL`؛ ويُرفض `HOME` على Tizen)، و`repeat` (من 1 إلى 20، الافتراضي 1) |
 | `launch` | `appId` (إحدى قيم `allowedApps`، أو `$app`)، و`clearState` (منطقي)، و`permissions` (خريطة)، و`arguments` (خريطة، انظر [وسائط التشغيل](#وسائط-التشغيل)) |
 | `terminate` | `appId` (إحدى قيم `allowedApps`، أو `$app`)؛ وهو `stopApp` في Maestro |
 | `open_link` | `url` و`appId` (الافتراضي `$app`) |
@@ -215,7 +215,7 @@ selector:
 
 ### مفاتيح وسائط Tizen
 
-على هدف Tizen يرسل `press_dpad` أيضاً مفاتيح الوسائط (`MEDIA_PLAY` رمزه 415 و`key` فيه `MediaPlay`؛ والجدول الكامل في [توافق التلفاز](tv-compatibility.md#أهداف-متصفح-tizen-المفاتيح-والنص-والتركيز)). وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`. ويقبل `press_key` على Tizen `enter` و`back` و`backspace` و`tab` فقط.
+على هدف Tizen يرسل `press_dpad` أيضاً مفاتيح الوسائط (`MEDIA_PLAY` رمزه 415 و`key` فيه `MediaPlay`؛ والجدول الكامل في [توافق التلفاز](tv-compatibility.md#أهداف-متصفح-tizen-المفاتيح-والنص-والتركيز)). وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`. ويقبل `press_key` على Tizen `enter` و`back` و`backspace` و`tab` فقط. ومفتاحا Done وCancel في لوحة مفاتيح تلفاز Samsung (`IME_DONE` و`IME_CANCEL`) موصوفان في [توافق التلفاز](tv-compatibility.md#لوحة-مفاتيح-تلفاز-samsung-done-وcancel).
 
 ```yaml fahis
 schemaVersion: 1
