@@ -121,6 +121,22 @@ func TestQAJoinedNothingTellsThatLinesDiffered(t *testing.T) {
 	}
 }
 
+// What the runner leaves and the report then replaces: rows that look alike would tell that the hidden parts differed.
+// AC 7, 8.
+func TestQAJoinedRowsNeverLookAlikeInTheReport(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		secrets []string
+		a, b    webtv.ConsoleEntry
+	}{
+		{"numbers that are secrets, as columns of a place", []string{"4711", "4712"}, qaPlace("f", "https://h.test/a.js", 1, 4711), qaPlace("f", "https://h.test/a.js", 1, 4712)},
+		{"a secret address, once with a user name in it", []string{"https://internal.test"}, qaLine("GET https://internal.test/x"), qaLine("GET https://bob@internal.test/x")},
+		{"a secret that a removed query parted", []string{"red fox"}, qaLine("see red fox"), qaLine("see red?a=1 fox")},
+	} {
+		t.Run(c.name, func(t *testing.T) { qaWantOneRow(t, qaPair(t, c.secrets, c.a, c.b), c.secrets) })
+	}
+}
+
 // An error beside a plain line of the same text: one row only when both name the same places. AC 7.
 func TestQAJoinedErrorBesidePlainLine(t *testing.T) {
 	withError := func(places []webtv.Place) webtv.ConsoleEntry {
