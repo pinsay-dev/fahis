@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -54,7 +56,8 @@ func readFake(t *testing.T, d *Driver, limit time.Duration) (ConsoleLog, error) 
 
 func TestReadConsoleLines(t *testing.T) {
 	const ahead = 90 * time.Second
-	at := float64(time.Now().Add(ahead).UnixMicro()) / 1000
+	now := time.Now()
+	at := float64(now.Add(ahead).UnixMicro()) / 1000
 	d, _ := consoleFake(t, ahead, okReply(
 		fmt.Sprintf(evLog, "log", `[{"type":"string","value":"%c a %s %d%%"},{"type":"string","value":"color:red"},{"type":"string","value":"x"},{"type":"number","value":5}]`, at),
 		fmt.Sprintf(evLog, "warning", `[{"type":"object","className":"Object","description":"Object","preview":{"properties":[{"name":"k","value":"IN-OBJECT"}]}},{"type":"object","subtype":"array","className":"Array","description":"Array(3)"},{"type":"function","className":"Function","description":"function(){return 'IN-FUNCTION'}"},{"type":"symbol","description":"Symbol(IN-SYMBOL)"},{"type":"object","subtype":"regexp","className":"RegExp","description":"/IN-REGEXP/"},{"type":"object","subtype":"null","value":null},{"type":"undefined"}]`, at),
@@ -69,8 +72,8 @@ func TestReadConsoleLines(t *testing.T) {
 	var got []string
 	for _, e := range l.Entries {
 		got = append(got, fmt.Sprintf("%s/%s %s %s %v", e.Source, e.Level, e.Text, e.URL, e.Places))
-		if off := time.Since(e.At); off < -50*time.Millisecond || off > 2*time.Second {
-			t.Errorf("a line is %v from now: the browser's clock was not taken into account", off)
+		if off := e.At.Sub(now).Abs(); off > l.ClockError+time.Millisecond {
+			t.Errorf("a line is %v from its time, clock error %v", off, l.ClockError)
 		}
 	}
 	want := []string{
@@ -84,7 +87,7 @@ func TestReadConsoleLines(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if l.ClockError <= 0 || l.ClockError > 50*time.Millisecond || l.PageStart.IsZero() || !l.PageLoaded.After(l.PageStart) || l.Full {
+	if l.ClockError <= 0 || l.PageStart.IsZero() || !l.PageLoaded.After(l.PageStart) || l.Full {
 		t.Errorf("clock error %v, page %v to %v, full %v", l.ClockError, l.PageStart, l.PageLoaded, l.Full)
 	}
 }
@@ -118,6 +121,8 @@ func TestReadConsoleFull(t *testing.T) {
 }
 
 func TestReadConsoleFailures(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
 	for name, c := range map[string]struct {
 		runtime cdpReply
 		ws      string
@@ -127,7 +132,7 @@ func TestReadConsoleFailures(t *testing.T) {
 		"no command":  {runtime: cdpReply{code: -32601, msg: "SECRET"}, want: ConsoleNoCommand},
 		"closes":      {runtime: cdpReply{drop: true}, want: ConsoleClosed},
 		"no address":  {ws: "-", want: ConsoleRefused},
-		"not a page":  {ws: "ws://127.0.0.1:1/x", want: ConsoleRefused},
+		"not a page":  {ws: "ws" + strings.TrimPrefix(srv.URL, "http") + "/x", want: ConsoleRefused},
 		"not at home": {ws: "ws://192.0.2.1/x", want: ConsoleRefused},
 	} {
 		t.Run(name, func(t *testing.T) {

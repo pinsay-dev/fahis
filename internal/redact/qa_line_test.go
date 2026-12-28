@@ -1,13 +1,12 @@
 package redact
 
 import (
-	"crypto/rand"
 	"strings"
 	"testing"
 )
 
-// qaSecret is made up for one test; a failure never prints it.
-func qaSecret() string { return "Q" + rand.Text()[:15] }
+// qaSecret is made up; a failure never prints it.
+func qaSecret() string { return "Qx7Vn2Lk9Tb4Rm8W" }
 
 // qaGone checks that no part of secret (8 characters or more) is left of in.
 func qaGone(t *testing.T, name string, values []string, in, secret string) {

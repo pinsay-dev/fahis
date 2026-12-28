@@ -981,3 +981,19 @@ func TestTimelineConsoleCountsOfOne(t *testing.T) {
 		t.Errorf("Arabic:\n%s", got)
 	}
 }
+
+func TestTimelineEmptyConsoleLineKeepsItsLabel(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		tbl := htmlText[lang]
+		r := tlRow("console", 5, func(r *runner.EvidenceRow) {
+			r.Source, r.Level, r.Text, r.OrderUncertain = "console", "log", "", true
+		})
+		var b strings.Builder
+		for _, p := range tlWhat(tbl, "", "", r) {
+			b.WriteString(p.Text)
+		}
+		if !strings.Contains(b.String(), tbl["tl.order"]) {
+			t.Errorf("%s: no %q in %q", lang, tbl["tl.order"], b.String())
+		}
+	}
+}

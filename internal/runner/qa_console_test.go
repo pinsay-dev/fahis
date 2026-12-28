@@ -2,18 +2,30 @@ package runner
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/target"
 )
 
 // endConsoleDriver is the end check's fake driver with a page console of one line.
-type endConsoleDriver struct{ *endDriver }
+type endConsoleDriver struct {
+	*endDriver
+	observed *atomic.Int64
+}
 
-func (endConsoleDriver) ReadConsole(context.Context) (webtv.ConsoleLog, error) {
-	return qaOneLine(), nil
+// Observe calls the end check's and then remembers when the observation ended.
+func (d endConsoleDriver) Observe(ctx context.Context, o driver.ObserveOptions) (driver.RawObservation, error) {
+	obs, err := d.endDriver.Observe(ctx, o)
+	d.observed.Store(time.Now().UnixNano())
+	return obs, err
+}
+
+func (d endConsoleDriver) ReadConsole(context.Context) (webtv.ConsoleLog, error) {
+	return qaOneLine(time.Unix(0, d.observed.Load())), nil
 }
 
 type endConsoleOpener struct{ drv *endDriver }
@@ -21,15 +33,15 @@ type endConsoleOpener struct{ drv *endDriver }
 func (o endConsoleOpener) Open(ctx context.Context, opt target.Options) (*target.Opened, error) {
 	op, err := endOpener(o).Open(ctx, opt)
 	if err == nil {
-		op.Session.Driver = endConsoleDriver{o.drv}
+		op.Session.Driver = endConsoleDriver{o.drv, new(atomic.Int64)}
 		op.TargetMode = target.TizenModeDevTools
 	}
 	return op, err
 }
 
-func qaOneLine() webtv.ConsoleLog {
+func qaOneLine(at time.Time) webtv.ConsoleLog {
 	return webtv.ConsoleLog{ClockError: 2 * time.Millisecond, Entries: []webtv.ConsoleEntry{
-		{At: time.Now(), Level: "error", Source: "console", Text: "QA-LINE"},
+		{At: at, Level: "error", Source: "console", Text: "QA-LINE"},
 	}}
 }
 
@@ -49,7 +61,8 @@ func TestQAConsoleOfExpectedFailureAndEndCheck(t *testing.T) {
 		t.Fatalf("the line is not in the rows: %+v", ev.Rows)
 	}
 	t.Run("expected failure", func(t *testing.T) {
-		_, op := newConsole(func(context.Context) (webtv.ConsoleLog, error) { return qaOneLine(), nil })
+		d, op := newConsole(nil)
+		d.read = func(context.Context) (webtv.ConsoleLog, error) { return qaOneLine(d.lastObserve()), nil }
 		tr := expectRun(t, consoleOptions(op, "on", "all"), "expect: {result: failed, step: bad, errorCode: ASSERTION_FAILED}\n", badTitle)
 		if tr.Result != Passed {
 			t.Fatalf("result=%s", tr.Result)

@@ -291,7 +291,7 @@ func TestWSSkipLong(t *testing.T) {
 	t.Run("without skipLong ends the connection", func(t *testing.T) {
 		srv := newWSServer(t, false, func(c net.Conn, _ *bufio.Reader) {
 			long(c)
-			time.Sleep(200 * time.Millisecond)
+			_, _ = io.Copy(io.Discard, c) // until the client closes
 		})
 		w, err := dialTest(t, srv, 100)
 		if err != nil {
@@ -301,8 +301,8 @@ func TestWSSkipLong(t *testing.T) {
 		if _, err := w.readMessage(); err == nil || !strings.Contains(err.Error(), "message too large") {
 			t.Fatalf("got %v", err)
 		}
-		if _, err := w.readMessage(); err == nil {
-			t.Fatal("connection went on")
+		if err := w.conn.SetDeadline(time.Now()); !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("the socket is not closed: %v", err)
 		}
 	})
 }

@@ -190,12 +190,9 @@ func tlWhat(tbl map[string]string, replyKey, sep string, r runner.EvidenceRow) [
 			if r.Shortened {
 				add(tlPart{Text: " (" + tbl["tl.short"] + ")"})
 			}
-			if r.OrderUncertain {
-				add(tlPart{Text: " (" + tbl["tl.order"] + ")"})
-			}
 		}
 	}
-	if r.Kind != "console" && r.OrderUncertain {
+	if r.OrderUncertain {
 		add(tlPart{Text: " (" + tbl["tl.order"] + ")"})
 	}
 	return parts
