@@ -28,6 +28,7 @@ func TestTizenBrowserKeyboardKeys(t *testing.T) {
 	s.dpad("IME_CANCEL")
 	s.assert(predText("status", "dropped"))
 	s.assert(predText("shown", "saved: Layla"))
+	s.assert(predText("name", "Layla"))
 	file := writeEvidenceTest(t, dir, "keyboard.fahis.yaml", "keyboard keys", s, "")
 	rig.runPasses(dir, file)
 
