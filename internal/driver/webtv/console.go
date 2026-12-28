@@ -372,9 +372,11 @@ func errorParts(desc string, known func(string) (string, bool)) (msg string, pla
 		msg, places = splitError(text)
 		return msg, places, false
 	}
-	if i := strings.LastIndexByte(text, '\n'); i >= 0 { // the last line can be a part of a frame
+	// Only the stack was cut when the last line is a frame or the start of one.
+	i := strings.LastIndexByte(text, '\n')
+	if last := strings.TrimLeft(text[i+1:], " "); i >= 0 && (strings.HasPrefix(last, "at ") || strings.HasPrefix("at ", last)) {
 		if msg, places = splitError(text[:i]); msg != text[:i] {
-			return msg, places, false // only the stack was cut
+			return msg, places, false
 		}
 	}
 	return text, nil, true

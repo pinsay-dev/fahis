@@ -48,6 +48,9 @@ const (
 	maskWindow = 16 << 10
 	// maskMargin is the end of the window that is read but never shown: more than one character takes in any encoding.
 	maskMargin = 256
+	// maxCutPart is the longest end of a cut line that can be a part of an address, an email or a number: more is a text
+	// without spaces, of which limit characters are shown.
+	maxCutPart = 4 << 10
 	// maxMaskPatterns bounds the automaton. NewLineMasker refuses more: a value left out would be shown.
 	maxMaskPatterns = 20000
 	// maxDecodings is how often a line is URL-decoded to look for a value in it, maxUnescapings how often JSON's escapes
@@ -187,10 +190,13 @@ func (m *LineMasker) line(s string, cut bool, limit int) (string, bool) {
 	s = jwtRe.ReplaceAllString(s, Replacement)
 	s = lineEmailRe.ReplaceAllString(s, Replacement)
 	s = maskPhones(s)
+	if cut { // the end of the window shows, perhaps with a part of an address, an email or a number
+		if p := cutPartRe.FindStringIndex(s); p != nil && (p[1]-p[0] <= maxCutPart || utf8.RuneCountInString(s) <= limit) {
+			s = s[:p[0]]
+		}
+	}
 	if r := []rune(s); len(r) > limit {
 		s, cut = string(r[:limit]), true
-	} else if cut { // the end of the window shows, perhaps with a part of an address or a number
-		s = cutPartRe.ReplaceAllString(s, "")
 	}
 	return s, cut
 }

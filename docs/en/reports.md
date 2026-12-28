@@ -72,7 +72,7 @@ Every row has its time (`at`) and how long before the failure it was (`beforeFai
 - page loads (browser TV target): rows with `kind` `page_start` (the page started loading) and `page_loaded` (the page finished loading).
 - console lines (browser TV target, `privacy.failureConsole`): rows with `kind` `console`, `level`, `source`, the masked `text`, `places` (up to three in the page's code), `shortened` when cut at 500 characters, and `orderUncertain`.
 
-The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0); the presses of a `measure_response` are in its row only. `keys` is `on`, `off` (only the page's console is recorded) or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no key, text or measure rows, only the step starts; with `privacy.failureConsole` off too it has no `evidence`.
+The attempt keeps the last 200 key, text and measure rows and the last 200 step starts. `cut` (`keyRows`, `stepRows`) says how many older rows were left out and is left out itself when nothing was cut. `counts` covers the whole attempt, cut rows included: `keys` adds up the repeats of the confirmed key commands, and `notConfirmed` counts key commands that failed or got no reply (left out when it is 0); the presses of a `measure_response` are in its row only. `keys` is `on`, `off` (only the page's console is recorded) or `unavailable` (a worker target). With `privacy.failureKeys: "off"` the attempt has no key, text or measure rows, only the step starts and what the page's console adds; with `privacy.failureConsole` off too it has no `evidence`.
 
 `run.json` holds all of it in `attempts[].evidence`. HTML shows it in a row of its own under the failed step. Markdown has a section at the end for the last attempt with evidence of each test: the counts, the cut lines, and the last 10 rows (with how many rows there are). JUnit prints only the counts, in one line of the failed step's text, or in `system-out` when the failure was expected.
 
@@ -147,7 +147,7 @@ Checked on Chrome 159 and Chromium 63 (browser TV targets) and, with `fill` and 
 - Lines from before a reload, before `console.clear()` or before the browser's limit are lost; the browser keeps only about its last 1,000 lines, fewer when they are long.
 - An app that logs nothing leaves no console lines.
 - What happens inside an embedded frame from another site was not measured.
-- A line logged after the failure is not shown: a request that fails later, for example.
+- A line logged after the failure is not shown (a request that fails later, for example), except within the measured clock error.
 
 ## Categories
 

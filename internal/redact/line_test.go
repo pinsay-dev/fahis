@@ -523,3 +523,22 @@ func TestLineBackslashesAreFast(t *testing.T) {
 		t.Errorf("%d characters are left after %v", len(k.text), d)
 	}
 }
+
+// The end of the window can be a part of an email also when more than limit characters are left before it.
+func TestLineCutPartAcrossTheLimit(t *testing.T) {
+	m := mustMasker(t)
+	const start = "logo data:image/png;base64,"
+	for _, local := range []string{"private_local_part_" + strings.Repeat("x", 300), strings.Repeat("private_local_part_", 60)} {
+		for _, before := range []int{100, 480, 495, 700} {
+			rest := " " + strings.Repeat("- ", before/2) + local
+			in := start + strings.Repeat("A", maskWindow-maskMargin-len(start)-len(rest)) + rest + "@example.com" + strings.Repeat(" z", 300)
+			if got, cut := m.Line(in, 500); !cut || strings.Contains(got, "private") || !strings.HasPrefix(got, "logo data:… - ") {
+				t.Errorf("%d characters before %d of an email: %q, cut %v", before, len(local), got, cut)
+			}
+		}
+	}
+	long := "Error: " + strings.Repeat("m", 2*maskWindow)
+	if got, cut := m.Line(long, 500); got != long[:500] || !cut {
+		t.Errorf("a long text without spaces: %q, cut %v", got, cut)
+	}
+}

@@ -273,9 +273,11 @@ func TestReadConsoleVeryLongErrors(t *testing.T) {
 			t.Fatalf("pad %d: %q, cut %v, %d places", pad, text, cut, places)
 		}
 	}
+	odd := "Error: validation failed\n    at cached.js:1:2\n"
 	for name, c := range map[string]struct {
 		desc, want string
 	}{
+		"a frame inside the message":  {odd + "details: " + strings.Repeat("x ", 9000) + frame, strings.ReplaceAll(odd+"details: "+strings.Repeat("x ", 300), "\n", " ")[:500]},
 		"no spaces":                   {"Error: " + strings.Repeat("m", 17000) + frame, "Error: " + strings.Repeat("m", 493)},
 		"a long known value":          {"Error: " + strings.Repeat(known+" ", 30) + "TRAIL", ""},
 		"dropped characters":          {strings.Repeat("\x01", 16400) + "Error: real", ""},
