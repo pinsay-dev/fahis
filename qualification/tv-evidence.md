@@ -12,12 +12,12 @@ the stated limits. A passing run sends the browser nothing new.
 - One Chromium 63 build; other old engines and TV browser builds were not run.
 - On Chromium 63 the page crashes when it logs one line of 70 MB, with the setting off and on.
 
-## Run 2026-12-28, the code of 6fb4aab3
+## Run 2026-12-28, the code of 961a798c
 
 The masking, the reading of errors and the end of a cancelled read were changed after the run below. The same 31 tests ran
 again on the same two browsers, on the same computer, with the same commands: 31 of 31 pass on Chrome 159.0.8154.113
-(297 s) and on Chromium 63.0.3239.0 (495 s). Time added by the setting on a hung page: 1.20 s and 1.20 s (median of 3 pairs); by 5,000 debug
-lines: 18 ms and 17 ms.
+(311 s) and on Chromium 63.0.3239.0 (426 s). Time added by the setting on a hung page: 1.20 s and 1.20 s (median of
+3 pairs); by 5,000 debug lines: 26 ms and 88 ms.
 
 ## Run 2026-12-25, the code of 4c00dac3
 
