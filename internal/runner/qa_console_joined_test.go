@@ -137,6 +137,19 @@ func TestQAJoinedRowsNeverLookAlikeInTheReport(t *testing.T) {
 	}
 }
 
+// Only the first 16 KiB of a line are read. The length of a hidden part must not show in the row. AC 8.
+func TestQAJoinedLengthOfAHiddenPart(t *testing.T) {
+	hidden := func(n int) string { return strings.Repeat("Ab3/", n/4) }
+	for _, c := range []struct{ name, format string }{
+		{"the content of a data address", "image data:image/png;base64,%s"},
+		{"the query of an address", "sent https://h.test/p?d=%s"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			qaWantOneRow(t, qaPair(t, nil, qaLine(fmt.Sprintf(c.format, hidden(4000))), qaLine(fmt.Sprintf(c.format, hidden(20000)))), nil)
+		})
+	}
+}
+
 // An error beside a plain line of the same text: one row only when both name the same places. AC 7.
 func TestQAJoinedErrorBesidePlainLine(t *testing.T) {
 	withError := func(places []webtv.Place) webtv.ConsoleEntry {
