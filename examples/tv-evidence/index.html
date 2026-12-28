@@ -168,13 +168,83 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
     }
   }
 
+  function fillTo(text, len) {
+    var unit = ' ' + s;
+    var parts = [text];
+    var size = text.length;
+    while (size < len) {
+      parts.push(unit);
+      size += unit.length;
+    }
+    return parts.join('').substring(0, len);
+  }
+
   function logFlood() {
     console.error('BEFORE FLOOD');
     var count = number(5000);
+    var len = params.get('len') === null ? 0 : parseInt(params.get('len'), 10);
     var i;
     for (i = 0; i < count; i++) {
-      console.debug('flood ' + i);
+      if (len > 0) {
+        console.debug(fillTo('flood ' + i, len));
+      } else {
+        console.debug('flood ' + i);
+      }
     }
+  }
+
+  var retryStarted = false;
+
+  function startRetry() {
+    if (retryStarted) {
+      return;
+    }
+    retryStarted = true;
+    var seconds = number(60);
+    var rounds = Math.floor(seconds * 1000 / 400);
+    var totalNotes = 54;
+    var asked = 0;
+    var failed = 0;
+    var notes = 0;
+
+    function check() {
+      if (failed === rounds && notes === totalNotes) {
+        statusEl.textContent = 'done';
+      }
+    }
+
+    function ask() {
+      var k = asked % 5;
+      var img = new Image();
+      asked += 1;
+      img.onerror = function () {
+        console.error('retry failed: missing-' + k);
+        failed += 1;
+        check();
+      };
+      img.src = 'missing-' + k + '.png?try=' + asked;
+      seenEl.textContent = String(Math.floor(10 * asked / rounds));
+    }
+
+    var askTimer = setInterval(function () {
+      if (asked >= rounds) {
+        clearInterval(askTimer);
+        return;
+      }
+      ask();
+      if (asked >= rounds) {
+        clearInterval(askTimer);
+      }
+    }, 400);
+
+    var noteTimer = setInterval(function () {
+      notes += 1;
+      console.log('note ' + notes);
+      if (notes >= totalNotes) {
+        clearInterval(noteTimer);
+      }
+      check();
+    }, seconds * 1000 / totalNotes);
   }
 
   function logLong() {
@@ -208,6 +278,9 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
       return;
     } else if (mode === 'cut') {
       logCut();
+    } else if (mode === 'retry') {
+      startRetry();
+      return;
     } else if (mode === 'flood') {
       logFlood();
     } else if (mode === 'long') {
@@ -229,6 +302,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
   }
 
   var kept = '';
+  var keyCount = 0;
 
   document.addEventListener('keydown', function (e) {
     if (mode === 'form') {
@@ -258,6 +332,10 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
     }
     if (mode === 'echo') {
       console.log('key ' + name);
+    }
+    if (mode === 'retry') {
+      keyCount += 1;
+      console.log('key ' + keyCount + ' ' + name);
     }
     if (name === 'LEFT' || name === 'RIGHT') {
       if (e.preventDefault) {
