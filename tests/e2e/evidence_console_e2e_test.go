@@ -1388,19 +1388,40 @@ func TestEvidenceConsoleRetries(t *testing.T) {
 		t.Fatalf("Markdown shows %d rows, want 10", len(mdRows))
 	}
 	evidenceQAHolds(t, "Markdown", md, fmt.Sprintf("The last 10 of %d rows", len(ev.Rows)))
-	// The errors began a minute before the failure and still repeat: Markdown has all 5, at their first times, in the order of run.json.
-	next := 0
-	for _, row := range rows {
-		if row.Count <= 1 {
+	// The errors began a minute before the failure and still repeat: a row with fewer than 10 rows whose last line came later is in
+	// Markdown, at its first time and in the order of run.json.
+	lastOf := func(row runner.EvidenceRow) time.Time {
+		if row.LastAt != nil {
+			return *row.LastAt
+		}
+		return row.At
+	}
+	next, repeating := 0, 0
+	for i, row := range ev.Rows {
+		later := 0
+		for k, other := range ev.Rows {
+			if k != i && !lastOf(other).Before(lastOf(row)) {
+				later++
+			}
+		}
+		if later >= 10 {
 			continue
 		}
-		if next >= len(mdRows) || !strings.HasPrefix(mdRows[next], row.At.UTC().Format("15:04:05.000")) || !strings.Contains(mdRows[next], fmt.Sprintf("%s (×%d, last at", row.Text, row.Count)) {
-			t.Fatalf("Markdown row %d is not %q at its first time:\n%s", next, row.Text, strings.Join(mdRows, "\n"))
+		words := row.Text
+		if row.Count > 1 {
+			repeating++
+			words = fmt.Sprintf("%s (×%d, last at", row.Text, row.Count)
+		}
+		for next < len(mdRows) && !(strings.HasPrefix(mdRows[next], row.At.UTC().Format("15:04:05.000")) && strings.Contains(mdRows[next], words)) {
+			next++
+		}
+		if next == len(mdRows) {
+			t.Fatalf("Markdown does not have %q at its first time and in its place:\n%s", words, strings.Join(mdRows, "\n"))
 		}
 		next++
 	}
-	if next != 5 || !strings.Contains(mdRows[9], "step started: assert") {
-		t.Errorf("Markdown has %d repeating errors, want 5, and the failed step last:\n%s", next, strings.Join(mdRows, "\n"))
+	if repeating < 5 || !strings.Contains(mdRows[9], "step started: assert") {
+		t.Errorf("%d repeating errors belong in Markdown, want 5 or more, and the failed step last:\n%s", repeating, strings.Join(mdRows, "\n"))
 	}
 }
 
