@@ -260,6 +260,39 @@ func TestMeasureSlowdownWarning(t *testing.T) {
 	}
 }
 
+func TestMeasureStrongSlowdownWarning(t *testing.T) {
+	const want = "cpuSlowdown: asked 4x, measured 6.1x: the times are longer than at 4x; compare only runs with the same browser, the same machine and a similar measured slowdown"
+	d, op := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 20)})
+	d.measured = 6.1
+	tr := runMeasure(t, op, "", measureStep("keys: [RIGHT], cpuSlowdown: 4, limitMs: 100"))
+	if s := stepResp(t, tr); tr.Result != Passed || len(s.Warnings) != 1 || s.Warnings[0] != want {
+		t.Fatalf("%s %v", tr.Result, s.Warnings)
+	}
+	// Exactly 125% of the request is not over it, and 4.9 is not either.
+	for _, m := range []float64{5.0, 4.9} {
+		dm, opm := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 20)})
+		dm.measured = m
+		if trm := runMeasure(t, opm, "", measureStep("keys: [RIGHT], cpuSlowdown: 4, limitMs: 100")); len(stepResp(t, trm).Warnings) != 0 {
+			t.Fatalf("measured %v: %v", m, stepResp(t, trm).Warnings)
+		}
+	}
+	// Over the limit in both rounds still fails, and the slowdown warning stays in the report.
+	df, opf := newMeasure(
+		[]webtv.KeyTimes{same("RIGHT", 10, 132.4)},
+		[]webtv.KeyTimes{same("RIGHT", 10, 129.8)})
+	df.measured = 6.1
+	tr = runMeasure(t, opf, "", measureStep("keys: [RIGHT], cpuSlowdown: 4, limitMs: 100"))
+	if s := stepResp(t, tr); tr.Result != Failed || s.ErrorCode != "ASSERTION_FAILED" || len(s.Warnings) != 1 || s.Warnings[0] != want {
+		t.Fatalf("%s %+v", tr.Result, s)
+	}
+	// Asked 1 and measured 1: nothing is slowed, so nothing is warned.
+	d1, op1 := newMeasure([]webtv.KeyTimes{same("RIGHT", 10, 20)})
+	d1.measured = 1
+	if tr = runMeasure(t, op1, "", measureStep("keys: [RIGHT], cpuSlowdown: 1, limitMs: 100")); len(stepResp(t, tr).Warnings) != 0 {
+		t.Fatalf("%v", stepResp(t, tr).Warnings)
+	}
+}
+
 func TestMeasureNoResponseFailsWithCounts(t *testing.T) {
 	d, op := newMeasure([]webtv.KeyTimes{dead("LEFT", 0, 3), same("RIGHT", 10, 30)})
 	tr := runMeasure(t, op, "", measureStep("keys: [LEFT, RIGHT], limitMs: 100"))

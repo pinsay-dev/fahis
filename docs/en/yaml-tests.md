@@ -294,7 +294,7 @@ A median at or under `limitMs` passes. If a key is over, Fahis presses the whole
 
 #### Slowing the CPU
 
-`cpuSlowdown` slows the page's script. Fahis checks the real slowdown in the page, and the report shows both: "asked 4x, measured 2.3x". Under 1.25x measured, twice, the step fails with `UNSUPPORTED_CAPABILITY`. Under 75% of what was asked, the step goes on with a warning. `cpuSlowdown: 1` slows nothing.
+`cpuSlowdown` slows the page's script. Fahis checks the real slowdown in the page, and the report shows both: "asked 4x, measured 2.3x". Under 1.25x measured, twice, the step fails with `UNSUPPORTED_CAPABILITY`. Under 75% of what was asked, the step goes on with a warning. Over 125% of what was asked (over 5x for 4x), the step goes on with a warning too: the times are longer than at the asked slowdown. `cpuSlowdown: 1` slows nothing.
 
 #### `in`: watching one element
 
@@ -705,7 +705,7 @@ steps:
 
 `status: validated` is a promise: static validation must find nothing, or the file is rejected. The static rules are:
 
-1. Every declared platform needs at least one required assertion: an `assert` step that is not `optional` and applies to that platform. Waits never count as assertions.
+1. Every declared platform needs at least one required assertion: an `assert` step that is not `optional` and applies to that platform. Waits never count as assertions. A platform without one is reported as `platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)`.
 2. `setup.reset: clear_data` is not supported on `tvos`.
 
 `status: draft` parses even when these rules find something, so an exporter can hand you a file to finish:

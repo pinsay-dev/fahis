@@ -178,6 +178,9 @@ func (e *executor) measureResponse(ctx, parent context.Context, s testspec.Step,
 	if r.CPUSlowdown > 1 && measured < 0.75*float64(r.CPUSlowdown) {
 		sr.Warnings = append(sr.Warnings, fmt.Sprintf("cpuSlowdown: asked %dx, measured %.1fx; compare only runs with the same browser and machine", r.CPUSlowdown, measured))
 	}
+	if r.CPUSlowdown > 1 && measured > 1.25*float64(r.CPUSlowdown) {
+		sr.Warnings = append(sr.Warnings, fmt.Sprintf("cpuSlowdown: asked %dx, measured %.1fx: the times are longer than at %dx; compare only runs with the same browser, the same machine and a similar measured slowdown", r.CPUSlowdown, measured, r.CPUSlowdown))
+	}
 
 	presses := 0
 	countPresses := func(kts []webtv.KeyTimes) {

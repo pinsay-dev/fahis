@@ -9,6 +9,8 @@
 
 ### Changed
 - An unknown field in an MCP call that is close to exactly one field of Fahis now also gets that field's name in the `INVALID_INPUT` message, as in `1 unknown field (did you mean "timeoutMs"?)`. The caller's name is still not repeated, and the call is still refused ([MCP Server](docs/en/mcp.md#tools)).
+- `measure_response` warns when the measured slowdown is over 125% of the `cpuSlowdown` asked: the times are longer than at the asked slowdown. The result, the limit and the exit code do not change ([YAML Tests](docs/en/yaml-tests.md#slowing-the-cpu)).
+- A test with no required assertion now says what to add: `platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)`. Which tests are accepted does not change ([YAML Tests](docs/en/yaml-tests.md#draft-and-validated)).
 
 ## 0.1.22 (2026-12-28)
 

@@ -9,6 +9,8 @@
 
 ### تغيّر
 - الحقل غير المعروف في استدعاء MCP الذي يقارب حقلاً واحداً من حقول فاحِص يحصل الآن أيضاً على اسم ذلك الحقل في رسالة `INVALID_INPUT`، مثل `1 unknown field (did you mean "timeoutMs"?)`. ولا يُعاد اسم المستدعي، ويبقى الاستدعاء مرفوضاً ([خادم MCP](docs/ar/mcp.md#الأدوات)).
+- يحذّر `measure_response` حين يتجاوز الإبطاء المقيس 125% من `cpuSlowdown` المطلوب: الأوقات أطول مما كانت عند الإبطاء المطلوب. وتبقى النتيجة والحد ورمز الخروج كما هي ([اختبارات YAML](docs/ar/yaml-tests.md#إبطاء-المعالج)).
+- رسالة الاختبار الذي لا تحقق مطلوباً فيه تقول الآن ما تُضيفه: `platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)`. ولا تتغير الاختبارات المقبولة ([اختبارات YAML](docs/ar/yaml-tests.md#المسودة-والمُتحقَّق-منه)).
 
 ## 0.1.22 (2026-12-28)
 
