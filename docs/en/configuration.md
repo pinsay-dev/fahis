@@ -67,6 +67,7 @@ Fahis searches from the current working directory upward to the repository root 
     "screenshots": "off",
     "failureScreenshots": "masked",
     "failureKeys": "on",
+    "failureConsole": "off",
     "video": false,
     "retentionDays": 7
   },
@@ -135,6 +136,7 @@ How slots are computed is described in [Scheduling and Resources](scheduling.md)
 | `textMatch` | `ar` | The project's default matching profile for text and names: `ar`, `exact`, `nfc`, `ar-search` or `ar-legacy`. A test's `defaults.match` overrides it, and a selector's or predicate's own `match` overrides both. It also applies to MCP sessions, so an exploration and the test exported from it compare text alike. `"textMatch": "exact"` turns the Arabic folding off for the whole project ([Arabic Matching Profiles](arabic-profiles.md#default-and-how-to-opt-out)). |
 | `privacy.failureScreenshots` | `masked` | The screenshot `fahis run` takes when a step fails: `off`, `masked` (sensitive elements painted black; no screenshot if masking cannot be established) or `explicit` (as taken; only allowed together with `"screenshots": "explicit"`, otherwise `INVALID_INPUT`). It is independent of `privacy.screenshots`, never changes a test's result, and stays in the local run folder ([Negative Tests and Failure Evidence](negative-tests.md#the-failure-screenshot)). |
 | `privacy.failureKeys` | `on` | `on` or `off`. Records what was sent before a failed step in the attempt's `evidence` ([Before the failure](reports.md#before-the-failure)); `off` leaves it out. |
+| `privacy.failureConsole` | `off` | `off`, `errors` or `all`. With `errors` or `all`, the page's console is read after a failed step and its lines are in the attempt's `evidence` ([Before the failure](reports.md#before-the-failure)): `errors` keeps error lines only, `all` every level. Browser TV targets only; another target records no console text. |
 
 ## Secrets
 

@@ -13,6 +13,7 @@ one of these files only when the file shows a passing run. A platform with no pa
 | [tizen-browser-headless.md](tizen-browser-headless.md) | Tizen browser targets (`devtools`) through `fahis run` and MCP in headless Chrome |
 | [tizen-browser-chromium63.md](tizen-browser-chromium63.md) | Tizen browser targets on a Chromium 63 engine in a Linux x86_64 container |
 | [tv-speed.md](tv-speed.md) | The response-time limit of `measure_response`, repeated on Chrome 159 and Chromium 63 |
+| [tv-evidence.md](tv-evidence.md) | The page's console in a failed run's report, on Chrome 159 and Chromium 63 |
 | [workers.md](workers.md) | Remote workers: macOS, Linux and Windows controllers |
 | [distribution.md](distribution.md) | Install channels on clean hosts |
 | [benchmarks.md](benchmarks.md) | Five apps, 100 replays each |

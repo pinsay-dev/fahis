@@ -96,7 +96,7 @@ func startLive(t *testing.T, query string) *liveEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := New(ctx, c, Options{Platform: driver.Tizen, AppID: "demo-web", Back: TizenBack})
+	d, err := New(ctx, c, Options{Platform: driver.Tizen, AppID: "demo-web", Back: TizenBack, PageWS: wsURL})
 	if err != nil {
 		t.Fatal(err)
 	}

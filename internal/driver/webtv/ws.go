@@ -50,6 +50,9 @@ type wsConn struct {
 	maxMessage int64
 	closeOnce  sync.Once
 	closeSent  bool
+	// skipLong: a message over maxMessage is read past, unseen, and readMessage returns errLongMessage; the connection
+	// goes on. Off, it ends the connection.
+	skipLong bool
 }
 
 func dialWS(ctx context.Context, rawURL string, maxMessage int64) (*wsConn, error) {
@@ -253,7 +256,7 @@ func (w *wsConn) protoErr(msg string) error {
 // readMessage returns the next complete text message. Single reader only.
 func (w *wsConn) readMessage() ([]byte, error) {
 	var msg []byte
-	started := false
+	started, long := false, false
 	for {
 		var h [2]byte
 		if _, err := io.ReadFull(w.br, h[:]); err != nil {
@@ -305,8 +308,18 @@ func (w *wsConn) readMessage() ([]byte, error) {
 			return nil, w.protoErr("unknown opcode")
 		}
 		if !isControl {
-			if length > uint64(w.maxMessage) || uint64(len(msg))+length > uint64(w.maxMessage) {
-				return nil, w.protoErr("message too large")
+			if long || length > uint64(w.maxMessage) || uint64(len(msg))+length > uint64(w.maxMessage) {
+				if !w.skipLong {
+					return nil, w.protoErr("message too large")
+				}
+				if _, err := io.CopyN(io.Discard, w.br, int64(length)); err != nil {
+					return nil, err
+				}
+				if fin {
+					return nil, errLongMessage
+				}
+				started, long, msg = true, true, nil
+				continue
 			}
 		}
 		payload := make([]byte, length)

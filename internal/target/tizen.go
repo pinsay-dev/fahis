@@ -233,7 +233,7 @@ func (Tizen) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 			return nil, joinCleanup(err, "close the DevTools connection", client.Close())
 		}
 	}
-	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher, FocusClass: t.FocusClass})
+	drv, err := webtv.New(ctx, client, webtv.Options{Platform: driver.Tizen, AppID: t.App, Back: webtv.TizenBack, Page: matcher, FocusClass: t.FocusClass, PageWS: page.WebSocketDebuggerURL})
 	if err != nil {
 		return nil, joinCleanup(err, "close the DevTools connection", client.Close())
 	}

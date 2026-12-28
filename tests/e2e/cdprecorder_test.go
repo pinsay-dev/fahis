@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type cdpCall struct {
@@ -19,6 +20,7 @@ type cdpCall struct {
 	Params struct {
 		Rate float64 `json:"rate"`
 	} `json:"params"`
+	At time.Time `json:"-"`
 }
 
 // cdpRecorder is a loopback relay in front of a browser's DevTools port that notes every command sent to it. It changes
@@ -140,6 +142,7 @@ func (r *cdpRecorder) read(br *bufio.Reader) {
 		}
 		var c cdpCall
 		if json.Unmarshal(message, &c) == nil && c.Method != "" {
+			c.At = time.Now()
 			r.mu.Lock()
 			r.sent = append(r.sent, c)
 			r.mu.Unlock()

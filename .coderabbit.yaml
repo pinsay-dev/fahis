@@ -60,6 +60,9 @@ reviews:
     - "!schemas/snapshot.v1.schema.json"
     - "!sdk/typescript/src/generated.ts"
     - "!internal/mcp/schema/spec/*.json"
+    # Report samples written by TestTimelineGoldens (FAHIS_WRITE_TIMELINE_GOLDEN=1), which also keeps them equal to the
+    # reporter's output; the reporter, its templates and the test are reviewed.
+    - "!internal/reporter/testdata/timeline/**"
   path_instructions:
     - path: "**"
       instructions: |

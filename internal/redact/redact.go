@@ -78,7 +78,16 @@ func Elements(els []distiller.Element, p Policy) (int, error) {
 	return elements(els, p, nil)
 }
 
+// ElementsSeen is Elements and calls seen once for each value step 2 collected.
+func ElementsSeen(els []distiller.Element, p Policy, seen func(string)) (int, error) {
+	return elementsSeen(els, p, nil, seen)
+}
+
 func elements(els []distiller.Element, p Policy, st *closureStats) (int, error) {
+	return elementsSeen(els, p, st, nil)
+}
+
+func elementsSeen(els []distiller.Element, p Policy, st *closureStats, seen func(string)) (int, error) {
 	if len(els) == 0 {
 		return 0, nil
 	}
@@ -206,6 +215,11 @@ func elements(els []distiller.Element, p Policy, st *closureStats) (int, error) 
 					mark(int(r) / numGroups)
 				}
 			}
+		}
+	}
+	if seen != nil {
+		for v := range values {
+			seen(v)
 		}
 	}
 

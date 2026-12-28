@@ -12,6 +12,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
 #seen { position: absolute; left: 20px; top: 130px; }
 #name { position: absolute; left: 20px; top: 170px; width: 300px; height: 32px; }
 #frame { position: absolute; left: 500px; top: 100px; width: 400px; height: 200px; border: 1px solid #555555; }
+#shown { position: absolute; left: 20px; top: 220px; }
 </style>
 </head>
 <body>
@@ -23,6 +24,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
 <div id="status">ready</div>
 <div id="seen">0</div>
 <input id="name" type="text">
+<div id="shown"></div>
 <script>
 (function () {
   'use strict';
@@ -32,6 +34,9 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
   var s = params.get('s');
   if (s === null) {
     s = 'demo';
+  }
+  if (params.get('show') === '1') {
+    document.getElementById('shown').textContent = s;
   }
   var n = null;
   if (params.get('n') !== null) {
@@ -132,13 +137,14 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
     window.Date = FakeDate;
   }
 
-  function logSecrets() {
+  function logSecrets(finished) {
     console.log('L1 ' + s);
     console.log('L2 ' + encodeURIComponent(s));
     console.log('L3 ' + JSON.stringify({ v: s }));
     console.log('L4', { v: s });
     console.log('L5', new Error('E ' + s));
     var img = new Image();
+    img.onerror = function () { setTimeout(finished, 200); };
     img.src = 'missing.png?token=' + s;
     var img2 = new Image();
     img2.src = 'https://user:' + s + '@127.0.0.1:1/x.png';
@@ -198,7 +204,8 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
         busyWait(number(20000));
       }, 500);
     } else if (mode === 'secrets') {
-      logSecrets();
+      logSecrets(function () { statusEl.textContent = 'done'; });
+      return;
     } else if (mode === 'cut') {
       logCut();
     } else if (mode === 'flood') {
@@ -209,7 +216,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hid
       if (!reloadFlag()) {
         console.log('BEFORE RELOAD');
         setReloadFlag();
-        location.reload();
+        setTimeout(function () { location.reload(); }, 100);
         return;
       }
     } else if (mode === 'markup') {

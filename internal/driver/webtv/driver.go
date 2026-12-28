@@ -25,6 +25,8 @@ type Options struct {
 	// FocusClass is the CSS class the app marks its focused element with; "" = the browser's real focus. With it set,
 	// the class is the only source of focus.
 	FocusClass string
+	// PageWS is the page's own WebSocket address, for ReadConsole's second connection; "" = the console cannot be read.
+	PageWS string
 }
 
 // Driver automates one TV web page through CDP.

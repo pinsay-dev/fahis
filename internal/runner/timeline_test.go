@@ -573,7 +573,7 @@ func TestEvidenceIsASnapshot(t *testing.T) {
 	tl := &timeline{keys: "on"}
 	tl.startStep("s1", "press_dpad")
 	tl.sent(session.Sent{Op: action.OpPressDPad, Key: "RIGHT", Repeat: 1, At: time.Now(), Took: 5 * time.Millisecond, Confirmed: true})
-	ev := tl.evidence("s1", time.Now())
+	ev := tl.evidence("s1", time.Now(), nil)
 	before, err := json.Marshal(ev)
 	if err != nil {
 		t.Fatal(err)

@@ -93,6 +93,7 @@ type Privacy struct {
 	Screenshots        string   `json:"screenshots"`
 	FailureScreenshots string   `json:"failureScreenshots"`
 	FailureKeys        string   `json:"failureKeys"`
+	FailureConsole     string   `json:"failureConsole"`
 	Video              bool     `json:"video"`
 	RetentionDays      int      `json:"retentionDays"`
 }
@@ -118,6 +119,7 @@ func Defaults() Config {
 			Screenshots:        "off",
 			FailureScreenshots: "masked",
 			FailureKeys:        "on",
+			FailureConsole:     "off",
 			Video:              false,
 			RetentionDays:      7,
 		},
