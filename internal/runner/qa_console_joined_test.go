@@ -248,6 +248,31 @@ func TestQAJoinedTimeOverInTheMiddle(t *testing.T) {
 	}
 }
 
+// 0.1.22 masked only the lines it showed, 110 here. The old errors must not be what the time runs out for: with time for
+// 150 lines they are still there. AC 11, 14.
+func TestQAJoinedOldErrorsComeBeforeOtherOldLines(t *testing.T) {
+	log := webtv.ConsoleLog{ClockError: 2 * time.Millisecond}
+	for i := range 1000 {
+		level := "log"
+		if i < 10 {
+			level = "error"
+		}
+		log.Entries = append(log.Entries, webtv.ConsoleEntry{At: qaBase.Add(time.Duration(i) * time.Millisecond), Level: level, Source: "console", Text: fmt.Sprintf("line %d", i)})
+	}
+	qaTimeOverAfter(t, &log, 150)
+	ev := qaRead(t, "all", log, nil, nil)
+	checkConsoleSum(t, ev)
+	errs := 0
+	for _, r := range consoleRowsOf(ev) {
+		if r.Level == "error" {
+			errs++
+		}
+	}
+	if errs != 10 {
+		t.Errorf("%d of the 10 old errors are shown among %d rows", errs, len(consoleRowsOf(ev)))
+	}
+}
+
 // A joined row against one key, by its first and its last line; ClockError is 2 ms. AC 9, 10.
 func TestQAJoinedOrderAgainstAKey(t *testing.T) {
 	const us, ms = time.Microsecond, time.Millisecond
