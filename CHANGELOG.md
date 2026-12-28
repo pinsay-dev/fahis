@@ -5,11 +5,11 @@
 ## Unreleased
 
 ### أُضيف
-- يقبل `press_dpad` المفتاحين `IME_DONE` و`IME_CANCEL`، وهما مفتاحا Done وCancel في لوحة مفاتيح تلفاز Samsung، على أهداف متصفح Tizen؛ وترفضهما المنصات الأخرى ([توافق التلفاز](docs/ar/tv-compatibility.md#لوحة-مفاتيح-تلفاز-samsung-done-وcancel)). والإصدارات الأقدم من فاحِص ترفض اختباراً أو استدعاء MCP بهذين الاسمين.
+- يقبل `press_dpad` المفتاحين `IME_DONE` و`IME_CANCEL`، وهما مفتاحا Done وCancel في لوحة مفاتيح تلفاز Samsung، على أهداف متصفح Tizen؛ وترفضهما المنصات الأخرى ([توافق التلفاز](docs/ar/tv-compatibility.md#لوحة-مفاتيح-تلفاز-samsung-done-وcancel)). والإصدارات الأقدم من فاحِص ترفض اختباراً أو استدعاء MCP بهذين الاسمين. فُحص على Chrome 159.0.8154.113 وChromium 63.0.3239.0 (أهداف تلفاز في المتصفح)، لا على تلفاز.
 
 ### تغيّر
 - الحقل غير المعروف في استدعاء MCP الذي يقارب حقلاً واحداً من حقول فاحِص يحصل الآن أيضاً على اسم ذلك الحقل في رسالة `INVALID_INPUT`، مثل `1 unknown field (did you mean "timeoutMs"?)`. ولا يُعاد اسم المستدعي، ويبقى الاستدعاء مرفوضاً ([خادم MCP](docs/ar/mcp.md#الأدوات)).
-- يحذّر `measure_response` حين يتجاوز الإبطاء المقيس 125% من `cpuSlowdown` المطلوب: الأوقات أطول مما كانت عند الإبطاء المطلوب. وتبقى النتيجة والحد ورمز الخروج كما هي ([اختبارات YAML](docs/ar/yaml-tests.md#إبطاء-المعالج)).
+- يحذّر `measure_response` حين يتجاوز الإبطاء المقيس 125% من `cpuSlowdown` المطلوب: الأوقات أطول منها عند الإبطاء المطلوب. وتبقى النتيجة والحد ورمز الخروج كما هي ([اختبارات YAML](docs/ar/yaml-tests.md#إبطاء-المعالج)).
 - رسالة الاختبار الذي لا تحقق مطلوباً فيه تقول الآن ما تُضيفه: `platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)`. ولا تتغير الاختبارات المقبولة ([اختبارات YAML](docs/ar/yaml-tests.md#المسودة-والمُتحقَّق-منه)).
 
 ## 0.1.22 (2026-12-28)
