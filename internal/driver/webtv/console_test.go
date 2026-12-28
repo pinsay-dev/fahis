@@ -164,3 +164,39 @@ func TestReadConsoleClockUnknown(t *testing.T) {
 		t.Errorf("%+v %v", l, err)
 	}
 }
+
+// Only lines that are stack frames leave an error's message.
+func TestSplitErrorKeepsTheMessage(t *testing.T) {
+	for _, c := range []struct {
+		desc, msg string
+		places    int
+	}{
+		{"Error: failed\n at phase 2", "Error: failed\n at phase 2", 0},
+		{"Error: failed\n at phase 2\n    at f (https://h.test/a.js:3:9)\n    at https://h.test/b.js:1:2", "Error: failed\n at phase 2", 2},
+		{"Error: one\ntwo\n    at Array.map (<anonymous>)\n    at g (y.js:7:8)", "Error: one\ntwo", 1},
+		{"Error: one\n    at async Promise.all (index 0)\n    at async h (y.js:7:8)", "Error: one", 1},
+		{"Error: one\n    at eval (eval at f (a.js:1:2), <anonymous>:3:4)\n    at odd frame\n    at g (y.js:7:8)", "Error: one", 2},
+		{"Error: one\n    at <anonymous>\n    at native", "Error: one", 0},
+		{"Error: one", "Error: one", 0},
+		{"", "", 0},
+	} {
+		if msg, places := splitError(c.desc); msg != c.msg || len(places) != c.places {
+			t.Errorf("%q\n got %q, %d places %v\nwant %q, %d", c.desc, msg, len(places), places, c.msg, c.places)
+		}
+	}
+}
+
+func TestStackParts(t *testing.T) {
+	for v, want := range map[string][]string{
+		"plain":            nil,
+		"meet me at home":  nil,
+		"first\n at phase": nil,
+		"Phrase\n    at f (https://h.test/a.js:1:2)":                {"Phrase", "f", "https://h.test/a.js"},
+		"Phrase at f (a.js:1:2) at https://h.test/b.js:3:4":         {"Phrase", "f", "a.js", "https://h.test/b.js"},
+		"Two words\n    at a.js:1:2\n    at new C (b.js:5:6)\n end": {"Two words", "a.js", "new C", "b.js", "end"},
+	} {
+		if got := StackParts(v); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", v, got, want)
+		}
+	}
+}

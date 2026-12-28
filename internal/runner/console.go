@@ -37,8 +37,9 @@ type consoleResult struct {
 	approximate   bool
 }
 
-// readConsole reads the page's console for a failed attempt when privacy.failureConsole asks for it.
-func (e *executor) readConsole(op *target.Opened, failedAt time.Time) *consoleResult {
+// readConsole reads the page's console for a failed attempt when privacy.failureConsole asks for it. parent is the run's
+// context: the attempt's own may have ended.
+func (e *executor) readConsole(parent context.Context, op *target.Opened, failedAt time.Time) *consoleResult {
 	mode := ""
 	switch setting := e.r.o.Config.Privacy.FailureConsole; setting {
 	case "errors", "all":
@@ -57,7 +58,7 @@ func (e *executor) readConsole(op *target.Opened, failedAt time.Time) *consoleRe
 		return res
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), consoleReadTimeout)
+	ctx, cancel := context.WithTimeout(parent, consoleReadTimeout)
 	defer cancel()
 	log, err := op.Session.ReadConsole(ctx)
 	if err != nil {
@@ -79,6 +80,9 @@ func (e *executor) readConsole(op *target.Opened, failedAt time.Time) *consoleRe
 		return res
 	}
 	values = append(values, e.r.secrets...)
+	for _, v := range values { // the driver has parted messages from stacks
+		values = append(values, webtv.StackParts(v)...)
+	}
 	masker, err := redact.NewLineMasker(values)
 	if err != nil {
 		res.ev = &ConsoleEvidence{Status: "failed", Mode: mode, Reason: consoleTooManyValues}

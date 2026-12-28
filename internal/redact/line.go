@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,34 +19,35 @@ import (
 type LineMasker struct {
 	long    patterns // the values as they are and in their encoded forms
 	noSpace patterns // the values that hold white space, without it
-	short   []string // values of 1 or 2 characters, also encoded: masked only where they stand alone
+	short   patterns // values of 1 or 2 characters: masked only where they stand alone
 }
 
 // patterns are searched together. The zero value finds nothing.
 type patterns struct {
-	auto *acAutomaton
-	pats []string // sorted
+	auto  *acAutomaton
+	pats  []string // sorted
+	depth []int32  // of the automaton's nodes: how many bytes of a pattern were read
 }
 
 func newPatterns(set map[string]struct{}) patterns {
 	p := patterns{pats: slices.Sorted(maps.Keys(set))}
 	if len(p.pats) > 0 {
-		p.auto = newACAutomaton(p.pats)
+		a := newACAutomaton(p.pats)
+		p.auto, p.depth = a, make([]int32, len(a.fail))
+		for u := range p.depth { // a node comes before its children
+			for k := a.childStart[u]; k < a.childStart[u+1]; k++ {
+				p.depth[a.targets[k]] = p.depth[u] + 1
+			}
+		}
 	}
 	return p
-}
-
-func (p patterns) longest() int {
-	n := 0
-	for _, s := range p.pats {
-		n = max(n, len(s))
-	}
-	return n
 }
 
 const (
 	// maskWindow is how much of a line is looked at: far more than any report shows of it.
 	maskWindow = 16 << 10
+	// maskMargin is the end of the window that is read but never shown: more than one character takes in any encoding.
+	maskMargin = 256
 	// maxMaskPatterns bounds the automaton. NewLineMasker refuses more: a value left out would be shown.
 	maxMaskPatterns = 20000
 	// maxDecodings is how often a line is URL-decoded to look for a value in it, maxUnescapings how often JSON's escapes
@@ -78,10 +78,12 @@ var (
 	// lineEmailRe is emailRe for every script.
 	lineEmailRe = regexp.MustCompile(`[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}`)
 	// linePhoneRe finds a duration as console.timeEnd writes it (first, so that its digits are not taken for a phone
-	// number), a phone number with its area code in brackets, one with dots, and any other.
+	// number), a phone number with its area code in brackets, one with dots (after + or 0, or as 415.555.2671), and any
+	// other.
 	linePhoneRe = regexp.MustCompile(`(\b[0-9]{1,7}\.[0-9]+ ?m?s\b)` +
 		`|(?:\+?[0-9٠-٩۰-۹]{1,5}[ -]?|\+|\B)\([0-9٠-٩۰-۹]{1,5}\)[ -]?[0-9٠-٩۰-۹](?:[0-9٠-٩۰-۹ -]{3,}[0-9٠-٩۰-۹])` +
 		`|(?:\+|\b0|٠|۰)[0-9٠-٩۰-۹]{1,4}(?:\.[0-9٠-٩۰-۹]{2,4}){2,4}` +
+		`|\b[0-9]{3}\.[0-9]{3}\.[0-9]{4}\b|[٠-٩۰-۹]{3}\.[٠-٩۰-۹]{3}\.[٠-٩۰-۹]{4}` +
 		`|` + phoneRe.String())
 	// cutPartRe is the end of a line that was cut there, back to a character that ends an address, an email or a number.
 	cutPartRe = regexp.MustCompile(`(?:[ ()+0-9٠-٩۰-۹-]*[0-9٠-٩۰-۹(+][ ()0-9٠-٩۰-۹-]*|[^\s"'<>,;…\]]+)$`)
@@ -95,17 +97,13 @@ var (
 // caller must then show no line at all.
 func NewLineMasker(values []string) (*LineMasker, error) {
 	m := &LineMasker{}
-	long, noSpace := map[string]struct{}{}, map[string]struct{}{}
+	long, noSpace, short := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
 	for _, v := range values {
 		for _, w := range []string{v, strings.TrimSpace(v)} {
 			switch n := utf8.RuneCountInString(w); {
 			case n == 0:
 			case n <= 2:
-				for _, f := range slices.Concat(jsonForms(w), urlForms(w), escapedForms(w)) {
-					if !slices.Contains(m.short, f) {
-						m.short = append(m.short, f)
-					}
-				}
+				short[w] = struct{}{}
 			default:
 				for _, f := range jsonForms(w) {
 					long[f] = struct{}{}
@@ -119,11 +117,11 @@ func NewLineMasker(values []string) (*LineMasker, error) {
 				}
 			}
 		}
-		if len(long)+len(noSpace) > maxMaskPatterns {
+		if len(long)+len(noSpace)+len(short) > maxMaskPatterns {
 			return nil, fmt.Errorf("more than %d values to mask", maxMaskPatterns)
 		}
 	}
-	m.long, m.noSpace = newPatterns(long), newPatterns(noSpace)
+	m.long, m.noSpace, m.short = newPatterns(long), newPatterns(noSpace), newPatterns(short)
 	return m, nil
 }
 
@@ -133,27 +131,6 @@ func jsonForms(v string) []string {
 	esc := jsonEscape(v)
 	ascii := asciiEscape(esc)
 	return []string{v, esc, jsonEscape(esc), ascii, jsonEscape(ascii), upperHexEscapes(ascii), strings.ReplaceAll(esc, "/", `\/`)}
-}
-
-// escapedForms are v with its ASCII signs as \uXXXX, as some JSON writers do for < > & ' " and +. Only a value too short to
-// be looked for in an unescaped line needs them.
-func escapedForms(v string) []string {
-	var b strings.Builder
-	for _, r := range v {
-		if r > ' ' && r < 0x7f && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-			fmt.Fprintf(&b, `\u%04x`, r)
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return []string{b.String(), upperHexEscapes(b.String())}
-}
-
-// urlForms are the ways an address writes v, with both cases of the hex digits. Only a value too short to be looked for
-// in a decoded line needs them.
-func urlForms(v string) []string {
-	q := url.QueryEscape(v)
-	return []string{q, lowerHex(q), url.PathEscape(v), lowerHex(url.PathEscape(v))}
 }
 
 func jsonEscape(s string) string {
@@ -180,12 +157,7 @@ func asciiEscape(s string) string {
 	return b.String()
 }
 
-var (
-	hexRe     = regexp.MustCompile(`%[0-9A-F]{2}`)
-	unicodeRe = regexp.MustCompile(`\\u[0-9a-f]{4}`)
-)
-
-func lowerHex(s string) string { return hexRe.ReplaceAllStringFunc(s, strings.ToLower) }
+var unicodeRe = regexp.MustCompile(`\\u[0-9a-f]{4}`)
 
 func upperHexEscapes(s string) string {
 	return unicodeRe.ReplaceAllStringFunc(s, func(m string) string { return `\u` + strings.ToUpper(m[2:]) })
@@ -195,21 +167,20 @@ func upperHexEscapes(s string) string {
 // that text is missing at its end. The whole line is masked before it is cut.
 func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
 	if len(s) > maskWindow {
-		// A value that crosses the end of the window leaves a part shorter than the longest pattern: drop that much.
-		s, cut = m.values(s[:maskWindow]), true
-		n := max(m.long.longest(), 3*m.noSpace.longest())
-		if strings.Contains(s, "%") {
-			n *= 7 // a byte URL-encoded maxDecodings times
+		s, cut = m.values(s[:maskWindow], maskWindow-maskMargin), true
+		s = splitEscapeRe.ReplaceAllString(s, "")
+		for len(s) > 0 && !utf8.FullRuneInString(s[lastRune(s):]) {
+			s = s[:lastRune(s)]
 		}
-		if strings.Contains(s, `\`) {
-			n *= 7 // a byte as \\u00XX
-		}
-		s = s[:max(0, len(s)-n)]
 	} else {
-		s = m.values(s)
+		s = m.values(s, -1)
 	}
-	s = strings.ToValidUTF8(s, "\uFFFD")
-	s = m.values(plain(s)) // again: a control character inside a value hid it from the first pass
+	s = plain(strings.ToValidUTF8(s, "\uFFFD"))
+	end := -1
+	if cut {
+		end = len(s)
+	}
+	s = m.values(s, end) // again: a control character inside a value hid it from the first pass
 	if len(s) > maskWindow {
 		s, cut = strings.ToValidUTF8(s[:maskWindow], ""), true
 	}
@@ -249,82 +220,116 @@ func maskPhones(s string) string {
 // (the browser, encodeURI and encodeURIComponent each leave other characters as they are), with JSON's escapes read (each
 // JSON writer escapes other characters), and without white space (an element's text is read with its spaces collapsed; the
 // page may log it as it stands in the page).
-func (m *LineMasker) values(s string) string {
-	if m.long.auto != nil {
-		var spans [][2]int
-		look := func(v view) {
-			spans = m.long.spans(v, spans)
-			spans = m.noSpaceSpans(v, spans)
-		}
-		escaped, changed := newView(s), true
-		for i := 0; changed && i <= maxUnescapings; i++ {
-			look(escaped)
-			v := escaped
-			for range maxDecodings {
-				d, more := urlDecoded(v)
-				if !more {
-					break
-				}
-				v = d
-				look(v)
-				if i == 0 { // JSON text inside an address
-					if u, ok := unescaped(v); ok {
-						look(u)
-					}
-				}
-			}
-			escaped, changed = unescaped(escaped)
-		}
-		slices.SortFunc(spans, func(a, b [2]int) int { return a[0] - b[0] })
-		var b strings.Builder
-		from, start, end := 0, -1, -1 // the stretch being collected
-		flush := func() {
-			if start >= 0 {
-				b.WriteString(s[from:start])
-				b.WriteString(Replacement)
-				from = end
-			}
-		}
-		for _, x := range spans {
-			if start >= 0 && x[0] <= end {
-				end = max(end, x[1])
-				continue
-			}
-			flush()
-			start, end = x[0], x[1]
-		}
-		flush()
-		b.WriteString(s[from:])
-		s = b.String()
+//
+// end is -1 for a whole line. Otherwise s goes on, and only what is before end is returned, without the start of a value
+// that is not complete there.
+func (m *LineMasker) values(s string, end int) string {
+	stop := len(s)
+	if end >= 0 {
+		stop = end
 	}
-	for _, v := range m.short {
-		s = replaceAlone(s, v)
+	upTo := stop
+	var spans [][2]int
+	look := func(v view) {
+		k := v
+		if m.noSpace.auto != nil {
+			k, _ = withoutSpace(v)
+		}
+		for _, x := range []struct {
+			p     patterns
+			v     view
+			alone bool
+		}{{m.long, v, false}, {m.noSpace, k, false}, {m.short, v, true}} {
+			var open int
+			spans, open = x.p.spans(x.v, x.alone, upTo, spans)
+			if end >= 0 {
+				stop = min(stop, open)
+			}
+		}
 	}
-	return s
+	escaped, changed := newView(s), true
+	for i := 0; changed && i <= maxUnescapings; i++ {
+		look(escaped)
+		v := escaped
+		for range maxDecodings {
+			d, more := urlDecoded(v)
+			if !more {
+				break
+			}
+			v = d
+			look(v)
+			if i == 0 { // JSON text inside an address
+				if u, ok := unescaped(v); ok {
+					look(u)
+				}
+			}
+		}
+		escaped, changed = unescaped(escaped)
+	}
+	slices.SortFunc(spans, func(a, b [2]int) int { return a[0] - b[0] })
+	var b strings.Builder
+	from := 0 // everything before it is written or replaced
+	for i := 0; i < len(spans) && spans[i][0] < stop; {
+		start, last := spans[i][0], spans[i][1]
+		for i++; i < len(spans) && spans[i][0] <= last; i++ {
+			last = max(last, spans[i][1])
+		}
+		b.WriteString(s[from:start])
+		b.WriteString(Replacement)
+		from = last
+	}
+	if from < stop {
+		b.WriteString(s[from:stop])
+	}
+	return b.String()
 }
 
-func (m *LineMasker) noSpaceSpans(v view, out [][2]int) [][2]int {
-	if m.noSpace.auto == nil {
-		return out
+// spans adds the places of the patterns in v that begin before end, as places in the line v was made from; alone leaves out
+// those with a letter or a digit beside them. open is where a pattern begins that is not complete at end, or end.
+func (p patterns) spans(v view, alone bool, end int, out [][2]int) (_ [][2]int, open int) {
+	if p.auto == nil {
+		return out, end
 	}
-	k, _ := withoutSpace(v)
-	return m.noSpace.spans(k, out)
-}
-
-// spans adds the places of the patterns in v, as places in the line v was made from.
-func (p patterns) spans(v view, out [][2]int) [][2]int {
-	u := int32(0)
-	for i := 0; i < len(v.text); i++ {
-		u = p.auto.step(u, v.text[i])
+	u, last := int32(0), -1
+	for i := 0; i < len(v.text) && v.start(i) < end; i++ {
+		u, last = p.auto.step(u, v.text[i]), i
 		x := u
 		if p.auto.pat[x] < 0 {
 			x = p.auto.dict[x]
 		}
-		if x >= 0 { // the longest pattern that ends here; the shorter ones lie inside it
-			out = append(out, [2]int{v.start(i + 1 - len(p.pats[p.auto.pat[x]])), v.end(i)})
+		for x >= 0 {
+			from := i + 1 - len(p.pats[p.auto.pat[x]])
+			if !alone || standsAlone(v.text, from, i+1) {
+				out = append(out, [2]int{v.start(from), v.end(i)})
+				break // the longest pattern that ends here; the shorter ones lie inside it
+			}
+			x = p.auto.dict[x]
 		}
 	}
-	return out
+	if d := int(p.depth[u]); d > 0 {
+		return out, v.start(last + 1 - d)
+	}
+	return out, end
+}
+
+// standsAlone reports whether no letter or digit is beside s[from:to].
+func standsAlone(s string, from, to int) bool {
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	before, _ := utf8.DecodeLastRuneInString(s[:from])
+	after, _ := utf8.DecodeRuneInString(s[to:])
+	return !word(before) && !word(after)
+}
+
+// splitEscapeRe is a run of escapes at the end of a line that was cut there: the last one can be a part.
+var splitEscapeRe = regexp.MustCompile(`(?:(?:%[0-9A-Fa-f]*|\\+)+(?:u[0-9A-Fa-f]{0,4})?)+$`)
+
+// lastRune is where the last character of s, or what there is of it, begins.
+func lastRune(s string) int {
+	i := len(s) - 1
+	for i > 0 && i > len(s)-utf8.UTFMax && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return i
 }
 
 // view is a line read in another way: byte i of text stands for the bytes from[i] to to[i] of the line. Without from and to
@@ -499,32 +504,6 @@ func spaceAt(s string) int {
 
 var hexPairRe = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 
-func replaceAlone(s, v string) string {
-	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
-	var b strings.Builder
-	written := utf8.RuneError // the last character in b
-	for {
-		i := strings.Index(s, v)
-		if i < 0 {
-			return b.String() + s
-		}
-		before, _ := utf8.DecodeLastRuneInString(s[:i])
-		if i == 0 && b.Len() > 0 {
-			before = written
-		}
-		after, _ := utf8.DecodeRuneInString(s[i+len(v):])
-		b.WriteString(s[:i])
-		if (i == 0 && b.Len() == 0 || !word(before)) && (i+len(v) == len(s) || !word(after)) {
-			b.WriteString(Replacement)
-			written = ']'
-		} else {
-			b.WriteString(v)
-			written, _ = utf8.DecodeLastRuneInString(v)
-		}
-		s = s[i+len(v):]
-	}
-}
-
 // cleanFile keeps the kind of a file address and the file's name: the rest names the computer's user.
 func cleanFile(a string) string {
 	if i := strings.IndexAny(a, "?#"); i >= 0 {
@@ -533,12 +512,14 @@ func cleanFile(a string) string {
 	return a[:len("file:")] + "//…/" + a[strings.LastIndexAny(a, `/\`)+1:]
 }
 
+var escapedSlashRe = regexp.MustCompile(`\\+/`)
+
 // cleanAddress keeps scheme, host and path of a web address. (A data address holds content; dataRe keeps only its kind.)
 func cleanAddress(a string) string {
 	if i := strings.IndexAny(a, "?#"); i >= 0 {
 		a = a[:i]
 	}
-	a = strings.ReplaceAll(a, `\/`, "/") // an address inside JSON text
+	a = escapedSlashRe.ReplaceAllString(a, "/") // an address inside JSON text
 	scheme, rest, ok := strings.Cut(a, "//")
 	if !ok {
 		return a

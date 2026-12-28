@@ -1217,7 +1217,7 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 	first := e.runList(ctx, parent, steps, "", out)
 	if first != nil {
 		if parent.Err() == nil {
-			e.takeEvidence(op, out, first.leafOf().id)
+			e.takeEvidence(parent, op, out, first.leafOf().id)
 			if art, skip := e.failureShot(first.leafOf().id); skip != nil {
 				insertAfterStep(out, first.leafOf().id, *skip)
 			} else if art.ArtifactID != "" {
@@ -1230,7 +1230,7 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		out.Steps = append(out.Steps, StepResult{ID: "pass-rule", Op: "pass_rule", Status: StepFailed,
 			ErrorCode: string(errcode.AssertionFailed), Message: "no required assertion executed"})
 		if parent.Err() == nil {
-			e.takeEvidence(op, out, "pass-rule")
+			e.takeEvidence(parent, op, out, "pass-rule")
 		}
 		return finish(Failed, string(errcode.AssertionFailed)).Attempt
 	}
@@ -1246,7 +1246,7 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 		}
 		out.Steps = append(out.Steps, *sr)
 		if parent.Err() == nil {
-			e.takeEvidence(op, out, sr.ID)
+			e.takeEvidence(parent, op, out, sr.ID)
 		}
 		return failWith(f).Attempt
 	}

@@ -403,14 +403,24 @@ func argText(a remoteObject) string {
 	return name
 }
 
-var frameRe = regexp.MustCompile(`^\s+at (?:(.*) \()?(.*?):(\d+):(\d+)\)?$`)
+var (
+	frameRe = regexp.MustCompile(`^\s+at (?:(.*) \()?(.*?):(\d+):(\d+)\)?$`)
+	// noPlaceRe is a frame without a place in a file.
+	noPlaceRe = regexp.MustCompile(`^\s+at (?:.* \()?(?:<anonymous>|native|index \d+)\)?$`)
+	// frameInRe finds a frame in text whose line breaks may have become spaces.
+	frameInRe = regexp.MustCompile(`(?:^|\s+)at (?:((?:(?:async|new) )*[^\s()]+(?: \[as [^\s()]+\])?) \()?([^\s()]+):\d+:\d+\)?`)
+)
 
-// splitError splits an error's description into its message and the first places of its stack.
+// splitError splits an error's description into its message and the first places of its stack. The stack begins at the
+// first frame of the lines at the end that begin with "at": a line of the message can begin with "at" too.
 func splitError(desc string) (msg string, places []Place) {
 	lines := strings.Split(desc, "\n")
 	end := len(lines)
 	for end > 0 && strings.HasPrefix(strings.TrimLeft(lines[end-1], " "), "at ") {
 		end--
+	}
+	for end < len(lines) && !frameRe.MatchString(lines[end]) && !noPlaceRe.MatchString(lines[end]) {
+		end++
 	}
 	for _, l := range lines[end:] {
 		m := frameRe.FindStringSubmatch(l)
@@ -422,6 +432,31 @@ func splitError(desc string) (msg string, places []Place) {
 		places = append(places, Place{Func: m[1], URL: m[2], Line: line, Col: col})
 	}
 	return strings.Join(lines[:end], "\n"), places
+}
+
+// StackParts is what splitError can make of a text that holds an error's stack: the text around the frames, and each frame's
+// function and address. It is nil for a text without a frame.
+func StackParts(v string) []string {
+	var parts []string
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	from := 0
+	for _, m := range frameInRe.FindAllStringSubmatchIndex(v, -1) {
+		add(v[from:m[0]])
+		if m[2] >= 0 {
+			add(v[m[2]:m[3]])
+		}
+		add(v[m[4]:m[5]])
+		from = m[1]
+	}
+	if from == 0 {
+		return nil
+	}
+	add(v[from:])
+	return parts
 }
 
 // errLongMessage is readMessage's error for a message over the limit that it read past (wsConn.skipLong).

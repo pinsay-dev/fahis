@@ -102,7 +102,7 @@ func directConsoleEvidence(t *testing.T, log webtv.ConsoleLog, attemptStart, fai
 	r := &runCtx{o: o}
 	tl := &timeline{keys: "off", attemptStart: attemptStart}
 	e := &executor{r: r, tl: tl}
-	res := e.readConsole(op, failedAt)
+	res := e.readConsole(t.Context(), op, failedAt)
 	return tl.evidence("bad", failedAt, res), d
 }
 
@@ -770,4 +770,52 @@ func TestConsoleKeysOffBothOffAndOtherTargets(t *testing.T) {
 			t.Fatalf("run changed:\noff: %s\non:  %s", resultShape(off), resultShape(on))
 		}
 	})
+}
+
+// The driver parts an error's message from its stack before anything is masked: a known value that lies across both is
+// masked in each.
+func TestConsoleKnownValueAcrossAStack(t *testing.T) {
+	const secret = "SensitivePhraseAlpha\n    at privateFn (https://h.test/private-path.js:1:2)"
+	d := &consoleDriver{fakeDriver: &fakeDriver{}}
+	failedAt := time.Unix(10_000, 0).UTC()
+	d.read = func(context.Context) (webtv.ConsoleLog, error) {
+		return webtv.ConsoleLog{ClockError: time.Millisecond, Entries: []webtv.ConsoleEntry{{
+			At: failedAt.Add(-time.Second), Level: "error", Source: "console", Text: "Error: SensitivePhraseAlpha",
+			Places: []webtv.Place{{Func: "privateFn", URL: "https://h.test/private-path.js", Line: 1, Col: 2}},
+		}}}, nil
+	}
+	sess := session.New("direct", d, target.RedactPolicy(config.Privacy{}), 0)
+	defer sess.Close(context.Background())
+	e := &executor{
+		r:  &runCtx{o: Options{Config: config.Config{Privacy: config.Privacy{FailureConsole: "all"}}}, secrets: []string{secret}},
+		tl: &timeline{keys: "off", attemptStart: failedAt.Add(-time.Minute)},
+	}
+	res := e.readConsole(t.Context(), &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, failedAt)
+	if len(res.rows) != 1 || res.rows[0].Text != "Error: [REDACTED]" {
+		t.Fatalf("rows = %+v", res.rows)
+	}
+	if got := strings.Join(res.rows[0].Places, " "); strings.Contains(got, "private") {
+		t.Fatalf("places = %q", got)
+	}
+}
+
+// A run that is cancelled while the console is read does not wait for the read's own limit.
+func TestConsoleReadEndsWithTheRun(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var left time.Duration
+	d := &consoleDriver{fakeDriver: &fakeDriver{}, read: func(ctx context.Context) (webtv.ConsoleLog, error) {
+		deadline, _ := ctx.Deadline()
+		cancel()
+		<-ctx.Done()
+		left = time.Until(deadline)
+		return webtv.ConsoleLog{}, ctx.Err()
+	}}
+	sess := session.New("direct", d, target.RedactPolicy(config.Privacy{}), 0)
+	defer sess.Close(context.Background())
+	e := &executor{r: &runCtx{o: Options{Config: config.Config{Privacy: config.Privacy{FailureConsole: "all"}}}}, tl: &timeline{keys: "off"}}
+	res := e.readConsole(ctx, &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, time.Now())
+	if left <= 0 || res.ev == nil || res.ev.Status != "failed" || len(res.rows) != 0 {
+		t.Fatalf("%v before the read's limit, evidence %+v", left, res.ev)
+	}
 }

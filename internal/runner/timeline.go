@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"sort"
 	"time"
 
@@ -264,7 +265,7 @@ func (tl *timeline) evidence(stepID string, failedAt time.Time, c *consoleResult
 }
 
 // takeEvidence keeps what was sent up to the failed step, and stops noting: the keys of finally are not evidence.
-func (e *executor) takeEvidence(op *target.Opened, out *attemptOut, stepID string) {
+func (e *executor) takeEvidence(parent context.Context, op *target.Opened, out *attemptOut, stepID string) {
 	if e.tl == nil {
 		return
 	}
@@ -272,6 +273,6 @@ func (e *executor) takeEvidence(op *target.Opened, out *attemptOut, stepID strin
 	if op.Session != nil {
 		op.Session.OnSent(nil)
 	}
-	c := e.readConsole(op, failedAt)
+	c := e.readConsole(parent, op, failedAt)
 	out.Evidence = e.tl.evidence(stepID, failedAt, c)
 }

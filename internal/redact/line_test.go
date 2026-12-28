@@ -360,3 +360,123 @@ func mustMasker(t *testing.T) *LineMasker {
 	}
 	return m
 }
+
+func TestLinePhonesWithDots(t *testing.T) {
+	for in, want := range map[string]string{
+		"call 415.555.2671 now":           "call [REDACTED] now",
+		"call 1.415.555.2671":             "call 1.[REDACTED]",
+		"call ٤١٥.٥٥٥.٢٦٧١ now":           "call [REDACTED] now",
+		"from 192.168.100.200":            "from 192.168.100.200",
+		"Chrome/159.0.8154.113, 1.2.3456": "Chrome/159.0.8154.113, 1.2.3456",
+		"load: 0.0439453125 ms":           "load: 0.0439453125 ms",
+	} {
+		if got := line(t, nil, in); got != want {
+			t.Errorf("Line(%q)\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// A value of 1 or 2 characters is found in the same encodings as a longer one, and still only where it stands alone.
+func TestLineShortValuesInEveryForm(t *testing.T) {
+	for _, v := range []string{"سر", "é1", "7", "<b", "😀"} {
+		q := url.QueryEscape(v)
+		js := asciiEscape(jsonEscape(v))
+		for _, form := range []string{v, q, url.QueryEscape(q), url.QueryEscape(url.QueryEscape(q)), js, jsonEscape(js), upperHexEscapes(js), url.QueryEscape(js), url.QueryEscape(url.QueryEscape(js))} {
+			if got := line(t, []string{v}, "pin "+form+" end"); got != "pin [REDACTED] end" {
+				t.Errorf("%q written as %q gave %q", v, form, got)
+			}
+		}
+	}
+	for _, c := range []struct{ values, in, want string }{
+		{"سر", "x%D8%B3%D8%B1y", "x%D8%B3%D8%B1y"},
+		{"سر", "x%25D8%25B3%25D8%25B1y", "x%25D8%25B3%25D8%25B1y"},
+		{"سر", "a%20%D8%B3%D8%B1%20b", "a%20[REDACTED]%20b"},
+		{"b,-b", "x-b", "x-[REDACTED]"},
+	} {
+		if got := line(t, strings.Split(c.values, ","), c.in); got != c.want {
+			t.Errorf("%q in %q gave %q, want %q", c.values, c.in, got, c.want)
+		}
+	}
+}
+
+func TestLineManyShortValues(t *testing.T) {
+	short := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = string([]rune{rune(0x4e00 + i/100), rune(0x5e00 + i%100)})
+		}
+		return out
+	}
+	if _, err := NewLineMasker(short(maxMaskPatterns + 1)); err == nil {
+		t.Error("too many short values must be refused")
+	}
+	vals := short(5000)
+	start := time.Now()
+	m, err := NewLineMasker(vals)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 120 {
+		if out, _ := m.Line(strings.Repeat("x ", 8000)+vals[4999], 1<<20); !strings.HasSuffix(out, "x "+Replacement) {
+			t.Fatalf("...%q", out[len(out)-20:])
+		}
+	}
+	d := time.Since(start)
+	t.Logf("5,000 short values, 120 lines: %v", d)
+	if d > 60*time.Second { // about 0.3 s
+		t.Errorf("took %v", d)
+	}
+}
+
+// White space inside a value can be of any length: the start of a value whose rest is after the window is not shown.
+func TestLineWindowInsideAValueWithSpaces(t *testing.T) {
+	const value = "PRIVATEVALUE TAIL"
+	m, err := NewLineMasker([]string{value, "7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, space := range []string{" ", "\n", "\t ", "%20", "%2520", "%252520", "+", `\n`, `\\n`, `\u00a0`, "\u00a0", "\u200b", "%C2%A0"} {
+		for _, n := range []int{maskWindow - 700, maskWindow - 40, maskWindow, 2 * maskWindow} {
+			for shift := range 9 {
+				in := "before " + strings.Repeat("-", shift) + "PRIVATEVALUE" + strings.Repeat(space, n/len(space)+1) + "TAIL after"
+				if out, _ := m.Line(in, 500); strings.Contains(out, "PRIV") || !strings.HasPrefix(out, "before ") {
+					t.Fatalf("%d bytes of %q: %q", n, space, out)
+				}
+			}
+		}
+	}
+}
+
+// The window can end anywhere in a value, in any encoding, also with a control character inside it.
+func TestLineWindowInsideAnEncodedValue(t *testing.T) {
+	const value = "SECRET سر\"😀 value"
+	m, err := NewLineMasker([]string{value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, js := url.QueryEscape(value), jsonEscape(value)
+	for _, form := range []string{value, q, url.QueryEscape(q), url.QueryEscape(url.QueryEscape(q)), js, jsonEscape(js), asciiEscape(js),
+		jsonEscape(asciiEscape(js)), url.QueryEscape(asciiEscape(js)), "SEC\x1bRET سر\"😀 value",
+		"SEC\x1bRET" + q[len("SECRET"):], "SEC\x1bRET" + asciiEscape(js)[len("SECRET"):], "SEC\x1bRET" + url.QueryEscape(asciiEscape(js))[len("SECRET"):], strings.Join(strings.Split(value, ""), "\x01")} {
+		for at := maskWindow - len(form) - 2; at <= maskWindow+1; at++ {
+			head := strings.Repeat(value, (at-300)/len(value)) // masked away, so that the window's end shows
+			in := head + strings.Repeat("-", at-len(head)) + form + strings.Repeat(" z", 300)
+			if out, cut := m.Line(in, 1<<20); !cut || strings.Contains(out, "SEC") || strings.Contains(out, "S\x01") {
+				t.Fatalf("%q at %d: a part is left, cut %v", form, at, cut)
+			}
+		}
+	}
+}
+
+func TestLineAddressWithEscapedSlashes(t *testing.T) {
+	for in, want := range map[string]string{
+		`url https:\/\/customer-name:part!secret@host.test\/a?x=1 end`:       `url https://host.test/a end`,
+		`url https:\\/\\/customer-name:part!secret@host.test/a?x=1 end`:      `url https://host.test/a end`,
+		`url https:\\\/\\\/customer-name:part!secret@host.test\\\/a?x=1 end`: `url https://host.test/a end`,
+		`url \\/\\/customer-name:part@host.test/a end`:                       `url //host.test/a end`,
+	} {
+		if got := line(t, nil, in); got != want {
+			t.Errorf("Line(%q)\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
