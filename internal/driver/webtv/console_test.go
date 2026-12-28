@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/redact"
 )
 
 const (
@@ -191,17 +192,47 @@ func TestSplitErrorKeepsTheMessage(t *testing.T) {
 	}
 }
 
-func TestStackParts(t *testing.T) {
-	for v, want := range map[string][]string{
-		"plain":            nil,
-		"meet me at home":  nil,
-		"first\n at phase": nil,
-		"Phrase\n    at f (https://h.test/a.js:1:2)":                {"Phrase", "f", "https://h.test/a.js"},
-		"Phrase at f (a.js:1:2) at https://h.test/b.js:3:4":         {"Phrase", "f", "a.js", "https://h.test/b.js"},
-		"Two words\n    at a.js:1:2\n    at new C (b.js:5:6)\n end": {"Two words", "a.js", "new C", "b.js", "end"},
+// A known value can lie across an error's message and its stack, whatever the frames look like: it is masked in the whole
+// description, before the two are parted.
+func TestReadConsoleMasksAnErrorBeforeItIsParted(t *testing.T) {
+	at := float64(time.Now().UnixMicro()) / 1000
+	const last = "\n    at privateFn (https://h.test/private.js:1:2)"
+	for _, stack := range []string{
+		last,
+		"\n    at get privateProp (https://h.test/private.js:1:2)",
+		"\n    at Array.map (<anonymous>)" + last,
+		"\n    at async Promise.all (index 0)" + last,
+		"\n    at <anonymous>\n    at native",
+		"\n    at eval (eval at privateFn (https://h.test/private.js:1:2), <anonymous>:3:4)",
+		"\n    at privateFn (file:///Users/private name/private.js:1:2)",
+		"\n    at Object.fn [as private alias] (https://h.test/private.js:1:2)",
+		"\n at phase 2",
 	} {
-		if got := StackParts(v); !slices.Equal(got, want) {
-			t.Errorf("%q: %q, want %q", v, got, want)
+		value := "SensitivePhrase" + stack
+		for name, known := range map[string]string{"as it is": value, "on one line": strings.Join(strings.Fields(value), " ")} {
+			m, err := redact.NewLineMasker([]string{known})
+			if err != nil {
+				t.Fatal(err)
+			}
+			object, _ := json.Marshal([]remoteObject{{Type: "string", Value: json.RawMessage(`"got %s"`)}, {Type: "object", Subtype: "error", Description: "Error: " + value + "\n    at last (https://h.test/b.js:5:6)"}})
+			exception, _ := json.Marshal(remoteObject{Type: "object", Subtype: "error", Description: "Error: " + value})
+			d, _ := consoleFake(t, 0, okReply(fmt.Sprintf(evLog, "error", object, at), fmt.Sprintf(evExc, at, "Uncaught", exception)), okReply())
+			l, err := readFake(t, d, 2*time.Second)
+			if err != nil || len(l.Entries) != 2 {
+				t.Fatalf("%+v %v", l, err)
+			}
+			for i, want := range []string{"got Error: [REDACTED]", "Error: [REDACTED]"} {
+				if l.Entries[i].Render == nil {
+					t.Fatalf("entry %d cannot be masked before it is parted", i)
+				}
+				text, places := l.Entries[i].Render(m.Known)
+				if text != want || strings.Contains(strings.ToLower(fmt.Sprint(places)), "private") {
+					t.Errorf("%q, value %s: entry %d is %q %v", stack, name, i, text, places)
+				}
+			}
+			if _, places := l.Entries[0].Render(m.Known); len(places) != 1 || places[0].Func != "last" {
+				t.Errorf("%q: places %v", stack, places)
+			}
 		}
 	}
 }

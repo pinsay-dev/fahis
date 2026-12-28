@@ -166,21 +166,7 @@ func upperHexEscapes(s string) string {
 // Line returns s masked, on one line, without control or direction characters, and cut to limit characters. cut reports
 // that text is missing at its end. The whole line is masked before it is cut.
 func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
-	if len(s) > maskWindow {
-		s, cut = m.values(s[:maskWindow], maskWindow-maskMargin), true
-		s = splitEscapeRe.ReplaceAllString(s, "")
-		for len(s) > 0 && !utf8.FullRuneInString(s[lastRune(s):]) {
-			s = s[:lastRune(s)]
-		}
-	} else {
-		s = m.values(s, -1)
-	}
-	s = plain(strings.ToValidUTF8(s, "\uFFFD"))
-	end := -1
-	if cut {
-		end = len(s)
-	}
-	s = m.values(s, end) // again: a control character inside a value hid it from the first pass
+	s, cut = m.known(s, plain)
 	if len(s) > maskWindow {
 		s, cut = strings.ToValidUTF8(s[:maskWindow], ""), true
 	}
@@ -200,6 +186,37 @@ func (m *LineMasker) Line(s string, limit int) (out string, cut bool) {
 		s = cutPartRe.ReplaceAllString(s, "")
 	}
 	return s, cut
+}
+
+// Known returns s without the known values, its lines as they are. It is for text that is taken apart before Line sees the
+// parts, which a value can lie across. Of a very long text only the first part is returned.
+func (m *LineMasker) Known(s string) string {
+	s, cut := m.known(s, visible)
+	if cut {
+		s = cutPartRe.ReplaceAllString(s, "")
+	}
+	return s
+}
+
+// known replaces the known values in s and applies clean, which drops characters. cut reports that s was longer than the
+// window: no part of a known value is at the end then.
+func (m *LineMasker) known(s string, clean func(string) string) (out string, cut bool) {
+	end := -1
+	if len(s) > maskWindow {
+		s, cut = m.values(s[:maskWindow], maskWindow-maskMargin), true
+		s = splitEscapeRe.ReplaceAllString(s, "")
+		for len(s) > 0 && !utf8.FullRuneInString(s[lastRune(s):]) {
+			s = s[:lastRune(s)]
+		}
+	} else {
+		s = m.values(s, -1)
+	}
+	s = clean(strings.ToValidUTF8(s, "\uFFFD"))
+	if cut {
+		s = splitEscapeRe.ReplaceAllString(s, "") // again: a dropped character hid the escape
+		end = len(s)
+	}
+	return m.values(s, end), cut // again: a dropped character inside a value hid it
 }
 
 // maskPhones replaces phone numbers of 8 digits or more; a duration stays.
@@ -259,8 +276,10 @@ func (m *LineMasker) values(s string, end int) string {
 			v = d
 			look(v)
 			if i == 0 { // JSON text inside an address
-				if u, ok := unescaped(v); ok {
+				u, ok := unescaped(v)
+				for n := 0; ok && n < maxUnescapings; n++ {
 					look(u)
+					u, ok = unescaped(u)
 				}
 			}
 		}
@@ -413,6 +432,10 @@ func unescapeAt(s string) (r rune, n int) {
 	switch s[1] {
 	case '"', '\\', '/', '\'':
 		return rune(s[1]), 2
+	case 'b':
+		return '\b', 2
+	case 'f':
+		return '\f', 2
 	case 'n':
 		return '\n', 2
 	case 'r':
@@ -468,9 +491,11 @@ func withoutSpace(v view) (view, bool) {
 			i += n
 			continue
 		}
-		text = append(text, v.text[i])
-		out.from, out.to = append(out.from, v.start(i)), append(out.to, v.end(i))
-		i++
+		for run := true; run; run = v.text[i-1] == '\\' && i < len(v.text) && v.text[i] == '\\' { // backslashes together
+			text = append(text, v.text[i])
+			out.from, out.to = append(out.from, v.start(i)), append(out.to, v.end(i))
+			i++
+		}
 	}
 	if len(text) == len(v.text) {
 		return v, false
@@ -562,9 +587,21 @@ func maskData(s string) string {
 // plain puts s on one line and drops the characters that could change how a report or a terminal shows it.
 func plain(s string) string {
 	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n' || r == '\r' || r == '\t' || r == '\u2028' || r == '\u2029' || r == '\v' || r == '\f':
+		if lineBreak(r) {
 			return ' '
+		}
+		return r
+	}, visible(s))
+}
+
+func lineBreak(r rune) bool { return r >= '\t' && r <= '\r' || r == '\u2028' || r == '\u2029' }
+
+// visible drops the characters that could change how a report or a terminal shows s, except those that break lines.
+func visible(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case lineBreak(r):
+			return r
 		case unicode.IsControl(r), unicode.Is(unicode.Cf, r) && r != '\u200c' && r != '\u200d', unicode.Is(unicode.Co, r):
 			return -1
 		}

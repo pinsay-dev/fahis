@@ -80,9 +80,6 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 		return res
 	}
 	values = append(values, e.r.secrets...)
-	for _, v := range values { // the driver has parted messages from stacks
-		values = append(values, webtv.StackParts(v)...)
-	}
 	masker, err := redact.NewLineMasker(values)
 	if err != nil {
 		res.ev = &ConsoleEvidence{Status: "failed", Mode: mode, Reason: consoleTooManyValues}
@@ -167,12 +164,15 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 			continue
 		}
 		row := EvidenceRow{Kind: "console", At: entry.At, Level: entry.Level, Source: entry.Source}
-		if entry.Source == "browser" && entry.URL != "" {
-			row.Text, row.Shortened = masker.Line(entry.Text+" "+entry.URL, consoleTextLimit)
-		} else {
-			row.Text, row.Shortened = masker.Line(entry.Text, consoleTextLimit)
+		text, places := entry.Text, entry.Places
+		if entry.Render != nil {
+			text, places = entry.Render(masker.Known)
 		}
-		for _, p := range entry.Places {
+		if entry.Source == "browser" && entry.URL != "" {
+			text += " " + entry.URL
+		}
+		row.Text, row.Shortened = masker.Line(text, consoleTextLimit)
+		for _, p := range places {
 			fn, _ := masker.Line(p.Func, consoleFuncLimit)
 			url, _ := masker.Line(p.URL, consoleURLLimit)
 			loc := url + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Col)

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +49,9 @@ type ConsoleEntry struct {
 	Text   string
 	URL    string // of a browser line, "" when it names none
 	Places []Place
+	// Render, set when the text holds an error, is Text and Places again, with known applied to the whole description of
+	// the error before its message is parted from its stack: a private value can lie across both.
+	Render func(known func(string) string) (text string, places []Place)
 }
 
 // Place is one place in the page's code.
@@ -258,14 +262,19 @@ func (r *consoleReader) event(method string, params json.RawMessage, size int) {
 		case "warning", "info", "debug":
 			e.Level = p.Type
 		}
-		e.Text = formatArgs(p.Args)
+		render := func(known func(string) string) (text string, places []Place) {
+			for _, a := range p.Args {
+				if a.Subtype == "error" && len(places) == 0 {
+					_, places = splitError(known(a.Description))
+				}
+			}
+			return formatArgs(p.Args, known), places
+		}
+		e.Text, e.Places = render(asItIs)
 		if p.Type == "clear" {
 			e.Text = "console.clear()"
-		}
-		for _, a := range p.Args {
-			if a.Subtype == "error" && len(e.Places) == 0 {
-				_, e.Places = splitError(a.Description)
-			}
+		} else if slices.ContainsFunc(p.Args, func(a remoteObject) bool { return a.Subtype == "error" }) {
+			e.Render = render
 		}
 		r.add(e, p.Timestamp)
 	case "Runtime.exceptionThrown":
@@ -289,14 +298,22 @@ func (r *consoleReader) event(method string, params json.RawMessage, size int) {
 		if strings.HasPrefix(x.Text, "Uncaught (in promise)") {
 			e.Source = "rejection"
 		}
-		if x.Exception != nil {
-			e.Text = argText(*x.Exception)
-			if x.Exception.Subtype == "error" {
-				_, e.Places = splitError(x.Exception.Description)
+		render := func(known func(string) string) (text string, places []Place) {
+			text = x.Text
+			if x.Exception != nil {
+				text = argText(*x.Exception, known)
+				if x.Exception.Subtype == "error" {
+					_, places = splitError(known(x.Exception.Description))
+				}
 			}
+			if len(places) == 0 && x.URL != "" {
+				places = []Place{{URL: x.URL, Line: x.LineNumber + 1, Col: x.ColumnNumber + 1}}
+			}
+			return text, places
 		}
-		if len(e.Places) == 0 && x.URL != "" {
-			e.Places = []Place{{URL: x.URL, Line: x.LineNumber + 1, Col: x.ColumnNumber + 1}}
+		e.Text, e.Places = render(asItIs)
+		if x.Exception != nil && x.Exception.Subtype == "error" {
+			e.Render = render
 		}
 		r.add(e, p.Timestamp)
 	case "Log.entryAdded":
@@ -330,11 +347,14 @@ func (r *consoleReader) add(e ConsoleEntry, ms float64) {
 	r.entries = append(r.entries, e)
 }
 
+func asItIs(s string) string { return s }
+
 // formatArgs writes the arguments of a console call as the browser's console shows them, except objects: only their type.
-func formatArgs(args []remoteObject) string {
+// known is applied to an error's description.
+func formatArgs(args []remoteObject, known func(string) string) string {
 	var parts []string
-	if len(args) > 1 && args[0].Type == "string" && strings.Contains(argText(args[0]), "%") {
-		format, rest := argText(args[0]), args[1:]
+	if len(args) > 1 && args[0].Type == "string" && strings.Contains(argText(args[0], known), "%") {
+		format, rest := argText(args[0], known), args[1:]
 		var b strings.Builder
 		for i := 0; i < len(format); i++ {
 			if format[i] == '%' && i+1 < len(format) {
@@ -345,7 +365,7 @@ func formatArgs(args []remoteObject) string {
 					continue
 				case strings.IndexByte("sdifoOc", c) >= 0 && len(rest) > 0:
 					if c != 'c' { // %c takes a style and shows nothing
-						b.WriteString(argText(rest[0]))
+						b.WriteString(argText(rest[0], known))
 					}
 					rest = rest[1:]
 					i++
@@ -357,7 +377,7 @@ func formatArgs(args []remoteObject) string {
 		parts, args = append(parts, b.String()), rest
 	}
 	for _, a := range args {
-		parts = append(parts, argText(a))
+		parts = append(parts, argText(a, known))
 	}
 	return strings.Join(parts, " ")
 }
@@ -368,7 +388,7 @@ var (
 )
 
 // argText is a plain value as text, an error as its message, and anything else as its type only.
-func argText(a remoteObject) string {
+func argText(a remoteObject, known func(string) string) string {
 	switch a.Type {
 	case "string":
 		var s string
@@ -390,7 +410,7 @@ func argText(a remoteObject) string {
 		return "null"
 	}
 	if a.Subtype == "error" {
-		msg, _ := splitError(a.Description)
+		msg, _ := splitError(known(a.Description))
 		return msg
 	}
 	name := a.ClassName
@@ -407,8 +427,6 @@ var (
 	frameRe = regexp.MustCompile(`^\s+at (?:(.*) \()?(.*?):(\d+):(\d+)\)?$`)
 	// noPlaceRe is a frame without a place in a file.
 	noPlaceRe = regexp.MustCompile(`^\s+at (?:.* \()?(?:<anonymous>|native|index \d+)\)?$`)
-	// frameInRe finds a frame in text whose line breaks may have become spaces.
-	frameInRe = regexp.MustCompile(`(?:^|\s+)at (?:((?:(?:async|new) )*[^\s()]+(?: \[as [^\s()]+\])?) \()?([^\s()]+):\d+:\d+\)?`)
 )
 
 // splitError splits an error's description into its message and the first places of its stack. The stack begins at the
@@ -432,31 +450,6 @@ func splitError(desc string) (msg string, places []Place) {
 		places = append(places, Place{Func: m[1], URL: m[2], Line: line, Col: col})
 	}
 	return strings.Join(lines[:end], "\n"), places
-}
-
-// StackParts is what splitError can make of a text that holds an error's stack: the text around the frames, and each frame's
-// function and address. It is nil for a text without a frame.
-func StackParts(v string) []string {
-	var parts []string
-	add := func(s string) {
-		if s = strings.TrimSpace(s); s != "" {
-			parts = append(parts, s)
-		}
-	}
-	from := 0
-	for _, m := range frameInRe.FindAllStringSubmatchIndex(v, -1) {
-		add(v[from:m[0]])
-		if m[2] >= 0 {
-			add(v[m[2]:m[3]])
-		}
-		add(v[m[4]:m[5]])
-		from = m[1]
-	}
-	if from == 0 {
-		return nil
-	}
-	add(v[from:])
-	return parts
 }
 
 // errLongMessage is readMessage's error for a message over the limit that it read past (wsConn.skipLong).

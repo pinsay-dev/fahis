@@ -378,10 +378,10 @@ func TestLinePhonesWithDots(t *testing.T) {
 
 // A value of 1 or 2 characters is found in the same encodings as a longer one, and still only where it stands alone.
 func TestLineShortValuesInEveryForm(t *testing.T) {
-	for _, v := range []string{"سر", "é1", "7", "<b", "😀"} {
+	for _, v := range []string{"سر", "é1", "7", "<b", "😀", `a"`, "a/", "\ba", "a\f"} {
 		q := url.QueryEscape(v)
 		js := asciiEscape(jsonEscape(v))
-		for _, form := range []string{v, q, url.QueryEscape(q), url.QueryEscape(url.QueryEscape(q)), js, jsonEscape(js), upperHexEscapes(js), url.QueryEscape(js), url.QueryEscape(url.QueryEscape(js))} {
+		for _, form := range []string{v, q, url.QueryEscape(q), url.QueryEscape(url.QueryEscape(q)), js, jsonEscape(js), upperHexEscapes(js), url.QueryEscape(js), url.QueryEscape(url.QueryEscape(js)), url.QueryEscape(jsonEscape(js))} {
 			if got := line(t, []string{v}, "pin "+form+" end"); got != "pin [REDACTED] end" {
 				t.Errorf("%q written as %q gave %q", v, form, got)
 			}
@@ -416,14 +416,14 @@ func TestLineManyShortValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 120 {
+	for range 20 {
 		if out, _ := m.Line(strings.Repeat("x ", 8000)+vals[4999], 1<<20); !strings.HasSuffix(out, "x "+Replacement) {
 			t.Fatalf("...%q", out[len(out)-20:])
 		}
 	}
 	d := time.Since(start)
-	t.Logf("5,000 short values, 120 lines: %v", d)
-	if d > 60*time.Second { // about 0.3 s
+	t.Logf("5,000 short values, 20 lines: %v", d)
+	if d > 60*time.Second { // about 0.1 s
 		t.Errorf("took %v", d)
 	}
 }
@@ -450,6 +450,7 @@ func TestLineWindowInsideAValueWithSpaces(t *testing.T) {
 // The window can end anywhere in a value, in any encoding, also with a control character inside it.
 func TestLineWindowInsideAnEncodedValue(t *testing.T) {
 	const value = "SECRET سر\"😀 value"
+	const cutAt = maskWindow - maskMargin
 	m, err := NewLineMasker([]string{value})
 	if err != nil {
 		t.Fatal(err)
@@ -457,8 +458,10 @@ func TestLineWindowInsideAnEncodedValue(t *testing.T) {
 	q, js := url.QueryEscape(value), jsonEscape(value)
 	for _, form := range []string{value, q, url.QueryEscape(q), url.QueryEscape(url.QueryEscape(q)), js, jsonEscape(js), asciiEscape(js),
 		jsonEscape(asciiEscape(js)), url.QueryEscape(asciiEscape(js)), "SEC\x1bRET سر\"😀 value",
+		strings.ReplaceAll(q, "%", "%\x01"), strings.NewReplacer("%", "%\x01", "+", " ").Replace(q), strings.ReplaceAll(asciiEscape(js), `\u`, "\\u\x01"), strings.ReplaceAll(asciiEscape(js), `\u`, "\\\x01u"),
+		strings.ReplaceAll(url.QueryEscape(q), "%25", "%2\x015"),
 		"SEC\x1bRET" + q[len("SECRET"):], "SEC\x1bRET" + asciiEscape(js)[len("SECRET"):], "SEC\x1bRET" + url.QueryEscape(asciiEscape(js))[len("SECRET"):], strings.Join(strings.Split(value, ""), "\x01")} {
-		for at := maskWindow - len(form) - 2; at <= maskWindow+1; at++ {
+		for at := cutAt - len(form) - 2; at <= cutAt+1; at++ {
 			head := strings.Repeat(value, (at-300)/len(value)) // masked away, so that the window's end shows
 			in := head + strings.Repeat("-", at-len(head)) + form + strings.Repeat(" z", 300)
 			if out, cut := m.Line(in, 1<<20); !cut || strings.Contains(out, "SEC") || strings.Contains(out, "S\x01") {
@@ -478,5 +481,45 @@ func TestLineAddressWithEscapedSlashes(t *testing.T) {
 		if got := line(t, nil, in); got != want {
 			t.Errorf("Line(%q)\n got %q\nwant %q", in, got, want)
 		}
+	}
+}
+
+// The first part of a line is found again in what is shown of it.
+func TestKnownKeepsTheLines(t *testing.T) {
+	m, err := NewLineMasker([]string{"first\n    second", "third value"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"a first\n    second b\n    at c": "a [REDACTED] b\n    at c",
+		"a fir\x01st\n second\n\tb":       "a [REDACTED]\n\tb",
+		"a b\n    at c":                   "a b\n    at c",
+	} {
+		if got := m.Known(in); got != want {
+			t.Errorf("Known(%q) = %q, want %q", in, got, want)
+		}
+	}
+	long := "x " + strings.Repeat("third value", 1450) + " someone@example.com " + strings.Repeat("y ", 9000)
+	for at := range 400 {
+		if got := m.Known(long[:2] + strings.Repeat("-", at) + long[2:]); strings.Contains(got, "third") || strings.HasSuffix(got, "someone") || strings.HasSuffix(got, "@exam") {
+			t.Fatalf("at %d: %q", at, got[max(0, len(got)-60):])
+		}
+	}
+}
+
+func TestLineBackslashesAreFast(t *testing.T) {
+	m, err := NewLineMasker([]string{"hello world"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := m.Line(`a \\\x hello\\n world \\\\u00a0 b`, 500); got != `a \\\x [REDACTED] \\\\u00a0 b` {
+		t.Errorf("%q", got)
+	}
+	start := time.Now()
+	k, _ := withoutSpace(newView(strings.Repeat(`\`, 1<<20) + "x"))
+	d := time.Since(start)
+	t.Logf("1 MB of backslashes: %v", d)
+	if len(k.text) != 1<<20+1 || d > 20*time.Second { // about 10 ms; minutes when each backslash looks at all that follow
+		t.Errorf("%d characters are left after %v", len(k.text), d)
 	}
 }

@@ -772,16 +772,19 @@ func TestConsoleKeysOffBothOffAndOtherTargets(t *testing.T) {
 	})
 }
 
-// The driver parts an error's message from its stack before anything is masked: a known value that lies across both is
-// masked in each.
+// An error's description is masked before the driver parts its message from its stack.
 func TestConsoleKnownValueAcrossAStack(t *testing.T) {
-	const secret = "SensitivePhraseAlpha\n    at privateFn (https://h.test/private-path.js:1:2)"
+	const secret = "SensitivePhrase\n    at privateFn (https://h.test/private.js:1:2)"
 	d := &consoleDriver{fakeDriver: &fakeDriver{}}
 	failedAt := time.Unix(10_000, 0).UTC()
 	d.read = func(context.Context) (webtv.ConsoleLog, error) {
 		return webtv.ConsoleLog{ClockError: time.Millisecond, Entries: []webtv.ConsoleEntry{{
-			At: failedAt.Add(-time.Second), Level: "error", Source: "console", Text: "Error: SensitivePhraseAlpha",
-			Places: []webtv.Place{{Func: "privateFn", URL: "https://h.test/private-path.js", Line: 1, Col: 2}},
+			At: failedAt.Add(-time.Second), Level: "error", Source: "console", Text: "Error: SensitivePhrase",
+			Places: []webtv.Place{{Func: "privateFn", URL: "https://h.test/private.js", Line: 1, Col: 2}},
+			Render: func(known func(string) string) (string, []webtv.Place) {
+				message, _, _ := strings.Cut(known("Error: "+secret), "\n")
+				return message, []webtv.Place{{URL: "https://h.test/b.js", Line: 5, Col: 6}}
+			},
 		}}}, nil
 	}
 	sess := session.New("direct", d, target.RedactPolicy(config.Privacy{}), 0)
@@ -791,11 +794,8 @@ func TestConsoleKnownValueAcrossAStack(t *testing.T) {
 		tl: &timeline{keys: "off", attemptStart: failedAt.Add(-time.Minute)},
 	}
 	res := e.readConsole(t.Context(), &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, failedAt)
-	if len(res.rows) != 1 || res.rows[0].Text != "Error: [REDACTED]" {
+	if len(res.rows) != 1 || res.rows[0].Text != "Error: [REDACTED]" || strings.Join(res.rows[0].Places, " ") != "https://h.test/b.js:5:6" {
 		t.Fatalf("rows = %+v", res.rows)
-	}
-	if got := strings.Join(res.rows[0].Places, " "); strings.Contains(got, "private") {
-		t.Fatalf("places = %q", got)
 	}
 }
 
@@ -803,19 +803,18 @@ func TestConsoleKnownValueAcrossAStack(t *testing.T) {
 func TestConsoleReadEndsWithTheRun(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	var left time.Duration
+	var ended error
 	d := &consoleDriver{fakeDriver: &fakeDriver{}, read: func(ctx context.Context) (webtv.ConsoleLog, error) {
-		deadline, _ := ctx.Deadline()
 		cancel()
 		<-ctx.Done()
-		left = time.Until(deadline)
+		ended = ctx.Err()
 		return webtv.ConsoleLog{}, ctx.Err()
 	}}
 	sess := session.New("direct", d, target.RedactPolicy(config.Privacy{}), 0)
 	defer sess.Close(context.Background())
 	e := &executor{r: &runCtx{o: Options{Config: config.Config{Privacy: config.Privacy{FailureConsole: "all"}}}}, tl: &timeline{keys: "off"}}
 	res := e.readConsole(ctx, &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, time.Now())
-	if left <= 0 || res.ev == nil || res.ev.Status != "failed" || len(res.rows) != 0 {
-		t.Fatalf("%v before the read's limit, evidence %+v", left, res.ev)
+	if !errors.Is(ended, context.Canceled) || res.ev == nil || res.ev.Status != "failed" || len(res.rows) != 0 {
+		t.Fatalf("the read ended with %v, evidence %+v", ended, res.ev)
 	}
 }
