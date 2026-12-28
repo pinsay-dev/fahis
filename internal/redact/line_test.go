@@ -336,9 +336,9 @@ func TestLineHostileLinesAreFast(t *testing.T) {
 // something that no rule recognises any more.
 func TestLineEndOfTheWindowHoldsNoPart(t *testing.T) {
 	for _, private := range []string{"someone@example.com", "call 050 123 4567", "call (050) 123 4567", "https://bob:passw0rd@h.test/a", `"mail":"someone@example.com"`} {
-		for at := maskWindow - 60; at <= maskWindow; at++ {
+		for at := maskWindow - maskMargin - 60; at <= maskWindow-maskMargin; at++ {
 			start := "logo data:image/png;base64,"
-			in := start + strings.Repeat("A", at-len(start)-1) + " " + private + " " + strings.Repeat("z", 100)
+			in := start + strings.Repeat("A", at-len(start)-1) + " " + private + " " + strings.Repeat("z", 400)
 			got, cut := mustMasker(t).Line(in, 500)
 			if !cut || !strings.HasPrefix(got, "logo data:…") {
 				t.Fatalf("at %d: %q, cut %v", at, got, cut)
@@ -540,5 +540,25 @@ func TestLineCutPartAcrossTheLimit(t *testing.T) {
 	long := "Error: " + strings.Repeat("m", 2*maskWindow)
 	if got, cut := m.Line(long, 500); got != long[:500] || !cut {
 		t.Errorf("a long text without spaces: %q, cut %v", got, cut)
+	}
+}
+
+// Whatever begins before the end of the window and could be private goes with the whole last word.
+func TestLineCutInsideAnAddress(t *testing.T) {
+	m := mustMasker(t)
+	const start = "logo data:image/png;base64,"
+	for _, private := range []string{
+		"https://bob:pa<ssW0rd9>", "https://bob:pa'ssW0rd!", `https://bob:pa"ssW0rd`, "https://bob:pa,ssW0rd;x]", `https:\/\/bob:pa'ssW0rd`, "//bob:pa'ssW0rd",
+		"file:///Users/bob'someone", "file:///Users/bob,someone;x",
+		"prefix:https://bob:" + strings.Repeat("x", 3500), strings.Repeat("p", 450) + ":https://bob:" + strings.Repeat("x", 3500),
+		strings.Repeat("ع", 450) + ":bob_" + strings.Repeat("x", 3500), strings.Repeat("😀", 450) + ":bob_" + strings.Repeat("x", 3500),
+	} {
+		for before := 0; before <= 600; before += 20 {
+			rest := " " + strings.Repeat("- ", before/2) + private
+			in := start + strings.Repeat("A", maskWindow-maskMargin-len(start)-len(rest)) + rest + "@h.test/a.js" + strings.Repeat(" z", 300)
+			if got, cut := m.Line(in, 500); !cut || strings.Contains(got, "bob") || !strings.HasPrefix(got, "logo data:… ") {
+				t.Fatalf("%d characters before %.40q: %q, cut %v", before, private, got, cut)
+			}
+		}
 	}
 }

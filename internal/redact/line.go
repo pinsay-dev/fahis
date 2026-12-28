@@ -48,8 +48,8 @@ const (
 	maskWindow = 16 << 10
 	// maskMargin is the end of the window that is read but never shown: more than one character takes in any encoding.
 	maskMargin = 256
-	// maxCutPart is the longest end of a cut line that can be a part of an address, an email or a number: more is a text
-	// without spaces, of which limit characters are shown.
+	// maxCutPart is the longest address, email or number that is looked for at the end of a cut line. With more than that
+	// after what is shown, none of them reaches it.
 	maxCutPart = 4 << 10
 	// maxMaskPatterns bounds the automaton. NewLineMasker refuses more: a value left out would be shown.
 	maxMaskPatterns = 20000
@@ -88,8 +88,8 @@ var (
 		`|(?:\+|\b0|٠|۰)[0-9٠-٩۰-۹]{1,4}(?:\.[0-9٠-٩۰-۹]{2,4}){2,4}` +
 		`|\b[0-9]{3}\.[0-9]{3}\.[0-9]{4}\b|[٠-٩۰-۹]{3}\.[٠-٩۰-۹]{3}\.[٠-٩۰-۹]{4}` +
 		`|` + phoneRe.String())
-	// cutPartRe is the end of a line that was cut there, back to a character that ends an address, an email or a number.
-	cutPartRe = regexp.MustCompile(`(?:[ ()+0-9٠-٩۰-۹-]*[0-9٠-٩۰-۹(+][ ()0-9٠-٩۰-۹-]*|[^\s"'<>,;…\]]+)$`)
+	// cutPartRe is the end of a line that was cut there: a number with its spaces, or the last word.
+	cutPartRe = regexp.MustCompile(`(?:[ ()+0-9٠-٩۰-۹-]*[0-9٠-٩۰-۹(+][ ()0-9٠-٩۰-۹-]*|\S+)$`)
 	// namedRe finds name=value, name: value and "name":"value"; a quoted value ends at its quote (an escaped quote does
 	// not end it; the third form is JSON inside JSON), any other at a space, comma, semicolon or closing bracket.
 	namedRe = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]*(?:token|passw(?:or)?d|passphrase|pwd|secret|authorization|api[_-]?key|session[_-]?id|credential|cookie|otp|pin[_-]?code)[A-Za-z0-9_-]*\\*["']?\s*(?:=>|[:=])\s*)` +
@@ -190,13 +190,17 @@ func (m *LineMasker) line(s string, cut bool, limit int) (string, bool) {
 	s = jwtRe.ReplaceAllString(s, Replacement)
 	s = lineEmailRe.ReplaceAllString(s, Replacement)
 	s = maskPhones(s)
-	if cut { // the end of the window shows, perhaps with a part of an address, an email or a number
-		if p := cutPartRe.FindStringIndex(s); p != nil && (p[1]-p[0] <= maxCutPart || utf8.RuneCountInString(s) <= limit) {
+	shown := len(s) // the bytes of its first limit characters
+	if r := []rune(s); len(r) > limit {
+		shown = len(string(r[:limit]))
+	}
+	if cut && len(s)-shown <= maxCutPart { // the end of the window shows, perhaps with a part of an address or a number
+		if p := cutPartRe.FindStringIndex(s); p != nil && s[p[0]:] != Replacement && s[p[0]:] != dataMark {
 			s = s[:p[0]]
 		}
 	}
-	if r := []rune(s); len(r) > limit {
-		s, cut = string(r[:limit]), true
+	if len(s) > shown {
+		s, cut = s[:shown], true
 	}
 	return s, cut
 }
@@ -570,6 +574,9 @@ func cleanAddress(a string) string {
 	return scheme + "//" + host + path
 }
 
+// dataMark stands for a data address.
+const dataMark = "data:…"
+
 // maskData keeps only the kind of a data address: the rest is content. Directly after a quote the address ends at that
 // quote, anywhere else at white space.
 func maskData(s string) string {
@@ -587,7 +594,7 @@ func maskData(s string) string {
 		if n < 0 {
 			n = len(rest)
 		}
-		b.WriteString(s[:p[0]] + "data:…")
+		b.WriteString(s[:p[0]] + dataMark)
 		s = rest[n:]
 	}
 }
