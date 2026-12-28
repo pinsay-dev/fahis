@@ -392,6 +392,8 @@ func tlConsoleIncompleteEvidence() *runner.Evidence {
 func tlConsoleIncompleteNoRowsEvidence() *runner.Evidence {
 	ev := tlConsoleNoRowsEvidence("all")
 	ev.Console.Incomplete = true
+	ev.Counts.ConsoleLines, ev.Counts.PageErrors = 1000, 4 // all of them only counted
+	ev.Cut = &runner.EvidenceCut{ConsoleLines: 1000}
 	return ev
 }
 

@@ -12,10 +12,10 @@ Step s4: assert — title is not visible
 
 Keys sent: 1; not confirmed: 0
 
-- Page errors: 0; console lines: 0
+- Page errors: 4; console lines: 1000
 - Not every line could be masked in time: counts and first times may be incomplete.
-- The browser holds no console messages from this test.
 - The browser keeps only its last lines (about 1,000, fewer when they are long); older ones, errors included, may be missing.
+- 1000 older lines not shown
 
 ```text
 15:04:05.704  -0.500 s  s1  step started: press_dpad
