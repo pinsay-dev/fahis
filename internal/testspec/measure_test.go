@@ -259,3 +259,13 @@ func TestMeasureSchemaAgreesWithParser(t *testing.T) {
 		}
 	}
 }
+
+func TestMeasureKeyboardKeys(t *testing.T) {
+	tst, err := parseMeasure("  - id: a\n    measure_response: {keys: [IME_DONE, IME_CANCEL]}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := tst.Steps[0].Response; r == nil || len(r.Keys) != 2 || r.Keys[0] != "IME_DONE" || r.Keys[1] != "IME_CANCEL" {
+		t.Fatalf("response = %+v", r)
+	}
+}

@@ -151,7 +151,7 @@ func TestDraftWithoutAssertion(t *testing.T) {
 	}
 	for _, strict := range []bool{true, false} {
 		issues := tt.Validate(strict)
-		if len(issues) != 1 || issues[0].Message != "platform android has no required assertion" {
+		if len(issues) != 1 || issues[0].Message != "platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)" {
 			t.Fatalf("strict=%v: %v", strict, issues)
 		}
 	}

@@ -231,6 +231,14 @@ func copyEvidence(in *runner.Evidence, scrub func(string) string) *runner.Eviden
 				v := *r.ReplyMs
 				nr.ReplyMs = &v
 			}
+			if r.LastAt != nil {
+				v := *r.LastAt
+				nr.LastAt = &v
+			}
+			if r.LastBeforeMs != nil {
+				v := *r.LastBeforeMs
+				nr.LastBeforeMs = &v
+			}
 			out.Rows[i] = nr
 		}
 	}

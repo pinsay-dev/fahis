@@ -299,6 +299,8 @@ func TestActionMatrixAgreesWithNormalize(t *testing.T) {
 		{`{"op":"press_dpad","key":"UP"}`, false},
 		{`{"op":"press_dpad","key":"HOME","repeat":20}`, false},
 		{`{"op":"press_dpad","key":"YELLOW"}`, false},
+		{`{"op":"press_dpad","key":"IME_DONE"}`, false},
+		{`{"op":"press_dpad","key":"IME_CANCEL","repeat":2}`, false},
 		{`{"op":"launch","appId":"com.example.app"}`, false},
 		{`{"op":"terminate","appId":"com.example.app"}`, false},
 		{`{"op":"wait","predicate":` + pred + `}`, false},
@@ -352,6 +354,7 @@ func TestActionMatrixAgreesWithNormalize(t *testing.T) {
 		{`{"op":"press_dpad","key":"UP","repeat":21}`, false},
 		{`{"op":"press_dpad","key":"MENU"}`, false},
 		{`{"op":"press_dpad","key":"PURPLE"}`, false},
+		{`{"op":"press_key","key":"IME_DONE"}`, false},
 		{`{"op":"fill","target":` + tgt + `,"text":"x","secretEnv":"PASSWORD"}`, false},
 		{`{"op":"fill","target":` + tgt + `,"secretEnv":"1BAD"}`, false},
 		{`{"op":"fill","target":` + tgt + `,"text":"x","inputMode":"magic"}`, false},
@@ -531,6 +534,24 @@ func TestLaunchArgumentStringsRefuseControlCharacters(t *testing.T) {
 	} {
 		if got := schemaValid(t, s, launch(c.v)); got != c.ok {
 			t.Errorf("argument %s: valid = %v, want %v", c.v, got, c.ok)
+		}
+	}
+}
+
+// The Samsung TV keyboard keys are press_dpad keys, not press_key keys.
+func TestKeyboardKeysInActionSchema(t *testing.T) {
+	s := defValidator(t, "Action")
+	for _, c := range []struct {
+		js   string
+		want bool
+	}{
+		{`{"op":"press_dpad","key":"IME_DONE"}`, true},
+		{`{"op":"press_dpad","key":"IME_CANCEL","repeat":20}`, true},
+		{`{"op":"press_key","key":"IME_DONE"}`, false},
+		{`{"op":"press_dpad","key":"ime_done"}`, false},
+	} {
+		if got := schemaValid(t, s, c.js); got != c.want {
+			t.Errorf("schema valid = %v, want %v: %s", got, c.want, c.js)
 		}
 	}
 }

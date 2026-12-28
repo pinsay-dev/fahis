@@ -335,6 +335,68 @@ func tlConsoleFailedEvidence(reason string) *runner.Evidence {
 	}
 }
 
+func tlJoinedRow(beforeMs, count int, lastBeforeMs int64, fill func(*runner.EvidenceRow)) runner.EvidenceRow {
+	return tlRow("console", beforeMs, func(r *runner.EvidenceRow) {
+		last := tlFailedAt.Add(-time.Duration(lastBeforeMs) * time.Millisecond)
+		r.Source, r.Level, r.Text = "console", "error", "retry failed"
+		r.Count, r.LastAt, r.LastBeforeMs = count, &last, tlMs(lastBeforeMs)
+		if fill != nil {
+			fill(r)
+		}
+	})
+}
+
+func tlConsoleJoinedEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{PageErrors: 119, ConsoleLines: 120},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlJoinedRow(1500, 118, 900, func(r *runner.EvidenceRow) { r.Places = []string{"load (app.js:7:1)"} }),
+			tlRow("console", 700, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", "came once" }),
+		},
+	}
+}
+
+func tlConsoleJoinedUncertainEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{Keys: 1, PageErrors: 3, ConsoleLines: 3},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlRow("key", 1200, func(r *runner.EvidenceRow) {
+				r.Step, r.Key, r.Confirmed, r.ReplyMs, r.OrderUncertain = "s3", "LEFT", tlBool(true), tlMs(5), true
+			}),
+			tlJoinedRow(300, 3, 100, func(r *runner.EvidenceRow) { r.OrderUncertain = true }),
+		},
+	}
+}
+
+func tlConsoleJoinedShortenedEvidence() *runner.Evidence {
+	return &runner.Evidence{
+		StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+		Counts:  runner.EvidenceCounts{PageErrors: 2, ConsoleLines: 2},
+		Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", ClockErrorMs: 2},
+		Rows: []runner.EvidenceRow{
+			tlJoinedRow(800, 2, 400, func(r *runner.EvidenceRow) { r.Shortened = true }),
+		},
+	}
+}
+
+func tlConsoleIncompleteEvidence() *runner.Evidence {
+	ev := tlConsoleJoinedEvidence()
+	ev.Console.Incomplete = true
+	return ev
+}
+
+func tlConsoleIncompleteNoRowsEvidence() *runner.Evidence {
+	ev := tlConsoleNoRowsEvidence("all")
+	ev.Console.Incomplete = true
+	ev.Counts.ConsoleLines, ev.Counts.PageErrors = 1000, 4 // all of them only counted
+	ev.Cut = &runner.EvidenceCut{ConsoleLines: 1000}
+	return ev
+}
+
 func timelineCases() []struct {
 	name string
 	run  *runner.RunResult
@@ -367,6 +429,11 @@ func timelineCases() []struct {
 		{"console_failed_closed", run(tlConsoleTest("failed_closed", tlConsoleFailedEvidence("closed")))},
 		{"console_failed_too_many_values", run(tlConsoleTest("failed_too_many_values", tlConsoleFailedEvidence("too_many_values")))},
 		{"console_failed_unknown", run(tlConsoleTest("failed_unknown", tlConsoleFailedEvidence("browser_busy")))},
+		{"console_joined", run(tlConsoleTest("joined", tlConsoleJoinedEvidence()))},
+		{"console_joined_uncertain", run(tlConsoleTest("joined_uncertain", tlConsoleJoinedUncertainEvidence()))},
+		{"console_joined_shortened", run(tlConsoleTest("joined_shortened", tlConsoleJoinedShortenedEvidence()))},
+		{"console_incomplete", run(tlConsoleTest("incomplete", tlConsoleIncompleteEvidence()))},
+		{"console_incomplete_no_rows", run(tlConsoleTest("incomplete_no_rows", tlConsoleIncompleteNoRowsEvidence()))},
 	}
 }
 
@@ -487,7 +554,7 @@ func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 		"tl.c.count", "tl.c.off", "tl.c.none", "tl.c.none.errors", "tl.c.failed",
 		"tl.r.no_answer", "tl.r.refused", "tl.r.no_command", "tl.r.closed", "tl.r.too_many_values",
 		"tl.c.unsupported", "tl.c.keeps", "tl.c.full", "tl.c.reloaded", "tl.c.clock", "tl.c.approx",
-		"tl.c.cut", "tl.c.earlier", "tl.c.long", "tl.c.private", "tl.c.uncertain"}
+		"tl.c.cut", "tl.c.earlier", "tl.c.long", "tl.c.private", "tl.c.uncertain", "tl.joined", "tl.c.incomplete"}
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
 		for _, k := range want {
 			if htmlText[lang][k] == "" {
@@ -532,6 +599,70 @@ func TestTimelineRecordRoundTrips(t *testing.T) {
 		}
 		if !bytes.Equal(data, again) {
 			t.Fatalf("%s: the record changed on the way back", c.name)
+		}
+	}
+}
+
+func TestTimelineJoinedRowRoundTrips(t *testing.T) {
+	want := tlFailedAt.Add(-900 * time.Millisecond)
+	build := func(joined bool) (runner.TestResult, *runner.EvidenceRow) {
+		tr := tlBrowserTest()
+		last := want
+		ev := &runner.Evidence{
+			StepID: "s4", FailedAt: tlFailedAt, Keys: "on",
+			Console: &runner.ConsoleEvidence{Status: "read", Mode: "all", Incomplete: joined},
+			Rows: []runner.EvidenceRow{
+				tlRow("console", 1000, func(r *runner.EvidenceRow) {
+					r.Step, r.Level, r.Text = "s2", "error", "boom"
+					if joined {
+						r.Count, r.LastAt, r.LastBeforeMs = 118, &last, tlMs(900)
+					}
+				}),
+			},
+		}
+		tr.Attempts[0].Evidence = ev
+		return tr, &ev.Rows[0]
+	}
+
+	tr, src := build(true)
+	r := run(tr)
+	rec := BuildRecord(r)
+	data, err := rec.MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseRecord(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := rec.Tests[0].Attempts[0].Evidence
+	backEv := back.Tests[0].Attempts[0].Evidence
+	if !reflect.DeepEqual(ev, backEv) {
+		t.Fatalf("evidence changed on the way back:\n%+v\n%+v", ev, backEv)
+	}
+	row := backEv.Rows[0]
+	if row.Count != 118 || row.LastAt == nil || !row.LastAt.Equal(want) || row.LastBeforeMs == nil || *row.LastBeforeMs != 900 || !backEv.Console.Incomplete {
+		t.Fatalf("the joined row lost a field: %+v, console %+v", row, backEv.Console)
+	}
+
+	dst := &ev.Rows[0]
+	if dst.LastAt == src.LastAt || dst.LastBeforeMs == src.LastBeforeMs {
+		t.Fatal("the record shares a pointer with the run result")
+	}
+	*src.LastAt = want.Add(time.Hour)
+	*src.LastBeforeMs = 1
+	if !dst.LastAt.Equal(want) || *dst.LastBeforeMs != 900 {
+		t.Fatalf("the record changed with the run result: %v %d", dst.LastAt, *dst.LastBeforeMs)
+	}
+
+	tr2, _ := build(false)
+	plain, err := BuildRecord(run(tr2)).MarshalCanonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"count", "lastAt", "lastBeforeFailureMs", "incomplete"} {
+		if bytes.Contains(plain, []byte(`"`+name+`"`)) {
+			t.Fatalf("a row without them writes %q:\n%s", name, plain)
 		}
 	}
 }
@@ -995,6 +1126,229 @@ func TestTimelineEmptyConsoleLineKeepsItsLabel(t *testing.T) {
 		for _, key := range []string{"tl.order", "tl.short"} {
 			if !strings.Contains(b.String(), tbl[key]) {
 				t.Errorf("%s: no %q in %q", lang, tbl[key], b.String())
+			}
+		}
+	}
+}
+
+func TestTimelineJoinedRowWords(t *testing.T) {
+	want := map[i18n.Lang]string{
+		i18n.EN: "console, error: retry failed (×118, last at 14:59:59.100, 0.900 s before the failure)",
+		i18n.AR: "(×118، وآخرها 14:59:59.100، قبل الفشل بـ 0.900 ث)",
+	}
+	for lang, w := range want {
+		r := tlJoinedRow(1500, 118, 900, nil)
+		r.At = tlFailedAt.Add(-1500 * time.Millisecond)
+		last := time.Date(2026, 12, 20, 14, 59, 59, 100_000_000, time.UTC)
+		r.LastAt = &last
+		got := tlPlain(tlWhat(htmlText[lang], "", "", r))
+		if !strings.Contains(got, w) {
+			t.Errorf("%s: no %q in %q", lang, w, got)
+		}
+		r.OrderUncertain = true
+		got = tlPlain(tlWhat(htmlText[lang], "", "", r))
+		if !strings.HasSuffix(got, " ("+htmlText[lang]["tl.order"]+")") || !strings.Contains(got, w) {
+			t.Errorf("%s: order uncertain is not last in %q", lang, got)
+		}
+	}
+}
+
+func TestTimelineJoinedNeedsMoreThanOne(t *testing.T) {
+	last := tlFailedAt.Add(-time.Second)
+	for _, count := range []int{0, 1} {
+		r := tlRow("console", 2000, func(r *runner.EvidenceRow) {
+			r.Source, r.Level, r.Text = "console", "log", "once"
+			r.Count, r.LastAt, r.LastBeforeMs = count, &last, tlMs(1000)
+		})
+		for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+			got := tlPlain(tlWhat(htmlText[lang], "", "", r))
+			if strings.Contains(got, "×") || strings.Contains(got, "(") {
+				t.Errorf("%s count %d: %q", lang, count, got)
+			}
+		}
+	}
+	// A count with no last time is not joined either.
+	r := tlRow("console", 2000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text, r.Count = "console", "log", "once", 5 })
+	if got := tlPlain(tlWhat(htmlText[i18n.EN], "", "", r)); strings.Contains(got, "×") {
+		t.Errorf("no last time: %q", got)
+	}
+}
+
+func TestTimelineJoinedTextCannotChangeTheReport(t *testing.T) {
+	evil := "</td><script>x()</script> ``` \u202e*bold*"
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows[0].Text = evil
+	tr := tlConsoleTest("joined_evil", ev)
+	rec := BuildRecord(run(tr))
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		page, err := Render(rec, "html", RenderOptions{Lang: lang})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(page)
+		if strings.Contains(got, "<script>x()") || strings.Contains(got, "</td><script>") {
+			t.Errorf("%s: the page holds raw markup", lang)
+		}
+		if !strings.Contains(got, "&lt;/td&gt;&lt;script&gt;x()&lt;/script&gt;") {
+			t.Errorf("%s: the text is not shown escaped", lang)
+		}
+		if !strings.Contains(got, "\u202e*bold*</bdi>") {
+			t.Errorf("%s: U+202E is not isolated in its own part", lang)
+		}
+		if !strings.Contains(got, `<bdi dir="ltr">×118</bdi>`) {
+			t.Errorf("%s: the count is not one left to right value", lang)
+		}
+		md, err := Render(rec, "md", RenderOptions{Lang: lang})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(md)
+		if !strings.Contains(s, "````text") {
+			t.Errorf("%s: the fence is not longer than the backticks in the text:\n%s", lang, s)
+		}
+	}
+}
+
+func TestTimelineJoinedMarkdownKeepsTheLastTenRows(t *testing.T) {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = nil
+	for i := 0; i < 12; i++ {
+		ev.Rows = append(ev.Rows, tlJoinedRow(2000-i*100, i+2, int64(1900-i*100), func(r *runner.EvidenceRow) {
+			r.Text = fmt.Sprintf("line %02d", i)
+		}))
+	}
+	md, err := Render(BuildRecord(run(tlConsoleTest("joined_many", ev))), "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(md)
+	if strings.Contains(s, "line 01") || !strings.Contains(s, "line 02") || !strings.Contains(s, "line 11") || !strings.Contains(s, "×13,") {
+		t.Errorf("Markdown rows:\n%s", s)
+	}
+}
+
+// tlMarkdownRows renders ev and gives the rows of its Markdown block.
+func tlMarkdownRows(t *testing.T, ev *runner.Evidence) []string {
+	t.Helper()
+	md, err := Render(BuildRecord(run(tlConsoleTest("rows", ev))), "md", RenderOptions{Lang: i18n.EN})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(md), "```text\n")
+	block, _, ok := strings.Cut(rest, "\n```\n")
+	if !ok {
+		t.Fatalf("no rows in the Markdown:\n%s", md)
+	}
+	return strings.Split(block, "\n")
+}
+
+func tlWantRows(t *testing.T, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("Markdown has %d rows, want %d:\n%s", len(got), len(want), strings.Join(got, "\n"))
+	}
+	for i := range want {
+		if !strings.Contains(got[i], want[i]) {
+			t.Errorf("row %d = %q, want it to hold %q", i, got[i], want[i])
+		}
+	}
+}
+
+// Errors that began long ago and still repeat are among Markdown's 10 rows, each at its first time.
+func TestTimelineMarkdownChoosesRowsByTheirLastTime(t *testing.T) {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = nil
+	var want []string
+	for i := range 5 {
+		text := fmt.Sprintf("missing-%d", i)
+		ev.Rows = append(ev.Rows, tlJoinedRow(60000-i*400, 30, int64(1700-i*400), func(r *runner.EvidenceRow) { r.Text = text }))
+		want = append(want, fmt.Sprintf("-%.3f s", float64(60000-i*400)/1000))
+	}
+	ev.Rows = append(ev.Rows, tlJoinedRow(50000, 2, 40000, func(r *runner.EvidenceRow) { r.Text = "stopped long ago" }))
+	for i := range 12 {
+		ev.Rows = append(ev.Rows, tlRow("console", 14000-i*1000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", fmt.Sprintf("note %02d", i) }))
+	}
+	ev.Rows = append(ev.Rows, tlRow("step", 0, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "assert" }))
+	got := tlMarkdownRows(t, ev)
+	tlWantRows(t, got, append(want, "note 08", "note 09", "note 10", "note 11", "step started: assert"))
+	for i := range 5 {
+		tlWantRows(t, got[i:i+1], []string{fmt.Sprintf("missing-%d (×30, last at", i)})
+	}
+}
+
+// Rows that repeat after the failed step began do not push that step's row out.
+func TestTimelineMarkdownKeepsTheFailedStep(t *testing.T) {
+	for _, kind := range []string{"step", "text", "measure"} {
+		ev := tlConsoleJoinedEvidence()
+		ev.Rows = nil
+		want := []string{"", "", "", "", "", "", "", "", "", "s4  "}
+		for i := range 12 {
+			text := fmt.Sprintf("again %02d", i)
+			ev.Rows = append(ev.Rows, tlJoinedRow(9000-i*100, 5, int64(1200-i*100), func(r *runner.EvidenceRow) { r.Text = text }))
+			if i >= 3 {
+				want[i-3] = text
+			}
+		}
+		ev.Rows = append(ev.Rows, tlRow(kind, 5000, func(r *runner.EvidenceRow) { r.Step, r.Op, r.Keys, r.Presses = "s4", "fill", []string{"RIGHT"}, 1 }))
+		tlWantRows(t, tlMarkdownRows(t, ev), want)
+	}
+}
+
+// A failed key step has two rows, its start and the key: both stay, also when only the key is among the last rows.
+func TestTimelineMarkdownKeepsTheFailedKey(t *testing.T) {
+	for _, stepAt := range []int{9500, 5100} {
+		ev := tlConsoleJoinedEvidence()
+		ev.Rows = nil
+		step := tlRow("step", stepAt, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "press_dpad" })
+		if stepAt == 9500 {
+			ev.Rows = append(ev.Rows, step)
+		}
+		for i := range 12 {
+			ev.Rows = append(ev.Rows, tlJoinedRow(9000-i*100, 5, int64(1200-i*100), func(r *runner.EvidenceRow) { r.Text = fmt.Sprintf("again %02d", i) }))
+		}
+		var want []string
+		first := 3
+		if stepAt != 9500 {
+			ev.Rows, first = append(ev.Rows, step), 4
+		}
+		for i := first; i < 12; i++ {
+			want = append(want, fmt.Sprintf("again %02d", i))
+		}
+		if stepAt != 9500 {
+			want = append(want, "step started: press_dpad")
+		}
+		ev.Rows = append(ev.Rows, tlRow("key", 5000, func(r *runner.EvidenceRow) { r.Step, r.Key, r.Confirmed = "s4", "DOWN", tlBool(false) }))
+		tlWantRows(t, tlMarkdownRows(t, ev), append(want, "key DOWN"))
+	}
+}
+
+// Without a joined row the choice is that of 0.1.22: the last 10 rows as they stand, also when the failed step is not one.
+func TestTimelineMarkdownWithoutRepeatsKeepsThePlace(t *testing.T) {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = []runner.EvidenceRow{tlRow("step", 3000, func(r *runner.EvidenceRow) { r.Step, r.Op = "s4", "wait" })}
+	var want []string
+	for i := range 14 {
+		text := fmt.Sprintf("line %02d", i)
+		ev.Rows = append(ev.Rows, tlRow("console", 1000, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", text }))
+		if i >= 4 {
+			want = append(want, text)
+		}
+	}
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+}
+
+func TestTimelineIncompleteLineFollowsTheCount(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.AR} {
+		tbl := htmlText[lang]
+		ev := &runner.Evidence{}
+		lines, _ := tlConsoleView(tbl, ev, &runner.ConsoleEvidence{Status: "read", Incomplete: true})
+		if len(lines) < 2 || tlPlain(lines[1]) != tbl["tl.c.incomplete"] || tbl["tl.c.incomplete"] == "" {
+			t.Errorf("%s: %v", lang, lines)
+		}
+		lines, _ = tlConsoleView(tbl, ev, &runner.ConsoleEvidence{Status: "read"})
+		for _, l := range lines {
+			if tlPlain(l) == tbl["tl.c.incomplete"] {
+				t.Errorf("%s: the line shows without Incomplete", lang)
 			}
 		}
 	}

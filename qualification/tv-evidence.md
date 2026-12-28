@@ -12,6 +12,25 @@ the stated limits. A passing run sends the browser nothing new.
 - One Chromium 63 build; other old engines and TV browser builds were not run.
 - On Chromium 63 the page crashes when it logs one line of 70 MB, with the setting off and on.
 
+## Run 2026-12-28, the repeated lines after the review, the code of e54fdcd2
+
+After the run below, Markdown chooses its 10 rows by the last line of each, and a run's secrets are replaced before a line is
+cut. All 71 `TestTizen…`, `TestSpeed…` and `TestEvidence…` tests pass on Chrome 159.0.8154.113 (1169 s) and on Chromium
+63.0.3239.0 (1345 s). On both, the page with five missing images has its repeating errors among Markdown's 10 rows, each at its
+first time. The 1,000 lines with 200 private values: 1.50 s and 1.55 s more, every line masked in time.
+
+After it only the order in which lines are masked changed (160bfaee: the newest 100, then older errors, then the rest). The 34
+`TestEvidence…` tests ran again on that code and pass on Chrome 159 (361 s) and Chromium 63 (497 s); the 1,000 lines: 1.46 s and
+1.58 s more.
+
+## Run 2026-12-28, repeated console lines, the code of 6fd5b20e
+
+Equal console lines are one row since this code. On Chrome 159.0.8154.113 all 34 `TestEvidence…` tests pass (374 s). On
+Chromium 63.0.3239.0 the 15 console tests that this can change ran, the 3 new ones among them, and pass (139 s); the others
+did not run there again. A page that asks for five missing images in turn for 60 s, with 54 other lines and 11 keys: on both
+browsers 5 rows of 30 lines from the page, 5 of 30 from the browser, and every other line in a row of its own. 1,000 lines of
+5,000 characters with 200 private values: 1.46 s and 1.51 s more than with the setting off, every line masked in time.
+
 ## Run 2026-12-28, the code of 961a798c
 
 The masking, the reading of errors and the end of a cancelled read were changed after the run below. The same 31 tests ran

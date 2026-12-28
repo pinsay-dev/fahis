@@ -39,3 +39,27 @@ func TestPressDPadColorKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestPressDPadKeyboardKeys(t *testing.T) {
+	for _, k := range []string{"IME_DONE", "IME_CANCEL"} {
+		a := Action{Op: OpPressDPad, Key: k}
+		if err := a.Normalize(); err != nil {
+			t.Errorf("%s: %v", k, err)
+		}
+		r := 20
+		a = Action{Op: OpPressDPad, Key: k, Repeat: &r}
+		if err := a.Normalize(); err != nil {
+			t.Errorf("%s repeat 20: %v", k, err)
+		}
+		pk := Action{Op: OpPressKey, Key: k}
+		if err := pk.Normalize(); err == nil {
+			t.Errorf("press_key %s accepted", k)
+		}
+	}
+	for _, k := range []string{"IME_FOO", "ime_done"} {
+		a := Action{Op: OpPressDPad, Key: k}
+		if errcode.CodeOf(a.Normalize()) != errcode.InvalidInput {
+			t.Errorf("press_dpad %s accepted", k)
+		}
+	}
+}

@@ -103,6 +103,35 @@ func consoleProject(t *testing.T, devtools, mode string) string {
 	return dir
 }
 
+// consoleAllowEnv adds names to allowedSecretEnv of the project's config.
+func consoleAllowEnv(t *testing.T, dir string, names []string) {
+	t.Helper()
+	if len(names) == 0 {
+		return
+	}
+	p := filepath.Join(dir, "fahis.config.json")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := cfg["allowedSecretEnv"].([]any)
+	for _, n := range names {
+		list = append(list, n)
+	}
+	cfg["allowedSecretEnv"] = list
+	b, err = json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func writeConsoleTest(t *testing.T, dir, file, name string, s *tbSteps, finally string) string {
 	t.Helper()
 	writeEvidenceTest(t, dir, file, name, s, finally)
@@ -129,12 +158,14 @@ type consoleCase struct {
 	after string
 	extra []string
 	mode  string
+	env   []string // more names for allowedSecretEnv
 }
 
 func (c consoleCase) runWithPort(t *testing.T, rig *tbRig) (evidenceRun, string, string) {
 	t.Helper()
 	port := startEvidencePage(t, c.query)
 	dir := consoleProject(t, "http://127.0.0.1:"+port, c.mode)
+	consoleAllowEnv(t, dir, c.env)
 	s := &tbSteps{}
 	c.steps(s)
 	file := writeConsoleTest(t, dir, "console.fahis.yaml", "evidence console", s, c.after)
@@ -1011,7 +1042,7 @@ func TestEvidenceConsoleOrderAndClock(t *testing.T) {
 			steps: func(s *tbSteps) {
 				s.dpad("RIGHT")
 				s.dpad("LEFT")
-				s.dpad("RIGHT")
+				s.dpad("UP") // each key once: equal lines are one row
 				s.assert(predExists(evidenceQAMissing))
 			},
 		}
@@ -1036,7 +1067,7 @@ func TestEvidenceConsoleOrderAndClock(t *testing.T) {
 		if len(keys) != 3 || len(lines) != 3 {
 			t.Fatalf("%d key rows and %d key lines, want 3 and 3: %+v", len(keys), len(lines), ev.Rows)
 		}
-		wantKeys := []string{"RIGHT", "LEFT", "RIGHT"}
+		wantKeys := []string{"RIGHT", "LEFT", "UP"}
 		for i := range keys {
 			if keys[i].Key != wantKeys[i] {
 				t.Errorf("key row %d = %s, want %s", i, keys[i].Key, wantKeys[i])
@@ -1208,4 +1239,249 @@ func TestEvidenceConsoleMarkup(t *testing.T) {
 			}
 		}
 	}
+}
+
+// consoleRowsSum is what the console rows stand for: their counts, a row of one line as 1.
+func consoleRowsSum(rows []runner.EvidenceRow) int {
+	n := 0
+	for _, r := range rows {
+		if r.Count > 1 {
+			n += r.Count
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
+func TestEvidenceConsoleRetries(t *testing.T) {
+	skipWithoutChrome(t)
+	rig := newTBRig(t)
+	c := consoleCase{
+		query: "mode=retry&n=60",
+		mode:  "all",
+		steps: func(s *tbSteps) {
+			s.dpad("SELECT")
+			for i := 0; i < 10; i++ {
+				s.add("wait: {predicate: " + predText("seen", fmt.Sprint(i)) + ", timeoutMs: 15000}")
+				s.dpad("RIGHT")
+			}
+			s.add("wait: {predicate: " + predText("status", "done") + ", timeoutMs: 15000}")
+			s.assert(predExists(evidenceQAMissing))
+		},
+	}
+	r, dir := c.run(t, rig)
+	if r.res.code == 0 || r.rec.ExitCode == 0 {
+		t.Fatalf("exit %d, want a failed run\n%s\n%s", r.res.code, r.res.stdout, r.res.stderr)
+	}
+	ev := r.evidence(t)
+	logConsoleClocks(t, "retries", r.rec)
+	if ev.Console == nil || ev.Console.Status != "read" {
+		t.Fatalf("console = %+v", ev.Console)
+	}
+	if ev.Console.Incomplete {
+		t.Errorf("console.incomplete is set")
+	}
+	if ev.Cut != nil {
+		t.Errorf("cut = %+v, want none", ev.Cut)
+	}
+	rows := consoleRows(ev)
+	var keys []runner.EvidenceRow
+	for _, row := range ev.Rows {
+		if row.Kind == "key" {
+			keys = append(keys, row)
+		}
+	}
+	retry := map[int]runner.EvidenceRow{}
+	var notes, keyLines, own []runner.EvidenceRow
+	for _, row := range rows {
+		switch {
+		case strings.HasPrefix(row.Text, "retry failed: missing-"):
+			k := int(row.Text[len(row.Text)-1] - '0')
+			if _, dup := retry[k]; dup {
+				t.Errorf("two rows for %q", row.Text)
+			}
+			retry[k] = row
+		case strings.HasPrefix(row.Text, "note "):
+			notes = append(notes, row)
+		case strings.HasPrefix(row.Text, "key "):
+			keyLines = append(keyLines, row)
+		default:
+			own = append(own, row)
+		}
+	}
+	if len(retry) != 5 {
+		t.Fatalf("%d rows of retry failed, want 5: %+v", len(retry), rows)
+	}
+	for k := 0; k < 5; k++ {
+		row, ok := retry[k]
+		if !ok {
+			t.Errorf("no row for missing-%d", k)
+			continue
+		}
+		if row.Text != fmt.Sprintf("retry failed: missing-%d", k) || row.Count != 30 {
+			t.Errorf("row %q count %d, want count 30", row.Text, row.Count)
+		}
+		if row.LastAt == nil || !row.LastAt.After(row.At) {
+			t.Errorf("row %q: lastAt %v is not after at %s", row.Text, row.LastAt, row.At)
+		}
+	}
+	switch {
+	case len(own) == 5:
+		for _, row := range own {
+			if row.Count != 30 {
+				t.Errorf("the browser's row %q has count %d, want 30", row.Text, row.Count)
+			}
+		}
+		t.Logf("the browser names the address: %d rows of its own, e.g. %q", len(own), own[0].Text)
+	case len(own) == 1 && own[0].Count == 150:
+		t.Logf("the browser names no address: 1 row of its own, count 150: %q", own[0].Text)
+	default:
+		t.Errorf("the browser's own rows: %d, want 5 with count 30 or 1 with 150: %+v", len(own), own)
+	}
+	if len(notes) != 54 {
+		t.Fatalf("%d note rows, want 54", len(notes))
+	}
+	for i, row := range notes {
+		if want := fmt.Sprintf("note %d", i+1); row.Text != want {
+			t.Errorf("note row %d = %q, want %q", i, row.Text, want)
+		}
+		if row.Count != 0 || row.LastAt != nil {
+			t.Errorf("row %q has count %d, lastAt %v", row.Text, row.Count, row.LastAt)
+		}
+	}
+	wantKeys := append([]string{"SELECT"}, strings.Split(strings.Repeat("RIGHT,", 10), ",")[:10]...)
+	if len(keys) != 11 || len(keyLines) != 11 {
+		t.Fatalf("%d key rows and %d key lines, want 11 and 11", len(keys), len(keyLines))
+	}
+	for i := range keys {
+		if keys[i].Key != wantKeys[i] {
+			t.Errorf("key row %d = %s, want %s", i, keys[i].Key, wantKeys[i])
+		}
+		if want := fmt.Sprintf("key %d %s", i+1, wantKeys[i]); keyLines[i].Text != want {
+			t.Errorf("key line %d = %q, want %q", i, keyLines[i].Text, want)
+		}
+		if keyLines[i].At.Before(keys[i].At) && !keyLines[i].OrderUncertain {
+			t.Errorf("key line %d at %s is before its key row at %s and is not order uncertain", i+1, keyLines[i].At, keys[i].At)
+		}
+		if i+1 < len(keys) && !keyLines[i].At.Before(keys[i+1].At) {
+			t.Errorf("key line %d at %s is not before key row %d at %s", i+1, keyLines[i].At, i+2, keys[i+1].At)
+		}
+	}
+	if sum := consoleRowsSum(rows); sum != ev.Counts.ConsoleLines || sum != 365 {
+		t.Errorf("rows stand for %d lines, counts.consoleLines = %d, want both 365", sum, ev.Counts.ConsoleLines)
+	}
+
+	html := map[string]string{}
+	for _, lang := range []string{"en", "ar"} {
+		html[lang] = evidenceQAText(evidenceQATimeline(t, evidenceQAReport(t, rig, dir, r, "html", lang)))
+	}
+	joined := map[string]string{"en": "(×30, last at", "ar": "(×30، وآخرها"}
+	for lang, page := range html {
+		for k := 0; k < 5; k++ {
+			evidenceQAHolds(t, "HTML "+lang, page, fmt.Sprintf("retry failed: missing-%d %s", k, joined[lang]))
+		}
+	}
+	md := evidenceQAReport(t, rig, dir, r, "md", "en")
+	mdRows := evidenceQAMarkdownRows(t, md)
+	if len(mdRows) != 10 {
+		t.Fatalf("Markdown shows %d rows, want 10", len(mdRows))
+	}
+	evidenceQAHolds(t, "Markdown", md, fmt.Sprintf("The last 10 of %d rows", len(ev.Rows)))
+	// The errors began a minute before the failure and still repeat: a row with fewer than 10 rows whose last line came later is in
+	// Markdown, at its first time and in the order of run.json.
+	lastOf := func(row runner.EvidenceRow) time.Time {
+		if row.LastAt != nil {
+			return *row.LastAt
+		}
+		return row.At
+	}
+	next, repeating := 0, 0
+	for i, row := range ev.Rows {
+		later := 0
+		for k, other := range ev.Rows {
+			if k != i && !lastOf(other).Before(lastOf(row)) {
+				later++
+			}
+		}
+		if later >= 10 {
+			continue
+		}
+		words := row.Text
+		if row.Count > 1 {
+			repeating++
+			words = fmt.Sprintf("%s (×%d, last at", row.Text, row.Count)
+		}
+		for next < len(mdRows) && !(strings.HasPrefix(mdRows[next], row.At.UTC().Format("15:04:05.000")) && strings.Contains(mdRows[next], words)) {
+			next++
+		}
+		if next == len(mdRows) {
+			t.Fatalf("Markdown does not have %q at its first time and in its place:\n%s", words, strings.Join(mdRows, "\n"))
+		}
+		next++
+	}
+	if repeating < 5 || !strings.Contains(mdRows[9], "step started: assert") {
+		t.Errorf("%d repeating errors belong in Markdown, want 5 or more, and the failed step last:\n%s", repeating, strings.Join(mdRows, "\n"))
+	}
+}
+
+func TestEvidenceConsoleManyPrivateValues(t *testing.T) {
+	skipWithoutChrome(t)
+	var names, values []string
+	for i := 0; i < 200; i++ {
+		name := fmt.Sprintf("FAHIS_E2E_P%03d", i)
+		v := consoleRandom(t, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 12)
+		t.Setenv(name, v)
+		names = append(names, name)
+		values = append(values, v)
+	}
+	t.Setenv("FAHIS_E2E_SECRET", consoleSecret(t))
+	rig := newTBRig(t) // after the variables: it copies the environment
+	c := consoleCase{
+		query: url.Values{"mode": {"flood"}, "n": {"1000"}, "len": {"5000"}, "s": {strings.Join(values, " ")}}.Encode(),
+		env:   names,
+		steps: func(s *tbSteps) {
+			s.dpad("SELECT")
+			s.wait(predText("status", "done"))
+			s.assert(predExists(evidenceQAMissing))
+		},
+	}
+	c.mode = "off"
+	off, offDir, _ := c.runWithPort(t, rig)
+	if off.res.code == 0 || off.rec.ExitCode == 0 {
+		t.Fatalf("off exit %d, want a failed run\n%s\n%s", off.res.code, off.res.stdout, off.res.stderr)
+	}
+	consoleAssertAbsent(t, "many values, setting off", rig, offDir, off, values)
+	c.mode = "all"
+	on, dir, _ := c.runWithPort(t, rig)
+	if on.res.code == 0 || on.rec.ExitCode == 0 {
+		t.Fatalf("on exit %d, want a failed run\n%s\n%s", on.res.code, on.res.stdout, on.res.stderr)
+	}
+	ev := on.evidence(t)
+	if ev.Console == nil || ev.Console.Status != "read" {
+		t.Fatalf("console = %+v", ev.Console)
+	}
+	rows := consoleRows(ev)
+	offMs, onMs := off.attempt(t).DurationMs, on.attempt(t).DurationMs
+	t.Logf("many values: off %d ms, on %d ms, added %d ms; %d console rows; incomplete=%v", offMs, onMs, onMs-offMs, len(rows), ev.Console.Incomplete)
+	if onMs > offMs+2000 {
+		t.Errorf("the attempt took %d ms with the setting on, %d ms off: over 2 s more", onMs, offMs)
+	}
+	flood := 0
+	for _, row := range rows {
+		if strings.HasPrefix(row.Text, "flood ") {
+			flood++
+		}
+	}
+	if flood == 0 {
+		t.Errorf("no flood row among %d console rows", len(rows))
+	}
+	cutLines := 0
+	if ev.Cut != nil {
+		cutLines = ev.Cut.ConsoleLines
+	}
+	if got := consoleRowsSum(rows) + cutLines; got != ev.Counts.ConsoleLines {
+		t.Errorf("rows %d + cut %d != counts.consoleLines %d", consoleRowsSum(rows), cutLines, ev.Counts.ConsoleLines)
+	}
+	consoleAssertAbsent(t, "many values", rig, dir, on, values)
 }

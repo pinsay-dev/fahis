@@ -31,7 +31,7 @@ func (t *Test) Validate(strict bool) []Issue {
 	var issues []Issue
 	for _, p := range t.Platforms {
 		if !t.hasRequiredAssertion(p) {
-			issues = append(issues, Issue{Message: fmt.Sprintf("platform %s has no required assertion", p)})
+			issues = append(issues, Issue{Message: fmt.Sprintf("platform %s has no required assertion: add an assert step that always runs on %s and is not optional (a wait does not count)", p, p)})
 		}
 	}
 	if t.Setup.Reset == ResetClearData {

@@ -17,7 +17,8 @@ import (
 
 // inputMessage says where the arguments doc break tool's input schema and, when it is certain, which fields are
 // missing or unknown and which ones are accepted. It prints no value from the caller, and a field name only when
-// our own schemas know that name: any other name may hold a secret or a very long text, so it is only counted.
+// our own schemas know that name: any other name may hold a secret or a very long text, so it is only counted. An
+// unknown name close to exactly one accepted field also gives that field of ours as a suggestion (see suggest).
 //
 // Inside a oneOf or anyOf it names fields only when they are wrong for the branch the caller meant (see
 // callerBranch) or for every branch still possible.
@@ -37,7 +38,7 @@ func inputMessage(tool string, doc any, ve *jsonschema.ValidationError) string {
 				}
 				return "invalid input at " + location(doc, node.InstanceLocation)
 			}
-			if msg := unknownToAll(tool, open, len(node.InstanceLocation)); certain && msg != "" {
+			if msg := unknownToAll(tool, open, len(node.InstanceLocation), objectAt(doc, node.InstanceLocation)); certain && msg != "" {
 				return "invalid input at " + location(doc, node.InstanceLocation) + ": " + msg
 			}
 			certain = false
@@ -51,7 +52,7 @@ func inputMessage(tool string, doc any, ve *jsonschema.ValidationError) string {
 				parts = append(parts, "missing required "+plural(len(names), "field")+" "+quoteAll(names))
 			}
 			if unknown != nil {
-				parts = append(parts, unknownFields(unknown.ErrorKind.(*kind.AdditionalProperties).Properties, accepted(tool, unknown)))
+				parts = append(parts, unknownFields(unknown.ErrorKind.(*kind.AdditionalProperties).Properties, accepted(tool, unknown), objectAt(doc, node.InstanceLocation)))
 			}
 			return "invalid input at " + location(doc, node.InstanceLocation) + ": " + strings.Join(parts, "; ")
 		}
@@ -114,7 +115,7 @@ func constError(b *jsonschema.ValidationError, depth int) *jsonschema.Validation
 }
 
 // unknownToAll describes the fields that no branch accepts, or returns "" when there is none.
-func unknownToAll(tool string, branches []*jsonschema.ValidationError, depth int) string {
+func unknownToAll(tool string, branches []*jsonschema.ValidationError, depth int, sent map[string]any) string {
 	var fields, accept []string
 	for i, b := range branches {
 		_, unknown := fieldErrors(b, depth)
@@ -132,11 +133,12 @@ func unknownToAll(tool string, branches []*jsonschema.ValidationError, depth int
 		return ""
 	}
 	slices.Sort(accept)
-	return unknownFields(fields, slices.Compact(accept))
+	return unknownFields(fields, slices.Compact(accept), sent)
 }
 
-// unknownFields names the fields our schemas know, counts the others, and lists the accepted ones.
-func unknownFields(fields, accept []string) string {
+// unknownFields names the fields our schemas know, counts the others, suggests our field for a close one the caller
+// did not send, and lists the accepted ones. sent is the object the fields were in.
+func unknownFields(fields, accept []string, sent map[string]any) string {
 	var known []string
 	for _, f := range fields {
 		if schemaFields()[f] {
@@ -153,10 +155,33 @@ func unknownFields(fields, accept []string) string {
 	default:
 		msg = fmt.Sprintf("unknown fields %s and %d more", quoteAll(known), other)
 	}
+	if s := suggest(fields, accept, sent); len(s) > 0 {
+		msg += " (did you mean " + quoteAll(s) + "?)"
+	}
 	if len(accept) > 0 {
 		msg += "; accepted: " + quoteAll(accept)
 	}
 	return msg
+}
+
+// objectAt returns the object at path in doc, nil when there is none.
+func objectAt(doc any, path []string) map[string]any {
+	for _, p := range path {
+		switch v := doc.(type) {
+		case []any:
+			n, err := strconv.Atoi(p)
+			if err != nil || n < 0 || n >= len(v) {
+				return nil
+			}
+			doc = v[n]
+		case map[string]any:
+			doc = v[p]
+		default:
+			return nil
+		}
+	}
+	obj, _ := doc.(map[string]any)
+	return obj
 }
 
 func plural(n int, word string) string {

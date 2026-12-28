@@ -98,13 +98,29 @@ These rules apply to a `tizen` target with `devtools` ([TV Setup](tv-setup.md#sa
 - Key events are synthetic DevTools events sent to the page; they do not prove the app registered the key with `tizen.tvinputdevice.registerKey`.
 - Chromium 63 on a desktop approximates a TV engine of that version; it is not the TV's browser build.
 - A slowed desktop is not a TV. `cpuSlowdown` slows the page's script only, not timers, network, graphics or memory.
-- The measured slowdown can be lower than the one asked for: 4x gave 2.0x to 2.5x in an emulated Chromium 63 container. The report shows both.
+- The measured slowdown can be lower **or higher** than the one asked for; Fahis does not promise an exact one. 4x gave 2.0x to 2.5x in an emulated Chromium 63 container. On Chrome 159 and in the Chromium 63 container the number was close to a second, separate measurement and never went over 4.2x for 4x. When it is much higher on another setup, the cause is not known. The report shows both.
 - Numbers from different machines, browsers or slowdowns do not compare.
 - Layer counts differ between browser versions, and between a desktop and a TV. A high count is a place to look, not proof.
 - On Chromium 63 a layout change that looks the same can count as the first change, so a whole-page time can come too early. Use `in`.
 - Read [Measuring speed on TV web](yaml-tests.md#measuring-speed-on-tv-web) before you trust a response time.
 - Not supported: native Tizen apps, Smart Hub and system overlays, `HOME`, touch and swipes, video capture, app reset (`clear_data`), `.wgt` install and launch on a browser target, and `tizen.bat` on Windows. `unicode_input` is limited: Fahis edits the DOM value, not the TV's on-screen keyboard.
 - The `sdb shell 0 debug` / `sdb forward` forms are still from Samsung's documentation and synthetic test data.
+
+### Samsung TV keyboard: Done and Cancel
+
+`press_dpad` (YAML and MCP) also sends the Done and Cancel keys of the Samsung TV keyboard, for Tizen browser targets only.
+
+| `press_dpad` key | Key code | `key` |
+|---|---|---|
+| `IME_DONE` | 65376 | `Unidentified` |
+| `IME_CANCEL` | 65385 | `Unidentified` |
+
+Samsung documents the key codes only, in [Samsung's keyboard guide](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html) (checked 2026-12-28). So the browser page reads `Unidentified`, the standard's name for a key with no name, in `event.key`.
+
+- Tizen only. Every other platform refuses these keys with `UNSUPPORTED_CAPABILITY` and names the key, and no key is sent. `press_key` does not take them.
+- **What it proves:** how your app reacts to that key code.
+- **What it does not prove:** that a TV's keyboard opens, closes or sends the key; what the TV itself does to the text; or what `event.key` holds on a TV (Samsung does not document it). Read `keyCode` in your app, as Samsung's sample does.
+- TVs from 2021 (Tizen 6.0) show no Cancel key, but some actions, such as Back, still arrive as Cancel.
 
 ## Coverage limits
 

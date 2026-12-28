@@ -17,9 +17,10 @@ import (
 // knows (values), also URL-encoded or JSON-escaped, and what has the shape of a secret. It cannot recognise every name,
 // token or encoded value.
 type LineMasker struct {
-	long    patterns // the values as they are and in their encoded forms
-	noSpace patterns // the values that hold white space, without it
-	short   patterns // values of 1 or 2 characters: masked only where they stand alone
+	long    patterns          // the values as they are and in their encoded forms
+	noSpace patterns          // the values that hold white space, without it
+	short   patterns          // values of 1 or 2 characters: masked only where they stand alone
+	secrets *strings.Replacer // see HideSecrets; nil without any
 }
 
 // patterns are searched together. The zero value finds nothing.
@@ -128,6 +129,24 @@ func NewLineMasker(values []string) (*LineMasker, error) {
 	return m, nil
 }
 
+// HideSecrets makes the masker also replace secrets wherever they stand in a masked line, as Text does it for the whole
+// report: inside a word, or where a removed part brought two halves together. Line does it before the cut, so that neither
+// the length of a secret nor a part of one shows there.
+func (m *LineMasker) HideSecrets(secrets []string) {
+	m.secrets = nil
+	if s := nonEmptySortedSecrets(secrets); len(s) > 0 {
+		m.secrets = strings.NewReplacer(append([]string{Replacement, Replacement}, secretPairs(s)...)...) // a mark stays whole
+	}
+}
+
+// Secrets returns s with the values of HideSecrets replaced, and nothing else.
+func (m *LineMasker) Secrets(s string) string {
+	if m.secrets == nil {
+		return s
+	}
+	return m.secrets.Replace(s)
+}
+
 // jsonForms are v and the ways JSON text writes it: escaped once and twice, with the characters outside ASCII as they are
 // or as \uXXXX.
 func jsonForms(v string) []string {
@@ -189,7 +208,7 @@ func (m *LineMasker) line(s string, cut bool, limit int) (string, bool) {
 	s = bearerRe.ReplaceAllString(s, "${1} "+Replacement)
 	s = jwtRe.ReplaceAllString(s, Replacement)
 	s = lineEmailRe.ReplaceAllString(s, Replacement)
-	s = maskPhones(s)
+	s = m.Secrets(maskPhones(s))
 	shown := len(s) // the bytes of its first limit characters
 	if r := []rune(s); len(r) > limit {
 		shown = len(string(r[:limit]))

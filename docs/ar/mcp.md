@@ -110,7 +110,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 | `get_screen` | تراقب الشاشة، أو تقرأ صفحة أخرى من آخر مراقبة بواسطة `cursor`. | لا |
 | `get_screen_diff` | تراقب من جديد وتعيد الفرق الدقيق عن `baseSnapshotId`. | لا |
 | `execute_batch` | تنفّذ إجراءات بالترتيب؛ وتتوقف عند أول فشل؛ بلا تراجع. | نعم |
-| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
+| `press_dpad` | تضغط `UP` أو `DOWN` أو `LEFT` أو `RIGHT` أو `SELECT` أو `BACK` أو `HOME` (`repeat` من 1 إلى 20)؛ ومفاتيح الألوان `RED` و`GREEN` و`YELLOW` و`BLUE` على ويب التلفاز وAndroid وAndroid TV؛ وعلى Tizen أيضاً `MEDIA_PLAY` و`MEDIA_PAUSE` و`MEDIA_PLAY_PAUSE` و`MEDIA_STOP` و`MEDIA_FAST_FORWARD` و`MEDIA_REWIND` و`MEDIA_NEXT` و`MEDIA_PREVIOUS` و`IME_DONE` و`IME_CANCEL` (مفتاحا Done وCancel في لوحة مفاتيح تلفاز Samsung) (على Tizen فقط؛ وترفضها المنصات الأخرى بالرمز `UNSUPPORTED_CAPABILITY`). ويُرفض `HOME` على Tizen. | نعم |
 | `wait_for` | تنتظر حتى يتحقق شرط. راجع [الانتظار والتحقق](waits-assertions.md). | لا |
 | `assert_state` | تفحص شرطاً على مراقبة جديدة واحدة؛ وعدم تحققه فشل. بعد زر يمرّر الشاشة مباشرةً استخدم `wait_for` ([السبب](waits-assertions.md#بعد-زر-يمرر-الشاشة)). | لا |
 | `get_focused_element` | تعيد العنصر الوحيد الذي عليه التركيز (`ELEMENT_NOT_FOUND` إن لم يوجد) في `element`، وبجانبه في `data` (لا داخل `element`) الحقل `texts`: النصوص الظاهرة في ذلك العنصر وفي ما بداخله (العنصر الذي لا نص فيه يعطي اسمه المتاح؛ 20 نصاً على الأكثر). وتفشل إذا كان التركيز على عدة عناصر؛ انظر [عنصران عليهما التركيز](waits-assertions.md#عنصران-عليهما-التركيز). | لا |
@@ -124,7 +124,7 @@ Antigravity (`agy`): `agy mcp add fahis <path-to-fahis> mcp`. إعداد MCP ف�
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص أو خالف أحدها في حالة الأحرف فقط؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تعيد هذه الرسالة أي قيمة. وإذا كان `kind` في الشرط أو `op` في الإجراء نفسه خطأً فالرسالة تذكر موضعه فقط.
+لا يُذكر اسم الحقل غير المعروف إلا إذا كان حقلاً في إحدى أدوات فاحِص أو خالف أحدها في حالة الأحرف فقط؛ وأي اسم آخر يُحسب عدده ولا يُعاد (`1 unknown field`)، لأنه نص كتبه المستدعي. ولا تعيد هذه الرسالة أي قيمة. وعندما يكون الاسم غير المعروف قريباً من حقل مقبول واحد فقط هناك (خطأ في الكتابة، أو اختلاف في حالة الأحرف، أو `_` أو `-`)، تذكر الرسالة أيضاً اسم فاحِص لذلك الحقل: `1 unknown field (did you mean "timeoutMs"?)`. ولا يُعاد اسم المستدعي، لأن الردود تُحفظ في السجلات والمحادثات وقد يحمل الاسم ما هو خاص. ويبقى الاستدعاء مرفوضاً: فاحِص لا يصحّحه أبداً. وإذا كان `kind` في الشرط أو `op` في الإجراء نفسه خطأً فالرسالة تذكر موضعه فقط.
 
 الإجراءات المسموحة في `execute_batch`: `tap` و`long_press` و`fill` و`swipe` و`navigate` و`press_dpad` و`launch` و`terminate` و`wait` و`assert`، و[الإجراءات الجديدة](#الإجراءات-الجديدة) `open_link` و`press_key` و`hide_keyboard` و`erase_text` و`clear_state` و`add_media`. حقولها هي نفسها حقول خطوات YAML (راجع [اختبارات YAML](yaml-tests.md))، وتُكتب بالشكل `{"op": "tap", "target": {...}}`.
 

@@ -175,6 +175,25 @@ func TestMediaKeysRefusedOnWebOS(t *testing.T) {
 	}
 }
 
+func TestKeyboardKeysRefusedOnWebOS(t *testing.T) {
+	f := newFakeCDP(t, probeTable(nil, ""))
+	c := dialFake(t, f)
+	d, err := New(context.Background(), c, Options{Platform: driver.WebOS, AppID: "demo-web", Back: WebOSBack})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"IME_DONE", "IME_CANCEL"} {
+		n := len(f.methods())
+		err := press(d, k, 0)
+		if errcode.CodeOf(err) != errcode.UnsupportedCapability || !strings.Contains(err.Error(), k) || !strings.Contains(err.Error(), "Samsung TV keyboard") {
+			t.Fatalf("%s: got %v", k, err)
+		}
+		if len(f.methods()) != n || len(keyEvents(f)) != 0 {
+			t.Fatalf("%s sent a key event", k)
+		}
+	}
+}
+
 func TestRepeatBounds(t *testing.T) {
 	d, _ := newTestDriver(t, nil, TizenBack, "")
 	for _, r := range []int{-1, 21} {
@@ -208,6 +227,7 @@ func TestKeySequences(t *testing.T) {
 		{"MEDIA_PLAY", "MediaPlay", 415, ""}, {"MEDIA_PAUSE", "MediaPause", 19, ""}, {"MEDIA_PLAY_PAUSE", "MediaPlayPause", 10252, ""},
 		{"MEDIA_STOP", "MediaStop", 413, ""}, {"MEDIA_FAST_FORWARD", "MediaFastForward", 417, ""}, {"MEDIA_REWIND", "MediaRewind", 412, ""},
 		{"MEDIA_NEXT", "MediaTrackNext", 10233, ""}, {"MEDIA_PREVIOUS", "MediaTrackPrevious", 10232, ""},
+		{"IME_DONE", "Unidentified", 65376, ""}, {"IME_CANCEL", "Unidentified", 65385, ""},
 		{"RED", "ColorF0Red", 403, ""}, {"GREEN", "ColorF1Green", 404, ""}, {"YELLOW", "ColorF2Yellow", 405, ""}, {"BLUE", "ColorF3Blue", 406, ""},
 		{"ENTER", "Enter", 13, "\r"}, {"DEL", "Backspace", 8, ""}, {"TAB", "Tab", 9, ""},
 	}

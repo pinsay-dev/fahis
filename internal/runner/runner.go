@@ -1161,6 +1161,13 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 				Message: "step " + ref.id + ": measure_layers works only on a tizen target with devtools (a browser)"}
 			return false
 		}
+		if s.Action.Op == action.OpPressDPad && !(s.Optional && r.o.AllowOptional) {
+			if err := driver.CheckKeyPlatform(s.Action.Key, op.Platform); err != nil {
+				unsupported = &StepResult{ID: ref.id, Op: opOf(s), Status: StepFailed, ErrorCode: string(errcode.UnsupportedCapability),
+					Message: "step " + ref.id + ": " + errMsg(err)}
+				return false
+			}
+		}
 		for _, c := range preflightCaps(s) {
 			cp := op.Capabilities.Get(c)
 			if cp.Status != driver.StatusUnsupported || (s.Optional && r.o.AllowOptional) {

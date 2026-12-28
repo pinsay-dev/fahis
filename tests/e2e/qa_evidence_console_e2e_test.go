@@ -59,7 +59,8 @@ func consoleQARead(t *testing.T, ev *runner.Evidence) []runner.EvidenceRow {
 	return consoleRows(ev)
 }
 
-// consoleQARow is the one row whose text or places hold marker, as text.
+// consoleQARow is the one row whose text or places hold marker, as text. The page logs each marker once: a second equal line
+// would be in the same row.
 func consoleQARow(t *testing.T, rows []runner.EvidenceRow, marker string) string {
 	t.Helper()
 	re := regexp.MustCompile(`\b` + marker + `\b`)
@@ -67,6 +68,9 @@ func consoleQARow(t *testing.T, rows []runner.EvidenceRow, marker string) string
 	for _, r := range rows {
 		if s := r.Text + " | " + strings.Join(r.Places, " | "); re.MatchString(s) {
 			hits = append(hits, s)
+			if r.Count != 0 {
+				t.Errorf("%s was logged %d times, want once", marker, r.Count)
+			}
 		}
 	}
 	if len(hits) != 1 {
@@ -127,7 +131,7 @@ func TestEvidenceConsoleQASecretInOddPlaces(t *testing.T) {
 	}
 	thrown := 0
 	for _, row := range rows {
-		if row.Source == "exception" && row.Text == "Object" {
+		if row.Source == "exception" && row.Text == "Object" && row.Count == 0 {
 			thrown++
 		}
 	}
@@ -370,4 +374,59 @@ func TestEvidenceConsoleQAWhiteSpace(t *testing.T) {
 			t.Errorf("%s: the %s is in the row", c.marker, c.what)
 		}
 	}
+}
+
+// Errors that the browser itself builds, from the same place and with two private values in turn: one row for each kind,
+// with the same counts in every report, and neither value anywhere. AC 7, 8, 9, 11, 16.
+func TestEvidenceConsoleQAJoinedErrors(t *testing.T) {
+	skipWithoutChrome(t)
+	typed, shown := consoleSecret(t), consoleSecret(t)
+	port := startConsoleQAPage(t, typed, `
+    if (!window.once) {
+      window.once = true;
+      var shown = id('shown').textContent;
+      var make = function (name, v) { return new Error(name + ' ' + v); };
+      var round = function (v) {
+        console.error(make('J1', v));
+        setTimeout(function () { throw make('J2', v); }, 0);
+        Promise.reject(make('J3', v));
+        new Image().src = 'missing-j4.png?n=' + i + '&k=' + v; // the browser asks once for one address
+        console.log('J5');
+      };
+      for (var i = 0; i < 6; i++) { round(i % 2 ? shown : S); }
+    }`)
+	evalSpeedPage(t, port, `document.getElementById('shown').textContent = `+jsonQ(shown))
+	dir := consoleQAProject(t, port, "errors")
+	rig := newTBRig(t)
+	s := &tbSteps{}
+	s.assert(predExists("shown"))
+	s.fill("name", typed)
+	s.dpad("SELECT")
+	s.wait(predText("seen", "logged"))
+	s.assert(predExists(evidenceQAMissing))
+	file := writeConsoleTest(t, dir, "joined.fahis.yaml", "evidence console joined errors", s, "")
+	r := runEvidence(t, rig, dir, file, "--report", "json,html,md,junit")
+	rig.noToolCalls()
+	ev := r.evidence(t)
+	rows := consoleQARead(t, ev)
+	sources := map[string]string{"console": "J1", "exception": "J2", "rejection": "J3", "browser": ""}
+	for _, row := range rows {
+		marker, ok := sources[row.Source]
+		delete(sources, row.Source)
+		if !ok || row.Count != 6 || row.Level != "error" || row.LastAt == nil || row.LastAt.Before(row.At) || !strings.Contains(row.Text, marker) {
+			t.Errorf("row = %+v, want one of 6 errors for each source", row)
+		}
+	}
+	if len(sources) > 0 || ev.Counts.PageErrors != 24 || ev.Counts.ConsoleLines != 24 || ev.Cut != nil {
+		t.Errorf("no row of %v; counts %+v, cut %+v, want 24 errors in 4 rows", sources, ev.Counts, ev.Cut)
+	}
+	for lang, joined := range map[string]string{"en": "(×6, last at", "ar": "(×6، وآخرها"} {
+		page := evidenceQAText(evidenceQATimeline(t, evidenceQAReport(t, rig, dir, r, "html", lang)))
+		md := evidenceQAReport(t, rig, dir, r, "md", lang)
+		if h, m := strings.Count(page, joined), strings.Count(md, joined); h != 4 || m != 4 {
+			t.Errorf("%s: HTML has %d joined rows, Markdown %d, want 4", lang, h, m)
+		}
+	}
+	evidenceQAHolds(t, "JUnit", evidenceQAReport(t, rig, dir, r, "junit", "en"), "24 page errors")
+	consoleAssertAbsent(t, "joined errors", rig, dir, r, append(consoleSecretForms(typed), consoleSecretForms(shown)...))
 }

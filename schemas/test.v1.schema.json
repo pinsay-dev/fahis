@@ -1307,7 +1307,9 @@
                 "MEDIA_FAST_FORWARD",
                 "MEDIA_REWIND",
                 "MEDIA_NEXT",
-                "MEDIA_PREVIOUS"
+                "MEDIA_PREVIOUS",
+                "IME_DONE",
+                "IME_CANCEL"
               ]
             },
             "repeat": {
@@ -1999,7 +2001,9 @@
                   "MEDIA_FAST_FORWARD",
                   "MEDIA_REWIND",
                   "MEDIA_NEXT",
-                  "MEDIA_PREVIOUS"
+                  "MEDIA_PREVIOUS",
+                  "IME_DONE",
+                  "IME_CANCEL"
                 ]
               }
             },
