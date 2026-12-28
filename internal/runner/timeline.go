@@ -209,6 +209,16 @@ func (tl *timeline) evidence(stepID string, failedAt time.Time, c *consoleResult
 					rows[i].OrderUncertain = true
 					break
 				}
+				if rows[i].LastAt != nil {
+					d = rows[i].LastAt.Sub(r.At)
+					if d < 0 {
+						d = -d
+					}
+					if d < c.clockErr {
+						rows[i].OrderUncertain = true
+						break
+					}
+				}
 			}
 		}
 	}
@@ -237,6 +247,15 @@ func (tl *timeline) evidence(stepID string, failedAt time.Time, c *consoleResult
 			ms = 0
 		}
 		rows[i].BeforeMs = ms
+		if rows[i].LastAt != nil {
+			lastMs := failedAt.Sub(*rows[i].LastAt).Milliseconds()
+			if lastMs < 0 {
+				lastMs = 0
+			}
+			rows[i].LastBeforeMs = &lastMs
+			lastAt := rows[i].LastAt.UTC().Truncate(time.Millisecond)
+			rows[i].LastAt = &lastAt
+		}
 		rows[i].At = rows[i].At.UTC().Truncate(time.Millisecond)
 	}
 	counts := tl.counts

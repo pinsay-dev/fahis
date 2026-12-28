@@ -5,7 +5,9 @@ import (
 	"errors"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pinsay-dev/fahis/internal/driver/webtv"
 	"github.com/pinsay-dev/fahis/internal/redact"
@@ -22,6 +24,10 @@ const (
 	consoleApproxOver    = 50 * time.Millisecond
 	consoleTooManyValues = "too_many_values"
 )
+
+// consoleWorkWithin is how long reading and masking the console may take together; a variable so that a test can
+// shorten it.
+var consoleWorkWithin = 1800 * time.Millisecond
 
 // consoleResult is what reading the page's console adds to one attempt's evidence.
 type consoleResult struct {
@@ -40,6 +46,7 @@ type consoleResult struct {
 // readConsole reads the page's console for a failed attempt when privacy.failureConsole asks for it. parent is the run's
 // context: the attempt's own may have ended.
 func (e *executor) readConsole(parent context.Context, op *target.Opened, failedAt time.Time) *consoleResult {
+	began := time.Now()
 	mode := ""
 	switch setting := e.r.o.Config.Privacy.FailureConsole; setting {
 	case "errors", "all":
@@ -124,28 +131,6 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 	}
 	res.consoleLines = len(candidates)
 
-	keep := make([]bool, len(candidates))
-	from := len(candidates) - consoleMaxLines
-	if from < 0 {
-		from = 0
-	}
-	for i := from; i < len(candidates); i++ {
-		keep[i] = true
-	}
-	olderErrors := 0
-	for i := from - 1; i >= 0 && olderErrors < consoleMaxOldErrors; i-- {
-		if candidates[i].Level == "error" {
-			keep[i] = true
-			olderErrors++
-		}
-	}
-	kept := 0
-	for _, ok := range keep {
-		if ok {
-			kept++
-		}
-	}
-	res.cutConsole = len(candidates) - kept
 	res.tooLong = log.TooLong
 	res.clockErr = clockErr
 	res.approximate = approximate
@@ -159,34 +144,116 @@ func (e *executor) readConsole(parent context.Context, op *target.Opened, failed
 	if !log.PageLoaded.IsZero() && !log.PageLoaded.After(end) {
 		res.rows = append(res.rows, EvidenceRow{Kind: "page_loaded", At: log.PageLoaded})
 	}
-	for i, entry := range candidates {
-		if !keep[i] {
+	type group struct {
+		row    EvidenceRow
+		first  int
+		lastAt time.Time
+		count  int
+	}
+	type groupKey struct {
+		level, source, text, places string
+		shortened                   bool
+	}
+	type rawKey struct{ level, source, text, url, places string }
+	var short []string
+	for _, s := range e.r.secrets {
+		if n := utf8.RuneCountInString(s); n == 1 || n == 2 {
+			short = append(short, s)
+		}
+	}
+	shown := func(s string) string { return redact.Text(s, redact.Policy{SecretValues: short}) }
+	masked := map[rawKey]EvidenceRow{}
+	byKey := map[groupKey]*group{}
+	var groups []*group
+	for i := len(candidates) - 1; i >= 0; i-- {
+		if time.Since(began) >= consoleWorkWithin {
+			ev.Incomplete = true
+			break
+		}
+		entry := candidates[i]
+		var row EvidenceRow
+		if entry.Render == nil {
+			var places strings.Builder
+			for _, p := range entry.Places {
+				places.WriteString(strconv.Quote(p.Func) + " " + strconv.Quote(p.URL) + " " + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Col) + "\n")
+			}
+			rk := rawKey{entry.Level, entry.Source, entry.Text, entry.URL, places.String()}
+			cached, ok := masked[rk]
+			if ok {
+				row = cached
+			} else {
+				row = maskEntry(masker, entry)
+				masked[rk] = row
+			}
+		} else {
+			row = maskEntry(masker, entry)
+		}
+		places := make([]string, len(row.Places))
+		for j, p := range row.Places {
+			places[j] = shown(p)
+		}
+		gk := groupKey{row.Level, row.Source, shown(row.Text), strings.Join(places, "\n"), row.Shortened}
+		if g, ok := byKey[gk]; ok {
+			g.count++
+			g.first = i
 			continue
 		}
-		row := EvidenceRow{Kind: "console", At: entry.At, Level: entry.Level, Source: entry.Source}
-		text, places, cut := entry.Text, entry.Places, false
-		if entry.Render != nil {
-			text, places, cut = entry.Render(masker.Known)
+		g := &group{row: row, first: i, lastAt: entry.At, count: 1}
+		byKey[gk] = g
+		groups = append(groups, g)
+	}
+	var kept []*group
+	olderErrors := 0
+	for i, g := range groups {
+		switch {
+		case i < consoleMaxLines:
+			kept = append(kept, g)
+		case g.row.Level == "error" && olderErrors < consoleMaxOldErrors:
+			kept = append(kept, g)
+			olderErrors++
 		}
-		if entry.Source == "browser" && entry.URL != "" {
-			text += " " + entry.URL
-		}
-		if cut {
-			row.Text, row.Shortened = masker.CutLine(text, consoleTextLimit)
-		} else {
-			row.Text, row.Shortened = masker.Line(text, consoleTextLimit)
-		}
-		for _, p := range places {
-			fn, _ := masker.Line(p.Func, consoleFuncLimit)
-			url, _ := masker.Line(p.URL, consoleURLLimit)
-			loc := url + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Col)
-			if p.Func != "" {
-				loc = fn + " (" + loc + ")"
-			}
-			row.Places = append(row.Places, loc)
+	}
+	sort.SliceStable(kept, func(i, j int) bool { return kept[i].first < kept[j].first })
+	shownLines := 0
+	for _, g := range kept {
+		shownLines += g.count
+		row := g.row
+		row.At = candidates[g.first].At
+		if g.count > 1 {
+			row.Count = g.count
+			at := g.lastAt
+			row.LastAt = &at
 		}
 		res.rows = append(res.rows, row)
 	}
+	res.cutConsole = len(candidates) - shownLines
 	res.ev = ev
 	return res
+}
+
+// maskEntry is one console line as a row, with every private value masked.
+func maskEntry(m *redact.LineMasker, entry webtv.ConsoleEntry) EvidenceRow {
+	row := EvidenceRow{Kind: "console", At: entry.At, Level: entry.Level, Source: entry.Source}
+	text, places, cut := entry.Text, entry.Places, false
+	if entry.Render != nil {
+		text, places, cut = entry.Render(m.Known)
+	}
+	if entry.Source == "browser" && entry.URL != "" {
+		text += " " + entry.URL
+	}
+	if cut {
+		row.Text, row.Shortened = m.CutLine(text, consoleTextLimit)
+	} else {
+		row.Text, row.Shortened = m.Line(text, consoleTextLimit)
+	}
+	for _, p := range places {
+		fn, _ := m.Line(p.Func, consoleFuncLimit)
+		url, _ := m.Line(p.URL, consoleURLLimit)
+		loc := url + ":" + strconv.Itoa(p.Line) + ":" + strconv.Itoa(p.Col)
+		if p.Func != "" {
+			loc = fn + " (" + loc + ")"
+		}
+		row.Places = append(row.Places, loc)
+	}
+	return row
 }

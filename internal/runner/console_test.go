@@ -92,6 +92,13 @@ func consoleOptions(op target.Opener, keys, mode string) Options {
 // directConsoleEvidence calls the console read and the timeline without an attempt, with fixed clocks.
 func directConsoleEvidence(t *testing.T, log webtv.ConsoleLog, attemptStart, failedAt time.Time) (*Evidence, *consoleDriver) {
 	t.Helper()
+	return directConsoleEvidenceWith(t, log, nil, nil, attemptStart, failedAt)
+}
+
+// directConsoleEvidenceWith is directConsoleEvidence with the run's secrets and the timeline's key rows. It checks that every
+// line is either in a row or counted as cut.
+func directConsoleEvidenceWith(t *testing.T, log webtv.ConsoleLog, secrets []string, keyRows []EvidenceRow, attemptStart, failedAt time.Time) (*Evidence, *consoleDriver) {
+	t.Helper()
 	d := &consoleDriver{fakeDriver: &fakeDriver{}, read: func(context.Context) (webtv.ConsoleLog, error) {
 		return log, nil
 	}}
@@ -99,11 +106,35 @@ func directConsoleEvidence(t *testing.T, log webtv.ConsoleLog, attemptStart, fai
 	defer sess.Close(context.Background())
 	op := &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}
 	o := Options{Config: config.Config{Privacy: config.Privacy{FailureConsole: "all"}}}
-	r := &runCtx{o: o}
-	tl := &timeline{keys: "off", attemptStart: attemptStart}
+	r := &runCtx{o: o, secrets: secrets}
+	tl := &timeline{keys: "off", attemptStart: attemptStart, actions: keyRows}
 	e := &executor{r: r, tl: tl}
 	res := e.readConsole(t.Context(), op, failedAt)
-	return tl.evidence("bad", failedAt, res), d
+	ev := tl.evidence("bad", failedAt, res)
+	checkConsoleSum(t, ev)
+	return ev, d
+}
+
+// checkConsoleSum checks that the lines of the console rows (their counts) and the cut ones are all the lines seen.
+func checkConsoleSum(t *testing.T, ev *Evidence) {
+	t.Helper()
+	sum := 0
+	for _, r := range ev.Rows {
+		if r.Kind != "console" {
+			continue
+		}
+		if r.Count > 1 {
+			sum += r.Count
+		} else {
+			sum++
+		}
+	}
+	if ev.Cut != nil {
+		sum += ev.Cut.ConsoleLines
+	}
+	if sum != ev.Counts.ConsoleLines {
+		t.Fatalf("rows and cut hold %d lines, counts.consoleLines = %d", sum, ev.Counts.ConsoleLines)
+	}
 }
 
 func TestConsoleStatusesAndReasons(t *testing.T) {
@@ -817,5 +848,329 @@ func TestConsoleReadEndsWithTheRun(t *testing.T) {
 	res := e.readConsole(ctx, &target.Opened{Session: sess, TargetMode: target.TizenModeDevTools}, time.Now())
 	if !errors.Is(ended, context.Canceled) || res.ev == nil || res.ev.Status != "failed" || len(res.rows) != 0 {
 		t.Fatalf("the read ended with %v, evidence %+v", ended, res.ev)
+	}
+}
+
+func consoleRowsOf(ev *Evidence) []EvidenceRow {
+	var rows []EvidenceRow
+	for _, r := range ev.Rows {
+		if r.Kind == "console" {
+			rows = append(rows, r)
+		}
+	}
+	return rows
+}
+
+// repeatLog makes a log whose lines stand at base+i ms; the failure is at base+len+100 ms.
+type repeatLines struct {
+	base    time.Time
+	entries []webtv.ConsoleEntry
+}
+
+func (l *repeatLines) add(level, text string) {
+	l.entries = append(l.entries, webtv.ConsoleEntry{
+		At: l.base.Add(time.Duration(len(l.entries)) * time.Millisecond), Level: level, Source: "console", Text: text,
+	})
+}
+
+func (l *repeatLines) read(t *testing.T, secrets []string, keyRows []EvidenceRow) *Evidence {
+	t.Helper()
+	failedAt := l.base.Add(time.Duration(len(l.entries)+100) * time.Millisecond)
+	log := webtv.ConsoleLog{Entries: l.entries, ClockError: 2 * time.Millisecond}
+	ev, _ := directConsoleEvidenceWith(t, log, secrets, keyRows, l.base.Add(-time.Hour), failedAt)
+	return ev
+}
+
+func newRepeatLines() *repeatLines {
+	return &repeatLines{base: time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)}
+}
+
+func TestConsoleRepeatedLinesAreOneRow(t *testing.T) {
+	t.Run("118 equal lines among 2 others", func(t *testing.T) {
+		l := newRepeatLines()
+		l.add("log", "before")
+		for i := 0; i < 118; i++ {
+			l.add("error", "same")
+		}
+		l.add("log", "after")
+		ev := l.read(t, nil, nil)
+		rows := consoleRowsOf(ev)
+		if len(rows) != 3 || ev.Counts.ConsoleLines != 120 || ev.Cut != nil {
+			t.Fatalf("rows=%d counts=%+v cut=%+v", len(rows), ev.Counts, ev.Cut)
+		}
+		r := rows[1]
+		failed := l.base.Add(220 * time.Millisecond)
+		if r.Text != "same" || r.Count != 118 || !r.At.Equal(l.base.Add(time.Millisecond)) ||
+			r.LastAt == nil || !r.LastAt.Equal(l.base.Add(118*time.Millisecond)) ||
+			r.LastBeforeMs == nil || *r.LastBeforeMs != failed.Sub(l.base.Add(118*time.Millisecond)).Milliseconds() {
+			t.Fatalf("row = %+v", r)
+		}
+		if rows[0].Count != 0 || rows[0].LastAt != nil || rows[0].LastBeforeMs != nil {
+			t.Fatalf("single row = %+v", rows[0])
+		}
+	})
+	t.Run("5 different lines in turn, 30 rounds", func(t *testing.T) {
+		l := newRepeatLines()
+		single := 0
+		for round := 0; round < 30; round++ {
+			for k := 0; k < 5; k++ {
+				l.add("log", fmt.Sprintf("loop-%d", k))
+			}
+			n := 2
+			if round >= 24 {
+				n = 1
+			}
+			for j := 0; j < n; j++ {
+				l.add("log", fmt.Sprintf("single-%02d", single))
+				single++
+			}
+		}
+		ev := l.read(t, nil, nil)
+		rows := consoleRowsOf(ev)
+		if single != 54 || len(rows) != 59 || ev.Cut != nil {
+			t.Fatalf("single=%d rows=%d cut=%+v", single, len(rows), ev.Cut)
+		}
+		for _, r := range rows {
+			if strings.HasPrefix(r.Text, "loop-") != (r.Count == 30) || (r.Count == 0 && !strings.HasPrefix(r.Text, "single-")) {
+				t.Fatalf("row = %+v", r)
+			}
+		}
+	})
+	t.Run("a different part is its own row", func(t *testing.T) {
+		exact := strings.Repeat("word ", 100) // 500 characters
+		long := exact + "more"
+		cases := map[string][2]webtv.ConsoleEntry{
+			"level":     {{Level: "log", Source: "console", Text: "x"}, {Level: "warning", Source: "console", Text: "x"}},
+			"source":    {{Level: "error", Source: "console", Text: "x"}, {Level: "error", Source: "exception", Text: "x"}},
+			"text":      {{Level: "log", Source: "console", Text: "x"}, {Level: "log", Source: "console", Text: "y"}},
+			"place":     {{Level: "error", Source: "exception", Text: "x", Places: []webtv.Place{{Func: "f", URL: "https://h/a.js", Line: 1, Col: 2}}}, {Level: "error", Source: "exception", Text: "x", Places: []webtv.Place{{Func: "f", URL: "https://h/a.js", Line: 1, Col: 3}}}},
+			"shortened": {{Level: "log", Source: "console", Text: exact}, {Level: "log", Source: "console", Text: long}},
+		}
+		for name, pair := range cases {
+			t.Run(name, func(t *testing.T) {
+				l := newRepeatLines()
+				for _, e := range pair {
+					l.add(e.Level, e.Text)
+					l.entries[len(l.entries)-1].Source = e.Source
+					l.entries[len(l.entries)-1].Places = e.Places
+				}
+				ev := l.read(t, nil, nil)
+				if rows := consoleRowsOf(ev); len(rows) != 2 {
+					t.Fatalf("rows = %+v", rows)
+				}
+			})
+		}
+		t.Run("the same, twice, is one", func(t *testing.T) {
+			l := newRepeatLines()
+			l.add("log", long)
+			l.add("log", long)
+			if rows := consoleRowsOf(l.read(t, nil, nil)); len(rows) != 1 || rows[0].Count != 2 || !rows[0].Shortened {
+				t.Fatalf("rows = %+v", rows)
+			}
+		})
+	})
+	t.Run("lines that differ only in a known secret look alike", func(t *testing.T) {
+		secrets := []string{"alphasecret99", "betasecret77"}
+		l := newRepeatLines()
+		l.add("log", "token alphasecret99 failed at https://host/p?a=1")
+		l.add("log", "token betasecret77 failed at https://host/p?a=2")
+		ev := l.read(t, secrets, nil)
+		rows := consoleRowsOf(ev)
+		if len(rows) != 1 || rows[0].Count != 2 {
+			t.Fatalf("rows = %+v", rows)
+		}
+		same := newRepeatLines()
+		same.add("log", "token betasecret77 failed at https://host/p?a=2")
+		same.add("log", "token betasecret77 failed at https://host/p?a=2")
+		if a, b := resultJSON(t, ev), resultJSON(t, same.read(t, secrets, nil)); a != b {
+			t.Fatalf("differs from two equal lines:\n%s\n%s", a, b)
+		}
+	})
+	t.Run("two addresses that differ only in the query", func(t *testing.T) {
+		l := newRepeatLines()
+		l.add("error", "failed https://host/api?id=1")
+		l.add("error", "failed https://host/api?id=2")
+		ev := l.read(t, nil, nil)
+		rows := consoleRowsOf(ev)
+		if len(rows) != 1 || rows[0].Count != 2 {
+			t.Fatalf("rows = %+v", rows)
+		}
+		same := newRepeatLines()
+		same.add("error", "failed https://host/api?id=2")
+		same.add("error", "failed https://host/api?id=2")
+		if a, b := resultJSON(t, ev), resultJSON(t, same.read(t, nil, nil)); a != b {
+			t.Fatalf("differs from two equal lines:\n%s\n%s", a, b)
+		}
+	})
+	t.Run("short secrets inside a word", func(t *testing.T) {
+		l := newRepeatLines()
+		l.add("log", "id42x")
+		l.add("log", "id77x")
+		ev := l.read(t, []string{"42", "77"}, nil)
+		rows := consoleRowsOf(ev)
+		if len(rows) != 1 || rows[0].Count != 2 {
+			t.Fatalf("rows = %+v", rows)
+		}
+		same := newRepeatLines()
+		same.add("log", "id77x")
+		same.add("log", "id77x")
+		if a, b := resultJSON(t, ev), resultJSON(t, same.read(t, []string{"42", "77"}, nil)); a != b {
+			t.Fatalf("differs from two equal lines:\n%s\n%s", a, b)
+		}
+		if rows := consoleRowsOf(l.read(t, nil, nil)); len(rows) != 2 {
+			t.Fatalf("without the secrets: rows = %+v", rows)
+		}
+	})
+	t.Run("the oldest line repeated as the newest is kept at its first time", func(t *testing.T) {
+		l := newRepeatLines()
+		for i := 0; i < 150; i++ {
+			l.add("log", fmt.Sprintf("line-%03d", i))
+		}
+		l.add("log", "line-000")
+		ev := l.read(t, nil, nil)
+		rows := consoleRowsOf(ev)
+		if len(rows) != 100 || ev.Cut == nil || ev.Cut.ConsoleLines != 50 {
+			t.Fatalf("rows=%d cut=%+v", len(rows), ev.Cut)
+		}
+		r := rows[0]
+		if r.Text != "line-000" || r.Count != 2 || !r.At.Equal(l.base) || r.LastAt == nil || !r.LastAt.Equal(l.base.Add(150*time.Millisecond)) {
+			t.Fatalf("first row = %+v", r)
+		}
+		if rows[1].Text != "line-051" {
+			t.Fatalf("second row = %+v", rows[1])
+		}
+	})
+	t.Run("old errors after the newest 100", func(t *testing.T) {
+		l := newRepeatLines()
+		for i := 0; i < 130; i++ {
+			l.add("error", fmt.Sprintf("bad-%03d", i))
+		}
+		for i := 0; i < 100; i++ {
+			l.add("log", fmt.Sprintf("ok-%03d", i))
+		}
+		ev := l.read(t, nil, nil)
+		rows := consoleRowsOf(ev)
+		var logs, errs []string
+		for _, r := range rows {
+			if r.Level == "error" {
+				errs = append(errs, r.Text)
+			} else {
+				logs = append(logs, r.Text)
+			}
+		}
+		if len(logs) != 100 || len(errs) != 20 || errs[0] != "bad-110" || errs[19] != "bad-129" {
+			t.Fatalf("logs=%d errors=%v", len(logs), errs)
+		}
+	})
+	t.Run("order uncertain by the last line", func(t *testing.T) {
+		key := time.Date(2026, 12, 28, 10, 0, 1, 0, time.UTC)
+		keyRows := []EvidenceRow{{Kind: "key", At: key, Key: "RIGHT"}}
+		for _, c := range []struct {
+			name        string
+			first, mid  time.Duration
+			last        time.Duration
+			uncertain   bool
+			withMiddles bool
+		}{
+			{"only the last", -100 * time.Millisecond, 0, time.Millisecond, true, false},
+			{"neither, one in the middle", -100 * time.Millisecond, 0, 100 * time.Millisecond, false, true},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				l := &repeatLines{base: key}
+				at := func(d time.Duration) {
+					l.entries = append(l.entries, webtv.ConsoleEntry{At: key.Add(d), Level: "log", Source: "console", Text: "same"})
+				}
+				at(c.first)
+				if c.withMiddles {
+					at(c.mid)
+				}
+				at(c.last)
+				failedAt := key.Add(time.Second)
+				log := webtv.ConsoleLog{Entries: l.entries, ClockError: 2 * time.Millisecond}
+				ev, _ := directConsoleEvidenceWith(t, log, nil, keyRows, key.Add(-time.Hour), failedAt)
+				rows := consoleRowsOf(ev)
+				if len(rows) != 1 || rows[0].Count < 2 || rows[0].OrderUncertain != c.uncertain {
+					t.Fatalf("rows = %+v", rows)
+				}
+			})
+		}
+	})
+	t.Run("lines of one time keep the order of the browser", func(t *testing.T) {
+		l := newRepeatLines()
+		for i := 0; i < 10; i++ {
+			l.add("log", fmt.Sprintf("w-%d", 9-i))
+			l.entries[i].At = l.base
+		}
+		for i, r := range consoleRowsOf(l.read(t, nil, nil)) {
+			if r.Text != fmt.Sprintf("w-%d", 9-i) {
+				t.Fatalf("row %d = %+v", i, r)
+			}
+		}
+	})
+	t.Run("no time to mask", func(t *testing.T) {
+		old := consoleWorkWithin
+		consoleWorkWithin = 0
+		t.Cleanup(func() { consoleWorkWithin = old })
+		l := newRepeatLines()
+		for i := 0; i < 120; i++ {
+			level := "log"
+			if i%10 == 0 {
+				level = "error"
+			}
+			l.add(level, fmt.Sprintf("line-%03d", i))
+		}
+		ev := l.read(t, nil, nil)
+		if len(consoleRowsOf(ev)) != 0 || ev.Cut == nil || ev.Cut.ConsoleLines != 120 || ev.Console == nil || !ev.Console.Incomplete ||
+			ev.Counts.ConsoleLines != 120 || ev.Counts.PageErrors != 12 {
+			t.Fatalf("evidence = %+v cut=%+v console=%+v", ev, ev.Cut, ev.Console)
+		}
+	})
+	t.Run("a log without repeats has no new field", func(t *testing.T) {
+		l := newRepeatLines()
+		for i := 0; i < 5; i++ {
+			l.add("log", fmt.Sprintf("line-%d", i))
+		}
+		b := resultJSON(t, l.read(t, nil, nil))
+		for _, f := range []string{`"count"`, `"lastAt"`, `"lastBeforeFailureMs"`, `"incomplete"`} {
+			if strings.Contains(b, f) {
+				t.Fatalf("%s in %s", f, b)
+			}
+		}
+	})
+}
+
+func TestConsoleMaskingIsBoundedInTime(t *testing.T) {
+	var values []string
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	for i := 0; i < 2000; i++ {
+		b := make([]byte, 12)
+		x := uint64(i)*2654435761 + 12345
+		for j := range b {
+			x = x*6364136223846793005 + 1442695040888963407
+			b[j] = letters[(x>>33)%uint64(len(letters))]
+		}
+		values = append(values, string(b))
+	}
+	l := newRepeatLines()
+	for i := 0; i < 1000; i++ {
+		var line strings.Builder
+		for line.Len() < 5000 {
+			fmt.Fprintf(&line, "line %d value %s and more filler text here; ", i, values[(i*7+line.Len())%len(values)])
+		}
+		l.add("log", line.String())
+	}
+	began := time.Now()
+	ev := l.read(t, values, nil)
+	took := time.Since(began)
+	rows := consoleRowsOf(ev)
+	t.Logf("took %v (limit %v): %d rows, %d of 1000 lines cut, incomplete=%v", took, consoleWorkWithin, len(rows), ev.Cut.ConsoleLines, ev.Console.Incomplete)
+	if took > consoleWorkWithin+2*time.Second {
+		t.Fatalf("took %v", took)
+	}
+	b := resultJSON(t, rows)
+	for _, v := range values {
+		if strings.Contains(b, v) {
+			t.Fatalf("private value %q in the rows", v)
+		}
 	}
 }
