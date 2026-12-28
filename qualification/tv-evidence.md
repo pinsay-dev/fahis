@@ -12,12 +12,16 @@ the stated limits. A passing run sends the browser nothing new.
 - One Chromium 63 build; other old engines and TV browser builds were not run.
 - On Chromium 63 the page crashes when it logs one line of 70 MB, with the setting off and on.
 
-## Run 2026-12-28, the final code of the repeated lines, e54fdcd2
+## Run 2026-12-28, the repeated lines after the review, the code of e54fdcd2
 
 After the run below, Markdown chooses its 10 rows by the last line of each, and a run's secrets are replaced before a line is
 cut. All 71 `TestTizen…`, `TestSpeed…` and `TestEvidence…` tests pass on Chrome 159.0.8154.113 (1169 s) and on Chromium
 63.0.3239.0 (1345 s). On both, the page with five missing images has its repeating errors among Markdown's 10 rows, each at its
 first time. The 1,000 lines with 200 private values: 1.50 s and 1.55 s more, every line masked in time.
+
+After it only the order in which lines are masked changed (160bfaee: the newest 100, then older errors, then the rest). The 34
+`TestEvidence…` tests ran again on that code and pass on Chrome 159 (361 s) and Chromium 63 (497 s); the 1,000 lines: 1.46 s and
+1.58 s more.
 
 ## Run 2026-12-28, repeated console lines, the code of 6fd5b20e
 
