@@ -66,6 +66,8 @@ func TestFailurePictureHidesWhatWasTyped(t *testing.T) {
 		o.Root.AccessibilityLabel = label
 		return o
 	}
+	empty := loginScreen("Email", "Nobody")
+	empty.Root.Children[0].Hint = "Email"
 	for _, tc := range []struct {
 		name, typed string
 		shows       driver.RawObservation
@@ -75,6 +77,8 @@ func TestFailurePictureHidesWhatWasTyped(t *testing.T) {
 		{"another element", "zebra-7", loginScreen("zebra-7", "Welcome zebra-7!"), []driver.Bounds{atField, atLabel}},
 		{"the field when the app writes the text in another way", "5551234567", loginScreen("555 123 4567", "Nobody"), []driver.Bounds{atField}},
 		{"the field with a part of the text", "zebra-7", loginScreen("zeb", "Nobody"), []driver.Bounds{atField}},
+		{"not the field when it is empty again", "zebra-7", empty, nil},
+		{"the field when it tells no text", "zebra-7", loginScreen("", "Nobody"), []driver.Bounds{atField}},
 		{"one letter only where it stands alone", "e", loginScreen("e", "nothing here: e"), []driver.Bounds{atField, atLabel}},
 		{"one letter not inside words", "e", loginScreen("e", "Welcome here"), []driver.Bounds{atField}},
 		{"not a container whose label repeats what is inside", "zebra-7", container(loginScreen("zebra-7", "Nobody"), "Sign in zebra-7"), []driver.Bounds{atField}},

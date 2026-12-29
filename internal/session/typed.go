@@ -117,6 +117,15 @@ func (st *TypedStore) isField(n *driver.RawNode, path []int) bool {
 	return false
 }
 
+// showsEmpty reports whether a field is empty for certain: a phone gives its hint as its text, a page gives no text. A
+// native field with neither text nor hint can be one that does not tell its text.
+func showsEmpty(n *driver.RawNode, page bool) bool {
+	if page {
+		return n.Text == "" && len(n.Children) == 0
+	}
+	return n.Hint != "" && n.Text == n.Hint
+}
+
 func webPage(p driver.Platform) bool { return p == driver.Tizen || p == driver.WebOS }
 
 // shownPlaces returns where raw shows a text Fahis typed, a secret, or an element that is configured as sensitive. It
@@ -157,7 +166,7 @@ func (s *Session) shownPlaces(st *TypedStore, raw *driver.RawObservation) ([]dri
 		}
 		id := distiller.ElementID(n.ResourceID)
 		label := norm.NFC.String(n.AccessibilityLabel)
-		hide := m.Shows(n.Text) || st.isField(n, path) ||
+		hide := m.Shows(n.Text) || !showsEmpty(n, webPage(raw.Platform)) && st.isField(n, path) ||
 			id != "" && (slices.Contains(policy.SensitiveIDs, id) || slices.Contains(policy.SensitiveIDs, n.ResourceID)) ||
 			label != "" && slices.ContainsFunc(policy.SensitiveLabels, func(l string) bool { return norm.NFC.String(l) == label }) ||
 			// A label is often made of the texts inside: then those are hidden, not the whole container.
