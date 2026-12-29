@@ -39,8 +39,17 @@ func logAnswer(lines []string) string {
 	return string(b)
 }
 
-// endingHub is an Android hub session whose app shows no window until it is stopped; log is the phone's log.
-func endingHub(t *testing.T, log []string) (o *Opened, stops, logReads *int) {
+// deviceTime answers the hub's "mobile: getDeviceTime" for the format Fahis asks for.
+func deviceTime(body []byte, now string) (int, string) {
+	if !strings.Contains(string(body), `"MM-DD HH:mm:ss.SSS"`) {
+		return 500, `{"value":{"error":"unknown error","message":"format"}}`
+	}
+	return 200, `{"value":"` + now + `"}`
+}
+
+// endingHub is an Android hub session whose app shows no window until it is stopped; log is the phone's log, now the
+// seconds of the phone's time after it.
+func endingHub(t *testing.T, now string, log []string) (o *Opened, stops, logReads *int) {
 	t.Helper()
 	shortLaunchWait(t)
 	srv, x := tbSetup(t)
@@ -69,6 +78,11 @@ func endingHub(t *testing.T, log []string) (o *Opened, stops, logReads *int) {
 			return 200, `{"value":true}`
 		case strings.Contains(string(b), "mobile: queryAppState"):
 			return 200, `{"value":1}`
+		case strings.Contains(string(b), "mobile: getDeviceTime"):
+			if now == "" {
+				return 500, `{"value":{"error":"unknown error","message":"boom"}}`
+			}
+			return deviceTime(b, "12-29 07:03:"+now)
 		case exec != nil:
 			return exec(b)
 		case strings.Contains(string(b), "mobile: deviceInfo"):
@@ -89,7 +103,7 @@ func endingHub(t *testing.T, log []string) (o *Opened, stops, logReads *int) {
 // An app that calls System.exit() in onCreate (Galaxy S21 and S23): Android starts it again without end, no screen can be
 // read, and every later test of the session ended DRIVER_ERROR. The app is stopped and the test failed.
 func TestTestingBotAppThatEndsAsItStarts(t *testing.T) {
-	o, stops, logReads := endingHub(t, endingLog(20))
+	o, stops, logReads := endingHub(t, "03.000", endingLog(20))
 	for range 2 { // the error stays: the home screen that is left is not the app's
 		_, err := o.Session.Observe(t.Context())
 		if errcode.CodeOf(err) != errcode.PreconditionFailed || !errors.Is(err, driver.ErrAppCrashed) ||
@@ -111,14 +125,18 @@ func TestTestingBotAppThatEndsAsItStarts(t *testing.T) {
 
 // An app that is alive but shows no window yet is never stopped or called crashed.
 func TestTestingBotSlowAppIsNotStopped(t *testing.T) {
-	for name, log := range map[string][]string{
-		"one start":          append(endingLog(0), "12-29 07:03:11.000  1  1 I other: x"),
-		"two restarts":       endingLog(2),
-		"alive for 10 s":     append(endingLog(20), "12-29 07:03:13.000  1  1 I other: x"),
-		"nothing in the log": nil,
+	for name, tc := range map[string]struct {
+		now string
+		log []string
+	}{
+		"one start":           {"11.000", endingLog(0)},
+		"two restarts":        {"01.000", endingLog(2)},
+		"alive for 10 s":      {"13.000", endingLog(20)},
+		"nothing in the log":  {"11.000", nil},
+		"the time is unknown": {"", endingLog(20)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			o, stops, _ := endingHub(t, log)
+			o, stops, _ := endingHub(t, tc.now, tc.log)
 			_, err := o.Session.Observe(t.Context())
 			if errcode.CodeOf(err) != errcode.DriverError || errors.Is(err, driver.ErrAppCrashed) || *stops != 0 {
 				t.Fatalf("stopped %d times: %v", *stops, err)

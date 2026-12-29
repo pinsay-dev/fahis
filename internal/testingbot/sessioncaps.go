@@ -50,6 +50,10 @@ func Caps(in CapsInput) map[string]any {
 			caps["appium:locale"] = region
 		}
 	}
+	// A session whose logs TestingBot records for the user keeps the whole device log.
+	if !ios && recordLogs(in.TB.LogsMode()) == false {
+		caps["appium:logcatFilterSpecs"] = logcatFilter
+	}
 	tbo := map[string]any{
 		"realDevice":     in.TB.IsRealDevice(),
 		"public":         false,

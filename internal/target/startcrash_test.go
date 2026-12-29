@@ -113,6 +113,9 @@ func TestTestingBotSetupLaunchReadsTheDeviceLog(t *testing.T) {
 				if strings.Contains(string(b), "mobile: queryAppState") {
 					return 200, `{"value":3}`
 				}
+				if strings.Contains(string(b), "mobile: getDeviceTime") {
+					return deviceTime(b, "12-29 07:27:20.000")
+				}
 				return 200, `{"value":null}`
 			}
 			srv.Hub["POST /se/log"] = func([]byte) (int, string) { return 200, logAnswer(tc.log) }
