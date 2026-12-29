@@ -362,6 +362,9 @@ func (s *Session) appMayRestart(op, app string) {
 	}
 }
 
+// AppCleared notes that app was ended and its data cleared outside this session: none of its windows is left.
+func (s *Session) AppCleared(app string) { s.appMayRestart(action.OpClearState, app) }
+
 // typedPlaces returns the places a picture taken with raw must hide, or an error when they cannot be known.
 func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, error) {
 	st, device := s.typedStore()

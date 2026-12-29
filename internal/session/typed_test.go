@@ -149,6 +149,7 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 			_, _ = pictureOf(s, d, window(page("Sign in failed"), "2", small))
 			s.KeepTyped(s.typed, "dev", true)
 		}, shows: window(page("Sign in failed"), "2", small), want: outside},
+		{name: "after the app's data was cleared", before: func(s *Session, _ *fakeDriver) { s.AppCleared("com.example.app") }, shows: window(page("Sign in"), "2", full)},
 		{name: "after the app was ended", before: func(s *Session, _ *fakeDriver) { s.appMayRestart(action.OpTerminate, "com.example.app") }, shows: window(page("Sign in"), "2", full)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

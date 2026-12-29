@@ -399,6 +399,9 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	}
 	if execErr == nil {
 		s.appMayRestart(a.Op, a.AppID)
+		if a.Op == action.OpLaunch && (resolved.ClearState || len(resolved.Arguments) > 0) {
+			s.AppCleared(a.AppID) // such a launch ends the app first
+		}
 	}
 	s.MarkActed()
 	s.Store.Invalidate("action " + a.Op)

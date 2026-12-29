@@ -1203,6 +1203,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			if err := op.ClearData(ctx); err != nil {
 				return setupFail(err)
 			}
+			if op.Session != nil {
+				op.Session.AppCleared(string(op.AppID))
+			}
 		}
 		if t.Setup.Locale != "" {
 			if op.SetLocale == nil {
