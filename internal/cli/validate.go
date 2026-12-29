@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -10,13 +11,17 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
+// validateIssue is one finding. Message is the English text, which --json prints in every language; text is the
+// same finding in the language of the text output.
 type validateIssue struct {
 	StepID  string `json:"stepId"`
 	Message string `json:"message"`
+	text    string
 }
 
 type validateFile struct {
@@ -26,8 +31,33 @@ type validateFile struct {
 	Issues []validateIssue `json:"issues"`
 }
 
-// validateOne parses and statically validates one file. Strict mode (the default) also fails a draft.
-func validateOne(path, root string, strict bool, match arabic.Profile) validateFile {
+// issueText is the finding's message in lang.
+func issueText(lang i18n.Lang, is testspec.Issue) string {
+	if is.ID == "" {
+		return is.Message
+	}
+	return i18n.T(lang, is.ID, is.Args...)
+}
+
+// joinIssues states the findings of a refused validated test in lang, each after its step when it has one.
+func joinIssues(lang i18n.Lang, issues []testspec.Issue) string {
+	parts := make([]string, len(issues))
+	for i, is := range issues {
+		parts[i] = issueText(lang, is)
+		if is.StepID != "" {
+			parts[i] = i18n.T(lang, "validate.step", is.StepID, parts[i])
+		}
+	}
+	sep := "; "
+	if lang == i18n.AR {
+		sep = "؛ "
+	}
+	return strings.Join(parts, sep)
+}
+
+// validateOne parses and statically validates one file. Strict mode (the default) also fails a draft. lang is the
+// language of the text output.
+func validateOne(path, root string, strict bool, match arabic.Profile, lang i18n.Lang) validateFile {
 	vf := validateFile{Path: path, Issues: []validateIssue{}}
 	t, err := testspec.ParseFile(path, root)
 	if err != nil {
@@ -35,17 +65,22 @@ func validateOne(path, root string, strict bool, match arabic.Profile) validateF
 		if e, ok := errcode.As(err); ok {
 			msg = e.Message
 		}
+		text := msg
+		var ve *testspec.ValidatedError
+		if errors.As(err, &ve) {
+			text = path + ": " + i18n.T(lang, "validate.must_pass") + ": " + joinIssues(lang, ve.Issues)
+		}
 		vf.Status = "invalid"
-		vf.Issues = append(vf.Issues, validateIssue{Message: msg})
+		vf.Issues = append(vf.Issues, validateIssue{Message: msg, text: text})
 		return vf
 	}
 	t.ApplyProjectMatch(match)
 	vf.Status = string(t.Status)
 	for _, is := range t.Validate(strict) {
-		vf.Issues = append(vf.Issues, validateIssue{StepID: is.StepID, Message: is.Message})
+		vf.Issues = append(vf.Issues, validateIssue{StepID: is.StepID, Message: is.Message, text: issueText(lang, is)})
 	}
 	if strict && t.Status != testspec.StatusValidated && len(vf.Issues) == 0 {
-		vf.Issues = append(vf.Issues, validateIssue{Message: "the test is a draft"})
+		vf.Issues = append(vf.Issues, validateIssue{Message: i18n.T(i18n.EN, "validate.draft"), text: i18n.T(lang, "validate.draft")})
 	}
 	// Strict fails on any finding or draft; non-strict reports a draft's findings and goes on.
 	vf.Valid = len(vf.Issues) == 0 || (!strict && t.Status == testspec.StatusDraft)
@@ -99,7 +134,7 @@ func (a *app) newValidateCmd() *cobra.Command {
 			var notes []string
 			bad := false
 			for _, f := range files {
-				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile())
+				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile(), a.lang)
 				if promote && vf.Status == string(testspec.StatusDraft) && len(vf.Issues) == 0 {
 					ok, err := promoteDraft(f)
 					if err != nil {
@@ -107,9 +142,9 @@ func (a *app) newValidateCmd() *cobra.Command {
 					}
 					if ok {
 						vf.Status = string(testspec.StatusValidated)
-						notes = append(notes, "promoted: "+f)
+						notes = append(notes, i18n.T(a.lang, "validate.promoted", f))
 					} else {
-						notes = append(notes, fmt.Sprintf("not promoted: %s: no top-level \"status: draft\" line", f))
+						notes = append(notes, i18n.T(a.lang, "validate.not_promoted", f))
 					}
 				}
 				bad = bad || !vf.Valid
@@ -130,9 +165,9 @@ func (a *app) newValidateCmd() *cobra.Command {
 					_, _ = fmt.Fprintf(a.stdout, "%s  %s\n", label, vf.Path)
 					for _, is := range vf.Issues {
 						if is.StepID != "" {
-							_, _ = fmt.Fprintf(a.stdout, "  step %s: %s\n", is.StepID, is.Message)
+							_, _ = fmt.Fprintf(a.stdout, "  %s\n", i18n.T(a.lang, "validate.step", is.StepID, is.text))
 						} else {
-							_, _ = fmt.Fprintf(a.stdout, "  %s\n", is.Message)
+							_, _ = fmt.Fprintf(a.stdout, "  %s\n", is.text)
 						}
 					}
 				}

@@ -1,6 +1,7 @@
 package testspec
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -94,11 +95,7 @@ func TestFixtures(t *testing.T) {
 }
 
 func asErr(err error, target **errcode.Error) bool {
-	e, ok := err.(*errcode.Error)
-	if ok {
-		*target = e
-	}
-	return ok
+	return errors.As(err, target)
 }
 
 func TestPositionsInErrors(t *testing.T) {
@@ -516,5 +513,41 @@ func TestExpandVariablesInIDsAndPatterns(t *testing.T) {
 	_, err = Parse([]byte(head+"  - id: bad-step\n    tap: {target: {selector: {resourceId: \"tile-${x}\"}}}\n"), "t")
 	if err == nil || !strings.Contains(err.Error(), "bad-step") || !strings.Contains(err.Error(), "${x}") {
 		t.Fatalf("want an error naming the step and variable, got %v", err)
+	}
+}
+
+// A misspelled selector member gets the field it was probably meant to be, in the parser's own message.
+func TestMisspelledSelectorMemberSuggestsTheField(t *testing.T) {
+	src := "schemaVersion: 1\nname: t\nplatforms: [android]\nstatus: draft\nsteps:\n" +
+		"  - id: t\n    tap: {target: {selector: {txt: Login}}}\n"
+	_, err := Parse([]byte(src), "t.fahis.yaml")
+	e, ok := errcode.As(err)
+	if !ok {
+		t.Fatalf("err = %v, want INVALID_INPUT", err)
+	}
+	if !strings.HasSuffix(e.Message, ` (did you mean "text"?)`) {
+		t.Errorf("message %q does not end with the suggestion", e.Message)
+	}
+}
+
+// A refused validated test carries its findings (with their i18n ids) in a ValidatedError, and errcode still sees
+// the same message.
+func TestValidatedRefusalKeepsTheFindings(t *testing.T) {
+	src := "schemaVersion: 1\nname: t\nplatforms: [android]\napp:\n  android: com.example.app\nstatus: validated\nsteps:\n" +
+		"  - id: t\n    tap: {target: {selector: {accessibilityId: Login}}}\n"
+	_, err := Parse([]byte(src), "t.fahis.yaml")
+	var ve *ValidatedError
+	if !errors.As(err, &ve) || len(ve.Issues) != 1 {
+		t.Fatalf("err = %v, want a ValidatedError with one finding", err)
+	}
+	is := ve.Issues[0]
+	if is.ID != "validate.no_required_assertion" || len(is.Args) != 2 || is.Args[0] != driver.Android {
+		t.Errorf("finding = %+v", is)
+	}
+	if want := "platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)"; is.Message != want {
+		t.Errorf("Message = %q", is.Message)
+	}
+	if e, _ := errcode.As(err); e == nil || !strings.HasSuffix(e.Message, ": a validated test must pass static validation: "+is.String()) {
+		t.Errorf("errcode message = %v", err)
 	}
 }

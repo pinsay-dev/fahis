@@ -246,7 +246,11 @@ func (p Predicate) Normalize() (Predicate, error) {
 	case KindDigits:
 		allow.expected, allow.except = true, true
 	default:
-		return Predicate{}, errcode.New(errcode.InvalidInput, "unknown predicate kind: "+string(p.Kind))
+		msg := "unknown predicate kind: " + string(p.Kind)
+		if s := SuggestKind(string(p.Kind)); s != "" {
+			msg += " (did you mean " + strconv.Quote(s) + "?)"
+		}
+		return Predicate{}, errcode.New(errcode.InvalidInput, msg)
 	}
 	k := p.Kind
 

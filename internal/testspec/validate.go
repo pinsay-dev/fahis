@@ -6,13 +6,24 @@ import (
 
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/i18n"
 )
 
 // localePattern is the schemas/test.v1.schema.json pattern of setup.locale.
 var localePattern = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 
-// Issue is one static validation finding. StepID is empty for test-level findings.
-type Issue struct{ StepID, Message string }
+// Issue is one static validation finding. StepID is empty for test-level findings. Message is the English text;
+// ID and Args are its i18n message (the text of another language is i18n.T(lang, ID, Args...)).
+type Issue struct {
+	StepID, Message string
+	ID              string
+	Args            []any
+}
+
+// issue is the finding with the i18n message id and its arguments; Message is its English text.
+func issue(id string, args ...any) Issue {
+	return Issue{ID: id, Args: args, Message: i18n.T(i18n.EN, id, args...)}
+}
 
 func (i Issue) String() string {
 	if i.StepID != "" {
@@ -31,23 +42,23 @@ func (t *Test) Validate(strict bool) []Issue {
 	var issues []Issue
 	for _, p := range t.Platforms {
 		if !t.hasRequiredAssertion(p) {
-			issues = append(issues, Issue{Message: fmt.Sprintf("platform %s has no required assertion: add an assert step that always runs on %s and is not optional (a wait does not count)", p, p)})
+			issues = append(issues, issue("validate.no_required_assertion", p, p))
 		}
 	}
 	if t.Setup.Reset == ResetClearData {
 		for _, p := range t.Platforms {
 			if p == driver.TVOS {
-				issues = append(issues, Issue{Message: fmt.Sprintf("setup.reset clear_data is not supported on %s", p)})
+				issues = append(issues, issue("validate.clear_data_unsupported", p))
 			}
 		}
 	}
 	if t.Setup.Locale != "" {
 		if !localePattern.MatchString(t.Setup.Locale) {
-			issues = append(issues, Issue{Message: fmt.Sprintf("setup.locale %q is not a BCP-47 language tag (e.g. ar, ar-SA)", t.Setup.Locale)})
+			issues = append(issues, issue("validate.locale_tag", t.Setup.Locale))
 		}
 		for _, p := range t.Platforms {
 			if p != driver.Android && p != driver.IOS {
-				issues = append(issues, Issue{Message: fmt.Sprintf("setup.locale is supported on android and ios, not %s", p)})
+				issues = append(issues, issue("validate.locale_platform", p))
 			}
 		}
 	}

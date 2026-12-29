@@ -178,4 +178,14 @@ var ar = map[string]string{
 	"doctor.fix.apple.source":                  "مصدر WebDriverAgent %s: %s",
 	"doctor.fix.apple.build":                   "جارٍ بناء WebDriverAgent لـ %s (%s)؛ البناء الأول يستغرق بضع دقائق",
 	"doctor.fix.apple.ready":                   "WebDriverAgent جاهز لمحاكيات iOS (%s)",
+
+	"validate.no_required_assertion":  "المنصة %s ليس فيها تحقق مطلوب: أضف خطوة assert تعمل دائماً على %s وليست optional (الانتظار wait لا يُحتسب)",
+	"validate.clear_data_unsupported": "setup.reset بالقيمة clear_data غير مدعومة على %s",
+	"validate.locale_tag":             "setup.locale %q ليس وسم لغة BCP-47 (مثل ar أو ar-SA)",
+	"validate.locale_platform":        "setup.locale مدعومة على android وios فقط، وليس على %s",
+	"validate.draft":                  "الاختبار مسودة",
+	"validate.must_pass":              "اختبار بحالة validated يجب أن ينجح في التحقق الثابت",
+	"validate.step":                   "الخطوة %s: %s",
+	"validate.promoted":               "تمت الترقية: %s",
+	"validate.not_promoted":           `لم تتم الترقية: %s: لا يوجد سطر "status: draft" على المستوى الأعلى`,
 }

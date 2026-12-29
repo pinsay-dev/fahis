@@ -12,7 +12,9 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
+	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/mcp/schema"
+	"github.com/pinsay-dev/fahis/internal/nearname"
 )
 
 // inputMessage says where the arguments doc break tool's input schema and, when it is certain, which fields are
@@ -33,10 +35,13 @@ func inputMessage(tool string, doc any, ve *jsonschema.ValidationError) string {
 				continue
 			}
 			if len(open) == 0 {
+				var hint string
 				if len(node.Causes) > 0 {
-					node = constError(node.Causes[0], len(node.InstanceLocation)) // the kind or op itself is wrong
+					depth, branches := len(node.InstanceLocation), node.Causes
+					node = constError(branches[0], depth) // the kind or op itself is wrong
+					hint = wrongConstHint(doc, node, branches, depth)
 				}
-				return "invalid input at " + location(doc, node.InstanceLocation)
+				return "invalid input at " + location(doc, node.InstanceLocation) + hint
 			}
 			if msg := unknownToAll(tool, open, len(node.InstanceLocation), objectAt(doc, node.InstanceLocation)); certain && msg != "" {
 				return "invalid input at " + location(doc, node.InstanceLocation) + ": " + msg
@@ -164,8 +169,46 @@ func unknownFields(fields, accept []string, sent map[string]any) string {
 	return msg
 }
 
+// wrongConstHint is the suggestion for a constant that no branch accepts: the kind the caller meant (for a
+// predicate's kind) or the op (the nearest constant the branches want). It names our constant only, never the
+// caller's. c is the constant's error, branches the errors of every branch, depth the constant's parent's depth.
+func wrongConstHint(doc any, c *jsonschema.ValidationError, branches []*jsonschema.ValidationError, depth int) string {
+	if c == nil || len(c.InstanceLocation) != depth+1 {
+		return ""
+	}
+	value, ok := valueAt(doc, c.InstanceLocation).(string)
+	if !ok {
+		return ""
+	}
+	var s string
+	switch c.InstanceLocation[depth] {
+	case "kind":
+		s = assertion.SuggestKind(value)
+	case "op":
+		var wants []string
+		for _, b := range branches {
+			if bc := constError(b, depth); bc != nil {
+				if w, ok := bc.ErrorKind.(*kind.Const).Want.(string); ok {
+					wants = append(wants, w)
+				}
+			}
+		}
+		s = nearname.Nearest(value, wants)
+	}
+	if s == "" {
+		return ""
+	}
+	return " (did you mean " + strconv.Quote(s) + "?)"
+}
+
 // objectAt returns the object at path in doc, nil when there is none.
 func objectAt(doc any, path []string) map[string]any {
+	obj, _ := valueAt(doc, path).(map[string]any)
+	return obj
+}
+
+// valueAt returns the value at path in doc, nil when there is none.
+func valueAt(doc any, path []string) any {
 	for _, p := range path {
 		switch v := doc.(type) {
 		case []any:
@@ -180,8 +223,7 @@ func objectAt(doc any, path []string) map[string]any {
 			return nil
 		}
 	}
-	obj, _ := doc.(map[string]any)
-	return obj
+	return doc
 }
 
 func plural(n int, word string) string {

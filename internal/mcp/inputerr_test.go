@@ -196,3 +196,37 @@ func TestRequestIDDoesNotReplayAReadOnlyTool(t *testing.T) {
 	args["maxElements"] = 5
 	h.mustOK("get_screen", args) // other arguments, same requestId: no conflict
 }
+
+// A wrong constant (a predicate's kind, an action's op) gets the kind or op we meant; the caller's own word never does.
+func TestInvalidInputSuggestsTheRightConstant(t *testing.T) {
+	const sel = `"selector":{"resourceId":"x"}`
+	for _, tc := range []struct{ name, tool, raw, want string }{
+		{"not_exists", "assert_state", `{"sessionId":"s","predicate":{"kind":"not_exists",` + sel + `}}`,
+			`/predicate/kind (did you mean "absent"?)`},
+		{"no kind near", "assert_state", `{"sessionId":"s","predicate":{"kind":"zzz",` + sel + `}}`,
+			`/predicate/kind`},
+		{"a kind that is not a string", "assert_state", `{"sessionId":"s","predicate":{"kind":5,` + sel + `}}`,
+			`/predicate/kind`},
+		{"an op close to long_press", "execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"longpres","target":{"ref":"x"}}]}`,
+			`/actions/0/op (did you mean "long_press"?)`},
+		{"txt in a predicate's selector", "assert_state", `{"sessionId":"s","predicate":{"kind":"visible","selector":{"txt":"x"}}}`,
+			`/predicate/selector: 1 unknown field (did you mean "text"?); accepted: "accessibilityId", "accessibilityIdRegex", "label", "name", "resourceId", "resourceIdRegex", "role", "state", "text", "within"`},
+		{"txt in a target's selector", "execute_batch", `{"sessionId":"s","requestId":"r","actions":[{"op":"tap","target":{"selector":{"txt":"x"}}}]}`,
+			`/actions/0/target/selector: 1 unknown field (did you mean "text"?); accepted: "accessibilityId", "accessibilityIdRegex", "label", "name", "resourceId", "resourceIdRegex", "role", "state", "text", "within"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := validateInput(tc.tool, []byte(tc.raw))
+			if want := "INVALID_INPUT: invalid input at " + tc.want; got == nil || got.Error() != want {
+				t.Fatalf("got  %v\nwant %s", got, want)
+			}
+		})
+	}
+}
+
+func TestInvalidInputNeverHoldsTheKindTheCallerSent(t *testing.T) {
+	const word = "not_exists_secret"
+	got := validateInput("assert_state", []byte(`{"sessionId":"s","predicate":{"kind":"`+word+`","selector":{"resourceId":"x"}}}`))
+	if got == nil || strings.Contains(got.Error(), word) {
+		t.Fatalf("got %v", got)
+	}
+}
