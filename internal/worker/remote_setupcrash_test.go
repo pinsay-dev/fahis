@@ -20,6 +20,7 @@ func TestRemoteOpenKeepsTheCrashMark(t *testing.T) {
 		crash  bool
 	}{
 		"crash":                              {errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (process 42 ended)", driver.ErrAppCrashed), "pw-1234", true},
+		"ends as it starts":                  {errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage+" (x)", driver.ErrAppCrashed), "pw-1234", true},
 		"crash, a secret inside the message": {errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (process 42 ended)", driver.ErrAppCrashed), "test", true},
 		"another precondition":               {errcode.New(errcode.PreconditionFailed, "the locale could not be set"), "pw-1234", false},
 		"not in front":                       {errcode.New(errcode.DriverError, "app a did not reach the foreground within 15s"), "pw-1234", false},

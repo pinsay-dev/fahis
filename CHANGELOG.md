@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.en.md)
 
+## Unreleased
+
+### أُصلح
+- Android: التطبيق الذي ينهي نفسه وهو يبدأ (`System.exit()` في `onCreate`، أو معالج انهيارات يقتل العملية) يعيد Android تشغيله بلا نهاية، وكانت بداية واحدة كهذه تجعل كل اختبار بعدها في الجلسة `DRIVER_ERROR`. الآن يفشل الاختبار برمز الخروج 1 وبالرسالة `the app under test keeps ending as it starts`، ويوقف فاحِص التطبيق، فتعمل الاختبارات التي بعده ([الاختبارات السلبية](docs/ar/negative-tests.md#حارس-الواجهة-الأمامية)). أُثبت على Galaxy S21 (Android 11) وGalaxy S23 (13) وPixel 8 (17) في TestingBot، وعلى محاكي Android 14.
+- Android: التطبيق الذي يعرض نافذته ثم يموت بعد لحظة من التشغيل في `setup` تقول رسالته `the app under test crashed` بدلاً من `not in front`. محلياً يجب أن يسجّله سجل الانهيارات، وفي TestingBot حالة التطبيق أو سجل الهاتف. والتطبيق الذي يعمل في الخلفية تبقى رسالته `not in front`. أُثبت على الهواتف والمحاكي نفسها.
+- محاكي iOS: التطبيق الذي ينتهي خلال ثانيتين تقريباً من التشغيل في `setup` اختبار فاشل، لا `DRIVER_ERROR` (رمز الخروج من 4 إلى 1). أما الذي ينتهي قبل أن يكتمل تشغيله فما زال ينتهي بالرمز `ACTION_TIMEOUT`. IOSPROOF
+
+### تغيّر
+- Android في TestingBot: تطلب الجلسات من Appium أن يحتفظ من سجل الهاتف بأسطر العمليات التي تبدأ أو تنتهي أو تنهار فقط (`appium:logcatFilterSpecs`)، إلا إذا كان `cloudLogs` مفعّلاً ([TestingBot](docs/ar/testingbot.md#7-الخصوصية)).
+
 ## 0.1.23 (2026-12-29)
 
 ### أُضيف
