@@ -151,13 +151,23 @@ When a step fails, `fahis run` takes one screenshot of the failing screen, whate
 
 | Value | Behavior |
 |---|---|
-| `masked` (default) | Sensitive elements are painted black. If the sensitive regions cannot be established, no screenshot is taken and a skipped step `failure-screenshot` says why. |
+| `masked` (default) | Sensitive elements and the text this run typed are painted black. If the places to hide cannot be established, no screenshot is taken and a skipped step `failure-screenshot` says why. |
 | `off` | No failure screenshot. |
 | `explicit` | The screenshot as taken. Only valid together with `privacy.screenshots: "explicit"`; otherwise the configuration is `INVALID_INPUT`. |
 
 The file is stored in the run folder (`failures/<id>.png`, mode `0600`) as an artifact of kind `failure_screenshot` tied to the step, and the console, HTML and JSON records point to it. It is captured on its own 5-second budget, so it works after a timeout; it never changes the test's result; and on a remote worker target it is skipped with a note (`failure screenshots are not available on worker targets`). A test that failed as expected still gets one: the evidence of what the break looked like.
 
-Masking is not a guarantee against unknown personal data. It blacks out the elements Fahis knows are sensitive (`sensitiveIds`, `sensitiveLabels`, password fields); a name or an address drawn in a plain label is not one of them. Keep run folders as private as the app's data, set `"failureScreenshots": "off"` for flows that show such data, and see [Privacy and Redaction](privacy.md).
+What `masked` paints:
+
+- the elements Fahis knows are sensitive: `sensitiveIds`, `sensitiveLabels`, password fields, and every element that shows a `secret` value or an `allowedSecretEnv` value;
+- every element that shows a text this run typed with `fill`, in any test of the run, in its field or anywhere else. A text of 1 or 2 characters counts only where it stands alone, so one typed letter does not black out the page;
+- a field Fahis typed in, whatever text it now holds: the app can group the digits, cut the text or scroll it. A field that is empty again stays visible.
+
+What lies behind a dialog still shows, so it is hidden too. On iOS, Fahis paints the elements behind an alert or a sheet. On Android the screen's tree holds only the window in front: when a window behind it showed something to hide, only the dialog itself stays in the picture, and when the front window covers the whole screen and belongs to the same activity, no picture is taken.
+
+What it cannot paint: typed text in a place Fahis cannot read (an image, a canvas, a frame inside a page, a window that never has the focus, the word suggestions of a keyboard), typed text that an element outside the field shows in another form (part of it, in other letter case, in groups), and text entered with the keys of an on-screen keyboard, which Fahis does not know.
+
+Masking is not a guarantee against unknown personal data: a name or an address drawn in a plain label is painted only when the run typed it. Keep run folders as private as the app's data, set `"failureScreenshots": "off"` for flows that show such data, and see [Privacy and Redaction](privacy.md).
 
 The keys sent before the failed step are recorded in the attempt's `evidence`, also when `failureScreenshots` is `off`; see [Before the failure](reports.md#before-the-failure).
 

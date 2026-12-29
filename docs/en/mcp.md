@@ -124,7 +124,7 @@ Input and output schemas are in `schemas/mcp/<tool>.input.json` and `schemas/mcp
 invalid input at /predicate: unknown field "timeoutMs"; accepted: "kind", "selector"
 ```
 
-An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value. When the unknown name is close to exactly one accepted field there (a typo, another letter case, `_` or `-`), the message also gives Fahis's own name for it: `1 unknown field (did you mean "timeoutMs"?)`. The caller's name is still not repeated, because replies are kept in logs and chats and the name may hold something private. The call is still refused: Fahis never corrects it. When a predicate's `kind` or an action's `op` is itself wrong, the message gives only that place.
+An unknown field is named only when it is a field of some Fahis tool, or differs from one only by letter case; any other name is counted, not repeated (`1 unknown field`), because it is the caller's own text. This message never repeats a value. When the unknown name is close to exactly one accepted field there (a typo, another letter case, `_` or `-`), the message also gives Fahis's own name for it: `1 unknown field (did you mean "timeoutMs"?)`. The same goes for a field inside a selector (`txt` for `text`), and for a wrong predicate `kind` (`not_exists` for `absent`) or `op`. The caller's name is still not repeated, because replies are kept in logs and chats and the name may hold something private. The call is still refused: Fahis never corrects it. When a predicate's `kind` or an action's `op` is itself wrong, the message gives only that place.
 
 Actions allowed in `execute_batch`: `tap`, `long_press`, `fill`, `swipe`, `navigate`, `press_dpad`, `launch`, `terminate`, `wait`, `assert`, and the [new actions](#new-actions) `open_link`, `press_key`, `hide_keyboard`, `erase_text`, `clear_state`, `add_media`. Their fields are the same as the YAML step bodies (see [YAML Tests](yaml-tests.md)), written as `{"op": "tap", "target": {...}}`.
 
@@ -224,7 +224,7 @@ With `--read-only`: `start_session` requires `launch: false` (otherwise `INVALID
 |---|---|
 | `off` (default) | `POLICY_DENIED`. |
 | `explicit` | The screenshot is stored as taken. |
-| `masked` | Sensitive elements are painted black. If the sensitive regions cannot be established, or they differ before and after the capture, it fails closed with `POLICY_DENIED`. |
+| `masked` | Sensitive elements, and elements that show a secret value, are painted black; other typed text is not ([Privacy](privacy.md)). If the sensitive regions cannot be established, or they differ before and after the capture, it fails closed with `POLICY_DENIED`. |
 
 The image is stored under `<artifactsDir>/sessions/<sessionId>/<artifactId>.png` (file mode `0600`, directories `0700`). The tool returns `artifactId`, `mimeType`, `sha256` and `size`. The server has one resource template, `fahis://sessions/{sessionId}/artifacts/{artifactId}` (`image/png`). Only the client that created the session can read it, only while the session is active, and the stored file is checked against its hash and size on every read. Every refusal looks the same (resource not found), so a read never reveals whether another client's artifact exists.
 
