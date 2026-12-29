@@ -271,7 +271,7 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		return nil, err
 	}
 	apps := &apple.Apps{Sim: sim, Run: run, UDID: udid}
-	drv, err := apple.New(ctx, c, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps})
+	drv, err := apple.New(ctx, c, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps, Launched: o.Launch})
 	if err != nil {
 		return nil, err
 	}
