@@ -152,6 +152,30 @@ func (d *Driver) endedWhileStarting(ctx context.Context, err error) error {
 func (d *Driver) NoteLaunched(since string) {
 	d.resetPID()
 	d.pidMu.Lock()
-	d.seenFront, d.launchedAt = true, since
+	d.seenFront, d.launchedAt, d.launchLog = true, since, d.cfg.DeviceLog != nil
 	d.pidMu.Unlock()
+}
+
+// launchCrashInLog reads the hub's device log once after a setup launch, when another app is in front though the app's
+// process is still there: a phone that shows a message about a crash keeps the process for as long. The crash is in the
+// log by then, since it is what ended the app's time in front. A crash found is latched; "" = none found.
+func (d *Driver) launchCrashInLog(ctx context.Context, pkg string) string {
+	d.pidMu.Lock()
+	ask := d.launchLog
+	d.launchLog = false
+	d.pidMu.Unlock()
+	if !ask {
+		return ""
+	}
+	log, ok := d.cfg.DeviceLog(ctx)
+	if !ok {
+		return ""
+	}
+	detail := LastCrash(log, pkg)
+	if detail != "" {
+		d.pidMu.Lock()
+		d.crash, d.seenFront = detail, false
+		d.pidMu.Unlock()
+	}
+	return detail
 }

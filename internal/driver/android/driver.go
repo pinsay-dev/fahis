@@ -70,6 +70,8 @@ type Driver struct {
 	pidBase   string // pid(s) of the app under test as last seen in front; "" = not learned yet
 	crash     string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
 	seenFront bool   // hub path (Config.AppState): the app under test was seen in front since resetPID
+	// launchLog: the hub's device log is still to be read once for a crash since the setup launch (launchCrashInLog).
+	launchLog bool
 	// launchedAt is the device's time before the setup launch that saw the app in front (NoteLaunched); "" = none, or
 	// the app was seen in front since.
 	launchedAt string
@@ -609,7 +611,7 @@ const HubEndedDetail = "its process ended; this device does not let Fahis read i
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()
 	d.pidBase, d.crash, d.crashChanged, d.seenFront = "", "", false, false
-	d.launchedAt, d.keepsEnding = "", nil
+	d.launchedAt, d.launchLog, d.keepsEnding = "", false, nil
 	d.pidMu.Unlock()
 }
 
@@ -695,7 +697,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 // checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
 // in front while Config.AppState says the app does not run is latched as HubEndedDetail (changed stays false). The
 // state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
-// unread (the app's state is not known).
+// unread (the app's state is not known). After a setup launch the device's log is asked too (launchCrashInLog).
 func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
 	d.pidMu.Lock()
 	if d.crash != "" || d.cfg.AppState == nil {
@@ -716,7 +718,7 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 		return "", false, true
 	}
 	if state != 1 {
-		return "", false, false
+		return d.launchCrashInLog(ctx, pkg), false, false
 	}
 	d.pidMu.Lock()
 	defer d.pidMu.Unlock()

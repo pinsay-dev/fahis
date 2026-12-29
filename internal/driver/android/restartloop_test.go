@@ -176,3 +176,41 @@ func TestCrashRightAfterTheSetupLaunch(t *testing.T) {
 		})
 	}
 }
+
+// Behind a hub a phone may keep a crashed app's process (state 3) while it shows a message: the device's log is read once.
+func TestHubCrashRightAfterTheSetupLaunch(t *testing.T) {
+	const rt = "12-29 07:27:12.235  4242  4242 E AndroidRuntime: "
+	crash := rt + "FATAL EXCEPTION: main\n" + rt + "Process: com.x, PID: 4242\n" + rt + "java.lang.IllegalStateException: private"
+	for name, tc := range map[string]struct {
+		log    string
+		ok     bool
+		noted  bool
+		want   string
+		nReads int
+	}{
+		"a crash":                        {crash, true, true, "process 4242 ended; java.lang.IllegalStateException", 1},
+		"sent to the background":         {startLine(0, 1, "com.x", "top-activity"), true, true, "", 1},
+		"an earlier crash, then a start": {crash + "\n12-29 07:27:13.000  1351  1421 I ActivityManager: Start proc 4300:com.x/u0a65 for top-activity {com.x/.Main}", true, true, "", 1},
+		"the log cannot be read":         {crash, false, true, "", 1},
+		"no setup launch":                {crash, true, false, "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			state, err, calls, reads := 3, error(nil), 0, 0
+			d := hubDriver(&state, &err, &calls)
+			d.cfg.DeviceLog = func(context.Context) (string, bool) { reads++; return tc.log, tc.ok }
+			if tc.noted {
+				d.NoteLaunched("")
+			} else {
+				d.checkCrash(t.Context(), "com.x")
+			}
+			for range 3 {
+				if got, changed, unread := d.checkCrash(t.Context(), "com.android.launcher"); got != tc.want || changed || unread {
+					t.Fatalf("%q, changed %v, unread %v; want %q", got, changed, unread, tc.want)
+				}
+			}
+			if reads != tc.nReads {
+				t.Fatalf("log read %d times, want %d", reads, tc.nReads)
+			}
+		})
+	}
+}
