@@ -46,6 +46,8 @@ type Config struct {
 	// DeviceLog, when set, reads the device's log (logcat's threadtime lines, oldest first; false = it cannot be read)
 	// on a device without adb (a phone behind an Appium hub). nil = read over adb.
 	DeviceLog func(ctx context.Context) (log string, ok bool)
+	// ReadOnly is a session that may only observe: an app that ends again and again is reported, not stopped.
+	ReadOnly bool
 	// CapOverrides replaces entries of the computed capability table (remote devices that cannot do everything).
 	CapOverrides driver.Capabilities
 }

@@ -364,3 +364,16 @@ func TestObserveErrorsAreScrubbed(t *testing.T) {
 		t.Fatalf("pre-action observation error exposes the secret: %v", err)
 	}
 }
+
+// A secret that is part of Fahis's own sentence is redacted there too; the error still says that the app crashed
+// (driver.ErrAppCrashed), or the runner's end check would take it for a screen it could not read.
+func TestScrubbedErrorKeepsTheCrashMark(t *testing.T) {
+	s := &Session{Redact: redact.Policy{SecretValues: []string{"test"}}}
+	got := s.scrubErr(errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage, driver.ErrAppCrashed))
+	if !errors.Is(got, driver.ErrAppCrashed) || errcode.CodeOf(got) != errcode.PreconditionFailed || strings.Contains(got.Error(), "test") {
+		t.Fatalf("%v", got)
+	}
+	if got := s.scrubErr(errcode.Wrap(errcode.DriverError, "test", errors.New("test"))); errors.Unwrap(got) != nil || strings.Contains(got.Error(), "test") {
+		t.Fatalf("another cause is dropped: %v", got)
+	}
+}

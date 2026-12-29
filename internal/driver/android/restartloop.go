@@ -80,11 +80,7 @@ func restartLoop(log, pkg string) int {
 }
 
 // restartLoopError is the error of a proven restart loop. It carries driver.ErrAppCrashed: a failed test, not a failed tool.
-func restartLoopError(ends int, stopped bool) error {
-	after := "Fahis stopped the app"
-	if !stopped {
-		after = "Fahis could not stop the app, so the next test may find the device unusable"
-	}
+func restartLoopError(ends int, after string) error {
 	return errcode.Wrap(errcode.PreconditionFailed, fmt.Sprintf("%s (its process ended %d times within seconds and Android started it again each time: "+
 		"the app ends itself, or it crashes); %s", driver.AppKeepsEndingMessage, ends, after), driver.ErrAppCrashed)
 }
@@ -96,10 +92,10 @@ const restartLoopStop = 10 * time.Second
 // StopRestartLoop reads the device's log over adb; when it proves that pkg is in a restart loop, pkg is stopped (so the
 // next test finds a usable device) and the loop's error is returned. nil: no loop is proven and nothing was done.
 func StopRestartLoop(ctx context.Context, adb *ADB, serial, pkg string) error {
-	return stopRestartLoop(ctx, adb, serial, pkg, func(ctx context.Context) (string, bool) { return systemLog(ctx, adb, serial) })
+	return stopRestartLoop(ctx, adb, serial, pkg, false, func(ctx context.Context) (string, bool) { return systemLog(ctx, adb, serial) })
 }
 
-func stopRestartLoop(ctx context.Context, adb *ADB, serial, pkg string, read func(context.Context) (string, bool)) error {
+func stopRestartLoop(ctx context.Context, adb *ADB, serial, pkg string, readOnly bool, read func(context.Context) (string, bool)) error {
 	log, ok := read(ctx)
 	if !ok {
 		return nil
@@ -108,10 +104,15 @@ func stopRestartLoop(ctx context.Context, adb *ADB, serial, pkg string, read fun
 	if n == 0 {
 		return nil
 	}
+	if readOnly {
+		return restartLoopError(n, "this read-only session leaves the app as it is")
+	}
 	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restartLoopStop)
 	defer cancel()
-	_, err := adb.Shell(stopCtx, serial, "am", "force-stop", pkg)
-	return restartLoopError(n, err == nil)
+	if _, err := adb.Shell(stopCtx, serial, "am", "force-stop", pkg); err != nil {
+		return restartLoopError(n, "Fahis could not stop the app, so the next test may find the device unusable")
+	}
+	return restartLoopError(n, "Fahis stopped the app")
 }
 
 // systemLog reads the last lines of the log Android's activity manager writes to, and the device's time as a last line (a
@@ -145,7 +146,7 @@ func (d *Driver) endedWhileStarting(ctx context.Context, err error) error {
 	d.pidMu.Lock()
 	gen := d.pidGen
 	d.pidMu.Unlock()
-	loop := stopRestartLoop(ctx, d.cfg.ADB, d.cfg.Serial, pkg, read)
+	loop := stopRestartLoop(ctx, d.cfg.ADB, d.cfg.Serial, pkg, d.cfg.ReadOnly, read)
 	if loop == nil {
 		return err
 	}

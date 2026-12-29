@@ -278,8 +278,19 @@ func TestALoopIsStoppedAfterTheStepsTime(t *testing.T) {
 	cancel()
 	read := func(context.Context) (string, bool) { return strings.Join(loopLines(0, 130, 20, "com.x"), "\n"), true }
 	for refuse, want := range map[bool]string{false: "; Fahis stopped the app", true: "; Fahis could not stop the app"} {
-		if err := stopRestartLoop(ctx, NewADB("adb", stopRunner{refuse}), "s", "com.x", read); err == nil || !strings.Contains(err.Error(), want) {
+		if err := stopRestartLoop(ctx, NewADB("adb", stopRunner{refuse}), "s", "com.x", false, read); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("refuse %v: %v", refuse, err)
 		}
+	}
+}
+
+// A read-only session only observes: the loop is reported and the app is left alone.
+func TestAReadOnlySessionStopsNothing(t *testing.T) {
+	line := ""
+	d := New(Config{ADB: NewADB("adb", logRunner{&line}), Serial: "s", Platform: driver.Android, AppID: "com.x", ReadOnly: true,
+		DeviceLog: func(context.Context) (string, bool) { return strings.Join(loopLines(0, 130, 20, "com.x"), "\n"), true }})
+	err := d.endedWhileStarting(t.Context(), errcode.New(errcode.DriverError, "waiting for the root AccessibilityNodeInfo"))
+	if !errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "this read-only session leaves the app as it is") || line != "" {
+		t.Fatalf("%v; device command %q", err, line)
 	}
 }

@@ -197,7 +197,7 @@ A `launch` step of the app under test also checks that the launch changed the sc
 the app under test keeps ending as it starts (its process ended 74 times within seconds and Android started it again each time: the app ends itself, or it crashes); Fahis stopped the app
 ```
 
-Fahis then stops the app, so the next test starts normally. An app that is only slow to show its window is never stopped or reported this way: its process stays the same.
+Fahis then stops the app, so the next test starts normally (a read-only session only reports it). An app that is only slow to show its window is never stopped or reported this way: its process stays the same.
 
 On iOS, changing the app's permission in the Settings app makes iOS end the app; after Fahis saw the app, that is reported as a crash. On Android, where it leaves no crash in the crash log, it is reported as a process change. Set `0` for a test that leaves the app on purpose for longer than the grace period (a browser sign-in, a share sheet you wait on with a different predicate), or add the other app to `allowedApps`.
 

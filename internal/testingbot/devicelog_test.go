@@ -30,8 +30,12 @@ func logHub(t *testing.T, wait time.Duration) *android.UIA2 {
 }
 
 func TestDeviceLogEndsWithTheDevicesTime(t *testing.T) {
-	if got, ok := DeviceLog(logHub(t, 0))(t.Context()); !ok || got != "a\nb\n12-29 07:03:11.000" {
-		t.Fatalf("%v %q", ok, got)
+	read := DeviceLog(logHub(t, 0))
+	// The hub gives each line once: the lines of an earlier read stay, a loop can spread over two reads.
+	for _, want := range []string{"a\nb\n12-29 07:03:11.000", "a\nb\na\nb\n12-29 07:03:11.000"} {
+		if got, ok := read(t.Context()); !ok || got != want {
+			t.Fatalf("%v %q, want %q", ok, got, want)
+		}
 	}
 }
 
@@ -40,9 +44,8 @@ func TestDeviceLogGivesUp(t *testing.T) {
 	old := deviceLogTimeout
 	deviceLogTimeout = 50 * time.Millisecond
 	t.Cleanup(func() { deviceLogTimeout = old })
-	start := time.Now()
-	if got, ok := DeviceLog(logHub(t, time.Second))(t.Context()); ok || got != "" || time.Since(start) >= time.Second {
-		t.Fatalf("%v %q after %s", ok, got, time.Since(start))
+	if got, ok := DeviceLog(logHub(t, 2*time.Second))(t.Context()); ok || got != "" { // without the limit the answer comes
+		t.Fatalf("%v %q", ok, got)
 	}
 }
 

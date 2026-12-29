@@ -416,6 +416,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		StopUIA2: stopUIA2,
 		IME:      ime,
 		AppID:    driver.AppID(t.App),
+		ReadOnly: o.ReadOnly,
 	})
 	sess, err := session.Open(o.SessionID, lease, drv, sessionPolicy(o.Config), session.DefaultIdleTimeout)
 	if err != nil {

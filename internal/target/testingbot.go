@@ -412,6 +412,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		drv = tbAppleDriver{Driver: ad, release: release}
 		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
 	} else {
+		deviceLog := testingbot.DeviceLog(hub)
 		ad := android.New(android.Config{
 			ADB:          android.NewADB("testingbot", shell),
 			Serial:       info.Serial,
@@ -420,14 +421,14 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			StopUIA2:     release,
 			Focus:        testingbot.Focus(hub),
 			AppState:     testingbot.AppState(hub),
-			DeviceLog:    testingbot.DeviceLog(hub),
+			DeviceLog:    deviceLog,
 			CapOverrides: testingbot.CapOverrides(),
 			AppID:        driver.AppID(t.App),
 		})
 		drv = ad
 		launch = func(ctx context.Context) error {
 			began := time.Now()
-			err := launchTB(ctx, hub, t.App)
+			err := launchTB(ctx, hub, t.App, deviceLog)
 			if err == nil {
 				ad.NoteLaunched(began, "")
 			}
@@ -733,7 +734,7 @@ var launchTimeout = 15 * time.Second
 
 // launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
 // does not run any more, or whose crash the device's log still holds, crashed (startCrashed).
-func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
+func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool)) error {
 	began := time.Now()
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
@@ -763,7 +764,7 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 	}
 	// A phone that shows its own message about the crash keeps the process for as long: the device's log then proves the
 	// crash, when it still goes back that far.
-	if log, ok := testingbot.DeviceLog(hub)(ctx); ok {
+	if log, ok := deviceLog(ctx); ok {
 		if detail := android.CrashWithin(log, app, time.Since(began)); detail != "" {
 			return startCrashed(detail)
 		}
