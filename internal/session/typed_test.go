@@ -280,6 +280,39 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 			t.Fatalf("the app's new window: hidden places %v, err %v", got, err)
 		}
 	})
+	refused := func(t *testing.T, s *Session, d *fakeDriver, shows driver.RawObservation) {
+		t.Helper()
+		if got, err := pictureOf(s, d, shows); errcode.CodeOf(err) != errcode.PolicyDenied {
+			t.Fatalf("hidden places %v, err %v, want no picture", got, err)
+		}
+	}
+	t.Run("the sheet of before the launch, after a prompt of the system", func(t *testing.T) {
+		s, d := setUp(t)
+		if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+			t.Fatal(err)
+		}
+		refused(t, s, d, page("2", "com.example.app"))
+		s.KeepTyped(s.typed, "dev", true)
+		refused(t, s, d, page("3", "com.android.systemui"))
+		refused(t, s, d, page("2", "com.example.app"))
+	})
+	t.Run("a sheet that a window of before the launch opens", func(t *testing.T) {
+		s, d := setUp(t)
+		if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+			t.Fatal(err)
+		}
+		dialog := window(sampleObs(rawLabel("", "Sign in failed", atLabel)), "2", driver.Bounds{100, 800, 980, 1200})
+		for range 2 {
+			if got, err := pictureOf(s, d, dialog); err != nil || len(got) != 4 {
+				t.Fatalf("the dialog: hidden places %v, err %v", got, err)
+			}
+			s.KeepTyped(s.typed, "dev", true)
+		}
+		if _, err := pictureOf(s, d, dialog); err != nil {
+			t.Fatal(err)
+		}
+		refused(t, s, d, page("3", "com.example.app"))
+	})
 	t.Run("a sheet that opens while typing", func(t *testing.T) {
 		s, d := setUp(t)
 		s.KeepTyped(s.typed, "dev", true)

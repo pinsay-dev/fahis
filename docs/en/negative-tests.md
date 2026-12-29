@@ -165,7 +165,7 @@ What `masked` paints:
 
 What lies behind a dialog still shows, so it is hidden too. On iOS, Fahis paints the elements behind an alert or a sheet. On Android the screen's tree holds only the window in front: when a window behind it showed something to hide, only the dialog itself stays in the picture, and when the front window covers the whole screen and belongs to the same activity, no picture is taken. The same holds for system prompts over the app (a permission, a fingerprint or face check).
 
-What it cannot paint: typed text in a place Fahis cannot read (an image, a canvas, a frame inside a page, a window that never has the focus, what shows through a see-through activity on Android, the word suggestions of a keyboard), typed text that an element outside the field shows in another form (part of it, in other letter case, in groups), and text entered with the keys of an on-screen keyboard, which Fahis does not know.
+What it cannot paint: typed text in a place Fahis cannot read (an image, a canvas, a frame inside a page, a window that never has the focus, what shows through a see-through activity on Android or through a window that covers the screen and that the app opens by itself as a test launches it, the word suggestions of a keyboard), typed text that an element outside the field shows in another form (part of it, in other letter case, in groups), and text entered with the keys of an on-screen keyboard, which Fahis does not know.
 
 Masking is not a guarantee against unknown personal data: a name or an address drawn in a plain label is painted only when the run typed it. Keep run folders as private as the app's data, set `"failureScreenshots": "off"` for flows that show such data, and see [Privacy and Redaction](privacy.md).
 

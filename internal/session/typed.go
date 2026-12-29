@@ -36,7 +36,8 @@ type typedField struct{ class, id, name, path string }
 type front struct {
 	last     string            // the window last read
 	screen   string            // and its screen
-	restart  bool              // the app may have been started again since
+	launched bool              // the app was launched, and none of its windows was read since
+	known    map[string]bool   // the windows read so far
 	withText map[string]string // windows that showed text to hide when they were last read, with their screen
 }
 
@@ -69,7 +70,7 @@ func (s *Session) rememberTyped(v string, subject *Subject) {
 	defer st.mu.Unlock()
 	// The window shows the text from now on, although a dialog may be in front of it before it is read again.
 	if f := st.front(device); f.last != "" {
-		f.withText[f.last], f.restart = f.screen, false
+		f.withText[f.last] = f.screen
 	}
 	if v != "" && !slices.Contains(st.values, v) {
 		if len(st.values) >= maxSeenValues || st.bytes+len(v) > maxSeenBytes {
@@ -308,10 +309,11 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	f := st.front(device)
 	over := liesOver(raw)
 	if covers(at, raw.Viewport) && !over {
-		restarted := f.restart && window != f.last
+		started := f.launched && !f.known[window]
 		for w, of := range f.withText {
-			// Another screen covers what was there before, and so does a new window after a start.
-			if w != window && (restarted || of != screen) {
+			// Another screen hides what was there before. So does the first window after a launch when it is a new one: the
+			// app started again. An old one means that the launch only brought the app back, with all its windows.
+			if w != window && (started || of != screen) {
 				delete(f.withText, w)
 			}
 		}
@@ -322,11 +324,10 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	} else {
 		delete(f.withText, window)
 	}
-	// Until a new window comes, the app may still be starting; one with text to hide is in use, so nothing restarted.
 	if !over {
-		f.restart = f.restart && window == f.last && len(places) == 0
+		f.launched = false
 	}
-	f.last, f.screen = window, screen
+	f.last, f.screen, f.known[window] = window, screen, true
 }
 
 func (st *TypedStore) front(device string) *front {
@@ -335,7 +336,7 @@ func (st *TypedStore) front(device string) *front {
 	}
 	f := st.fronts[device]
 	if f == nil {
-		f = &front{withText: map[string]string{}}
+		f = &front{withText: map[string]string{}, known: map[string]bool{}}
 		st.fronts[device] = f
 	}
 	return f
@@ -351,7 +352,7 @@ func (s *Session) appMayRestart(op, app string) {
 	defer st.mu.Unlock()
 	switch op {
 	case action.OpLaunch:
-		st.front(device).restart = true
+		st.front(device).launched = true
 	case action.OpTerminate, action.OpClearState:
 		for w, screen := range st.front(device).withText {
 			if screen == app || strings.HasPrefix(screen, app+" ") {
