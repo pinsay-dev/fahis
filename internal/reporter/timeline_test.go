@@ -548,7 +548,7 @@ func TestTimelineTextsNeverClaimReceivedOrHandled(t *testing.T) {
 	want := []string{"tl.title", "tl.time", "tl.before", "tl.what", "tl.step", "tl.kind.step", "tl.kind.key",
 		"tl.key.no", "tl.kind.fill", "tl.kind.erase", "tl.text.no", "tl.kind.measure", "tl.measure.none",
 		"tl.reply.browser", "tl.reply.device", "tl.reply.browser.fast", "tl.reply.device.fast", "tl.note", "tl.count", "tl.none", "tl.unavailable",
-		"tl.cut.keys", "tl.cut.steps", "tl.last",
+		"tl.cut.keys", "tl.cut.steps", "tl.last", "tl.last.more", "tl.gap", "tl.gap.one",
 		"tl.page_start", "tl.page_loaded", "tl.src.console", "tl.src.exception", "tl.src.rejection", "tl.src.browser",
 		"tl.lvl.error", "tl.lvl.warning", "tl.lvl.info", "tl.lvl.log", "tl.lvl.debug", "tl.short", "tl.order",
 		"tl.c.count", "tl.c.off", "tl.c.none", "tl.c.none.errors", "tl.c.failed",
@@ -1350,6 +1350,122 @@ func TestTimelineIncompleteLineFollowsTheCount(t *testing.T) {
 			if tlPlain(l) == tbl["tl.c.incomplete"] {
 				t.Errorf("%s: the line shows without Incomplete", lang)
 			}
+		}
+	}
+}
+
+func tlExtraKey(beforeMs int) runner.EvidenceRow {
+	return tlRow("key", beforeMs, func(r *runner.EvidenceRow) { r.Step, r.Key, r.Confirmed = "s4", "DOWN", tlBool(false) })
+}
+
+func tlExtraError(beforeMs int, text string) runner.EvidenceRow {
+	return tlRow("console", beforeMs, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "error", text })
+}
+
+func tlExtraNote(beforeMs int, text string) runner.EvidenceRow {
+	return tlRow("console", beforeMs, func(r *runner.EvidenceRow) { r.Source, r.Level, r.Text = "console", "log", text })
+}
+
+// tlRepeating is ten errors that repeat until the failure: the last rows of a page that keeps failing.
+func tlRepeating() []runner.EvidenceRow {
+	var rows []runner.EvidenceRow
+	for i := range 10 {
+		text := fmt.Sprintf("again %02d", i)
+		rows = append(rows, tlJoinedRow(3000-i*100, 5, int64(1000-i*50), func(r *runner.EvidenceRow) { r.Text = text }))
+	}
+	return rows
+}
+
+func tlExtraEvidence(rows ...runner.EvidenceRow) *runner.Evidence {
+	ev := tlConsoleJoinedEvidence()
+	ev.Rows = rows
+	return ev
+}
+
+func mustRenderMarkdown(t *testing.T, ev *runner.Evidence, lang i18n.Lang) []byte {
+	t.Helper()
+	md, err := Render(BuildRecord(run(tlConsoleTest("rows", ev))), "md", RenderOptions{Lang: lang})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return md
+}
+
+// The last key sent and the first error after it stay in Markdown, 2 rows before ten repeating errors.
+func TestTimelineMarkdownAddsTheLastKeyAndTheFirstError(t *testing.T) {
+	ev := tlExtraEvidence(append([]runner.EvidenceRow{tlExtraKey(5000), tlExtraError(4900, "first failure")}, tlRepeating()...)...)
+	want := []string{"key DOWN", "first failure"}
+	for i := range 10 {
+		want = append(want, fmt.Sprintf("again %02d", i))
+	}
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+}
+
+// With 100 rows in between, Markdown still shows 12 rows and one line that says how many it left out.
+func TestTimelineMarkdownAddsTheKeyAndErrorAcrossAGap(t *testing.T) {
+	rows := []runner.EvidenceRow{tlExtraKey(5000), tlExtraError(4900, "first failure")}
+	for i := range 100 {
+		rows = append(rows, tlExtraNote(4800-i*10, fmt.Sprintf("note %03d", i)))
+	}
+	ev := tlExtraEvidence(append(rows, tlRepeating()...)...)
+	want := []string{"key DOWN", "first failure", "100 rows not shown"}
+	for i := range 10 {
+		want = append(want, fmt.Sprintf("again %02d", i))
+	}
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+}
+
+// One row left out between the key and the error gives the singular form.
+func TestTimelineMarkdownGapOfOneRow(t *testing.T) {
+	ev := tlExtraEvidence(append([]runner.EvidenceRow{tlExtraKey(5000), tlExtraNote(4950, "between"), tlExtraError(4900, "first failure")}, tlRepeating()...)...)
+	want := []string{"key DOWN", "1 row not shown", "first failure"}
+	for i := range 10 {
+		want = append(want, fmt.Sprintf("again %02d", i))
+	}
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+}
+
+// When the key and the error are already among the last ten rows, nothing is added and no line is printed.
+func TestTimelineMarkdownKeyAndErrorAlreadyShownAddNothing(t *testing.T) {
+	rows := []runner.EvidenceRow{tlExtraNote(9000, "old 0"), tlExtraNote(8000, "old 1"), tlExtraKey(1200), tlExtraError(1100, "first failure")}
+	want := []string{"key DOWN", "first failure"}
+	for i := range 8 {
+		text := fmt.Sprintf("late %d", i)
+		rows = append(rows, tlExtraNote(1000-i*100, text))
+		want = append(want, text)
+	}
+	ev := tlExtraEvidence(rows...)
+	md := string(mustRenderMarkdown(t, ev, i18n.EN))
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+	if !strings.Contains(md, "The last 10 of 12 rows; all are in run.json") || strings.Contains(md, "not shown") {
+		t.Errorf("Markdown changed although the key and the error are shown:\n%s", md)
+	}
+}
+
+// Without a key row nothing is added: the last ten rows as they stand.
+func TestTimelineMarkdownWithoutKeysAddsNothing(t *testing.T) {
+	ev := tlExtraEvidence(append([]runner.EvidenceRow{tlExtraError(9000, "early"), tlExtraNote(8000, "mid")}, tlRepeating()...)...)
+	ev.Keys = "off"
+	var want []string
+	for i := range 10 {
+		want = append(want, fmt.Sprintf("again %02d", i))
+	}
+	md := string(mustRenderMarkdown(t, ev, i18n.EN))
+	tlWantRows(t, tlMarkdownRows(t, ev), want)
+	if strings.Contains(md, "not shown") || !strings.Contains(md, "The last 10 of 12 rows; all are in run.json") {
+		t.Errorf("Markdown without keys:\n%s", md)
+	}
+}
+
+func TestTimelineMarkdownAddedRowsInArabic(t *testing.T) {
+	rows := []runner.EvidenceRow{tlExtraKey(5000), tlExtraError(4900, "first failure")}
+	for i := range 100 {
+		rows = append(rows, tlExtraNote(4800-i*10, fmt.Sprintf("note %03d", i)))
+	}
+	md := string(mustRenderMarkdown(t, tlExtraEvidence(append(rows, tlRepeating()...)...), i18n.AR))
+	for _, want := range []string{"… لم يُعرض 100 من الصفوف", "آخر 10 من 112 صفاً، وقبلها آخر مفتاح أو نص أُرسل وأول خطأ بعده إن لم يكونا بينها؛ وكلها في run.json وتقرير HTML."} {
+		if !strings.Contains(md, want) {
+			t.Errorf("Arabic Markdown lacks %q:\n%s", want, md)
 		}
 	}
 }
