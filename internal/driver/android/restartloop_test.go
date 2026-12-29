@@ -1,0 +1,178 @@
+package android
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+)
+
+var logStart = time.Date(0, 12, 29, 7, 3, 0, 0, time.UTC)
+
+// amLine is a line the activity manager writes ms after logStart (the wording of Android 11 and 13, Samsung S21 and S23).
+func amLine(ms int, text string) string {
+	at := logStart.Add(time.Duration(ms) * time.Millisecond)
+	return at.Format("01-02 15:04:05.000") + "  2612  2805 I ActivityManager: " + text
+}
+
+func startLine(ms, pid int, pkg, why string) string {
+	return amLine(ms, fmt.Sprintf("Start proc %d:%s/u0a65 for %s {%s/%s.Main}", pid, pkg, why, pkg, pkg))
+}
+
+func diedLine(ms, pid int, pkg string) string {
+	return amLine(ms, fmt.Sprintf("Process %s (pid %d) has died: fg  TOP (401,3231)", pkg, pid))
+}
+
+// loopLines is an app that ends n times, every `every` ms, and is started again each time.
+func loopLines(from, every, n int, pkg string) []string {
+	out := []string{startLine(from, 100, pkg, "next-top-activity")}
+	for i := range n {
+		at := from + (i+1)*every
+		out = append(out, diedLine(at-10, 100+i, pkg), startLine(at, 101+i, pkg, "top-activity"))
+	}
+	return out
+}
+
+func TestRestartLoop(t *testing.T) {
+	const pkg = "com.x"
+	cat := func(parts ...[]string) []string {
+		var out []string
+		for _, p := range parts {
+			out = append(out, p...)
+		}
+		return out
+	}
+	one := func(l ...string) []string { return l }
+	clock := func(ms int) string {
+		return logStart.Add(time.Duration(ms) * time.Millisecond).Format("01-02 15:04:05.000")
+	}
+	for name, tc := range map[string]struct {
+		log  []string
+		want int
+	}{
+		"a loop":                       {loopLines(0, 130, 20, pkg), 20},
+		"a loop, cut at both ends":     {loopLines(0, 130, 20, pkg)[3:39], 18},
+		"a slow loop":                  {loopLines(0, 3000, 6, pkg), 5}, // the first end is older than the window
+		"a loop on an old Android":     {strings.Split(strings.ReplaceAll(strings.Join(loopLines(0, 130, 4, pkg), "\n"), "top-activity", "activity"), "\n"), 4},
+		"two ends":                     {loopLines(0, 130, 2, pkg), 0},
+		"an app that starts slowly":    {one(startLine(0, 100, pkg, "top-activity"), clock(10200)), 0},
+		"alive after three restarts":   {cat(loopLines(0, 130, 3, pkg), one(clock(6000))), 0},
+		"a loop that ended long ago":   {cat(loopLines(0, 130, 20, pkg), one(clock(60000), startLine(61000, 900, pkg, "top-activity"))), 0},
+		"stopped by somebody":          {cat(loopLines(0, 130, 20, pkg), one(amLine(2700, "Force stopping com.x appid=11065 user=0: from pid 24755"))), 0},
+		"stopped, then a new start":    {cat(loopLines(0, 130, 20, pkg), one(amLine(2700, "Force stopping com.x appid=11065 user=0: from pid 1"), startLine(2800, 900, pkg, "top-activity"))), 0},
+		"another app's loop":           {cat(one(startLine(0, 100, pkg, "top-activity")), loopLines(10, 130, 20, "com.x.other")), 0},
+		"the app's second process":     {cat(one(startLine(0, 100, pkg, "top-activity")), loopLines(10, 130, 20, "com.x:push")), 0},
+		"a service that is restarted":  {strings.Split(strings.ReplaceAll(strings.Join(loopLines(0, 130, 20, pkg), "\n"), "top-activity", "service"), "\n"), 0},
+		"ends without a start":         {one(diedLine(0, 1, pkg), diedLine(100, 2, pkg), diedLine(200, 3, pkg), diedLine(300, 4, pkg)), 0},
+		"the app's own log looks like": {one("12-29 07:03:00.000  9  9 I MyApp   : ActivityManager: Process com.x (pid 1) has died: fg  TOP"), 0},
+		"no log":                       {nil, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := restartLoop(strings.Join(tc.log, "\n"), pkg); got != tc.want {
+				t.Errorf("got %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// Only the answer for a missing window is looked into, and only the log decides.
+func TestEndedWhileStartingKeepsOtherErrors(t *testing.T) {
+	loop := strings.Join(loopLines(0, 130, 20, "com.x"), "\n")
+	noRoot := errcode.New(errcode.DriverError, "unknown error: Timed out after 10093ms waiting for the root AccessibilityNodeInfo in the active window.")
+	for name, tc := range map[string]struct {
+		err   error
+		log   string
+		ok    bool
+		reads int
+	}{
+		"another failure":           {errcode.New(errcode.DriverError, "UIA2 transport error"), loop, true, 0},
+		"a slow app":                {noRoot, startLine(0, 1, "com.x", "top-activity"), true, 1},
+		"a log that cannot be read": {noRoot, loop, false, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reads := 0
+			d := New(Config{Platform: driver.Android, AppID: "com.x", DeviceLog: func(context.Context) (string, bool) { reads++; return tc.log, tc.ok }})
+			if got := d.endedWhileStarting(t.Context(), tc.err); got != tc.err || errors.Is(got, driver.ErrAppCrashed) || reads != tc.reads || d.keepsEnding != nil {
+				t.Errorf("%v, reads %d", got, reads)
+			}
+		})
+	}
+}
+
+// logRunner answers every device command with a loop that is over, and keeps the command.
+type logRunner struct{ line *string }
+
+func (r logRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
+	*r.line = args[len(args)-1]
+	return []byte(strings.Join(loopLines(0, 130, 3, "com.x"), "\n") + "\n12-29 07:03:10.000\n" + crashLogDone + "\n"), nil, nil
+}
+
+func TestSystemLogEndsWithTheDevicesTime(t *testing.T) {
+	var line string
+	d := NewADB("adb", logRunner{&line})
+	log, ok := systemLog(t.Context(), d, "s")
+	if !ok || !strings.Contains(line, "-b system ") || !strings.Contains(line, "date '+%m-%d %H:%M:%S.000'") || restartLoop(log, "com.x") != 0 {
+		t.Errorf("%v %q: an app alive for 10 s is no loop", ok, line)
+	}
+}
+
+// crashRunner answers the read of the crash log and counts it.
+type crashRunner struct {
+	log   string
+	reads *int
+}
+
+func (r crashRunner) Run(_ context.Context, _ string, args []string, _ io.Reader) ([]byte, []byte, error) {
+	if !strings.Contains(args[len(args)-1], "logcat -b crash -d -T 1798105922.747 ") {
+		return nil, nil, errors.New("unexpected command")
+	}
+	*r.reads++
+	if r.log == "" {
+		return nil, nil, errors.New("refused")
+	}
+	return []byte(r.log), nil, nil
+}
+
+// An app that left the front right after the setup launch saw it there: locally only the crash log proves a crash.
+func TestCrashRightAfterTheSetupLaunch(t *testing.T) {
+	const head = "12-24 12:00:01.000  4242  4242 E AndroidRuntime: "
+	for name, tc := range map[string]struct{ log, want string }{
+		"a crash": {head + "FATAL EXCEPTION: main\n" + head + "Process: com.x, PID: 4242\n" + head + "java.lang.IllegalStateException: private\n" +
+			crashLogDone + "\n", "process 4242 ended; java.lang.IllegalStateException"},
+		"in the background":  {crashLogDone + "\n", ""},
+		"the log is refused": {"", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reads := 0
+			d := New(Config{ADB: NewADB("adb", crashRunner{tc.log, &reads}), Serial: "s", Platform: driver.Android, AppID: "com.x"})
+			d.pidOf = func(context.Context, string) (string, bool) { return "", true }
+			if got, _, _ := d.checkCrash(t.Context(), "com.launcher"); got != "" || reads != 0 {
+				t.Fatalf("no launch noted: %q, reads %d", got, reads)
+			}
+			d.NoteLaunched("1798105922.747")
+			for range 2 {
+				if got, changed, _ := d.checkCrash(t.Context(), "com.launcher"); got != tc.want || changed {
+					t.Fatalf("%q, changed %v; want %q", got, changed, tc.want)
+				}
+			}
+			d.resetPID()
+			if got, _, _ := d.checkCrash(t.Context(), "com.launcher"); got != "" {
+				t.Fatalf("after a reset: %q", got)
+			}
+			// Seen in front since: the pid decides from here on, not the log.
+			d.NoteLaunched("1798105922.747")
+			d.pidOf = func(context.Context, string) (string, bool) { return "7", true }
+			reads = 0
+			d.checkCrash(t.Context(), "com.x")
+			if got, _, _ := d.checkCrash(t.Context(), "com.launcher"); got != "" || reads != 0 {
+				t.Fatalf("alive in the background: %q, reads %d", got, reads)
+			}
+		})
+	}
+}

@@ -135,7 +135,7 @@ func TestLocalSetupLaunchWaitsForAWholeSecond(t *testing.T) {
 	for date, want := range map[string]bool{"1798105922.%N": true, "1798105922.747123456": false} {
 		shortLaunchWait(t)
 		var calls []string
-		_ = launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: "fahis-crash-log-read\n", date: date, calls: &calls}), "s", demoApp)
+		_ = launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: "fahis-crash-log-read\n", date: date, calls: &calls}), "s", demoApp, nil)
 		if len(calls) < 2 || !strings.HasPrefix(calls[0], "date ") || (calls[1] == "sleep 1") != want {
 			t.Errorf("%s: %q", date, calls)
 		}
@@ -153,7 +153,7 @@ func TestLocalSetupLaunchReadsTheLogSinceTheLaunch(t *testing.T) {
 	} {
 		shortLaunchWait(t)
 		var from string
-		err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: crash, date: tc.date, from: &from}), "s", demoApp)
+		err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: crash, date: tc.date, from: &from}), "s", demoApp, nil)
 		if from != tc.from || errors.Is(err, driver.ErrAppCrashed) != (tc.from != "") {
 			t.Errorf("%s: read from %q, want %q; %v", tc.date, from, tc.from, err)
 		}
@@ -180,7 +180,7 @@ func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			shortLaunchWait(t)
-			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: tc.log, date: "1798105922.747123456"}), "s", demoApp)
+			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: tc.log, date: "1798105922.747123456"}), "s", demoApp, nil)
 			if tc.want == "" {
 				wantCode(t, err, errcode.DriverError)
 				if errors.Is(err, driver.ErrAppCrashed) {

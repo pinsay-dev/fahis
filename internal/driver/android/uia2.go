@@ -647,6 +647,30 @@ func (c *UIA2) Execute(ctx context.Context, script string, arg any, out any, mut
 	return nil
 }
 
+// Logcat returns the lines the hub has collected from the device's log since the last call (POST /session/{sid}/se/log),
+// oldest first. A busy device's hub keeps only the newest ones.
+func (c *UIA2) Logcat(ctx context.Context) ([]string, error) {
+	sid, err := c.requireSession()
+	if err != nil {
+		return nil, err
+	}
+	env, err := c.do(ctx, http.MethodPost, "/session/"+sid+"/se/log", map[string]any{"type": "logcat"}, false, uia2MaxResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	var entries []struct {
+		Message string `json:"message"`
+	}
+	if err := strictjson.Decode(env.Value, &entries, strictjson.Options{AllowUnknownFields: true, MaxBytes: uia2MaxResponseBytes}); err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "decode device log response", err)
+	}
+	lines := make([]string, len(entries))
+	for i, e := range entries {
+		lines[i] = e.Message
+	}
+	return lines, nil
+}
+
 // CurrentPackage returns GET /session/{sid}/appium/device/current_package.
 func (c *UIA2) CurrentPackage(ctx context.Context) (string, error) {
 	return c.deviceString(ctx, "current_package")

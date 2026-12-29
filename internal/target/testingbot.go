@@ -412,7 +412,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		drv = tbAppleDriver{Driver: ad, release: release}
 		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
 	} else {
-		drv = android.New(android.Config{
+		ad := android.New(android.Config{
 			ADB:          android.NewADB("testingbot", shell),
 			Serial:       info.Serial,
 			Platform:     driver.Android,
@@ -420,10 +420,18 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			StopUIA2:     release,
 			Focus:        testingbot.Focus(hub),
 			AppState:     testingbot.AppState(hub),
+			DeviceLog:    testingbot.DeviceLog(hub),
 			CapOverrides: testingbot.CapOverrides(),
 			AppID:        driver.AppID(t.App),
 		})
-		launch = func(ctx context.Context) error { return launchTB(ctx, hub, t.App) }
+		drv = ad
+		launch = func(ctx context.Context) error {
+			err := launchTB(ctx, hub, t.App)
+			if err == nil {
+				ad.NoteLaunched("")
+			}
+			return err
+		}
 	}
 	sess, err := session.Open(o.SessionID, lease, drv, policy, session.DefaultIdleTimeout)
 	if err != nil {

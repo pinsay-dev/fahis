@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -473,7 +472,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	var failed Envelope
 	if json.Unmarshal(env, &failed) == nil && failed.Error != nil && failed.Error.Code == string(errcode.PreconditionFailed) &&
-		strings.HasPrefix(failed.Error.Message, driver.AppCrashedMessage) {
+		driver.SaysAppCrashed(failed.Error.Message) {
 		w.Header().Set(crashHeader, "1") // read before scrub, which may change the message
 	}
 	s.write(w, toolStatus(env), s.scrub(env))

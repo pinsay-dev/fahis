@@ -43,6 +43,9 @@ type Config struct {
 	// AppState, when set, reads the state of an app's process on a device where pidof is refused (a phone behind an
 	// Appium hub): Appium's mobile: queryAppState (1 = not running, 3 = in the background, 4 = in front). nil = not asked.
 	AppState func(ctx context.Context, pkg string) (state int, err error)
+	// DeviceLog, when set, reads the device's log (logcat's threadtime lines, oldest first; false = it cannot be read)
+	// on a device without adb (a phone behind an Appium hub). nil = read over adb.
+	DeviceLog func(ctx context.Context) (log string, ok bool)
 	// CapOverrides replaces entries of the computed capability table (remote devices that cannot do everything).
 	CapOverrides driver.Capabilities
 }
@@ -67,6 +70,11 @@ type Driver struct {
 	pidBase   string // pid(s) of the app under test as last seen in front; "" = not learned yet
 	crash     string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
 	seenFront bool   // hub path (Config.AppState): the app under test was seen in front since resetPID
+	// launchedAt is the device's time before the setup launch that saw the app in front (NoteLaunched); "" = none, or
+	// the app was seen in front since.
+	launchedAt string
+	// keepsEnding is the latched error of a restart loop (endedWhileStarting); nil = none.
+	keepsEnding error
 	// crashChanged is latched with crash: the crash log was read and records no crash of the ended process.
 	crashChanged bool
 	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
@@ -138,12 +146,18 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, errcode.New(errcode.DriverError, "ADB client is not configured")
 	}
 
+	d.pidMu.Lock()
+	ending := d.keepsEnding
+	d.pidMu.Unlock()
+	if ending != nil {
+		return driver.RawObservation{}, ending
+	}
 	if err := d.ensureIdleTimeout(ctx, opts.NoIdleWait); err != nil {
 		return driver.RawObservation{}, err
 	}
 	rc, err := d.cfg.UIA2.Source(ctx)
 	if err != nil {
-		return driver.RawObservation{}, err
+		return driver.RawObservation{}, d.endedWhileStarting(ctx, err)
 	}
 	rc = benchTee(rc)
 	root, meta, nodeCount, parseErr := ParseSource(rc, SourceLimits{})
@@ -595,6 +609,7 @@ const HubEndedDetail = "its process ended; this device does not let Fahis read i
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()
 	d.pidBase, d.crash, d.crashChanged, d.seenFront = "", "", false, false
+	d.launchedAt, d.keepsEnding = "", nil
 	d.pidMu.Unlock()
 }
 
@@ -603,7 +618,8 @@ func (d *Driver) resetPID() {
 // was read and records no crash of the ended process (the app or Android ended it, e.g. an app that restarts
 // itself); false with a detail: a crash, or the log could not be read. unread is true only when the app's state had to be
 // asked (checkCrashByState) and Config.AppState returned an error: an empty detail then says nothing.
-// Only pids that are gone count as ended; a set that only grew becomes the one watched.
+// Only pids that are gone count as ended; a set that only grew becomes the one watched. Before any pid was learned, an app
+// that left the front after a setup launch saw it there (NoteLaunched) crashed only when the crash log says so.
 func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed, unread bool) {
 	pkg := string(d.cfg.AppID)
 	if pkg == "" || d.pidOf == nil {
@@ -621,10 +637,22 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	}
 	if d.pidBase == "" {
 		if pid != "" && focusApp == pkg {
-			d.pidBase = pid
+			d.pidBase, d.launchedAt = pid, ""
 		}
+		since := d.launchedAt
 		d.pidMu.Unlock()
-		return "", false, false
+		if since == "" || focusApp == pkg {
+			return "", false, false
+		}
+		// The setup launch saw the app in front and it has left since, before its pid was learned: only the crash log
+		// tells a crash from an app that was sent to the background.
+		detail = CrashSince(ctx, d.cfg.ADB, d.cfg.Serial, pkg, since)
+		if detail != "" {
+			d.pidMu.Lock()
+			d.crash, d.launchedAt = detail, ""
+			d.pidMu.Unlock()
+		}
+		return detail, false, false
 	}
 	base := d.pidBase
 	d.pidMu.Unlock()
