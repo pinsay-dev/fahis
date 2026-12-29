@@ -735,13 +735,13 @@ A draft with no finding becomes validated with `fahis validate --promote tests/`
 
 ## What an Export Produces
 
-`save_test` and `fahis save` turn the session journal into YAML. The journal is redacted: text typed into a sensitive element is never recorded.
+`save_test` and `fahis save` turn the session journal into YAML. The journal is redacted: text typed into a sensitive element is never recorded. The plain text of a fill is written in the file, by design: it is what the test types. To keep a value out, fill with `secretEnv`: the file then names only the variable.
 
 - Steps are named `step-001`, `step-002`, and so on, in the order they ran.
 - The exporter never adds an assertion. If the session had none, the result is a draft with the warning `no assertion step survived; add one before validating`.
 - Calls that never started, and waits or assertions that failed, are left out with a warning. A mutation that failed or whose outcome was uncertain is kept and makes the file a draft.
 - Consecutive waits that differ only in their timeout collapse into one, keeping the longest.
-- A target gets the first persistent selector that matched a single element: `accessibilityId`, then `resourceId`, then `role` with `name` or `text`. When none is unique the file is a draft.
+- A target gets the first persistent selector that matched a single element: `accessibilityId`, then `resourceId`, then `role` with `name`, then `role` with `text`; an input field never gets its text, which changes with what is typed: it gets its place instead (`role` alone, or `role` `within` the nearest ancestor with an id). When none is unique the file is a draft, and the warning says why.
 - A `fill` that used `secretEnv` becomes a `secret` entry named after the lower-cased variable; a variable outside `allowedSecretEnv`, or a fill whose secret could not be resolved, makes a draft. Literal text containing `${` is escaped to `$${`.
 - If the export would fail static validation, it is written as a draft with the reason in the warnings.
 

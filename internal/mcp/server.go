@@ -240,7 +240,7 @@ var toolDescriptions = map[string]string{
 	"assert_state":        "Check a predicate against one fresh observation; an unsatisfied check is a failure. Right after a key that scrolls the screen, use wait_for.",
 	"get_focused_element": "Return the one focused element of a fresh observation as element and, beside it, its visible texts as texts.",
 	"capture_screenshot":  "Capture a screenshot as an artifact under the configured privacy policy.",
-	"save_test":           "Export the session journal as a YAML test (draft unless it passes static validation).",
+	"save_test":           "Export the session journal as a YAML test (draft unless it passes static validation). The text of a fill is written in the file as typed; a fill with secretEnv writes only the variable's name.",
 	"end_session":         "Close a session.",
 	"get_docs":            "Read Fahis docs and agent skills: the YAML test format (yaml-tests), MCP use (mcp), Arabic profiles (arabic-profiles), and the planner, generator and healer skills. Call with no topic to list them.",
 }

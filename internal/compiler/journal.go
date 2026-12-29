@@ -85,8 +85,12 @@ type Evidence struct {
 	Name      string `json:"name,omitempty"`
 	Sensitive bool   `json:"sensitive,omitempty"`
 	// UniqueBy names the selector shape that matched exactly this element in its snapshot when the entry was
-	// recorded: "accessibilityId", "resourceId", "role+name", "role+text", or "" when none did.
+	// recorded: "accessibilityId", "resourceId", "role+name", "role+text", or "" when none did. An input field
+	// never gets "role+text" (its text changes with what is typed); it gets its place instead: "role" (the only
+	// element of its role) or "role+within" (Within, the nearest ancestor with an id, finds only this element).
 	UniqueBy string `json:"uniqueBy,omitempty"`
+	// Within holds only the id of that ancestor, set only for "role+within".
+	Within *selector.Atom `json:"within,omitempty"`
 }
 
 // Journal is an append-only journal file of one session.
@@ -329,6 +333,11 @@ func SanitizeEntry(ent Entry, secretValues []string) (Entry, bool) {
 	if ent.Subject != nil {
 		ev := *ent.Subject
 		ev.Ancestors = append([]string(nil), ev.Ancestors...)
+		if ev.Within != nil {
+			w := copyAtom(*ev.Within)
+			scrubAtom(&w, scrub)
+			ev.Within = &w
+		}
 		for _, f := range []*string{&ev.ResourceID, &ev.AccessibilityID, &ev.Role, &ev.Text, &ev.Build, &ev.Name} {
 			scrub(f)
 		}
@@ -499,7 +508,7 @@ func EvidenceOf(snap *snapshot.Snapshot, idx int, profile arabic.Profile, build 
 		ev.Name = name
 	}
 	ev.Fingerprint = fp
-	ev.UniqueBy = uniqueBy(snap.Elements, idx, ev, profile, el.Sensitive, el.IDRedacted)
+	ev.UniqueBy, ev.Within = uniqueBy(snap.Elements, idx, ev, profile, el.Sensitive, el.IDRedacted)
 	return ev
 }
 
@@ -510,26 +519,66 @@ func fullOr(full, short string) string {
 	return short
 }
 
-func uniqueBy(els []distiller.Element, idx int, ev Evidence, profile arabic.Profile, sensitive, idRedacted bool) string {
+func uniqueBy(els []distiller.Element, idx int, ev Evidence, profile arabic.Profile, sensitive, idRedacted bool) (string, *selector.Atom) {
 	only := func(s selector.Selector) bool {
 		m := selector.Find(s, els)
 		return len(m) == 1 && m[0] == idx
 	}
 	if !idRedacted && ev.AccessibilityID != "" && only(selector.Selector{Atom: selector.Atom{AccessibilityID: ev.AccessibilityID}}) {
-		return "accessibilityId"
+		return "accessibilityId", nil
 	}
 	if !idRedacted && ev.ResourceID != "" && only(selector.Selector{Atom: selector.Atom{ResourceID: ev.ResourceID}}) {
-		return "resourceId"
+		return "resourceId", nil
 	}
-	if !sensitive && !idRedacted && ev.Role != "" && ev.Name != "" &&
+	// An input field's text changes with what is typed, so it is never a selector, and its name only when the
+	// name is not the text under another label.
+	input := ev.Role == string(distiller.RoleInput)
+	if !sensitive && !idRedacted && ev.Role != "" && ev.Name != "" && (!input || nameIsNotText(ev)) &&
 		only(selector.Selector{Atom: selector.Atom{Role: ev.Role, Name: &selector.TextMatch{Value: ev.Name, Match: profile}}}) {
-		return "role+name"
+		return "role+name", nil
+	}
+	if input {
+		if idRedacted {
+			return "", nil
+		}
+		if only(selector.Selector{Atom: selector.Atom{Role: ev.Role}}) {
+			return "role", nil
+		}
+		if w := nearestID(els, idx); w != nil && only(selector.Selector{Atom: selector.Atom{Role: ev.Role}, Within: w}) {
+			return "role+within", w
+		}
+		return "", nil
 	}
 	if !sensitive && !idRedacted && ev.Role != "" && ev.Text != "" &&
 		only(selector.Selector{Atom: selector.Atom{Role: ev.Role, Text: &selector.TextMatch{Value: ev.Text, Match: profile}}}) {
-		return "role+text"
+		return "role+text", nil
 	}
-	return ""
+	return "", nil
+}
+
+// nameIsNotText reports whether the field's name is a label of its own: not its text, and not holding it.
+func nameIsNotText(ev Evidence) bool {
+	return ev.Name != ev.Text && (ev.Text == "" || !strings.Contains(ev.Name, ev.Text))
+}
+
+// nearestID is the nearest ancestor's accessibility id, else its resource id (never a redacted one), as a
+// selector atom holding only that id; nil when no ancestor has one.
+func nearestID(els []distiller.Element, idx int) *selector.Atom {
+	seen := map[int]bool{idx: true}
+	for p := els[idx].ParentIndex; p >= 0 && p < len(els) && !seen[p]; p = els[p].ParentIndex {
+		seen[p] = true
+		a := els[p]
+		if a.IDRedacted {
+			continue
+		}
+		switch {
+		case a.AccessibilityID != "":
+			return &selector.Atom{AccessibilityID: a.AccessibilityID}
+		case a.ResourceID != "":
+			return &selector.Atom{ResourceID: a.ResourceID}
+		}
+	}
+	return nil
 }
 
 // ancestors lists up to five ancestors' accessibility id, else resource id, else name, nearest first.

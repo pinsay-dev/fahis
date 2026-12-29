@@ -12,6 +12,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/action"
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/assertion"
+	"github.com/pinsay-dev/fahis/internal/distiller"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/redact"
@@ -341,9 +342,25 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 		s.ResourceID = ev.ResourceID
 	case "role+name":
 		s.Role, s.Name = ev.Role, &selector.TextMatch{Value: escapeVars(ev.Name), Match: profile}
+	case "role":
+		s.Role = ev.Role
+	case "role+within":
+		s.Role = ev.Role
+		if ev.Within != nil {
+			w := copyAtom(*ev.Within)
+			s.Within = &w
+		}
 	case "role+text":
-		s.Role, s.Text = ev.Role, &selector.TextMatch{Value: escapeVars(ev.Text), Match: profile}
+		if ev.Role != string(distiller.RoleInput) {
+			s.Role, s.Text = ev.Role, &selector.TextMatch{Value: escapeVars(ev.Text), Match: profile}
+			break
+		}
+		c.fieldDraft(&s, e, ev, profile)
 	default:
+		if ev.Role == string(distiller.RoleInput) {
+			c.fieldDraft(&s, e, ev, profile)
+			break
+		}
 		c.forceDraft("no unique persistent selector at seq %d", e.Seq)
 		s.Role = ev.Role
 		switch {
@@ -361,6 +378,21 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("journal entry %d records no usable evidence", e.Seq))
 	}
 	return &action.Target{Selector: &s}, nil
+}
+
+// fieldDraft sets the draft selector of an input field: its role, with its name when that is a label of its own, else
+// an id. The field's text is never used: it changes with what is typed.
+func (c *compiler) fieldDraft(s *selector.Selector, e *Entry, ev *Evidence, profile arabic.Profile) {
+	c.forceDraft("no stable selector for the field at seq %d: it has no unique id, name or place, and its text is not used because it changes; give the field an id, or write the selector by hand", e.Seq)
+	s.Role = ev.Role
+	switch {
+	case ev.Name != "" && nameIsNotText(*ev):
+		s.Name = &selector.TextMatch{Value: escapeVars(ev.Name), Match: profile}
+	case ev.AccessibilityID != "":
+		s.AccessibilityID = ev.AccessibilityID
+	case ev.ResourceID != "":
+		s.ResourceID = ev.ResourceID
+	}
 }
 
 // compact collapses consecutive waits with the same body but the timeout, keeping the longest one.

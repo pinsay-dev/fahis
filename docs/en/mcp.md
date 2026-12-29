@@ -247,6 +247,6 @@ fahis mcp --transport http --token-file .fahis/mcp.token
 
 ## Exporting a Test
 
-`save_test` (and `fahis save SESSION_ID`) compile the session journal into a YAML test. The journal records what actually ran, with sensitive text removed. See [YAML Tests](yaml-tests.md) for what the export produces and when it is a draft.
+`save_test` (and `fahis save SESSION_ID`) compile the session journal into a YAML test. The journal records what actually ran, with sensitive text removed. The text of a fill is written in the file as typed; use `secretEnv` to keep a value out of it. See [YAML Tests](yaml-tests.md#what-an-export-produces) for what the export produces and when it is a draft.
 
 Required input: `sessionId`, `requestId`, `path` and `name`. The path must end in `.fahis.yaml` or `.fahis.yml` (or in `.fahis.ts` with `format: typescript`) and stay inside the project; missing folders inside the project are created (nothing is ever created outside it); an existing file is refused unless `overwrite` is true. `format` is `yaml` (default) or `typescript`, which writes a TypeScript export ([TypeScript SDK](typescript.md)). The result is `path`, `status` (`draft` or `validated`) and `warnings`.

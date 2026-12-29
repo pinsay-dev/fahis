@@ -247,6 +247,6 @@ fahis mcp --transport http --token-file .fahis/mcp.token
 
 ## تصدير اختبار
 
-تصدّر `save_test` (وكذلك `fahis save SESSION_ID`) سجل الجلسة إلى اختبار YAML. يسجّل السجل ما نُفّذ فعلاً مع حذف النص الحساس. راجع [اختبارات YAML](yaml-tests.md) لمعرفة ما ينتجه التصدير ومتى يكون مسودة.
+تصدّر `save_test` (وكذلك `fahis save SESSION_ID`) سجل الجلسة إلى اختبار YAML. يسجّل السجل ما نُفّذ فعلاً مع حذف النص الحساس. يُكتب نص `fill` في الملف كما كُتب؛ فاستخدم `secretEnv` لإبقاء قيمة خارجه. راجع [اختبارات YAML](yaml-tests.md#ما-ينتجه-التصدير) لمعرفة ما ينتجه التصدير ومتى يكون مسودة.
 
 المدخلات المطلوبة: `sessionId` و`requestId` و`path` و`name`. يجب أن ينتهي المسار بـ `.fahis.yaml` أو `.fahis.yml` (أو بـ `.fahis.ts` مع `format: typescript`) وأن يبقى داخل المشروع؛ وتُنشأ المجلدات الناقصة داخل المشروع (ولا يُنشأ شيء خارجه أبداً)؛ ويُرفض الملف الموجود ما لم تكن `overwrite` صحيحة. قيمة `format` هي `yaml` (الافتراضية)؛ و`typescript` تكتب تصديراً بصيغة TypeScript ([حزمة TypeScript SDK](typescript.md)). النتيجة: `path` و`status` (`draft` أو `validated`) و`warnings`.
