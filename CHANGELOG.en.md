@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.24 (2026-12-29)
 
 ### Fixed
 - Android: an app that ends itself as it starts (`System.exit()` in `onCreate`, or a crash handler that kills the process) is started again by Android without end, and one such start made every later test of the session `DRIVER_ERROR`. The test now fails with exit code 1 and the message `the app under test keeps ending as it starts`, and Fahis stops the app, so the tests after it run ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)). Proven on a Galaxy S21 (Android 11), a Galaxy S23 (13) and a Pixel 8 (17) on TestingBot, and on an Android 14 emulator.

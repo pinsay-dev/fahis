@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## Unreleased
+## 0.1.24 (2026-12-29)
 
 ### أُصلح
 - Android: التطبيق الذي ينهي نفسه وهو يبدأ (`System.exit()` في `onCreate`، أو معالج انهيارات يقتل العملية) يعيد Android تشغيله بلا نهاية، وكانت بداية واحدة كهذه تجعل كل اختبار بعدها في الجلسة `DRIVER_ERROR`. الآن يفشل الاختبار برمز الخروج 1 وبالرسالة `the app under test keeps ending as it starts`، ويوقف فاحِص التطبيق، فتعمل الاختبارات التي بعده ([الاختبارات السلبية](docs/ar/negative-tests.md#حارس-الواجهة-الأمامية)). أُثبت على Galaxy S21 (Android 11) وGalaxy S23 (13) وPixel 8 (17) في TestingBot، وعلى محاكي Android 14.
