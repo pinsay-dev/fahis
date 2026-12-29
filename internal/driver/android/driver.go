@@ -196,6 +196,7 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		AppID:             appID,
 		Context:           driver.ContextNative,
 		Window:            window,
+		FrontWindow:       meta.WindowID,
 		AppCrash:          crash,
 		AppProcessChanged: changed,
 		AppCrashUnread:    unread,

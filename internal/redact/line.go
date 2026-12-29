@@ -229,6 +229,15 @@ func (m *LineMasker) line(s string, cut bool, limit int) (string, bool) {
 // shown, it is for CutLine.
 func (m *LineMasker) Known(s string) (out string, cut bool) { return m.known(s, false, visible) }
 
+// Shows reports whether s holds a known value, by the rules of Known. Text too long to look at whole counts as if it did.
+func (m *LineMasker) Shows(s string) bool {
+	if s == "" {
+		return false
+	}
+	out, cut := m.Known(s)
+	return cut || strings.Count(out, Replacement) > strings.Count(s, Replacement)
+}
+
 // known replaces the known values in s and applies clean, which drops characters. cut says that s was cut at its end, and
 // reports that it was, or now is because it is longer than the window: no part of a known value is at the end then.
 func (m *LineMasker) known(s string, cut bool, clean func(string) string) (string, bool) {

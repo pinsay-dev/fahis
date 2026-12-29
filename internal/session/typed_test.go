@@ -1,0 +1,212 @@
+package session
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/driver"
+	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/redact"
+	"github.com/pinsay-dev/fahis/internal/snapshot"
+)
+
+var (
+	atField = driver.Bounds{10, 210, 510, 290}
+	atLabel = driver.Bounds{10, 310, 510, 390}
+	atOther = driver.Bounds{10, 410, 510, 490}
+)
+
+func hidden(n *driver.RawNode) *driver.RawNode {
+	no := false
+	n.Displayed = &no
+	return n
+}
+
+// loginScreen is a screen whose field holds text and whose label holds label.
+func loginScreen(text, label string) driver.RawObservation {
+	return sampleObs(
+		rawField("com.example:id/field", text, "h-field", atField),
+		rawLabel("com.example:id/label", label, atLabel),
+		rawLabel("com.example:id/other", "nothing private", atOther),
+	)
+}
+
+// typedPicture types text on an empty login screen, shows then, and returns the places a failure picture hides.
+func typedPicture(t *testing.T, text string, then driver.RawObservation, p redact.Policy) ([]driver.Bounds, error) {
+	t.Helper()
+	d := newFakeDriver(loginScreen("", "Nobody"))
+	s := New("sess_typed", d, p, time.Minute)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	s.KeepTyped(&TypedStore{}, "dev")
+	if _, _, err := s.Do(context.Background(), fillWithText(text), allowExample); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	return pictureOf(s, d, then)
+}
+
+func pictureOf(s *Session, d *fakeDriver, shows driver.RawObservation) ([]driver.Bounds, error) {
+	d.shotHook = func(context.Context) (driver.Image, error) { return driver.Image{PNG: []byte("x")}, nil }
+	d.observeHook = func(context.Context) (driver.RawObservation, error) { return shows, nil }
+	var got []driver.Bounds
+	_, _, err := s.MaskedFailureScreenshot(context.Background(), func(p []byte, _, _ *snapshot.Snapshot, before, after []driver.Bounds) ([]byte, error) {
+		if !slices.Equal(before, after) {
+			return nil, errTypedPlaces
+		}
+		got = after
+		return p, nil
+	})
+	return got, err
+}
+
+func TestFailurePictureHidesWhatWasTyped(t *testing.T) {
+	container := func(o driver.RawObservation, label string) driver.RawObservation {
+		o.Root.AccessibilityLabel = label
+		return o
+	}
+	for _, tc := range []struct {
+		name, typed string
+		shows       driver.RawObservation
+		want        []driver.Bounds
+	}{
+		{"the field", "zebra-7", loginScreen("zebra-7", "Nobody"), []driver.Bounds{atField}},
+		{"another element", "zebra-7", loginScreen("zebra-7", "Welcome zebra-7!"), []driver.Bounds{atField, atLabel}},
+		{"the field when the app writes the text in another way", "5551234567", loginScreen("555 123 4567", "Nobody"), []driver.Bounds{atField}},
+		{"the field with a part of the text", "zebra-7", loginScreen("zeb", "Nobody"), []driver.Bounds{atField}},
+		{"one letter only where it stands alone", "e", loginScreen("e", "nothing here: e"), []driver.Bounds{atField, atLabel}},
+		{"one letter not inside words", "e", loginScreen("e", "Welcome here"), []driver.Bounds{atField}},
+		{"not a container whose label repeats what is inside", "zebra-7", container(loginScreen("zebra-7", "Nobody"), "Sign in zebra-7"), []driver.Bounds{atField}},
+		{"a screen without it", "zebra-7", sampleObs(rawLabel("com.example:id/label", "Home", atLabel)), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := typedPicture(t, tc.typed, tc.shows, redact.Policy{})
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Fatalf("hidden places %v, err %v, want %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// iOS calls everything behind an alert or a sheet not visible, although it shows.
+func TestFailurePictureHidesWhatIsBehindAnAlert(t *testing.T) {
+	o := loginScreen("zebra-7", "Welcome zebra-7")
+	for _, n := range o.Root.Children {
+		hidden(n)
+	}
+	o.Root.Children = append(o.Root.Children, rawLabel("", "Sign in failed", driver.Bounds{100, 900, 900, 1000}))
+	got, err := typedPicture(t, "zebra-7", o, redact.Policy{SensitiveIDs: []string{"other"}})
+	if want := []driver.Bounds{atField, atLabel, atOther}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("hidden places %v, err %v, want %v", got, err, want)
+	}
+}
+
+func TestFailurePictureKeyIsNotTypedText(t *testing.T) {
+	o := loginScreen("e", "Nobody")
+	o.Root.Children = append(o.Root.Children, &driver.RawNode{Class: "XCUIElementTypeKey", AccessibilityLabel: "e", Bounds: driver.Bounds{0, 1500, 90, 1600}})
+	got, err := typedPicture(t, "e", o, redact.Policy{})
+	if err != nil || !slices.Equal(got, []driver.Bounds{atField}) {
+		t.Fatalf("hidden places %v, err %v: a black key tells which one was typed", got, err)
+	}
+}
+
+// window puts o in an Android window of its own.
+func window(o driver.RawObservation, id string, at driver.Bounds) driver.RawObservation {
+	o.Root.Bounds = at
+	o.Root = &driver.RawNode{Class: "hierarchy", Bounds: driver.Bounds{0, 0, 1080, 1920}, Children: []*driver.RawNode{o.Root}}
+	o.FrontWindow = id
+	return o
+}
+
+func TestFailurePictureBehindAnotherWindow(t *testing.T) {
+	full, small := driver.Bounds{0, 0, 1080, 1920}, driver.Bounds{100, 800, 980, 1200}
+	page := func(text string) driver.RawObservation {
+		return sampleObs(rawLabel("", text, driver.Bounds{200, 900, 800, 1000}))
+	}
+	form := window(loginScreen("zebra-7", "Nobody"), "1", full)
+	other := func(o driver.RawObservation, screen string) driver.RawObservation { o.Window = screen; return o }
+	outside := []driver.Bounds{{0, 0, 1 << 20, 800}, {0, 1200, 1 << 20, 1 << 20}, {0, 800, 100, 1200}, {980, 800, 1 << 20, 1200}}
+	for _, tc := range []struct {
+		name   string
+		before func(*Session, *fakeDriver)
+		shows  driver.RawObservation
+		want   []driver.Bounds
+		refuse bool
+	}{
+		{name: "a dialog: only the dialog stays", shows: window(page("Sign in failed"), "2", small), want: outside},
+		{name: "a window over the whole screen of the same activity", shows: window(page("Sheet"), "2", full), refuse: true},
+		{name: "another activity", shows: other(window(page("Home"), "2", full), "HomeActivity")},
+		{name: "the form again, now empty", shows: window(page("Sign in"), "1", full)},
+		{name: "a new window after a start", before: func(s *Session, _ *fakeDriver) { s.KeepTyped(s.typed, "dev") }, shows: window(page("Sign in"), "2", full)},
+		{name: "a dialog that is still there after a start", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, window(page("Sign in failed"), "2", small))
+			s.KeepTyped(s.typed, "dev")
+		}, shows: window(page("Sign in failed"), "2", small), want: outside},
+		{name: "after the app was ended", before: func(s *Session, _ *fakeDriver) { s.appMayRestart(action.OpTerminate) }, shows: window(page("Sign in"), "2", full)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newFakeDriver(window(loginScreen("", "Nobody"), "1", full))
+			s := New("sess_windows", d, redact.Policy{}, time.Minute)
+			defer s.Close(context.Background())
+			s.KeepTyped(&TypedStore{}, "dev")
+			if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+				t.Fatalf("fill: %v", err)
+			}
+			if got, err := pictureOf(s, d, form); err != nil || !slices.Equal(got, []driver.Bounds{atField}) {
+				t.Fatalf("the form: %v, %v", got, err)
+			}
+			if tc.before != nil {
+				tc.before(s, d)
+			}
+			got, err := pictureOf(s, d, tc.shows)
+			if tc.refuse {
+				if errcode.CodeOf(err) != errcode.PolicyDenied {
+					t.Fatalf("err %v, places %v, want no picture", err, got)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Fatalf("hidden places %v, err %v, want %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// A second session of the run (another test) hides what the first one typed; a run that typed too much takes no picture.
+func TestFailurePictureAcrossSessions(t *testing.T) {
+	store := &TypedStore{}
+	d := newFakeDriver(loginScreen("", "Nobody"))
+	first := New("sess_1", d, redact.Policy{}, time.Minute)
+	first.KeepTyped(store, "dev")
+	if _, _, err := first.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+		t.Fatal(err)
+	}
+	first.Close(context.Background())
+
+	d = newFakeDriver(loginScreen("", "Nobody"))
+	second := New("sess_2", d, redact.Policy{}, time.Minute)
+	defer second.Close(context.Background())
+	second.KeepTyped(store, "dev")
+	got, err := pictureOf(second, d, sampleObs(rawLabel("", "Last user: zebra-7", atLabel)))
+	if err != nil || !slices.Equal(got, []driver.Bounds{atLabel}) {
+		t.Fatalf("hidden places %v, err %v", got, err)
+	}
+	store.full = true
+	if _, err := pictureOf(second, d, sampleObs()); errcode.CodeOf(err) != errcode.PolicyDenied {
+		t.Fatalf("a value was left out, so no picture can be masked: %v", err)
+	}
+}
+
+func TestMaskedScreenshotIsNotAboutTypedText(t *testing.T) {
+	d := newFakeDriver(loginScreen("", "Nobody"))
+	d.shotHook = func(context.Context) (driver.Image, error) { return driver.Image{PNG: []byte("x")}, nil }
+	s := New("sess_mcp", d, redact.Policy{}, time.Minute)
+	defer s.Close(context.Background())
+	if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := pictureOf(s, d, loginScreen("zebra-7", "zebra-7")); err != nil || got != nil {
+		t.Fatalf("without KeepTyped nothing is remembered: %v, %v", got, err)
+	}
+}

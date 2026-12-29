@@ -168,3 +168,38 @@ func TestMaskMemory(t *testing.T) {
 		t.Fatalf("no regions allocated %d bytes, want <= 1 MB", d)
 	}
 }
+
+func TestMaskAlsoHidesMorePlacesThatAgree(t *testing.T) {
+	more := []driver.Bounds{{60, 60, 90, 90}}
+	out, err := MaskAlso(white(t), snap("a", false), snap("a", false), more, more)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, _ := png.Decode(bytes.NewReader(out))
+	r, _, _, _ := img.At(7, 7).RGBA()
+	r2, _, _, _ := img.At(1, 1).RGBA()
+	if r != 0 || r2 == 0 {
+		t.Fatalf("pixels: %v %v", img.At(7, 7), img.At(1, 1))
+	}
+	if _, err := MaskAlso(white(t), snap("a", false), snap("a", false), more, nil); !errors.Is(err, ErrMasking) {
+		t.Fatalf("places changed: %v", err)
+	}
+}
+
+// Android's tree can leave out the system bars: the viewport is then shorter than the picture, at the same scale.
+func TestMaskAndroidViewportWithoutTheBars(t *testing.T) {
+	s := snap("a", true)
+	s.Platform = driver.Android
+	s.Viewport = driver.Viewport{Width: 10, Height: 9}
+	s.Elements[0].Bounds = driver.Bounds{0, 7, 10, 8}
+	out, err := Mask(white(t), s, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, _ := png.Decode(bytes.NewReader(out))
+	for y, want := range map[int]bool{6: false, 7: true, 8: false} {
+		if r, _, _, _ := img.At(5, y).RGBA(); (r == 0) != want {
+			t.Errorf("row %d painted %v, want %v", y, r == 0, want)
+		}
+	}
+}

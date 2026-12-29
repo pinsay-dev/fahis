@@ -47,6 +47,7 @@ type RawObservation struct {
 	AppID           string // foreground application
 	Context         string // ContextNative or ContextWeb
 	Window          string // platform window/activity identity; a change invalidates references
+	FrontWindow     string // Android: the id of the one window whose tree Root holds; "" when not reported
 	Viewport        Viewport
 	Locale          string // BCP 47, e.g. "ar-SA"; "" when unknown
 	LayoutDirection string // "ltr", "rtl" or "" (unknown)

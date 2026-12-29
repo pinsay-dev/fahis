@@ -55,7 +55,7 @@ func (e *executor) failureShot(stepID string) (Artifact, *StepResult) {
 			data = img.PNG
 		}
 	} else {
-		data, _, err = local.MaskedScreenshot(ctx, shotmask.Mask)
+		data, _, err = local.MaskedFailureScreenshot(ctx, shotmask.MaskAlso)
 	}
 	if err != nil {
 		msg := errMsg(err)
