@@ -247,6 +247,55 @@ func TestFailurePictureUnderTheSystemOnIOS(t *testing.T) {
 	}
 }
 
+// After a launch a window that covers the screen is a new one of the app, unless the system put it there or Fahis has
+// already typed in the window before it.
+func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
+	full := driver.Bounds{0, 0, 1080, 1920}
+	page := func(id, app string) driver.RawObservation {
+		o := window(sampleObs(rawLabel("", "Something", atLabel)), id, full)
+		o.AppID = app
+		return o
+	}
+	form := window(loginScreen("", "Nobody"), "1", full)
+	setUp := func(t *testing.T) (*Session, *fakeDriver) {
+		d := newFakeDriver(form)
+		s := New("sess_launch", d, redact.Policy{}, time.Minute)
+		t.Cleanup(func() { s.Close(context.Background()) })
+		s.KeepTyped(&TypedStore{}, "dev", true)
+		if _, err := s.Observe(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return s, d
+	}
+	t.Run("a prompt of the system", func(t *testing.T) {
+		s, d := setUp(t)
+		if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+			t.Fatal(err)
+		}
+		s.KeepTyped(s.typed, "dev", true)
+		if got, err := pictureOf(s, d, page("2", "com.android.systemui")); errcode.CodeOf(err) != errcode.PolicyDenied {
+			t.Fatalf("hidden places %v, err %v, want no picture", got, err)
+		}
+		if got, err := pictureOf(s, d, page("3", "com.example.app")); err != nil || len(got) != 0 {
+			t.Fatalf("the app's new window: hidden places %v, err %v", got, err)
+		}
+	})
+	t.Run("a sheet that opens while typing", func(t *testing.T) {
+		s, d := setUp(t)
+		s.KeepTyped(s.typed, "dev", true)
+		d.executeHook = func(context.Context, driver.ResolvedAction) (driver.ActionResult, error) {
+			d.observeHook = func(context.Context) (driver.RawObservation, error) { return page("2", "com.example.app"), nil }
+			return driver.ActionResult{Outcome: driver.OutcomeConfirmed}, nil
+		}
+		if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := pictureOf(s, d, page("2", "com.example.app")); errcode.CodeOf(err) != errcode.PolicyDenied {
+			t.Fatalf("hidden places %v, err %v, want no picture", got, err)
+		}
+	})
+}
+
 func TestFailurePictureHiddenSensitiveFields(t *testing.T) {
 	ssn, pw := hidden(rawField("", "123", "h1", atField)), hidden(rawField("", "•••", "h2", atLabel))
 	ssn.Hint, pw.Password = "SSN", true

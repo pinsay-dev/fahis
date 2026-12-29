@@ -69,7 +69,7 @@ func (s *Session) rememberTyped(v string, subject *Subject) {
 	defer st.mu.Unlock()
 	// The window shows the text from now on, although a dialog may be in front of it before it is read again.
 	if f := st.front(device); f.last != "" {
-		f.withText[f.last] = f.screen
+		f.withText[f.last], f.restart = f.screen, false
 	}
 	if v != "" && !slices.Contains(st.values, v) {
 		if len(st.values) >= maxSeenValues || st.bytes+len(v) > maxSeenBytes {
@@ -306,11 +306,12 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	f := st.front(device)
-	if covers(at, raw.Viewport) {
-		restarted, over := f.restart && window != f.last, liesOver(raw)
+	over := liesOver(raw)
+	if covers(at, raw.Viewport) && !over {
+		restarted := f.restart && window != f.last
 		for w, of := range f.withText {
 			// Another screen covers what was there before, and so does a new window after a start.
-			if w != window && (restarted || of != screen && !over) {
+			if w != window && (restarted || of != screen) {
 				delete(f.withText, w)
 			}
 		}
@@ -322,7 +323,9 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 		delete(f.withText, window)
 	}
 	// Until a new window comes, the app may still be starting; one with text to hide is in use, so nothing restarted.
-	f.restart = f.restart && window == f.last && len(places) == 0
+	if !over {
+		f.restart = f.restart && window == f.last && len(places) == 0
+	}
 	f.last, f.screen = window, screen
 }
 
