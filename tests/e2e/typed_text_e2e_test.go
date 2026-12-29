@@ -121,3 +121,73 @@ func TestTypedTextFailurePicture(t *testing.T) {
 		})
 	}
 }
+
+// Markdown keeps the last key and the error that names the cause, also when later errors fill its last rows.
+func TestTypedTextMarkdownKeepsTheCause(t *testing.T) {
+	port := startTypedTextPage(t)
+	rig := newTBRig(t)
+	dir := typedTextProject(t, port, `{"failureScreenshots":"off","failureConsole":"errors"}`)
+	s := &tbSteps{}
+	s.dpad("SELECT")
+	s.assert("{kind: exists, selector: {resourceId: not-there}}")
+	r := runEvidence(t, rig, dir, writeEvidenceTest(t, dir, "cause.fahis.yaml", "cause", s, ""), "--report", "md")
+	files := findFiles(t, r.out, ".md")
+	if len(files) != 1 {
+		t.Fatalf("Markdown reports: %v", files)
+	}
+	b, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s", b)
+	for _, want := range []string{"key sent: SELECT", "the link was refused", "rows not shown", "still waiting, step N"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the Markdown lacks %q", want)
+		}
+	}
+	if strings.Contains(string(b), "still waiting, step A") {
+		t.Error("a row in the middle is there: the rows have no limit")
+	}
+}
+
+// A field without an id is saved by its place, never by the text in it, so the saved test runs again with another text.
+func TestTypedTextSavedTest(t *testing.T) {
+	t.Setenv("FAHIS_E2E_SECRET", "quokka-secret-42")
+	port := startTypedTextPage(t)
+	rig := newTBRig(t)
+	dir := typedTextProject(t, port, `{"failureScreenshots":"masked"}`)
+	m := startTBMCP(t, rig, dir)
+	sid := m.session(true)
+	field := map[string]any{"selector": map[string]any{"role": "input", "within": map[string]any{"resourceId": "only"}}}
+	fill := func(target map[string]any, key, value string) {
+		m.ok("execute_batch", map[string]any{"sessionId": sid, "actions": []any{map[string]any{"op": "fill", "target": target, key: value}}})
+	}
+	fill(field, "text", "first text")
+	fill(map[string]any{"selector": map[string]any{"text": map[string]any{"value": "first text"}}}, "text", "second text")
+	fill(field, "secretEnv", "FAHIS_E2E_SECRET")
+	m.ok("assert_state", map[string]any{"sessionId": sid, "predicate": map[string]any{"kind": "exists", "selector": map[string]any{"resourceId": "free"}}})
+	saved := m.ok("save_test", map[string]any{"sessionId": sid, "path": "saved.fahis.yaml", "name": "Saved"})
+	m.ok("end_session", map[string]any{"sessionId": sid})
+	b, err := os.ReadFile(filepath.Join(dir, "saved.fahis.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s\n%s", saved, b)
+	steps, _, _ := strings.Cut(string(b), "fingerprints:")
+	if n := strings.Count(steps, "first text"); n != 1 {
+		t.Errorf("the first text is %d times in the steps, want only in its fill", n)
+	}
+	if strings.Contains(string(b), "quokka") {
+		t.Error("the secret value is in the file")
+	}
+	if !strings.Contains(string(saved), `"validated"`) {
+		t.Errorf("save_test: %s, want a validated test", saved)
+	}
+	changed := strings.Replace(string(b), "first text", "another text", 1)
+	if err := os.WriteFile(filepath.Join(dir, "saved.fahis.yaml"), []byte(changed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := rig.run(dir, "run", "saved.fahis.yaml", "--target", "tv", "--report", "json", "--output", t.TempDir()); r.code != 0 {
+		t.Errorf("the saved test with another text: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+}
