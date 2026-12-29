@@ -814,17 +814,28 @@ func CrashSince(ctx context.Context, adb *ADB, serial, pkg, since string) string
 	if !ok {
 		return ""
 	}
+	return LastCrash(out, pkg)
+}
+
+// LastCrash returns the detail (as CrashSince) of the last crash of pkg's main process that log (logcat's threadtime
+// lines, oldest first) records, "" when there is none or when the log shows that Android started the app again after it:
+// that process is another one.
+func LastCrash(log, pkg string) string {
 	pid := ""
-	for _, line := range strings.Split(out, "\n") {
+	for _, line := range strings.Split(log, "\n") {
 		if p := crashRecordPID(line, pkg); p != "" {
 			pid = p
+		} else if f := strings.Fields(line); len(f) > 8 && f[5] == "ActivityManager:" && f[6] == "Start" && f[7] == "proc" {
+			if _, name, _ := strings.Cut(f[8], ":"); strings.HasPrefix(name, pkg+"/") {
+				pid = ""
+			}
 		}
 	}
 	if pid == "" {
 		return ""
 	}
 	detail := "process " + pid + " ended"
-	if cls := parseFatalClass(out, pkg, pid); cls != "" {
+	if cls := parseFatalClass(log, pkg, pid); cls != "" {
 		detail += "; " + cls
 	}
 	return detail

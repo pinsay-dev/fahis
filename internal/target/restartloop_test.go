@@ -29,6 +29,16 @@ func endingLog(n int) []string {
 	return append(out, fmt.Sprintf("%s  2612  2805 I ActivityManager: Start proc %d:%s/u0a65 for top-activity {%s/.Main}", at(n*130), 100+n, demoApp, demoApp))
 }
 
+// logAnswer is a hub's answer to a read of the device's log.
+func logAnswer(lines []string) string {
+	entries := []map[string]any{}
+	for _, l := range lines {
+		entries = append(entries, map[string]any{"timestamp": 1, "level": "ALL", "message": l})
+	}
+	b, _ := json.Marshal(map[string]any{"value": entries})
+	return string(b)
+}
+
 // endingHub is an Android hub session whose app shows no window until it is stopped; log is the phone's log.
 func endingHub(t *testing.T, log []string) (o *Opened, stops, logReads *int) {
 	t.Helper()
@@ -50,12 +60,7 @@ func endingHub(t *testing.T, log []string) (o *Opened, stops, logReads *int) {
 	}
 	srv.Hub["POST /se/log"] = func([]byte) (int, string) {
 		*logReads++
-		var entries []map[string]any
-		for _, l := range log {
-			entries = append(entries, map[string]any{"timestamp": 1, "level": "ALL", "message": l})
-		}
-		b, _ := json.Marshal(map[string]any{"value": entries})
-		return 200, string(b)
+		return 200, logAnswer(log)
 	}
 	srv.Hub["POST /execute/sync"] = func(b []byte) (int, string) {
 		switch {

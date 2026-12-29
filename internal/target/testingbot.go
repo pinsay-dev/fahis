@@ -731,7 +731,7 @@ const launchPoll = 250 * time.Millisecond
 var launchTimeout = 15 * time.Second
 
 // launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
-// does not run any more crashed (startCrashed); its crash log cannot be read there.
+// does not run any more, or whose crash the device's log still holds, crashed (startCrashed).
 func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
@@ -758,6 +758,13 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 	}
 	if hubStartEnded(ctx, app, testingbot.AppState(hub)) {
 		return startCrashed(android.HubEndedDetail)
+	}
+	// A phone that shows its own message about the crash keeps the process for as long: the device's log then proves the
+	// crash, when it still goes back that far.
+	if log, ok := testingbot.DeviceLog(hub)(ctx); ok {
+		if detail := android.LastCrash(log, app); detail != "" {
+			return startCrashed(detail)
+		}
 	}
 	if last == "" {
 		last = "none"
