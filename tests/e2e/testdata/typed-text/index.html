@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typed text</title>
+<style>
+body { margin: 0; padding: 40px; font: 28px sans-serif; background: #fff; color: #222; }
+input { display: block; font: 28px sans-serif; margin: 12px 0; padding: 8px; border: 2px solid #888; width: 600px; }
+#narrow { width: 160px; }
+p { margin: 12px 0; width: 900px; }
+</style>
+</head>
+<body>
+<h1 id="title">Sign in</h1>
+<input id="link" type="text" placeholder="Link">
+<input id="grouped" type="text" placeholder="Phone">
+<input id="narrow" type="text" placeholder="Code">
+<input id="unused" type="text" placeholder="Not used">
+<p id="echo">Nothing yet</p>
+<p id="free">This line shows nothing that was typed</p>
+<section id="only"><div><input type="text"></div></section>
+<script>
+(function () {
+  'use strict';
+  function id(x) { return document.getElementById(x); }
+  id('link').addEventListener('input', function () { id('echo').textContent = 'Opening ' + id('link').value + ' now'; });
+  id('grouped').addEventListener('input', function () {
+    var d = id('grouped').value.replace(/\D/g, '');
+    id('grouped').value = [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
+  });
+  // One key gives the line that names the cause, and then others that say less and less.
+  document.addEventListener('keydown', function (e) {
+    if (e.keyCode !== 13) { return; }
+    console.error('the link was refused');
+    for (var i = 1; i <= 14; i++) { console.error('still waiting, step ' + String.fromCharCode(64 + i)); }
+  });
+  document.body.setAttribute('data-ready', '1');
+})();
+</script>
+</body>
+</html>
