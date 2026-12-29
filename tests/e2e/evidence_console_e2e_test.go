@@ -1384,8 +1384,9 @@ func TestEvidenceConsoleRetries(t *testing.T) {
 	}
 	md := evidenceQAReport(t, rig, dir, r, "md", "en")
 	mdRows := evidenceQAMarkdownRows(t, md)
-	if len(mdRows) != 10 {
-		t.Fatalf("Markdown shows %d rows, want 10", len(mdRows))
+	mdRows = slices.DeleteFunc(mdRows, func(row string) bool { return strings.HasPrefix(row, "…") })
+	if len(mdRows) < 10 || len(mdRows) > 12 { // the last 10, the last key and the first error after it
+		t.Fatalf("Markdown shows %d rows, want 10 to 12", len(mdRows))
 	}
 	evidenceQAHolds(t, "Markdown", md, fmt.Sprintf("The last 10 of %d rows", len(ev.Rows)))
 	// The errors began a minute before the failure and still repeat: a row with fewer than 10 rows whose last line came later is in
@@ -1420,7 +1421,7 @@ func TestEvidenceConsoleRetries(t *testing.T) {
 		}
 		next++
 	}
-	if repeating < 5 || !strings.Contains(mdRows[9], "step started: assert") {
+	if repeating < 5 || !strings.Contains(mdRows[len(mdRows)-1], "step started: assert") {
 		t.Errorf("%d repeating errors belong in Markdown, want 5 or more, and the failed step last:\n%s", repeating, strings.Join(mdRows, "\n"))
 	}
 }

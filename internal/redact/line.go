@@ -235,7 +235,7 @@ func (m *LineMasker) Shows(s string) bool {
 		return false
 	}
 	out, cut := m.Known(s)
-	return cut || strings.Count(out, Replacement) > strings.Count(s, Replacement)
+	return cut || out != visible(strings.ToValidUTF8(s, "\uFFFD")) // what Known returns when it replaces nothing
 }
 
 // known replaces the known values in s and applies clean, which drops characters. cut says that s was cut at its end, and

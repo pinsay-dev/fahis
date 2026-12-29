@@ -345,11 +345,12 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 	case "role":
 		s.Role = ev.Role
 	case "role+within":
-		s.Role = ev.Role
-		if ev.Within != nil {
-			w := copyAtom(*ev.Within)
-			s.Within = &w
+		if ev.Within == nil {
+			c.fieldDraft(&s, e, ev, profile)
+			break
 		}
+		w := copyAtom(*ev.Within)
+		s.Role, s.Within = ev.Role, &w
 	case "role+text":
 		if ev.Role != string(distiller.RoleInput) {
 			s.Role, s.Text = ev.Role, &selector.TextMatch{Value: escapeVars(ev.Text), Match: profile}

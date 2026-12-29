@@ -397,7 +397,9 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 			Confirmed: execErr == nil && res.Outcome != driver.OutcomeUnknown && res.Outcome != driver.OutcomeFailed,
 		})
 	}
-	s.appMayRestart(a.Op)
+	if execErr == nil {
+		s.appMayRestart(a.Op, a.AppID)
+	}
 	s.MarkActed()
 	s.Store.Invalidate("action " + a.Op)
 	if execErr != nil {

@@ -23,6 +23,7 @@ type TypedStore struct {
 	bytes  int
 	full   bool // a value was left out: no picture can be masked any more
 	fields map[typedField]struct{}
+	paths  bool              // a field is known by its place only
 	fronts map[string]*front // by device
 }
 
@@ -34,18 +35,22 @@ type typedField struct{ class, id, name, path string }
 // window in front only (iOS, of the app or of the system's alert), and what is behind a dialog still shows.
 type front struct {
 	last     string            // the window last read
+	screen   string            // and its screen
 	restart  bool              // the app may have been started again since
 	withText map[string]string // windows that showed text to hide when they were last read, with their screen
 }
 
 var errTypedPlaces = errcode.New(errcode.PolicyDenied, "masking could not be established")
 
-// KeepTyped makes the session remember in store what it types from now on. device names the device in the store.
-func (s *Session) KeepTyped(store *TypedStore, device string) {
+// KeepTyped makes the session remember in store what it types from now on. device names the device in the store; launched
+// says that the app was launched for this session, which did not see it.
+func (s *Session) KeepTyped(store *TypedStore, device string, launched bool) {
 	s.stateMu.Lock()
 	s.typed, s.typedDevice = store, device
 	s.stateMu.Unlock()
-	s.appMayRestart(action.OpLaunch) // an attempt starts with a launch the session does not see
+	if launched {
+		s.appMayRestart(action.OpLaunch, "")
+	}
 }
 
 func (s *Session) typedStore() (*TypedStore, string) {
@@ -56,12 +61,16 @@ func (s *Session) typedStore() (*TypedStore, string) {
 
 // rememberTyped stores one text and the field it goes to.
 func (s *Session) rememberTyped(v string, subject *Subject) {
-	st, _ := s.typedStore()
+	st, device := s.typedStore()
 	if st == nil {
 		return
 	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
+	// The window shows the text from now on, although a dialog may be in front of it before it is read again.
+	if f := st.front(device); f.last != "" {
+		f.withText[f.last] = f.screen
+	}
 	if v != "" && !slices.Contains(st.values, v) {
 		if len(st.values) >= maxSeenValues || st.bytes+len(v) > maxSeenBytes {
 			st.full = true
@@ -89,6 +98,7 @@ func (s *Session) rememberTyped(v string, subject *Subject) {
 		f.name = ""
 	case f.name == "":
 		f.path = fmt.Sprint(el.TreePath)
+		st.paths = true
 	}
 	if st.fields == nil {
 		st.fields = map[typedField]struct{}{}
@@ -106,7 +116,11 @@ func (st *TypedStore) isField(n *driver.RawNode, path []int) bool {
 	if name == "" {
 		name = n.Hint
 	}
-	for _, f := range []typedField{{class: n.Class, id: id}, {class: n.Class, name: name}, {class: n.Class, path: fmt.Sprint(path)}} {
+	place := ""
+	if st.paths {
+		place = fmt.Sprint(path)
+	}
+	for _, f := range []typedField{{class: n.Class, id: id}, {class: n.Class, name: name}, {class: n.Class, path: place}} {
 		if f.id == "" && f.name == "" && f.path == "" {
 			continue
 		}
@@ -130,15 +144,12 @@ func webPage(p driver.Platform) bool { return p == driver.Tizen || p == driver.W
 
 // shownPlaces returns where raw shows a text Fahis typed, a secret, or an element that is configured as sensitive. It
 // reads the driver's own tree and not the snapshot: that one leaves out what the platform calls hidden, and iOS calls
-// everything behind an alert or a sheet hidden although it shows.
-func (s *Session) shownPlaces(st *TypedStore, raw *driver.RawObservation) ([]driver.Bounds, error) {
+// everything behind an alert or a sheet hidden although it shows. With one, it stops at the first place.
+func (s *Session) shownPlaces(st *TypedStore, raw *driver.RawObservation, one bool) ([]driver.Bounds, error) {
 	if st.full {
 		return nil, errTypedPlaces
 	}
 	policy := s.RedactPolicy()
-	if len(st.values)+len(st.fields)+len(policy.SecretValues)+len(policy.SensitiveIDs)+len(policy.SensitiveLabels) == 0 {
-		return nil, nil
-	}
 	if known := [2]int{len(st.values), len(policy.SecretValues)}; s.typedMasker == nil || s.typedKnown != known {
 		m, err := redact.NewLineMasker(append(policy.SecretValues, st.values...))
 		if err != nil {
@@ -151,22 +162,27 @@ func (s *Session) shownPlaces(st *TypedStore, raw *driver.RawObservation) ([]dri
 	var out []driver.Bounds
 	var walk func(n *driver.RawNode, path []int, depth int) bool
 	walk = func(n *driver.RawNode, path []int, depth int) bool {
-		if n == nil || depth > distiller.MaxDepth {
+		if n == nil || depth > distiller.MaxDepth || one && len(out) > 0 {
 			return false
 		}
 		inside := false
 		for i, c := range n.Children {
-			inside = walk(c, append(path[:len(path):len(path)], i), depth+1) || inside
+			inside = walk(c, append(path, i), depth+1) || inside
 		}
 		if webPage(raw.Platform) && n.Displayed != nil && !*n.Displayed {
 			return inside // a page says exactly what shows
 		}
-		if n.Class == "XCUIElementTypeKey" {
+		if strings.TrimPrefix(n.Class, "XCUIElementType") == "Key" {
 			return false // a key's name is no typed text, and a black key would tell which one was typed
 		}
 		id := distiller.ElementID(n.ResourceID)
-		label := norm.NFC.String(n.AccessibilityLabel)
+		label := n.AccessibilityLabel
+		if label == "" {
+			label = n.Hint // as the element's name
+		}
+		label = norm.NFC.String(label)
 		hide := m.Shows(n.Text) || !showsEmpty(n, webPage(raw.Platform)) && st.isField(n, path) ||
+			n.Password && n.Text != "" ||
 			id != "" && (slices.Contains(policy.SensitiveIDs, id) || slices.Contains(policy.SensitiveIDs, n.ResourceID)) ||
 			label != "" && slices.ContainsFunc(policy.SensitiveLabels, func(l string) bool { return norm.NFC.String(l) == label }) ||
 			// A label is often made of the texts inside: then those are hidden, not the whole container.
@@ -220,7 +236,7 @@ func frontOf(raw *driver.RawObservation) (window, screen string, at driver.Bound
 			if n == nil || depth > distiller.MaxDepth {
 				return
 			}
-			if n.Class == "XCUIElementTypeAlert" {
+			if n.Class == "XCUIElementTypeAlert" || n.Class == "XCUIElementTypeSheet" {
 				join(n.Bounds)
 			}
 			for _, c := range n.Children {
@@ -257,9 +273,24 @@ func covers(b driver.Bounds, v driver.Viewport) bool {
 	return b.Width()*100 >= v.Width*95 && b.Height()*100 >= v.Height*85
 }
 
-// asksPermission reports whether app is Android's own permission dialog, which lies over the app that asks.
-func asksPermission(app string) bool {
+// liesOver reports whether raw is a part of the system that lies over the app and lets it show, although its window can
+// be as large as the screen: a permission dialog, a fingerprint or face prompt, a picker, iOS's own sheets.
+func liesOver(raw *driver.RawObservation) bool {
+	app := raw.AppID
+	switch {
+	case app == "com.apple.springboard":
+		return !hasClass(raw.Root, "XCUIElementTypeIcon", 1) // the home screen has icons and hides the app
+	case app == "com.apple.CoreAuthUI", app == "com.android.systemui", app == "com.google.android.gms":
+		return true
+	}
 	return strings.Contains(app, "permissioncontroller") || strings.Contains(app, "packageinstaller")
+}
+
+func hasClass(n *driver.RawNode, class string, depth int) bool {
+	if n == nil || depth > distiller.MaxDepth {
+		return false
+	}
+	return n.Class == class || slices.ContainsFunc(n.Children, func(c *driver.RawNode) bool { return hasClass(c, class, depth+1) })
 }
 
 // noteFront keeps track, with every observation, of windows that show something to hide and may come to lie behind another.
@@ -276,15 +307,15 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	defer st.mu.Unlock()
 	f := st.front(device)
 	if covers(at, raw.Viewport) {
-		restarted := f.restart && window != f.last
+		restarted, over := f.restart && window != f.last, liesOver(raw)
 		for w, of := range f.withText {
 			// Another screen covers what was there before, and so does a new window after a start.
-			if w != window && (restarted || of != screen && !asksPermission(raw.AppID)) {
+			if w != window && (restarted || of != screen && !over) {
 				delete(f.withText, w)
 			}
 		}
 	}
-	places, err := s.shownPlaces(st, raw)
+	places, err := s.shownPlaces(st, raw, true)
 	if err != nil || len(places) > 0 {
 		f.withText[window] = screen
 	} else {
@@ -292,7 +323,7 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	}
 	// Until a new window comes, the app may still be starting; one with text to hide is in use, so nothing restarted.
 	f.restart = f.restart && window == f.last && len(places) == 0
-	f.last = window
+	f.last, f.screen = window, screen
 }
 
 func (st *TypedStore) front(device string) *front {
@@ -307,8 +338,8 @@ func (st *TypedStore) front(device string) *front {
 	return f
 }
 
-// appMayRestart notes an action after which the app's windows can be new ones.
-func (s *Session) appMayRestart(op string) {
+// appMayRestart notes an action on app that was done and after which the app's windows can be new ones, or gone.
+func (s *Session) appMayRestart(op, app string) {
 	st, device := s.typedStore()
 	if st == nil {
 		return
@@ -319,7 +350,11 @@ func (s *Session) appMayRestart(op string) {
 	case action.OpLaunch:
 		st.front(device).restart = true
 	case action.OpTerminate, action.OpClearState:
-		clear(st.front(device).withText)
+		for w, screen := range st.front(device).withText {
+			if screen == app || strings.HasPrefix(screen, app+" ") {
+				delete(st.front(device).withText, w)
+			}
+		}
 	}
 }
 
@@ -331,7 +366,7 @@ func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, erro
 	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	places, err := s.shownPlaces(st, raw)
+	places, err := s.shownPlaces(st, raw, false)
 	if err != nil {
 		return nil, err
 	}
