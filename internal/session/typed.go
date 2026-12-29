@@ -235,6 +235,23 @@ func frontOf(raw *driver.RawObservation) (window, screen string, at driver.Bound
 	return raw.AppID, raw.AppID, at
 }
 
+// contentOf narrows at, the place of Android's window in front, to the first box in it that holds more than one other.
+func contentOf(raw *driver.RawObservation, at driver.Bounds) driver.Bounds {
+	n := raw.Root
+	if n.Class != "hierarchy" {
+		return at
+	}
+	for depth := 1; len(n.Children) == 1 && n.Children[0] != nil && depth <= distiller.MaxDepth; depth++ {
+		n = n.Children[0]
+		b := n.Bounds
+		if b.Area() == 0 {
+			break
+		}
+		at = driver.Bounds{max(at[0], b[0]), max(at[1], b[1]), min(at[2], b[2]), min(at[3], b[3])}
+	}
+	return at
+}
+
 // covers reports whether a window at b leaves nothing but the system's bars of the screen free.
 func covers(b driver.Bounds, v driver.Viewport) bool {
 	return b.Width()*100 >= v.Width*95 && b.Height()*100 >= v.Height*85
@@ -332,8 +349,10 @@ func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, erro
 	if covers(at, raw.Viewport) {
 		return nil, errTypedPlaces // it can be seen through or not; the tree does not say
 	}
-	// Only the window in front stays: what is behind it can have moved since it was read.
+	// Only what the window in front holds stays: what is behind it can have moved since it was read, and it also shows
+	// through the window's own margin.
 	const far = 1 << 20
+	at = contentOf(raw, at)
 	return append(places, driver.Bounds{0, 0, far, at[1]}, driver.Bounds{0, at[3], far, far},
 		driver.Bounds{0, at[1], at[0], at[3]}, driver.Bounds{at[2], at[1], far, at[3]}), nil
 }

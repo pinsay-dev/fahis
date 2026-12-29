@@ -126,11 +126,13 @@ func window(o driver.RawObservation, id string, at driver.Bounds) driver.RawObse
 func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 	full, small := driver.Bounds{0, 0, 1080, 1920}, driver.Bounds{100, 800, 980, 1200}
 	page := func(text string) driver.RawObservation {
-		return sampleObs(rawLabel("", text, driver.Bounds{200, 900, 800, 1000}))
+		// a dialog's window has a margin around its panel: the panel is what stays
+		return sampleObs(&driver.RawNode{Class: "android.widget.LinearLayout", Bounds: driver.Bounds{130, 830, 950, 1170}, Children: []*driver.RawNode{
+			rawLabel("", text, driver.Bounds{200, 900, 800, 1000}), rawLabel("", "OK", driver.Bounds{200, 1050, 800, 1150})}})
 	}
 	form := window(loginScreen("zebra-7", "Nobody"), "1", full)
 	other := func(o driver.RawObservation, screen string) driver.RawObservation { o.Window = screen; return o }
-	outside := []driver.Bounds{{0, 0, 1 << 20, 800}, {0, 1200, 1 << 20, 1 << 20}, {0, 800, 100, 1200}, {980, 800, 1 << 20, 1200}}
+	outside := []driver.Bounds{{0, 0, 1 << 20, 830}, {0, 1170, 1 << 20, 1 << 20}, {0, 830, 130, 1170}, {950, 830, 1 << 20, 1170}}
 	for _, tc := range []struct {
 		name   string
 		before func(*Session, *fakeDriver)
