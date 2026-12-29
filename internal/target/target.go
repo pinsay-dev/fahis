@@ -214,18 +214,26 @@ func waitForeground(ctx context.Context, adb *android.ADB, serial, appID string,
 }
 
 // launchAndWait starts appID and returns once it holds the foreground window. When it never does and the device's crash
-// log records a crash of it since the launch, the error is startCrashed.
-func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string) error {
+// log records a crash of it since the launch, the error is startCrashed; when the app ends again and again, it is stopped
+// and the error says that. note (nil = none) gets the device's time before a launch that worked (Driver.NoteLaunched).
+func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string, note func(began time.Time, since string)) error {
+	began := time.Now()
 	since := android.LogTime(ctx, adb, serial)
 	if err := LaunchApp(ctx, adb, serial, appID); err != nil {
 		return err
 	}
 	err := waitForeground(ctx, adb, serial, appID, foregroundTimeout, foregroundPoll)
+	if err == nil && note != nil {
+		note(began, since)
+	}
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
 	if detail := android.CrashSince(ctx, adb, serial, appID, since); detail != "" {
 		return startCrashed(detail)
+	}
+	if loop := android.StopRestartLoop(ctx, adb, serial, appID); loop != nil {
+		return loop
 	}
 	return err
 }
@@ -408,6 +416,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		StopUIA2: stopUIA2,
 		IME:      ime,
 		AppID:    driver.AppID(t.App),
+		ReadOnly: o.ReadOnly,
 	})
 	sess, err := session.Open(o.SessionID, lease, drv, sessionPolicy(o.Config), session.DefaultIdleTimeout)
 	if err != nil {
@@ -425,7 +434,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		return nil, err
 	}
 	if o.Launch {
-		if err := launchAndWait(ctx, adb, serial, t.App); err != nil {
+		if err := launchAndWait(ctx, adb, serial, t.App, drv.NoteLaunched); err != nil {
 			return fail(err)
 		}
 	}
@@ -455,7 +464,7 @@ func (a Android) Open(ctx context.Context, o Options) (*Opened, error) {
 		SetLocale: func(ctx context.Context, locale string) error {
 			return setAppLocale(ctx, adb, serial, t.App, locale, &apiLevel)
 		},
-		Launch: func(ctx context.Context) error { return launchAndWait(ctx, adb, serial, t.App) },
+		Launch: func(ctx context.Context) error { return launchAndWait(ctx, adb, serial, t.App, drv.NoteLaunched) },
 		Video:  android.NewVideoRecorder(adb, serial),
 	}, nil
 }

@@ -38,6 +38,7 @@ type Options struct {
 	BundleID string          // foreground app expected; RawObservation.AppID and .Window
 	Apps     AppOps          // may be nil: launch and terminate are then unsupported
 	Remote   bool            // true: the device is a TestingBot iPhone (the remote capability table)
+	Launched bool            // true: creating c's session has just launched the app (Client.CreateSession)
 	Now      func() time.Time
 }
 
@@ -131,7 +132,7 @@ func New(ctx context.Context, c *Client, opts Options) (*Driver, error) {
 	return d, nil
 }
 
-// setUp does one of New's calls. A hub refuses it when the app is not running (crashedErr): the app crashed while the
+// setUp does one of New's calls. A hub, or the WebDriverAgent that has just launched the app (Options.Launched), refuses it when the app is not running (crashedErr): the app crashed while the
 // session was set up, often one an earlier test of the session left dying; when the app runs by now the call is done
 // again. None of these calls acts on the app.
 func (d *Driver) setUp(ctx context.Context, call func() error) error {
@@ -139,10 +140,13 @@ func (d *Driver) setUp(ctx context.Context, call func() error) error {
 	if err == nil {
 		return nil
 	}
-	err, started := d.crashedErr(ctx, err)
+	remote := d.c.Remote()
+	err, started := d.crashedErr(ctx, err, remote || d.opts.Launched)
 	switch {
 	case started:
 		return call()
+	case errors.Is(err, driver.ErrAppCrashed) && !remote:
+		return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (it ended right after the setup launch)", driver.ErrAppCrashed)
 	case errors.Is(err, driver.ErrAppCrashed):
 		return errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (it ended while the session was being set up; "+
 			"a test that ran before in the same session may have caused it)", driver.ErrAppCrashed)
@@ -270,7 +274,7 @@ func (d *Driver) source(ctx context.Context) ([]byte, string, string, error) {
 	if err == nil {
 		return src, app, crash, nil
 	}
-	err, started := d.crashedErr(ctx, err)
+	err, started := d.crashedErr(ctx, err, d.c.Remote())
 	if started {
 		return d.readFront(ctx)
 	}
@@ -377,9 +381,10 @@ var waitStartingApp = waitFor
 // latched like checkCrash does; an app not seen yet may still be starting, so its state must hold for startingAppWait and
 // nothing is latched. started reports that the app runs by now: the screen can be read again. Any other error, and a
 // refusal whose state is unknown, is returned as it is. A local WebDriverAgent also refuses after simctl terminated the
-// app, so there it is never a crash (checkCrash finds those).
-func (d *Driver) crashedErr(ctx context.Context, err error) (_ error, started bool) {
-	if !AppNotRunning(err) || !d.c.Remote() || d.opts.BundleID == "" {
+// app, so there it is never a crash (own false; checkCrash finds those), except while New sets up a session that has just
+// launched the app itself: nothing else stopped it.
+func (d *Driver) crashedErr(ctx context.Context, err error, own bool) (_ error, started bool) {
+	if !AppNotRunning(err) || !own || d.opts.BundleID == "" {
 		return err, false
 	}
 	d.pidMu.Lock()

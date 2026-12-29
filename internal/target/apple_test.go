@@ -89,6 +89,11 @@ type fakeWDAServer struct {
 	reqs      []string
 	bodies    map[string]string
 	failStart bool
+	// ended: the app is not running, so WDA refuses the calls that need it; state answers apps/state then.
+	ended bool
+	state int
+	// notLaunched: a session for an app is refused as WDA does when the app does not run right after its launch.
+	notLaunched bool
 }
 
 func newFakeWDAServer(t *testing.T) *fakeWDAServer {
@@ -105,7 +110,8 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		key := r.Method + " " + r.URL.Path
 		f.reqs = append(f.reqs, key)
 		f.bodies[key] = string(b)
-		fail := f.failStart
+		fail, ended, state := f.failStart, f.ended, f.state
+		refused := f.notLaunched && strings.Contains(string(b), "bundleId")
 		f.mu.Unlock()
 		reply := func(code int, v any) {
 			w.Header().Set("Content-Type", "application/json")
@@ -118,11 +124,21 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 				reply(500, map[string]any{"error": "session not created", "message": "boom"})
 				return
 			}
+			if refused {
+				reply(500, map[string]any{"error": "session not created", "message": "Cannot launch " + appleApp + " application. Make sure the correct bundle identifier has been provided in capabilities and check the device log for possible crash report occurrences"})
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": map[string]any{"sessionId": "w1", "capabilities": map[string]any{}}, "sessionId": "w1"})
 		case "GET /screenshot", "GET /session/w1/screenshot":
 			reply(200, shot)
+		case "POST /session/w1/wda/apps/state":
+			reply(200, state)
 		case "GET /session/w1/window/size":
+			if ended {
+				reply(400, map[string]any{"error": "invalid element state", "message": "The application under test with bundle id '" + appleApp + "' is not running, possibly crashed"})
+				return
+			}
 			reply(200, map[string]any{"width": 10, "height": 20})
 		case "POST /session/w1/appium/settings":
 			reply(200, map[string]any{"snapshotMaxDepth": 62})
@@ -406,6 +422,68 @@ func TestAppleOpenCreateSessionFailure(t *testing.T) {
 		t.Fatalf("stops = %d, want 1", fx.proc.stopCount())
 	}
 	leaseFree(t, fx)
+}
+
+// An app that ends right after the setup launch, while the session is still being set up, failed the test's tool
+// (DRIVER_ERROR, exit code 4) on a simulator. WDA has just launched it and nothing else stopped it, so it crashed. An app
+// that runs, or whose state is not known, is not called crashed, nor is one that this session did not launch.
+func TestAppleOpenOfAnAppThatEndsAtTheSetupLaunch(t *testing.T) {
+	for name, tc := range map[string]struct {
+		state  int
+		launch bool
+		crash  bool
+	}{
+		"ended": {1, true, true}, "in the background": {3, true, false}, "in front": {4, true, false}, "unknown": {0, true, false}, "not launched by this session": {1, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newAppleFixture(t)
+			fx.wda.ended, fx.wda.state, fx.opts.Launch = true, tc.state, tc.launch
+			_, err := fx.opener.Open(t.Context(), fx.opts)
+			if errors.Is(err, driver.ErrAppCrashed) != tc.crash || (errcode.CodeOf(err) == errcode.PreconditionFailed) != tc.crash {
+				t.Fatalf("%v", err)
+			}
+			if tc.crash && !strings.Contains(err.Error(), "the app under test crashed (it ended right after the setup launch)") {
+				t.Fatalf("%v", err)
+			}
+			if fx.wda.count("DELETE /session/w1") != 1 || fx.proc.stopCount() != 0 {
+				t.Fatalf("session deleted %d times, WDA stopped %d times; want 1, 0 (the next test uses it)", fx.wda.count("DELETE /session/w1"), fx.proc.stopCount())
+			}
+			leaseFree(t, fx)
+		})
+	}
+}
+
+// WDA refuses the session itself when the app does not run right after its launch (measured on iOS simulators: a crash
+// within about a second). It says the same of an app that is not installed, which is no crash.
+func TestAppleOpenOfAnAppThatEndsDuringItsLaunch(t *testing.T) {
+	for name, tc := range map[string]struct {
+		installed bool
+		state     int
+		crash     bool
+	}{
+		"ended": {true, 1, true}, "not installed": {false, 1, false}, "it runs": {true, 4, false}, "in the background": {true, 3, false}, "unknown": {true, 0, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shortLaunchWait(t)
+			fx := newAppleFixture(t)
+			fx.wda.notLaunched, fx.wda.state = true, tc.state
+			if tc.installed {
+				fx.run.appPath = "/x/Demo.app"
+			}
+			_, err := fx.opener.Open(t.Context(), fx.opts)
+			if err == nil || errors.Is(err, driver.ErrAppCrashed) != tc.crash || (errcode.CodeOf(err) == errcode.PreconditionFailed) != tc.crash {
+				t.Fatalf("%v", err)
+			}
+			want := 0
+			if tc.installed {
+				want = 1
+			}
+			if fx.wda.count("DELETE /session/w1") != want || fx.proc.stopCount() != 0 {
+				t.Fatalf("session deleted %d times (want %d), WDA stopped %d times", fx.wda.count("DELETE /session/w1"), want, fx.proc.stopCount())
+			}
+			leaseFree(t, fx)
+		})
+	}
 }
 
 // The open fails after WDA started and WDA then cannot be stopped: the error says both, and the record stays for

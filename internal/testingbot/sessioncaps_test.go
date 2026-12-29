@@ -28,11 +28,12 @@ func TestCapsDefaults(t *testing.T) {
 		AppURL:   "tb://abc", Name: "n", Build: "b",
 	})
 	want := map[string]any{
-		"platformName":           "Android",
-		"appium:automationName":  "UiAutomator2",
-		"appium:app":             "tb://abc",
-		"appium:deviceName":      "Galaxy S23",
-		"appium:platformVersion": "13.0",
+		"platformName":             "Android",
+		"appium:automationName":    "UiAutomator2",
+		"appium:app":               "tb://abc",
+		"appium:deviceName":        "Galaxy S23",
+		"appium:logcatFilterSpecs": []string{"ActivityManager:I", "AndroidRuntime:E", "DEBUG:F", "*:S"},
+		"appium:platformVersion":   "13.0",
 		"tb:options": map[string]any{
 			"realDevice": true, "public": false, "screenrecorder": false, "screenshot": false, "recordLogs": false,
 			"idletimeout": 300, "maxduration": 1800, "name": "n", "build": "b",

@@ -412,7 +412,8 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		drv = tbAppleDriver{Driver: ad, release: release}
 		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
 	} else {
-		drv = android.New(android.Config{
+		deviceLog := testingbot.DeviceLog(hub)
+		ad := android.New(android.Config{
 			ADB:          android.NewADB("testingbot", shell),
 			Serial:       info.Serial,
 			Platform:     driver.Android,
@@ -420,10 +421,19 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			StopUIA2:     release,
 			Focus:        testingbot.Focus(hub),
 			AppState:     testingbot.AppState(hub),
+			DeviceLog:    deviceLog,
 			CapOverrides: testingbot.CapOverrides(),
 			AppID:        driver.AppID(t.App),
 		})
-		launch = func(ctx context.Context) error { return launchTB(ctx, hub, t.App) }
+		drv = ad
+		launch = func(ctx context.Context) error {
+			began := time.Now()
+			err := launchTB(ctx, hub, t.App, deviceLog)
+			if err == nil {
+				ad.NoteLaunched(began, "")
+			}
+			return err
+		}
 	}
 	sess, err := session.Open(o.SessionID, lease, drv, policy, session.DefaultIdleTimeout)
 	if err != nil {
@@ -723,8 +733,9 @@ const launchPoll = 250 * time.Millisecond
 var launchTimeout = 15 * time.Second
 
 // launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
-// does not run any more crashed (startCrashed); its crash log cannot be read there.
-func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
+// does not run any more, or whose crash the device's log still holds, crashed (startCrashed).
+func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool)) error {
+	began := time.Now()
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
 	}
@@ -750,6 +761,13 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string) error {
 	}
 	if hubStartEnded(ctx, app, testingbot.AppState(hub)) {
 		return startCrashed(android.HubEndedDetail)
+	}
+	// A phone that shows its own message about the crash keeps the process for as long: the device's log then proves the
+	// crash, when it still goes back that far.
+	if log, ok := deviceLog(ctx); ok {
+		if detail := android.CrashWithin(log, app, time.Since(began)); detail != "" {
+			return startCrashed(detail)
+		}
 	}
 	if last == "" {
 		last = "none"

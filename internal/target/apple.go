@@ -268,10 +268,13 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		_, err = c.CreateAttachedSession(ctx)
 	}
 	if err != nil {
+		if o.Launch && appleStartEnded(ctx, sim, c, udid, t.App, err) {
+			err = startCrashed("it ended right after the setup launch")
+		}
 		return nil, err
 	}
 	apps := &apple.Apps{Sim: sim, Run: run, UDID: udid}
-	drv, err := apple.New(ctx, c, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps})
+	drv, err := apple.New(ctx, c, apple.Options{Platform: driver.IOS, BundleID: t.App, Apps: apps, Launched: o.Launch})
 	if err != nil {
 		return nil, err
 	}
@@ -311,6 +314,22 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		Launch:    func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) },
 		Video:     apple.NewSimVideoRecorder(sim, udid),
 	}, nil
+}
+
+// appleStartEnded reports whether err, a refused session, means that the app ended right after WDA launched it: WDA says
+// so, the app is installed (WDA says the same of a missing one), and a session without the app, which the caller deletes,
+// says twice that it does not run.
+func appleStartEnded(ctx context.Context, sim apple.Simctl, c *apple.Client, udid, app string, err error) bool {
+	if !apple.LaunchedNotRunning(err) {
+		return false
+	}
+	if _, perr := sim.AppPath(ctx, udid, app); perr != nil {
+		return false
+	}
+	if _, serr := c.CreateAttachedSession(ctx); serr != nil {
+		return false
+	}
+	return hubStartEnded(ctx, app, c.AppState)
 }
 
 // ResolveSimulator finds an ios simulator by UDID or exact name and applies the opener's rules (available,

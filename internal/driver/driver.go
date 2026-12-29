@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -15,12 +16,20 @@ var ErrDeviceGone = errors.New("device is no longer connected")
 
 // ErrAppCrashed is carried by Observe's PRECONDITION_FAILED error when the app under test crashed and no screen can be
 // read after it (an iPhone behind an Appium hub), and by a target's error when the app crashed while its session was set
-// up (a setup launch, an iPhone's session): the runner reports a failed test, not a failed tool. A driver that still reads a screen reports RawObservation.AppCrash.
+// up (a setup launch, an iPhone's session) or ends again and again as it starts (Android's restart loop): the runner reports a failed test, not a failed tool. A driver that still reads a screen reports RawObservation.AppCrash.
 var ErrAppCrashed = errors.New("no screen to read after a crash")
 
-// AppCrashedMessage starts the message of every error that carries ErrAppCrashed: a worker reads it in its tool's
-// answer, which has no cause.
-const AppCrashedMessage = "the app under test crashed"
+// AppCrashedMessage or AppKeepsEndingMessage starts the message of every error that carries ErrAppCrashed: a worker reads
+// it in its tool's answer, which has no cause (SaysAppCrashed).
+const (
+	AppCrashedMessage     = "the app under test crashed"
+	AppKeepsEndingMessage = "the app under test keeps ending as it starts"
+)
+
+// SaysAppCrashed reports whether message is that of an error that carries ErrAppCrashed.
+func SaysAppCrashed(message string) bool {
+	return strings.HasPrefix(message, AppCrashedMessage) || strings.HasPrefix(message, AppKeepsEndingMessage)
+}
 
 // Driver automates one context on one device. A session serializes calls.
 type Driver interface {

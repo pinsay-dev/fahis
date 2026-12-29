@@ -43,6 +43,11 @@ type Config struct {
 	// AppState, when set, reads the state of an app's process on a device where pidof is refused (a phone behind an
 	// Appium hub): Appium's mobile: queryAppState (1 = not running, 3 = in the background, 4 = in front). nil = not asked.
 	AppState func(ctx context.Context, pkg string) (state int, err error)
+	// DeviceLog, when set, reads the device's log (logcat's threadtime lines, oldest first; false = it cannot be read)
+	// on a device without adb (a phone behind an Appium hub). nil = read over adb.
+	DeviceLog func(ctx context.Context) (log string, ok bool)
+	// ReadOnly is a session that may only observe: an app that ends again and again is reported, not stopped.
+	ReadOnly bool
 	// CapOverrides replaces entries of the computed capability table (remote devices that cannot do everything).
 	CapOverrides driver.Capabilities
 }
@@ -67,6 +72,16 @@ type Driver struct {
 	pidBase   string // pid(s) of the app under test as last seen in front; "" = not learned yet
 	crash     string // latched crash detail; "" = none. Cleared by resetPID with pidBase and crashChanged.
 	seenFront bool   // hub path (Config.AppState): the app under test was seen in front since resetPID
+	// pidGen counts resetPID: what was read from the device before a reset is not latched after it.
+	pidGen int
+	// launchBegan is when the setup launch that saw the app in front began (NoteLaunched), while the hub's device log is
+	// still to be read for a crash since then (launchCrashInLog); zero = not.
+	launchBegan time.Time
+	// launchedAt is the device's time before the setup launch that saw the app in front (NoteLaunched); "" = none, or
+	// the app was seen in front since.
+	launchedAt string
+	// keepsEnding is the latched error of a restart loop (endedWhileStarting); nil = none.
+	keepsEnding error
 	// crashChanged is latched with crash: the crash log was read and records no crash of the ended process.
 	crashChanged bool
 	// pidOf reads the pid(s) of pkg on the device ("" = no process). ok=false: cannot tell (no adb wire, or the
@@ -138,12 +153,18 @@ func (d *Driver) Observe(ctx context.Context, opts driver.ObserveOptions) (drive
 		return driver.RawObservation{}, errcode.New(errcode.DriverError, "ADB client is not configured")
 	}
 
+	d.pidMu.Lock()
+	ending := d.keepsEnding
+	d.pidMu.Unlock()
+	if ending != nil {
+		return driver.RawObservation{}, ending
+	}
 	if err := d.ensureIdleTimeout(ctx, opts.NoIdleWait); err != nil {
 		return driver.RawObservation{}, err
 	}
 	rc, err := d.cfg.UIA2.Source(ctx)
 	if err != nil {
-		return driver.RawObservation{}, err
+		return driver.RawObservation{}, d.endedWhileStarting(ctx, err)
 	}
 	rc = benchTee(rc)
 	root, meta, nodeCount, parseErr := ParseSource(rc, SourceLimits{})
@@ -594,8 +615,25 @@ const HubEndedDetail = "its process ended; this device does not let Fahis read i
 // resetPID forgets the app's pid and any latched crash: the driver itself started, stopped or cleared the app.
 func (d *Driver) resetPID() {
 	d.pidMu.Lock()
-	d.pidBase, d.crash, d.crashChanged, d.seenFront = "", "", false, false
+	d.resetPIDLocked()
 	d.pidMu.Unlock()
+}
+
+func (d *Driver) resetPIDLocked() {
+	d.pidGen++
+	d.pidBase, d.crash, d.crashChanged, d.seenFront = "", "", false, false
+	d.launchedAt, d.launchBegan, d.keepsEnding = "", time.Time{}, nil
+}
+
+// latchCrash latches detail, found with what was read since pidGen was gen; false when resetPID ran meanwhile.
+func (d *Driver) latchCrash(gen int, detail string) bool {
+	d.pidMu.Lock()
+	defer d.pidMu.Unlock()
+	if d.pidGen != gen {
+		return false
+	}
+	d.crash, d.launchedAt, d.seenFront = detail, "", false
+	return true
 }
 
 // checkCrash compares the app's pids now with the ones learned while it was in front (focusApp is this
@@ -603,7 +641,8 @@ func (d *Driver) resetPID() {
 // was read and records no crash of the ended process (the app or Android ended it, e.g. an app that restarts
 // itself); false with a detail: a crash, or the log could not be read. unread is true only when the app's state had to be
 // asked (checkCrashByState) and Config.AppState returned an error: an empty detail then says nothing.
-// Only pids that are gone count as ended; a set that only grew becomes the one watched.
+// Only pids that are gone count as ended; a set that only grew becomes the one watched. Before any pid was learned, an app
+// that left the front after a setup launch saw it there (NoteLaunched) crashed only when the crash log says so.
 func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string, changed, unread bool) {
 	pkg := string(d.cfg.AppID)
 	if pkg == "" || d.pidOf == nil {
@@ -621,10 +660,20 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 	}
 	if d.pidBase == "" {
 		if pid != "" && focusApp == pkg {
-			d.pidBase = pid
+			d.pidBase, d.launchedAt = pid, ""
 		}
+		since, gen := d.launchedAt, d.pidGen
 		d.pidMu.Unlock()
-		return "", false, false
+		if since == "" || focusApp == pkg {
+			return "", false, false
+		}
+		// The setup launch saw the app in front and it has left since, before its pid was learned: only the crash log
+		// tells a crash from an app that was sent to the background.
+		detail = CrashSince(ctx, d.cfg.ADB, d.cfg.Serial, pkg, since)
+		if detail == "" || !d.latchCrash(gen, detail) {
+			return "", false, false
+		}
+		return detail, false, false
 	}
 	base := d.pidBase
 	d.pidMu.Unlock()
@@ -667,7 +716,7 @@ func (d *Driver) checkCrash(ctx context.Context, focusApp string) (detail string
 // checkCrashByState is checkCrash where pidof cannot tell (a hub phone). Once the app was seen in front, another app
 // in front while Config.AppState says the app does not run is latched as HubEndedDetail (changed stays false). The
 // state is asked only while another app is in front; any other state reports nothing, an error reports nothing and
-// unread (the app's state is not known).
+// unread (the app's state is not known). After a setup launch the device's log is asked too (launchCrashInLog).
 func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (string, bool, bool) {
 	d.pidMu.Lock()
 	if d.crash != "" || d.cfg.AppState == nil {
@@ -676,7 +725,7 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 		return c, ch, false
 	}
 	if focusApp == pkg {
-		d.seenFront = true
+		d.seenFront, d.launchBegan = true, time.Time{}
 	}
 	ask := d.seenFront && focusApp != "" && focusApp != pkg
 	d.pidMu.Unlock()
@@ -688,7 +737,7 @@ func (d *Driver) checkCrashByState(ctx context.Context, pkg, focusApp string) (s
 		return "", false, true
 	}
 	if state != 1 {
-		return "", false, false
+		return d.launchCrashInLog(ctx, pkg), false, false
 	}
 	d.pidMu.Lock()
 	defer d.pidMu.Unlock()
@@ -786,17 +835,56 @@ func CrashSince(ctx context.Context, adb *ADB, serial, pkg, since string) string
 	if !ok {
 		return ""
 	}
-	pid := ""
-	for _, line := range strings.Split(out, "\n") {
+	return lastCrash(strings.Split(out, "\n"), pkg)
+}
+
+// CrashWithin returns the detail (as CrashSince) of the last crash of pkg's main process that log (logcat's threadtime
+// lines, oldest first, the device's time last) records in its last span, "" when there is none or when the log shows
+// that Android started the app again after it: that process is another one.
+func CrashWithin(log, pkg string, span time.Duration) string {
+	lines := strings.Split(log, "\n")
+	now, ok := logLineTime(lines[len(lines)-1])
+	if !ok {
+		return ""
+	}
+	recent := lines[:0:0]
+	for _, line := range lines {
+		if at, ok := logLineTime(line); ok && !at.Before(now.Add(-span)) {
+			recent = append(recent, line)
+		}
+	}
+	return lastCrash(recent, pkg)
+}
+
+// logLineTime reads the time a threadtime line starts with; it has no year, so times across New Year do not compare.
+func logLineTime(line string) (time.Time, bool) {
+	f := strings.Fields(line)
+	if len(f) < 2 {
+		return time.Time{}, false
+	}
+	at, err := time.Parse("01-02 15:04:05.000", f[0]+" "+f[1])
+	return at, err == nil
+}
+
+// lastCrash is the last crash in lines of the process Android started last, when lines name one.
+func lastCrash(lines []string, pkg string) string {
+	pid, started := "", ""
+	for _, line := range lines {
 		if p := crashRecordPID(line, pkg); p != "" {
-			pid = p
+			if started == "" || p == started { // a tombstone can be written after the next start
+				pid = p
+			}
+		} else if f := strings.Fields(line); len(f) > 8 && f[5] == "ActivityManager:" && f[6] == "Start" && f[7] == "proc" {
+			if p, name, _ := strings.Cut(f[8], ":"); strings.HasPrefix(name, pkg+"/") {
+				pid, started = "", p
+			}
 		}
 	}
 	if pid == "" {
 		return ""
 	}
 	detail := "process " + pid + " ended"
-	if cls := parseFatalClass(out, pkg, pid); cls != "" {
+	if cls := parseFatalClass(strings.Join(lines, "\n"), pkg, pid); cls != "" {
 		detail += "; " + cls
 	}
 	return detail

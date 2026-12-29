@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -90,6 +91,48 @@ func TestTestingBotSetupLaunchOfALiveAppIsNoCrash(t *testing.T) {
 	}
 }
 
+// A phone that shows a message about the crash keeps the process (Galaxy S21: state 3), so only the device's log tells.
+func TestTestingBotSetupLaunchReadsTheDeviceLog(t *testing.T) {
+	const rt, am = "12-29 07:27:12.235  4242  4242 E AndroidRuntime: ", "12-29 07:27:12.238  1351  1421 I ActivityManager: "
+	crash := []string{rt + "FATAL EXCEPTION: main", rt + "Process: " + demoApp + ", PID: 4242", rt + "java.lang.IllegalStateException: private text"}
+	for name, tc := range map[string]struct {
+		log  []string
+		want bool
+	}{
+		"a crash":                        {crash, true},
+		"an earlier crash, then a start": {append(slices.Clone(crash), am+"Start proc 4300:"+demoApp+"/u0a65 for top-activity {"+demoApp+"/.Main}"), false},
+		"another app started after it":   {append(slices.Clone(crash), am+"Start proc 4300:com.other/u0a66 for service {com.other/.S}"), true},
+		"an earlier test's crash":        {[]string{"12-29 07:20:00.000  4242  4242 E AndroidRuntime: Process: " + demoApp + ", PID: 4242"}, false},
+		"another app's crash":            {[]string{rt + "Process: com.other, PID: 4242"}, false},
+		"an empty log":                   {nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shortLaunchWait(t)
+			srv, x := tbSetup(t)
+			srv.Hub["GET /appium/device/current_package"] = func([]byte) (int, string) { return 200, `{"value":"com.android.launcher"}` }
+			srv.Hub["POST /execute/sync"] = func(b []byte) (int, string) {
+				if strings.Contains(string(b), "mobile: queryAppState") {
+					return 200, `{"value":3}`
+				}
+				if strings.Contains(string(b), "mobile: getDeviceTime") {
+					return deviceTime(b, "12-29 07:27:12.240") // the wait is only 30 ms here
+				}
+				return 200, `{"value":null}`
+			}
+			srv.Hub["POST /se/log"] = func([]byte) (int, string) { return 200, logAnswer(tc.log) }
+			o := tbOpts(t, tbConfig(srv, nil), "s1", "a.fahis.yaml")
+			o.Launch = true
+			_, err := x.Open(t.Context(), o)
+			if errors.Is(err, driver.ErrAppCrashed) != tc.want || (errcode.CodeOf(err) == errcode.PreconditionFailed) != tc.want || strings.Contains(err.Error(), "private") {
+				t.Fatalf("%v", err)
+			}
+			if tc.want && !strings.Contains(err.Error(), "the app under test crashed (process 4242 ended; java.lang.IllegalStateException)") {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}
+
 // crashLogRunner is a local device whose launcher stays in front; log answers the crash-log read ("" = it fails).
 type crashLogRunner struct {
 	log, date string
@@ -135,7 +178,7 @@ func TestLocalSetupLaunchWaitsForAWholeSecond(t *testing.T) {
 	for date, want := range map[string]bool{"1798105922.%N": true, "1798105922.747123456": false} {
 		shortLaunchWait(t)
 		var calls []string
-		_ = launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: "fahis-crash-log-read\n", date: date, calls: &calls}), "s", demoApp)
+		_ = launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: "fahis-crash-log-read\n", date: date, calls: &calls}), "s", demoApp, nil)
 		if len(calls) < 2 || !strings.HasPrefix(calls[0], "date ") || (calls[1] == "sleep 1") != want {
 			t.Errorf("%s: %q", date, calls)
 		}
@@ -153,7 +196,7 @@ func TestLocalSetupLaunchReadsTheLogSinceTheLaunch(t *testing.T) {
 	} {
 		shortLaunchWait(t)
 		var from string
-		err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: crash, date: tc.date, from: &from}), "s", demoApp)
+		err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: crash, date: tc.date, from: &from}), "s", demoApp, nil)
 		if from != tc.from || errors.Is(err, driver.ErrAppCrashed) != (tc.from != "") {
 			t.Errorf("%s: read from %q, want %q; %v", tc.date, from, tc.from, err)
 		}
@@ -180,7 +223,7 @@ func TestLocalSetupLaunchReadsTheCrashLog(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			shortLaunchWait(t)
-			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: tc.log, date: "1798105922.747123456"}), "s", demoApp)
+			err := launchAndWait(context.Background(), android.NewADB("adb", crashLogRunner{log: tc.log, date: "1798105922.747123456"}), "s", demoApp, nil)
 			if tc.want == "" {
 				wantCode(t, err, errcode.DriverError)
 				if errors.Is(err, driver.ErrAppCrashed) {

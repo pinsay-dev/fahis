@@ -213,6 +213,9 @@ func (rs *remoteSession) command(ctx context.Context, prefix, tool string, args 
 			rs.lost.Store(true)
 			return nil, rs.errLost()
 		}
+		if e.Code == errcode.PreconditionFailed && env.appCrashed {
+			e.Cause = driver.ErrAppCrashed // the end check reads it
+		}
 		return nil, e
 	}
 	return env.Data, nil

@@ -125,7 +125,8 @@ func (s *Session) addSecret(v string) {
 }
 
 // scrubErr returns err unchanged unless its text contains a resolved secret value; then it returns an errcode.Error
-// with the same code and outcome, the secret values redacted from the message, and no cause.
+// with the same code and outcome, the secret values redacted from the message, and no cause but driver.ErrAppCrashed (a
+// fixed text, by which the runner tells a crash from a screen it could not read).
 func (s *Session) scrubErr(err error) error {
 	if err == nil {
 		return nil
@@ -146,7 +147,11 @@ func (s *Session) scrubErr(err error) error {
 	}
 	only := redact.Policy{SecretValues: secrets}
 	if e, ok := errcode.As(err); ok {
-		return &errcode.Error{Code: e.Code, Message: redact.Text(e.Message, only), Outcome: e.Outcome}
+		out := &errcode.Error{Code: e.Code, Message: redact.Text(e.Message, only), Outcome: e.Outcome}
+		if errors.Is(err, driver.ErrAppCrashed) {
+			out.Cause = driver.ErrAppCrashed
+		}
+		return out
 	}
 	return &errcode.Error{Code: errcode.DriverError, Message: redact.Text(msg, only)}
 }

@@ -372,6 +372,20 @@ func appNotRunning(name, message string) bool {
 		strings.Contains(message, " is not running, possibly crashed")
 }
 
+// errLaunchedNotRunning is carried by WebDriverAgent's refusal to create a session whose app it has launched and that does
+// not run right after it. It says the same of an app that is not installed.
+var errLaunchedNotRunning = errors.New("the app does not run after its launch")
+
+// LaunchedNotRunning reports whether err is that refusal (of CreateSession).
+func LaunchedNotRunning(err error) bool { return errors.Is(err, errLaunchedNotRunning) }
+
+// launchedNotRunning recognises it ("Cannot launch … application. Make sure the correct bundle identifier has been provided
+// in capabilities and check the device log for possible crash report occurrences").
+func launchedNotRunning(name, message string) bool {
+	return name == "session not created" && strings.HasPrefix(message, "Cannot launch ") &&
+		strings.HasSuffix(message, " possible crash report occurrences")
+}
+
 // w3cError inspects a response value. When the value is an object with an "error" member it returns
 // (true, the mapped error); a malformed error object returns (false, error). Otherwise (false, nil).
 // Server text (error name outside the fixed list, message, stack trace) never enters the error (D1).
@@ -400,6 +414,9 @@ func w3cError(label string, mutating bool, value json.RawMessage) (bool, error) 
 	}
 	if appNotRunning(v.Error, v.Message) {
 		return true, uncertainIf(mutating, errcode.Wrap(errcode.DriverError, label+": the app under test is not running, possibly crashed", errAppNotRunning))
+	}
+	if launchedNotRunning(v.Error, v.Message) {
+		return true, uncertainIf(mutating, errcode.Wrap(errcode.DriverError, label+": server error", errLaunchedNotRunning))
 	}
 	code, rejected := errcode.DriverError, false
 	switch v.Error {

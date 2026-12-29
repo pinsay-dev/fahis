@@ -2,6 +2,16 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- Android: an app that ends itself as it starts (`System.exit()` in `onCreate`, or a crash handler that kills the process) is started again by Android without end, and one such start made every later test of the session `DRIVER_ERROR`. The test now fails with exit code 1 and the message `the app under test keeps ending as it starts`, and Fahis stops the app, so the tests after it run ([Negative Tests](docs/en/negative-tests.md#the-foreground-guard)). Proven on a Galaxy S21 (Android 11), a Galaxy S23 (13) and a Pixel 8 (17) on TestingBot, and on an Android 14 emulator.
+- Android: an app that shows its window and dies a moment after the setup launch reads `the app under test crashed` instead of `not in front`. Locally the crash log must record it, on TestingBot the app's state or the phone's log. An app that is alive in the background still reads `not in front`. Proven on the same phones and emulator.
+- iOS simulator: an app that ends within about two seconds of the setup launch is a failed test, not `DRIVER_ERROR` (exit 4 to 1). An app that ends before it finishes launching still ends `ACTION_TIMEOUT`. Proven on an iOS simulator on a GitHub macOS runner.
+
+### Changed
+- Android on TestingBot: sessions ask Appium to keep only the phone's log lines about processes that start, end or crash (`appium:logcatFilterSpecs`), unless `cloudLogs` is on ([TestingBot](docs/en/testingbot.md#7-privacy)).
+
 ## 0.1.23 (2026-12-29)
 
 ### Added
