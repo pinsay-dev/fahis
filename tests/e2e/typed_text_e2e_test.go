@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func startTypedTextPage(t *testing.T) string {
@@ -35,7 +36,9 @@ func typedTextProject(t *testing.T, port, privacy string) string {
 func paintedPart(t *testing.T, port string, img image.Image, id string) float64 {
 	t.Helper()
 	var r struct{ L, T, R, B float64 }
-	raw := evalInPage(context.Background(), port, `(function (r) { return JSON.stringify({L: r.left, T: r.top, R: r.right, B: r.bottom}); })(document.getElementById(`+jsonQ(id)+`).getBoundingClientRect())`)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	raw := evalInPage(ctx, port, `(function (r) { return JSON.stringify({L: r.left, T: r.top, R: r.right, B: r.bottom}); })(document.getElementById(`+jsonQ(id)+`).getBoundingClientRect())`)
 	if err := json.Unmarshal([]byte(raw), &r); err != nil {
 		t.Fatalf("box of %s: %v %q", id, err, raw)
 	}

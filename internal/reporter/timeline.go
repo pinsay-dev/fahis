@@ -458,7 +458,7 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		}
 		var lines []string
 		for k, n := range rows {
-			if k > 0 && n-rows[k-1] > 1 && slices.Contains(extra, rows[k-1]) {
+			if k > 0 && n-rows[k-1] > 1 && (slices.Contains(extra, n) || slices.Contains(extra, rows[k-1])) {
 				left := n - rows[k-1] - 1
 				lines = append(lines, tlPlain(tlFormat(tbl, tlCountKey("tl.gap", left), left)))
 			}

@@ -39,6 +39,7 @@ type front struct {
 	launched bool              // the app was launched, and none of its windows was read since
 	known    map[string]bool   // the windows read so far
 	withText map[string]string // windows that showed text to hide when they were last read, with their screen
+	covered  map[string]bool   // those that another screen covered since; they can come back, with a dialog in front
 }
 
 var errTypedPlaces = errcode.New(errcode.PolicyDenied, "masking could not be established")
@@ -121,7 +122,8 @@ func (st *TypedStore) isField(n *driver.RawNode, path []int) bool {
 	if st.paths {
 		place = fmt.Sprint(path)
 	}
-	for _, f := range []typedField{{class: n.Class, id: id}, {class: n.Class, name: name}, {class: n.Class, path: place}} {
+	for _, f := range []typedField{{class: n.Class, id: id}, {class: n.Class, name: name}, {class: n.Class, path: place},
+		{id: id}, {name: name}, {path: place}} { // without the class: a secret in it was redacted when the field was read
 		if f.id == "" && f.name == "" && f.path == "" {
 			continue
 		}
@@ -313,11 +315,16 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 		for w, of := range f.withText {
 			// Another screen hides what was there before. So does the first window after a launch when it is a new one: the
 			// app started again. An old one means that the launch only brought the app back, with all its windows.
-			if w != window && (started || of != screen) {
+			switch {
+			case w != window && started:
 				delete(f.withText, w)
+				delete(f.covered, w)
+			case w != window && of != screen:
+				f.covered[w] = true
 			}
 		}
 	}
+	delete(f.covered, window)
 	places, err := s.shownPlaces(st, raw, true)
 	if err != nil || len(places) > 0 {
 		f.withText[window] = screen
@@ -336,7 +343,7 @@ func (st *TypedStore) front(device string) *front {
 	}
 	f := st.fronts[device]
 	if f == nil {
-		f = &front{withText: map[string]string{}, known: map[string]bool{}}
+		f = &front{withText: map[string]string{}, known: map[string]bool{}, covered: map[string]bool{}}
 		st.fronts[device] = f
 	}
 	return f
@@ -377,18 +384,20 @@ func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, erro
 	if err != nil {
 		return nil, err
 	}
-	window, _, at := frontOf(raw)
+	window, screen, at := frontOf(raw)
 	if window == "" {
 		return places, nil
 	}
+	f, full := st.front(device), covers(at, raw.Viewport)
 	behind := false
-	for w := range st.front(device).withText {
-		behind = behind || w != window
+	for w, of := range f.withText {
+		// A covered window counts for a dialog of its own screen: the screen may be back.
+		behind = behind || w != window && (!f.covered[w] || !full && of == screen)
 	}
 	if !behind {
 		return places, nil
 	}
-	if covers(at, raw.Viewport) {
+	if full {
 		return nil, errTypedPlaces // it can be seen through or not; the tree does not say
 	}
 	// Only what the window in front holds stays: what is behind it can have moved since it was read, and it also shows

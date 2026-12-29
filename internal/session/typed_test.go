@@ -143,6 +143,12 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 		{name: "a dialog: only the dialog stays", shows: window(page("Sign in failed"), "2", small), want: outside},
 		{name: "a window over the whole screen of the same activity", shows: window(page("Sheet"), "2", full), refuse: true},
 		{name: "another activity", shows: other(window(page("Home"), "2", full), "HomeActivity")},
+		{name: "a dialog of the first activity, which came back", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), "HomeActivity"))
+		}, shows: window(page("Sign in failed"), "3", small), want: outside},
+		{name: "a dialog of another activity", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), "HomeActivity"))
+		}, shows: other(window(page("News"), "3", small), "HomeActivity")},
 		{name: "the form again, now empty", shows: window(page("Sign in"), "1", full)},
 		{name: "a new window after a start", before: func(s *Session, _ *fakeDriver) { s.KeepTyped(s.typed, "dev", true) }, shows: window(page("Sign in"), "2", full)},
 		{name: "a dialog that is still there after a start", before: func(s *Session, d *fakeDriver) {

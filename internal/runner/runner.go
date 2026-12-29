@@ -977,7 +977,11 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	}
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
 	if r.o.Config.Privacy.FailureScreenshots == "masked" && op.Session != nil {
-		op.Session.KeepTyped(&r.typed, targetName+" "+op.Serial, t.Setup.Launch)
+		device := op.Serial // two targets can be one device
+		if device == "" {
+			device = "target " + targetName
+		}
+		op.Session.KeepTyped(&r.typed, device, t.Setup.Launch)
 	}
 	keysOn := r.o.Config.Privacy.FailureKeys == "on"
 	consoleOn := r.o.Config.Privacy.FailureConsole == "errors" || r.o.Config.Privacy.FailureConsole == "all"

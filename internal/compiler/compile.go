@@ -350,6 +350,7 @@ func (c *compiler) target(e *Entry, a action.Action) (*action.Target, error) {
 			break
 		}
 		w := copyAtom(*ev.Within)
+		w.AccessibilityID, w.ResourceID = escapeVars(w.AccessibilityID), escapeVars(w.ResourceID)
 		s.Role, s.Within = ev.Role, &w
 	case "role+text":
 		if ev.Role != string(distiller.RoleInput) {
