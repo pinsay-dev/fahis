@@ -39,3 +39,29 @@ func TestRemoteOpenKeepsTheCrashMark(t *testing.T) {
 		})
 	}
 }
+
+// The same mark on an answer during the session: the runner's end check fails a test whose last action left the app ending
+// again and again only when it sees driver.ErrAppCrashed.
+func TestRemoteObserveKeepsTheCrashMark(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err   error
+		crash bool
+	}{
+		"ends as it starts":    {errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage+" (x)", driver.ErrAppCrashed), true},
+		"another precondition": {errcode.New(errcode.PreconditionFailed, "something else"), false},
+		"a device fault":       {errcode.New(errcode.DriverError, "UIA2 transport error"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := startRemote(t, nil)
+			o := e.open(t, nil)
+			d := e.op.last()
+			d.mu.Lock()
+			d.obsErr = tc.err
+			d.mu.Unlock()
+			_, err := o.Stepper.Observe(context.Background())
+			if errcode.CodeOf(err) != errcode.CodeOf(tc.err) || errors.Is(err, driver.ErrAppCrashed) != tc.crash {
+				t.Fatalf("%v, crash %v", err, errors.Is(err, driver.ErrAppCrashed))
+			}
+		})
+	}
+}

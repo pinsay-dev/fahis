@@ -32,15 +32,12 @@ func restartLoop(log, pkg string) int {
 	var ends []end
 	var last, started time.Time
 	for _, line := range strings.Split(log, "\n") {
-		f := strings.Fields(line) // date, time, pid, tid, level, tag, text
-		if len(f) < 2 {
-			continue
-		}
-		at, err := time.Parse("01-02 15:04:05.000", f[0]+" "+f[1])
-		if err != nil {
+		at, ok := logLineTime(line)
+		if !ok {
 			continue
 		}
 		last = at
+		f := strings.Fields(line) // date, time, pid, tid, level, tag, text
 		if len(f) < 6 || f[5] != "ActivityManager:" {
 			continue
 		}
@@ -53,12 +50,12 @@ func restartLoop(log, pkg string) int {
 		}
 		if rest, ok := strings.CutPrefix(text, "Start proc "); ok {
 			pid, name, _ := strings.Cut(rest, ":")
-			if !decimal(pid) || !strings.HasPrefix(name, pkg+"/") {
+			forActivity := strings.Contains(name, "top-activity ") || strings.Contains(name, " for activity ")
+			if !decimal(pid) || !strings.HasPrefix(name, pkg+"/") || !forActivity {
 				continue
 			}
 			started = at
-			forActivity := strings.Contains(name, "top-activity ") || strings.Contains(name, " for activity ")
-			if n := len(ends); n > 0 && forActivity && ends[n-1].pid != pid {
+			if n := len(ends); n > 0 && ends[n-1].pid != pid {
 				ends[n-1].restarted = true
 			}
 			continue
@@ -83,10 +80,18 @@ func restartLoop(log, pkg string) int {
 }
 
 // restartLoopError is the error of a proven restart loop. It carries driver.ErrAppCrashed: a failed test, not a failed tool.
-func restartLoopError(ends int) error {
+func restartLoopError(ends int, stopped bool) error {
+	after := "Fahis stopped the app"
+	if !stopped {
+		after = "Fahis could not stop the app, so the next test may find the device unusable"
+	}
 	return errcode.Wrap(errcode.PreconditionFailed, fmt.Sprintf("%s (its process ended %d times within seconds and Android started it again each time: "+
-		"the app ends itself, or it crashes); Fahis stopped the app", driver.AppKeepsEndingMessage, ends), driver.ErrAppCrashed)
+		"the app ends itself, or it crashes); %s", driver.AppKeepsEndingMessage, ends, after), driver.ErrAppCrashed)
 }
+
+// restartLoopStop bounds the stop of a looping app, which gets its own time: the step's may be used up by the reads
+// before it, and a loop that is left running takes the next tests with it.
+const restartLoopStop = 10 * time.Second
 
 // StopRestartLoop reads the device's log over adb; when it proves that pkg is in a restart loop, pkg is stopped (so the
 // next test finds a usable device) and the loop's error is returned. nil: no loop is proven and nothing was done.
@@ -103,15 +108,16 @@ func stopRestartLoop(ctx context.Context, adb *ADB, serial, pkg string, read fun
 	if n == 0 {
 		return nil
 	}
-	// Best effort: the loop is proven either way, and a device that refuses this refuses the next test's launch too.
-	_, _ = adb.Shell(ctx, serial, "am", "force-stop", pkg)
-	return restartLoopError(n)
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restartLoopStop)
+	defer cancel()
+	_, err := adb.Shell(stopCtx, serial, "am", "force-stop", pkg)
+	return restartLoopError(n, err == nil)
 }
 
 // systemLog reads the last lines of the log Android's activity manager writes to, and the device's time as a last line (a
-// quiet device logs nothing for seconds, and restartLoop measures from the end); false when it cannot be read.
+// quiet device logs nothing for seconds, and restartLoop measures from the end; .999 so that no line of the same second is later); false when it cannot be read.
 func systemLog(ctx context.Context, adb *ADB, serial string) (string, bool) {
-	out, err := adb.FastShell(ctx, serial, "logcat -b system -v threadtime -d -t 3000 && date '+%m-%d %H:%M:%S.000' && echo "+crashLogDone+"; true")
+	out, err := adb.FastShell(ctx, serial, "logcat -b system -v threadtime -d -t 3000 && date '+%m-%d %H:%M:%S.999' && echo "+crashLogDone+"; true")
 	if err != nil {
 		return "", false
 	}
@@ -136,46 +142,53 @@ func (d *Driver) endedWhileStarting(ctx context.Context, err error) error {
 	if read == nil {
 		read = func(ctx context.Context) (string, bool) { return systemLog(ctx, d.cfg.ADB, d.cfg.Serial) }
 	}
+	d.pidMu.Lock()
+	gen := d.pidGen
+	d.pidMu.Unlock()
 	loop := stopRestartLoop(ctx, d.cfg.ADB, d.cfg.Serial, pkg, read)
 	if loop == nil {
 		return err
 	}
 	d.pidMu.Lock()
-	d.keepsEnding = loop
+	if d.pidGen == gen {
+		d.keepsEnding = loop
+	}
 	d.pidMu.Unlock()
 	return loop
 }
 
-// NoteLaunched tells the driver that a setup launch has just seen the app under test in front: when another app is in
-// front at the first observation, the app has left, and checkCrash can say whether it crashed. since is the device's
-// time before the launch (LogTime), from which the crash log counts; "" where that log cannot be read (a hub).
-func (d *Driver) NoteLaunched(since string) {
-	d.resetPID()
+// NoteLaunched tells the driver that a setup launch, begun at began, has just seen the app under test in front: when
+// another app is in front at the first observation, the app has left, and checkCrash can say whether it crashed. since is
+// the device's time before the launch (LogTime), from which the crash log counts; "" where there is no adb (a hub).
+func (d *Driver) NoteLaunched(began time.Time, since string) {
 	d.pidMu.Lock()
-	d.seenFront, d.launchedAt, d.launchLog = true, since, d.cfg.DeviceLog != nil
-	d.pidMu.Unlock()
+	defer d.pidMu.Unlock()
+	d.resetPIDLocked()
+	d.seenFront, d.launchedAt = true, since
+	if d.cfg.DeviceLog != nil {
+		d.launchBegan = began
+	}
 }
 
-// launchCrashInLog reads the hub's device log once after a setup launch, when another app is in front though the app's
-// process is still there: a phone that shows a message about a crash keeps the process for as long. The crash is in the
-// log by then, since it is what ended the app's time in front. A crash found is latched; "" = none found.
+// launchCrashInLog reads the hub's device log once after a setup launch, when another app is in front at the first
+// observation though the app's process is still there: a phone that shows a message about a crash keeps the process for as
+// long. The crash is in the log by then, since it is what ended the app's time in front. A crash found is latched; "" =
+// none found.
 func (d *Driver) launchCrashInLog(ctx context.Context, pkg string) string {
 	d.pidMu.Lock()
-	ask := d.launchLog
-	d.launchLog = false
+	began, gen := d.launchBegan, d.pidGen
+	d.launchBegan = time.Time{}
 	d.pidMu.Unlock()
-	if !ask {
+	if began.IsZero() {
 		return ""
 	}
 	log, ok := d.cfg.DeviceLog(ctx)
 	if !ok {
 		return ""
 	}
-	detail := LastCrash(log, pkg)
-	if detail != "" {
-		d.pidMu.Lock()
-		d.crash, d.seenFront = detail, false
-		d.pidMu.Unlock()
+	detail := CrashWithin(log, pkg, time.Since(began))
+	if detail == "" || !d.latchCrash(gen, detail) {
+		return ""
 	}
 	return detail
 }

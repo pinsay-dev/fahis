@@ -93,7 +93,7 @@ func TestTestingBotSetupLaunchOfALiveAppIsNoCrash(t *testing.T) {
 
 // A phone that shows a message about the crash keeps the process (Galaxy S21: state 3), so only the device's log tells.
 func TestTestingBotSetupLaunchReadsTheDeviceLog(t *testing.T) {
-	const rt, am = "12-29 07:27:12.235  4242  4242 E AndroidRuntime: ", "12-29 07:27:13.000  1351  1421 I ActivityManager: "
+	const rt, am = "12-29 07:27:12.235  4242  4242 E AndroidRuntime: ", "12-29 07:27:12.238  1351  1421 I ActivityManager: "
 	crash := []string{rt + "FATAL EXCEPTION: main", rt + "Process: " + demoApp + ", PID: 4242", rt + "java.lang.IllegalStateException: private text"}
 	for name, tc := range map[string]struct {
 		log  []string
@@ -102,6 +102,7 @@ func TestTestingBotSetupLaunchReadsTheDeviceLog(t *testing.T) {
 		"a crash":                        {crash, true},
 		"an earlier crash, then a start": {append(slices.Clone(crash), am+"Start proc 4300:"+demoApp+"/u0a65 for top-activity {"+demoApp+"/.Main}"), false},
 		"another app started after it":   {append(slices.Clone(crash), am+"Start proc 4300:com.other/u0a66 for service {com.other/.S}"), true},
+		"an earlier test's crash":        {[]string{"12-29 07:20:00.000  4242  4242 E AndroidRuntime: Process: " + demoApp + ", PID: 4242"}, false},
 		"another app's crash":            {[]string{rt + "Process: com.other, PID: 4242"}, false},
 		"an empty log":                   {nil, false},
 	} {
@@ -114,7 +115,7 @@ func TestTestingBotSetupLaunchReadsTheDeviceLog(t *testing.T) {
 					return 200, `{"value":3}`
 				}
 				if strings.Contains(string(b), "mobile: getDeviceTime") {
-					return deviceTime(b, "12-29 07:27:20.000")
+					return deviceTime(b, "12-29 07:27:12.240") // the wait is only 30 ms here
 				}
 				return 200, `{"value":null}`
 			}

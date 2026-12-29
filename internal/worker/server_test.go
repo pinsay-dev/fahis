@@ -58,6 +58,7 @@ type fakeDrv struct {
 	delay      time.Duration // Execute waits this long first (or until its context ends)
 	execErrs   []error
 	obsDeadine time.Time
+	obsErr     error // Observe fails with it
 }
 
 func (f *fakeDrv) Capabilities(context.Context) (driver.Capabilities, error) {
@@ -71,6 +72,12 @@ func (f *fakeDrv) Capabilities(context.Context) (driver.Capabilities, error) {
 func bptr(b bool) *bool { return &b }
 
 func (f *fakeDrv) Observe(ctx context.Context, _ driver.ObserveOptions) (driver.RawObservation, error) {
+	f.mu.Lock()
+	oerr := f.obsErr
+	f.mu.Unlock()
+	if oerr != nil {
+		return driver.RawObservation{}, oerr
+	}
 	f.mu.Lock()
 	f.obsDeadine, _ = ctx.Deadline()
 	// The app echoes the last text typed into it (a field and a label), as a real form or "show password" toggle can.

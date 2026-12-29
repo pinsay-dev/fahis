@@ -216,14 +216,15 @@ func waitForeground(ctx context.Context, adb *android.ADB, serial, appID string,
 // launchAndWait starts appID and returns once it holds the foreground window. When it never does and the device's crash
 // log records a crash of it since the launch, the error is startCrashed; when the app ends again and again, it is stopped
 // and the error says that. note (nil = none) gets the device's time before a launch that worked (Driver.NoteLaunched).
-func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string, note func(since string)) error {
+func launchAndWait(ctx context.Context, adb *android.ADB, serial, appID string, note func(began time.Time, since string)) error {
+	began := time.Now()
 	since := android.LogTime(ctx, adb, serial)
 	if err := LaunchApp(ctx, adb, serial, appID); err != nil {
 		return err
 	}
 	err := waitForeground(ctx, adb, serial, appID, foregroundTimeout, foregroundPoll)
 	if err == nil && note != nil {
-		note(since)
+		note(began, since)
 	}
 	if err == nil || ctx.Err() != nil {
 		return err

@@ -470,11 +470,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		s.mcp.SessionLive(owner, parsed.Data.SessionID) {
 		s.leases.add(parsed.Data.SessionID, owner)
 	}
-	var failed Envelope
-	if json.Unmarshal(env, &failed) == nil && failed.Error != nil && failed.Error.Code == string(errcode.PreconditionFailed) &&
-		driver.SaysAppCrashed(failed.Error.Message) {
-		w.Header().Set(crashHeader, "1") // read before scrub, which may change the message
-	}
+	markCrash(w, env)
 	s.write(w, toolStatus(env), s.scrub(env))
 }
 
@@ -561,7 +557,18 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := json.Marshal(args)
 	env, _ := s.mcp.CallTool(ctx, owner, tool, raw)
+	markCrash(w, env)
 	s.write(w, toolStatus(env), s.scrub(env))
+}
+
+// markCrash sets crashHeader when a tool's answer is an error that carried driver.ErrAppCrashed. It reads the message, so
+// it runs before scrub, which may change it.
+func markCrash(w http.ResponseWriter, env []byte) {
+	var failed Envelope
+	if json.Unmarshal(env, &failed) == nil && failed.Error != nil && failed.Error.Code == string(errcode.PreconditionFailed) &&
+		driver.SaysAppCrashed(failed.Error.Message) {
+		w.Header().Set(crashHeader, "1")
+	}
 }
 
 func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
