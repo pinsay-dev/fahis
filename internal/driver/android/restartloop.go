@@ -151,7 +151,7 @@ func (d *Driver) endedWhileStarting(ctx context.Context, err error) error {
 		return err
 	}
 	d.pidMu.Lock()
-	if d.pidGen == gen {
+	if d.pidGen == gen && !d.cfg.ReadOnly { // a read-only session stopped nothing: its next read shows what is there
 		d.keepsEnding = loop
 	}
 	d.pidMu.Unlock()

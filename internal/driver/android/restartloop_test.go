@@ -290,7 +290,7 @@ func TestAReadOnlySessionStopsNothing(t *testing.T) {
 	d := New(Config{ADB: NewADB("adb", logRunner{&line}), Serial: "s", Platform: driver.Android, AppID: "com.x", ReadOnly: true,
 		DeviceLog: func(context.Context) (string, bool) { return strings.Join(loopLines(0, 130, 20, "com.x"), "\n"), true }})
 	err := d.endedWhileStarting(t.Context(), errcode.New(errcode.DriverError, "waiting for the root AccessibilityNodeInfo"))
-	if !errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "this read-only session leaves the app as it is") || line != "" {
-		t.Fatalf("%v; device command %q", err, line)
+	if !errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "this read-only session leaves the app as it is") || line != "" || d.keepsEnding != nil {
+		t.Fatalf("%v; device command %q, latched %v", err, line, d.keepsEnding)
 	}
 }
