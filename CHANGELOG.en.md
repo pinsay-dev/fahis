@@ -2,6 +2,13 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Fixed
+- TestingBot: an app that ends at every start got no session, and every test read `DRIVER_ERROR` (exit code 4). TestingBot gives the same answer for a living app that opens another one, so Fahis now opens a second session that does not start the app, and starts it itself. When the app ended, the test fails with `the app under test crashed` and exit code 1, and the next tests use the same session. A living app is not called crashed, and when the second session cannot be opened either, the message says in plain words what to check ([TestingBot](docs/en/testingbot.md#8-sessions-minutes-and-verdicts)). An Android app that crashed at the setup launch is also stopped, because Android's message about the crash hid the next test's launch. Proven on TestingBot's Galaxy S25 and Pixel 8 (Android 17) and iPhone 16 (iOS 26.5).
+- Worker: a test whose app crashed during the setup launch read as a tool error at the client when a secret's value was a word of Fahis's own crash message. The worker now marks the crash by its cause, not by the masked text; the secret stays masked. Unit tests.
+- iOS simulator: an app that ends before it finishes launching (in its `init`) is a failed test that names the crash, not `ACTION_TIMEOUT` (exit code 4 to 1), when the simulator's log says that the app crashed or exited by itself. A slow app is waited for as before ([Negative Tests](docs/en/negative-tests.md)). Proven on an iOS simulator on a GitHub macOS runner.
+
 ## 0.1.25 (2026-12-30)
 
 ### Changed
