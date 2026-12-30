@@ -3,9 +3,11 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 
 	gomcp "github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -40,6 +42,10 @@ type toolFailure struct {
 	failedIndex    *int
 	completedCount *int
 }
+
+// crashedResult is the envelope of a failure that carries driver.ErrAppCrashed, for a caller in this process
+// (CallToolCrash): the envelope has no cause, and its message may have had a secret masked. As JSON it is the envelope.
+type crashedResult struct{ json.RawMessage }
 
 func compactJSON(v any) ([]byte, error) {
 	var buf bytes.Buffer
@@ -91,7 +97,11 @@ func failResult(f toolFailure) *gomcp.CallToolResult {
 	}
 	body.FailedIndex, body.CompletedCount = f.failedIndex, f.completedCount
 	body.Retryable = body.Outcome == string(errcode.NotStarted) && errcode.Retryable(errcode.Code(body.Code))
-	return resultOf(failEnvelope{OK: false, Error: body}, true)
+	res := resultOf(failEnvelope{OK: false, Error: body}, true)
+	if raw, ok := res.StructuredContent.(json.RawMessage); ok && body.Code == string(errcode.PreconditionFailed) && errors.Is(f.err, driver.ErrAppCrashed) {
+		res.StructuredContent = crashedResult{raw}
+	}
+	return res
 }
 
 func failure(code errcode.Code, msg string) *errcode.Error { return errcode.New(code, msg) }

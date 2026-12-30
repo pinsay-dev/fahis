@@ -613,6 +613,27 @@ func psInfo(ctx context.Context, run Runner, pid int) (pgid int, lstart, command
 	return g, strings.Join(f[1:6], " "), strings.Join(f[6:], " "), true, nil
 }
 
+// Processes lists the command lines of the Mac's processes. The apps of a simulator are among them.
+func Processes(ctx context.Context, run Runner) ([]string, error) {
+	out, _, err := run.Run(ctx, "ps", []string{"-axo", "command="}, nil)
+	if err != nil {
+		return nil, errcode.Wrap(errcode.DriverError, "cannot list the processes", err)
+	}
+	return strings.Split(string(out), "\n"), nil
+}
+
+// RunsApp reports whether cmd, a command line, is the program of the app bundle at path (Simctl.AppPath), not one of the
+// extensions inside the bundle.
+func RunsApp(cmd, path string) bool {
+	path = strings.TrimSuffix(path, "/")
+	rest, ok := strings.CutPrefix(cmd, path+"/")
+	if !ok || path == "" {
+		return false
+	}
+	program, _, _ := strings.Cut(rest, " ")
+	return program != "" && !strings.Contains(program, "/")
+}
+
 // ProcessStart returns the start time of process pid as ps prints it (lstart), for WDAGroupMatches.
 func ProcessStart(ctx context.Context, run Runner, pid int) (string, error) {
 	if pid <= 0 {

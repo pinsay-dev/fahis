@@ -336,6 +336,50 @@ func (s Simctl) AppPath(ctx context.Context, udid, bundleID string) (string, err
 	return strings.TrimSpace(string(stdout)), nil
 }
 
+// crashSignalRE matches the simulator's record of a process that its own fault ended; SIGKILL and SIGTERM come from outside.
+var crashSignalRE = regexp.MustCompile(`domain:signal\([0-9]+\) code:SIG(ILL|TRAP|ABRT|EMT|FPE|BUS|SEGV|SYS)\(`)
+
+// AppEnded reports whether the simulator's log records, since the time since, that a process of bundleID ended by itself: it
+// crashed (a signal of its own fault) or it exited. A stop by the system, by WDA or from outside has another cause and does
+// not count.
+func (s Simctl) AppEnded(ctx context.Context, udid, bundleID string, since time.Time) (bool, error) {
+	if err := checkUDID(udid); err != nil {
+		return false, err
+	}
+	if err := checkBundleID(bundleID); err != nil {
+		return false, err
+	}
+	if _, err := s.owned(ctx, udid, "read the log of"); err != nil {
+		return false, err
+	}
+	stdout, stderr, err := s.simctl(ctx, "spawn", udid, "log", "show", "--style", "ndjson", "--start", since.Format("2006-01-02 15:04:05-0700"),
+		"--predicate", `process == "SpringBoard" AND eventMessage BEGINSWITH "[app<`+bundleID+`" AND eventMessage CONTAINS "Process exited: "`)
+	if err != nil {
+		return false, failure("simctl spawn log show", stderr, err)
+	}
+	for line := range strings.Lines(string(stdout)) {
+		var e struct {
+			Timestamp    string `json:"timestamp"`
+			EventMessage string `json:"eventMessage"`
+		}
+		if json.Unmarshal([]byte(line), &e) != nil {
+			continue // the last line counts the others
+		}
+		at, err := time.Parse("2006-01-02 15:04:05.999999-0700", e.Timestamp)
+		if err != nil || at.Before(since) {
+			continue
+		}
+		who, how, ok := strings.Cut(e.EventMessage, "Process exited: ")
+		if !ok || !(strings.HasPrefix(who, "[app<"+bundleID+">") || strings.HasPrefix(who, "[app<"+bundleID+"(")) {
+			continue
+		}
+		if strings.Contains(how, "| voluntary>") || crashSignalRE.MatchString(how) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func checkBundleID(id string) error {
 	if !bundleIDRE.MatchString(id) {
 		return errcode.New(errcode.InvalidInput, "bundle ID is not valid")

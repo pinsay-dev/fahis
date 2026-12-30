@@ -14,10 +14,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -41,6 +43,11 @@ type fakeSimRunner struct {
 	wdaAddr     string // what lsof prints after n
 	listenerCmd string // what ps prints
 	appPath     string // what simctl get_app_container prints; when set, ditto and the simctl reset commands succeed
+	// processes are the command lines of the Mac's processes (ps -axo), list after list (the last repeats; nil = ps fails).
+	processes []string
+	simLog    string // what the simulator's log show prints; the third reading closes asked: two answers were judged
+	readings  int
+	asked     chan struct{}
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -59,6 +66,16 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 	if name == "lsof" && f.wdaAddr != "" {
 		return []byte("p4242\nn" + f.wdaAddr + "\n"), nil, nil
 	}
+	if name == "ps" && len(args) > 0 && args[0] == "-axo" {
+		if f.processes == nil {
+			return nil, []byte("no list"), io.ErrUnexpectedEOF
+		}
+		list := f.processes[0]
+		if len(f.processes) > 1 {
+			f.processes = f.processes[1:]
+		}
+		return []byte(list), nil, nil
+	}
 	if name == "ps" && f.listenerCmd != "" {
 		return []byte(f.listenerCmd + "\n"), nil, nil
 	}
@@ -70,6 +87,13 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 			switch args[1] {
 			case "get_app_container":
 				return []byte(f.appPath + "\n"), nil, nil
+			case "spawn":
+				if len(args) > 4 && args[3] == "log" && args[4] == "show" {
+					if f.readings++; f.readings == 3 && f.asked != nil {
+						close(f.asked)
+					}
+					return []byte(f.simLog), nil, nil
+				}
 			case "terminate", "uninstall", "install":
 				return nil, nil, nil
 			}
@@ -94,6 +118,10 @@ type fakeWDAServer struct {
 	state int
 	// notLaunched: a session for an app is refused as WDA does when the app does not run right after its launch.
 	notLaunched bool
+	// hold: a session for an app is opened only when this is closed (WDA waits for the app's launch); nil = at once.
+	hold <-chan struct{}
+	// late: a session for an app is refused with WDA's own timeout, after hold.
+	late bool
 }
 
 func newFakeWDAServer(t *testing.T) *fakeWDAServer {
@@ -112,6 +140,7 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		f.bodies[key] = string(b)
 		fail, ended, state := f.failStart, f.ended, f.state
 		refused := f.notLaunched && strings.Contains(string(b), "bundleId")
+		hold, late := f.hold, f.late && strings.Contains(string(b), "bundleId")
 		f.mu.Unlock()
 		reply := func(code int, v any) {
 			w.Header().Set("Content-Type", "application/json")
@@ -120,6 +149,17 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		}
 		switch key {
 		case "POST /session":
+			if hold != nil && strings.Contains(string(b), "bundleId") {
+				select {
+				case <-r.Context().Done():
+					return
+				case <-hold:
+				}
+			}
+			if late {
+				reply(408, map[string]any{"error": "timeout", "message": "the launch took too long"})
+				return
+			}
 			if fail {
 				reply(500, map[string]any{"error": "session not created", "message": "boom"})
 				return
@@ -483,6 +523,137 @@ func TestAppleOpenOfAnAppThatEndsDuringItsLaunch(t *testing.T) {
 			}
 			leaseFree(t, fx)
 		})
+	}
+}
+
+// WDA does not answer while it waits for the launch of an app that died before it finished launching. The simulator's log
+// says that the app ended, and how (the lines are of an iOS simulator on 2026-12-30). A living app is waited for.
+func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
+	const (
+		idle    = "/sbin/launchd\n"
+		running = idle + "/x/Demo.app/Demo\n"
+		crash   = "[app<" + appleApp + ">:60685] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2) code:SIGTRAP(5)>>."
+		exit    = "[app<" + appleApp + ">:31021] Process exited: <RBSProcessExitContext| voluntary>."
+		stopped = "[app<" + appleApp + ">:24117] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:runningboard(15) code:0>>."
+	)
+	entry := func(at time.Duration, message string) string {
+		b, _ := json.Marshal(map[string]string{"timestamp": time.Now().Add(at).Format("2006-01-02 15:04:05.000000-0700"), "eventMessage": message})
+		return string(b) + "\n"
+	}
+	const now, before = time.Hour, -time.Minute // seen from the start of the test: after every launch, and before
+	for name, tc := range map[string]struct {
+		log       string
+		processes []string
+		crash     bool
+	}{
+		"crashed":                        {entry(now, stopped) + entry(now, crash) + `{"count":2,"finished":1}`, []string{idle}, true},
+		"ended itself, twice":            {entry(now, exit) + entry(now, exit), []string{idle}, true},
+		"only its extension runs":        {entry(now, crash), []string{idle + "/x/Demo.app/PlugIns/W.appex/W\n"}, true},
+		"slow":                           {entry(now, stopped), []string{running}, false},
+		"started again and alive":        {entry(now, exit), []string{running}, false},
+		"started again a moment later":   {entry(now, exit), []string{idle, running}, false},
+		"stopped by WDA, not yet begun":  {entry(now, stopped), []string{idle}, false},
+		"killed from outside":            {entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGKILL(9)", 1)) + entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGTERM(15)", 1)), []string{idle}, false},
+		"aborted":                        {entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGABRT(6)", 1)), []string{idle}, true},
+		"an earlier test's crash":        {entry(before, crash), []string{idle}, false},
+		"another app's crash":            {entry(now, strings.Replace(crash, appleApp, appleApp+"2", 1)), []string{idle}, false},
+		"nothing in the log":             {"", []string{idle}, false},
+		"the processes cannot be listed": {entry(now, crash), nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			after, every, gone := startAskAfter, startAskEvery, startGone
+			startAskAfter, startAskEvery, startGone = 20*time.Millisecond, 10*time.Millisecond, 20*time.Millisecond
+			t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
+			fx := newAppleFixture(t)
+			fx.run.appPath, fx.run.processes, fx.run.simLog = "/x/Demo.app", tc.processes, tc.log
+			if fx.wda.hold = make(chan struct{}); !tc.crash {
+				fx.run.asked = make(chan struct{})
+				fx.wda.hold = fx.run.asked
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			o, err := fx.opener.Open(ctx, fx.opts)
+			if !tc.crash {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := o.Session.Close(ctx); err != nil {
+					t.Fatal(err)
+				}
+			} else if !errors.Is(err, driver.ErrAppCrashed) || errcode.CodeOf(err) != errcode.PreconditionFailed || !strings.Contains(err.Error(), "before it finished launching") {
+				t.Fatalf("%v", err)
+			}
+			leaseFree(t, fx)
+		})
+	}
+}
+
+// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so.
+func TestAppleOpenSaysWhenTheEndOfTheAppIsNotKnown(t *testing.T) {
+	after, every := startAskAfter, startAskEvery
+	startAskAfter, startAskEvery = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { startAskAfter, startAskEvery = after, every })
+	fx := newAppleFixture(t)
+	fx.run.appPath, fx.run.simLog = "/x/Demo.app", exitLog() // no processes: ps fails
+	fx.run.asked = make(chan struct{})
+	fx.wda.hold, fx.wda.late = fx.run.asked, true // WDA gives up after two answers were judged
+	_, err := fx.opener.Open(t.Context(), fx.opts)
+	wantCode(t, err, errcode.ActionTimeout)
+	if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
+		t.Fatalf("%v", err)
+	}
+	leaseFree(t, fx)
+}
+
+// exitLog is the simulator's log of an app that ended itself after the start of the test.
+func exitLog() string {
+	b, _ := json.Marshal(map[string]string{
+		"timestamp":    time.Now().Add(time.Hour).Format("2006-01-02 15:04:05.000000-0700"),
+		"eventMessage": "[app<" + appleApp + ">:31021] Process exited: <RBSProcessExitContext| voluntary>.",
+	})
+	return string(b)
+}
+
+// Without the app's path no process is known as the app's: that is not known, never an ended app.
+func TestAppleStartEndedNeedsTheAppsPath(t *testing.T) {
+	after, every, gone := startAskAfter, startAskEvery, startGone
+	startAskAfter, startAskEvery, startGone = time.Millisecond, time.Millisecond, time.Millisecond
+	t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
+	for name, path := range map[string]string{"simctl fails": "", "simctl prints nothing": " "} {
+		t.Run(name, func(t *testing.T) {
+			fx := newAppleFixture(t)
+			fx.run.appPath, fx.run.simLog, fx.run.processes = path, exitLog(), []string{"/x/Demo.app/Demo\n"}
+			if ended, err := startEnded(t.Context(), apple.Simctl{Run: fx.run}, fx.run, appleUDID, appleApp, time.Now()); ended || err == nil {
+				t.Fatalf("%v %v", ended, err)
+			}
+		})
+	}
+}
+
+// cancelledRunner is a run whose end comes while simctl is asked for the app's path.
+type cancelledRunner struct {
+	apple.Runner
+	cancel func()
+}
+
+func (r cancelledRunner) Run(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+	if slices.Contains(args, "get_app_container") {
+		r.cancel()
+		return nil, nil, context.Canceled
+	}
+	return r.Runner.Run(ctx, name, args, in)
+}
+
+// The end of the wait stops the question; that is not a reason why the answer is not known.
+func TestAppleStartEndedDoesNotReportItsOwnEnd(t *testing.T) {
+	after := startAskAfter
+	startAskAfter = time.Millisecond
+	t.Cleanup(func() { startAskAfter = after })
+	fx := newAppleFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	run := cancelledRunner{fx.run, cancel}
+	if ended, err := startEnded(ctx, apple.Simctl{Run: run}, run, appleUDID, appleApp, time.Now()); ended || err != nil || ctx.Err() == nil {
+		t.Fatalf("%v %v %v", ended, err, ctx.Err())
 	}
 }
 

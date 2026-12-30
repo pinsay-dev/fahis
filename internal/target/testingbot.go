@@ -38,18 +38,20 @@ var _ Opener = (*TestingBot)(nil)
 
 // tbSession is one TestingBot device session, shared by the Opens of a pool.
 type tbSession struct {
-	hub     *android.UIA2 // session create/delete on both platforms; the Android driver's client
-	shell   *testingbot.Shell
-	ios     *apple.Client // ios targets: the Apple driver's remote client; nil on android
-	app     string        // ios targets: the target's bundle id
-	appURL  string
-	info    CloudInfo
-	created time.Time
-	api     *testingbot.API
-	build   string
-	name    string
-	policy  redact.Policy
-	tb      config.TestingBot
+	hub    *android.UIA2 // session create/delete on both platforms; the Android driver's client
+	shell  *testingbot.Shell
+	ios    *apple.Client // ios targets: the Apple driver's remote client; nil on android
+	app    string        // ios targets: the target's bundle id
+	appURL string
+	// notStarted: the hub could not start the app, so this session was opened without it.
+	notStarted bool
+	info       CloudInfo
+	created    time.Time
+	api        *testingbot.API
+	build      string
+	name       string
+	policy     redact.Policy
+	tb         config.TestingBot
 
 	warnings []string
 	// queued is the "devices are busy" line of the test that created the session; queuedShown is set once an Open has carried it.
@@ -96,7 +98,34 @@ type TestingBotPool struct {
 	sessions map[string]*tbSession // by target name
 	apps     *testingbot.Apps      // created lazily with the first API
 	user     *testingbot.User      // preflight result, once
+	noStart  map[noStartKey]bool   // apps the hub could not start: later sessions do not try again
 	Warn     func(msg string)      // nil -> discard; the CLI prints to stderr
+}
+
+// noStartKey is an app the hub could not start, on one target: another phone may start the same file, and another app name
+// was not checked against it.
+type noStartKey struct{ target, app, appURL string }
+
+// couldNotStart reports whether the hub failed to start the app k in this run; noteNoStart notes that it did.
+func (p *TestingBotPool) couldNotStart(k noStartKey) bool {
+	if p == nil {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.noStart[k]
+}
+
+func (p *TestingBotPool) noteNoStart(k noStartKey) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.noStart == nil {
+		p.noStart = map[noStartKey]bool{}
+	}
+	p.noStart[k] = true
 }
 
 // NewTestingBotPool returns an empty pool; warn receives non-fatal problems (nil discards them).
@@ -125,6 +154,7 @@ func (p *TestingBotPool) Shutdown(ctx context.Context) {
 		}
 	}
 	p.sessions = map[string]*tbSession{}
+	p.noStart = nil
 	p.mu.Unlock()
 	for _, s := range all {
 		if err := s.finish(ctx); err != nil {
@@ -410,7 +440,19 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			return nil, err
 		}
 		drv = tbAppleDriver{Driver: ad, release: release}
-		launch = func(ctx context.Context) error { return apps.Launch(ctx, driver.AppID(t.App)) }
+		launch = func(ctx context.Context) error {
+			err := apps.Launch(ctx, driver.AppID(t.App))
+			// WebDriverAgent refuses to read an app that ended only in a session it started the app for, so in any other
+			// one the app's state is asked here. Only a launch that iOS accepted counts: an app it refuses to start does not run either.
+			if tbs.notStarted && err == nil && hubStartEnded(ctx, t.App, tbs.ios.AppState) {
+				return startCrashed("it ended while starting: it crashed, ended itself, or took so long that iOS ended it")
+			}
+			if tbs.notStarted && err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the app %s did not start in the test's time, so Fahis could not see why; "+
+					"raise --timeout, and check that this build opens and stays open on a real phone", t.App))
+			}
+			return err
+		}
 	} else {
 		deviceLog := testingbot.DeviceLog(hub)
 		ad := android.New(android.Config{
@@ -428,9 +470,15 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		drv = ad
 		launch = func(ctx context.Context) error {
 			began := time.Now()
-			err := launchTB(ctx, hub, t.App, deviceLog)
+			err := launchTB(ctx, hub, t.App, deviceLog, tbs.notStarted)
 			if err == nil {
 				ad.NoteLaunched(began, "")
+			} else if errors.Is(err, driver.ErrAppCrashed) {
+				// Android's message about the crash keeps the dead process, and a launch while it shows starts nothing: the
+				// next test would find the old message in front.
+				stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+				defer cancel()
+				_ = hub.Execute(stopCtx, "mobile: terminateApp", map[string]any{"appId": t.App}, nil, true)
 			}
 			return err
 		}
@@ -554,24 +602,55 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 	build := testingbot.BuildName(tb, getenv, now())
 
 	hub := &android.UIA2{BaseURL: hubURL, Remote: &android.RemoteHub{Authorization: creds.Authorization()}, Transport: transportOf(x.HTTP)}
-	start := now()
-	allocCtx, cancel := context.WithTimeout(ctx, alloc)
-	defer cancel()
-	err = hub.CreateSession(allocCtx, testingbot.Caps(testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build}))
-	if err != nil {
-		if errors.Is(allocCtx.Err(), context.DeadlineExceeded) || testingbot.IsDeviceBusy(err) {
+	key := noStartKey{name, t.App, appURL}
+	in := testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build, NoLaunch: x.Pool.couldNotStart(key)}
+	open := func() error {
+		start := now()
+		allocCtx, cancel := context.WithTimeout(ctx, alloc)
+		defer cancel()
+		err := hub.CreateSession(allocCtx, testingbot.Caps(in))
+		if err != nil && (errors.Is(allocCtx.Err(), context.DeadlineExceeded) || testingbot.IsDeviceBusy(err)) {
 			waited := int(now().Sub(start).Round(time.Second) / time.Second)
 			limit := int(alloc.Seconds())
 			if waited < limit && !testingbot.IsDeviceBusy(err) {
 				// The test's own deadline (--timeout) ended before allocationTimeoutSec.
-				return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s (the test's timeout ended first; raise --timeout above allocationTimeoutSec %d s): the matching devices are busy or the account's concurrency limit (%d) is in use", waited, limit, user.MaxConcurrentMobile))
+				return errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s (the test's timeout ended first; raise --timeout above allocationTimeoutSec %d s): the matching devices are busy or the account's concurrency limit (%d) is in use", waited, limit, user.MaxConcurrentMobile))
 			}
-			return nil, errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", limit, user.MaxConcurrentMobile))
+			return errcode.New(errcode.ResourceLimit, fmt.Sprintf("no TestingBot device was allocated within %d s: the matching devices are busy or the account's concurrency limit (%d) is in use", limit, user.MaxConcurrentMobile))
 		}
+		return err
+	}
+	err = open()
+	if !in.NoLaunch && testingbot.AppDidNotStart(err, t.App) {
+		x.Pool.noteNoStart(key)
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil, ctx.Err()
+		}
+		if ctx.Err() != nil {
+			return nil, appDidNotStart(t.App, err, errcode.New(errcode.ActionTimeout, "the test's time had ended; raise --timeout"))
+		}
+		// The hub gives no session when the app it starts does not come to the front, and says the same of a crash and of
+		// an app that is alive behind another one. A session that does not start the app lets Fahis start it and look.
+		if again, rerr := testingbot.Resolve(ctx, api, platform, tb); rerr == nil {
+			in.Sel, sel = again, again // the first phone may still be cleaned up
+		}
+		in.NoLaunch = true
+		if rerr := open(); rerr != nil {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return nil, ctx.Err()
+			}
+			return nil, appDidNotStart(t.App, err, rerr)
+		}
+		err = nil
+	}
+	if err == nil && in.NoLaunch {
+		warnings = append(warnings, "the app did not come to the front when TestingBot started it, so TestingBot opened no session; Fahis opened one without starting the app and starts it itself")
+	}
+	if err != nil {
 		return nil, err
 	}
 	if platform == "ios" {
-		ts, err := x.createIOS(ctx, name, t, hub, api, hubURL, creds, sel, appURL, sname, build, now(), policy, tb, warnings)
+		ts, err := x.createIOS(ctx, name, t, hub, api, hubURL, creds, sel, appURL, sname, build, now(), policy, tb, warnings, in.NoLaunch)
 		if err == nil {
 			ts.queued = queued
 		}
@@ -620,12 +699,14 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		warnings: warnings,
 		queued:   queued,
 		outcomes: map[string]CloudOutcome{},
+
+		notStarted: in.NoLaunch,
 	}, nil
 }
 
 // createIOS finishes a session on a TestingBot iPhone: the Apple driver's remote client, the device facts from the
 // session's capabilities, and the check that the app the hub installed is the target's app.
-func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target, hub *android.UIA2, api *testingbot.API, hubURL string, creds testingbot.Credentials, sel testingbot.Selection, appURL, sname, build string, created time.Time, policy redact.Policy, tb config.TestingBot, warnings []string) (*tbSession, error) {
+func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target, hub *android.UIA2, api *testingbot.API, hubURL string, creds testingbot.Credentials, sel testingbot.Selection, appURL, sname, build string, created time.Time, policy redact.Policy, tb config.TestingBot, warnings []string, notStarted bool) (*tbSession, error) {
 	var sc struct {
 		DeviceName      string `json:"deviceName"`
 		PlatformVersion string `json:"platformVersion"`
@@ -655,7 +736,8 @@ func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target
 		cleanup(func(c context.Context) { _ = ts.finish(c) })
 		return nil, err
 	}
-	if front != t.App {
+	// An app that was not started is not in front; the hub named it as the one it could not start (AppDidNotStart).
+	if front != t.App && !notStarted {
 		ok := false
 		u := testingbot.TestUpdate{Name: sname, Build: build, Groups: []string{"fahis"}, Success: &ok, StatusMessage: "app bundle mismatch"}
 		cleanup(func(c context.Context) { _ = api.UpdateTest(c, hub.SessionID, u); _ = hub.DeleteSession(c) })
@@ -680,6 +762,7 @@ func (x *TestingBot) createIOS(ctx context.Context, name string, t config.Target
 		OSVersion: "iOS " + osVersion, Model: sel.Device.Name, Serial: serial, DashboardURL: dash,
 	}
 	ts.appURL = appURL
+	ts.notStarted = notStarted
 	ts.created = created
 	ts.warnings = warnings
 	ts.outcomes = map[string]CloudOutcome{}
@@ -727,14 +810,46 @@ func scrubErr(err error, p redact.Policy) error {
 	return errors.New(clean)
 }
 
+// appDidNotStart is the error of an app the hub could not start (cause), when the session without the start (retry) failed
+// too: what the hub said does not tell a crash from an app that is alive.
+func appDidNotStart(app string, cause, retry error) error {
+	msg := fmt.Sprintf("TestingBot could not start the app %s, and does not say why. Check that this build opens and stays open on a real phone "+
+		"with this system version. Fahis tried to look closer in a second session, but could not open it", app)
+	if e, ok := errcode.As(retry); ok {
+		msg += ": " + e.Message
+	}
+	out := errcode.New(errcode.CodeOf(cause), msg)
+	if e, ok := errcode.As(cause); ok {
+		out.Outcome = e.Outcome
+	}
+	return out
+}
+
 const launchPoll = 250 * time.Millisecond
 
 // launchTimeout is how long launchTB waits for the app (a variable so tests shorten it).
 var launchTimeout = 15 * time.Second
 
+// crashBehindMessage is startCrashed when the device's log records a crash of app since began, the launch that has just
+// seen it in front: for the hub, Android's own message "<app> keeps stopping" is a window of the app. It is asked only for
+// an app the hub could not start before.
+func crashBehindMessage(ctx context.Context, app string, began time.Time, deviceLog func(context.Context) (string, bool)) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(startEndedRecheck): // the app comes to the front before it has run its first lines
+	}
+	if log, ok := deviceLog(ctx); ok {
+		if detail := android.CrashWithin(log, app, time.Since(began)); detail != "" {
+			return startCrashed(detail)
+		}
+	}
+	return nil
+}
+
 // launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
 // does not run any more, or whose crash the device's log still holds, crashed (startCrashed).
-func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool)) error {
+func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool), notStarted bool) error {
 	began := time.Now()
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
@@ -747,6 +862,9 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func
 			return err
 		}
 		if pkg == app {
+			if notStarted {
+				return crashBehindMessage(ctx, app, began, deviceLog)
+			}
 			return nil
 		}
 		last = pkg

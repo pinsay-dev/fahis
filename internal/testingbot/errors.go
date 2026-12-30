@@ -96,3 +96,12 @@ func IsDeviceBusy(err error) bool {
 	}
 	return strings.HasPrefix(e.Message, "testingbot hub HTTP 400:") && strings.Contains(e.Message, "unable to fulfill your request")
 }
+
+// AppDidNotStart reports whether err is the hub's answer to a session create whose app, installed and started, did not
+// come to the front: "Cannot start the '<app>' application…" (Android), "Cannot launch <app> application…" (iPhone).
+// It proves no crash: an app that opens another one is refused with the same words (measured on a Galaxy S25).
+func AppDidNotStart(err error, app string) bool {
+	e, ok := errcode.As(err)
+	return ok && app != "" && e.Code == errcode.DriverError &&
+		(strings.Contains(e.Message, "Cannot start the '"+app+"' application") || strings.Contains(e.Message, "Cannot launch "+app+" application"))
+}
