@@ -632,12 +632,13 @@ func Processes(ctx context.Context, run Runner) (map[int]string, error) {
 // RunsApp reports whether cmd, a command line, is the program of the app bundle at path (Simctl.AppPath), not one of the
 // extensions inside the bundle.
 func RunsApp(cmd, path string) bool {
-	rest, ok := strings.CutPrefix(cmd, strings.TrimSuffix(path, "/")+"/")
-	if !ok {
+	path = strings.TrimSuffix(path, "/")
+	rest, ok := strings.CutPrefix(cmd, path+"/")
+	if !ok || path == "" {
 		return false
 	}
 	program, _, _ := strings.Cut(rest, " ")
-	return !strings.Contains(program, "/")
+	return program != "" && !strings.Contains(program, "/")
 }
 
 // ProcessStart returns the start time of process pid as ps prints it (lstart), for WDAGroupMatches.

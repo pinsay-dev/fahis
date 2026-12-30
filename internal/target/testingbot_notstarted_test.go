@@ -1,6 +1,7 @@
 package target
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -134,9 +135,13 @@ func TestTestingBotCrashMessageInFrontIsNotTheApp(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			shortLaunchWait(t)
+			var stopped atomic.Bool
 			srv, x := tbSetup(t)
 			srv.Hub["GET /appium/device/current_package"] = func([]byte) (int, string) { return 200, `{"value":"` + demoApp + `"}` }
 			srv.Hub["POST /execute/sync"] = func(b []byte) (int, string) {
+				if strings.Contains(string(b), "mobile: terminateApp") {
+					stopped.Store(true)
+				}
 				if strings.Contains(string(b), "mobile: getDeviceTime") {
 					return 200, `{"value":"` + at + `"}`
 				}
@@ -156,6 +161,9 @@ func TestTestingBotCrashMessageInFrontIsNotTheApp(t *testing.T) {
 			op, err := x.Open(t.Context(), o)
 			if err == nil {
 				_ = op.Session.Close(t.Context())
+			}
+			if stopped.Load() != tc.crashed {
+				t.Fatalf("the app was stopped: %v; its message must not stay for the next test, and a living app must", stopped.Load())
 			}
 			if errors.Is(err, driver.ErrAppCrashed) != tc.crashed || (err == nil) == tc.crashed || (err != nil && strings.Contains(err.Error(), "secret")) {
 				t.Fatalf("%v", err)
@@ -198,6 +206,79 @@ func TestTestingBotNextTestSkipsTheRefusedStart(t *testing.T) {
 	if with.Load() != 1 || without.Load() != 2 {
 		t.Fatalf("sessions asked for: %d with the start, %d without; want 1 and 2", with.Load(), without.Load())
 	}
+}
+
+// What one target learned about an app is not used for another target, whose phone may start it.
+func TestTestingBotRefusedStartIsOfOneTarget(t *testing.T) {
+	shortLaunchWait(t)
+	srv, x := tbSetup(t)
+	x.Pool = NewTestingBotPool(nil)
+	with, without := refuseStart(srv, fmt.Sprintf(androidNotStarted, demoApp), nil)
+	c := tbConfig(srv, nil)
+	for n, tg := range c.Targets {
+		c.Targets["other"] = tg
+		for i, name := range []string{n, "other", n} {
+			o := tbOpts(t, c, fmt.Sprintf("sess_r1_%d", i), "a.fahis.yaml")
+			o.TargetName = name
+			op, err := x.Open(t.Context(), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = op.Session.Close(t.Context())
+		}
+		break
+	}
+	if with.Load() != 2 || without.Load() != 2 {
+		t.Fatalf("sessions asked for: %d with the start, %d without; want 2 and 2", with.Load(), without.Load())
+	}
+	x.Pool.Shutdown(t.Context())
+	if len(x.Pool.noStart) != 0 {
+		t.Fatal("remembered after Shutdown")
+	}
+}
+
+// The second session is asked for once, and not when the test's time is over or the run was cancelled.
+func TestTestingBotSecondSessionOnlyWhenItCanHelp(t *testing.T) {
+	t.Run("refused with the same words", func(t *testing.T) {
+		srv, x := tbSetup(t)
+		x.Pool = NewTestingBotPool(nil)
+		refusal := hubError(fmt.Sprintf(androidNotStarted, demoApp))
+		_, without := refuseStart(srv, fmt.Sprintf(androidNotStarted, demoApp), func() (int, string) { return 500, refusal })
+		for i := range 2 {
+			_, err := x.Open(t.Context(), tbOpts(t, tbConfig(srv, nil), fmt.Sprintf("sess_r1_%d", i), "a.fahis.yaml"))
+			wantCode(t, err, errcode.DriverError)
+		}
+		if without.Load() != 2 {
+			t.Fatalf("%d sessions without the start, want one for each test", without.Load())
+		}
+	})
+	for name, cause := range map[string]error{"cancelled": context.Canceled, "time is over": context.DeadlineExceeded} {
+		t.Run(name, func(t *testing.T) {
+			srv, x := tbSetup(t)
+			ctx := &endedCtx{Context: t.Context()}
+			_, without := refuseStart(srv, fmt.Sprintf(androidNotStarted, demoApp), nil)
+			refuse := srv.Create
+			srv.Create = func(b []byte) (int, string) { ctx.end(cause); return refuse(b) }
+			_, err := x.Open(ctx, tbOpts(t, tbConfig(srv, nil), "s1", "a.fahis.yaml"))
+			if err == nil || without.Load() != 0 || errors.Is(err, context.Canceled) != (cause == context.Canceled) || strings.Contains(err.Error(), "allocated") {
+				t.Fatalf("%d more sessions: %v", without.Load(), err)
+			}
+		})
+	}
+}
+
+// endedCtx reports an end that the request under way does not notice, as when the time ends just as the hub answers.
+type endedCtx struct {
+	context.Context
+	cause atomic.Value
+}
+
+func (c *endedCtx) end(err error) { c.cause.Store(&err) }
+func (c *endedCtx) Err() error {
+	if e, ok := c.cause.Load().(*error); ok {
+		return *e
+	}
+	return c.Context.Err()
 }
 
 // A bad app file, a wrong name and a busy device keep their own errors: no second session is asked for.

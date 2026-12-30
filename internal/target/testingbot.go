@@ -98,30 +98,34 @@ type TestingBotPool struct {
 	sessions map[string]*tbSession // by target name
 	apps     *testingbot.Apps      // created lazily with the first API
 	user     *testingbot.User      // preflight result, once
-	noStart  map[string]bool       // app URLs the hub could not start: later sessions do not try again
+	noStart  map[noStartKey]bool   // apps the hub could not start: later sessions do not try again
 	Warn     func(msg string)      // nil -> discard; the CLI prints to stderr
 }
 
-// couldNotStart reports whether the hub failed to start the app of appURL in this run; noteNoStart notes that it did.
-func (p *TestingBotPool) couldNotStart(appURL string) bool {
+// noStartKey is an app the hub could not start, on one target: another phone may start the same file, and another app name
+// was not checked against it.
+type noStartKey struct{ target, app, appURL string }
+
+// couldNotStart reports whether the hub failed to start the app k in this run; noteNoStart notes that it did.
+func (p *TestingBotPool) couldNotStart(k noStartKey) bool {
 	if p == nil {
 		return false
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.noStart[appURL]
+	return p.noStart[k]
 }
 
-func (p *TestingBotPool) noteNoStart(appURL string) {
+func (p *TestingBotPool) noteNoStart(k noStartKey) {
 	if p == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.noStart == nil {
-		p.noStart = map[string]bool{}
+		p.noStart = map[noStartKey]bool{}
 	}
-	p.noStart[appURL] = true
+	p.noStart[k] = true
 }
 
 // NewTestingBotPool returns an empty pool; warn receives non-fatal problems (nil discards them).
@@ -150,6 +154,7 @@ func (p *TestingBotPool) Shutdown(ctx context.Context) {
 		}
 	}
 	p.sessions = map[string]*tbSession{}
+	p.noStart = nil
 	p.mu.Unlock()
 	for _, s := range all {
 		if err := s.finish(ctx); err != nil {
@@ -442,7 +447,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			if tbs.notStarted && err == nil && hubStartEnded(ctx, t.App, tbs.ios.AppState) {
 				return startCrashed("it ended while starting: it crashed, ended itself, or took so long that iOS ended it")
 			}
-			if tbs.notStarted && err != nil && ctx.Err() != nil {
+			if tbs.notStarted && err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the app %s did not start in the test's time, so Fahis could not see why; "+
 					"raise --timeout, and check that this build opens and stays open on a real phone", t.App))
 			}
@@ -468,6 +473,12 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 			err := launchTB(ctx, hub, t.App, deviceLog, tbs.notStarted)
 			if err == nil {
 				ad.NoteLaunched(began, "")
+			} else if errors.Is(err, driver.ErrAppCrashed) {
+				// Android's message about the crash keeps the dead process, and a launch while it shows starts nothing: the
+				// next test would find the old message in front.
+				stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+				defer cancel()
+				_ = hub.Execute(stopCtx, "mobile: terminateApp", map[string]any{"appId": t.App}, nil, true)
 			}
 			return err
 		}
@@ -591,7 +602,8 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 	build := testingbot.BuildName(tb, getenv, now())
 
 	hub := &android.UIA2{BaseURL: hubURL, Remote: &android.RemoteHub{Authorization: creds.Authorization()}, Transport: transportOf(x.HTTP)}
-	in := testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build, NoLaunch: x.Pool.couldNotStart(appURL)}
+	key := noStartKey{name, t.App, appURL}
+	in := testingbot.CapsInput{Platform: platform, TB: tb, Sel: sel, AppURL: appURL, Name: sname, Build: build, NoLaunch: x.Pool.couldNotStart(key)}
 	open := func() error {
 		start := now()
 		allocCtx, cancel := context.WithTimeout(ctx, alloc)
@@ -609,14 +621,20 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		return err
 	}
 	err = open()
-	if testingbot.AppDidNotStart(err, t.App) {
+	if !in.NoLaunch && testingbot.AppDidNotStart(err, t.App) {
+		x.Pool.noteNoStart(key)
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil, ctx.Err()
+		}
+		if ctx.Err() != nil {
+			return nil, appDidNotStart(t.App, err, errcode.New(errcode.ActionTimeout, "the test's time had ended; raise --timeout"))
+		}
 		// The hub gives no session when the app it starts does not come to the front, and says the same of a crash and of
 		// an app that is alive behind another one. A session that does not start the app lets Fahis start it and look.
 		if again, rerr := testingbot.Resolve(ctx, api, platform, tb); rerr == nil {
 			in.Sel, sel = again, again // the first phone may still be cleaned up
 		}
 		in.NoLaunch = true
-		x.Pool.noteNoStart(appURL)
 		if rerr := open(); rerr != nil {
 			return nil, appDidNotStart(t.App, err, rerr)
 		}
