@@ -8,7 +8,7 @@
 - TestingBot iPhones: `press_key: backspace` with no text field in focus now fails with `PRECONDITION_FAILED`. The step used to pass although nothing was deleted, so a test that relied on that now fails: tap or fill the field first, or use `erase_text` ([TestingBot](docs/en/testingbot.md#9-capability-differences-from-a-local-emulator)).
 
 ### Fixed
-- TestingBot iPhones: `press_key: backspace` passed and the field kept its text, because Appium's key command ignores the delete key there. It now deletes `repeat` characters at the cursor, in password fields too. Proven on iPhone 16 (iOS 26.5), iPhone 13 Pro (27.0), iPhone Air (27.2) and iPhone Duo (27.3).
+- TestingBot iPhones: `press_key: backspace` passed and the field kept its text, because Appium's key command ignores the delete key there. It now deletes `repeat` characters at the cursor, in password fields too. Proven on iPhone 16 (iOS 26.5), iPhone Air (27.2) and iPhone Duo (27.3).
 - A selector with only `state` or `within`: the MCP error named only the place. It now says which fields to choose from (`must set at least one of "accessibilityId", …`), and the message of `fahis validate` lists the two `…Regex` fields as well. Unit tests.
 
 ### Known limit

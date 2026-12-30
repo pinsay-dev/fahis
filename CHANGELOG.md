@@ -8,7 +8,7 @@
 - هواتف iPhone في TestingBot: تفشل الآن `press_key: backspace` بالخطأ `PRECONDITION_FAILED` إذا لم يكن التركيز على حقل نصّي. وكانت الخطوة تنجح مع أن شيئاً لم يُحذف، فالاختبار الذي اعتمد على ذلك يفشل الآن: انقر الحقل أو املأه أولاً، أو استعمل `erase_text` ([TestingBot](docs/ar/testingbot.md#9-الفروق-في-الإمكانات-عن-المحاكي-المحلي)).
 
 ### أُصلح
-- هواتف iPhone في TestingBot: كانت `press_key: backspace` تنجح ويبقى نص الحقل كما هو، لأن أمر المفاتيح في Appium يتجاهل مفتاح الحذف هناك. الآن تحذف عدد `repeat` من المحارف عند موضع المؤشر، وفي حقول كلمات المرور أيضاً. أُثبت على iPhone 16 (iOS 26.5) وiPhone 13 Pro (27.0) وiPhone Air (27.2) وiPhone Duo (27.3).
+- هواتف iPhone في TestingBot: كانت `press_key: backspace` تنجح ويبقى نص الحقل كما هو، لأن أمر المفاتيح في Appium يتجاهل مفتاح الحذف هناك. الآن تحذف عدد `repeat` من المحارف عند موضع المؤشر، وفي حقول كلمات المرور أيضاً. أُثبت على iPhone 16 (iOS 26.5) وiPhone Air (27.2) وiPhone Duo (27.3).
 - المحدّد الذي فيه `state` أو `within` وحدهما: كان خطأ MCP يذكر الموضع فقط. الآن يقول أي الحقول يُختار منها (`must set at least one of "accessibilityId", …`)، وتذكر رسالة `fahis validate` حقلي `…Regex` أيضاً. باختبارات الوحدة.
 
 ### حدّ معروف
