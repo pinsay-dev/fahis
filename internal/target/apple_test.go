@@ -120,6 +120,8 @@ type fakeWDAServer struct {
 	notLaunched bool
 	// hold: a session for an app is opened only when this is closed (WDA waits for the app's launch); nil = at once.
 	hold <-chan struct{}
+	// late: a session for an app is refused with WDA's own timeout, after hold.
+	late bool
 }
 
 func newFakeWDAServer(t *testing.T) *fakeWDAServer {
@@ -138,7 +140,7 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		f.bodies[key] = string(b)
 		fail, ended, state := f.failStart, f.ended, f.state
 		refused := f.notLaunched && strings.Contains(string(b), "bundleId")
-		hold := f.hold
+		hold, late := f.hold, f.late && strings.Contains(string(b), "bundleId")
 		f.mu.Unlock()
 		reply := func(code int, v any) {
 			w.Header().Set("Content-Type", "application/json")
@@ -153,6 +155,10 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 					return
 				case <-hold:
 				}
+			}
+			if late {
+				reply(408, map[string]any{"error": "timeout", "message": "the launch took too long"})
+				return
 			}
 			if fail {
 				reply(500, map[string]any{"error": "session not created", "message": "boom"})
@@ -582,33 +588,43 @@ func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
 	}
 }
 
-// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so. A living app is never called crashed.
+// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so.
 func TestAppleOpenSaysWhenTheEndOfTheAppIsNotKnown(t *testing.T) {
-	exit, _ := json.Marshal(map[string]string{
+	after, every := startAskAfter, startAskEvery
+	startAskAfter, startAskEvery = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { startAskAfter, startAskEvery = after, every })
+	fx := newAppleFixture(t)
+	fx.run.appPath, fx.run.simLog = "/x/Demo.app", exitLog() // no processes: ps fails
+	fx.run.asked = make(chan struct{})
+	fx.wda.hold, fx.wda.late = fx.run.asked, true // WDA gives up after two answers were judged
+	_, err := fx.opener.Open(t.Context(), fx.opts)
+	wantCode(t, err, errcode.ActionTimeout)
+	if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
+		t.Fatalf("%v", err)
+	}
+	leaseFree(t, fx)
+}
+
+// exitLog is the simulator's log of an app that ended itself after the start of the test.
+func exitLog() string {
+	b, _ := json.Marshal(map[string]string{
 		"timestamp":    time.Now().Add(time.Hour).Format("2006-01-02 15:04:05.000000-0700"),
 		"eventMessage": "[app<" + appleApp + ">:31021] Process exited: <RBSProcessExitContext| voluntary>.",
 	})
-	for name, tc := range map[string]struct {
-		appPath   string // "" = simctl get_app_container fails
-		processes []string
-	}{
-		"the app is not found":                  {"", nil},
-		"the app's path is empty, the app runs": {" ", []string{"/x/Demo.app/Demo\n"}},
-		"the processes cannot be listed":        {"/x/Demo.app", nil},
-	} {
+	return string(b)
+}
+
+// Without the app's path no process is known as the app's: that is not known, never an ended app.
+func TestAppleStartEndedNeedsTheAppsPath(t *testing.T) {
+	after, every, gone := startAskAfter, startAskEvery, startGone
+	startAskAfter, startAskEvery, startGone = time.Millisecond, time.Millisecond, time.Millisecond
+	t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
+	for name, path := range map[string]string{"simctl fails": "", "simctl prints nothing": " "} {
 		t.Run(name, func(t *testing.T) {
-			after, every, gone := startAskAfter, startAskEvery, startGone
-			startAskAfter, startAskEvery, startGone = time.Millisecond, time.Millisecond, time.Millisecond
-			t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
 			fx := newAppleFixture(t)
-			fx.run.appPath, fx.run.processes, fx.run.simLog = tc.appPath, tc.processes, string(exit)
-			fx.wda.hold = make(chan struct{})
-			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-			defer cancel()
-			_, err := fx.opener.Open(ctx, fx.opts)
-			wantCode(t, err, errcode.ActionTimeout)
-			if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
-				t.Fatalf("%v", err)
+			fx.run.appPath, fx.run.simLog, fx.run.processes = path, exitLog(), []string{"/x/Demo.app/Demo\n"}
+			if ended, err := startEnded(t.Context(), apple.Simctl{Run: fx.run}, fx.run, appleUDID, appleApp, time.Now()); ended || err == nil {
+				t.Fatalf("%v %v", ended, err)
 			}
 		})
 	}
