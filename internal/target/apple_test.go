@@ -541,6 +541,8 @@ func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
 		"started again and alive":        {entry(now, exit), []string{running}, false},
 		"started again a moment later":   {entry(now, exit), []string{idle, running}, false},
 		"stopped by WDA, not yet begun":  {entry(now, stopped), []string{idle}, false},
+		"killed from outside":            {entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGKILL(9)", 1)) + entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGTERM(15)", 1)), []string{idle}, false},
+		"aborted":                        {entry(now, strings.Replace(crash, "SIGTRAP(5)", "SIGABRT(6)", 1)), []string{idle}, true},
 		"an earlier test's crash":        {entry(before, crash), []string{idle}, false},
 		"another app's crash":            {entry(now, strings.Replace(crash, appleApp, appleApp+"2", 1)), []string{idle}, false},
 		"nothing in the log":             {"", []string{idle}, false},

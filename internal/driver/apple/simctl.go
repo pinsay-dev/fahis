@@ -336,9 +336,12 @@ func (s Simctl) AppPath(ctx context.Context, udid, bundleID string) (string, err
 	return strings.TrimSpace(string(stdout)), nil
 }
 
+// crashSignalRE matches the simulator's record of a process that its own fault ended; SIGKILL and SIGTERM come from outside.
+var crashSignalRE = regexp.MustCompile(`domain:signal\([0-9]+\) code:SIG(ILL|TRAP|ABRT|EMT|FPE|BUS|SEGV|SYS)\(`)
+
 // AppEnded reports whether the simulator's log records, since the time since, that a process of bundleID ended by itself: it
-// crashed (a signal) or it exited. A stop by the system, by WDA or by simctl is recorded with another cause and does not
-// count.
+// crashed (a signal of its own fault) or it exited. A stop by the system, by WDA or from outside has another cause and does
+// not count.
 func (s Simctl) AppEnded(ctx context.Context, udid, bundleID string, since time.Time) (bool, error) {
 	if err := checkUDID(udid); err != nil {
 		return false, err
@@ -370,7 +373,7 @@ func (s Simctl) AppEnded(ctx context.Context, udid, bundleID string, since time.
 		if !ok || !(strings.HasPrefix(who, "[app<"+bundleID+">") || strings.HasPrefix(who, "[app<"+bundleID+"(")) {
 			continue
 		}
-		if strings.Contains(how, "| voluntary>") || strings.Contains(how, "domain:signal(") {
+		if strings.Contains(how, "| voluntary>") || crashSignalRE.MatchString(how) {
 			return true, nil
 		}
 	}
