@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -581,19 +582,62 @@ func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
 	}
 }
 
-// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so.
+// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so. A living app is never called crashed.
 func TestAppleOpenSaysWhenTheEndOfTheAppIsNotKnown(t *testing.T) {
-	after, every := startAskAfter, startAskEvery
-	startAskAfter, startAskEvery = time.Millisecond, time.Millisecond
-	t.Cleanup(func() { startAskAfter, startAskEvery = after, every })
-	fx := newAppleFixture(t) // no appPath: simctl get_app_container fails
-	fx.wda.hold = make(chan struct{})
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-	_, err := fx.opener.Open(ctx, fx.opts)
-	wantCode(t, err, errcode.ActionTimeout)
-	if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
-		t.Fatalf("%v", err)
+	exit, _ := json.Marshal(map[string]string{
+		"timestamp":    time.Now().Add(time.Hour).Format("2006-01-02 15:04:05.000000-0700"),
+		"eventMessage": "[app<" + appleApp + ">:31021] Process exited: <RBSProcessExitContext| voluntary>.",
+	})
+	for name, tc := range map[string]struct {
+		appPath   string // "" = simctl get_app_container fails
+		processes []string
+	}{
+		"the app is not found":                  {"", nil},
+		"the app's path is empty, the app runs": {" ", []string{"/x/Demo.app/Demo\n"}},
+		"the processes cannot be listed":        {"/x/Demo.app", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			after, every, gone := startAskAfter, startAskEvery, startGone
+			startAskAfter, startAskEvery, startGone = time.Millisecond, time.Millisecond, time.Millisecond
+			t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
+			fx := newAppleFixture(t)
+			fx.run.appPath, fx.run.processes, fx.run.simLog = tc.appPath, tc.processes, string(exit)
+			fx.wda.hold = make(chan struct{})
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			_, err := fx.opener.Open(ctx, fx.opts)
+			wantCode(t, err, errcode.ActionTimeout)
+			if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}
+
+// cancelledRunner is a run whose end comes while simctl is asked for the app's path.
+type cancelledRunner struct {
+	apple.Runner
+	cancel func()
+}
+
+func (r cancelledRunner) Run(ctx context.Context, name string, args []string, in io.Reader) ([]byte, []byte, error) {
+	if slices.Contains(args, "get_app_container") {
+		r.cancel()
+		return nil, nil, context.Canceled
+	}
+	return r.Runner.Run(ctx, name, args, in)
+}
+
+// The end of the wait stops the question; that is not a reason why the answer is not known.
+func TestAppleStartEndedDoesNotReportItsOwnEnd(t *testing.T) {
+	after := startAskAfter
+	startAskAfter = time.Millisecond
+	t.Cleanup(func() { startAskAfter = after })
+	fx := newAppleFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	run := cancelledRunner{fx.run, cancel}
+	if ended, err := startEnded(ctx, apple.Simctl{Run: run}, run, appleUDID, appleApp, time.Now()); ended || err != nil || ctx.Err() == nil {
+		t.Fatalf("%v %v %v", ended, err, ctx.Err())
 	}
 }
 

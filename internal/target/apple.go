@@ -389,6 +389,12 @@ func startEnded(ctx context.Context, sim apple.Simctl, run apple.Runner, udid, a
 		return false, nil
 	}
 	path, err := sim.AppPath(ctx, udid, app)
+	if err == nil && path == "" { // without it no process is known as the app's: a living app would look ended
+		err = errors.New("simctl get_app_container gave no path")
+	}
+	if ctx.Err() != nil {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
