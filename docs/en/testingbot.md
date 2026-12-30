@@ -158,6 +158,8 @@ TestingBot cloud video is on: what TestingBot records is outside Fahis's redacti
 |---|---|
 | Unicode input | `set_text` with read-back verification; the Fahis IME cannot be installed. Arabic text is typed and checked exactly. Reported as limited. |
 | On-screen keyboard | The device's own keyboard stays up after a `fill`. A `tap` or `long_press` whose point is under it is refused with `PRECONDITION_FAILED` (nothing is dispatched). Hide it first with `press_key: {key: back}`. |
+| `press_key: backspace` (iPhone) | Needs a text field with the focus: tap or fill it first, or use `erase_text`. Without one the step fails with `PRECONDITION_FAILED` and nothing is sent. It deletes at the cursor, also in a text view and in a web view's fields. |
+| `press_key: enter` and `tab` (iPhone) | Sent as key presses. On TestingBot's iPhone Duo (iOS 27.3) the phone replied, but the app received neither key, so the step passed. Enter and Tab worked on other iPhones (iOS 17.5 to 27.2) and on an iPad with iOS 27.3. Follow the key with a check of what it should change. |
 | Video | No local video. `cloudVideo` records in TestingBot's cloud (see [section 7](#7-privacy)). |
 | `app_install` | Unsupported: TestingBot installs the app at session start. |
 | `media_push` | Unsupported: `adb push` is not available. |

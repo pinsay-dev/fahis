@@ -230,3 +230,43 @@ func TestInvalidInputNeverHoldsTheKindTheCallerSent(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// A selector without an identity field (only state, only within, or empty) says what is missing and what to add.
+func TestInvalidInputNamesMissingSelectorIdentity(t *testing.T) {
+	const wantSuffix = `: must set at least one of "accessibilityId", "accessibilityIdRegex", "label", "name", "resourceId", "resourceIdRegex", "role", "text"`
+	for _, tc := range []struct{ name, tool, raw, place string }{
+		{"state only in assert_state", "assert_state",
+			`{"sessionId":"s","predicate":{"kind":"exists","selector":{"state":{"focused":true}}}}`,
+			`/predicate/selector`},
+		{"state only in wait_for", "wait_for",
+			`{"sessionId":"s","predicate":{"kind":"visible","selector":{"state":{"visible":true}}}}`,
+			`/predicate/selector`},
+		{"within and state only", "assert_state",
+			`{"sessionId":"s","predicate":{"kind":"exists","selector":{"within":{"role":"list"},"state":{"enabled":true}}}}`,
+			`/predicate/selector`},
+		{"empty selector", "assert_state",
+			`{"sessionId":"s","predicate":{"kind":"exists","selector":{}}}`,
+			`/predicate/selector`},
+		{"state only in execute_batch target", "execute_batch",
+			`{"sessionId":"s","requestId":"r","actions":[{"op":"tap","target":{"selector":{"state":{"focused":true}}}}]}`,
+			`/actions/0/target/selector`},
+		{"state only in predicate other", "assert_state",
+			`{"sessionId":"s","predicate":{"kind":"within_bounds","selector":{"resourceId":"x"},"other":{"state":{"focused":true}}}}`,
+			`/predicate/other`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for range 20 {
+				got := validateInput(tc.tool, []byte(tc.raw))
+				want := "INVALID_INPUT: invalid input at " + tc.place + wantSuffix
+				if got == nil || got.Error() != want {
+					t.Fatalf("got  %v\nwant %s", got, want)
+				}
+			}
+		})
+	}
+	// An unknown field alongside state-only still reports the unknown field and never echoes caller text.
+	got := validateInput("assert_state", []byte(`{"sessionId":"s","predicate":{"kind":"exists","selector":{"state":{"focused":true},"hunter2":1}}}`))
+	if got == nil || strings.Contains(got.Error(), "hunter2") || !strings.Contains(got.Error(), "1 unknown field") {
+		t.Fatalf("unknown alongside state-only: %v", got)
+	}
+}

@@ -61,7 +61,7 @@ func (s Selector) Validate() error {
 func validateAtom(a Atom, label string) error {
 	if a.ResourceID == "" && a.ResourceIDRegex == "" && a.AccessibilityID == "" && a.AccessibilityIDRegex == "" &&
 		a.Role == "" && a.Text == nil && a.Name == nil && a.Label == nil {
-		return errcode.New(errcode.InvalidInput, label+" must set at least one of resourceId, accessibilityId, role, text, name, label")
+		return errcode.New(errcode.InvalidInput, label+" must set at least one of resourceId, resourceIdRegex, accessibilityId, accessibilityIdRegex, role, text, name, label")
 	}
 	if a.ResourceID != "" && a.ResourceIDRegex != "" {
 		return errcode.New(errcode.InvalidInput, label+" must not set both resourceId and resourceIdRegex")

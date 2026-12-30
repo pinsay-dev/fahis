@@ -969,6 +969,9 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 	if n < 0 || n > maxKeyRepeat {
 		return errcode.New(errcode.InvalidInput, "key repeat must be between 1 and 20")
 	}
+	if d.opts.Platform == driver.IOS && d.c.Remote() && a.Key == "DEL" {
+		return d.remoteBackspace(ctx, n)
+	}
 	var p progress
 	for range n {
 		err := p.mutate(func() error {
@@ -988,6 +991,29 @@ func (d *Driver) pressKey(ctx context.Context, a driver.ResolvedAction) error {
 		}
 	}
 	return nil
+}
+
+// remoteBackspace presses backspace n times in the focused text field of a TestingBot iPhone. mobile: keys ignores
+// delete keys there, so the field's value endpoint types them, at the cursor, as in eraseText. All of them go in one
+// request, so an error never hides how far a loop got. That endpoint needs an element: without a focused text field
+// it fails before anything is sent and never picks a field.
+func (d *Driver) remoteBackspace(ctx context.Context, n int) error {
+	noField := errcode.New(errcode.PreconditionFailed, "press_key backspace needs a focused text field on a TestingBot iPhone; tap or fill the field first, or use erase_text")
+	active, err := d.c.ActiveElement(ctx)
+	if errcode.CodeOf(err) == errcode.ElementNotFound {
+		return noField
+	}
+	if err != nil {
+		return err
+	}
+	class, ok, err := d.c.Attribute(ctx, active, "type")
+	if err != nil {
+		return err
+	}
+	if !ok || !editableClasses[class] {
+		return noField
+	}
+	return d.c.SetValue(ctx, active, strings.Repeat("\b", n))
 }
 
 // dismissKeyNames are the keys hide_keyboard asks WDA to tap to hide the keyboard; never Return (it can submit a
