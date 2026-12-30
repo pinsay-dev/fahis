@@ -18,6 +18,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/i18n"
 	"github.com/pinsay-dev/fahis/internal/safefs"
 	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/strictjson"
@@ -106,11 +107,24 @@ func parse(data []byte, name, dir, rootDir string) (*Test, error) {
 			for i, is := range issues {
 				parts[i] = is.String()
 			}
-			return nil, errcode.New(errcode.InvalidInput, name+": a validated test must pass static validation: "+strings.Join(parts, "; "))
+			msg := name + ": " + i18n.T(i18n.EN, "validate.must_pass") + ": " + strings.Join(parts, "; ")
+			return nil, &ValidatedError{Issues: issues, err: errcode.New(errcode.InvalidInput, msg)}
 		}
 	}
 	return t, nil
 }
+
+// ValidatedError is Parse's refusal of a test whose status is validated and that has static findings. It wraps the
+// *errcode.Error that carries the message (errcode.As finds it; the message and the exit code are unchanged) and
+// keeps the findings, so that a caller can state them in another language.
+type ValidatedError struct {
+	Issues []Issue
+	err    *errcode.Error
+}
+
+func (e *ValidatedError) Error() string { return e.err.Error() }
+
+func (e *ValidatedError) Unwrap() error { return e.err }
 
 func decodeError(name string, err error) error {
 	msg := errMessage(err)

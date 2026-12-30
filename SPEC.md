@@ -2408,7 +2408,7 @@ Policies:
 
 An MCP argument cannot elevate screenshot policy.
 
-Failure screenshots (`privacy.failureScreenshots`) are a separate setting taken by `fahis run` when a step fails: `masked` (default; sensitive regions painted, fail closed: no screenshot and a skipped step if masking cannot be established), `off`, or `explicit` (valid only with `privacy.screenshots: explicit`, otherwise `INVALID_INPUT`). They stay in the local run directory, are never taken on worker targets, and never change a test result.
+Failure screenshots (`privacy.failureScreenshots`) are a separate setting taken by `fahis run` when a step fails: `masked` (default; sensitive regions and every element that shows text the run typed painted, also behind an alert or a dialog, fail closed: no screenshot and a skipped step if masking cannot be established), `off`, or `explicit` (valid only with `privacy.screenshots: explicit`, otherwise `INVALID_INPUT`). They stay in the local run directory, are never taken on worker targets, and never change a test result.
 
 Masked capture is not a guarantee against unknown PII. Reports document that limitation.
 
@@ -2475,7 +2475,7 @@ JUnit represents flaky tests and infrastructure failures as unsuccessful, with d
 
 No healed or retried result is presented as an ordinary pass.
 
-- A failed attempt's `evidence` (step starts and the keys sent before the failed step) is in `run.json` in full, under the failed step in HTML, as the last 10 rows and the counts in Markdown, and as the counts in JUnit; with `privacy.failureKeys: "off"` it has no key, text or measure rows, and is left out when the page's console is not recorded either.
+- A failed attempt's `evidence` (step starts and the keys sent before the failed step) is in `run.json` in full, under the failed step in HTML, as the last 10 rows, the last key or text sent, the first error after it, and the counts in Markdown, and as the counts in JUnit; with `privacy.failureKeys: "off"` it has no key, text or measure rows, and is left out when the page's console is not recorded either.
 - A failed browser TV attempt's console evidence, when `privacy.failureConsole` is on, is in `run.json` in full, in the timeline under the failed step in HTML, as the last rows and the counts in Markdown, and as the counts in JUnit; the report says when the console is off and that it is recorded only on browser TV targets.
 
 ## 19. Distribution and release engineering

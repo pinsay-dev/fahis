@@ -462,6 +462,9 @@ func buildElement(n *driver.RawNode, role Role, parentIdx, siblingIdx int, ances
 	return e
 }
 
+// ElementID is the ResourceID an element gets for a node's resource id.
+func ElementID(resourceID string) string { return stripAndroidIDPrefix(resourceID) }
+
 func stripAndroidIDPrefix(resourceID string) string {
 	if resourceID == "" {
 		return ""

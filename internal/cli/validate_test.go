@@ -183,3 +183,43 @@ func TestValidatePromote(t *testing.T) {
 	}
 	_ = stdout
 }
+
+// validate --lang ar prints its findings in Arabic; --lang en and --json keep their text, whatever the language.
+func TestValidateTextFollowsLang(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	files := []string{
+		writeCLIFile(t, dir, "v.fahis.yaml", cliHeader+"status: validated\n"+cliTap), // validated, no assertion
+		writeCLIFile(t, dir, "d.fahis.yaml", cliHeader+"status: draft\n"+cliTap),     // draft with a finding
+		writeCLIFile(t, dir, "p.fahis.yaml", cliHeader+"status: draft\n"+cliAssert),  // plain draft
+	}
+	run := func(args ...string) string {
+		var stdout, stderr bytes.Buffer
+		Execute(context.Background(), append([]string{"validate"}, append(args, files...)...), &stdout, &stderr)
+		return stdout.String()
+	}
+	ar := run("--lang", "ar")
+	for _, english := range []string{"a validated test must pass", "has no required assertion", "the test is a draft", "add an assert step"} {
+		if strings.Contains(ar, english) {
+			t.Errorf("--lang ar holds the English %q:\n%s", english, ar)
+		}
+	}
+	for _, arabic := range []string{"اختبار بحالة validated يجب أن ينجح في التحقق الثابت", "المنصة android ليس فيها تحقق مطلوب", "الاختبار مسودة"} {
+		if !strings.Contains(ar, arabic) {
+			t.Errorf("--lang ar lacks %q:\n%s", arabic, ar)
+		}
+	}
+	en := run("--lang", "en")
+	for _, want := range []string{
+		"a validated test must pass static validation: platform android has no required assertion: add an assert step that always runs on android and is not optional (a wait does not count)",
+		"platform android has no required assertion",
+		"the test is a draft",
+	} {
+		if !strings.Contains(en, want) {
+			t.Errorf("--lang en lacks %q:\n%s", want, en)
+		}
+	}
+	if json := run("--json", "--lang", "en"); run("--json", "--lang", "ar") != json {
+		t.Errorf("--json differs between languages:\n%s", json)
+	}
+}

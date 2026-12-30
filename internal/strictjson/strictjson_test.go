@@ -273,3 +273,27 @@ func TestIsUnknownMember(t *testing.T) {
 		}
 	}
 }
+
+type suggestSelector struct {
+	AccessibilityID string `json:"accessibilityId"`
+	Text            string `json:"text"`
+	ResourceID      string `json:"resourceId"`
+}
+
+// An unknown member close to a field of the type says which one; a field that is present already is not suggested.
+func TestUnknownMemberSuggestsTheCloseField(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{`{"txt":"Login"}`, `unknown member "txt" at $ (did you mean "text"?)`},
+		{`{"zzqqxx":"Login"}`, `unknown member "zzqqxx" at $`},
+		{`{"txt":"a","text":"b"}`, `unknown member "txt" at $`},
+	} {
+		var v suggestSelector
+		err := Decode([]byte(tc.in), &v, Options{})
+		if err == nil || !IsUnknownMember(err) {
+			t.Fatalf("%s: %v, want an unknown member", tc.in, err)
+		}
+		if e, _ := errcode.As(err); e.Message != tc.want {
+			t.Errorf("%s: message %q, want %q", tc.in, e.Message, tc.want)
+		}
+	}
+}

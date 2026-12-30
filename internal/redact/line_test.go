@@ -589,3 +589,18 @@ func TestLineHidesSecretsBeforeTheCut(t *testing.T) {
 		t.Errorf("without secrets: %q", got)
 	}
 }
+
+func TestLineMaskerShows(t *testing.T) {
+	m, err := NewLineMasker([]string{"zebra-7", "token-[REDACTED]-99", "e"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for s, want := range map[string]bool{
+		"": false, "Hello": false, "Hello zebra-7!": true, "Echo: token-[REDACTED]-99": true, "[REDACTED]": false, "grade e": true,
+		"\u200fHello\u200f": false, "two\nlines": false, "zebra%2D7": true, strings.Repeat("x", maskWindow+1): true,
+	} {
+		if got := m.Shows(s); got != want {
+			t.Errorf("Shows(%.40q) = %v, want %v", s, got, want)
+		}
+	}
+}

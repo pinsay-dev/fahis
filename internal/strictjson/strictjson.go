@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/nearname"
 )
 
 // Options bounds decoding. Zero values select the defaults.
@@ -182,7 +184,13 @@ func checkMembers(data []byte, t reflect.Type, path string, allowUnknown bool) e
 				if allowUnknown {
 					continue
 				}
-				return invalid(fmt.Sprintf(unknownMember+"%q at %s", k, path), nil)
+				msg := fmt.Sprintf(unknownMember+"%q at %s", k, path)
+				if s := nearname.Nearest(k, sortedKeys(fields)); s != "" {
+					if _, sent := m[s]; !sent {
+						msg += fmt.Sprintf(" (did you mean %q?)", s)
+					}
+				}
+				return invalid(msg, nil)
 			}
 			if err := checkMembers(raw, ft, path+"."+k, allowUnknown); err != nil {
 				return err
@@ -216,6 +224,16 @@ func checkMembers(data []byte, t reflect.Type, path string, allowUnknown bool) e
 		}
 	}
 	return nil
+}
+
+// sortedKeys returns the member names of fields, sorted.
+func sortedKeys(fields map[string]reflect.Type) []string {
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }
 
 // structFields returns JSON member name -> field type for the fields encoding/json actually decodes:

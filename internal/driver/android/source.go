@@ -30,6 +30,7 @@ type SourceMeta struct {
 	Width    int
 	Height   int
 	Rotation int
+	WindowID string // of the window the tree belongs to; "" when the server does not say
 }
 
 // ParseSource parses UIA2 /source XML into a driver.RawNode tree within lim.
@@ -117,6 +118,9 @@ func ParseSource(r io.Reader, lim SourceLimits) (*driver.RawNode, SourceMeta, in
 				if err != nil {
 					return nil, SourceMeta{}, 0, err
 				}
+				if meta.WindowID == "" && len(stack) == 1 {
+					meta.WindowID = attrOf(t, "window-id")
+				}
 				parent := stack[len(stack)-1]
 				parent.Children = append(parent.Children, node)
 			}
@@ -197,6 +201,15 @@ func parseSourceMeta(se xml.StartElement) (SourceMeta, error) {
 		}
 	}
 	return meta, nil
+}
+
+func attrOf(se xml.StartElement, name string) string {
+	for _, a := range se.Attr {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
 }
 
 func checkDuplicateAttrs(se xml.StartElement) error {

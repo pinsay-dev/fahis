@@ -385,6 +385,35 @@ func tlLast(ev *runner.Evidence) []int {
 	return shown
 }
 
+// tlExtra is the places of at most two rows that tlLast leaves out and a reader needs first: the last key (or text) sent,
+// and the first error of the page after it. Errors that repeat until the end can fill the last rows, and the line that
+// names the cause is then the one before them.
+func tlExtra(ev *runner.Evidence, shown []int) []int {
+	key := -1
+	for i, r := range ev.Rows {
+		if r.Kind == "key" || r.Kind == "text" {
+			key = i
+		}
+	}
+	if key < 0 {
+		return nil
+	}
+	var out []int
+	add := func(i int) {
+		if !slices.Contains(shown, i) {
+			out = append(out, i)
+		}
+	}
+	add(key)
+	for i := key + 1; i < len(ev.Rows); i++ {
+		if ev.Rows[i].Kind == "console" && ev.Rows[i].Level == "error" {
+			add(i)
+			break
+		}
+	}
+	return out
+}
+
 func longestBackticks(lines []string) int {
 	longest := 0
 	for _, line := range lines {
@@ -420,14 +449,25 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 		v := timelineViewOf(tbl, lang, browser, a.Evidence)
 		fmt.Fprintf(b, "\n## %s: %s (%s %d)\n\n", tbl["tl.title"], mdLine(mdTestName(t)), tbl["attempt"], a.Number)
 		shown := tlLast(a.Evidence)
-		lines := make([]string, len(shown))
-		for i, n := range shown {
+		extra := tlExtra(a.Evidence, shown)
+		rows := slices.Concat(shown, extra)
+		slices.Sort(rows)
+		last := v.Last
+		if len(extra) > 0 {
+			last = tlFormat(tbl, "tl.last.more", tlLastRows, len(v.Rows))
+		}
+		var lines []string
+		for k, n := range rows {
+			if k > 0 && n-rows[k-1] > 1 && (slices.Contains(extra, n) || slices.Contains(extra, rows[k-1])) {
+				left := n - rows[k-1] - 1
+				lines = append(lines, tlPlain(tlFormat(tbl, tlCountKey("tl.gap", left), left)))
+			}
 			r := v.Rows[n]
 			line := fmt.Sprintf("%s  -%s %s  %s  %s", r.Time, r.Before, r.Unit, r.Step, tlPlain(r.What))
 			for _, p := range r.Places {
 				line += " at " + p
 			}
-			lines[i] = line
+			lines = append(lines, line)
 		}
 		fence := ""
 		if len(lines) > 0 {
@@ -451,8 +491,8 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 				}
 				b.WriteString(fence + "\n")
 			}
-			if len(v.Last) > 0 {
-				fmt.Fprintf(b, "\n%s\n", tlPlain(v.Last))
+			if len(last) > 0 {
+				fmt.Fprintf(b, "\n%s\n", tlPlain(last))
 			}
 			if v.Note != "" {
 				fmt.Fprintf(b, "\n%s\n", v.Note)
@@ -481,8 +521,8 @@ func timelineMarkdown(b *strings.Builder, tbl map[string]string, lang i18n.Lang,
 				fmt.Fprintf(b, "- %s\n", tlPlain(c))
 			}
 		}
-		if len(v.Last) > 0 {
-			fmt.Fprintf(b, "\n%s\n", tlPlain(v.Last))
+		if len(last) > 0 {
+			fmt.Fprintf(b, "\n%s\n", tlPlain(last))
 		}
 		if v.Note != "" {
 			fmt.Fprintf(b, "\n%s\n", v.Note)

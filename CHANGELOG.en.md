@@ -2,6 +2,19 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Changed
+- Failure screenshots (`privacy.failureScreenshots: masked`, the default): the picture of a failed step now also hides the text the run typed with `fill`, in its field, also when the app groups or cuts it, and wherever else the screen shows it; a text of 1 or 2 characters only where it stands alone. Until now only values of `secret`, `sensitiveIds`, `sensitiveLabels` and password fields were painted. `explicit` stays as captured, and MCP pictures and baselines are unchanged ([The failure screenshot](docs/en/negative-tests.md#the-failure-screenshot)). Proven on a Galaxy S23 (Android 13) and an iPhone 16 (iOS 26.5) on TestingBot, and on Chrome 159.0.8154.113 and Chromium 63.0.3239.0 (browser TV targets); no TV was run.
+- Reports: when repeating errors fill Markdown's last 10 rows, the last key or text sent and the first page error after it come before them, with a line that says how many rows between are not shown; 12 rows at most ([Reports](docs/en/reports.md#before-the-failure)). Checked on the same two browsers.
+- An unknown field in a YAML test, a config file or a selector gets the name of the field it is close to: `unknown member "txt" at $.selector (did you mean "text"?)`. MCP does the same for a field inside a selector with a three-letter name, and for a wrong `kind` or `op`, without repeating the caller's text. The predicate `not_exists` suggests `absent`. Unit tests.
+
+### Fixed
+- Failure screenshots: a sensitive value behind a dialog, an alert or a sheet showed in the picture, because the phone leaves what is behind out of the tree or calls it hidden. iOS: it is painted. Android: only the dialog stays, and no picture is taken when a window of the same activity covers the whole screen. Proven on the same phones.
+- Masked pictures on Android: the painted boxes were in the wrong place when the window in front was a dialog. Unit test; the right place was checked on the Galaxy S23.
+- `save_test` and `fahis save`: the text in an input field is no longer used as its selector, so the saved test still finds the field when the text changes. The field gets its id, its name or its place (`role`, with `within`); without one the file is a draft that says why ([What an export produces](docs/en/yaml-tests.md#what-an-export-produces)). The tool's description says that the text of a `fill` is written in the file, and that `secretEnv` keeps it out. Checked on the same two browsers.
+- `fahis validate --lang ar` prints the findings of the static checks in Arabic, such as a missing required assertion. Errors of the YAML parser stay in English, and so does `--json`. Unit tests.
+
 ## 0.1.24 (2026-12-29)
 
 ### Fixed

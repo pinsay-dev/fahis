@@ -47,6 +47,11 @@ type Session struct {
 	overflow    map[string]map[string]webtv.Overflow // snapshot id -> DOM metrics captured with it (guarded by stateMu)
 	overflowIDs []string                             // snapshot ids in capture order (guarded by stateMu)
 
+	typed       *TypedStore        // where KeepTyped remembers what is typed; nil without it (guarded by stateMu)
+	typedDevice string             // the device its windows belong to (guarded by stateMu)
+	typedMasker *redact.LineMasker // finds the typed texts and secrets; for typedKnown of them (used under sem)
+	typedKnown  [2]int
+
 	seen *SeenStore // where KeepSeen remembers values; nil without it (guarded by stateMu)
 }
 
@@ -227,6 +232,18 @@ func (s *Session) Screenshot(ctx context.Context) (driver.Image, error) {
 // MaskedScreenshot observes, captures a screenshot and observes again under one hold of the serialization, then
 // calls mask with the PNG and both snapshots. It returns the masked PNG and the later snapshot.
 func (s *Session) MaskedScreenshot(ctx context.Context, mask func(png []byte, before, after *snapshot.Snapshot) ([]byte, error)) ([]byte, *snapshot.Snapshot, error) {
+	return s.maskedScreenshot(ctx, false, func(png []byte, before, after *snapshot.Snapshot, _, _ []driver.Bounds) ([]byte, error) {
+		return mask(png, before, after)
+	})
+}
+
+// MaskedFailureScreenshot is MaskedScreenshot for the picture of a failed step: mask also gets the places, before and after
+// the picture, that show what this run typed (KeepTyped). It fails with POLICY_DENIED when they cannot be known.
+func (s *Session) MaskedFailureScreenshot(ctx context.Context, mask func(png []byte, before, after *snapshot.Snapshot, typedBefore, typedAfter []driver.Bounds) ([]byte, error)) ([]byte, *snapshot.Snapshot, error) {
+	return s.maskedScreenshot(ctx, true, mask)
+}
+
+func (s *Session) maskedScreenshot(ctx context.Context, typed bool, mask func(png []byte, before, after *snapshot.Snapshot, typedBefore, typedAfter []driver.Bounds) ([]byte, error)) ([]byte, *snapshot.Snapshot, error) {
 	if err := s.acquire(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -238,7 +255,15 @@ func (s *Session) MaskedScreenshot(ctx context.Context, mask func(png []byte, be
 	s.pauseIdle()
 	defer s.renewIdle()
 
-	before, err := s.observeLocked(ctx, driver.ObserveOptions{})
+	look := func() (*snapshot.Snapshot, []driver.Bounds, error) {
+		snap, raw, err := s.observeRawLocked(ctx, driver.ObserveOptions{})
+		if err != nil || !typed {
+			return snap, nil, err
+		}
+		places, err := s.typedPlaces(raw)
+		return snap, places, err
+	}
+	before, typedBefore, err := look()
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
@@ -246,11 +271,11 @@ func (s *Session) MaskedScreenshot(ctx context.Context, mask func(png []byte, be
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
-	after, err := s.observeLocked(ctx, driver.ObserveOptions{})
+	after, typedAfter, err := look()
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
-	out, err := mask(img.PNG, before, after)
+	out, err := mask(img.PNG, before, after, typedBefore, typedAfter)
 	if err != nil {
 		return nil, nil, s.scrubErr(err)
 	}
@@ -354,6 +379,7 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 	start := time.Now()
 	if a.Op == action.OpFill {
 		s.rememberSeen(resolved.Text)
+		s.rememberTyped(resolved.Text, subject)
 	}
 	res, execErr := s.Driver.Execute(ctx, resolved)
 	if isSentOp(a.Op) {
@@ -370,6 +396,12 @@ func (s *Session) doSubject(ctx context.Context, a action.Action, policy action.
 			Took:      took,
 			Confirmed: execErr == nil && res.Outcome != driver.OutcomeUnknown && res.Outcome != driver.OutcomeFailed,
 		})
+	}
+	if execErr == nil {
+		s.appMayRestart(a.Op, a.AppID)
+		if a.Op == action.OpLaunch && (resolved.ClearState || len(resolved.Arguments) > 0) {
+			s.AppCleared(a.AppID) // such a launch ends the app first
+		}
 	}
 	s.MarkActed()
 	s.Store.Invalidate("action " + a.Op)
@@ -480,12 +512,19 @@ func (s *Session) Close(ctx context.Context) error {
 }
 
 func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions) (*snapshot.Snapshot, error) {
+	snap, _, err := s.observeRawLocked(ctx, opts)
+	return snap, err
+}
+
+// observeRawLocked is observeLocked that also returns the observation as the driver gave it, with its private values: it
+// must not leave the session.
+func (s *Session) observeRawLocked(ctx context.Context, opts driver.ObserveOptions) (*snapshot.Snapshot, *driver.RawObservation, error) {
 	if s.Driver == nil {
-		return nil, errcode.New(errcode.DriverError, "session has no driver")
+		return nil, nil, errcode.New(errcode.DriverError, "session has no driver")
 	}
 	raw, err := s.Driver.Observe(ctx, opts)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	policy := s.RedactPolicy()
 	distilled, err := distiller.Distill(&raw, distiller.Options{
@@ -493,15 +532,15 @@ func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions)
 	})
 	if err != nil {
 		s.seenRedactionFailed()
-		return nil, err
+		return nil, nil, err
 	}
 	if s.keepSeen() {
 		if _, err := redact.ElementsSeen(distilled.Elements, policy, s.rememberSeen); err != nil {
 			s.seenRedactionFailed()
-			return nil, err
+			return nil, nil, err
 		}
 	} else if _, err := redact.Elements(distilled.Elements, policy); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	obs := raw
 	if len(distilled.Warnings) > 0 {
@@ -509,10 +548,11 @@ func (s *Session) observeLocked(ctx context.Context, opts driver.ObserveOptions)
 	}
 	snap, err := s.Store.Capture(&obs, distilled.Elements)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	s.recordOverflow(snap.SnapshotID)
-	return snap, nil
+	s.noteFront(&raw)
+	return snap, &raw, nil
 }
 
 func (s *Session) checkCapabilityLocked(ctx context.Context, a action.Action, resolved driver.ResolvedAction, p driver.Platform) error {

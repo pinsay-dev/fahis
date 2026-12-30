@@ -178,4 +178,14 @@ var en = map[string]string{
 	"doctor.fix.apple.source":                  "WebDriverAgent %s source: %s",
 	"doctor.fix.apple.build":                   "Building WebDriverAgent for %s (%s); the first build takes a few minutes",
 	"doctor.fix.apple.ready":                   "WebDriverAgent is ready for iOS simulators (%s)",
+
+	"validate.no_required_assertion":  "platform %s has no required assertion: add an assert step that always runs on %s and is not optional (a wait does not count)",
+	"validate.clear_data_unsupported": "setup.reset clear_data is not supported on %s",
+	"validate.locale_tag":             "setup.locale %q is not a BCP-47 language tag (e.g. ar, ar-SA)",
+	"validate.locale_platform":        "setup.locale is supported on android and ios, not %s",
+	"validate.draft":                  "the test is a draft",
+	"validate.must_pass":              "a validated test must pass static validation",
+	"validate.step":                   "step %s: %s",
+	"validate.promoted":               "promoted: %s",
+	"validate.not_promoted":           `not promoted: %s: no top-level "status: draft" line`,
 }

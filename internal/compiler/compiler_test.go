@@ -6,12 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/pinsay-dev/fahis/internal/action"
+	"github.com/pinsay-dev/fahis/internal/assertion"
 	"github.com/pinsay-dev/fahis/internal/errcode"
+	"github.com/pinsay-dev/fahis/internal/selector"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
 
@@ -255,5 +258,109 @@ func TestRedactAction(t *testing.T) {
 	}
 	if lit != "hunter2" {
 		t.Error("input mutated")
+	}
+}
+
+func fieldFill(seq int, text string, ev *Evidence) Entry {
+	return Entry{Seq: seq, Kind: KindAction, Op: "fill", Outcome: OutcomeConfirmed,
+		Action:  &action.Action{Op: "fill", Target: &action.Target{Ref: "snap_0001:1"}, Text: strp(text)},
+		Subject: ev}
+}
+
+func fieldEntries(extra ...Entry) []Entry {
+	assert := Entry{Seq: 90, Kind: KindAssert, Op: "assert", Outcome: OutcomeConfirmed,
+		Action: &action.Action{Op: "assert", Predicate: &assertion.Predicate{Kind: "exists", Selector: selector.Selector{Atom: selector.Atom{AccessibilityID: "done"}}}}}
+	return append(extra, assert)
+}
+
+func fieldEvidence(uniqueBy, text string) *Evidence {
+	return &Evidence{UniqueBy: uniqueBy, Name: "Search", Fingerprint: testspec.Fingerprint{Role: "input", Text: text, Order: 1}}
+}
+
+func stepsOf(y []byte) string {
+	s, _, _ := strings.Cut(string(y), "fingerprints:")
+	return s
+}
+
+func TestFieldTextIsNotItsSelector(t *testing.T) {
+	opt := Options{Name: "field", Platform: "android", AppID: "a.b"}
+	a, b := fieldFill(1, "text A", fieldEvidence("role", "")), fieldFill(2, "text B", fieldEvidence("role", "text A"))
+	out, err := Compile(fieldEntries(a, b), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := stepsOf(out.YAML)
+	if strings.Count(steps, "text A") != 1 || strings.Count(steps, "text B") != 1 {
+		t.Errorf("A and B must each be only the text of their fill:\n%s", steps)
+	}
+	if !strings.Contains(steps, "role: input") || strings.Count(steps, "role: input") != 2 {
+		t.Errorf("both steps need the same selector, the role:\n%s", steps)
+	}
+	if out.Status != testspec.StatusValidated {
+		t.Errorf("status %s, warnings %v", out.Status, out.Warnings)
+	}
+	if _, err := testspec.Parse(out.YAML, "field"); err != nil {
+		t.Fatalf("does not parse: %v\n%s", err, out.YAML)
+	}
+
+	ev := fieldEvidence("role+within", "")
+	ev.Within = &selector.Atom{AccessibilityID: "form"}
+	out, err = Compile(fieldEntries(fieldFill(1, "x", ev)), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := stepsOf(out.YAML); !strings.Contains(s, "within:") || !strings.Contains(s, "accessibilityId: form") {
+		t.Errorf("role+within lost its parent:\n%s", s)
+	}
+	if _, err := testspec.Parse(out.YAML, "field"); err != nil {
+		t.Fatalf("does not parse: %v\n%s", err, out.YAML)
+	}
+}
+
+func TestFieldWithNoUniqueSelectorIsADraftWithItsReason(t *testing.T) {
+	want := "no stable selector for the field at seq 1: it has no unique id, name or place, and its text is not used because it changes; give the field an id, or write the selector by hand"
+	for _, uniq := range []string{"", "role+text"} {
+		ev := fieldEvidence(uniq, "typed secret-ish text")
+		ev.Name = "typed secret-ish text"
+		out, err := Compile(fieldEntries(fieldFill(1, "new", ev)), Options{Name: "field", Platform: "android", AppID: "a.b"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Status != testspec.StatusDraft || !slices.Contains(out.Warnings, want) {
+			t.Errorf("uniqueBy %q: status %s, warnings %q", uniq, out.Status, out.Warnings)
+		}
+		if s := stepsOf(out.YAML); strings.Contains(s, "typed secret-ish text") {
+			t.Errorf("uniqueBy %q: the field's text is in the selector:\n%s", uniq, s)
+		}
+		if _, err := testspec.Parse(out.YAML, "field"); err != nil {
+			t.Errorf("uniqueBy %q: does not parse: %v", uniq, err)
+		}
+	}
+}
+
+func TestSecretValueNeverReachesTheFileThroughAField(t *testing.T) {
+	const secret = "hunter2-value"
+	ev := func(by, text string) *Evidence {
+		e := fieldEvidence(by, text)
+		e.Within = &selector.Atom{AccessibilityID: "form-" + secret}
+		return e
+	}
+	fill := fieldFill(1, "", ev("role+within", ""))
+	fill.Action.Text, fill.Action.SecretEnv = nil, "FAHIS_PASS"
+	tap := Entry{Seq: 2, Kind: KindAction, Op: "tap", Outcome: OutcomeConfirmed,
+		Action:  &action.Action{Op: "tap", Target: &action.Target{Selector: &selector.Selector{Atom: selector.Atom{Text: &selector.TextMatch{Value: secret}}}}},
+		Subject: ev("role+within", secret)}
+	again := fieldFill(3, "other", ev("role+within", secret))
+	var entries []Entry
+	for _, e := range fieldEntries(fill, tap, again) {
+		s, _ := SanitizeEntry(e, []string{secret})
+		entries = append(entries, s)
+	}
+	out, err := Compile(entries, Options{Name: "field", Platform: "android", AppID: "a.b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out.YAML), secret) {
+		t.Errorf("the secret value is in the file:\n%s", out.YAML)
 	}
 }

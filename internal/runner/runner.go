@@ -584,11 +584,12 @@ func selectTargets(o Options) ([]string, error) {
 type runCtx struct {
 	o       Options
 	runID   string
-	secrets []string          // values no result may hold (RunResult.SecretValues)
-	seen    session.SeenStore // what the run's tests typed and which sensitive texts they read, to mask the page's console
-	n       atomic.Int64      // attempts started, for session ids
-	stopped atomic.Bool       // --fail-fast: a unit did not pass, admit no more
-	logMu   sync.Mutex        // serializes writes to o.Log across concurrent units
+	secrets []string           // values no result may hold (RunResult.SecretValues)
+	typed   session.TypedStore // what the run's tests typed and where, to mask the failure pictures
+	seen    session.SeenStore  // what the run's tests typed and which sensitive texts they read, to mask the page's console
+	n       atomic.Int64       // attempts started, for session ids
+	stopped atomic.Bool        // --fail-fast: a unit did not pass, admit no more
+	logMu   sync.Mutex         // serializes writes to o.Log across concurrent units
 }
 
 func (r *runCtx) logf(format string, args ...any) {
@@ -975,6 +976,13 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 		stepper = op.Session
 	}
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
+	if r.o.Config.Privacy.FailureScreenshots == "masked" && op.Session != nil {
+		launched := ""
+		if opts.Launch { // else the app is launched later, after its data or its language is set
+			launched = string(op.AppID)
+		}
+		op.Session.KeepTyped(&r.typed, typedDevice(op, targetName), launched)
+	}
 	keysOn := r.o.Config.Privacy.FailureKeys == "on"
 	consoleOn := r.o.Config.Privacy.FailureConsole == "errors" || r.o.Config.Privacy.FailureConsole == "all"
 	if keysOn || consoleOn {
@@ -1199,6 +1207,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			if err := op.ClearData(ctx); err != nil {
 				return setupFail(err)
 			}
+			if op.Session != nil {
+				op.Session.AppCleared(string(op.AppID))
+			}
 		}
 		if t.Setup.Locale != "" {
 			if op.SetLocale == nil {
@@ -1214,6 +1225,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			}
 			if err := op.Launch(ctx); err != nil {
 				return setupFail(err)
+			}
+			if op.Session != nil {
+				op.Session.AppLaunched(string(op.AppID))
 			}
 		}
 	}
@@ -2010,4 +2024,16 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 			return ctx.Err()
 		}
 	}
+}
+
+// typedDevice names the device of op for what the run typed on it: two targets can be one device. The serial of a cloud
+// phone can be the name of its model, so its session names it.
+func typedDevice(op *target.Opened, targetName string) string {
+	if op.Cloud != nil && op.Cloud.SessionID != "" {
+		return op.Cloud.Provider + " " + op.Cloud.SessionID
+	}
+	if op.Serial == "" {
+		return "target " + targetName
+	}
+	return op.Serial
 }

@@ -48,13 +48,20 @@ const (
 // on the decoded image itself for the common pixel formats (RGBA, NRGBA, Gray and their 16-bit forms) and on
 // an RGBA copy for the others.
 func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
+	return MaskAlso(img, before, after, nil, nil)
+}
+
+// MaskAlso is Mask that also blacks out alsoBefore, the places with other text to hide that go with before; alsoAfter are
+// the ones that go with after. Like the sensitive regions, they must agree.
+func MaskAlso(img []byte, before, after *snapshot.Snapshot, alsoBefore, alsoAfter []driver.Bounds) ([]byte, error) {
 	if !before.SameScreenContext(after) {
 		return nil, ErrMasking
 	}
 	regions := SensitiveBounds(before)
-	if !slices.Equal(regions, SensitiveBounds(after)) || before.Viewport != after.Viewport {
+	if !slices.Equal(regions, SensitiveBounds(after)) || before.Viewport != after.Viewport || !slices.Equal(alsoBefore, alsoAfter) {
 		return nil, ErrMasking
 	}
+	regions = append(regions, alsoBefore...)
 	cfg, err := png.DecodeConfig(bytes.NewReader(img))
 	if err != nil {
 		return nil, ErrMasking
@@ -84,7 +91,7 @@ func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 		dst = rgba
 	}
 	b := dst.Bounds()
-	sx, sy := float64(b.Dx())/float64(vw), float64(b.Dy())/float64(vh)
+	sx, sy := scale(after.Platform, float64(b.Dx())/float64(vw), float64(b.Dy())/float64(vh))
 	for _, r := range regions {
 		x0 := b.Min.X + int(float64(r[0])*sx)
 		y0 := b.Min.Y + int(float64(r[1])*sy)
@@ -102,6 +109,20 @@ func Mask(img []byte, before, after *snapshot.Snapshot) ([]byte, error) {
 		return nil, ErrMasking
 	}
 	return out.Bytes(), nil
+}
+
+// scale is how many pixels of the picture one unit of the tree is. Android's tree is in the screen's own pixels, but its
+// viewport can leave out the system bars (a dialog's tree does), so that the picture looks larger than it: a small
+// difference is a bar, not a scale.
+func scale(p driver.Platform, sx, sy float64) (float64, float64) {
+	if p != driver.Android && p != driver.AndroidTV {
+		return sx, sy
+	}
+	s := min(sx, sy)
+	if s >= 1 && s < 1.25 {
+		s = 1
+	}
+	return s, s
 }
 
 func ceilInt(f float64) int {
