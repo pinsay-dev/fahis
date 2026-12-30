@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.27 (2026-12-30)
 
 ### Changed
 - TestingBot iPhones: `press_key: backspace` with no text field in focus now fails with `PRECONDITION_FAILED`. The step used to pass although nothing was deleted, so a test that relied on that now fails: tap or fill the field first, or use `erase_text` ([TestingBot](docs/en/testingbot.md#9-capability-differences-from-a-local-emulator)).
