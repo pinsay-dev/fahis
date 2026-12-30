@@ -167,6 +167,11 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 			s.appMayRestart(action.OpLaunch, "com.example.two")
 			_, _ = pictureOf(s, d, of(other(window(page("Two"), "2", full), "com.example.two/.MainActivity"), "com.example.two"))
 		}, shows: window(page("Sign in failed"), "3", small), want: outside},
+		{name: "a session that launched nothing, after one whose launch was never seen", before: func(s *Session, _ *fakeDriver) {
+			s.KeepTyped(s.typed, "dev", "com.example.app")
+			s.KeepTyped(s.typed, "dev", "")
+		}, shows: window(page("Sheet"), "2", full), refuse: true},
+		{name: "a window over the whole screen whose activity has no name", shows: other(window(page("Sheet"), "2", full), "com.example.app/"), refuse: true},
 		{name: "the form again, now empty", shows: window(page("Sign in"), "1", full)},
 		{name: "a new window after a start", before: func(s *Session, _ *fakeDriver) { s.KeepTyped(s.typed, "dev", "com.example.app") }, shows: window(page("Sign in"), "2", full)},
 		{name: "a dialog that is still there after a start", before: func(s *Session, d *fakeDriver) {

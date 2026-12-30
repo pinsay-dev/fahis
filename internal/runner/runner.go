@@ -978,7 +978,7 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
 	if r.o.Config.Privacy.FailureScreenshots == "masked" && op.Session != nil {
 		launched := ""
-		if t.Setup.Launch {
+		if opts.Launch { // else the app is launched later, after its data or its language is set
 			launched = string(op.AppID)
 		}
 		op.Session.KeepTyped(&r.typed, typedDevice(op, targetName), launched)
@@ -1225,6 +1225,9 @@ func (r *runCtx) execute(ctx, parent context.Context, e *executor, op *target.Op
 			}
 			if err := op.Launch(ctx); err != nil {
 				return setupFail(err)
+			}
+			if op.Session != nil {
+				op.Session.AppLaunched(string(op.AppID))
 			}
 		}
 	}

@@ -50,9 +50,7 @@ func (s *Session) KeepTyped(store *TypedStore, device, launched string) {
 	s.stateMu.Lock()
 	s.typed, s.typedDevice = store, device
 	s.stateMu.Unlock()
-	if launched != "" {
-		s.appMayRestart(action.OpLaunch, launched)
-	}
+	s.AppLaunched(launched) // also when none was: an earlier session's launch says nothing about this one
 }
 
 func (s *Session) typedStore() (*TypedStore, string) {
@@ -258,7 +256,8 @@ func frontOf(raw *driver.RawObservation) (window, screen string, at driver.Bound
 // Android window names its activity ("<package>/<activity>"), or it does not say what the window belongs to.
 func hides(raw *driver.RawObservation, at driver.Bounds) bool {
 	android := raw.Platform == driver.Android || raw.Platform == driver.AndroidTV
-	return raw.AppID != "" && (!android || strings.Contains(raw.Window, "/")) && covers(at, raw.Viewport) && !liesOver(raw)
+	_, activity, _ := strings.Cut(raw.Window, "/")
+	return raw.AppID != "" && (!android || activity != "") && covers(at, raw.Viewport) && !liesOver(raw)
 }
 
 // contentOf narrows at, the place of Android's window in front, to the first box in it that holds more than one other.
@@ -386,6 +385,9 @@ func (f *front) gone(w string) {
 
 // AppCleared notes that app was ended and its data cleared outside this session: none of its windows is left.
 func (s *Session) AppCleared(app string) { s.appMayRestart(action.OpClearState, app) }
+
+// AppLaunched notes that app was launched outside this session.
+func (s *Session) AppLaunched(app string) { s.appMayRestart(action.OpLaunch, app) }
 
 // typedPlaces returns the places a picture taken with raw must hide, or an error when they cannot be known.
 func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, error) {
