@@ -438,9 +438,9 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		launch = func(ctx context.Context) error {
 			err := apps.Launch(ctx, driver.AppID(t.App))
 			// WebDriverAgent refuses to read an app that ended only in a session it started the app for, so in any other
-			// one the app's state is asked here.
-			if tbs.notStarted && apps.LaunchSent() && hubStartEnded(ctx, t.App, tbs.ios.AppState) {
-				return startCrashed("it ended while starting")
+			// one the app's state is asked here. Only a launch that iOS accepted counts: an app it refuses to start does not run either.
+			if tbs.notStarted && err == nil && hubStartEnded(ctx, t.App, tbs.ios.AppState) {
+				return startCrashed("it ended while starting: it crashed, ended itself, or took so long that iOS ended it")
 			}
 			if tbs.notStarted && err != nil && ctx.Err() != nil {
 				return errcode.New(errcode.ActionTimeout, fmt.Sprintf("the app %s did not start in the test's time, so Fahis could not see why; "+

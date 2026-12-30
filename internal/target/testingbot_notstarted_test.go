@@ -193,11 +193,11 @@ func TestTestingBotIOSAppThatEndsAtEveryStart(t *testing.T) {
 		launch  int // the hub's status for the launch
 		crashed bool
 	}{
-		"it ended":                     {"1", 200, true},
-		"it ended, the launch refused": {"1", 500, true},
-		"it runs":                      {"4", 200, false},
-		"it runs, the launch refused":  {"4", 500, false},
-		"its state is not known":       {"0", 500, false},
+		"it ended":                    {"1", 200, true},
+		"never ran, launch refused":   {"1", 500, false},
+		"it runs":                     {"4", 200, false},
+		"it runs, the launch refused": {"4", 500, false},
+		"its state is not known":      {"0", 500, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			shortLaunchWait(t)

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/pinsay-dev/fahis/internal/config"
 	"github.com/pinsay-dev/fahis/internal/driver"
@@ -41,6 +43,9 @@ type fakeSimRunner struct {
 	wdaAddr     string // what lsof prints after n
 	listenerCmd string // what ps prints
 	appPath     string // what simctl get_app_container prints; when set, ditto and the simctl reset commands succeed
+	// processes answers the list of the Mac's processes (ps -axo): n counts the lists from 0.
+	processes func(n int) string
+	lists     int
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -58,6 +63,13 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 	}
 	if name == "lsof" && f.wdaAddr != "" {
 		return []byte("p4242\nn" + f.wdaAddr + "\n"), nil, nil
+	}
+	if name == "ps" && len(args) > 0 && args[0] == "-axo" {
+		if f.processes == nil {
+			return nil, []byte("no list"), io.ErrUnexpectedEOF
+		}
+		f.lists++
+		return []byte(f.processes(f.lists - 1)), nil, nil
 	}
 	if name == "ps" && f.listenerCmd != "" {
 		return []byte(f.listenerCmd + "\n"), nil, nil
@@ -94,6 +106,8 @@ type fakeWDAServer struct {
 	state int
 	// notLaunched: a session for an app is refused as WDA does when the app does not run right after its launch.
 	notLaunched bool
+	// hang: a session for an app is not answered for this long (WDA waits for the app's launch), then it is opened.
+	hang time.Duration
 }
 
 func newFakeWDAServer(t *testing.T) *fakeWDAServer {
@@ -112,6 +126,7 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		f.bodies[key] = string(b)
 		fail, ended, state := f.failStart, f.ended, f.state
 		refused := f.notLaunched && strings.Contains(string(b), "bundleId")
+		hang := f.hang
 		f.mu.Unlock()
 		reply := func(code int, v any) {
 			w.Header().Set("Content-Type", "application/json")
@@ -120,6 +135,13 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		}
 		switch key {
 		case "POST /session":
+			if hang > 0 && strings.Contains(string(b), "bundleId") {
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(hang):
+				}
+			}
 			if fail {
 				reply(500, map[string]any{"error": "session not created", "message": "boom"})
 				return
@@ -480,6 +502,88 @@ func TestAppleOpenOfAnAppThatEndsDuringItsLaunch(t *testing.T) {
 			}
 			if fx.wda.count("DELETE /session/w1") != want || fx.proc.stopCount() != 0 {
 				t.Fatalf("session deleted %d times (want %d), WDA stopped %d times", fx.wda.count("DELETE /session/w1"), want, fx.proc.stopCount())
+			}
+			leaseFree(t, fx)
+		})
+	}
+}
+
+// WDA does not answer while it waits for the launch of an app that died before it finished launching. The app is a process
+// of the Mac, so its end is seen there. A living app keeps its process, however slow it is.
+func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
+	const app, other = "/x/Demo.app/Demo", "  7 /sbin/launchd\n"
+	line := func(pid int, cmd string) string { return fmt.Sprintf("%5d %s\n", pid, cmd) }
+	for name, tc := range map[string]struct {
+		processes func(n int) string
+		opens     bool // WDA answers in the end
+		crash     bool
+	}{
+		"died": {func(n int) string {
+			if n == 1 || n == 2 {
+				return other + line(50, app)
+			}
+			return other
+		}, false, true},
+		"died twice, another copy was running before": {func(n int) string {
+			switch n {
+			case 0:
+				return other + line(40, app)
+			case 1, 4:
+				return other + line(50+n, app+" -AppleLanguages (en)")
+			}
+			return other
+		}, false, true},
+		"slow": {func(n int) string {
+			if n == 0 {
+				return other
+			}
+			return other + line(50, app)
+		}, true, false},
+		"started again and alive": {func(n int) string {
+			switch n {
+			case 0, 2, 3:
+				return other
+			case 1:
+				return other + line(50, app)
+			}
+			return other + line(51, app)
+		}, true, false},
+		"never seen": {func(int) string { return other }, true, false},
+		"the copy that ran before ended": {func(n int) string {
+			if n < 3 {
+				return other + line(40, app)
+			}
+			return other
+		}, true, false},
+		"only its extension ended": {func(n int) string {
+			if n == 1 {
+				return other + line(50, "/x/Demo.app/PlugIns/W.appex/W")
+			}
+			return other
+		}, true, false},
+		"no list of processes": {nil, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			every, gone := startWatchEvery, startWatchGone
+			startWatchEvery, startWatchGone = 10*time.Millisecond, 80*time.Millisecond
+			t.Cleanup(func() { startWatchEvery, startWatchGone = every, gone })
+			fx := newAppleFixture(t)
+			fx.run.appPath, fx.run.processes, fx.wda.hang = "/x/Demo.app", tc.processes, 400*time.Millisecond
+			if !tc.opens {
+				fx.wda.hang = time.Minute
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			o, err := fx.opener.Open(ctx, fx.opts)
+			if tc.opens {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := o.Session.Close(ctx); err != nil {
+					t.Fatal(err)
+				}
+			} else if !errors.Is(err, driver.ErrAppCrashed) || errcode.CodeOf(err) != errcode.PreconditionFailed || !strings.Contains(err.Error(), "before it finished launching") {
+				t.Fatalf("%v", err)
 			}
 			leaseFree(t, fx)
 		})

@@ -263,7 +263,7 @@ func (a Apple) Open(ctx context.Context, o Options) (_ *Opened, err error) {
 		}
 	}()
 	if o.Launch {
-		_, err = c.CreateSession(ctx, t.App)
+		err = createLaunched(ctx, sim, run, c, udid, t.App)
 	} else {
 		_, err = c.CreateAttachedSession(ctx)
 	}
@@ -330,6 +330,94 @@ func appleStartEnded(ctx context.Context, sim apple.Simctl, c *apple.Client, udi
 		return false
 	}
 	return hubStartEnded(ctx, app, c.AppState)
+}
+
+// How often the Mac's processes are listed while WDA starts the app, and how long the app must have had no process to have
+// ended (variables so tests shorten them).
+var (
+	startWatchEvery = 250 * time.Millisecond
+	startWatchGone  = 5 * time.Second
+)
+
+var errStartEnded = errors.New("the app's process ended before it finished launching")
+
+// createLaunched opens the WDA session that launches app. WDA answers only when the launch completes, so for an app that
+// dies before that it would not answer at all: the app's process, which is a process of the Mac, is watched meanwhile
+// (startEnded), and its end gives up the wait and is startCrashed.
+func createLaunched(ctx context.Context, sim apple.Simctl, run apple.Runner, c *apple.Client, udid, app string) error {
+	before, err := apple.Processes(ctx, run)
+	if err != nil {
+		_, err := c.CreateSession(ctx, app) // nothing to compare with: WDA's answer alone counts
+		return err
+	}
+	wctx, cancel := context.WithCancelCause(ctx)
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		if startEnded(wctx, sim, run, udid, app, before) {
+			cancel(errStartEnded)
+		}
+	}()
+	_, err = c.CreateSession(wctx, app)
+	cancel(nil)
+	<-watched
+	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(wctx), errStartEnded) {
+		return startCrashed("its process ended before it finished launching")
+	}
+	return err
+}
+
+// startEnded watches the processes of app until ctx ends. It reports true when one that was not there before the launch was
+// seen and then, for startWatchGone, none: a slow app keeps its process, and one that was never seen proves nothing.
+func startEnded(ctx context.Context, sim apple.Simctl, run apple.Runner, udid, app string, before map[int]string) bool {
+	// The path takes simctl a moment, in which a short-lived process would be missed: the lists start at once, and every
+	// new process is kept until the path is known.
+	found := make(chan string, 1)
+	go func() {
+		p, _ := sim.AppPath(ctx, udid, app)
+		found <- p
+	}()
+	tick := time.NewTicker(startWatchEvery)
+	defer tick.Stop()
+	path, seen := "", map[int]string{}
+	var gone time.Time // since when no process of the app is listed
+	for {
+		now, err := apple.Processes(ctx, run)
+		for pid, cmd := range now {
+			if _, old := before[pid]; !old {
+				seen[pid] = cmd
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case path = <-found:
+			if path == "" {
+				return false
+			}
+		case <-tick.C:
+		}
+		if path == "" {
+			continue
+		}
+		started, alive := false, err != nil // a list that failed says nothing: the time without a process starts again
+		for pid, cmd := range seen {
+			if apple.RunsApp(cmd, path) {
+				started = true
+				if _, runs := now[pid]; runs {
+					alive = true
+				}
+			}
+		}
+		switch {
+		case alive || !started:
+			gone = time.Time{}
+		case gone.IsZero():
+			gone = time.Now()
+		case time.Since(gone) >= startWatchGone:
+			return true
+		}
+	}
 }
 
 // ResolveSimulator finds an ios simulator by UDID or exact name and applies the opener's rules (available,
