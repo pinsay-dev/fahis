@@ -44,14 +44,19 @@ func TestRemoteOpenKeepsTheCrashMark(t *testing.T) {
 // again and again only when it sees driver.ErrAppCrashed.
 func TestRemoteObserveKeepsTheCrashMark(t *testing.T) {
 	for name, tc := range map[string]struct {
-		err   error
-		crash bool
+		err    error
+		secret string // the value of the worker's secret, masked in the message before the worker's answer is built
+		crash  bool
 	}{
-		"ends as it starts":    {errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage+" (x)", driver.ErrAppCrashed), true},
-		"another precondition": {errcode.New(errcode.PreconditionFailed, "something else"), false},
-		"a device fault":       {errcode.New(errcode.DriverError, "UIA2 transport error"), false},
+		"ends as it starts": {errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage+" (x)", driver.ErrAppCrashed), "pw-1234", true},
+		"ends as it starts, a secret inside the message": {errcode.Wrap(errcode.PreconditionFailed, driver.AppKeepsEndingMessage+" (x)", driver.ErrAppCrashed), "test", true},
+		"crash, a secret is the message's first word":    {errcode.Wrap(errcode.PreconditionFailed, driver.AppCrashedMessage+" (x)", driver.ErrAppCrashed), "the", true},
+		"another precondition":                           {errcode.New(errcode.PreconditionFailed, "something else"), "pw-1234", false},
+		"only the words, not the mark":                   {errcode.New(errcode.PreconditionFailed, driver.AppCrashedMessage), "pw-1234", false},
+		"a device fault":                                 {errcode.New(errcode.DriverError, "UIA2 transport error"), "pw-1234", false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("FAHIS_TEST_PW", tc.secret)
 			e := startRemote(t, nil)
 			o := e.open(t, nil)
 			d := e.op.last()
@@ -61,6 +66,9 @@ func TestRemoteObserveKeepsTheCrashMark(t *testing.T) {
 			_, err := o.Stepper.Observe(context.Background())
 			if errcode.CodeOf(err) != errcode.CodeOf(tc.err) || errors.Is(err, driver.ErrAppCrashed) != tc.crash {
 				t.Fatalf("%v, crash %v", err, errors.Is(err, driver.ErrAppCrashed))
+			}
+			if strings.Contains(err.Error(), tc.secret) {
+				t.Fatalf("the secret is in the message: %v", err)
 			}
 		})
 	}

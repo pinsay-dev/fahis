@@ -15,6 +15,7 @@ type CapsInput struct {
 	AppURL   string // tb://… or https://…
 	Name     string // session name (D7)
 	Build    string // build (D7)
+	NoLaunch bool   // install the app, do not start it
 }
 
 // Caps returns the W3C firstMatch capability map for POST /session (PLAN D1, D8). It never contains credentials.
@@ -28,6 +29,9 @@ func Caps(in CapsInput) map[string]any {
 	if ios {
 		caps["platformName"] = "iOS"
 		caps["appium:automationName"] = "XCUITest"
+	}
+	if in.NoLaunch {
+		caps["appium:autoLaunch"] = false
 	}
 	// Always the resolved catalog device's exact name and version (Resolve prefers a free one): TestingBot does not
 	// read '*' patterns, and a request it cannot match waits with no answer.

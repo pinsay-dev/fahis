@@ -215,7 +215,7 @@ func targetName(i, j int) string { return "w" + strconv.Itoa(i) + "_" + strconv.
 
 // ---- envelopes ----
 
-// crashHeader marks the answer of a session that was not opened because the app under test crashed: the controller
+// crashHeader marks an answer that is an error of the app under test's crash (driver.ErrAppCrashed): the controller
 // reports a failed test. A header, because a controller of an earlier version refuses an unknown envelope field.
 const crashHeader = "Fahis-App-Crashed"
 
@@ -459,7 +459,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 
 	// Capacity is enforced by the MCP registry after its request-id dedup, so a retry of a successful create
 	// answers from the cache even when the worker is full.
-	env, _ := s.mcp.CallTool(ctx, owner, "start_session", raw)
+	env, crashed := s.mcp.CallToolCrash(ctx, owner, "start_session", raw)
 	var parsed struct {
 		OK   bool `json:"ok"`
 		Data struct {
@@ -470,7 +470,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		s.mcp.SessionLive(owner, parsed.Data.SessionID) {
 		s.leases.add(parsed.Data.SessionID, owner)
 	}
-	markCrash(w, env)
+	markCrash(w, crashed)
 	s.write(w, toolStatus(env), s.scrub(env))
 }
 
@@ -556,17 +556,15 @@ func (s *Server) handleCommand(w http.ResponseWriter, r *http.Request) {
 		args["requestId"] = rid
 	}
 	raw, _ := json.Marshal(args)
-	env, _ := s.mcp.CallTool(ctx, owner, tool, raw)
-	markCrash(w, env)
+	env, crashed := s.mcp.CallToolCrash(ctx, owner, tool, raw)
+	markCrash(w, crashed)
 	s.write(w, toolStatus(env), s.scrub(env))
 }
 
-// markCrash sets crashHeader when a tool's answer is an error that carried driver.ErrAppCrashed. It reads the message, so
-// it runs before scrub, which may change it.
-func markCrash(w http.ResponseWriter, env []byte) {
-	var failed Envelope
-	if json.Unmarshal(env, &failed) == nil && failed.Error != nil && failed.Error.Code == string(errcode.PreconditionFailed) &&
-		driver.SaysAppCrashed(failed.Error.Message) {
+// markCrash sets crashHeader when a tool's answer is an error that carried driver.ErrAppCrashed. The answer's message is
+// not read: a secret of the worker may be masked in it.
+func markCrash(w http.ResponseWriter, crashed bool) {
+	if crashed {
 		w.Header().Set(crashHeader, "1")
 	}
 }

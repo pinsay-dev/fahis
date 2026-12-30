@@ -19,26 +19,39 @@ import (
 // CallTool runs one tool as client (an authenticated identity chosen by the transport) and returns its envelope
 // (compact JSON, SPEC §10.2) and whether it is a failure. Unknown tools are an INVALID_INPUT failure envelope.
 func (s *Server) CallTool(ctx context.Context, client, tool string, args json.RawMessage) (json.RawMessage, bool) {
+	return envelopeOf(s.callTool(ctx, client, tool, args))
+}
+
+// CallToolCrash is CallTool for a transport that passes on whether the app under test crashed: crashed is true for a
+// failure that carries driver.ErrAppCrashed, whatever its message says. A repeated request gives the same answer.
+func (s *Server) CallToolCrash(ctx context.Context, client, tool string, args json.RawMessage) (env json.RawMessage, crashed bool) {
+	res := s.callTool(ctx, client, tool, args)
+	_, crashed = res.StructuredContent.(crashedResult)
+	env, _ = envelopeOf(res)
+	return env, crashed
+}
+
+func (s *Server) callTool(ctx context.Context, client, tool string, args json.RawMessage) *gomcp.CallToolResult {
 	h, ok := s.tools[tool]
 	if !ok {
-		return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, "unknown tool "+tool)}))
+		return failResult(toolFailure{err: failure(errcode.InvalidInput, "unknown tool "+tool)})
 	}
 	m := map[string]any{}
 	if len(bytes.TrimSpace(args)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(args))
 		dec.UseNumber()
 		if err := dec.Decode(&m); err != nil || m == nil {
-			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a JSON object")}))
+			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a JSON object")})
 		}
 		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a single JSON object")}))
+			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a single JSON object")})
 		}
 		if key, dup := duplicateMember(args); dup {
 			msg := "arguments contain a duplicate member"
 			if schemaFields()[key] {
 				msg += " " + strconv.Quote(key)
 			}
-			return envelopeOf(failResult(toolFailure{err: failure(errcode.InvalidInput, msg)}))
+			return failResult(toolFailure{err: failure(errcode.InvalidInput, msg)})
 		}
 	}
 	req := gomcp.CallToolRequest{}
@@ -46,14 +59,17 @@ func (s *Server) CallTool(ctx context.Context, client, tool string, args json.Ra
 	req.Params.Arguments = m
 	res, err := h(withClient(ctx, client), req)
 	if err != nil || res == nil {
-		return envelopeOf(failResult(toolFailure{err: failure(errcode.DriverError, "tool call failed"), started: true}))
+		return failResult(toolFailure{err: failure(errcode.DriverError, "tool call failed"), started: true})
 	}
-	return envelopeOf(res)
+	return res
 }
 
 func envelopeOf(res *gomcp.CallToolResult) (json.RawMessage, bool) {
-	if raw, ok := res.StructuredContent.(json.RawMessage); ok {
+	switch raw := res.StructuredContent.(type) {
+	case json.RawMessage:
 		return raw, res.IsError
+	case crashedResult:
+		return raw.RawMessage, res.IsError
 	}
 	b, err := compactJSON(res.StructuredContent)
 	if err != nil {

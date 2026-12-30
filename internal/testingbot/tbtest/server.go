@@ -44,6 +44,9 @@ type Server struct {
 	CreateCaps   string        // value.capabilities of the create response (JSON object); "" -> an Android device's
 	CreateBody   string        // the whole create response body, when set (e.g. an error); overrides CreateCaps
 	CreateCode   int           // status for CreateBody; 0 -> 400
+
+	// Create, when set, answers POST /wd/hub/session by its body; status 0 -> the default answer.
+	Create func(body []byte) (status int, resp string)
 }
 
 // New starts the server and registers Close in t.Cleanup.
@@ -117,6 +120,12 @@ func (s *Server) serveHub(w http.ResponseWriter, r *http.Request, body []byte) {
 		}
 		if sid == "" {
 			sid = "tbtest-session-1"
+		}
+		if s.Create != nil {
+			if code, resp := s.Create(body); code != 0 {
+				writeJSON(w, code, resp)
+				return
+			}
 		}
 		if cb, code := s.CreateBody, s.CreateCode; cb != "" {
 			if code == 0 {
