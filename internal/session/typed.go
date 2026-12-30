@@ -36,22 +36,22 @@ type typedField struct{ class, id, name, path string }
 type front struct {
 	last     string            // the window last read
 	screen   string            // and its screen
-	launched bool              // the app was launched, and none of its windows was read since
+	launched string            // the app that was launched, when no window was read since
 	known    map[string]bool   // the windows read so far
 	withText map[string]string // windows that showed text to hide when they were last read, with their screen
-	covered  map[string]bool   // those that another screen covered since; they can come back, with a dialog in front
+	covered  map[string]string // the other screen that last covered each of them since: they can come back, unread
 }
 
 var errTypedPlaces = errcode.New(errcode.PolicyDenied, "masking could not be established")
 
 // KeepTyped makes the session remember in store what it types from now on. device names the device in the store; launched
-// says that the app was launched for this session, which did not see it.
-func (s *Session) KeepTyped(store *TypedStore, device string, launched bool) {
+// is the app that was launched for this session, which did not see it ("" when none was).
+func (s *Session) KeepTyped(store *TypedStore, device, launched string) {
 	s.stateMu.Lock()
 	s.typed, s.typedDevice = store, device
 	s.stateMu.Unlock()
-	if launched {
-		s.appMayRestart(action.OpLaunch, "")
+	if launched != "" {
+		s.appMayRestart(action.OpLaunch, launched)
 	}
 }
 
@@ -227,7 +227,7 @@ func frontOf(raw *driver.RawObservation) (window, screen string, at driver.Bound
 			}
 		}
 		if window = raw.FrontWindow; window == "" {
-			if window = raw.Window; !covers(at, raw.Viewport) {
+			if window = raw.AppID + " " + raw.Window; !covers(at, raw.Viewport) {
 				window += fmt.Sprint(at)
 			}
 		}
@@ -251,7 +251,14 @@ func frontOf(raw *driver.RawObservation) (window, screen string, at driver.Bound
 	if at.Area() == 0 {
 		at = driver.Bounds{0, 0, raw.Viewport.Width, raw.Viewport.Height}
 	}
-	return raw.AppID, raw.AppID, at
+	return "app " + raw.AppID, raw.AppID, at
+}
+
+// hides reports whether raw, the window at at, is a screen that leaves nothing of any other screen to see. The title of an
+// Android window names its activity ("<package>/<activity>"), or it does not say what the window belongs to.
+func hides(raw *driver.RawObservation, at driver.Bounds) bool {
+	android := raw.Platform == driver.Android || raw.Platform == driver.AndroidTV
+	return raw.AppID != "" && (!android || strings.Contains(raw.Window, "/")) && covers(at, raw.Viewport) && !liesOver(raw)
 }
 
 // contentOf narrows at, the place of Android's window in front, to the first box in it that holds more than one other.
@@ -309,18 +316,16 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	f := st.front(device)
-	over := liesOver(raw)
-	if covers(at, raw.Viewport) && !over {
-		started := f.launched && !f.known[window]
+	if hides(raw, at) {
+		started := f.launched != "" && raw.AppID == f.launched && !f.known[window]
 		for w, of := range f.withText {
-			// Another screen hides what was there before. So does the first window after a launch when it is a new one: the
-			// app started again. An old one means that the launch only brought the app back, with all its windows.
+			// The first window after a launch says that the app started again when it is a new one: its old windows are gone. An
+			// old one means that the launch only brought the app back, with all its windows.
 			switch {
-			case w != window && started:
-				delete(f.withText, w)
-				delete(f.covered, w)
+			case w != window && started && ofApp(of, f.launched):
+				f.gone(w)
 			case w != window && of != screen:
-				f.covered[w] = true
+				f.covered[w] = screen
 			}
 		}
 	}
@@ -331,8 +336,8 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	} else {
 		delete(f.withText, window)
 	}
-	if !over {
-		f.launched = false
+	if !liesOver(raw) {
+		f.launched = ""
 	}
 	f.last, f.screen, f.known[window] = window, screen, true
 }
@@ -343,7 +348,7 @@ func (st *TypedStore) front(device string) *front {
 	}
 	f := st.fronts[device]
 	if f == nil {
-		f = &front{withText: map[string]string{}, known: map[string]bool{}, covered: map[string]bool{}}
+		f = &front{withText: map[string]string{}, known: map[string]bool{}, covered: map[string]string{}}
 		st.fronts[device] = f
 	}
 	return f
@@ -359,14 +364,24 @@ func (s *Session) appMayRestart(op, app string) {
 	defer st.mu.Unlock()
 	switch op {
 	case action.OpLaunch:
-		st.front(device).launched = true
+		st.front(device).launched = app
 	case action.OpTerminate, action.OpClearState:
-		for w, screen := range st.front(device).withText {
-			if screen == app || strings.HasPrefix(screen, app+" ") {
-				delete(st.front(device).withText, w)
+		f := st.front(device)
+		for w, of := range f.withText {
+			if ofApp(of, app) {
+				f.gone(w)
 			}
 		}
 	}
+}
+
+// ofApp reports whether screen is one of app's.
+func ofApp(screen, app string) bool { return screen == app || strings.HasPrefix(screen, app+" ") }
+
+// gone forgets window w, which is no more.
+func (f *front) gone(w string) {
+	delete(f.withText, w)
+	delete(f.covered, w)
 }
 
 // AppCleared notes that app was ended and its data cleared outside this session: none of its windows is left.
@@ -388,16 +403,18 @@ func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, erro
 	if window == "" {
 		return places, nil
 	}
-	f, full := st.front(device), covers(at, raw.Viewport)
+	f := st.front(device)
 	behind := false
-	for w, of := range f.withText {
-		// A covered window counts for a dialog of its own screen: the screen may be back.
-		behind = behind || w != window && (!f.covered[w] || !full && of == screen)
+	for w := range f.withText {
+		// One rule: a window that showed something to hide is out of sight only when the window in front belongs to the very
+		// screen that covered it. In every other case (a prompt of the system, another screen) it may be back, unread.
+		by, ok := f.covered[w]
+		behind = behind || w != window && (!ok || by != screen || liesOver(raw))
 	}
 	if !behind {
 		return places, nil
 	}
-	if full {
+	if covers(at, raw.Viewport) {
 		return nil, errTypedPlaces // it can be seen through or not; the tree does not say
 	}
 	// Only what the window in front holds stays: what is behind it can have moved since it was read, and it also shows

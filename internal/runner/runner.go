@@ -977,11 +977,11 @@ func (r *runCtx) attempt(parent context.Context, t *testspec.Test, targetName st
 	}
 	e := &executor{r: r, sess: stepper, caps: op.Capabilities, t: t, attempt: int(n64), appID: string(op.AppID), platform: op.Platform, engine: op.Engine, cloud: op.Cloud != nil}
 	if r.o.Config.Privacy.FailureScreenshots == "masked" && op.Session != nil {
-		device := op.Serial // two targets can be one device
-		if device == "" {
-			device = "target " + targetName
+		launched := ""
+		if t.Setup.Launch {
+			launched = string(op.AppID)
 		}
-		op.Session.KeepTyped(&r.typed, device, t.Setup.Launch)
+		op.Session.KeepTyped(&r.typed, typedDevice(op, targetName), launched)
 	}
 	keysOn := r.o.Config.Privacy.FailureKeys == "on"
 	consoleOn := r.o.Config.Privacy.FailureConsole == "errors" || r.o.Config.Privacy.FailureConsole == "all"
@@ -2021,4 +2021,16 @@ func (e *executor) awaitActionable(ctx context.Context, sel selector.Selector, c
 			return ctx.Err()
 		}
 	}
+}
+
+// typedDevice names the device of op for what the run typed on it: two targets can be one device. The serial of a cloud
+// phone can be the name of its model, so its session names it.
+func typedDevice(op *target.Opened, targetName string) string {
+	if op.Cloud != nil && op.Cloud.SessionID != "" {
+		return op.Cloud.Provider + " " + op.Cloud.SessionID
+	}
+	if op.Serial == "" {
+		return "target " + targetName
+	}
+	return op.Serial
 }

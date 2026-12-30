@@ -19,6 +19,8 @@ var (
 	atOther = driver.Bounds{10, 410, 510, 490}
 )
 
+const homeActivity = "com.example.app/.HomeActivity"
+
 func hidden(n *driver.RawNode) *driver.RawNode {
 	no := false
 	n.Displayed = &no
@@ -40,7 +42,7 @@ func typedPicture(t *testing.T, text string, then driver.RawObservation, p redac
 	d := newFakeDriver(loginScreen("", "Nobody"))
 	s := New("sess_typed", d, p, time.Minute)
 	t.Cleanup(func() { s.Close(context.Background()) })
-	s.KeepTyped(&TypedStore{}, "dev", true)
+	s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
 	if _, _, err := s.Do(context.Background(), fillWithText(text), allowExample); err != nil {
 		t.Fatalf("fill: %v", err)
 	}
@@ -119,7 +121,7 @@ func TestFailurePictureKeyIsNotTypedText(t *testing.T) {
 func window(o driver.RawObservation, id string, at driver.Bounds) driver.RawObservation {
 	o.Root.Bounds = at
 	o.Root = &driver.RawNode{Class: "hierarchy", Bounds: driver.Bounds{0, 0, 1080, 1920}, Children: []*driver.RawNode{o.Root}}
-	o.FrontWindow = id
+	o.FrontWindow, o.Window = id, "com.example.app/.MainActivity"
 	return o
 }
 
@@ -132,6 +134,7 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 	}
 	form := window(loginScreen("zebra-7", "Nobody"), "1", full)
 	other := func(o driver.RawObservation, screen string) driver.RawObservation { o.Window = screen; return o }
+	of := func(o driver.RawObservation, app string) driver.RawObservation { o.AppID = app; return o }
 	outside := []driver.Bounds{{0, 0, 1 << 20, 830}, {0, 1170, 1 << 20, 1 << 20}, {0, 830, 130, 1170}, {950, 830, 1 << 20, 1170}}
 	for _, tc := range []struct {
 		name   string
@@ -142,18 +145,33 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 	}{
 		{name: "a dialog: only the dialog stays", shows: window(page("Sign in failed"), "2", small), want: outside},
 		{name: "a window over the whole screen of the same activity", shows: window(page("Sheet"), "2", full), refuse: true},
-		{name: "another activity", shows: other(window(page("Home"), "2", full), "HomeActivity")},
+		{name: "another activity", shows: other(window(page("Home"), "2", full), homeActivity)},
 		{name: "a dialog of the first activity, which came back", before: func(s *Session, d *fakeDriver) {
-			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), "HomeActivity"))
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), homeActivity))
 		}, shows: window(page("Sign in failed"), "3", small), want: outside},
 		{name: "a dialog of another activity", before: func(s *Session, d *fakeDriver) {
-			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), "HomeActivity"))
-		}, shows: other(window(page("News"), "3", small), "HomeActivity")},
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), homeActivity))
+		}, shows: other(window(page("News"), "3", small), homeActivity)},
+		{name: "a sheet over the whole screen of the first activity, which came back", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), homeActivity))
+		}, shows: window(page("Sheet"), "3", full), refuse: true},
+		{name: "a prompt of the system after another activity", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), homeActivity))
+		}, shows: of(other(window(page("Allow?"), "3", small), "com.android.permissioncontroller/.GrantPermissionsActivity"), "com.android.permissioncontroller"), want: outside},
+		{name: "a fingerprint prompt after another activity", before: func(s *Session, d *fakeDriver) {
+			_, _ = pictureOf(s, d, other(window(page("Home"), "2", full), homeActivity))
+		}, shows: of(other(window(page("Touch the sensor"), "3", full), "BiometricPrompt"), "com.android.systemui"), refuse: true},
+		{name: "a small window of an activity never seen over the form", shows: other(window(page("Oops"), "2", small), "com.example.app/.ErrorActivity"), want: outside},
+		{name: "a window over the whole screen that does not name its activity", shows: other(window(page("Sheet"), "2", full), "PopupWindow:761eba4"), refuse: true},
+		{name: "a launch of another app", before: func(s *Session, d *fakeDriver) {
+			s.appMayRestart(action.OpLaunch, "com.example.two")
+			_, _ = pictureOf(s, d, of(other(window(page("Two"), "2", full), "com.example.two/.MainActivity"), "com.example.two"))
+		}, shows: window(page("Sign in failed"), "3", small), want: outside},
 		{name: "the form again, now empty", shows: window(page("Sign in"), "1", full)},
-		{name: "a new window after a start", before: func(s *Session, _ *fakeDriver) { s.KeepTyped(s.typed, "dev", true) }, shows: window(page("Sign in"), "2", full)},
+		{name: "a new window after a start", before: func(s *Session, _ *fakeDriver) { s.KeepTyped(s.typed, "dev", "com.example.app") }, shows: window(page("Sign in"), "2", full)},
 		{name: "a dialog that is still there after a start", before: func(s *Session, d *fakeDriver) {
 			_, _ = pictureOf(s, d, window(page("Sign in failed"), "2", small))
-			s.KeepTyped(s.typed, "dev", true)
+			s.KeepTyped(s.typed, "dev", "com.example.app")
 		}, shows: window(page("Sign in failed"), "2", small), want: outside},
 		{name: "after the app's data was cleared", before: func(s *Session, _ *fakeDriver) { s.AppCleared("com.example.app") }, shows: window(page("Sign in"), "2", full)},
 		{name: "after the app was ended", before: func(s *Session, _ *fakeDriver) { s.appMayRestart(action.OpTerminate, "com.example.app") }, shows: window(page("Sign in"), "2", full)},
@@ -162,7 +180,7 @@ func TestFailurePictureBehindAnotherWindow(t *testing.T) {
 			d := newFakeDriver(window(loginScreen("", "Nobody"), "1", full))
 			s := New("sess_windows", d, redact.Policy{}, time.Minute)
 			defer s.Close(context.Background())
-			s.KeepTyped(&TypedStore{}, "dev", true)
+			s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
 			if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
 				t.Fatalf("fill: %v", err)
 			}
@@ -193,7 +211,7 @@ func TestFailurePictureDialogDuringFill(t *testing.T) {
 	d := newFakeDriver(window(loginScreen("", "Nobody"), "1", full))
 	s := New("sess_during", d, redact.Policy{}, time.Minute)
 	defer s.Close(context.Background())
-	s.KeepTyped(&TypedStore{}, "dev", true)
+	s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
 	reads := 0
 	d.observeHook = func(context.Context) (driver.RawObservation, error) {
 		if reads++; reads > 1 {
@@ -242,7 +260,7 @@ func TestFailurePictureUnderTheSystemOnIOS(t *testing.T) {
 			d := newFakeDriver(ios("com.example.app", rawLabel("", "Hello quokka-42", atLabel)))
 			s := New("sess_ios", d, redact.Policy{SecretValues: []string{"quokka-42"}}, time.Minute)
 			defer s.Close(context.Background())
-			s.KeepTyped(&TypedStore{}, "dev", true)
+			s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
 			if _, err := s.Observe(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -251,6 +269,35 @@ func TestFailurePictureUnderTheSystemOnIOS(t *testing.T) {
 				t.Fatalf("hidden places %v, err %v", got, err)
 			}
 		})
+	}
+}
+
+// The app can be back behind an alert, although another app or the home screen was read since.
+func TestFailurePictureAlertAfterAnotherAppOnIOS(t *testing.T) {
+	ios := func(app, class string) driver.RawObservation {
+		o := sampleObs(&driver.RawNode{Class: class, AccessibilityLabel: "Allow?", Bounds: driver.Bounds{0, 1200, 1080, 1920}})
+		o.Platform, o.AppID, o.Window = driver.IOS, app, app
+		return o
+	}
+	for _, away := range []driver.RawObservation{ios("com.apple.mobilesafari", "XCUIElementTypeOther"), ios("com.apple.springboard", "XCUIElementTypeIcon")} {
+		form := ios("com.example.app", "XCUIElementTypeOther")
+		form.Root.Children = append(form.Root.Children, rawLabel("", "Hello quokka-42", atLabel))
+		d := newFakeDriver(form)
+		s := New("sess_ios_back", d, redact.Policy{SecretValues: []string{"quokka-42"}}, time.Minute)
+		defer s.Close(context.Background())
+		s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
+		if _, err := s.Observe(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := pictureOf(s, d, away); err != nil || len(got) != 0 {
+			t.Fatalf("%s: hidden places %v, err %v", away.AppID, got, err)
+		}
+		if got, err := pictureOf(s, d, ios("com.apple.springboard", "XCUIElementTypeAlert")); err != nil || len(got) != 4 {
+			t.Fatalf("an alert after %s: hidden places %v, err %v, want everything around it", away.AppID, got, err)
+		}
+		if got, err := pictureOf(s, d, ios("com.apple.CoreAuthUI", "XCUIElementTypeOther")); errcode.CodeOf(err) != errcode.PolicyDenied {
+			t.Fatalf("the face prompt after %s: hidden places %v, err %v, want no picture", away.AppID, got, err)
+		}
 	}
 }
 
@@ -268,7 +315,7 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 		d := newFakeDriver(form)
 		s := New("sess_launch", d, redact.Policy{}, time.Minute)
 		t.Cleanup(func() { s.Close(context.Background()) })
-		s.KeepTyped(&TypedStore{}, "dev", true)
+		s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
 		if _, err := s.Observe(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -279,7 +326,7 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 		if _, _, err := s.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
 			t.Fatal(err)
 		}
-		s.KeepTyped(s.typed, "dev", true)
+		s.KeepTyped(s.typed, "dev", "com.example.app")
 		if got, err := pictureOf(s, d, page("2", "com.android.systemui")); errcode.CodeOf(err) != errcode.PolicyDenied {
 			t.Fatalf("hidden places %v, err %v, want no picture", got, err)
 		}
@@ -299,7 +346,7 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 			t.Fatal(err)
 		}
 		refused(t, s, d, page("2", "com.example.app"))
-		s.KeepTyped(s.typed, "dev", true)
+		s.KeepTyped(s.typed, "dev", "com.example.app")
 		refused(t, s, d, page("3", "com.android.systemui"))
 		refused(t, s, d, page("2", "com.example.app"))
 	})
@@ -313,7 +360,7 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 			if got, err := pictureOf(s, d, dialog); err != nil || len(got) != 4 {
 				t.Fatalf("the dialog: hidden places %v, err %v", got, err)
 			}
-			s.KeepTyped(s.typed, "dev", true)
+			s.KeepTyped(s.typed, "dev", "com.example.app")
 		}
 		if _, err := pictureOf(s, d, dialog); err != nil {
 			t.Fatal(err)
@@ -322,7 +369,7 @@ func TestFailurePictureCoveredAfterALaunch(t *testing.T) {
 	})
 	t.Run("a sheet that opens while typing", func(t *testing.T) {
 		s, d := setUp(t)
-		s.KeepTyped(s.typed, "dev", true)
+		s.KeepTyped(s.typed, "dev", "com.example.app")
 		d.executeHook = func(context.Context, driver.ResolvedAction) (driver.ActionResult, error) {
 			d.observeHook = func(context.Context) (driver.RawObservation, error) { return page("2", "com.example.app"), nil }
 			return driver.ActionResult{Outcome: driver.OutcomeConfirmed}, nil
@@ -350,7 +397,7 @@ func TestFailurePictureAcrossSessions(t *testing.T) {
 	store := &TypedStore{}
 	d := newFakeDriver(loginScreen("", "Nobody"))
 	first := New("sess_1", d, redact.Policy{}, time.Minute)
-	first.KeepTyped(store, "dev", true)
+	first.KeepTyped(store, "dev", "com.example.app")
 	if _, _, err := first.Do(context.Background(), fillWithText("zebra-7"), allowExample); err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +406,7 @@ func TestFailurePictureAcrossSessions(t *testing.T) {
 	d = newFakeDriver(loginScreen("", "Nobody"))
 	second := New("sess_2", d, redact.Policy{}, time.Minute)
 	defer second.Close(context.Background())
-	second.KeepTyped(store, "dev", true)
+	second.KeepTyped(store, "dev", "com.example.app")
 	got, err := pictureOf(second, d, sampleObs(rawLabel("", "Last user: zebra-7", atLabel)))
 	if err != nil || !slices.Equal(got, []driver.Bounds{atLabel}) {
 		t.Fatalf("hidden places %v, err %v", got, err)
