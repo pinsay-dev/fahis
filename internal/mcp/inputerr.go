@@ -46,6 +46,9 @@ func inputMessage(tool string, doc any, ve *jsonschema.ValidationError) string {
 			if msg := unknownToAll(tool, open, len(node.InstanceLocation), objectAt(doc, node.InstanceLocation)); certain && msg != "" {
 				return "invalid input at " + location(doc, node.InstanceLocation) + ": " + msg
 			}
+			if msg := anyRequiredOf(node, open, len(node.InstanceLocation)); certain && msg != "" {
+				return "invalid input at " + location(doc, node.InstanceLocation) + ": " + msg
+			}
 			certain = false
 			node = open[0]
 			continue
@@ -117,6 +120,24 @@ func constError(b *jsonschema.ValidationError, depth int) *jsonschema.Validation
 		}
 	}
 	return nil
+}
+
+// anyRequiredOf returns "must set at least one of ..." when node is an anyOf whose open branches each fail only
+// by missing a single required field at depth (such as a selector with only state or within), or "" otherwise.
+func anyRequiredOf(node *jsonschema.ValidationError, branches []*jsonschema.ValidationError, depth int) string {
+	if _, ok := node.ErrorKind.(*kind.AnyOf); !ok || len(branches) == 0 {
+		return ""
+	}
+	fields := make([]string, 0, len(branches))
+	for _, b := range branches {
+		req, ok := b.ErrorKind.(*kind.Required)
+		if !ok || len(b.InstanceLocation) != depth || len(b.Causes) != 0 || len(req.Missing) != 1 {
+			return ""
+		}
+		fields = append(fields, req.Missing[0])
+	}
+	slices.Sort(fields)
+	return "must set at least one of " + quoteAll(fields)
 }
 
 // unknownToAll describes the fields that no branch accepts, or returns "" when there is none.

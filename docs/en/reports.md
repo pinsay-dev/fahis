@@ -144,7 +144,7 @@ Checked on Chrome 159 and Chromium 63 (browser TV targets) and, with `fill` and 
 
 **What it cannot tell**
 
-- "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing. In the iPhone runs above the device replied to `backspace`, and the field kept its text.
+- "Sent" means that the browser or device replied. Whether the page or app received or handled the key is unknown. With the focus inside an embedded frame, for example, the browser replies and the page's own listener sees nothing. On one iPhone model in TestingBot the phone replied to `enter` and the app received nothing ([TestingBot](testingbot.md#9-capability-differences-from-a-local-emulator)).
 - A slow reply can be a sign that the page was busy. On a cloud device the connection adds to it.
 - On a worker target the keys are not available.
 - The timeline shows what happened around a key, not the cause.

@@ -674,7 +674,12 @@ func TestLabelValidate(t *testing.T) {
 		t.Fatalf("label only: %v", err)
 	}
 	err := Selector{}.Validate()
-	if err == nil || !strings.Contains(err.Error(), "role, text, name, label") {
-		t.Fatalf("empty selector err = %v", err)
+	want := "selector must set at least one of resourceId, resourceIdRegex, accessibilityId, accessibilityIdRegex, role, text, name, label"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("empty selector err = %v, want %q", err, want)
+	}
+	err = (Selector{State: &State{Focused: boolPtr(true)}}).Validate()
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("state-only selector err = %v, want %q", err, want)
 	}
 }
