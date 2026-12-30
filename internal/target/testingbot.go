@@ -43,7 +43,7 @@ type tbSession struct {
 	ios    *apple.Client // ios targets: the Apple driver's remote client; nil on android
 	app    string        // ios targets: the target's bundle id
 	appURL string
-	// notStarted: the hub could not start the app, so this session was opened without it (iPhones only read it).
+	// notStarted: the hub could not start the app, so this session was opened without it.
 	notStarted bool
 	info       CloudInfo
 	created    time.Time
@@ -465,7 +465,7 @@ func (x *TestingBot) wrap(ctx context.Context, o Options, t config.Target, tbs *
 		drv = ad
 		launch = func(ctx context.Context) error {
 			began := time.Now()
-			err := launchTB(ctx, hub, t.App, deviceLog)
+			err := launchTB(ctx, hub, t.App, deviceLog, tbs.notStarted)
 			if err == nil {
 				ad.NoteLaunched(began, "")
 			}
@@ -678,6 +678,8 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		warnings: warnings,
 		queued:   queued,
 		outcomes: map[string]CloudOutcome{},
+
+		notStarted: in.NoLaunch,
 	}, nil
 }
 
@@ -807,9 +809,26 @@ const launchPoll = 250 * time.Millisecond
 // launchTimeout is how long launchTB waits for the app (a variable so tests shorten it).
 var launchTimeout = 15 * time.Second
 
+// crashBehindMessage is startCrashed when the device's log records a crash of app since began, the launch that has just
+// seen it in front: for the hub, Android's own message "<app> keeps stopping" is a window of the app. It is asked only for
+// an app the hub could not start before.
+func crashBehindMessage(ctx context.Context, app string, began time.Time, deviceLog func(context.Context) (string, bool)) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(startEndedRecheck): // the app comes to the front before it has run its first lines
+	}
+	if log, ok := deviceLog(ctx); ok {
+		if detail := android.CrashWithin(log, app, time.Since(began)); detail != "" {
+			return startCrashed(detail)
+		}
+	}
+	return nil
+}
+
 // launchTB starts app on the cloud device and waits until it is the foreground package. An app that never got there and
 // does not run any more, or whose crash the device's log still holds, crashed (startCrashed).
-func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool)) error {
+func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func(context.Context) (string, bool), notStarted bool) error {
 	began := time.Now()
 	if err := hub.Execute(ctx, "mobile: activateApp", map[string]any{"appId": app}, nil, true); err != nil {
 		return err
@@ -822,6 +841,9 @@ func launchTB(ctx context.Context, hub *android.UIA2, app string, deviceLog func
 			return err
 		}
 		if pkg == app {
+			if notStarted {
+				return crashBehindMessage(ctx, app, began, deviceLog)
+			}
 			return nil
 		}
 		last = pkg

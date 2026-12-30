@@ -116,6 +116,54 @@ func TestTestingBotAppThatDidNotStartIsNotCalledCrashed(t *testing.T) {
 	}
 }
 
+// Android's own message "<app> keeps stopping" is a window of the app under test for the hub: the app looks like it is in
+// front, and only the phone's log says that it crashed. A crash before this launch, or of another process, is not this one.
+func TestTestingBotCrashMessageInFrontIsNotTheApp(t *testing.T) {
+	const at = "12-30 10:27:28.000"
+	crash := func(at, process string) string {
+		return at + "  900  900 E AndroidRuntime: Process: " + process + ", PID: 900\n" + at + "  900  900 E AndroidRuntime: java.lang.RuntimeException: secret words"
+	}
+	for name, tc := range map[string]struct {
+		log     string
+		crashed bool
+	}{
+		"crashed":             {crash(at, demoApp), true},
+		"alive":               {at + "  100  100 I ActivityManager: Start proc 900:" + demoApp + "/u0a1 for activity", false},
+		"crashed before this": {crash("12-30 10:20:00.000", demoApp), false},
+		"another process":     {crash(at, demoApp+":push"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shortLaunchWait(t)
+			srv, x := tbSetup(t)
+			srv.Hub["GET /appium/device/current_package"] = func([]byte) (int, string) { return 200, `{"value":"` + demoApp + `"}` }
+			srv.Hub["POST /execute/sync"] = func(b []byte) (int, string) {
+				if strings.Contains(string(b), "mobile: getDeviceTime") {
+					return 200, `{"value":"` + at + `"}`
+				}
+				return 200, `{"value":null}`
+			}
+			srv.Hub["POST /se/log"] = func([]byte) (int, string) {
+				var lines []map[string]string
+				for _, l := range strings.Split(tc.log, "\n") {
+					lines = append(lines, map[string]string{"message": l})
+				}
+				b, _ := json.Marshal(map[string]any{"value": lines})
+				return 200, string(b)
+			}
+			refuseStart(srv, fmt.Sprintf(androidNotStarted, demoApp), nil)
+			o := tbOpts(t, tbConfig(srv, nil), "s1", "a.fahis.yaml")
+			o.Launch = true
+			op, err := x.Open(t.Context(), o)
+			if err == nil {
+				_ = op.Session.Close(t.Context())
+			}
+			if errors.Is(err, driver.ErrAppCrashed) != tc.crashed || (err == nil) == tc.crashed || (err != nil && strings.Contains(err.Error(), "secret")) {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}
+
 // No second session: what is known is only that the app did not start, in plain words and with the code it had.
 func TestTestingBotAppDidNotStartInPlainWords(t *testing.T) {
 	srv, x := tbSetup(t)
