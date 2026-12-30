@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -43,9 +42,9 @@ type fakeSimRunner struct {
 	wdaAddr     string // what lsof prints after n
 	listenerCmd string // what ps prints
 	appPath     string // what simctl get_app_container prints; when set, ditto and the simctl reset commands succeed
-	// processes answers the list of the Mac's processes (ps -axo): n counts the lists from 0.
-	processes func(n int) string
-	lists     int
+	// processes are the command lines of the Mac's processes (ps -axo), list after list (the last repeats; nil = ps fails).
+	processes []string
+	simLog    string // what the simulator's log show prints
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -68,8 +67,11 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 		if f.processes == nil {
 			return nil, []byte("no list"), io.ErrUnexpectedEOF
 		}
-		f.lists++
-		return []byte(f.processes(f.lists - 1)), nil, nil
+		list := f.processes[0]
+		if len(f.processes) > 1 {
+			f.processes = f.processes[1:]
+		}
+		return []byte(list), nil, nil
 	}
 	if name == "ps" && f.listenerCmd != "" {
 		return []byte(f.listenerCmd + "\n"), nil, nil
@@ -82,6 +84,10 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 			switch args[1] {
 			case "get_app_container":
 				return []byte(f.appPath + "\n"), nil, nil
+			case "spawn":
+				if len(args) > 4 && args[3] == "log" && args[4] == "show" {
+					return []byte(f.simLog), nil, nil
+				}
 			case "terminate", "uninstall", "install":
 				return nil, nil, nil
 			}
@@ -508,74 +514,51 @@ func TestAppleOpenOfAnAppThatEndsDuringItsLaunch(t *testing.T) {
 	}
 }
 
-// WDA does not answer while it waits for the launch of an app that died before it finished launching. The app is a process
-// of the Mac, so its end is seen there. A living app keeps its process, however slow it is.
+// WDA does not answer while it waits for the launch of an app that died before it finished launching. The simulator's log
+// says that the app ended, and how (the lines are of an iOS simulator on 2026-12-30). A living app is waited for.
 func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
-	const app, other = "/x/Demo.app/Demo", "  7 /sbin/launchd\n"
-	line := func(pid int, cmd string) string { return fmt.Sprintf("%5d %s\n", pid, cmd) }
+	const (
+		idle    = "/sbin/launchd\n"
+		running = idle + "/x/Demo.app/Demo\n"
+		crash   = "[app<" + appleApp + ">:60685] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2) code:SIGTRAP(5)>>."
+		exit    = "[app<" + appleApp + ">:31021] Process exited: <RBSProcessExitContext| voluntary>."
+		stopped = "[app<" + appleApp + ">:24117] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:runningboard(15) code:0>>."
+	)
+	entry := func(at time.Duration, message string) string {
+		b, _ := json.Marshal(map[string]string{"timestamp": time.Now().Add(at).Format("2006-01-02 15:04:05.000000-0700"), "eventMessage": message})
+		return string(b) + "\n"
+	}
+	const now, before = time.Hour, -time.Minute // seen from the start of the test: after every launch, and before
 	for name, tc := range map[string]struct {
-		processes func(n int) string
-		opens     bool // WDA answers in the end
+		log       string
+		processes []string
 		crash     bool
 	}{
-		"died": {func(n int) string {
-			if n == 1 || n == 2 {
-				return other + line(50, app)
-			}
-			return other
-		}, false, true},
-		"died twice, another copy was running before": {func(n int) string {
-			switch n {
-			case 0:
-				return other + line(40, app)
-			case 1, 4:
-				return other + line(50+n, app+" -AppleLanguages (en)")
-			}
-			return other
-		}, false, true},
-		"slow": {func(n int) string {
-			if n == 0 {
-				return other
-			}
-			return other + line(50, app)
-		}, true, false},
-		"started again and alive": {func(n int) string {
-			switch n {
-			case 0, 2, 3:
-				return other
-			case 1:
-				return other + line(50, app)
-			}
-			return other + line(51, app)
-		}, true, false},
-		"never seen": {func(int) string { return other }, true, false},
-		"the copy that ran before ended": {func(n int) string {
-			if n < 3 {
-				return other + line(40, app)
-			}
-			return other
-		}, true, false},
-		"only its extension ended": {func(n int) string {
-			if n == 1 {
-				return other + line(50, "/x/Demo.app/PlugIns/W.appex/W")
-			}
-			return other
-		}, true, false},
-		"no list of processes": {nil, true, false},
+		"crashed":                        {entry(now, stopped) + entry(now, crash) + `{"count":2,"finished":1}`, []string{idle}, true},
+		"ended itself, twice":            {entry(now, exit) + entry(now, exit), []string{idle}, true},
+		"only its extension runs":        {entry(now, crash), []string{idle + "/x/Demo.app/PlugIns/W.appex/W\n"}, true},
+		"slow":                           {entry(now, stopped), []string{running}, false},
+		"started again and alive":        {entry(now, exit), []string{running}, false},
+		"started again a moment later":   {entry(now, exit), []string{idle, running}, false},
+		"stopped by WDA, not yet begun":  {entry(now, stopped), []string{idle}, false},
+		"an earlier test's crash":        {entry(before, crash), []string{idle}, false},
+		"another app's crash":            {entry(now, strings.Replace(crash, appleApp, appleApp+"2", 1)), []string{idle}, false},
+		"nothing in the log":             {"", []string{idle}, false},
+		"the processes cannot be listed": {entry(now, crash), nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			every, gone := startWatchEvery, startWatchGone
-			startWatchEvery, startWatchGone = 10*time.Millisecond, 80*time.Millisecond
-			t.Cleanup(func() { startWatchEvery, startWatchGone = every, gone })
+			after, every, gone := startAskAfter, startAskEvery, startGone
+			startAskAfter, startAskEvery, startGone = 20*time.Millisecond, 10*time.Millisecond, 20*time.Millisecond
+			t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
 			fx := newAppleFixture(t)
-			fx.run.appPath, fx.run.processes, fx.wda.hang = "/x/Demo.app", tc.processes, 400*time.Millisecond
-			if !tc.opens {
+			fx.run.appPath, fx.run.processes, fx.run.simLog, fx.wda.hang = "/x/Demo.app", tc.processes, tc.log, 300*time.Millisecond
+			if tc.crash {
 				fx.wda.hang = time.Minute
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			o, err := fx.opener.Open(ctx, fx.opts)
-			if tc.opens {
+			if !tc.crash {
 				if err != nil {
 					t.Fatal(err)
 				}
