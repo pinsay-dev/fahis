@@ -39,7 +39,14 @@ func loginScreen(text, label string) driver.RawObservation {
 // typedPicture types text on an empty login screen, shows then, and returns the places a failure picture hides.
 func typedPicture(t *testing.T, text string, then driver.RawObservation, p redact.Policy) ([]driver.Bounds, error) {
 	t.Helper()
-	d := newFakeDriver(loginScreen("", "Nobody"))
+	form := loginScreen("", "Nobody")
+	form.FrontWindow, then.FrontWindow = "1", "1"
+	return typedPictureFrom(t, text, form, then, p)
+}
+
+func typedPictureFrom(t *testing.T, text string, form, then driver.RawObservation, p redact.Policy) ([]driver.Bounds, error) {
+	t.Helper()
+	d := newFakeDriver(form)
 	s := New("sess_typed", d, p, time.Minute)
 	t.Cleanup(func() { s.Close(context.Background()) })
 	s.KeepTyped(&TypedStore{}, "dev", "com.example.app")
@@ -47,6 +54,30 @@ func typedPicture(t *testing.T, text string, then driver.RawObservation, p redac
 		t.Fatalf("fill: %v", err)
 	}
 	return pictureOf(s, d, then)
+}
+
+// Without the id of the window in front a sheet over the form looks like the form itself, with its text gone.
+func TestFailurePictureWithoutWindowIDs(t *testing.T) {
+	sheet := sampleObs(rawLabel("", "Sheet", atOther))
+	if got, err := typedPictureOn(t, "zebra-7", "", sheet); errcode.CodeOf(err) != errcode.PolicyDenied {
+		t.Fatalf("a screen without the text: hidden places %v, err %v, want no picture", got, err)
+	}
+	if got, err := typedPictureOn(t, "zebra-7", "", loginScreen("zebra-7", "Nobody")); err != nil || !slices.Equal(got, []driver.Bounds{atField}) {
+		t.Fatalf("the form: hidden places %v, err %v", got, err)
+	}
+	home := sampleObs(rawLabel("", "Home", atOther))
+	home.Window = homeActivity
+	if got, err := typedPictureOn(t, "zebra-7", "", home); err != nil || len(got) != 0 {
+		t.Fatalf("another activity: hidden places %v, err %v", got, err)
+	}
+}
+
+// typedPictureOn is typedPicture on an Android whose window in front has the id window ("" when it is not told).
+func typedPictureOn(t *testing.T, text, window string, then driver.RawObservation) ([]driver.Bounds, error) {
+	t.Helper()
+	form := loginScreen("", "Nobody")
+	form.FrontWindow, then.FrontWindow = window, window
+	return typedPictureFrom(t, text, form, then, redact.Policy{})
 }
 
 func pictureOf(s *Session, d *fakeDriver, shows driver.RawObservation) ([]driver.Bounds, error) {

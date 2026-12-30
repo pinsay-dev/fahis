@@ -260,6 +260,12 @@ func hides(raw *driver.RawObservation, at driver.Bounds) bool {
 	return raw.AppID != "" && (!android || activity != "") && covers(at, raw.Viewport) && !liesOver(raw)
 }
 
+// unnamed reports whether raw is of an Android whose server does not tell the id of the window in front: another window of
+// the same screen then looks like the same window.
+func unnamed(raw *driver.RawObservation) bool {
+	return raw.FrontWindow == "" && (raw.Platform == driver.Android || raw.Platform == driver.AndroidTV)
+}
+
 // contentOf narrows at, the place of Android's window in front, to the first box in it that holds more than one other.
 func contentOf(raw *driver.RawObservation, at driver.Bounds) driver.Bounds {
 	n := raw.Root
@@ -332,7 +338,7 @@ func (s *Session) noteFront(raw *driver.RawObservation) {
 	places, err := s.shownPlaces(st, raw, true)
 	if err != nil || len(places) > 0 {
 		f.withText[window] = screen
-	} else {
+	} else if !unnamed(raw) {
 		delete(f.withText, window)
 	}
 	if !liesOver(raw) {
@@ -411,7 +417,8 @@ func (s *Session) typedPlaces(raw *driver.RawObservation) ([]driver.Bounds, erro
 		// One rule: a window that showed something to hide is out of sight only when the window in front belongs to the very
 		// screen that covered it. In every other case (a prompt of the system, another screen) it may be back, unread.
 		by, ok := f.covered[w]
-		behind = behind || w != window && (!ok || by != screen || liesOver(raw))
+		other := w != window || unnamed(raw) && len(places) == 0
+		behind = behind || other && (!ok || by != screen || liesOver(raw))
 	}
 	if !behind {
 		return places, nil
