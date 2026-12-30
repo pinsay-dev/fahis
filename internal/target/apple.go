@@ -349,9 +349,11 @@ func createLaunched(ctx context.Context, sim apple.Simctl, run apple.Runner, c *
 	wctx, cancel := context.WithCancelCause(ctx)
 	watched := make(chan struct{})
 	began := time.Now()
+	var unknown error
 	go func() {
 		defer close(watched)
-		if startEnded(wctx, sim, run, udid, app, began) {
+		var ended bool
+		if ended, unknown = startEnded(wctx, sim, run, udid, app, began); ended {
 			cancel(errStartEnded)
 		}
 	}()
@@ -361,13 +363,19 @@ func createLaunched(ctx context.Context, sim apple.Simctl, run apple.Runner, c *
 	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(wctx), errStartEnded) {
 		return startCrashed("its process ended before it finished launching")
 	}
+	if e, ok := errcode.As(err); ok && unknown != nil && e.Code == errcode.ActionTimeout {
+		out := *e
+		out.Message += fmt.Sprintf("; whether the app %s ended is not known: %v", app, unknown)
+		return &out
+	}
 	return err
 }
 
 // startEnded asks until ctx ends whether app, launched after began, ended by itself, and reports true when it did: the
 // simulator's log says so (a crash or an exit of its own, not a stop by the system or by WDA), and no process of the app runs
-// then nor startGone later. A slow app has not ended, and one that was started again runs.
-func startEnded(ctx context.Context, sim apple.Simctl, run apple.Runner, udid, app string, began time.Time) bool {
+// then nor startGone later. A slow app has not ended, and one that was started again runs. The error says why the last answer
+// is not known.
+func startEnded(ctx context.Context, sim apple.Simctl, run apple.Runner, udid, app string, began time.Time) (bool, error) {
 	pause := func(d time.Duration) bool {
 		select {
 		case <-ctx.Done():
@@ -376,23 +384,38 @@ func startEnded(ctx context.Context, sim apple.Simctl, run apple.Runner, udid, a
 			return true
 		}
 	}
+	var unknown error
 	if !pause(startAskAfter) {
-		return false
+		return false, nil
 	}
 	path, err := sim.AppPath(ctx, udid, app)
-	if err != nil || path == "" {
-		return false
+	if err != nil {
+		return false, err
 	}
-	idle := func() bool {
+	idle := func() (bool, error) {
 		all, err := apple.Processes(ctx, run)
-		return err == nil && !slices.ContainsFunc(all, func(cmd string) bool { return apple.RunsApp(cmd, path) })
+		return err == nil && !slices.ContainsFunc(all, func(cmd string) bool { return apple.RunsApp(cmd, path) }), err
+	}
+	ask := func() (bool, error) {
+		if ended, err := sim.AppEnded(ctx, udid, app, began); err != nil || !ended {
+			return false, err
+		}
+		if gone, err := idle(); err != nil || !gone || !pause(startGone) {
+			return false, err
+		}
+		return idle()
 	}
 	for {
-		if ended, err := sim.AppEnded(ctx, udid, app, began); err == nil && ended && idle() && pause(startGone) && idle() {
-			return ctx.Err() == nil
+		ended, err := ask()
+		if ctx.Err() != nil {
+			return false, unknown
 		}
+		if ended {
+			return true, nil
+		}
+		unknown = err
 		if !pause(startAskEvery) {
-			return false
+			return false, unknown
 		}
 	}
 }

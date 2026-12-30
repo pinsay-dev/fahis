@@ -44,7 +44,9 @@ type fakeSimRunner struct {
 	appPath     string // what simctl get_app_container prints; when set, ditto and the simctl reset commands succeed
 	// processes are the command lines of the Mac's processes (ps -axo), list after list (the last repeats; nil = ps fails).
 	processes []string
-	simLog    string // what the simulator's log show prints
+	simLog    string // what the simulator's log show prints; the third reading closes asked: two answers were judged
+	readings  int
+	asked     chan struct{}
 }
 
 func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.Reader) ([]byte, []byte, error) {
@@ -86,6 +88,9 @@ func (f *fakeSimRunner) Run(_ context.Context, name string, args []string, _ io.
 				return []byte(f.appPath + "\n"), nil, nil
 			case "spawn":
 				if len(args) > 4 && args[3] == "log" && args[4] == "show" {
+					if f.readings++; f.readings == 3 && f.asked != nil {
+						close(f.asked)
+					}
 					return []byte(f.simLog), nil, nil
 				}
 			case "terminate", "uninstall", "install":
@@ -112,8 +117,8 @@ type fakeWDAServer struct {
 	state int
 	// notLaunched: a session for an app is refused as WDA does when the app does not run right after its launch.
 	notLaunched bool
-	// hang: a session for an app is not answered for this long (WDA waits for the app's launch), then it is opened.
-	hang time.Duration
+	// hold: a session for an app is opened only when this is closed (WDA waits for the app's launch); nil = at once.
+	hold <-chan struct{}
 }
 
 func newFakeWDAServer(t *testing.T) *fakeWDAServer {
@@ -132,7 +137,7 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		f.bodies[key] = string(b)
 		fail, ended, state := f.failStart, f.ended, f.state
 		refused := f.notLaunched && strings.Contains(string(b), "bundleId")
-		hang := f.hang
+		hold := f.hold
 		f.mu.Unlock()
 		reply := func(code int, v any) {
 			w.Header().Set("Content-Type", "application/json")
@@ -141,11 +146,11 @@ func newFakeWDAServer(t *testing.T) *fakeWDAServer {
 		}
 		switch key {
 		case "POST /session":
-			if hang > 0 && strings.Contains(string(b), "bundleId") {
+			if hold != nil && strings.Contains(string(b), "bundleId") {
 				select {
 				case <-r.Context().Done():
 					return
-				case <-time.After(hang):
+				case <-hold:
 				}
 			}
 			if fail {
@@ -553,9 +558,10 @@ func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
 			startAskAfter, startAskEvery, startGone = 20*time.Millisecond, 10*time.Millisecond, 20*time.Millisecond
 			t.Cleanup(func() { startAskAfter, startAskEvery, startGone = after, every, gone })
 			fx := newAppleFixture(t)
-			fx.run.appPath, fx.run.processes, fx.run.simLog, fx.wda.hang = "/x/Demo.app", tc.processes, tc.log, 300*time.Millisecond
-			if tc.crash {
-				fx.wda.hang = time.Minute
+			fx.run.appPath, fx.run.processes, fx.run.simLog = "/x/Demo.app", tc.processes, tc.log
+			if fx.wda.hold = make(chan struct{}); !tc.crash {
+				fx.run.asked = make(chan struct{})
+				fx.wda.hold = fx.run.asked
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
@@ -572,6 +578,22 @@ func TestAppleOpenOfAnAppThatDiesBeforeItsLaunchCompletes(t *testing.T) {
 			}
 			leaseFree(t, fx)
 		})
+	}
+}
+
+// When the Mac cannot say whether the app ended, the timeout stays a timeout and says so.
+func TestAppleOpenSaysWhenTheEndOfTheAppIsNotKnown(t *testing.T) {
+	after, every := startAskAfter, startAskEvery
+	startAskAfter, startAskEvery = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { startAskAfter, startAskEvery = after, every })
+	fx := newAppleFixture(t) // no appPath: simctl get_app_container fails
+	fx.wda.hold = make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	_, err := fx.opener.Open(ctx, fx.opts)
+	wantCode(t, err, errcode.ActionTimeout)
+	if errors.Is(err, driver.ErrAppCrashed) || !strings.Contains(err.Error(), "ended is not known: ") {
+		t.Fatalf("%v", err)
 	}
 }
 

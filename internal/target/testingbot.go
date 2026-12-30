@@ -636,6 +636,9 @@ func (x *TestingBot) create(ctx context.Context, o Options, name string, t confi
 		}
 		in.NoLaunch = true
 		if rerr := open(); rerr != nil {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return nil, ctx.Err()
+			}
 			return nil, appDidNotStart(t.App, err, rerr)
 		}
 		err = nil

@@ -252,6 +252,17 @@ func TestTestingBotSecondSessionOnlyWhenItCanHelp(t *testing.T) {
 			t.Fatalf("%d sessions without the start, want one for each test", without.Load())
 		}
 	})
+	t.Run("cancelled while it is asked for", func(t *testing.T) {
+		srv, x := tbSetup(t)
+		ctx := &endedCtx{Context: t.Context()}
+		refuseStart(srv, fmt.Sprintf(androidNotStarted, demoApp), func() (int, string) {
+			ctx.end(context.Canceled)
+			return 500, hubError("gone")
+		})
+		if _, err := x.Open(ctx, tbOpts(t, tbConfig(srv, nil), "s1", "a.fahis.yaml")); !errors.Is(err, context.Canceled) {
+			t.Fatalf("%v", err)
+		}
+	})
 	for name, cause := range map[string]error{"cancelled": context.Canceled, "time is over": context.DeadlineExceeded} {
 		t.Run(name, func(t *testing.T) {
 			srv, x := tbSetup(t)
