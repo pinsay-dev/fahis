@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.25 (2026-12-30)
 
 ### Changed
 - Failure screenshots (`privacy.failureScreenshots: masked`, the default): the picture of a failed step now also hides the text the run typed with `fill`, in its field, also when the app groups or cuts it, and wherever else the screen shows it; a text of 1 or 2 characters only where it stands alone. Until now only values of `secret`, `sensitiveIds`, `sensitiveLabels` and password fields were painted. `explicit` stays as captured, and MCP pictures and baselines are unchanged ([The failure screenshot](docs/en/negative-tests.md#the-failure-screenshot)). Proven on a Galaxy S23 (Android 13) and an iPhone 16 (iOS 26.5) on TestingBot, and on Chrome 159.0.8154.113 and Chromium 63.0.3239.0 (browser TV targets); no TV was run.
