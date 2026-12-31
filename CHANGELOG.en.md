@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Changed
+- iPhone, app laid out right to left: iOS can leave the Done, Go, Search, Send or Return key of its keyboard out of what it reports, and a `tap` by its id then ends with `ELEMENT_NOT_FOUND`. The message now says so and names the way out, `press_key` with `enter` ([YAML Tests](docs/en/yaml-tests.md#the-return-key-of-the-iphone-keyboard)). The step still fails: Fahis does not guess where the key is. Proven on TestingBot's iPhone 17 (iOS 27.0) and iPhone Air (27.2).
+
 ## 0.1.28 (2026-12-31)
 
 ### Changed
