@@ -2,7 +2,7 @@
 
 [العربية](CHANGELOG.md)
 
-## Unreleased
+## 0.1.28 (2026-12-31)
 
 ### Changed
 - MCP: the `text` of a `fill` now has its own description in the schema; it says to give either `text` or `secretEnv`. Unit test.
