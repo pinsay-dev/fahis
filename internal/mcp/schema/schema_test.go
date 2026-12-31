@@ -21,6 +21,38 @@ const (
 	pred = `{"kind":"exists","selector":{"role":"button"}}`
 )
 
+// TestFillTextIsDescribed: a client reads what text is, and that secretEnv is the other choice, from the schema itself.
+func TestFillTextIsDescribed(t *testing.T) {
+	raw, err := Defs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Defs struct {
+			Action struct {
+				OneOf []struct {
+					Properties map[string]struct {
+						Const       string `json:"const"`
+						Description string `json:"description"`
+					} `json:"properties"`
+				} `json:"oneOf"`
+			} `json:"Action"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range doc.Defs.Action.OneOf {
+		if a.Properties["op"].Const == "fill" {
+			if d := a.Properties["text"].Description; !strings.Contains(d, "secretEnv") {
+				t.Fatalf("description of fill text = %q", d)
+			}
+			return
+		}
+	}
+	t.Fatal("no fill action in the schema")
+}
+
 func TestToolNames(t *testing.T) {
 	want := []string{"start_session", "get_screen", "get_screen_diff", "execute_batch", "press_dpad", "wait_for",
 		"assert_state", "get_focused_element", "capture_screenshot", "save_test", "end_session", "get_docs"}
