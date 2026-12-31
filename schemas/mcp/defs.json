@@ -75,6 +75,7 @@
               "$ref": "#/$defs/Target"
             },
             "text": {
+              "description": "The text fill enters in the field. Give either text or secretEnv, not both; use secretEnv for a password or another secret.",
               "maxLength": 65536,
               "type": "string"
             }

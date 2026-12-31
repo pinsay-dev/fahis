@@ -35,6 +35,19 @@ var (
 	binErr  error
 )
 
+// binDir is the folder fahisBin builds into; TestMain removes it.
+var binDir string
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if binDir != "" {
+		if err := os.RemoveAll(binDir); err != nil {
+			fmt.Fprintln(os.Stderr, "remove the built fahis binary:", err)
+		}
+	}
+	os.Exit(code)
+}
+
 // repoRoot is the checkout this file lives in.
 func repoRoot() string {
 	_, file, _, _ := runtime.Caller(0)
@@ -62,6 +75,7 @@ func fahisBin(t *testing.T) string {
 			binErr = err
 			return
 		}
+		binDir = dir
 		binPath = filepath.Join(dir, "fahis")
 		if runtime.GOOS == "windows" {
 			binPath += ".exe"

@@ -1021,7 +1021,7 @@ The generated JSON files are committed and checked against this contract. Runtim
       "properties":{
         "op":{"enum":["tap","long_press","fill","swipe","navigate","press_dpad","launch","terminate","wait","assert","open_link","press_key","hide_keyboard","erase_text","clear_state","add_media"]},
         "target":{"$ref":"#/$defs/Target"},
-        "text":{"type":"string","maxLength":65536},
+        "text":{"type":"string","maxLength":65536,"description":"The text fill enters in the field. Give either text or secretEnv, not both; use secretEnv for a password or another secret."},
         "secretEnv":{"type":"string","pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},
         "replace":{"type":"boolean"},
         "inputMode":{"enum":["auto","set_text","ime"]},

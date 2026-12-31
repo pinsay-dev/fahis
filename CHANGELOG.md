@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.en.md)
 
+## غير منشور
+
+### تغيّر
+- MCP: صار للحقل `text` في `fill` وصف خاص به في المخطط، يقول أن تعطي إما `text` أو `secretEnv`. باختبار وحدة.
+
+### التوثيق
+- كيف تنقر مفتاح Done أو Go أو Search أو Send أو Return في لوحة مفاتيح iPhone: بمعرّفه لا بتسميته ([اختبارات YAML](docs/ar/yaml-tests.md#مفتاح-return-في-لوحة-مفاتيح-iphone)). لم يتغير شيء في فاحِص؛ فُحص بالإصدار 0.1.27 على iPhone 16 (iOS 26.5) وiPhone SE 2022 (17.5) وiPhone Air (27.2) في TestingBot.
+
 ## 0.1.27 (2026-12-30)
 
 ### تغيّر

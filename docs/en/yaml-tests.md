@@ -354,6 +354,25 @@ Most iPhone keyboards, such as the number pad, have no key that only closes them
 
 What you can do: `tap` the app's own button if its label is different, or, in the app, add a Done button to the keyboard bar or place the next button above the keyboard. When Return is safe in that form, press it yourself with `press_key: {key: enter}`; a number pad has no Return key.
 
+#### The Return key of the iPhone keyboard
+
+Many forms are sent only by the blue or gray key at the bottom of the iPhone keyboard. Its name follows the field: Done, Go, Search, Send or Return. While the keyboard is up, `tap` that key by its id, which starts with a capital letter:
+
+```yaml
+- id: type-query
+  fill: {target: {selector: {accessibilityId: search-field}}, text: "shoes"}
+- id: send-query
+  tap: {target: {selector: {accessibilityId: Search}}}
+```
+
+- The ids are `Done`, `Go`, `Search`, `Send` and `Return`. Do not use the label: the keyboard's label is in small letters (`done`), so `{role: button, label: {value: Done}}` does not find the key and ends with `ELEMENT_NOT_FOUND`. That selector finds the app's own Done button, also while the keyboard is up.
+- If an element of the app has the same id, the selector fits both. Give the app's element another id, or use `press_key`.
+- Do not put `hide_keyboard` before the tap. If it closes the keyboard, the key is gone. If the keyboard stays, as it usually does with Go, Search, Send and Return, the tap is refused with `PRECONDITION_FAILED`. In a field whose key is Done, `hide_keyboard` may press that key itself.
+- iOS sometimes leaves the key out of what it reports, although it is on the screen. The step then fails with `ELEMENT_NOT_FOUND`, unless an element of the app has the same id: then that element is tapped. Follow the tap with a check of what the key should change.
+- `press_key: {key: enter}` is the other way, and the first one to try: it does not have to find the key. See [TestingBot](testingbot.md#9-capability-differences-from-a-local-emulator) for the one iPhone that drops it.
+
+Proven on TestingBot with an app that counts what it receives: all five keys on iPhone 16 (iOS 26.5), iPhone SE 2022 (17.5) and iPhone Air (27.2), with an app's own Done button on the screen too. With the app in Arabic (`testingbot.locale: ar`) and an English keyboard the ids are the same: on iPhone 16 and iPhone Air every tap reached the app except one on iPhone 16, where iOS did not report the Go key. An iPhone 18 Pro (27.2) in Arabic did not report four of the five keys when the screen was read; no tap was tried there. An Arabic keyboard and simulators were not checked.
+
 #### Enter submits twice on Android
 
 On Android, `press_key: {key: enter}` presses the Enter key, as a physical keyboard does. It is not the action button (Done, Search, Go) of an on-screen keyboard. In a text field Android calls the app's `OnEditorActionListener` when the key goes down and, if the listener returned `true`, again when it goes up. An app that submits on every call then submits twice, for example two sign-in requests, and the second can make the sign-in fail. Android's own `SearchView` does the same. It happens without Fahis too; hiding or showing the phone's keyboard and `inputMode` do not prevent it.

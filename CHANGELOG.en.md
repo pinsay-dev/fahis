@@ -2,6 +2,14 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Changed
+- MCP: the `text` of a `fill` now has its own description in the schema; it says to give either `text` or `secretEnv`. Unit test.
+
+### Documentation
+- How to tap the Done, Go, Search, Send or Return key of the iPhone keyboard: by its id, not its label ([YAML Tests](docs/en/yaml-tests.md#the-return-key-of-the-iphone-keyboard)). Nothing changed in Fahis; checked with 0.1.27 on TestingBot's iPhone 16 (iOS 26.5), iPhone SE 2022 (17.5) and iPhone Air (27.2).
+
 ## 0.1.27 (2026-12-30)
 
 ### Changed
