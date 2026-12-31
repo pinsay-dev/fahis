@@ -4,10 +4,12 @@ package selector
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -126,7 +128,11 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 	}
 	matches := Find(s, els)
 	if len(matches) == 0 {
-		return -1, errcode.New(errcode.ElementNotFound, "selector matched 0 elements")
+		msg := "selector matched 0 elements"
+		if returnKeyLeftOut(s, els) {
+			msg += "; " + ReturnKeyHint
+		}
+		return -1, errcode.New(errcode.ElementNotFound, msg)
 	}
 	if len(matches) > 1 {
 		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
@@ -144,6 +150,35 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 		return -1, errcode.New(errcode.AmbiguousSelector, msg)
 	}
 	return matches[0], nil
+}
+
+// ReturnKeyHint ends the message of an ELEMENT_NOT_FOUND when iOS left the keyboard's Return key out of its tree.
+const ReturnKeyHint = "iOS did not report the Return key of the keyboard (Done, Go, Search, Send); if you meant that key, use press_key with key enter"
+
+// returnKeyLeftOut reports whether s is just the id of the iPhone keyboard's Return key and els show the iOS fault that
+// loses it: with a right-to-left layout iOS can list the keyboard's "more" key twice, with one frame, and no Return key.
+// Elements read through a remote worker carry no class, so they never show it.
+func returnKeyLeftOut(s Selector, els []distiller.Element) bool {
+	switch s.AccessibilityID {
+	case "Done", "Go", "Search", "Send", "Return":
+	default:
+		return false
+	}
+	bare := Selector{Atom: Atom{AccessibilityID: s.AccessibilityID, Role: s.Role}}
+	if s != bare || (s.Role != "" && s.Role != string(distiller.RoleButton)) {
+		return false // the selector asks for more than the key: it means an element of the app
+	}
+	var more []driver.Bounds
+	for _, el := range els {
+		if el.AccessibilityID != "more" || el.Identity.Class != "XCUIElementTypeKey" {
+			continue
+		}
+		if slices.Contains(more, el.Bounds) {
+			return true
+		}
+		more = append(more, el.Bounds)
+	}
+	return false
 }
 
 // onOneChain reports whether every match is an ancestor of the next one: a control and its own label.
