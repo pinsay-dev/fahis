@@ -155,32 +155,30 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 // ReturnKeyHint ends the message of an ELEMENT_NOT_FOUND when iOS left the keyboard's Return key out of its tree.
 const ReturnKeyHint = "iOS did not report the Return key of the keyboard (Done, Go, Search, Send); if you meant that key, use press_key with key enter"
 
-// returnKeyLeftOut reports whether s names the Return key of the iPhone keyboard by its id and els show the iOS fault that
-// loses it: with a right-to-left layout iOS can list the "more" key twice, with one frame, and no Return key.
+// returnKeyLeftOut reports whether s is just the id of the iPhone keyboard's Return key and els show the iOS fault that
+// loses it: with a right-to-left layout iOS can list the keyboard's "more" key twice, with one frame, and no Return key.
+// Elements read through a remote worker carry no class, so they never show it.
 func returnKeyLeftOut(s Selector, els []distiller.Element) bool {
 	switch s.AccessibilityID {
 	case "Done", "Go", "Search", "Send", "Return":
 	default:
 		return false
 	}
-	if s.Within != nil {
-		return false
+	bare := Selector{Atom: Atom{AccessibilityID: s.AccessibilityID, Role: s.Role}}
+	if s != bare || (s.Role != "" && s.Role != string(distiller.RoleButton)) {
+		return false // the selector asks for more than the key: it means an element of the app
 	}
-	space, twice := false, false
 	var more []driver.Bounds
 	for _, el := range els {
-		if el.Role != distiller.RoleButton {
+		if el.AccessibilityID != "more" || el.Identity.Class != "XCUIElementTypeKey" {
 			continue
 		}
-		switch el.AccessibilityID {
-		case "space":
-			space = true
-		case "more":
-			twice = twice || slices.Contains(more, el.Bounds)
-			more = append(more, el.Bounds)
+		if slices.Contains(more, el.Bounds) {
+			return true
 		}
+		more = append(more, el.Bounds)
 	}
-	return space && twice
+	return false
 }
 
 // onOneChain reports whether every match is an ancestor of the next one: a control and its own label.
