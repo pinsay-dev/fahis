@@ -4,10 +4,12 @@ package selector
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/distiller"
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -126,7 +128,11 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 	}
 	matches := Find(s, els)
 	if len(matches) == 0 {
-		return -1, errcode.New(errcode.ElementNotFound, "selector matched 0 elements")
+		msg := "selector matched 0 elements"
+		if returnKeyLeftOut(s, els) {
+			msg += "; " + ReturnKeyHint
+		}
+		return -1, errcode.New(errcode.ElementNotFound, msg)
 	}
 	if len(matches) > 1 {
 		labelCollision := s.Label != nil && matchProfile(s.Label.Match).Lossy() && hasDistinctValues(matches, els, labelValue(s.Label))
@@ -144,6 +150,37 @@ func Resolve(s Selector, els []distiller.Element) (int, error) {
 		return -1, errcode.New(errcode.AmbiguousSelector, msg)
 	}
 	return matches[0], nil
+}
+
+// ReturnKeyHint ends the message of an ELEMENT_NOT_FOUND when iOS left the keyboard's Return key out of its tree.
+const ReturnKeyHint = "iOS did not report the Return key of the keyboard (Done, Go, Search, Send); if you meant that key, use press_key with key enter"
+
+// returnKeyLeftOut reports whether s names the Return key of the iPhone keyboard by its id and els show the iOS fault that
+// loses it: with a right-to-left layout iOS can list the "more" key twice, with one frame, and no Return key.
+func returnKeyLeftOut(s Selector, els []distiller.Element) bool {
+	switch s.AccessibilityID {
+	case "Done", "Go", "Search", "Send", "Return":
+	default:
+		return false
+	}
+	if s.Within != nil {
+		return false
+	}
+	space, twice := false, false
+	var more []driver.Bounds
+	for _, el := range els {
+		if el.Role != distiller.RoleButton {
+			continue
+		}
+		switch el.AccessibilityID {
+		case "space":
+			space = true
+		case "more":
+			twice = twice || slices.Contains(more, el.Bounds)
+			more = append(more, el.Bounds)
+		}
+	}
+	return space && twice
 }
 
 // onOneChain reports whether every match is an ancestor of the next one: a control and its own label.
