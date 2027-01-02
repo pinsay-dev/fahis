@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,6 +91,26 @@ func TestValidateFindingsAreRedacted(t *testing.T) {
 		}
 		if out := stdout.String(); strings.Contains(out, secret) || !strings.Contains(out, "[REDACTED]") {
 			t.Errorf("%v: stdout = %s", pre, out)
+		}
+	}
+}
+
+// --promote changes the file by its real name and prints the name without the secret.
+func TestValidatePromoteHidesASecretFileName(t *testing.T) {
+	isolateEnv(t)
+	const secret = "hunter2-SECRET-value"
+	t.Setenv("FAHIS_T100_SECRET", secret)
+	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
+		"allowedSecretEnv": ["FAHIS_T100_SECRET"]}`)
+	for _, pre := range [][]string{nil, {"--json"}} {
+		testFile := writeCLIFile(t, t.TempDir(), secret+".fahis.yaml", cliHeader+"status: draft\n"+cliAssert)
+		var stdout, stderr bytes.Buffer
+		code := execute(context.Background(), append(pre, "--config", cfg, "validate", "--promote", testFile), &stdout, &stderr, deps{})
+		if code != errcode.ExitOK || strings.Contains(stdout.String(), secret) || !strings.Contains(stdout.String(), "[REDACTED]") {
+			t.Fatalf("%v: exit = %d, stdout = %s, stderr = %s", pre, code, stdout.String(), stderr.String())
+		}
+		if data, err := os.ReadFile(testFile); err != nil || !strings.Contains(string(data), "status: validated") {
+			t.Fatalf("%v: not promoted (err = %v):\n%s", pre, err, data)
 		}
 	}
 }
