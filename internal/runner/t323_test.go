@@ -17,13 +17,13 @@ func TestLoadAllProjectRoot(t *testing.T) {
 	call := func(f string) string { return "  - id: c\n    run_flow: {file: " + f + "}\n" + assertTitle }
 	in := writeTest(t, filepath.Join(proj, "tests"), "a.fahis.yaml", "", call("../common.fahis-flow.yaml"))
 	out := writeTest(t, filepath.Join(proj, "tests"), "b.fahis.yaml", "", call("../../common.fahis-flow.yaml"))
-	if _, err := loadAll([]string{in}, proj, "", nil); err != nil {
+	if _, err := loadAll([]string{in}, proj, ""); err != nil {
 		t.Fatalf("inside the project: %v", err)
 	}
-	if _, err := loadAll([]string{in}, "", "", nil); err == nil {
+	if _, err := loadAll([]string{in}, "", ""); err == nil {
 		t.Fatal("no project root: the test's folder confines the flow")
 	}
-	if _, err := loadAll([]string{out}, proj, "", nil); err == nil || !strings.Contains(err.Error(), "outside the project folder") {
+	if _, err := loadAll([]string{out}, proj, ""); err == nil || !strings.Contains(err.Error(), "outside the project folder") {
 		t.Fatalf("err = %v", err)
 	}
 }

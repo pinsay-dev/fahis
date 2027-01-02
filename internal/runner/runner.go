@@ -242,11 +242,14 @@ func Run(ctx context.Context, files []string, o Options) (*RunResult, error) {
 		return nil, errcode.New(errcode.InvalidInput, "no test files")
 	}
 
-	tests, err := loadAll(files, o.ProjectRoot, o.Config.MatchProfile(), o.Vars)
+	tests, err := loadAll(files, o.ProjectRoot, o.Config.MatchProfile())
 	if err != nil {
 		return nil, err
 	}
 	if tests, err = selectByTags(tests, o.Tags, o.Log); err != nil {
+		return nil, err
+	}
+	if err := applyVars(tests, o.Vars); err != nil { // after the tags: only the tests that run count
 		return nil, err
 	}
 
@@ -353,7 +356,7 @@ func noTarget(lt loadedTest, targets []string) TestResult {
 	}
 }
 
-func loadAll(files []string, root string, match arabic.Profile, vars map[string]string) ([]loadedTest, error) {
+func loadAll(files []string, root string, match arabic.Profile) ([]loadedTest, error) {
 	var bad []string
 	var out []loadedTest
 	for _, f := range files {
@@ -381,13 +384,10 @@ func loadAll(files []string, root string, match arabic.Profile, vars map[string]
 	if len(bad) > 0 {
 		return nil, errcode.New(errcode.InvalidInput, fmt.Sprintf("run needs validated test files: %s. Check each with `fahis validate --strict=false <file>`; when it shows no issue, set `status: validated` in the file (or run `fahis validate --promote <file>`)", strings.Join(bad, "; ")))
 	}
-	if err := applyVars(out, vars); err != nil {
-		return nil, err
-	}
 	return out, nil
 }
 
-// applyVars replaces, in every test that declares it, the value of each --var variable. A name that no loaded
+// applyVars replaces, in every test that declares it, the value of each --var variable. A name that no selected
 // test declares as a variable (a secret name does not count) fails the run before any device work.
 func applyVars(tests []loadedTest, vars map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(vars)) {

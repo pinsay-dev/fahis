@@ -109,7 +109,7 @@ fahis run tests/ --target android-dev --var city=riyadh --var userName="مستخ
 ```
 
 - The name must match `[A-Za-z_][A-Za-z0-9_]*`. A variable's value applies to every selected test that declares it.
-- A name that no selected test declares as a variable (a secret name does not count) fails the run with `INVALID_INPUT` before any device is touched: `--var city: no selected test declares it`.
+- A name that no selected test declares as a variable (a secret name does not count) fails the run with `INVALID_INPUT` before any device is touched: `--var city: no selected test declares it`. With `--tag`, only the tests that the tags select count.
 - A value replaces only the declared one; it goes through the same single-pass `${name}` expansion, so it may appear in fill text, selector values, `resourceId`, `accessibilityId`, the ID regexes, `contains`, `regex`, `url`, `appId` and `files` ([YAML Tests](yaml-tests.md#variables-and-secrets)). `--var` cannot set a secret, a capture or a flow parameter.
 
 ### `fahis ecr`
