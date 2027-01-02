@@ -85,13 +85,7 @@ func (s *Server) startJournal(id string, sess *session.Session, snap *snapshot.S
 	}
 	r := &recorder{j: j, now: s.cfg.Now}
 	r.secrets = func() []string {
-		out := sess.RedactPolicy().SecretValues
-		for _, env := range allowedEnv {
-			if v := os.Getenv(env); v != "" {
-				out = append(out, v)
-			}
-		}
-		return out
+		return append(sess.RedactPolicy().SecretValues, envSecrets(allowedEnv)...)
 	}
 	var names []string
 	for n, c := range caps {

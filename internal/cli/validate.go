@@ -12,6 +12,7 @@ import (
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
+	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
@@ -130,11 +131,16 @@ func (a *app) newValidateCmd() *cobra.Command {
 			if promote {
 				strict = false
 			}
+			secrets := redact.Policy{SecretValues: a.redactPolicy.SecretValues}
 			out := make([]validateFile, 0, len(files))
 			var notes []string
 			bad := false
 			for _, f := range files {
 				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile(), a.lang)
+				for i := range vf.Issues { // a finding can quote the file: secret values are hidden, as in a run record
+					is := &vf.Issues[i]
+					is.Message, is.text = redact.Text(is.Message, secrets), redact.Text(is.text, secrets)
+				}
 				if promote && vf.Status == string(testspec.StatusDraft) && len(vf.Issues) == 0 {
 					ok, err := promoteDraft(f)
 					if err != nil {

@@ -16,7 +16,7 @@ Sensitive content is identified from:
 - Platform secure/password metadata.
 - Project-configured `privacy.sensitiveIds` and `privacy.sensitiveLabels`.
 - Explicit secret values and `allowedSecretEnv` references.
-- Optional conservative email and phone detectors.
+- Optional conservative email and phone detectors. They run on what the CLI writes to stderr and on the error message of `--json`: a number of 8 digits or more is masked, in Arabic digits too. A date written as `2026-12-20` stays, unless another number is next to it.
 
 Redacted values are replaced with `[REDACTED]` without revealing original length or a hash. Sensitive status propagates through duplicate labels and known descendant exposures. If an element ID itself contains sensitive data, it is redacted and cannot be exported as a locator.
 

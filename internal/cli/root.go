@@ -79,6 +79,7 @@ type app struct {
 	lang              i18n.Lang
 	loaded            config.Loaded
 	configLoaded      bool
+	redactPolicy      redact.Policy // of redactWriter; errors in --json output go through it too
 	redactWriter      io.WriteCloser
 	logger            *slog.Logger
 	suppressJSONError bool
@@ -147,6 +148,7 @@ func (a *app) setRedactionPolicy(p redact.Policy) {
 	if a.redactWriter != nil {
 		_ = a.redactWriter.Close()
 	}
+	a.redactPolicy = p
 	a.redactWriter = redact.NewWriter(a.stderr, p)
 	lvl := parseSlogLevel(a.logLevel)
 	a.logger = slog.New(slog.NewTextHandler(a.redactWriter, &slog.HandlerOptions{Level: lvl}))
@@ -301,13 +303,13 @@ func errorExitCode(err error) int {
 	return errcode.ExitInvalidInput
 }
 
-// errorMessage is the message reportError prints for err.
+// errorMessage is the message reportError prints for err, redacted as on stderr.
 func (a *app) errorMessage(err error) string {
 	code, detail := errcode.InvalidInput, err.Error()
 	if e, ok := errcode.As(err); ok {
 		code, detail = e.Code, e.Message
 	}
-	return i18n.T(a.lang, "error."+string(code), detail)
+	return redact.Text(i18n.T(a.lang, "error."+string(code), detail), a.redactPolicy)
 }
 
 func (a *app) reportError(err error) int {
@@ -341,7 +343,7 @@ func (a *app) reportError(err error) int {
 			OK: false,
 			Error: jsonErrorDetail{
 				Code:      code,
-				Message:   msg,
+				Message:   redact.Text(msg, a.redactPolicy),
 				Retryable: retryable,
 				Outcome:   outcome,
 			},

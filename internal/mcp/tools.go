@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/pinsay-dev/fahis/internal/redact"
 	"image/png"
+	"os"
 	"strings"
 	"time"
 
@@ -90,14 +91,14 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 		return failResult(toolFailure{err: schemaErr})
 	}
 	if err := cmp.Or(strictErr, schemaErr); err != nil {
-		return failResult(toolFailure{err: err})
+		return failResult(s.scrubFailure(toolFailure{err: err}))
 	}
 	exec := func() *gomcp.CallToolResult {
 		data, tf := run(ctx, owner, raw)
 		if tf != nil {
 			s.endGoneSession(ctx, owner, raw, tf)
 			s.log.Printf("tool %s failed: %s", name, codeOf(tf.err))
-			return failResult(*tf)
+			return failResult(s.scrubFailure(*tf))
 		}
 		return okResult(data)
 	}
@@ -105,6 +106,31 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 		return s.dedupCall(owner, name, raw, exec)
 	}
 	return exec()
+}
+
+// scrubFailure replaces the allowed secret values in the failure's message. A session scrubs its own errors; this also
+// covers the errors without one, such as a target that could not be opened. The old error stays as the cause.
+func (s *Server) scrubFailure(f toolFailure) toolFailure {
+	e, ok := errcode.As(f.err)
+	if !ok {
+		return f // failResult prints a fixed message for it
+	}
+	msg := scrubText(e.Message, envSecrets(s.config().AllowedSecretEnv))
+	if msg != e.Message {
+		f.err = &errcode.Error{Code: e.Code, Message: msg, Outcome: e.Outcome, Cause: f.err}
+	}
+	return f
+}
+
+// envSecrets is every non-empty value of the allowed secret environment variables.
+func envSecrets(allowed []string) []string {
+	var out []string
+	for _, env := range allowed {
+		if v := os.Getenv(env); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func codeOf(err error) string {
