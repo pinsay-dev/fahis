@@ -109,7 +109,9 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 }
 
 // failResult is the result of a failure, without the allowed secret values.
-func (s *Server) failResult(f toolFailure) *gomcp.CallToolResult { return failResult(s.scrubFailure(f)) }
+func (s *Server) failResult(f toolFailure) *gomcp.CallToolResult {
+	return failResult(s.scrubFailure(f))
+}
 
 // scrubFailure replaces the allowed secret values in the failure's message. A session scrubs its own errors; this also
 // covers the errors without one, such as a target that could not be opened. The old error stays as the cause.
