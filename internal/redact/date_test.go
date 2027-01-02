@@ -15,6 +15,7 @@ func TestPhoneDetectorKeepsDates(t *testing.T) {
 		"tv-2026-12-20",
 		"2026-12-20",
 		"time=2026-12-20T10:11:12",
+		"step 1\n2026-12-20\n2 steps",
 	}
 	masked := map[string]string{
 		// Numbers, Latin, Arabic-Indic and Persian digits.

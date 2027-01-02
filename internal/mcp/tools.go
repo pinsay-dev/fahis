@@ -63,7 +63,7 @@ func handle[T any](s *Server, name string, fn func(ctx context.Context, owner st
 func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolRequest, strict func(raw []byte) error, run func(ctx context.Context, owner string, raw []byte) (any, *toolFailure)) *gomcp.CallToolResult {
 	owner, ok := clientFrom(ctx)
 	if !ok {
-		return failResult(toolFailure{err: failure(errcode.PolicyDenied, "request carries no client identity")})
+		return s.failResult(toolFailure{err: failure(errcode.PolicyDenied, "request carries no client identity")})
 	}
 	var raw []byte
 	if args := req.GetRawArguments(); args == nil {
@@ -71,34 +71,34 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	} else {
 		b, err := json.Marshal(args)
 		if err != nil {
-			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments are not JSON")})
+			return s.failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments are not JSON")})
 		}
 		raw = b
 	}
 	if len(raw) > maxRequestBytes {
-		return failResult(toolFailure{err: failure(errcode.InvalidInput, "request exceeds 1 MiB")})
+		return s.failResult(toolFailure{err: failure(errcode.InvalidInput, "request exceeds 1 MiB")})
 	}
 	// Strict JSON (duplicate and case-confusable members) comes before schema validation and before dedup, so a
 	// refused request reserves and stores nothing.
 	var whole json.RawMessage // nesting depth first: nothing below walks arguments that are too deep
 	if err := strictjson.Decode(raw, &whole, strictjson.Options{MaxBytes: maxRequestBytes}); err != nil {
-		return failResult(toolFailure{err: err})
+		return s.failResult(toolFailure{err: err})
 	}
 	strictErr, schemaErr := strict(raw), validateInput(name, raw)
 	// The strict decoders of predicates, actions and selectors refuse an unknown field too, and their messages may
 	// name a field as the caller wrote it: then the schema check answers (inputMessage).
 	if schemaErr != nil && (strictjson.IsUnknownMember(strictErr) || hasCallerName(raw)) {
-		return failResult(toolFailure{err: schemaErr})
+		return s.failResult(toolFailure{err: schemaErr})
 	}
 	if err := cmp.Or(strictErr, schemaErr); err != nil {
-		return failResult(s.scrubFailure(toolFailure{err: err}))
+		return s.failResult(toolFailure{err: err})
 	}
 	exec := func() *gomcp.CallToolResult {
 		data, tf := run(ctx, owner, raw)
 		if tf != nil {
 			s.endGoneSession(ctx, owner, raw, tf)
 			s.log.Printf("tool %s failed: %s", name, codeOf(tf.err))
-			return failResult(s.scrubFailure(*tf))
+			return s.failResult(*tf)
 		}
 		return okResult(data)
 	}
@@ -107,6 +107,9 @@ func (s *Server) call(ctx context.Context, name string, req gomcp.CallToolReques
 	}
 	return exec()
 }
+
+// failResult is the result of a failure, without the allowed secret values.
+func (s *Server) failResult(f toolFailure) *gomcp.CallToolResult { return failResult(s.scrubFailure(f)) }
 
 // scrubFailure replaces the allowed secret values in the failure's message. A session scrubs its own errors; this also
 // covers the errors without one, such as a target that could not be opened. The old error stays as the cause.

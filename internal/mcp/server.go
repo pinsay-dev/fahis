@@ -109,7 +109,8 @@ func New(cfg Config) (*Server, error) {
 		maxSessions = MaxSessions
 	}
 	maxSessions = min(max(maxSessions, 1), MaxSessions)
-	s := &Server{cfg: cfg, reg: newRegistry(cfg.Now, maxSessions), dedup: newDedupStore(cfg.Now), log: log.New(cfg.Logger, "fahis-mcp: ", log.LstdFlags)}
+	s := &Server{cfg: cfg, reg: newRegistry(cfg.Now, maxSessions), log: log.New(cfg.Logger, "fahis-mcp: ", log.LstdFlags)}
+	s.dedup = newDedupStore(cfg.Now, s.failResult)
 
 	hooks := &server.Hooks{}
 	hooks.AddOnRequestInitialization(refuseOtherProtocols)

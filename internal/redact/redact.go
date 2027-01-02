@@ -514,9 +514,10 @@ func maskPhoneNumbers(s string) string {
 
 // besideNumber reports whether a digit or a + is next to the text between before and after, with only characters
 // between them that phone numbers are written with: then that text can be a part of a number, as in (021) 2026-12-20.
+// A new line ends the look: the stream writer sees one line at a time.
 func besideNumber(before, after string) bool {
 	gap := func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.In(r, unicode.Cf, unicode.Pd) || strings.ContainsRune(`()[]./\_`, r)
+		return r != '\n' && unicode.IsSpace(r) || unicode.In(r, unicode.Cf, unicode.Pd) || strings.ContainsRune(`()[]./\_`, r)
 	}
 	prev, _ := utf8.DecodeLastRuneInString(strings.TrimRightFunc(before, gap))
 	next, _ := utf8.DecodeRuneInString(strings.TrimLeftFunc(after, gap))

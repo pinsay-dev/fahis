@@ -45,3 +45,19 @@ func TestScrubFailureKeepsTheCause(t *testing.T) {
 		t.Fatalf("an error without a secret was changed: %v", got.err)
 	}
 }
+
+// Errors that never reach a tool echo the caller's own text (the request id, the tool's name): same rule.
+func TestEarlyErrorsAreRedacted(t *testing.T) {
+	const secret = "hunter2-SECRET-value"
+	t.Setenv("FAHIS_TEST_PW", secret)
+	h := newHarness(t, loginScene(0), func(c *Config) { c.Config.AllowedSecretEnv = []string{"FAHIS_TEST_PW"} })
+	h.mustOK("start_session", map[string]any{"requestId": secret, "target": "dev"})
+	e := h.mustFail(h.call("start_session", map[string]any{"requestId": secret, "target": "other"}), "REQUEST_ID_CONFLICT")
+	if strings.Contains(e.Message, secret) || !strings.Contains(e.Message, "request [REDACTED] was already used") {
+		t.Errorf("request id: message = %q", e.Message)
+	}
+	env, _ := h.srv.CallToolCrash(h.ctx("A"), "A", secret, nil)
+	if strings.Contains(string(env), secret) || !strings.Contains(string(env), "unknown tool [REDACTED]") {
+		t.Errorf("unknown tool: %s", env)
+	}
+}
