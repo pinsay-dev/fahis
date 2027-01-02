@@ -224,6 +224,7 @@ type respConfig struct {
 	noComplete    bool                                  // the trace never completes
 	watchErr      string                                // the watcher's error at arm
 	onKeyDown     func(key string, n int)
+	onWatch       func(op string, n int) // before the watcher runs op for the nth time; the page is busy until it returns
 }
 
 type respCall struct {
@@ -262,6 +263,9 @@ type respFake struct {
 	goneNow  bool
 	tracing  bool
 	pressed  bool
+	watchOps map[string]int
+	selfOn   bool
+	lastAt   time.Time // the last change
 	selfOnce sync.Once
 }
 
@@ -281,7 +285,7 @@ func always(d time.Duration) func(string, int) (time.Duration, bool) {
 
 func newRespFake(t *testing.T, cfg respConfig) *respFake {
 	t.Helper()
-	p := &respFake{cfg: cfg, presses: map[string]int{}, stop: make(chan struct{})}
+	p := &respFake{cfg: cfg, presses: map[string]int{}, watchOps: map[string]int{}, stop: make(chan struct{})}
 	srv := newWSServer(t, false, func(c net.Conn, br *bufio.Reader) {
 		p.conn = c
 		if cfg.selfEvery > 0 && cfg.selfAfterKeys == 0 {
@@ -352,6 +356,9 @@ func (p *respFake) record(method string, params json.RawMessage) {
 
 func (p *respFake) startSelf() {
 	p.selfOnce.Do(func() {
+		p.mu.Lock()
+		p.selfOn, p.lastAt = true, time.Now()
+		p.mu.Unlock()
 		go func() {
 			tk := time.NewTicker(p.cfg.selfEvery)
 			defer tk.Stop()
@@ -370,6 +377,23 @@ func (p *respFake) startSelf() {
 // change is the page changing: a frame when screencast runs, and what the watcher makes of it.
 func (p *respFake) change() {
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.changeLocked()
+}
+
+// catchUp makes the change that a page changing by itself owes by now. The ticker alone can come late on a busy machine,
+// and the page would then really be at rest. Called before every command, so no answer is about such a rest.
+func (p *respFake) catchUp() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.selfOn && time.Since(p.lastAt) >= p.cfg.selfEvery {
+		p.changeLocked()
+	}
+}
+
+// changeLocked sends the frame with p.mu held: no answer given after a change overtakes its frame.
+func (p *respFake) changeLocked() {
+	p.lastAt = time.Now()
 	if p.armed && p.cfg.watchErr == "" {
 		if p.phase == "key" {
 			p.changed = true
@@ -377,9 +401,7 @@ func (p *respFake) change() {
 			p.self = true
 		}
 	}
-	casting := p.casting
-	p.mu.Unlock()
-	if casting {
+	if p.casting {
 		p.send("Page.screencastFrame", map[string]any{"data": "", "sessionId": 1, "metadata": map[string]any{}})
 	}
 }
@@ -404,6 +426,7 @@ func scriptOp(expr string) string {
 
 func (p *respFake) handle(method string, params json.RawMessage) any {
 	p.record(method, params)
+	p.catchUp()
 	switch method {
 	case "Page.startScreencast":
 		p.mu.Lock()
@@ -445,6 +468,14 @@ func (p *respFake) handle(method string, params json.RawMessage) any {
 	case "Runtime.evaluate":
 		var in struct{ Expression string }
 		_ = json.Unmarshal(params, &in)
+		if p.cfg.onWatch != nil && strings.Contains(in.Expression, "__fahisWatch") {
+			op := scriptOp(in.Expression)
+			p.mu.Lock()
+			p.watchOps[op]++
+			n := p.watchOps[op]
+			p.mu.Unlock()
+			p.cfg.onWatch(op, n)
+		}
 		return map[string]any{"result": map[string]any{"type": "string", "value": p.script(in.Expression)}}
 	}
 	return map[string]any{}
@@ -704,6 +735,31 @@ func TestMeasureRoundPageThatStopsResting(t *testing.T) {
 		if n := len(p.keyList()); n != 2 {
 			t.Errorf("element %v: %d keys, want the 2 warm-up presses", element, n)
 		}
+	}
+}
+
+// A watcher that is armed again takes the page as it finds it, so a change while it is being armed is seen by nobody: the
+// wait for a page at rest begins when it is armed, not when Fahis asked for it.
+func TestMeasureRoundChangeWhileTheWatcherIsArmedAgain(t *testing.T) {
+	shortWaits(t)
+	calmWithin = 10 * time.Second
+	var p *respFake
+	var changed time.Time
+	p = newRespFake(t, respConfig{answer: always(10 * time.Millisecond), onWatch: func(op string, n int) {
+		switch {
+		case op == "read" && n == 1:
+			p.change() // so the watcher is armed again
+		case op == "arm" && n == 2:
+			time.Sleep(calmFor + 50*time.Millisecond)
+			p.change()
+			changed = time.Now()
+		}
+	}})
+	if _, err := p.driver(t).MeasureRound(context.Background(), roundOpts(true, 1, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if rest := p.keyList()[0].At.Sub(changed); changed.IsZero() || rest < calmFor {
+		t.Errorf("the first key came %v after a change of the page, want at least %v", rest, calmFor)
 	}
 }
 

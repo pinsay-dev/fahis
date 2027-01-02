@@ -366,8 +366,8 @@ func errReplaced() error {
 // still waits until nothing has changed for need, from the moment the wait begins, and fails at deadline. It returns the
 // number of frames seen (whole page).
 func (r *roundRun) still(ctx context.Context, need time.Duration, deadline time.Time, handle string) (int, error) {
+	seen, _ := r.frameState() // before the clock starts: a frame between the two is a change
 	quietSince := time.Now()
-	seen, _ := r.frameState()
 	for {
 		now := time.Now()
 		if r.whole {
@@ -383,10 +383,10 @@ func (r *roundRun) still(ctx context.Context, need time.Duration, deadline time.
 				return 0, errReplaced()
 			}
 			if st.Self {
-				quietSince = time.Now()
 				if err := r.arm(ctx, handle); err != nil {
 					return 0, err
 				}
+				quietSince = time.Now() // not before: a change while it was being armed is in its new starting point
 			}
 		}
 		if now.Sub(quietSince) >= need {
