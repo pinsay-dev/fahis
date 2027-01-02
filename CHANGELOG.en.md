@@ -2,6 +2,11 @@
 
 [العربية](CHANGELOG.md)
 
+## Unreleased
+
+### Documentation
+- What `press_key` with `enter` and `tab` does on TestingBot's iPhone Duo (iOS 27.3), where Enter now works in text fields ([TestingBot](docs/en/testingbot.md#9-capability-differences-from-a-local-emulator)). Nothing changed in Fahis.
+
 ## 0.1.29 (2027-01-02)
 
 ### Changed
