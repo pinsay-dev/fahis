@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.en.md)
 
+## غير منشور
+
+### التوثيق
+- ما يفعله `press_key` بالمفتاحين `enter` و`tab` على iPhone Duo (iOS 27.3) في TestingBot، حيث صار Enter يعمل في الحقول النصية ([TestingBot](docs/ar/testingbot.md#9-الفروق-في-الإمكانات-عن-المحاكي-المحلي)). لم يتغير شيء في فاحِص.
+
 ## 0.1.29 (2027-01-02)
 
 ### تغيّر
