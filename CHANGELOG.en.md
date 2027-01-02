@@ -7,6 +7,9 @@
 ### Changed
 - iPhone, app laid out right to left: iOS can leave the Done, Go, Search, Send or Return key of its keyboard out of what it reports, and a `tap` by its id then ends with `ELEMENT_NOT_FOUND`, unless an element of the app has the same id. When the selector has only that id (or also `role: button`), the message now says so and names the way out, `press_key` with `enter`; not through a remote worker ([YAML Tests](docs/en/yaml-tests.md#the-return-key-of-the-iphone-keyboard)). The step still fails: Fahis does not guess where the key is. Proven on TestingBot's iPhone 17 (iOS 27.0) and iPhone Air (27.2).
 
+### Fixed
+- `measure_response` with `in`: when the element changed by itself, Fahis began the wait for a page at rest before its watcher was set again, and missed a change made in between. On a slow page it could then press the key too early and measure a page that was not at rest, instead of failing with `PRECONDITION_FAILED`. Proven by unit tests.
+
 ## 0.1.28 (2026-12-31)
 
 ### Changed
