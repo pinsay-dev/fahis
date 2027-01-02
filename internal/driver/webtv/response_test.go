@@ -273,7 +273,7 @@ func shortWaits(t *testing.T) {
 	t.Helper()
 	old := [8]time.Duration{quietFor, quietWithin, calmFor, calmWithin, responseWithin, readEvery, castSettle, traceWithin}
 	quietFor, quietWithin, calmFor, calmWithin = 40*time.Millisecond, 400*time.Millisecond, 150*time.Millisecond, 600*time.Millisecond
-	responseWithin, readEvery, castSettle, traceWithin = 100*time.Millisecond, 5*time.Millisecond, 5*time.Millisecond, 300*time.Millisecond
+	responseWithin, readEvery, castSettle, traceWithin = 100*time.Millisecond, 5*time.Millisecond, 5*time.Millisecond, 10*time.Second // the trace: waited for, not slept
 	t.Cleanup(func() {
 		quietFor, quietWithin, calmFor, calmWithin, responseWithin, readEvery, castSettle, traceWithin = old[0], old[1], old[2], old[3], old[4], old[5], old[6], old[7]
 	})
@@ -614,6 +614,9 @@ func approx(v float64, want float64) bool { return math.Abs(v-want) < 1e-9 }
 func run(t *testing.T, cfg respConfig, element bool, presses int) (*respFake, []KeyTimes, error) {
 	t.Helper()
 	shortWaits(t)
+	if cfg.noComplete {
+		traceWithin = 300 * time.Millisecond
+	}
 	p := newRespFake(t, cfg)
 	d := p.driver(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
