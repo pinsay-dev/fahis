@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -140,17 +139,10 @@ func (s *Session) scrubErr(err error) error {
 	secrets := append(append([]string(nil), s.Redact.SecretValues...), s.secrets...)
 	s.stateMu.Unlock()
 	msg := err.Error()
-	leaks := false
-	for _, v := range secrets {
-		if v != "" && strings.Contains(msg, v) {
-			leaks = true
-			break
-		}
-	}
-	if !leaks {
+	only := redact.Policy{SecretValues: secrets}
+	if redact.Text(msg, only) == msg {
 		return err
 	}
-	only := redact.Policy{SecretValues: secrets}
 	if e, ok := errcode.As(err); ok {
 		out := &errcode.Error{Code: e.Code, Message: redact.Text(e.Message, only), Outcome: e.Outcome}
 		if errors.Is(err, driver.ErrAppCrashed) {

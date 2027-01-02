@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pinsay-dev/fahis/internal/driver"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 )
 
@@ -30,14 +31,23 @@ func TestVarOnlyDeclaredByTestsTheTagLeavesOut(t *testing.T) {
 
 	// The tags keep a test that declares it, beside one that does not: the run goes on with the value.
 	for _, tags := range [][]string{{"regression"}, {"smoke", "regression"}} {
-		op = newOpener(staticScene(titleNode, goNode))
+		field := node{id: "field", class: "android.widget.EditText", bounds: driver.Bounds{80, 300, 1000, 400}}
+		op = newOpener(staticScene(titleNode, field))
 		o = testOptions(op)
 		o.Tags, o.Vars = tags, map[string]string{"who": "override"}
 		if _, err := Run(context.Background(), files, o); err != nil {
 			t.Fatalf("tags %v: %v", tags, err)
 		}
-		if op.openCount() == 0 {
-			t.Fatalf("tags %v: no device was opened", tags)
+		var typed []string
+		for _, d := range op.drivers {
+			for _, ra := range d.executed {
+				if ra.Text != "" {
+					typed = append(typed, ra.Text)
+				}
+			}
+		}
+		if len(typed) != 1 || typed[0] != "override" {
+			t.Fatalf("tags %v: typed %q, want the --var value once", tags, typed)
 		}
 	}
 }

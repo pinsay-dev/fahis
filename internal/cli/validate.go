@@ -12,7 +12,6 @@ import (
 	"github.com/pinsay-dev/fahis/internal/arabic"
 	"github.com/pinsay-dev/fahis/internal/errcode"
 	"github.com/pinsay-dev/fahis/internal/i18n"
-	"github.com/pinsay-dev/fahis/internal/redact"
 	"github.com/pinsay-dev/fahis/internal/runner"
 	"github.com/pinsay-dev/fahis/internal/testspec"
 )
@@ -131,15 +130,15 @@ func (a *app) newValidateCmd() *cobra.Command {
 			if promote {
 				strict = false
 			}
-			secrets := redact.Policy{SecretValues: a.redactPolicy.SecretValues}
 			out := make([]validateFile, 0, len(files))
 			var notes []string
 			bad := false
 			for _, f := range files {
 				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile(), a.lang)
-				for i := range vf.Issues { // a finding can quote the file: secret values are hidden, as in a run record
+				vf.Path = a.hideSecrets(vf.Path) // only what is printed: the file itself is f
+				for i := range vf.Issues {       // a finding can quote the file
 					is := &vf.Issues[i]
-					is.Message, is.text = redact.Text(is.Message, secrets), redact.Text(is.text, secrets)
+					is.Message, is.text = a.hideSecrets(is.Message), a.hideSecrets(is.text)
 				}
 				if promote && vf.Status == string(testspec.StatusDraft) && len(vf.Issues) == 0 {
 					ok, err := promoteDraft(f)
@@ -148,9 +147,9 @@ func (a *app) newValidateCmd() *cobra.Command {
 					}
 					if ok {
 						vf.Status = string(testspec.StatusValidated)
-						notes = append(notes, i18n.T(a.lang, "validate.promoted", f))
+						notes = append(notes, i18n.T(a.lang, "validate.promoted", vf.Path))
 					} else {
-						notes = append(notes, i18n.T(a.lang, "validate.not_promoted", f))
+						notes = append(notes, i18n.T(a.lang, "validate.not_promoted", vf.Path))
 					}
 				}
 				bad = bad || !vf.Valid

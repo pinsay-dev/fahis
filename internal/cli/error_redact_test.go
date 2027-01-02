@@ -68,8 +68,8 @@ func TestECRRefusedMessageIsRedacted(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil || len(doc.Refused) != 1 {
 		t.Fatalf("err = %v, stdout = %s, stderr = %s", err, stdout.String(), stderr.String())
 	}
-	if m := doc.Refused[0].Message; strings.Contains(m, secret) || !strings.Contains(m, "[REDACTED]") {
-		t.Fatalf("message = %q", m)
+	if m := doc.Refused[0].Message; strings.Contains(stdout.String(), secret) || !strings.Contains(m, "[REDACTED]") {
+		t.Fatalf("stdout = %s", stdout.String())
 	}
 }
 
@@ -81,7 +81,7 @@ func TestValidateFindingsAreRedacted(t *testing.T) {
 	dir := t.TempDir()
 	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
 		"allowedSecretEnv": ["FAHIS_T100_SECRET"]}`)
-	testFile := writeCLIFile(t, dir, "a.fahis.yaml", cliHeader+"status: validated\n"+secret+": 1\n"+cliAssert)
+	testFile := writeCLIFile(t, dir, secret+".fahis.yaml", cliHeader+"status: validated\n"+secret+": 1\n"+cliAssert)
 	for _, pre := range [][]string{nil, {"--json"}} {
 		var stdout, stderr bytes.Buffer
 		code := execute(context.Background(), append(pre, "--config", cfg, "validate", testFile), &stdout, &stderr, deps{})
@@ -90,6 +90,22 @@ func TestValidateFindingsAreRedacted(t *testing.T) {
 		}
 		if out := stdout.String(); strings.Contains(out, secret) || !strings.Contains(out, "[REDACTED]") {
 			t.Errorf("%v: stdout = %s", pre, out)
+		}
+	}
+}
+
+// An error that quotes its input escapes a quote or a backslash of the secret: that form is hidden too.
+func TestQuotedSecretInErrorIsRedacted(t *testing.T) {
+	isolateEnv(t)
+	t.Setenv("FAHIS_T100_SECRET", `hunter2"SECRET\value`)
+	cfg := writeConfig(t, `{"schemaVersion": 1, "language": "en", "allowedApps": ["com.example.app"],
+		"allowedSecretEnv": ["FAHIS_T100_SECRET"]}`)
+	for _, pre := range [][]string{nil, {"--json"}} {
+		var stdout, stderr bytes.Buffer
+		execute(context.Background(), append(pre, "--config", cfg, "docs", `hunter2"SECRET\value`),
+			&stdout, &stderr, deps{})
+		if out := stdout.String() + stderr.String(); strings.Contains(out, "SECRET") || !strings.Contains(out, "[REDACTED]") {
+			t.Errorf("%v: %s", pre, out)
 		}
 	}
 }

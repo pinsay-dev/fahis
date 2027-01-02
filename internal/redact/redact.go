@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -469,7 +471,18 @@ func validParent(pi, i, n int) bool {
 // SecretReplacer replaces the secret values as Text does, the longest first. Building it costs far more than using it: for
 // many texts build it once.
 func SecretReplacer(values []string) *strings.Replacer {
-	return strings.NewReplacer(secretPairs(nonEmptySortedSecrets(values))...)
+	return strings.NewReplacer(secretPairs(secretForms(values))...)
+}
+
+// secretForms is every secret value and, when it differs, the value as %q writes it inside its quotes (a quote, a
+// backslash or a control character is escaped), the longest first.
+func secretForms(values []string) []string {
+	forms := slices.Clone(values)
+	for _, v := range values {
+		q := strconv.Quote(v)
+		forms = append(forms, q[1:len(q)-1])
+	}
+	return nonEmptySortedSecrets(forms)
 }
 
 func secretPairs(secrets []string) []string {
@@ -528,7 +541,7 @@ func besideNumber(before, after string) bool {
 // the email/phone detectors on each complete line before writing it to w. It holds back at most the longest
 // secret's length minus one byte of unscrubbed input plus the current partial line; Close scrubs and flushes both.
 func NewWriter(w io.Writer, p Policy) io.WriteCloser {
-	secrets := nonEmptySortedSecrets(p.SecretValues)
+	secrets := secretForms(p.SecretValues)
 	sw := &streamWriter{
 		w:       w,
 		secrets: make(map[byte][]string),

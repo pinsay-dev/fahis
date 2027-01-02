@@ -60,9 +60,13 @@ func TestPhoneDetectorKeepsDates(t *testing.T) {
 		var b bytes.Buffer
 		w := NewWriter(&b, p)
 		for i := 0; i < len(in); i++ { // byte by byte: the writer decides on whole lines
-			_, _ = w.Write([]byte{in[i]})
+			if _, err := w.Write([]byte{in[i]}); err != nil {
+				t.Fatal(err)
+			}
 		}
-		_ = w.Close()
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if b.String() != want {
 			t.Errorf("writer(%q) = %q, want %q", in, b.String(), want)
 		}

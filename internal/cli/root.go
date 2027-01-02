@@ -312,6 +312,11 @@ func (a *app) errorMessage(err error) string {
 	return redact.Text(i18n.T(a.lang, "error."+string(code), detail), a.redactPolicy)
 }
 
+// hideSecrets replaces the secret values in s, and nothing else: for stdout, where names and numbers are the answer.
+func (a *app) hideSecrets(s string) string {
+	return redact.Text(s, redact.Policy{SecretValues: a.redactPolicy.SecretValues})
+}
+
 func (a *app) reportError(err error) int {
 	var (
 		code      errcode.Code
