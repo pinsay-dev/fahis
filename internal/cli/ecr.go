@@ -217,7 +217,7 @@ func (a *app) newECRCompileCmd() *cobra.Command {
 				refused := []map[string]any{}
 				codes := make([]int, 0, len(failures))
 				for _, f := range failures {
-					refused = append(refused, map[string]any{"trace": f.file, "code": string(errorCode(f.err)), "message": a.errorMessage(f.err)})
+					refused = append(refused, map[string]any{"trace": a.hideSecrets(f.file), "code": string(errorCode(f.err)), "message": a.errorMessage(f.err)})
 					codes = append(codes, errorExitCode(f.err))
 				}
 				if done == nil {

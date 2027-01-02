@@ -38,15 +38,16 @@ type dedupRecord struct {
 }
 
 type dedupStore struct {
-	now func() time.Time
-	cap int
+	now  func() time.Time
+	cap  int
+	fail func(toolFailure) *gomcp.CallToolResult // builds the results of refused requests
 
 	mu      sync.Mutex
 	records map[dedupKey]*dedupRecord
 }
 
-func newDedupStore(now func() time.Time) *dedupStore {
-	return &dedupStore{now: now, cap: maxDedupRecords, records: map[dedupKey]*dedupRecord{}}
+func newDedupStore(now func() time.Time, fail func(toolFailure) *gomcp.CallToolResult) *dedupStore {
+	return &dedupStore{now: now, cap: maxDedupRecords, fail: fail, records: map[dedupKey]*dedupRecord{}}
 }
 
 // canonicalHash is the sha256 of the arguments without requestId as canonical JSON: sorted keys, no spaces,
@@ -76,14 +77,14 @@ func (d *dedupStore) begin(reg *registry, k dedupKey, hash [32]byte) *gomcp.Call
 	if r, ok := d.records[k]; ok {
 		switch {
 		case r.hash != hash:
-			return failResult(toolFailure{err: failure(errcode.RequestIDConflict, "request "+k.requestID+" was already used with a different payload")})
+			return d.fail(toolFailure{err: failure(errcode.RequestIDConflict, "request "+k.requestID+" was already used with a different payload")})
 		case r.state == inProgress:
-			return failResult(toolFailure{err: failure(errcode.SessionBusy, "request "+k.requestID+" is in progress")})
+			return d.fail(toolFailure{err: failure(errcode.SessionBusy, "request "+k.requestID+" is in progress")})
 		}
 		return r.result
 	}
 	if len(d.records) >= d.cap {
-		return failResult(toolFailure{err: failure(errcode.ResourceLimit, "too many retained requests")})
+		return d.fail(toolFailure{err: failure(errcode.ResourceLimit, "too many retained requests")})
 	}
 	d.records[k] = &dedupRecord{hash: hash, state: inProgress}
 	return nil

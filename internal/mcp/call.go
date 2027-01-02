@@ -34,24 +34,24 @@ func (s *Server) CallToolCrash(ctx context.Context, client, tool string, args js
 func (s *Server) callTool(ctx context.Context, client, tool string, args json.RawMessage) *gomcp.CallToolResult {
 	h, ok := s.tools[tool]
 	if !ok {
-		return failResult(toolFailure{err: failure(errcode.InvalidInput, "unknown tool "+tool)})
+		return s.failResult(toolFailure{err: failure(errcode.InvalidInput, "unknown tool "+tool)})
 	}
 	m := map[string]any{}
 	if len(bytes.TrimSpace(args)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(args))
 		dec.UseNumber()
 		if err := dec.Decode(&m); err != nil || m == nil {
-			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a JSON object")})
+			return s.failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a JSON object")})
 		}
 		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-			return failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a single JSON object")})
+			return s.failResult(toolFailure{err: failure(errcode.InvalidInput, "arguments must be a single JSON object")})
 		}
 		if key, dup := duplicateMember(args); dup {
 			msg := "arguments contain a duplicate member"
 			if schemaFields()[key] {
 				msg += " " + strconv.Quote(key)
 			}
-			return failResult(toolFailure{err: failure(errcode.InvalidInput, msg)})
+			return s.failResult(toolFailure{err: failure(errcode.InvalidInput, msg)})
 		}
 	}
 	req := gomcp.CallToolRequest{}
@@ -59,7 +59,7 @@ func (s *Server) callTool(ctx context.Context, client, tool string, args json.Ra
 	req.Params.Arguments = m
 	res, err := h(withClient(ctx, client), req)
 	if err != nil || res == nil {
-		return failResult(toolFailure{err: failure(errcode.DriverError, "tool call failed"), started: true})
+		return s.failResult(toolFailure{err: failure(errcode.DriverError, "tool call failed"), started: true})
 	}
 	return res
 }

@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -31,6 +35,9 @@ type Policy struct {
 var (
 	emailRe = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
 	phoneRe = regexp.MustCompile(`\+?[0-9٠-٩۰-۹](?:[0-9٠-٩۰-۹ -]{6,}[0-9٠-٩۰-۹])`)
+	// dateRe is a date of this century as tags, folders and logs write it. Only this form is told from a phone number:
+	// 20261220 and ٢٠٢٦-١٢-٢٠ stay masked (masking too much is better than a leak).
+	dateRe = regexp.MustCompile(`^20[0-9]{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$`)
 )
 
 // maxEdges bounds the value-to-receiver containment edges Elements indexes; above it Elements fails with
@@ -464,7 +471,18 @@ func validParent(pi, i, n int) bool {
 // SecretReplacer replaces the secret values as Text does, the longest first. Building it costs far more than using it: for
 // many texts build it once.
 func SecretReplacer(values []string) *strings.Replacer {
-	return strings.NewReplacer(secretPairs(nonEmptySortedSecrets(values))...)
+	return strings.NewReplacer(secretPairs(secretForms(values))...)
+}
+
+// secretForms is every secret value and, when it differs, the value as %q writes it inside its quotes (a quote, a
+// backslash or a control character is escaped), the longest first.
+func secretForms(values []string) []string {
+	forms := slices.Clone(values)
+	for _, v := range values {
+		q := strconv.Quote(v)
+		forms = append(forms, q[1:len(q)-1])
+	}
+	return nonEmptySortedSecrets(forms)
 }
 
 func secretPairs(secrets []string) []string {
@@ -487,21 +505,43 @@ func Text(s string, p Policy) string {
 		s = emailRe.ReplaceAllString(s, Replacement)
 	}
 	if p.DetectPhone {
-		s = phoneRe.ReplaceAllStringFunc(s, func(match string) string {
-			if countDigits(match) >= 8 {
-				return Replacement
-			}
-			return match
-		})
+		s = maskPhoneNumbers(s)
 	}
 	return s
+}
+
+// maskPhoneNumbers replaces every run of 8 digits or more, except a date that stands alone.
+func maskPhoneNumbers(s string) string {
+	var b strings.Builder
+	from := 0
+	for _, m := range phoneRe.FindAllStringIndex(s, -1) {
+		run := s[m[0]:m[1]]
+		if countDigits(run) < 8 || dateRe.MatchString(run) && !besideNumber(s[:m[0]], s[m[1]:]) {
+			continue
+		}
+		b.WriteString(s[from:m[0]] + Replacement)
+		from = m[1]
+	}
+	return b.String() + s[from:]
+}
+
+// besideNumber reports whether a digit or a + is next to the text between before and after, with only characters
+// between them that phone numbers are written with: then that text can be a part of a number, as in (021) 2026-12-20.
+// A new line ends the look: the stream writer sees one line at a time.
+func besideNumber(before, after string) bool {
+	gap := func(r rune) bool {
+		return r != '\n' && unicode.IsSpace(r) || unicode.In(r, unicode.Cf, unicode.Pd) || strings.ContainsRune(`()[]./\_`, r)
+	}
+	prev, _ := utf8.DecodeLastRuneInString(strings.TrimRightFunc(before, gap))
+	next, _ := utf8.DecodeRuneInString(strings.TrimLeftFunc(after, gap))
+	return unicode.IsDigit(prev) || prev == '+' || unicode.IsDigit(next) || next == '+'
 }
 
 // NewWriter returns a writer that scrubs configured secret values across line and Write boundaries, then runs
 // the email/phone detectors on each complete line before writing it to w. It holds back at most the longest
 // secret's length minus one byte of unscrubbed input plus the current partial line; Close scrubs and flushes both.
 func NewWriter(w io.Writer, p Policy) io.WriteCloser {
-	secrets := nonEmptySortedSecrets(p.SecretValues)
+	secrets := secretForms(p.SecretValues)
 	sw := &streamWriter{
 		w:       w,
 		secrets: make(map[byte][]string),

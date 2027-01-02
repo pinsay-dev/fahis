@@ -135,6 +135,11 @@ func (a *app) newValidateCmd() *cobra.Command {
 			bad := false
 			for _, f := range files {
 				vf := validateOne(f, a.flowRoot(), strict, a.loaded.Config.MatchProfile(), a.lang)
+				vf.Path = a.hideSecrets(vf.Path) // only what is printed: the file itself is f
+				for i := range vf.Issues {       // a finding can quote the file
+					is := &vf.Issues[i]
+					is.Message, is.text = a.hideSecrets(is.Message), a.hideSecrets(is.text)
+				}
 				if promote && vf.Status == string(testspec.StatusDraft) && len(vf.Issues) == 0 {
 					ok, err := promoteDraft(f)
 					if err != nil {
@@ -142,9 +147,9 @@ func (a *app) newValidateCmd() *cobra.Command {
 					}
 					if ok {
 						vf.Status = string(testspec.StatusValidated)
-						notes = append(notes, i18n.T(a.lang, "validate.promoted", f))
+						notes = append(notes, i18n.T(a.lang, "validate.promoted", vf.Path))
 					} else {
-						notes = append(notes, i18n.T(a.lang, "validate.not_promoted", f))
+						notes = append(notes, i18n.T(a.lang, "validate.not_promoted", vf.Path))
 					}
 				}
 				bad = bad || !vf.Valid

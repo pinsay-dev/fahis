@@ -4,7 +4,15 @@
 
 ## Unreleased
 
+### Changed
+- `fahis run --tag` with `--var`: a variable that only tests left out by the tags declare now fails the run with `INVALID_INPUT` (exit code `2`) before any device is touched, like a `--var` that no test declares. It was accepted in silence and changed nothing ([CLI](docs/en/cli.md#fahis-run---var)). Proven by unit tests.
+
+### Fixed
+- Secret values (`allowedSecretEnv`), emails and phone numbers are now masked in the error message of `--json` and in the messages about refused traces of `fahis ecr compile --json`, as they already were on stderr. Secret values are also masked in the output of `fahis validate` and in the MCP errors that no session masks, such as a target that could not be opened; and, in messages and logs, also in quoted form, with an escaped quote or backslash. Proven by unit tests.
+- A date such as `2026-12-20` in a tag or a folder name is no longer masked as a phone number in error messages and on stderr, unless another number is next to it. Every other number of 8 digits or more stays masked ([Privacy](docs/en/privacy.md#redaction)). Proven by unit tests.
+
 ### Documentation
+- [YAML Tests](docs/en/yaml-tests.md#the-return-key-of-the-iphone-keyboard) and [Reports](docs/en/reports.md#before-the-failure) also say now that Enter works on TestingBot's iPhone Duo, except in an app that listens for hardware key presses.
 - What `press_key` with `enter` and `tab` does on TestingBot's iPhone Duo (iOS 27.3), where Enter now works in text fields ([TestingBot](docs/en/testingbot.md#9-capability-differences-from-a-local-emulator)). Nothing changed in Fahis.
 
 ## 0.1.29 (2027-01-02)
